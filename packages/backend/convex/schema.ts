@@ -1,0 +1,187 @@
+import { enumerationValueV, fieldDefV, modelKindV, schemaOpV } from "@tessera/core";
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+/**
+ * One fixed schema for every project. User-defined models are data (`models`), and content
+ * lives in `entryDocuments`, keyed by stable field ids. Indexes can only change with a deploy,
+ * so `fieldIndex` gives filtering and sorting on any filterable field.
+ */
+export default defineSchema({
+  /** Convex Auth stores credentials in its components; this row is the app's user. */
+  users: defineTable({}),
+
+  instanceMembers: defineTable({
+    userId: v.string(),
+    role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")),
+  }).index("by_user", ["userId"]),
+
+  projects: defineTable({
+    slug: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    createdBy: v.string(),
+  }).index("by_slug", ["slug"]),
+
+  roles: defineTable({
+    projectId: v.id("projects"),
+    key: v.string(),
+    name: v.string(),
+    system: v.boolean(),
+    permissions: v.array(v.string()),
+  }).index("by_project_key", ["projectId", "key"]),
+
+  projectMembers: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+    roleId: v.id("roles"),
+  })
+    .index("by_project_user", ["projectId", "userId"])
+    .index("by_user", ["userId"]),
+
+  environments: defineTable({
+    projectId: v.id("projects"),
+    apiId: v.string(),
+    displayName: v.string(),
+    isPrimary: v.boolean(),
+    schemaVersion: v.number(),
+    defaultLocale: v.string(),
+    locales: v.array(
+      v.object({ code: v.string(), displayName: v.string(), fallbacks: v.array(v.string()) }),
+    ),
+    stages: v.array(
+      v.object({
+        apiId: v.string(),
+        displayName: v.string(),
+        color: v.string(),
+        system: v.boolean(),
+      }),
+    ),
+  }).index("by_project_apiId", ["projectId", "apiId"]),
+
+  models: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    /** Stable model id (`mdl_…`), the `id` of the core ModelDef. */
+    modelId: v.string(),
+    apiId: v.string(),
+    pluralApiId: v.string(),
+    displayName: v.string(),
+    description: v.optional(v.string()),
+    kind: modelKindV,
+    fields: v.array(fieldDefV),
+    titleFieldId: v.optional(v.string()),
+  })
+    .index("by_env_modelId", ["environmentId", "modelId"])
+    .index("by_env_apiId", ["environmentId", "apiId"]),
+
+  enumerations: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    /** Stable enumeration id (`enm_…`). */
+    enumId: v.string(),
+    apiId: v.string(),
+    displayName: v.string(),
+    values: v.array(enumerationValueV),
+  })
+    .index("by_env_enumId", ["environmentId", "enumId"])
+    .index("by_env_apiId", ["environmentId", "apiId"]),
+
+  schemaChangesets: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    title: v.string(),
+    source: v.union(v.literal("ui"), v.literal("code"), v.literal("agent")),
+    status: v.union(v.literal("draft"), v.literal("applied"), v.literal("discarded")),
+    ops: v.array(schemaOpV),
+    baseSchemaVersion: v.number(),
+    destructive: v.boolean(),
+    createdBy: v.string(),
+    appliedBy: v.optional(v.string()),
+    appliedAt: v.optional(v.number()),
+  }).index("by_env_status", ["environmentId", "status"]),
+
+  entries: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    modelId: v.string(),
+    createdBy: v.string(),
+    updatedBy: v.string(),
+    updatedAt: v.number(),
+    revision: v.number(),
+    firstPublishedAt: v.optional(v.number()),
+  }).index("by_env_model", ["environmentId", "modelId"]),
+
+  /**
+   * One document per (entry, stage, locale). Locale `"*"` holds the non-localized fields; an
+   * entry exists in a stage exactly when its `"*"` document exists there.
+   */
+  entryDocuments: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    modelId: v.string(),
+    entryId: v.id("entries"),
+    stage: v.string(),
+    locale: v.string(),
+    data: v.record(v.string(), v.any()),
+    searchText: v.string(),
+    updatedAt: v.number(),
+    updatedBy: v.string(),
+    publishedAt: v.optional(v.number()),
+  })
+    .index("by_entry_stage_locale", ["entryId", "stage", "locale"])
+    .index("by_list", ["environmentId", "modelId", "stage", "locale", "updatedAt"])
+    .index("by_env_locale", ["environmentId", "locale"])
+    .searchIndex("search_text", {
+      searchField: "searchText",
+      filterFields: ["environmentId", "modelId", "stage", "locale"],
+    }),
+
+  /** One immutable row per published document per revision. */
+  entryVersions: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+    revision: v.number(),
+    stage: v.string(),
+    locale: v.string(),
+    data: v.record(v.string(), v.any()),
+    createdBy: v.string(),
+  }).index("by_entry_revision", ["entryId", "revision"]),
+
+  /** One row per (document, filterable field, value); list fields give one row per element. */
+  fieldIndex: defineTable({
+    environmentId: v.id("environments"),
+    modelId: v.string(),
+    stage: v.string(),
+    locale: v.string(),
+    fieldId: v.string(),
+    value: v.union(v.string(), v.number(), v.boolean(), v.null()),
+    entryId: v.id("entries"),
+  })
+    .index("by_value", ["environmentId", "modelId", "stage", "locale", "fieldId", "value"])
+    .index("by_entry", ["entryId", "stage", "locale"]),
+
+  entryReferences: defineTable({
+    environmentId: v.id("environments"),
+    stage: v.string(),
+    locale: v.string(),
+    fromEntryId: v.id("entries"),
+    fromModelId: v.string(),
+    fieldId: v.string(),
+    toEntryId: v.id("entries"),
+    position: v.number(),
+  })
+    .index("by_from", ["fromEntryId", "stage", "locale"])
+    .index("by_to", ["toEntryId", "stage"]),
+
+  auditLog: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.optional(v.id("environments")),
+    actorId: v.string(),
+    action: v.string(),
+    targetType: v.string(),
+    targetId: v.string(),
+    details: v.optional(v.any()),
+  }).index("by_project", ["projectId"]),
+});

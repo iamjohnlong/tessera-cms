@@ -126,8 +126,10 @@ export function isComponentValue(value: unknown): value is ComponentValue {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof (value as ComponentValue).component === "string" &&
-    typeof (value as ComponentValue).data === "object" &&
-    (value as ComponentValue).data !== null
+    "component" in value &&
+    typeof value.component === "string" &&
+    "data" in value &&
+    typeof value.data === "object" &&
+    value.data !== null
   );
 }

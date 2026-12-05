@@ -22,6 +22,8 @@ catalog:
   convex-test: 0.0.76
   "@convex-dev/auth": 2.1.0
   "@edge-runtime/vm": 5.0.0
+  # Loads .wasm imports as WebAssembly.Module (Convex Auth's Argon2id) in tests; by the Convex Auth maintainers.
+  vite-plugin-wasm-module: 0.0.0
 
   # Solid 2
   solid-js: 2.0.4

@@ -153,12 +153,15 @@ function validateItem(
     case "json":
       return;
     case "location": {
-      const { lat, lng } = (value ?? {}) as { lat?: unknown; lng?: unknown };
       const valid =
-        typeof lat === "number" &&
-        typeof lng === "number" &&
-        Math.abs(lat) <= 90 &&
-        Math.abs(lng) <= 180;
+        typeof value === "object" &&
+        value !== null &&
+        "lat" in value &&
+        "lng" in value &&
+        typeof value.lat === "number" &&
+        typeof value.lng === "number" &&
+        Math.abs(value.lat) <= 90 &&
+        Math.abs(value.lng) <= 180;
       if (!valid) push("type", `${name} must be {lat: -90..90, lng: -180..180}`);
       return;
     }
@@ -177,8 +180,14 @@ function validateItem(
         push("type", `${name} must be an entry id`);
       return;
     case "richText": {
-      const doc = value as { type?: unknown; content?: unknown };
-      if (typeof doc !== "object" || doc.type !== "doc" || !Array.isArray(doc.content)) {
+      const isDoc =
+        typeof value === "object" &&
+        value !== null &&
+        "type" in value &&
+        value.type === "doc" &&
+        "content" in value &&
+        Array.isArray(value.content);
+      if (!isDoc) {
         push("type", `${name} must be a rich text document`);
       }
       return;

@@ -20,7 +20,7 @@ The user wants an open-source, MIT-licensed alternative to Hygraph, with full fe
     - **Table:** P0 renders the entries table with `<For>` and `@tessera/ui` table styles, and adopts `@tanstack/solid-table` v10 when it's released.
   - There are no official Convex Solid bindings. `@convex-dev/react-query` and `@convex-dev/auth/react` are React-only, and `convex-solidjs` (0.0.3) targets Solid 1 and hasn't been updated since Aug 2025. Tessera therefore ships its own small `@tessera/convex-solid` package (Step 4a).
 - **Monorepo:** pnpm workspaces with a pnpm **catalog** in `pnpm-workspace.yaml`, so every package uses one version of `solid-js`, `convex`, TanStack, ui-sdk, TypeScript, Vitest and Zod. **Turborepo** runs the task graph (`dev`, `build`, `typecheck`, `test`, `codegen`) with caching. Biome runs from the root.
-- **Auth:** Convex Auth (`@convex-dev/auth`, 2.x), Password provider in Phase 0.
+- **Auth:** Convex Auth (`@convex-dev/auth`, 2.x) with the **username + password** method in Phase 0 (updated in C6). In 2.x every method is a Convex component; email + password needs Resend and email verification, so it comes later along with OAuth and passkeys.
   - The Solid client is built on the framework-agnostic `@convex-dev/auth/browser` export (`AuthClient`, `TokenStorage`, `runWithMutex`) in `@tessera/convex-solid`.
   - Convex Auth has no TanStack Start SSR integration, so every Studio route that needs auth sets `ssr: false`. The Studio is app-like.
   - The only code that reads identity is `packages/backend/convex/lib/auth.ts`.
@@ -211,7 +211,11 @@ Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts
   - devDependencies: `convex-test`, `vitest`, `@edge-runtime/vm`.
   - The vitest config uses `environment: "edge-runtime"` and `server.deps.inline: ["convex-test"]`.
   - Commit `convex/_generated`.
-- **Auth setup:** install Convex Auth following the current official setup for 2.x (https://labs.convex.dev/auth/setup, `npx @convex-dev/auth`). This creates `convex/auth.ts` with `Password` as the provider, `convex/auth.config.ts`, `convex/http.ts` with the auth routes, and the JWT env vars. If 2.x is a component, add it in `convex/convex.config.ts`; otherwise spread `authTables` into the schema.
+- **Auth setup (Convex Auth 2.x, as built in C6):**
+  - `convex/convex.config.ts` mounts the `auth`, `authPassword` and `authUsername` components.
+  - `convex/auth.config.ts` lists `convexAuthProvider()`. The deployment signs its own tokens, so there are no JWT secrets to configure.
+  - `convex/auth.ts` exports `signOut`, `refreshSession` and `isAuthenticated`, plus `signUpWithUsernamePassword`, `signInWithUsernamePassword` and `changePassword` from `setupUsernamePassword(...).attachUserCallbacks({ createUser: internal.users.createUser })`.
+  - `schema.ts` gains an empty `users` table.
 
 **`convex/schema.ts`** tables (every `userId` is `v.string()`, which keeps us agnostic to where Convex Auth stores users):
 - **`instanceMembers`** `{userId, role: "owner"|"admin"|"member"}`. Index `by_user [userId]`.
@@ -238,7 +242,7 @@ Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts
 - **`errors.ts`**
   - `fail(code, message, details?)` throws `ConvexError({code, message, details})`.
   - Codes: `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INVALID_SCHEMA`, `STALE_CHANGESET`, `CONFIRMATION_REQUIRED`, `VALIDATION_FAILED`, `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `LOCALE_IN_USE`, `DOCUMENT_TOO_LARGE`.
-- **`auth.ts`**: `requireUserId(ctx): Promise<string>`. It calls `ctx.auth.getUserIdentity()`, fails with `UNAUTHENTICATED` when there is none, and returns `identity.subject.split("|")[0]`. Convex Auth's subject is `userId|sessionId`; the split is a no-op when there is no `|`.
+- **`auth.ts`**: `requireUserId(ctx): Promise<string>` calls `getAuthUserId(ctx)` and fails with `UNAUTHENTICATED` when it returns null. In 2.x the token subject is the session id, and `getAuthUserId` resolves it to the user.
 - **`access.ts`**
   - Permission constants:
     - `project:admin`, `members:manage`, `settings:write`, `schema:write`
@@ -340,7 +344,7 @@ Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts
   - `versions` query `{entryId}`. Returns revision, stage, locale, `_creationTime` and createdBy, newest first.
   - `search` query `{environmentId, modelApiId, stage, locale, text}`. Uses `withSearchIndex("search_text")` filtered on all 4 filter fields and returns `.take(20)` items in the `get` shape.
 
-Tests (`convex/*.test.ts`) use `convexTest(schema, modules)` with `modules = import.meta.glob("./**/*.ts")` and `t.withIdentity({subject: "alice|s1"})`. Auth tables don't need registering, because `requireUserId` reads only the identity. Cases are listed under Verification.
+Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `convexTest(schema, modules)` and registers the Convex Auth core, password and username components. `signUp(t, name)` signs up for real and returns `t.withIdentity(sessionIdentity(tokens))`. Vitest loads Argon2id's `.wasm` through `vite-plugin-wasm-module` and sets `CONVEX_CLOUD_URL`. Cases are listed under Verification.
 
 ### Step 4a — `packages/convex-solid` (`@tessera/convex-solid`): Convex + TanStack Solid Query + Convex Auth bindings
 - **Package setup:**
@@ -359,7 +363,7 @@ Tests (`convex/*.test.ts`) use `convexTest(schema, modules)` with `modules = imp
   - It holds one subscription per page, chained by `continueCursor`, and exposes `results`, `status` and `loadMore(n)`.
   - It honors `splitCursor`/`pageStatus` splits.
   - If the installed `convex` exports a framework-agnostic paginated client, wrap that instead.
-- **Auth:** `ConvexAuthProvider` wraps `AuthClient` from `@convex-dev/auth/browser` (SPA mode, localStorage `TokenStorage`) and calls `client.setAuth(fetchToken)`.
+- **Auth:** `ConvexAuthProvider` wraps `AuthClient` from `@convex-dev/auth/browser` (SPA mode, localStorage `TokenStorage`) with the `api.auth.refreshSession`, `api.auth.signOut` and `api.auth.isAuthenticated` references, and calls `client.setAuth(fetchToken)`. Sign-up and sign-in call `signUpWithUsernamePassword` / `signInWithUsernamePassword` and hand the returned tokens to the `AuthClient`.
   - `useConvexAuth()` returns the accessors `isLoading()` and `isAuthenticated()`.
   - `useAuthActions()` returns `{ signIn, signOut }`.
   - Read the exact `AuthClient` API from the installed `dist/browser/sessionManager.d.ts` at implementation time.
@@ -403,7 +407,7 @@ Tests (`convex/*.test.ts`) use `convexTest(schema, modules)` with `modules = imp
     - While loading, it shows a spinner.
     - When unauthenticated, it renders `<Navigate to="/sign-in" />`.
     - When authenticated, it calls `instance.ensureMember` once (in `onMount`/`createEffect`) and then renders `<Outlet />`.
-  - `sign-in.tsx`: a form built with `createForm` (`src/lib/form.ts`, over `@tanstack/form-core`) plus Zod (email; password ≥8 chars), on `Field` + `Input` + `PasswordInput`, with sign-in and sign-up `Tabs`. It calls `useAuthActions().signIn("password", {email, password, flow})`.
+  - `sign-in.tsx`: a form built with `createForm` (`src/lib/form.ts`, over `@tanstack/form-core`) plus Zod (username; password ≥ Convex Auth's minimum), on `Field` + `Input` + `PasswordInput`, with sign-in and sign-up `Tabs`. It calls the username + password sign-up/sign-in through `@tessera/convex-solid` and shows the method's `userError` codes (e.g. `USERNAME_TAKEN`, `INVALID_CREDENTIALS`).
   - `_authed/index.tsx` redirects to `/projects`.
   - `_authed/projects/index.tsx`: the project list plus a "New project" `Dialog` (name, plus a slug auto-derived from the name and editable). `CONFLICT` and `FORBIDDEN` errors are shown as `Toast`s.
   - `_authed/projects/$slug.tsx`: the layout, with a sidebar (Schema, Content → one link per non-component model). `_authed/projects/$slug/index.tsx` redirects to `schema`.
@@ -515,7 +519,7 @@ Run from `/Users/johnlong/Code/cms` after the last edit:
 6. **Manual end-to-end in the browser.**
    - Start `pnpm dev`: Turborepo runs `convex dev` (backend) and `vite dev` (studio). Before the first run, set up the Convex Auth env vars on the dev deployment per its setup command.
    - Open the Studio URL Vite prints, in a new browser tab, and do the following:
-     1. Sign up as `owner@example.com`.
+     1. Sign up as `owner`.
      2. Create project "Demo".
      3. On Schema, add model `Post`, then add fields:
         - `title` (string, required, filterable, title);
@@ -528,7 +532,6 @@ Run from `/Users/johnlong/Code/cms` after the last edit:
 
 ## Assumptions & contingencies
 - **Convex Auth 2.x setup differs from the Step 3 description** (component vs. `authTables`, provider import paths): follow the official 2.x setup docs exactly. Keep `requireUserId` as the only code that reads identity.
-- **`identity.subject` has no `userId|sessionId` form:** use the whole subject. The split already handles this.
 - **Solid 2 compatibility:** the ui-sdk Solid package requires Solid 2, and the TanStack Solid 2 packages are RCs.
   - If `@tanstack/form-core@2.0.0-alpha.3` (the v2 API, with docs still being written) blocks the adapter, use `@tanstack/form-core@1.33.6`. Report it.
   - If `@tanstack/solid-table` v10 ships before implementation, use it instead of `<For>`.

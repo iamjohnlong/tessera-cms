@@ -1,0 +1,25 @@
+{
+  "name": "@tessera/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "convex dev --typecheck disable",
+    "codegen": "convex codegen --typecheck disable",
+    "typecheck": "tsc -p convex",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@convex-dev/auth": "catalog:",
+    "@tessera/core": "workspace:*",
+    "convex": "catalog:"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "catalog:",
+    "@typescript/native": "catalog:",
+    "convex-test": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-wasm-module": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -48,7 +48,8 @@ export function buildSearchText(model: ModelDef, storedData: StoredData): string
 /** Appends the text nodes of a ProseMirror JSON node, one paragraph-level block per part. */
 function collectRichText(node: unknown, parts: string[]): void {
   if (typeof node !== "object" || node === null) return;
-  const { text, content } = node as { text?: unknown; content?: unknown };
-  if (typeof text === "string") parts.push(text);
-  if (Array.isArray(content)) for (const child of content) collectRichText(child, parts);
+  if ("text" in node && typeof node.text === "string") parts.push(node.text);
+  if ("content" in node && Array.isArray(node.content)) {
+    for (const child of node.content) collectRichText(child, parts);
+  }
 }
