@@ -245,7 +245,7 @@ export function DateField(
       >
         <div class="flex items-center gap-2">
           <DatePickerInput />
-          <DatePickerTrigger aria-label={`Choose ${props.label}`}>Pick</DatePickerTrigger>
+          <DatePickerTrigger aria-label={`Choose ${props.label}`} />
         </div>
       </DatePicker>
     </FieldShell>

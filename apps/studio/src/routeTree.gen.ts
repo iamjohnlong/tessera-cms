@@ -13,6 +13,11 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
+import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
+import { Route as AuthedProjectsSlugIndexRouteImport } from './routes/_authed/projects/$slug/index'
+import { Route as AuthedProjectsSlugSchemaRouteImport } from './routes/_authed/projects/$slug/schema'
+import { Route as AuthedProjectsSlugContentModelApiIdIndexRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/index'
+import { Route as AuthedProjectsSlugContentModelApiIdEntryIdRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/$entryId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -33,30 +38,97 @@ const AuthedProjectsIndexRoute = AuthedProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedProjectsSlugRoute = AuthedProjectsSlugRouteImport.update({
+  id: '/projects/$slug',
+  path: '/projects/$slug',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedProjectsSlugIndexRoute = AuthedProjectsSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedProjectsSlugRoute,
+} as any)
+const AuthedProjectsSlugSchemaRoute =
+  AuthedProjectsSlugSchemaRouteImport.update({
+    id: '/schema',
+    path: '/schema',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
+const AuthedProjectsSlugContentModelApiIdIndexRoute =
+  AuthedProjectsSlugContentModelApiIdIndexRouteImport.update({
+    id: '/content/$modelApiId/',
+    path: '/content/$modelApiId/',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
+const AuthedProjectsSlugContentModelApiIdEntryIdRoute =
+  AuthedProjectsSlugContentModelApiIdEntryIdRouteImport.update({
+    id: '/content/$modelApiId/$entryId',
+    path: '/content/$modelApiId/$entryId',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/sign-in': typeof SignInRoute
+  '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
+  '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
+  '/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
+  '/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
+  '/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof AuthedIndexRoute
   '/projects': typeof AuthedProjectsIndexRoute
+  '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
+  '/projects/$slug': typeof AuthedProjectsSlugIndexRoute
+  '/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
+  '/projects/$slug/content/$modelApiId': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/_authed/projects/': typeof AuthedProjectsIndexRoute
+  '/_authed/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
+  '/_authed/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
+  '/_authed/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
+  '/_authed/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/projects/'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/projects/$slug'
+    | '/projects/'
+    | '/projects/$slug/schema'
+    | '/projects/$slug/'
+    | '/projects/$slug/content/$modelApiId/$entryId'
+    | '/projects/$slug/content/$modelApiId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/' | '/projects'
-  id: '__root__' | '/_authed' | '/sign-in' | '/_authed/' | '/_authed/projects/'
+  to:
+    | '/sign-in'
+    | '/'
+    | '/projects'
+    | '/projects/$slug/schema'
+    | '/projects/$slug'
+    | '/projects/$slug/content/$modelApiId/$entryId'
+    | '/projects/$slug/content/$modelApiId'
+  id:
+    | '__root__'
+    | '/_authed'
+    | '/sign-in'
+    | '/_authed/'
+    | '/_authed/projects/$slug'
+    | '/_authed/projects/'
+    | '/_authed/projects/$slug/schema'
+    | '/_authed/projects/$slug/'
+    | '/_authed/projects/$slug/content/$modelApiId/$entryId'
+    | '/_authed/projects/$slug/content/$modelApiId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -94,16 +166,72 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedProjectsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/projects/$slug': {
+      id: '/_authed/projects/$slug'
+      path: '/projects/$slug'
+      fullPath: '/projects/$slug'
+      preLoaderRoute: typeof AuthedProjectsSlugRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/projects/$slug/': {
+      id: '/_authed/projects/$slug/'
+      path: '/'
+      fullPath: '/projects/$slug/'
+      preLoaderRoute: typeof AuthedProjectsSlugIndexRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
+    '/_authed/projects/$slug/schema': {
+      id: '/_authed/projects/$slug/schema'
+      path: '/schema'
+      fullPath: '/projects/$slug/schema'
+      preLoaderRoute: typeof AuthedProjectsSlugSchemaRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
+    '/_authed/projects/$slug/content/$modelApiId/': {
+      id: '/_authed/projects/$slug/content/$modelApiId/'
+      path: '/content/$modelApiId'
+      fullPath: '/projects/$slug/content/$modelApiId/'
+      preLoaderRoute: typeof AuthedProjectsSlugContentModelApiIdIndexRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
+    '/_authed/projects/$slug/content/$modelApiId/$entryId': {
+      id: '/_authed/projects/$slug/content/$modelApiId/$entryId'
+      path: '/content/$modelApiId/$entryId'
+      fullPath: '/projects/$slug/content/$modelApiId/$entryId'
+      preLoaderRoute: typeof AuthedProjectsSlugContentModelApiIdEntryIdRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
   }
 }
 
+interface AuthedProjectsSlugRouteChildren {
+  AuthedProjectsSlugSchemaRoute: typeof AuthedProjectsSlugSchemaRoute
+  AuthedProjectsSlugIndexRoute: typeof AuthedProjectsSlugIndexRoute
+  AuthedProjectsSlugContentModelApiIdEntryIdRoute: typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
+  AuthedProjectsSlugContentModelApiIdIndexRoute: typeof AuthedProjectsSlugContentModelApiIdIndexRoute
+}
+
+const AuthedProjectsSlugRouteChildren: AuthedProjectsSlugRouteChildren = {
+  AuthedProjectsSlugSchemaRoute: AuthedProjectsSlugSchemaRoute,
+  AuthedProjectsSlugIndexRoute: AuthedProjectsSlugIndexRoute,
+  AuthedProjectsSlugContentModelApiIdEntryIdRoute:
+    AuthedProjectsSlugContentModelApiIdEntryIdRoute,
+  AuthedProjectsSlugContentModelApiIdIndexRoute:
+    AuthedProjectsSlugContentModelApiIdIndexRoute,
+}
+
+const AuthedProjectsSlugRouteWithChildren =
+  AuthedProjectsSlugRoute._addFileChildren(AuthedProjectsSlugRouteChildren)
+
 interface AuthedRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedProjectsSlugRoute: typeof AuthedProjectsSlugRouteWithChildren
   AuthedProjectsIndexRoute: typeof AuthedProjectsIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedProjectsSlugRoute: AuthedProjectsSlugRouteWithChildren,
   AuthedProjectsIndexRoute: AuthedProjectsIndexRoute,
 }
 

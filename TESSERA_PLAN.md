@@ -76,7 +76,7 @@ Create these files at the repo root:
     | Tooling | `turbo` 2.11.13 · `@biomejs/biome` 2.6.10 · `vitest` 5.2.0-beta.1 · `@typescript/native` → `npm:typescript@7.1.1-rc` · `typescript` → `npm:@typescript/typescript6@6.0.2` |
     | Convex | `convex` 1.51.1 · `convex-helpers` 0.1.138 · `convex-test` 0.0.76 · `@convex-dev/auth` 2.1.0 · `@edge-runtime/vm` 5.0.0 |
     | Solid | `solid-js` 2.0.4 · `@solidjs/web` 2.0.4 · `@solidjs/vite-plugin` 3.0.1 · `vite` 8.4.1 |
-    | TanStack | `@tanstack/solid-start` 2.0.0-rc.12 · `@tanstack/solid-router` 2.0.0-rc.12 · `@tanstack/solid-query` 6.0.0-rc.6 · `@tanstack/solid-router-ssr-query` 2.0.0-rc.9 · `@tanstack/form-core` 2.0.0-alpha.3 |
+    | TanStack | `@tanstack/solid-start` 2.0.0-rc.12 · `@tanstack/solid-router` 2.0.0-rc.12 · `@tanstack/solid-query` 6.0.0-rc.6 · `@tanstack/solid-router-ssr-query` 2.0.0-rc.9 · `@tanstack/form-core` 1.33.6 (2.0.0-alpha.3 skipped: undocumented API) |
     | UI | `@ui-sdk/solid` 0.1.0-beta.24 · `@ui-sdk/core` 0.1.0-beta.24 · `tailwindcss` 4.3.5 · `@tailwindcss/vite` 4.3.5 |
     | Validation | `zod` 4.6.7 |
     | Phase 1 (not installed in P0) | `@convex-dev/agent` 0.7.12-beta.0 · `ai` 7.1.1 · `@auth/core` 0.41.3 (OAuth providers) |
@@ -393,7 +393,7 @@ Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `co
     - Drop the example's `nitro()` plugin in P0. Self-host packaging comes in P1.
     - The docs' `npx @tanstack/cli create --framework solid` scaffolds the Solid 1 (v1) line, so it isn't used.
   - Add `convex`, `@tanstack/solid-query`, `@tanstack/solid-router-ssr-query`, `@tanstack/form-core`, `zod`, and the workspace packages `@tessera/backend`, `@tessera/core`, `@tessera/convex-solid` and `@tessera/ui`. Import `@tessera/ui/styles.css` in the root route.
-  - `src/lib/form.ts`: `createForm(opts)` wraps `new FormApi(opts)` from `@tanstack/form-core`. It mounts in `onMount`, unmounts in `onCleanup`, and mirrors `form.store` into a Solid signal through `store.subscribe`. `createField(form, name)` does the same for `FieldApi`. Only the APIs the Studio uses are covered: values, field errors, `handleChange`/`handleBlur`, `handleSubmit`, `isSubmitting`.
+  - `src/lib/form.ts`: `createForm(opts)` wraps `new FormApi(opts)` from `@tanstack/form-core` **1.33.6** (the 2.0 alpha's API is undocumented, so the fallback below was taken). It mounts in `onSettled` and mirrors `form.store` into a Solid signal through `store.subscribe`. Field state is read from the form's values, with server errors (`setErrors`) in a separate signal; there is no `createField`/`FieldApi` wrapper. Only the APIs the Studio uses are covered: values, `setValue`, field errors, `submit`, `reset`, `isSubmitting`.
   - `vite.config.ts`: if `VITE_CONVEX_URL` isn't set, read `../../packages/backend/.env.local` with `loadEnv(mode, backendDir, "")`, and set `define["import.meta.env.VITE_CONVEX_URL"]` to `CONVEX_URL ?? VITE_CONVEX_URL`.
   - `src/router.tsx`: `getRouter()` creates the `ConvexQueryClient` (from `@tessera/convex-solid`) and a `QueryClient` with `queryKeyHashFn: convexQueryClient.hashFn()`, `queryFn: convexQueryClient.queryFn()` and `staleTime: Infinity`.
     - It calls `connect` and puts `{queryClient, convexQueryClient}` in the router context.
@@ -426,7 +426,7 @@ Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `co
     - Data comes from `createPaginatedQuery(api.entries.list, args, {initialNumItems: 25})` (from `@tessera/convex-solid`), with a "Load more" button.
     - A stage `SegmentedControl` (DRAFT/PUBLISHED) and a locale `Select` from the environment's locales.
     - A "New entry" button that navigates to `$entryId = "new"`.
-  - `_authed/projects/$slug/content/$modelApiId/$entryId.tsx`: the entry editor, generated from the model with `createForm`/`createField` (TanStack `form-core`). With `$entryId === "new"` it is in create mode. Widgets by field type, all from `@tessera/ui`:
+  - `_authed/projects/$slug/content/$modelApiId/$entryId.tsx`: the entry editor, generated from the model with `createForm` (TanStack `form-core`). With `$entryId === "new"` it is in create mode; the entry is created on its first save, and the page moves to its URL once the whole action (save, or save + publish) succeeds, so inline errors survive. Widgets by field type, all from `@tessera/ui`:
     - string, slug, email, url → `Input`;
     - text, markdown → `Textarea`;
     - int, float → `NumberInput`;
