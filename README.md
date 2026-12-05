@@ -1,0 +1,41 @@
+# Tessera
+
+Tessera is an open-source (MIT) headless CMS built on [Convex](https://convex.dev): GraphQL-first, real-time, and self-hostable, with every feature free. It aims for full parity with Hygraph (content modeling, localization, stages, versions, workflows, federation) and adds schema changesets shared by the visual builder, schema-as-code and an AI Model Copilot, live content over WebSockets, and unlimited locales, stages and environments.
+
+## Repository layout
+
+```
+apps/studio/            Editor app: TanStack Start + Solid 2, ui-sdk components, Tailwind v4
+packages/core/          Pure TypeScript: schema validators, changeset engine, entry validation, indexing
+packages/backend/       Convex schema and functions
+packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
+packages/ui/            Tessera component kit on ui-sdk (@ui-sdk/solid)
+docs/                   Feature catalog, architecture, roadmap, competitive research
+```
+
+The workspace uses pnpm workspaces with a version catalog (`pnpm-workspace.yaml`) and Turborepo for tasks.
+
+## Prerequisites
+
+- Node.js 22 or newer
+- pnpm 12 (`corepack enable` picks up the version in `package.json`)
+
+## Getting started
+
+```sh
+pnpm install
+pnpm dev        # runs `convex dev` (backend) and `vite dev` (studio) together
+```
+
+Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
+
+## Documentation
+
+- [Feature catalog](docs/FEATURES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Competitive research](docs/COMPETITIVE-RESEARCH.md)
+
+## License
+
+MIT, see [LICENSE](LICENSE). The ui-sdk packages (`@ui-sdk/*`) are Apache-2.0, which is compatible.

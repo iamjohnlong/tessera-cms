@@ -1,0 +1,43 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# One version per dependency across the workspace. Versions were checked against
+# each project's release page on 2026-12-05 (newest of stable/rc/beta/alpha).
+catalog:
+  # Tooling
+  "@biomejs/biome": 2.6.10
+  turbo: 2.11.13
+  vitest: 5.2.0-beta.1
+  # TS 7 (native) runs typecheck; `typescript` stays on TS 6 for tools that need the JS compiler API.
+  "@typescript/native": npm:typescript@7.1.1-rc
+  typescript: npm:@typescript/typescript6@6.0.2
+
+  # Convex
+  convex: 1.51.1
+  convex-helpers: 0.1.138
+  convex-test: 0.0.76
+  "@convex-dev/auth": 2.1.0
+  "@edge-runtime/vm": 5.0.0
+
+  # Solid 2
+  solid-js: 2.0.4
+  "@solidjs/web": 2.0.4
+  "@solidjs/vite-plugin": 3.0.1
+  vite: 8.4.1
+
+  # TanStack (Solid 2 line)
+  "@tanstack/solid-start": 2.0.0-rc.12
+  "@tanstack/solid-router": 2.0.0-rc.12
+  "@tanstack/solid-query": 6.0.0-rc.6
+  "@tanstack/solid-router-ssr-query": 2.0.0-rc.9
+  "@tanstack/form-core": 2.0.0-alpha.3
+
+  # UI
+  "@ui-sdk/solid": 0.1.0-beta.24
+  "@ui-sdk/core": 0.1.0-beta.24
+  tailwindcss: 4.3.5
+  "@tailwindcss/vite": 4.3.5
+
+  # Validation
+  zod: 4.6.7
