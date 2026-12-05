@@ -1,0 +1,37 @@
+{
+  "name": "@tessera/studio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@solidjs/web": "catalog:",
+    "@tanstack/form-core": "catalog:",
+    "@tanstack/solid-query": "catalog:",
+    "@tanstack/solid-router": "catalog:",
+    "@tanstack/solid-router-ssr-query": "catalog:",
+    "@tanstack/solid-start": "catalog:",
+    "@tessera/backend": "workspace:*",
+    "@tessera/convex-solid": "workspace:*",
+    "@tessera/core": "workspace:*",
+    "@tessera/ui": "workspace:*",
+    "@ui-sdk/core": "catalog:",
+    "@ui-sdk/solid": "catalog:",
+    "convex": "catalog:",
+    "solid-js": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

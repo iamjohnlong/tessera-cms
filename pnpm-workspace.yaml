@@ -19,6 +19,7 @@ catalog:
   # Convex
   convex: 1.51.1
   convex-helpers: 0.1.138
+  "@types/node": 26.6.11
   convex-test: 0.0.76
   "@convex-dev/auth": 2.1.0
   "@edge-runtime/vm": 5.0.0
@@ -36,7 +37,7 @@ catalog:
   "@tanstack/solid-router": 2.0.0-rc.12
   "@tanstack/solid-query": 6.0.0-rc.6
   "@tanstack/solid-router-ssr-query": 2.0.0-rc.9
-  "@tanstack/form-core": 2.0.0-alpha.3
+  "@tanstack/form-core": 1.33.6 # 2.0 alpha API is undocumented; see plan contingencies
 
   # UI
   "@ui-sdk/solid": 0.1.0-beta.24

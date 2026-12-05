@@ -47,9 +47,7 @@ export function ToastHost() {
         <Toast class="rounded-lg border border-line bg-surface p-3 shadow-lg">
           <ToastTitle class="text-sm font-medium" />
           <ToastDescription class="text-xs text-muted" />
-          <ToastClose aria-label="Dismiss" class="absolute top-2 right-2 text-muted">
-            ×
-          </ToastClose>
+          <ToastClose aria-label="Dismiss" class="absolute top-2 right-2 text-muted" />
         </Toast>
       )}
     </ToastRegion>

@@ -99,7 +99,7 @@ export function PasswordField(
         autoComplete={props.autocomplete}
       >
         <PasswordInputControl />
-        <PasswordInputToggle aria-label="Show password">Show</PasswordInputToggle>
+        <PasswordInputToggle aria-label="Show password" />
       </PasswordInput>
     </FieldShell>
   );
