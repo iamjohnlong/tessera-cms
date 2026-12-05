@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { createFileRoute } from "@tanstack/solid-router";
+import { createFileRoute, Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { slugify } from "@tessera/core";
 import { Button, TextField } from "@tessera/ui";
@@ -49,7 +49,14 @@ function ProjectsPage() {
           >
             {(project) => (
               <li class="flex items-center justify-between p-4">
-                <span class="font-medium">{project.name}</span>
+                <Link
+                  to="/projects/$slug"
+                  params={{ slug: project.slug }}
+                  search={{ env: "main" }}
+                  class="font-medium hover:underline"
+                >
+                  {project.name}
+                </Link>
                 <span class="font-mono text-xs text-muted">{project.slug}</span>
               </li>
             )}

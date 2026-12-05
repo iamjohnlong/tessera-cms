@@ -5,6 +5,7 @@ import { getInstanceRole, requirePermission, SYSTEM_ROLES } from "./lib/access";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { loadSnapshot } from "./lib/snapshot";
 
 export const PROJECT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 
@@ -52,6 +53,35 @@ export const getBySlug = query({
     if (!project) fail("NOT_FOUND", "Project not found");
     const { permissions } = await requirePermission(ctx, project._id, "content:read");
     return { project: toProject(project), permissions: [...permissions] };
+  },
+});
+
+/**
+ * Everything the Studio's project layout needs in one subscription: the project, the caller's
+ * permissions, one environment and its schema.
+ */
+export const workspace = query({
+  args: { slug: v.string(), environmentApiId: v.string() },
+  handler: async (ctx, { slug, environmentApiId }) => {
+    const project = await ctx.db
+      .query("projects")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!project) fail("NOT_FOUND", "Project not found");
+    const { permissions } = await requirePermission(ctx, project._id, "content:read");
+    const environment = await ctx.db
+      .query("environments")
+      .withIndex("by_project_apiId", (q) =>
+        q.eq("projectId", project._id).eq("apiId", environmentApiId),
+      )
+      .unique();
+    if (!environment) fail("NOT_FOUND", `Environment "${environmentApiId}" not found`);
+    return {
+      project: toProject(project),
+      permissions: [...permissions],
+      environment,
+      snapshot: await loadSnapshot(ctx, environment._id),
+    };
   },
 });
 
