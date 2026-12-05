@@ -1,0 +1,240 @@
+import { buildSearchText, indexValues } from "@tessera/core";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+import {
+  clearDocumentRows,
+  deleteEntryEverywhere,
+  fieldLivesIn,
+  NEUTRAL_LOCALE,
+  reindexDocument,
+  replaceDocumentData,
+} from "./lib/entryStore";
+import { loadModel } from "./lib/snapshot";
+
+/**
+ * Content clean-up after schema changes. Each mutation handles one page and reschedules itself
+ * with the next cursor until done, staying inside Convex's per-transaction limits. All of them
+ * are idempotent, so a re-run after a failure is safe.
+ */
+
+const cursorV = v.union(v.string(), v.null());
+const fieldArgs = {
+  environmentId: v.id("environments"),
+  modelId: v.string(),
+  fieldId: v.string(),
+  cursor: cursorV,
+};
+
+/** Entries per run when a run touches every document of an entry. */
+const ENTRY_BATCH = 50;
+/** Documents per run when a run touches one document at a time. */
+const DOCUMENT_BATCH = 200;
+
+export const purgeModel = internalMutation({
+  args: { environmentId: v.id("environments"), modelId: v.string(), cursor: cursorV },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("entries")
+      .withIndex("by_env_model", (q) =>
+        q.eq("environmentId", args.environmentId).eq("modelId", args.modelId),
+      )
+      .paginate({ numItems: ENTRY_BATCH, cursor: args.cursor });
+    for (const entry of page.page) await deleteEntryEverywhere(ctx, entry._id);
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.purgeModel, {
+        ...args,
+        cursor: page.continueCursor,
+      });
+    }
+    return null;
+  },
+});
+
+/** Removes a deleted (or retyped) field's values and its index and reference rows. */
+export const purgeField = internalMutation({
+  args: fieldArgs,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    const page = await documentsPage(ctx, args, DOCUMENT_BATCH);
+    for (const doc of page.page) {
+      await clearDocumentRows(ctx, doc, args.fieldId);
+      if (!(args.fieldId in doc.data)) continue;
+      const { [args.fieldId]: _removed, ...data } = doc.data;
+      await ctx.db.patch(doc._id, {
+        data,
+        searchText: model ? buildSearchText(model, data) : doc.searchText,
+      });
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.purgeField, {
+        ...args,
+        cursor: page.continueCursor,
+      });
+    }
+    return null;
+  },
+});
+
+/** Backfills `fieldIndex` rows for a field that just became filterable. */
+export const reindexField = internalMutation({
+  args: fieldArgs,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    const field = model?.fields.find((candidate) => candidate.id === args.fieldId);
+    if (!field) return null;
+    const page = await documentsPage(ctx, args, DOCUMENT_BATCH);
+    for (const doc of page.page) {
+      if (!fieldLivesIn(field, doc.locale)) continue;
+      await clearDocumentRows(ctx, doc, field.id);
+      for (const value of indexValues(field, doc.data[field.id])) {
+        await ctx.db.insert("fieldIndex", {
+          environmentId: doc.environmentId,
+          modelId: doc.modelId,
+          stage: doc.stage,
+          locale: doc.locale,
+          fieldId: field.id,
+          value,
+          entryId: doc.entryId,
+        });
+      }
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.reindexField, {
+        ...args,
+        cursor: page.continueCursor,
+      });
+    }
+    return null;
+  },
+});
+
+/** Drops the `fieldIndex` rows of a field that is no longer filterable. */
+export const purgeFieldIndex = internalMutation({
+  args: fieldArgs,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    const field = model?.fields.find((candidate) => candidate.id === args.fieldId);
+    const page = await documentsPage(ctx, args, DOCUMENT_BATCH);
+    for (const doc of page.page) {
+      // Reference rows stay: they back reverse lookups, not filters.
+      const rows = await ctx.db
+        .query("fieldIndex")
+        .withIndex("by_entry", (q) =>
+          q.eq("entryId", doc.entryId).eq("stage", doc.stage).eq("locale", doc.locale),
+        )
+        .collect();
+      for (const row of rows) if (row.fieldId === args.fieldId) await ctx.db.delete(row._id);
+    }
+    if (!page.isDone && !field?.filterable) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.purgeFieldIndex, {
+        ...args,
+        cursor: page.continueCursor,
+      });
+    }
+    return null;
+  },
+});
+
+/**
+ * Moves a field's values after its `localized` flag changed. Becoming localized moves the
+ * neutral value into the default-locale document; becoming neutral moves the default-locale
+ * value into the neutral document and drops the field from every other locale.
+ */
+export const relocalizeField = internalMutation({
+  args: { ...fieldArgs, toLocalized: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const environment = await ctx.db.get(args.environmentId);
+    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    if (!environment || !model) return null;
+    const { fieldId } = args;
+    const page = await ctx.db
+      .query("entries")
+      .withIndex("by_env_model", (q) =>
+        q.eq("environmentId", args.environmentId).eq("modelId", args.modelId),
+      )
+      .paginate({ numItems: ENTRY_BATCH, cursor: args.cursor });
+
+    for (const entry of page.page) {
+      for (const { apiId: stage } of environment.stages) {
+        const docs = await ctx.db
+          .query("entryDocuments")
+          .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", stage))
+          .collect();
+        const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE);
+        if (!neutral) continue;
+        const defaultDoc = docs.find((doc) => doc.locale === environment.defaultLocale);
+
+        if (args.toLocalized) {
+          if (!(fieldId in neutral.data)) continue;
+          const { [fieldId]: value, ...rest } = neutral.data;
+          await replaceDocumentData(ctx, neutral, rest, model);
+          if (defaultDoc) {
+            await replaceDocumentData(
+              ctx,
+              defaultDoc,
+              { ...defaultDoc.data, [fieldId]: value },
+              model,
+            );
+          } else {
+            const data = { [fieldId]: value };
+            const searchText = buildSearchText(model, data);
+            const docId = await ctx.db.insert("entryDocuments", {
+              projectId: neutral.projectId,
+              environmentId: neutral.environmentId,
+              modelId: neutral.modelId,
+              entryId: neutral.entryId,
+              stage,
+              locale: environment.defaultLocale,
+              data,
+              searchText,
+              updatedAt: neutral.updatedAt,
+              updatedBy: neutral.updatedBy,
+              ...(neutral.publishedAt === undefined ? {} : { publishedAt: neutral.publishedAt }),
+            });
+            const inserted = await ctx.db.get(docId);
+            if (inserted) await reindexDocument(ctx, inserted, model);
+          }
+          continue;
+        }
+
+        const value = defaultDoc?.data[fieldId];
+        for (const doc of docs) {
+          if (doc.locale === NEUTRAL_LOCALE || !(fieldId in doc.data)) continue;
+          const { [fieldId]: _removed, ...rest } = doc.data;
+          await replaceDocumentData(ctx, doc, rest, model);
+        }
+        if (value !== undefined) {
+          await replaceDocumentData(ctx, neutral, { ...neutral.data, [fieldId]: value }, model);
+        }
+      }
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.relocalizeField, {
+        ...args,
+        cursor: page.continueCursor,
+      });
+    }
+    return null;
+  },
+});
+
+/** One page of a model's documents across all stages and locales. */
+function documentsPage(
+  ctx: MutationCtx,
+  args: { environmentId: Id<"environments">; modelId: string; cursor: string | null },
+  numItems: number,
+) {
+  return ctx.db
+    .query("entryDocuments")
+    .withIndex("by_list", (q) =>
+      q.eq("environmentId", args.environmentId).eq("modelId", args.modelId),
+    )
+    .paginate({ numItems, cursor: args.cursor });
+}

@@ -1,0 +1,159 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type Backend,
+  changeSchema,
+  errorCode,
+  newBackend,
+  postModel,
+  setupProject,
+} from "../test/setup";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+/** Writes one DRAFT entry of Post straight to the tables, as entries.create would. */
+async function seedPostEntry(
+  t: Backend,
+  projectId: Id<"projects">,
+  environmentId: Id<"environments">,
+  data: Record<string, unknown>,
+) {
+  return await t.run(async (ctx) => {
+    const entryId = await ctx.db.insert("entries", {
+      projectId,
+      environmentId,
+      modelId: postModel.id,
+      createdBy: "seed",
+      updatedBy: "seed",
+      updatedAt: 0,
+      revision: 0,
+    });
+    await ctx.db.insert("entryDocuments", {
+      projectId,
+      environmentId,
+      modelId: postModel.id,
+      entryId,
+      stage: "DRAFT",
+      locale: "*",
+      data,
+      searchText: "",
+      updatedAt: 0,
+      updatedBy: "seed",
+    });
+    for (const [fieldId, value] of Object.entries(data)) {
+      if (fieldId !== "fld_published") continue;
+      await ctx.db.insert("fieldIndex", {
+        environmentId,
+        modelId: postModel.id,
+        stage: "DRAFT",
+        locale: "*",
+        fieldId,
+        value: value as string,
+        entryId,
+      });
+    }
+    return entryId;
+  });
+}
+
+describe("changesets", () => {
+  it("applies a proposed changeset and bumps the schema version", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    const result = await changeSchema(owner, environmentId, [
+      { op: "createModel", model: postModel },
+    ]);
+    expect(result).toEqual({ schemaVersion: 1 });
+    const { snapshot, schemaVersion } = await owner.query(api.models.getSnapshot, {
+      environmentId,
+    });
+    expect(schemaVersion).toBe(1);
+    expect(snapshot.models).toEqual([postModel]);
+  });
+
+  it("rejects an invalid changeset at propose time", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    const invalid = { ...postModel, apiId: "1post" };
+    expect(
+      await errorCode(
+        owner.mutation(api.changesets.propose, {
+          environmentId,
+          title: "bad",
+          source: "ui",
+          ops: [{ op: "createModel", model: invalid }],
+        }),
+      ),
+    ).toBe("INVALID_SCHEMA");
+  });
+
+  it("refuses a changeset proposed against an older schema version", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    const propose = (title: string) =>
+      owner.mutation(api.changesets.propose, {
+        environmentId,
+        title,
+        source: "ui",
+        ops: [{ op: "createModel", model: postModel }],
+      });
+    const first = await propose("first");
+    const second = await propose("second");
+    await owner.mutation(api.changesets.apply, { changesetId: first, confirmDestructive: false });
+    expect(
+      await errorCode(
+        owner.mutation(api.changesets.apply, { changesetId: second, confirmDestructive: false }),
+      ),
+    ).toBe("STALE_CHANGESET");
+  });
+
+  it("requires confirmation to delete a field, then purges its values and index rows", async () => {
+    const t = newBackend();
+    const { owner, projectId, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    await seedPostEntry(t, projectId, environmentId, {
+      fld_published: "2026-01-01",
+      fld_body: "x",
+    });
+
+    const deleteOp = [
+      { op: "deleteField" as const, modelId: postModel.id, fieldId: "fld_published" },
+    ];
+    expect(await errorCode(changeSchema(owner, environmentId, deleteOp))).toBe(
+      "CONFIRMATION_REQUIRED",
+    );
+    await changeSchema(owner, environmentId, deleteOp, true);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const { docs, indexRows } = await t.run(async (ctx) => ({
+      docs: await ctx.db.query("entryDocuments").collect(),
+      indexRows: await ctx.db.query("fieldIndex").collect(),
+    }));
+    expect(docs.map((doc) => doc.data)).toEqual([{ fld_body: "x" }]);
+    expect(indexRows.filter((row) => row.fieldId === "fld_published")).toEqual([]);
+  });
+
+  it("backfills fieldIndex rows when a field becomes filterable", async () => {
+    const t = newBackend();
+    const { owner, projectId, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    const entryId = await seedPostEntry(t, projectId, environmentId, { fld_rating: 4 });
+
+    await changeSchema(owner, environmentId, [
+      {
+        op: "updateField",
+        modelId: postModel.id,
+        fieldId: "fld_rating",
+        patch: { filterable: true },
+      },
+    ]);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const rows = await t.run((ctx) => ctx.db.query("fieldIndex").collect());
+    expect(rows.filter((row) => row.fieldId === "fld_rating")).toEqual([
+      expect.objectContaining({ entryId, stage: "DRAFT", locale: "*", value: 4 }),
+    ]);
+  });
+});

@@ -9,12 +9,17 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as changesets from "../changesets.js";
 import type * as environments from "../environments.js";
 import type * as instance from "../instance.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_entryStore from "../lib/entryStore.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_snapshot from "../lib/snapshot.js";
+import type * as maintenance from "../maintenance.js";
+import type * as models from "../models.js";
 import type * as projects from "../projects.js";
 import type * as users from "../users.js";
 
@@ -26,12 +31,17 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  changesets: typeof changesets;
   environments: typeof environments;
   instance: typeof instance;
   "lib/access": typeof lib_access;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
+  "lib/entryStore": typeof lib_entryStore;
   "lib/errors": typeof lib_errors;
+  "lib/snapshot": typeof lib_snapshot;
+  maintenance: typeof maintenance;
+  models: typeof models;
   projects: typeof projects;
   users: typeof users;
 }>;

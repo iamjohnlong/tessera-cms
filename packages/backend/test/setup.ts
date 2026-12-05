@@ -2,9 +2,11 @@
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerUsername } from "@convex-dev/auth/components/username/test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
+import type { FieldDef, ModelDef, SchemaOp } from "@tessera/core";
 import { ConvexError } from "convex/values";
-import { convexTest, type TestConvex } from "convex-test";
+import { convexTest, type TestConvex, type TestConvexForDataModel } from "convex-test";
 import { api } from "../convex/_generated/api";
+import type { DataModel, Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 
 /** Convex function modules and generated code, without tests and type declarations. */
@@ -27,8 +29,11 @@ export function newBackend(): Backend {
   return t;
 }
 
+/** A test client calling as one signed-in session. */
+export type SessionClient = TestConvexForDataModel<DataModel> & { userId: string };
+
 /** Signs a user up for real and returns a client acting as that user's session. */
-export async function signUp(t: Backend, username: string) {
+export async function signUp(t: Backend, username: string): Promise<SessionClient> {
   const result = await t.mutation(api.auth.signUpWithUsernamePassword, {
     username,
     password: TEST_PASSWORD,
@@ -38,6 +43,32 @@ export async function signUp(t: Backend, username: string) {
   }
   const client = t.withIdentity(sessionIdentity(result.tokens));
   return Object.assign(client, { userId: result.tokens.userId });
+}
+
+/** An instance owner with project "demo" and its `main` environment. */
+export async function setupProject(t: Backend) {
+  const owner = await signUp(t, "owner");
+  await owner.mutation(api.instance.ensureMember, {});
+  const projectId = await owner.mutation(api.projects.create, { name: "Demo", slug: "demo" });
+  const [environment] = await owner.query(api.environments.listByProject, { projectId });
+  if (!environment) throw new Error("project has no environment");
+  return { owner, projectId, environmentId: environment._id };
+}
+
+/** Proposes and applies a changeset in one step. */
+export async function changeSchema(
+  client: SessionClient,
+  environmentId: Id<"environments">,
+  ops: SchemaOp[],
+  confirmDestructive = false,
+) {
+  const changesetId = await client.mutation(api.changesets.propose, {
+    environmentId,
+    title: "test change",
+    source: "code",
+    ops,
+  });
+  return await client.mutation(api.changesets.apply, { changesetId, confirmDestructive });
 }
 
 /** The `data.code` of a ConvexError thrown by `promise`. */
@@ -58,3 +89,52 @@ export async function errorCode(promise: Promise<unknown>): Promise<string> {
   }
   throw new Error("expected the call to fail");
 }
+
+/** A field with every flag off; tests override what they need. */
+export function field(
+  overrides: Partial<FieldDef> & Pick<FieldDef, "id" | "apiId" | "type">,
+): FieldDef {
+  return {
+    displayName: overrides.apiId,
+    list: false,
+    required: false,
+    unique: false,
+    localized: false,
+    visibility: "readWrite",
+    filterable: false,
+    searchable: false,
+    ...overrides,
+  };
+}
+
+/** Post: localized required title, unique slug, body, filterable date, plain rating. */
+export const postModel: ModelDef = {
+  id: "mdl_post",
+  apiId: "Post",
+  pluralApiId: "Posts",
+  displayName: "Post",
+  kind: "model",
+  titleFieldId: "fld_title",
+  fields: [
+    field({
+      id: "fld_title",
+      apiId: "title",
+      type: "string",
+      required: true,
+      localized: true,
+      filterable: true,
+      searchable: true,
+    }),
+    field({
+      id: "fld_slug",
+      apiId: "slug",
+      type: "slug",
+      unique: true,
+      filterable: true,
+      config: { slugSourceFieldId: "fld_title" },
+    }),
+    field({ id: "fld_body", apiId: "body", type: "text", searchable: true }),
+    field({ id: "fld_published", apiId: "publishedOn", type: "date", filterable: true }),
+    field({ id: "fld_rating", apiId: "rating", type: "int" }),
+  ],
+};

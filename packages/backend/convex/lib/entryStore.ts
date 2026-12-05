@@ -1,0 +1,119 @@
+import { buildSearchText, indexValues, type ModelDef, type StoredData } from "@tessera/core";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+
+/** The locale-neutral document of an entry in a stage; it exists iff the entry is in the stage. */
+export const NEUTRAL_LOCALE = "*";
+
+/** Whether a field's value lives in documents of `locale` ("*" for non-localized fields). */
+export function fieldLivesIn(field: { localized: boolean }, locale: string): boolean {
+  return field.localized ? locale !== NEUTRAL_LOCALE : locale === NEUTRAL_LOCALE;
+}
+
+/**
+ * Rebuilds the `fieldIndex` and `entryReferences` rows of one document from its data.
+ * Every content write calls this, so filters and reverse lookups never drift from content.
+ */
+export async function reindexDocument(
+  ctx: MutationCtx,
+  doc: Doc<"entryDocuments">,
+  model: ModelDef,
+): Promise<void> {
+  await clearDocumentRows(ctx, doc);
+
+  for (const field of model.fields) {
+    if (!fieldLivesIn(field, doc.locale)) continue;
+    const value = doc.data[field.id];
+    for (const indexValue of indexValues(field, value)) {
+      await ctx.db.insert("fieldIndex", {
+        environmentId: doc.environmentId,
+        modelId: doc.modelId,
+        stage: doc.stage,
+        locale: doc.locale,
+        fieldId: field.id,
+        value: indexValue,
+        entryId: doc.entryId,
+      });
+    }
+    if (field.type !== "reference") continue;
+    const targets = Array.isArray(value) ? value : [value];
+    for (const [position, target] of targets.entries()) {
+      const toEntryId = typeof target === "string" ? ctx.db.normalizeId("entries", target) : null;
+      if (!toEntryId) continue;
+      await ctx.db.insert("entryReferences", {
+        environmentId: doc.environmentId,
+        stage: doc.stage,
+        locale: doc.locale,
+        fromEntryId: doc.entryId,
+        fromModelId: doc.modelId,
+        fieldId: field.id,
+        toEntryId,
+        position,
+      });
+    }
+  }
+}
+
+/**
+ * Deletes the `fieldIndex` and `entryReferences` rows derived from one document, or only the
+ * rows of `fieldId` when given.
+ */
+export async function clearDocumentRows(
+  ctx: MutationCtx,
+  doc: Doc<"entryDocuments">,
+  fieldId?: string,
+): Promise<void> {
+  const [indexRows, referenceRows] = await Promise.all([
+    ctx.db
+      .query("fieldIndex")
+      .withIndex("by_entry", (q) =>
+        q.eq("entryId", doc.entryId).eq("stage", doc.stage).eq("locale", doc.locale),
+      )
+      .collect(),
+    ctx.db
+      .query("entryReferences")
+      .withIndex("by_from", (q) =>
+        q.eq("fromEntryId", doc.entryId).eq("stage", doc.stage).eq("locale", doc.locale),
+      )
+      .collect(),
+  ]);
+  for (const row of [...indexRows, ...referenceRows]) {
+    if (fieldId === undefined || row.fieldId === fieldId) await ctx.db.delete(row._id);
+  }
+}
+
+/** Deletes a document together with its index and reference rows. */
+export async function deleteDocument(ctx: MutationCtx, doc: Doc<"entryDocuments">): Promise<void> {
+  await clearDocumentRows(ctx, doc);
+  await ctx.db.delete(doc._id);
+}
+
+/** Replaces a document's data, refreshing its search text and index rows. */
+export async function replaceDocumentData(
+  ctx: MutationCtx,
+  doc: Doc<"entryDocuments">,
+  data: StoredData,
+  model: ModelDef,
+): Promise<void> {
+  const searchText = buildSearchText(model, data);
+  await ctx.db.patch(doc._id, { data, searchText });
+  await reindexDocument(ctx, { ...doc, data, searchText }, model);
+}
+
+/** Deletes an entry's documents, index rows, reference rows and versions in every stage. */
+export async function deleteEntryEverywhere(
+  ctx: MutationCtx,
+  entryId: Id<"entries">,
+): Promise<void> {
+  const docs = await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entryId))
+    .collect();
+  for (const doc of docs) await deleteDocument(ctx, doc);
+  const versions = await ctx.db
+    .query("entryVersions")
+    .withIndex("by_entry_revision", (q) => q.eq("entryId", entryId))
+    .collect();
+  for (const version of versions) await ctx.db.delete(version._id);
+  await ctx.db.delete(entryId);
+}
