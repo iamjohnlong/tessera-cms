@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as changesets from "../changesets.js";
+import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
 import type * as instance from "../instance.js";
 import type * as lib_access from "../lib/access.js";
@@ -32,6 +33,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   changesets: typeof changesets;
+  entries: typeof entries;
   environments: typeof environments;
   instance: typeof instance;
   "lib/access": typeof lib_access;

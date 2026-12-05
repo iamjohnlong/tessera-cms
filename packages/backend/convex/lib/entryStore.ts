@@ -1,6 +1,17 @@
-import { buildSearchText, indexValues, type ModelDef, type StoredData } from "@tessera/core";
+import {
+  buildSearchText,
+  indexValues,
+  type ModelDef,
+  type StoredData,
+  UNIQUE_CAPABLE_TYPES,
+} from "@tessera/core";
+import { getConvexSize, type Value } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { fail } from "./errors";
+
+/** Stays under Convex's 1 MiB document limit with room for the other columns. */
+export const MAX_DOCUMENT_DATA_BYTES = 900_000;
 
 /** The locale-neutral document of an entry in a stage; it exists iff the entry is in the stage. */
 export const NEUTRAL_LOCALE = "*";
@@ -98,6 +109,137 @@ export async function replaceDocumentData(
   const searchText = buildSearchText(model, data);
   await ctx.db.patch(doc._id, { data, searchText });
   await reindexDocument(ctx, { ...doc, data, searchText }, model);
+}
+
+/**
+ * Creates or replaces the document of (entry, stage, locale). Every content write goes through
+ * here, so size limits, search text and index rows are always applied together.
+ */
+export async function writeDocument(
+  ctx: MutationCtx,
+  args: {
+    entry: Doc<"entries">;
+    stage: string;
+    locale: string;
+    data: StoredData;
+    model: ModelDef;
+    userId: string;
+    now: number;
+    publishedAt?: number;
+  },
+): Promise<void> {
+  const { entry, stage, locale, data, model, userId, now, publishedAt } = args;
+  const size = getConvexSize(data as Value);
+  if (size > MAX_DOCUMENT_DATA_BYTES) {
+    fail(
+      "DOCUMENT_TOO_LARGE",
+      `The ${locale} content is ${size} bytes; the limit is ${MAX_DOCUMENT_DATA_BYTES}`,
+      {
+        locale,
+        size,
+      },
+    );
+  }
+  const fields = {
+    data,
+    searchText: buildSearchText(model, data),
+    updatedAt: now,
+    updatedBy: userId,
+    ...(publishedAt === undefined ? {} : { publishedAt }),
+  };
+  const existing = await getDocument(ctx, entry._id, stage, locale);
+  if (existing) {
+    await ctx.db.patch(existing._id, fields);
+    await reindexDocument(ctx, { ...existing, ...fields }, model);
+    return;
+  }
+  const docId = await ctx.db.insert("entryDocuments", {
+    projectId: entry.projectId,
+    environmentId: entry.environmentId,
+    modelId: entry.modelId,
+    entryId: entry._id,
+    stage,
+    locale,
+    ...fields,
+  });
+  const inserted = await ctx.db.get(docId);
+  if (inserted) await reindexDocument(ctx, inserted, model);
+}
+
+export async function getDocument(
+  ctx: QueryCtx | MutationCtx,
+  entryId: Id<"entries">,
+  stage: string,
+  locale: string,
+): Promise<Doc<"entryDocuments"> | null> {
+  return await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) =>
+      q.eq("entryId", entryId).eq("stage", stage).eq("locale", locale),
+    )
+    .unique();
+}
+
+/**
+ * Neutral data plus localized data, where each localized field takes its value from the first
+ * locale in `localeChain` whose document has that field.
+ */
+export function mergeLocales(
+  docs: readonly Doc<"entryDocuments">[],
+  localeChain: readonly string[],
+): StoredData {
+  const merged: StoredData = { ...docs.find((doc) => doc.locale === NEUTRAL_LOCALE)?.data };
+  for (const locale of localeChain) {
+    const doc = docs.find((candidate) => candidate.locale === locale);
+    if (!doc) continue;
+    for (const [fieldId, value] of Object.entries(doc.data)) {
+      if (!(fieldId in merged)) merged[fieldId] = value;
+    }
+  }
+  return merged;
+}
+
+/**
+ * Fails with UNIQUE_VIOLATION when another entry in `stage` already holds one of the unique
+ * values in `data` (the data of the `locale` document).
+ */
+export async function assertUnique(
+  ctx: QueryCtx | MutationCtx,
+  args: {
+    model: ModelDef;
+    environmentId: Id<"environments">;
+    stage: string;
+    locale: string;
+    data: StoredData;
+    entryId: Id<"entries">;
+  },
+): Promise<void> {
+  const { model, environmentId, stage, locale, data, entryId } = args;
+  for (const field of model.fields) {
+    if (!field.unique || !UNIQUE_CAPABLE_TYPES[field.type] || !fieldLivesIn(field, locale))
+      continue;
+    const value = data[field.id];
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    if (value === "") continue;
+    const rows = await ctx.db
+      .query("fieldIndex")
+      .withIndex("by_value", (q) =>
+        q
+          .eq("environmentId", environmentId)
+          .eq("modelId", model.id)
+          .eq("stage", stage)
+          .eq("locale", locale)
+          .eq("fieldId", field.id)
+          .eq("value", value),
+      )
+      .take(2);
+    if (rows.some((row) => row.entryId !== entryId)) {
+      fail("UNIQUE_VIOLATION", `Another entry already uses this ${field.displayName}`, {
+        field: field.apiId,
+        value,
+      });
+    }
+  }
 }
 
 /** Deletes an entry's documents, index rows, reference rows and versions in every stage. */
