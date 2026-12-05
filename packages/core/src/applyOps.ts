@@ -1,0 +1,504 @@
+import {
+  INDEXABLE_TYPES,
+  NON_LOCALIZABLE_TYPES,
+  SEARCHABLE_TYPES,
+  UNIQUE_CAPABLE_TYPES,
+} from "./fieldTypes";
+import { API_ID_PATTERN, RESERVED_FIELD_API_IDS, RESERVED_MODEL_API_IDS } from "./ids";
+import type { SchemaOp } from "./ops";
+import type { EnumerationDef, FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
+
+export const MAX_FIELDS_PER_MODEL = 500;
+export const MAX_FILTERABLE_FIELDS_PER_MODEL = 64;
+
+export interface SchemaIssue {
+  /** Index of the op that caused the issue; -1 when no single op is to blame. */
+  opIndex: number;
+  path: string;
+  message: string;
+}
+
+export class SchemaError extends Error {
+  readonly issues: SchemaIssue[];
+
+  constructor(issues: SchemaIssue[]) {
+    super(issues.map((issue) => `${issue.path}: ${issue.message}`).join("; "));
+    this.name = "SchemaError";
+    this.issues = issues;
+  }
+}
+
+interface Deletion {
+  opIndex: number;
+  apiId: string;
+}
+
+/**
+ * Applies schema ops to a snapshot and checks every schema invariant on the result.
+ * Pure: returns a new snapshot, or throws a SchemaError listing all issues found.
+ */
+export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): SchemaSnapshot {
+  const next = structuredClone(snapshot);
+  const issues: SchemaIssue[] = [];
+  /** Last op that touched each model or enumeration, used to attribute invariant issues. */
+  const touchedBy = new Map<string, number>();
+  const deletedModels = new Map<string, Deletion>();
+  const deletedEnumerations = new Map<string, Deletion>();
+
+  const applyOp = (op: SchemaOp, opIndex: number) => {
+    const fail = (path: string, message: string): void => {
+      issues.push({ opIndex, path, message });
+    };
+
+    switch (op.op) {
+      case "createModel": {
+        if (next.models.some((model) => model.id === op.model.id)) {
+          fail(`models.${op.model.apiId}`, `Model id "${op.model.id}" already exists`);
+          return;
+        }
+        next.models.push(structuredClone(op.model));
+        touchedBy.set(op.model.id, opIndex);
+        return;
+      }
+      case "updateModel": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const { titleFieldId, ...rest } = op.patch;
+        assignDefined(model, rest);
+        if (titleFieldId === null) delete model.titleFieldId;
+        else if (titleFieldId !== undefined) model.titleFieldId = titleFieldId;
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "deleteModel": {
+        const index = next.models.findIndex((candidate) => candidate.id === op.modelId);
+        const model = next.models[index];
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        next.models.splice(index, 1);
+        deletedModels.set(model.id, { opIndex, apiId: model.apiId });
+        return;
+      }
+      case "addField": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        if (model.fields.some((field) => field.id === op.field.id)) {
+          return fail(
+            `models.${model.apiId}.fields.${op.field.apiId}`,
+            `Field id "${op.field.id}" already exists`,
+          );
+        }
+        const position = Math.min(
+          Math.max(op.position ?? model.fields.length, 0),
+          model.fields.length,
+        );
+        model.fields.splice(position, 0, structuredClone(op.field));
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "updateField": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const field = model.fields.find((candidate) => candidate.id === op.fieldId);
+        if (!field) {
+          return fail(
+            `models.${model.apiId}.fields.${op.fieldId}`,
+            `Field "${op.fieldId}" not found`,
+          );
+        }
+        assignDefined(field, op.patch);
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "deleteField": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const index = model.fields.findIndex((candidate) => candidate.id === op.fieldId);
+        if (index === -1) {
+          return fail(
+            `models.${model.apiId}.fields.${op.fieldId}`,
+            `Field "${op.fieldId}" not found`,
+          );
+        }
+        model.fields.splice(index, 1);
+        // Dependants of the deleted field fall back to their defaults.
+        if (model.titleFieldId === op.fieldId) delete model.titleFieldId;
+        for (const field of model.fields) {
+          if (field.config?.slugSourceFieldId === op.fieldId) delete field.config.slugSourceFieldId;
+        }
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "reorderFields": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const byId = new Map(model.fields.map((field) => [field.id, field]));
+        const listed = new Set(op.fieldIds);
+        if (
+          listed.size !== op.fieldIds.length ||
+          listed.size !== byId.size ||
+          op.fieldIds.some((id) => !byId.has(id))
+        ) {
+          return fail(
+            `models.${model.apiId}.fields`,
+            `reorderFields must list exactly the current field ids of "${model.apiId}"`,
+          );
+        }
+        model.fields = op.fieldIds.map((id) => byId.get(id) as FieldDef);
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "createEnumeration": {
+        if (next.enumerations.some((enumeration) => enumeration.id === op.enumeration.id)) {
+          return fail(
+            `enumerations.${op.enumeration.apiId}`,
+            `Enumeration id "${op.enumeration.id}" already exists`,
+          );
+        }
+        next.enumerations.push(structuredClone(op.enumeration));
+        touchedBy.set(op.enumeration.id, opIndex);
+        return;
+      }
+      case "updateEnumeration": {
+        const enumeration = next.enumerations.find(
+          (candidate) => candidate.id === op.enumerationId,
+        );
+        if (!enumeration) {
+          return fail(
+            `enumerations.${op.enumerationId}`,
+            `Enumeration "${op.enumerationId}" not found`,
+          );
+        }
+        assignDefined(enumeration, op.patch);
+        touchedBy.set(enumeration.id, opIndex);
+        return;
+      }
+      case "deleteEnumeration": {
+        const index = next.enumerations.findIndex((candidate) => candidate.id === op.enumerationId);
+        const enumeration = next.enumerations[index];
+        if (!enumeration) {
+          return fail(
+            `enumerations.${op.enumerationId}`,
+            `Enumeration "${op.enumerationId}" not found`,
+          );
+        }
+        next.enumerations.splice(index, 1);
+        deletedEnumerations.set(enumeration.id, { opIndex, apiId: enumeration.apiId });
+        return;
+      }
+    }
+  };
+  for (const [opIndex, op] of ops.entries()) applyOp(op, opIndex);
+
+  issues.push(...checkInvariants(next, touchedBy, deletedModels, deletedEnumerations));
+  if (issues.length > 0) throw new SchemaError(issues);
+  return next;
+}
+
+/** Validates a whole snapshot. Issues carry opIndex -1 unless attributed to an op. */
+export function checkInvariants(
+  snapshot: SchemaSnapshot,
+  touchedBy: ReadonlyMap<string, number> = new Map(),
+  deletedModels: ReadonlyMap<string, Deletion> = new Map(),
+  deletedEnumerations: ReadonlyMap<string, Deletion> = new Map(),
+): SchemaIssue[] {
+  const issues: SchemaIssue[] = [];
+  const modelsById = new Map(snapshot.models.map((model) => [model.id, model]));
+  const enumerationsById = new Map(snapshot.enumerations.map((e) => [e.id, e]));
+  const typeNames = new Map<string, string>();
+
+  const claimTypeName = (name: string, owner: string, opIndex: number, path: string) => {
+    if (!API_ID_PATTERN.test(name)) {
+      issues.push({ opIndex, path, message: invalidApiId(name) });
+      return;
+    }
+    if (RESERVED_MODEL_API_IDS.includes(name)) {
+      issues.push({ opIndex, path, message: `"${name}" is a reserved type name` });
+      return;
+    }
+    const previous = typeNames.get(name);
+    if (previous !== undefined && previous !== owner) {
+      issues.push({ opIndex, path, message: `Duplicate type name "${name}"` });
+      return;
+    }
+    typeNames.set(name, owner);
+  };
+
+  for (const enumeration of snapshot.enumerations) {
+    const opIndex = touchedBy.get(enumeration.id) ?? -1;
+    const path = `enumerations.${enumeration.apiId}`;
+    claimTypeName(enumeration.apiId, enumeration.id, opIndex, path);
+    issues.push(...checkEnumeration(enumeration, opIndex, path));
+  }
+
+  for (const model of snapshot.models) {
+    const opIndex = touchedBy.get(model.id) ?? -1;
+    const path = `models.${model.apiId}`;
+    claimTypeName(model.apiId, model.id, opIndex, path);
+    if (model.pluralApiId === model.apiId) {
+      issues.push({
+        opIndex,
+        path,
+        message: `pluralApiId must differ from apiId "${model.apiId}"`,
+      });
+    } else {
+      claimTypeName(model.pluralApiId, model.id, opIndex, `${path}.pluralApiId`);
+    }
+    issues.push(
+      ...checkModel(
+        model,
+        modelsById,
+        enumerationsById,
+        deletedModels,
+        deletedEnumerations,
+        opIndex,
+      ),
+    );
+  }
+
+  issues.push(...checkComponentCycles(snapshot, touchedBy));
+  return issues;
+}
+
+function checkEnumeration(enumeration: EnumerationDef, opIndex: number, path: string) {
+  const issues: SchemaIssue[] = [];
+  if (enumeration.values.length === 0) {
+    issues.push({
+      opIndex,
+      path,
+      message: `Enumeration "${enumeration.apiId}" needs at least one value`,
+    });
+  }
+  const ids = new Set<string>();
+  const apiIds = new Set<string>();
+  for (const value of enumeration.values) {
+    const valuePath = `${path}.values.${value.apiId}`;
+    if (!API_ID_PATTERN.test(value.apiId)) {
+      issues.push({ opIndex, path: valuePath, message: invalidApiId(value.apiId) });
+    }
+    if (ids.has(value.id)) {
+      issues.push({ opIndex, path: valuePath, message: `Duplicate value id "${value.id}"` });
+    }
+    if (apiIds.has(value.apiId)) {
+      issues.push({ opIndex, path: valuePath, message: `Duplicate value apiId "${value.apiId}"` });
+    }
+    ids.add(value.id);
+    apiIds.add(value.apiId);
+  }
+  return issues;
+}
+
+function checkModel(
+  model: ModelDef,
+  modelsById: ReadonlyMap<string, ModelDef>,
+  enumerationsById: ReadonlyMap<string, EnumerationDef>,
+  deletedModels: ReadonlyMap<string, Deletion>,
+  deletedEnumerations: ReadonlyMap<string, Deletion>,
+  opIndex: number,
+): SchemaIssue[] {
+  const issues: SchemaIssue[] = [];
+  const modelPath = `models.${model.apiId}`;
+  const push = (path: string, message: string, at = opIndex) =>
+    issues.push({ opIndex: at, path, message });
+
+  if (model.fields.length > MAX_FIELDS_PER_MODEL) {
+    push(modelPath, `A model can have at most ${MAX_FIELDS_PER_MODEL} fields`);
+  }
+  const filterableCount = model.fields.filter((field) => field.filterable).length;
+  if (filterableCount > MAX_FILTERABLE_FIELDS_PER_MODEL) {
+    push(
+      modelPath,
+      `A model can have at most ${MAX_FILTERABLE_FIELDS_PER_MODEL} filterable fields (has ${filterableCount})`,
+    );
+  }
+
+  const fieldIds = new Set<string>();
+  const fieldApiIds = new Set<string>();
+  const fieldsById = new Map(model.fields.map((field) => [field.id, field]));
+
+  for (const field of model.fields) {
+    const path = `${modelPath}.fields.${field.apiId}`;
+    if (!API_ID_PATTERN.test(field.apiId)) push(path, invalidApiId(field.apiId));
+    else if (RESERVED_FIELD_API_IDS.includes(field.apiId)) {
+      push(path, `"${field.apiId}" is a reserved field name`);
+    }
+    if (fieldApiIds.has(field.apiId)) push(path, `Duplicate field apiId "${field.apiId}"`);
+    if (fieldIds.has(field.id)) push(path, `Duplicate field id "${field.id}"`);
+    fieldApiIds.add(field.apiId);
+    fieldIds.add(field.id);
+
+    if (field.filterable && !INDEXABLE_TYPES[field.type]) {
+      push(path, `Fields of type ${field.type} can't be filterable`);
+    }
+    if (field.unique) {
+      if (!UNIQUE_CAPABLE_TYPES[field.type])
+        push(path, `Fields of type ${field.type} can't be unique`);
+      if (field.list) push(path, "A list field can't be unique");
+      if (!field.filterable) push(path, "A unique field must also be filterable");
+    }
+    if (field.searchable && !SEARCHABLE_TYPES[field.type]) {
+      push(path, `Fields of type ${field.type} can't be searchable`);
+    }
+    if (field.localized && NON_LOCALIZABLE_TYPES[field.type]) {
+      push(path, `Fields of type ${field.type} can't be localized`);
+    }
+
+    const config = field.config ?? {};
+    if (field.type === "reference") {
+      const allowed = config.allowedModelIds ?? [];
+      if (allowed.length === 0) push(path, "A reference field needs at least one allowed model");
+      for (const targetId of allowed) {
+        const target = modelsById.get(targetId);
+        const deleted = deletedModels.get(targetId);
+        if (deleted) {
+          push(
+            path,
+            `Can't delete model "${deleted.apiId}": field "${model.apiId}.${field.apiId}" still references it`,
+            deleted.opIndex,
+          );
+        } else if (!target) push(path, `Allowed model "${targetId}" doesn't exist`);
+        else if (target.kind === "component") {
+          push(path, `A reference can't target component "${target.apiId}"; use a component field`);
+        }
+      }
+    }
+    if (field.type === "component") {
+      const allowed = config.allowedComponentIds ?? [];
+      if (allowed.length === 0)
+        push(path, "A component field needs at least one allowed component");
+      for (const targetId of allowed) {
+        const target = modelsById.get(targetId);
+        const deleted = deletedModels.get(targetId);
+        if (deleted) {
+          push(
+            path,
+            `Can't delete component "${deleted.apiId}": field "${model.apiId}.${field.apiId}" still uses it`,
+            deleted.opIndex,
+          );
+        } else if (!target) push(path, `Allowed component "${targetId}" doesn't exist`);
+        else if (target.kind !== "component") {
+          push(
+            path,
+            `"${target.apiId}" is a ${target.kind}, not a component; use a reference field`,
+          );
+        }
+      }
+    }
+    if (field.type === "enum") {
+      const enumerationId = config.enumerationId;
+      const deleted = enumerationId ? deletedEnumerations.get(enumerationId) : undefined;
+      if (!enumerationId) push(path, "An enum field needs an enumeration");
+      else if (deleted) {
+        push(
+          path,
+          `Can't delete enumeration "${deleted.apiId}": field "${model.apiId}.${field.apiId}" still uses it`,
+          deleted.opIndex,
+        );
+      } else if (!enumerationsById.has(enumerationId)) {
+        push(path, `Enumeration "${enumerationId}" doesn't exist`);
+      }
+    }
+    if (field.type === "slug" && config.slugSourceFieldId !== undefined) {
+      const source = fieldsById.get(config.slugSourceFieldId);
+      if (source?.type !== "string") {
+        push(path, "The slug source must be a string field of the same model");
+      }
+    }
+  }
+
+  if (model.titleFieldId !== undefined) {
+    const title = fieldsById.get(model.titleFieldId);
+    if (title?.type !== "string" || title.list) {
+      push(modelPath, "The title field must be a single (non-list) string field of the same model");
+    }
+  }
+  return issues;
+}
+
+/** A component may not contain itself, directly or through other components. */
+function checkComponentCycles(
+  snapshot: SchemaSnapshot,
+  touchedBy: ReadonlyMap<string, number>,
+): SchemaIssue[] {
+  const components = new Map(
+    snapshot.models.filter((model) => model.kind === "component").map((model) => [model.id, model]),
+  );
+  // Component id → ids of the components its component fields allow.
+  const childrenOf = new Map(
+    [...components.values()].map((model) => [
+      model.id,
+      model.fields
+        .filter((field) => field.type === "component")
+        .flatMap((field) => field.config?.allowedComponentIds ?? [])
+        .filter((id) => components.has(id)),
+    ]),
+  );
+
+  const issues: SchemaIssue[] = [];
+  const reported = new Set<string>();
+  for (const start of components.values()) {
+    // Depth-first search for a path back to `start`.
+    const stack: { id: string; path: string[] }[] = [{ id: start.id, path: [start.apiId] }];
+    const visited = new Set<string>();
+    while (stack.length > 0) {
+      const { id, path } = stack.pop() as { id: string; path: string[] };
+      for (const childId of childrenOf.get(id) ?? []) {
+        const child = components.get(childId) as ModelDef;
+        if (childId === start.id) {
+          if (!reported.has(start.id)) {
+            reported.add(start.id);
+            issues.push({
+              opIndex: touchedBy.get(start.id) ?? -1,
+              path: `models.${start.apiId}`,
+              message: `Component "${start.apiId}" contains itself (${[...path, child.apiId].join(" → ")})`,
+            });
+          }
+        } else if (!visited.has(childId)) {
+          visited.add(childId);
+          stack.push({ id: childId, path: [...path, child.apiId] });
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+/**
+ * True when applying `op` to `before` can lose content: deletions, removed enum values,
+ * moving values between locales, or collapsing a list into a single value.
+ */
+export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
+  switch (op.op) {
+    case "deleteModel":
+    case "deleteField":
+    case "deleteEnumeration":
+      return true;
+    case "updateEnumeration": {
+      if (!op.patch.values) return false;
+      const enumeration = before.enumerations.find((e) => e.id === op.enumerationId);
+      const kept = new Set(op.patch.values.map((value) => value.id));
+      return enumeration?.values.some((value) => !kept.has(value.id)) ?? false;
+    }
+    case "updateField": {
+      const field = before.models
+        .find((model) => model.id === op.modelId)
+        ?.fields.find((candidate) => candidate.id === op.fieldId);
+      if (!field) return false;
+      const togglesLocalized =
+        op.patch.localized !== undefined && op.patch.localized !== field.localized;
+      const collapsesList = op.patch.list === false && field.list;
+      return togglesLocalized || collapsesList;
+    }
+    default:
+      return false;
+  }
+}
+
+function assignDefined<T extends object>(target: T, patch: Partial<T>): void {
+  for (const [key, value] of Object.entries(patch)) {
+    if (value !== undefined) (target as Record<string, unknown>)[key] = value;
+  }
+}
+
+function invalidApiId(apiId: string): string {
+  return `Invalid apiId "${apiId}": it must start with a letter and contain only letters, digits and underscores (max 64)`;
+}

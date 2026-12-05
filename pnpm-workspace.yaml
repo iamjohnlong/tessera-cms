@@ -4,6 +4,9 @@ packages:
 
 # One version per dependency across the workspace. Versions were checked against
 # each project's release page on 2026-12-05 (newest of stable/rc/beta/alpha).
+allowBuilds:
+  esbuild: true
+
 catalog:
   # Tooling
   "@biomejs/biome": 2.6.10

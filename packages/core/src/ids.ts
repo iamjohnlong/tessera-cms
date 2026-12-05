@@ -1,0 +1,45 @@
+const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+export type IdPrefix = "mdl" | "fld" | "enm" | "val";
+
+/** Stable id for a schema element: `${prefix}_` plus 12 chars of [a-z0-9]. */
+export function newId(prefix: IdPrefix): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  let id = `${prefix}_`;
+  for (const byte of bytes) id += ID_ALPHABET.charAt(byte % ID_ALPHABET.length);
+  return id;
+}
+
+export const API_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+/** Names the content API generates on every entry; user fields can't take them. */
+export const RESERVED_FIELD_API_IDS: readonly string[] = [
+  "id",
+  "createdAt",
+  "updatedAt",
+  "publishedAt",
+  "createdBy",
+  "updatedBy",
+  "publishedBy",
+  "stage",
+  "locale",
+  "localizations",
+  "documentInStages",
+  "history",
+  "versions",
+  "scheduledIn",
+  "status",
+  "__typename",
+];
+
+/** Type names the GraphQL API reserves. */
+export const RESERVED_MODEL_API_IDS: readonly string[] = [
+  "Query",
+  "Mutation",
+  "Subscription",
+  "Asset",
+  "User",
+  "Node",
+  "Locale",
+  "Stage",
+];
