@@ -1,0 +1,144 @@
+import { applyOpsUnchecked } from "./applyOps";
+import type { EnumerationPatch, FieldPatch, ModelPatch, SchemaOp } from "./ops";
+import type { ModelDef, SchemaSnapshot } from "./schemaTypes";
+
+const ENUMERATION_PATCH_KEYS = ["apiId", "displayName", "values"] as const;
+const MODEL_PATCH_KEYS = [
+  "apiId",
+  "pluralApiId",
+  "displayName",
+  "description",
+  "titleFieldId",
+] as const;
+const FIELD_PATCH_KEYS = [
+  "apiId",
+  "displayName",
+  "description",
+  "list",
+  "required",
+  "unique",
+  "localized",
+  "visibility",
+  "filterable",
+  "searchable",
+  "initialValue",
+  "validations",
+  "config",
+] as const;
+
+/**
+ * Ops that turn `from` into `to`. Models, fields and enumerations are matched by id, so an
+ * apiId change is a rename, not a delete + add. Invariant: `applyOps(from, diffSchemas(from, to))`
+ * equals `to`, field order included (model and enumeration order is not significant).
+ */
+export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[] {
+  const ops: SchemaOp[] = [];
+  // Each op is diffed against the state the previous ops produce, because some ops have side
+  // effects (deleting a field clears the title field and slug sources that pointed at it).
+  let state = structuredClone(from);
+  const emit = (op: SchemaOp) => {
+    ops.push(op);
+    state = applyOpsUnchecked(state, [op]).next;
+  };
+
+  for (const target of to.enumerations) {
+    const current = state.enumerations.find((enumeration) => enumeration.id === target.id);
+    if (!current) {
+      emit({ op: "createEnumeration", enumeration: target });
+      continue;
+    }
+    const patch = patchOf(current, target, ENUMERATION_PATCH_KEYS);
+    if (patch) {
+      emit({ op: "updateEnumeration", enumerationId: target.id, patch: patch as EnumerationPatch });
+    }
+  }
+
+  const existingModelIds = new Set(from.models.map((model) => model.id));
+  for (const target of to.models) {
+    if (!existingModelIds.has(target.id)) emit({ op: "createModel", model: target });
+  }
+
+  for (const target of to.models) {
+    if (!existingModelIds.has(target.id)) continue;
+    const current = () => state.models.find((model) => model.id === target.id) as ModelDef;
+    const targetFields = new Map(target.fields.map((field) => [field.id, field]));
+    const modelId = target.id;
+
+    // A field's type can't be patched: replace it.
+    for (const field of current().fields) {
+      const targetField = targetFields.get(field.id);
+      if (targetField && targetField.type !== field.type) {
+        emit({ op: "deleteField", modelId, fieldId: field.id });
+        emit({ op: "addField", modelId, field: targetField });
+      }
+    }
+    for (const field of target.fields) {
+      if (!current().fields.some((candidate) => candidate.id === field.id)) {
+        emit({ op: "addField", modelId, field });
+      }
+    }
+    for (const field of current().fields) {
+      if (!targetFields.has(field.id)) emit({ op: "deleteField", modelId, fieldId: field.id });
+    }
+    for (const targetField of target.fields) {
+      const field = current().fields.find((candidate) => candidate.id === targetField.id);
+      const patch = field && patchOf(field, targetField, FIELD_PATCH_KEYS);
+      if (patch) {
+        emit({ op: "updateField", modelId, fieldId: targetField.id, patch: patch as FieldPatch });
+      }
+    }
+    const fieldIds = target.fields.map((field) => field.id);
+    if (
+      !isDeepEqual(
+        current().fields.map((field) => field.id),
+        fieldIds,
+      )
+    ) {
+      emit({ op: "reorderFields", modelId, fieldIds });
+    }
+    const patch = patchOf(current(), target, MODEL_PATCH_KEYS);
+    if (patch) emit({ op: "updateModel", modelId, patch: patch as ModelPatch });
+  }
+
+  const targetModelIds = new Set(to.models.map((model) => model.id));
+  for (const model of from.models) {
+    if (!targetModelIds.has(model.id)) emit({ op: "deleteModel", modelId: model.id });
+  }
+  const targetEnumerationIds = new Set(to.enumerations.map((enumeration) => enumeration.id));
+  for (const enumeration of from.enumerations) {
+    if (!targetEnumerationIds.has(enumeration.id)) {
+      emit({ op: "deleteEnumeration", enumerationId: enumeration.id });
+    }
+  }
+  return ops;
+}
+
+/** The changed keys of `to` relative to `from`; a key missing from `to` becomes `null`. */
+function patchOf<T extends object>(
+  from: T,
+  to: T,
+  keys: readonly (keyof T & string)[],
+): Record<string, unknown> | undefined {
+  const patch: Record<string, unknown> = {};
+  for (const key of keys) {
+    if (!isDeepEqual(from[key], to[key])) patch[key] = to[key] === undefined ? null : to[key];
+  }
+  return Object.keys(patch).length > 0 ? patch : undefined;
+}
+
+/** Structural equality for plain JSON-like values; properties set to `undefined` count as absent. */
+export function isDeepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, index) => isDeepEqual(item, b[index]));
+  }
+  const aRecord = a as Record<string, unknown>;
+  const bRecord = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(aRecord), ...Object.keys(bRecord)]);
+  for (const key of keys) {
+    if (!isDeepEqual(aRecord[key], bRecord[key])) return false;
+  }
+  return true;
+}

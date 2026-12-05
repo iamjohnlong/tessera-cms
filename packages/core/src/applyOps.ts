@@ -33,14 +33,39 @@ interface Deletion {
   apiId: string;
 }
 
+export interface AppliedOps {
+  next: SchemaSnapshot;
+  /** Op-level issues (unknown ids, duplicate ids); invariants are not checked. */
+  issues: SchemaIssue[];
+  /** Last op that touched each model or enumeration, used to attribute invariant issues. */
+  touchedBy: Map<string, number>;
+  deletedModels: Map<string, Deletion>;
+  deletedEnumerations: Map<string, Deletion>;
+}
+
 /**
  * Applies schema ops to a snapshot and checks every schema invariant on the result.
  * Pure: returns a new snapshot, or throws a SchemaError listing all issues found.
  */
 export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): SchemaSnapshot {
+  const applied = applyOpsUnchecked(snapshot, ops);
+  const issues = [
+    ...applied.issues,
+    ...checkInvariants(
+      applied.next,
+      applied.touchedBy,
+      applied.deletedModels,
+      applied.deletedEnumerations,
+    ),
+  ];
+  if (issues.length > 0) throw new SchemaError(issues);
+  return applied.next;
+}
+
+/** Applies ops without checking schema invariants. Intermediate states may be invalid. */
+export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): AppliedOps {
   const next = structuredClone(snapshot);
   const issues: SchemaIssue[] = [];
-  /** Last op that touched each model or enumeration, used to attribute invariant issues. */
   const touchedBy = new Map<string, number>();
   const deletedModels = new Map<string, Deletion>();
   const deletedEnumerations = new Map<string, Deletion>();
@@ -63,10 +88,7 @@ export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): Sc
       case "updateModel": {
         const model = next.models.find((candidate) => candidate.id === op.modelId);
         if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
-        const { titleFieldId, ...rest } = op.patch;
-        assignDefined(model, rest);
-        if (titleFieldId === null) delete model.titleFieldId;
-        else if (titleFieldId !== undefined) model.titleFieldId = titleFieldId;
+        assignPatch(model, op.patch);
         touchedBy.set(model.id, opIndex);
         return;
       }
@@ -105,7 +127,7 @@ export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): Sc
             `Field "${op.fieldId}" not found`,
           );
         }
-        assignDefined(field, op.patch);
+        assignPatch(field, op.patch);
         touchedBy.set(model.id, opIndex);
         return;
       }
@@ -168,7 +190,7 @@ export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): Sc
             `Enumeration "${op.enumerationId}" not found`,
           );
         }
-        assignDefined(enumeration, op.patch);
+        assignPatch(enumeration, op.patch);
         touchedBy.set(enumeration.id, opIndex);
         return;
       }
@@ -188,10 +210,7 @@ export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): Sc
     }
   };
   for (const [opIndex, op] of ops.entries()) applyOp(op, opIndex);
-
-  issues.push(...checkInvariants(next, touchedBy, deletedModels, deletedEnumerations));
-  if (issues.length > 0) throw new SchemaError(issues);
-  return next;
+  return { next, issues, touchedBy, deletedModels, deletedEnumerations };
 }
 
 /** Validates a whole snapshot. Issues carry opIndex -1 unless attributed to an op. */
@@ -493,9 +512,12 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
   }
 }
 
-function assignDefined<T extends object>(target: T, patch: Partial<T>): void {
+/** Patch semantics: `undefined` keeps a property, `null` removes it, anything else sets it. */
+function assignPatch(target: object, patch: object): void {
+  const record = target as Record<string, unknown>;
   for (const [key, value] of Object.entries(patch)) {
-    if (value !== undefined) (target as Record<string, unknown>)[key] = value;
+    if (value === null) delete record[key];
+    else if (value !== undefined) record[key] = value;
   }
 }
 

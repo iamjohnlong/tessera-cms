@@ -9,11 +9,14 @@ import {
   visibilityV,
 } from "./schemaTypes";
 
-/** Every field property except `id` and `type`. A type change is delete + add, as in Hygraph. */
+/**
+ * Every field property except `id` and `type`; a type change is delete + add, as in Hygraph.
+ * In every patch, `null` removes an optional property.
+ */
 export const fieldPatchV = v.object({
   apiId: v.optional(v.string()),
   displayName: v.optional(v.string()),
-  description: v.optional(v.string()),
+  description: v.optional(v.union(v.string(), v.null())),
   list: v.optional(v.boolean()),
   required: v.optional(v.boolean()),
   unique: v.optional(v.boolean()),
@@ -22,16 +25,15 @@ export const fieldPatchV = v.object({
   filterable: v.optional(v.boolean()),
   searchable: v.optional(v.boolean()),
   initialValue: v.optional(v.any()),
-  validations: v.optional(validationsV),
-  config: v.optional(fieldConfigV),
+  validations: v.optional(v.union(validationsV, v.null())),
+  config: v.optional(v.union(fieldConfigV, v.null())),
 });
 
 export const modelPatchV = v.object({
   apiId: v.optional(v.string()),
   pluralApiId: v.optional(v.string()),
   displayName: v.optional(v.string()),
-  description: v.optional(v.string()),
-  /** `null` clears the title field. */
+  description: v.optional(v.union(v.string(), v.null())),
   titleFieldId: v.optional(v.union(v.string(), v.null())),
 });
 
