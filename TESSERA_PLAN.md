@@ -93,7 +93,7 @@ Create these files at the repo root:
   - `typecheck`: no outputs.
   - `test`: no outputs.
   - `codegen`: `cache: false`. Only `@tessera/backend` defines it, and `convex/_generated` is committed, so typecheck doesn't depend on it.
-- `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes: false`, `target: ES2023`, `module: ESNext`, `moduleResolution: Bundler`, `skipLibCheck`, `isolatedModules`. The Solid packages (`ui`, `convex-solid`, `studio`) add `"jsx": "preserve"` and `"jsxImportSource": "solid-js"` in their own tsconfig.
+- `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes: false`, `target: ES2023`, `module: ESNext`, `moduleResolution: Bundler`, `skipLibCheck`, `isolatedModules`. The Solid packages (`ui`, `convex-solid`, `studio`) add `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` in their own tsconfig. In Solid 2 the renderer package owns the JSX types.
 - `biome.json`: recommended rules plus the Solid domain (`"domains": {"solid": "recommended"}`); React-only rules stay off. Ignore `**/_generated/**`, `**/routeTree.gen.ts` and `.turbo`.
 - `.gitignore`: `node_modules`, `.env.local`, `.convex/`, `dist`, `.output`, `.tanstack`, `.vinxi`, `.turbo`.
 - `AGENTS.md`: the ui-sdk note from its quick start. Before using ui-sdk, follow the ui-sdk skill if it's installed and read `node_modules/@ui-sdk/solid/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/solid/docs/core.md` by heading and read `rendering.md` next to it.
