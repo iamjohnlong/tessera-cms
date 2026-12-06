@@ -1,0 +1,421 @@
+import type { ModelDef } from "@tessera/core";
+import { ConvexError, v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import type { Permission } from "./lib/access";
+import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
+import {
+  ContentQueryError,
+  findEntries,
+  type QueryScope,
+  type Where,
+  whereKeys,
+} from "./lib/contentQuery";
+import { localeChain } from "./lib/entryView";
+import {
+  createEntry,
+  DRAFT,
+  PUBLISHED,
+  publishEntry,
+  removeEntry,
+  unpublishEntry,
+  updateDraft,
+} from "./lib/entryWrites";
+import {
+  collectionOf,
+  entryJson,
+  MAX_POPULATE,
+  modelOfCollection,
+  openApiDocument,
+} from "./lib/restApi";
+import { loadSnapshot } from "./lib/snapshot";
+import { TOKEN_ACTOR } from "./lib/webhooks";
+
+/**
+ * The REST Content API: `/rest/v1/<collection>` for a model's entries (`posts`, `posts/<id>`,
+ * `posts/<id>/publish`), `/rest/v1/<singleton>` for a singleton, and `/rest/v1/openapi.json`.
+ * Reads run in a query and writes in a mutation, with the same token permissions, filters,
+ * validation, audit and webhooks as the GraphQL API. Bodies and errors are JSON; an error is
+ * `{ error: { code, message, details? } }` with the HTTP status of its code.
+ */
+
+const STATUS: Record<string, number> = {
+  BAD_REQUEST: 400,
+  QUERY_TOO_BROAD: 400,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  METHOD_NOT_ALLOWED: 405,
+  CONFLICT: 409,
+  UNIQUE_VIOLATION: 409,
+  SINGLETON_EXISTS: 409,
+  VALIDATION_FAILED: 422,
+  DOCUMENT_TOO_LARGE: 422,
+};
+
+const responseV = v.object({ status: v.number(), body: v.string() });
+type Response = { status: number; body: string };
+/** A read's response, and the token to mark as used when its `lastUsedAt` is stale. */
+const readResponseV = v.object({
+  status: v.number(),
+  body: v.string(),
+  touchTokenId: v.union(v.id("apiTokens"), v.null()),
+});
+const touching = (caller: Caller, response: Response) => ({
+  ...response,
+  touchTokenId: isLastUseStale(caller.token) ? caller.token._id : null,
+});
+
+class RestError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+const ok = (status: number, body: unknown): Response => ({ status, body: JSON.stringify(body) });
+
+/** Turns a thrown error into its response; errors that aren't the API's own are rethrown. */
+function errorResponse(error: unknown): Response {
+  let code: string;
+  let message: string;
+  let details: unknown;
+  if (error instanceof RestError || error instanceof ContentQueryError) {
+    ({ code, message } = error);
+    details = error instanceof RestError ? error.details : undefined;
+  } else if (
+    error instanceof ConvexError &&
+    typeof error.data === "object" &&
+    error.data !== null
+  ) {
+    const data: Record<string, unknown> = error.data;
+    code = String(data.code);
+    message = String(data.message);
+    details = data.details;
+  } else {
+    throw error;
+  }
+  return ok(STATUS[code] ?? 400, {
+    error: { code, message, ...(details === undefined ? {} : { details }) },
+  });
+}
+
+const PERMISSION_ACTIONS: Partial<Record<Permission, string>> = {
+  "content:read": "read content",
+  "content:create": "create entries",
+  "content:update": "update entries",
+  "content:delete": "delete entries",
+  "content:publish": "publish entries",
+};
+
+interface Caller {
+  token: Doc<"apiTokens">;
+  environment: Doc<"environments">;
+}
+
+async function authorize(ctx: QueryCtx, secret: string): Promise<Caller> {
+  const token = await authenticateToken(ctx, secret);
+  if (!token) throw new RestError("UNAUTHENTICATED", "Invalid or expired API token");
+  const environment = await ctx.db.get(token.environmentId);
+  if (!environment) throw new RestError("NOT_FOUND", "Environment not found");
+  return { token, environment };
+}
+
+function assertCan(caller: Caller, permission: Permission, stage: string) {
+  if (!caller.token.permissions.includes(permission)) {
+    throw new RestError(
+      "FORBIDDEN",
+      `This token can't ${PERMISSION_ACTIONS[permission] ?? permission}`,
+    );
+  }
+  if (!caller.token.stages.includes(stage)) {
+    throw new RestError("FORBIDDEN", `This token can't read the ${stage} stage`);
+  }
+}
+
+const paramsV = v.record(v.string(), v.string());
+
+/** The read options of a request: stage, locales, select and populate. */
+function readOptions(caller: Caller, params: Record<string, string>) {
+  const { environment, token } = caller;
+  const stage =
+    params.stage ??
+    token.defaultStage ??
+    (environment.stages.some((s) => s.apiId === PUBLISHED) ? PUBLISHED : DRAFT);
+  if (!environment.stages.some((s) => s.apiId === stage)) {
+    throw new RestError("BAD_REQUEST", `Stage "${stage}" doesn't exist`);
+  }
+  const locales = params.locale
+    ?.split(",")
+    .map((locale) => locale.trim())
+    .filter(Boolean);
+  for (const locale of locales ?? []) {
+    if (!environment.locales.some((candidate) => candidate.code === locale)) {
+      throw new RestError("BAD_REQUEST", `Locale "${locale}" isn't configured`);
+    }
+  }
+  const populate = params.populate === undefined ? 0 : Number(params.populate);
+  if (!Number.isInteger(populate) || populate < 0 || populate > MAX_POPULATE) {
+    throw new RestError("BAD_REQUEST", `populate must be a whole number from 0 to ${MAX_POPULATE}`);
+  }
+  const select = params.select
+    ? new Set(
+        params.select
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      )
+    : undefined;
+  const chain =
+    locales && locales.length > 0 ? locales : localeChain(environment, environment.defaultLocale);
+  return { stage, chain, populate, select };
+}
+
+const numberParam = (params: Record<string, string>, name: string) => {
+  if (params[name] === undefined) return undefined;
+  const value = Number(params[name]);
+  if (!Number.isInteger(value))
+    throw new RestError("BAD_REQUEST", `${name} must be a whole number`);
+  return value;
+};
+
+function whereParam(params: Record<string, string>): Where | undefined {
+  if (params.where === undefined) return undefined;
+  let where: unknown;
+  try {
+    where = JSON.parse(params.where);
+  } catch {
+    where = undefined;
+  }
+  if (typeof where !== "object" || where === null || Array.isArray(where)) {
+    throw new RestError("BAD_REQUEST", "where must be a JSON object");
+  }
+  return Object.fromEntries(Object.entries(where));
+}
+
+const pathV = v.object({
+  collection: v.string(),
+  id: v.optional(v.string()),
+  action: v.optional(v.string()),
+});
+
+async function scopeOf(
+  ctx: QueryCtx,
+  caller: Caller,
+  stage: string,
+  chain: string[],
+): Promise<QueryScope> {
+  return {
+    ctx,
+    snapshot: await loadSnapshot(ctx, caller.environment._id),
+    environment: caller.environment,
+    stage,
+    chain,
+    views: new Map(),
+  };
+}
+
+/** The entry `id` names, of `model`, in `scope`'s stage; a singleton's one entry without an id. */
+async function findEntry(scope: QueryScope, model: ModelDef, id: string | undefined) {
+  const keys = whereKeys(model, scope.snapshot);
+  const views = await findEntries(scope, model, keys, {
+    ...(model.kind === "singleton" ? {} : { where: { id: id ?? "" } }),
+    first: 1,
+  });
+  const view = views[0];
+  if (!view) {
+    const name = id === undefined ? model.apiId : `${model.apiId} entry ${id}`;
+    throw new RestError("NOT_FOUND", `No ${name} in ${scope.stage}`);
+  }
+  return view;
+}
+
+export const read = internalQuery({
+  args: { token: v.string(), path: pathV, params: paramsV },
+  returns: readResponseV,
+  handler: async (ctx, { token, path, params }) => {
+    let caller: Caller;
+    try {
+      caller = await authorize(ctx, token);
+    } catch (error) {
+      return { ...errorResponse(error), touchTokenId: null };
+    }
+    try {
+      const options = readOptions(caller, params);
+      assertCan(caller, "content:read", options.stage);
+      const scope = await scopeOf(ctx, caller, options.stage, options.chain);
+      const model = modelOfCollection(scope.snapshot, path.collection);
+      if (!model) throw new RestError("NOT_FOUND", `No collection "${path.collection}"`);
+      if (path.action) throw new RestError("METHOD_NOT_ALLOWED", `Use POST for ${path.action}`);
+      if (path.id !== undefined || model.kind === "singleton") {
+        const view = await findEntry(scope, model, path.id);
+        return touching(caller, ok(200, { data: await entryJson(scope, view, options) }));
+      }
+      const first = numberParam(params, "first");
+      const skip = numberParam(params, "skip");
+      const views = await findEntries(scope, model, whereKeys(model, scope.snapshot), {
+        where: whereParam(params) ?? null,
+        orderBy: params.orderBy ?? null,
+        first: first ?? null,
+        skip: skip ?? null,
+      });
+      const data = await Promise.all(views.map((view) => entryJson(scope, view, options)));
+      return touching(caller, ok(200, { data, meta: { first: first ?? 25, skip: skip ?? 0 } }));
+    } catch (error) {
+      return { ...errorResponse(error), touchTokenId: null };
+    }
+  },
+});
+
+export const openapi = internalQuery({
+  args: { token: v.string(), baseUrl: v.string() },
+  returns: readResponseV,
+  handler: async (ctx, { token, baseUrl }) => {
+    try {
+      const caller = await authorize(ctx, token);
+      const snapshot = await loadSnapshot(ctx, caller.environment._id);
+      return touching(caller, ok(200, openApiDocument(caller.environment, snapshot, baseUrl)));
+    } catch (error) {
+      return { ...errorResponse(error), touchTokenId: null };
+    }
+  },
+});
+
+/** The JSON object a write sends, or {} for an empty body. */
+function bodyObject(body: string | undefined): Record<string, unknown> {
+  if (!body?.trim()) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    parsed = undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new RestError("BAD_REQUEST", "The body must be a JSON object");
+  }
+  return Object.fromEntries(Object.entries(parsed));
+}
+
+const stringList = (value: unknown, name: string): string[] | undefined => {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new RestError("BAD_REQUEST", `${name} must be a list of strings`);
+  }
+  return value;
+};
+
+export const write = internalMutation({
+  args: {
+    token: v.string(),
+    method: v.string(),
+    path: pathV,
+    params: paramsV,
+    body: v.optional(v.string()),
+  },
+  returns: responseV,
+  handler: async (ctx: MutationCtx, { token, method, path, params, body }) => {
+    try {
+      const caller = await authorize(ctx, token);
+      if (isLastUseStale(caller.token)) {
+        await ctx.db.patch(caller.token._id, { lastUsedAt: Date.now() });
+      }
+      const { environment } = caller;
+      const snapshot = await loadSnapshot(ctx, environment._id);
+      const model = modelOfCollection(snapshot, path.collection);
+      if (!model) throw new RestError("NOT_FOUND", `No collection "${path.collection}"`);
+      const userId = `${TOKEN_ACTOR}${caller.token._id}`;
+      const locale = params.locale ?? environment.defaultLocale;
+      const singleton = model.kind === "singleton";
+      const target = { environment, userId };
+      // The entry a write returns, read fresh from `stage`.
+      const result = async (status: number, entryId: string, stage: string) => {
+        const scope = await scopeOf(ctx, caller, stage, localeChain(environment, locale));
+        const view = await findEntries(scope, model, whereKeys(model, snapshot), {
+          where: { id: entryId },
+          first: 1,
+        });
+        return ok(status, { data: view[0] ? await entryJson(scope, view[0], {}) : null });
+      };
+      const existing = async (stage: string) => {
+        const scope = await scopeOf(ctx, caller, stage, localeChain(environment, locale));
+        const view = await findEntry(scope, model, path.id);
+        const entry = await ctx.db.get(view.id);
+        if (!entry) throw new RestError("NOT_FOUND", `No ${model.apiId} entry ${view.id}`);
+        return entry;
+      };
+      const hasId = path.id !== undefined || singleton;
+
+      if (path.action === "publish" || path.action === "unpublish") {
+        if (method !== "POST" || !hasId)
+          throw new RestError("METHOD_NOT_ALLOWED", `POST to /<id>/${path.action}`);
+        const options = bodyObject(body);
+        const locales = stringList(options.locales, "locales");
+        if (path.action === "publish") {
+          const to = typeof options.to === "string" ? options.to : PUBLISHED;
+          assertCan(caller, "content:publish", to);
+          const entry = await existing(DRAFT);
+          await publishEntry(ctx, { ...target, entry, locales, toStage: to });
+          return await result(200, entry._id, to);
+        }
+        const from = typeof options.from === "string" ? options.from : PUBLISHED;
+        assertCan(caller, "content:publish", DRAFT);
+        const entry = await existing(from);
+        await unpublishEntry(ctx, { ...target, entry, fromStage: from, locales });
+        return await result(200, entry._id, DRAFT);
+      }
+      if (path.action !== undefined) throw new RestError("NOT_FOUND", `No action "${path.action}"`);
+
+      if (method === "POST" && !hasId) {
+        assertCan(caller, "content:create", DRAFT);
+        const entryId = await createEntry(ctx, {
+          ...target,
+          modelApiId: model.apiId,
+          locale,
+          data: bodyObject(body),
+        });
+        return await result(201, entryId, DRAFT);
+      }
+      if ((method === "PATCH" && path.id !== undefined) || (method === "PUT" && singleton)) {
+        let entry: Doc<"entries"> | null = null;
+        try {
+          entry = await existing(DRAFT);
+        } catch (error) {
+          if (!(singleton && error instanceof RestError && error.code === "NOT_FOUND")) throw error;
+        }
+        if (!entry) {
+          assertCan(caller, "content:create", DRAFT);
+          const entryId = await createEntry(ctx, {
+            ...target,
+            modelApiId: model.apiId,
+            locale,
+            data: bodyObject(body),
+          });
+          return await result(201, entryId, DRAFT);
+        }
+        assertCan(caller, "content:update", DRAFT);
+        await updateDraft(ctx, { ...target, entry, locale, data: bodyObject(body) });
+        return await result(200, entry._id, DRAFT);
+      }
+      if (method === "DELETE" && hasId) {
+        assertCan(caller, "content:delete", DRAFT);
+        const entry = await existing(DRAFT);
+        await removeEntry(ctx, { ...target, entry });
+        return { status: 204, body: "" };
+      }
+      throw new RestError(
+        "METHOD_NOT_ALLOWED",
+        `${method} isn't supported on /${collectionOf(model)}${path.id ? "/<id>" : ""}`,
+      );
+    } catch (error) {
+      return errorResponse(error);
+    }
+  },
+});

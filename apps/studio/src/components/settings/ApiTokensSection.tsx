@@ -72,6 +72,7 @@ export function ApiTokensSection() {
   const confirmRevoke = createConfirm<{ name: string }>();
   const [created, setCreated] = createSignal<string | null>(null);
   const endpoint = () => (SITE_URL ? `${SITE_URL}/graphql` : null);
+  const restBase = () => (SITE_URL ? `${SITE_URL}/rest/v1` : null);
 
   const onRevoke = async (tokenId: Id<"apiTokens">, name: string) => {
     if (!(await confirmRevoke({ name }))) return;
@@ -100,6 +101,17 @@ export function ApiTokensSection() {
                   <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-800">
                     {url()}
                   </code>
+                </>
+              )}
+            </Show>
+            <Show when={restBase()}>
+              {(url) => (
+                <>
+                  {" and the REST API at "}
+                  <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-800">
+                    {url()}
+                  </code>{" "}
+                  (described by <code class="font-mono text-xs">openapi.json</code> there)
                 </>
               )}
             </Show>

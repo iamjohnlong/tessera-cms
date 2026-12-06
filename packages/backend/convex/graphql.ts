@@ -10,7 +10,7 @@ import {
   query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
-import { authenticateToken } from "./lib/apiTokens";
+import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import { fail } from "./lib/errors";
 import { buildContentSchema, type GraphQLContext } from "./lib/graphqlSchema";
 import { loadSnapshot } from "./lib/snapshot";
@@ -27,9 +27,6 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
  * Each request runs inside one query, so it reads one consistent snapshot. Results are returned
  * as JSON text: GraphQL field names like `__typename` aren't valid Convex object keys.
  */
-
-/** How often a token's `lastUsedAt` is refreshed; mirrors `apiTokens.touch`. */
-const LAST_USED_RESOLUTION_MS = 60_000;
 
 /**
  * Generated schemas, reused across requests while the isolate lives. The key covers everything
@@ -147,8 +144,7 @@ export const execute = internalQuery({
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return { ...auth, touchTokenId: null };
     const result = await run(ctx, auth.environment, auth.token, request);
-    const stale = (auth.token.lastUsedAt ?? 0) < Date.now() - LAST_USED_RESOLUTION_MS;
-    return { ...result, touchTokenId: stale ? auth.token._id : null };
+    return { ...result, touchTokenId: isLastUseStale(auth.token) ? auth.token._id : null };
   },
 });
 
@@ -160,9 +156,7 @@ export const executeMutation = internalMutation({
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return auth;
     const { token, environment } = auth;
-    if ((token.lastUsedAt ?? 0) < Date.now() - LAST_USED_RESOLUTION_MS) {
-      await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
-    }
+    if (isLastUseStale(token)) await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
     return await run(
       ctx,
       environment,

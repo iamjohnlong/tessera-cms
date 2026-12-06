@@ -19,6 +19,10 @@ export async function hashToken(token: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** `lastUsedAt` is kept to the minute, so most requests read a token without writing it. */
+export const isLastUseStale = (token: Doc<"apiTokens">, now = Date.now()) =>
+  (token.lastUsedAt ?? 0) < now - 60_000;
+
 /** The token's row when the secret matches, it hasn't expired and its project still exists. */
 export async function authenticateToken(
   ctx: QueryCtx,

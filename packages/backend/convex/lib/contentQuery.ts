@@ -1,4 +1,11 @@
-import { type FieldDef, isDeepEqual, type ModelDef, type SchemaSnapshot } from "@tessera/core";
+import {
+  type FieldDef,
+  type FieldType,
+  INDEXABLE_TYPES,
+  isDeepEqual,
+  type ModelDef,
+  type SchemaSnapshot,
+} from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { NEUTRAL_LOCALE } from "./entryStore";
@@ -63,6 +70,78 @@ export interface FilterKey {
 
 export type Where = { [key: string]: unknown };
 
+/** Filters each filterable type offers, besides `<field>` itself (equality). */
+const COMPARABLE: Partial<Record<FieldType, true>> = {
+  string: true,
+  slug: true,
+  email: true,
+  url: true,
+  int: true,
+  float: true,
+  date: true,
+  datetime: true,
+};
+const TEXTUAL: Partial<Record<FieldType, true>> = {
+  string: true,
+  slug: true,
+  email: true,
+  url: true,
+};
+
+/**
+ * The where keys a model offers, by name (`title_starts_with`), and what each filters: the
+ * GraphQL API's where inputs and the REST API's `where` parameter both read this.
+ */
+export function whereKeys(model: ModelDef, snapshot: SchemaSnapshot): Map<string, FilterKey> {
+  const keys = new Map<string, FilterKey>();
+  keys.set("id", { target: { kind: "system", name: "id" }, op: "eq" });
+  keys.set("id_in", { target: { kind: "system", name: "id" }, op: "in" });
+  for (const name of ["createdAt", "updatedAt", "publishedAt"] as const) {
+    for (const op of ["lt", "lte", "gt", "gte"] as const) {
+      keys.set(`${name}_${op}`, { target: { kind: "system", name }, op });
+    }
+  }
+  for (const field of model.fields) {
+    if (!field.filterable || !INDEXABLE_TYPES[field.type]) continue;
+    if (
+      field.type === "enum" &&
+      !snapshot.enumerations.some((enumeration) => enumeration.id === field.config?.enumerationId)
+    ) {
+      continue;
+    }
+    const target = { kind: "field", field } as const;
+    const ops: [string, FilterOp][] = field.list
+      ? [
+          ["_contains_some", "contains_some"],
+          ["_contains_all", "contains_all"],
+          ["_contains_none", "contains_none"],
+        ]
+      : [
+          ["", "eq"],
+          ["_not", "not"],
+          ["_in", "in"],
+          ["_not_in", "not_in"],
+          ...(COMPARABLE[field.type]
+            ? (["lt", "lte", "gt", "gte"] as const).map((op): [string, FilterOp] => [`_${op}`, op])
+            : []),
+          ...(TEXTUAL[field.type]
+            ? (
+                [
+                  "contains",
+                  "not_contains",
+                  "starts_with",
+                  "not_starts_with",
+                  "ends_with",
+                  "not_ends_with",
+                ] as const
+              ).map((op): [string, FilterOp] => [`_${op}`, op])
+            : []),
+        ];
+    for (const [suffix, op] of ops) keys.set(`${field.apiId}${suffix}`, { target, op });
+  }
+  return keys;
+}
+
 export interface FindArgs {
   where?: Where | null;
   /** `<field>_ASC` or `<field>_DESC`; defaults to `updatedAt_DESC`. */
@@ -108,6 +187,7 @@ export async function findEntries(
     throw new ContentQueryError("QUERY_TOO_BROAD", `skip + first can't exceed ${CANDIDATE_LIMIT}`);
   }
   const where = args.where && Object.keys(args.where).length > 0 ? args.where : null;
+  if (where) checkWhere(where, keys);
   const order = parseOrder(model, args.orderBy ?? "updatedAt_DESC");
 
   // Without filters, an order that an index already holds is read straight from the index.
@@ -300,6 +380,22 @@ function systemValue(view: EntryView, name: SystemField): string | null {
       return new Date(view.updatedAt).toISOString();
     case "publishedAt":
       return view.publishedAt === null ? null : new Date(view.publishedAt).toISOString();
+  }
+}
+
+/** Rejects a filter with keys the model doesn't offer, even when there is nothing to match. */
+function checkWhere(where: Where, keys: ReadonlyMap<string, FilterKey>) {
+  for (const [name, value] of Object.entries(where)) {
+    if (name === "AND" || name === "OR" || name === "NOT") {
+      for (const item of Array.isArray(value) ? value : [value]) {
+        if (typeof item !== "object" || item === null || Array.isArray(item)) {
+          throw new ContentQueryError("BAD_REQUEST", `${name} takes filters`);
+        }
+        checkWhere(Object.fromEntries(Object.entries(item)), keys);
+      }
+    } else if (!keys.has(name)) {
+      throw new ContentQueryError("BAD_REQUEST", `Unknown filter "${name}"`);
+    }
   }
 }
 

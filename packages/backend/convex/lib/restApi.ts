@@ -1,0 +1,439 @@
+import { type FieldDef, isComponentValue, type ModelDef, type SchemaSnapshot } from "@tessera/core";
+import type { Doc } from "../_generated/dataModel";
+import { loadView, type QueryScope } from "./contentQuery";
+import type { EntryView } from "./entryView";
+
+/**
+ * The REST Content API's shapes: how an entry is written out (with `select` and `populate`),
+ * which collection names models answer to, and the OpenAPI document that describes it all.
+ */
+
+/** How many levels of references and assets `populate` may expand. */
+export const MAX_POPULATE = 2;
+
+const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
+/** A model's collection path: `posts` for a model, `siteSettings` for a singleton. */
+export const collectionOf = (model: ModelDef) =>
+  lowerFirst(model.kind === "singleton" ? model.apiId : model.pluralApiId);
+
+export const modelOfCollection = (snapshot: SchemaSnapshot, collection: string) =>
+  snapshot.models.find((model) => model.kind !== "component" && collectionOf(model) === collection);
+
+const iso = (time: number | null) => (time === null ? null : new Date(time).toISOString());
+
+export interface EntryJson {
+  id: string;
+  model: string;
+  stage: string;
+  locale: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  publishedAt: string | null;
+  localizations: string[];
+  documentInStages: string[];
+  fields: Record<string, unknown>;
+}
+
+/** An asset as `populate` writes it: its file and, in the first locale that has them, texts. */
+async function assetJson(scope: QueryScope, id: unknown) {
+  if (typeof id !== "string") return null;
+  const assetId = scope.ctx.db.normalizeId("assets", id);
+  const asset = assetId ? await scope.ctx.db.get(assetId) : null;
+  if (!asset || asset.environmentId !== scope.environment._id) return null;
+  const text = (texts: Record<string, string>) =>
+    scope.chain.map((locale) => texts[locale]).find((value) => value) ?? null;
+  return {
+    id: asset._id,
+    fileName: asset.fileName,
+    mimeType: asset.mimeType,
+    size: asset.size,
+    width: asset.width ?? null,
+    height: asset.height ?? null,
+    alt: text(asset.alt),
+    title: text(asset.title),
+    url: await scope.ctx.storage.getUrl(asset.storageId),
+  };
+}
+
+/**
+ * A field's value with references and assets expanded `depth` more levels: an id becomes the
+ * entry (in the same stage and locales) or the asset, or null when it's missing there.
+ */
+async function populateValue(
+  scope: QueryScope,
+  field: FieldDef,
+  value: unknown,
+  depth: number,
+): Promise<unknown> {
+  if (depth <= 0 || value === null || value === undefined) return value;
+  const each = async (item: unknown): Promise<unknown> => {
+    if (field.type === "reference") {
+      const view = typeof item === "string" ? await loadView(scope, item) : null;
+      return view ? await entryJson(scope, view, { populate: depth - 1 }) : null;
+    }
+    if (field.type === "asset") return await assetJson(scope, item);
+    if (field.type === "component" && isComponentValue(item)) {
+      const component = scope.snapshot.models.find((model) => model.apiId === item.component);
+      return component
+        ? {
+            component: item.component,
+            data: await populateFields(scope, component, item.data, depth),
+          }
+        : item;
+    }
+    return item;
+  };
+  if (field.list && Array.isArray(value)) {
+    const items = await Promise.all(value.map(each));
+    return field.type === "reference" || field.type === "asset"
+      ? items.filter((item) => item !== null)
+      : items;
+  }
+  return await each(value);
+}
+
+async function populateFields(
+  scope: QueryScope,
+  model: ModelDef,
+  data: Record<string, unknown>,
+  depth: number,
+  select?: ReadonlySet<string>,
+): Promise<Record<string, unknown>> {
+  const fields: Record<string, unknown> = {};
+  for (const field of model.fields) {
+    if (select && !select.has(field.apiId)) continue;
+    fields[field.apiId] = await populateValue(scope, field, data[field.apiId] ?? null, depth);
+  }
+  return fields;
+}
+
+/** An entry as the REST API writes it; `select` limits its fields, `populate` expands them. */
+export async function entryJson(
+  scope: QueryScope,
+  view: EntryView,
+  options: { select?: ReadonlySet<string> | undefined; populate?: number },
+): Promise<EntryJson> {
+  const model = scope.snapshot.models.find((candidate) => candidate.apiId === view.modelApiId);
+  return {
+    id: view.id,
+    model: view.modelApiId,
+    stage: view.stage,
+    locale: view.locale,
+    createdAt: iso(view.createdAt),
+    updatedAt: iso(view.updatedAt),
+    publishedAt: iso(view.publishedAt),
+    localizations: view.localizations,
+    documentInStages: view.documentInStages,
+    fields: model
+      ? await populateFields(scope, model, view.data, options.populate ?? 0, options.select)
+      : view.data,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// OpenAPI 3.1
+
+type Schema = Record<string, unknown>;
+
+function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
+  let schema: Schema;
+  switch (field.type) {
+    case "int":
+      schema = { type: "integer" };
+      break;
+    case "float":
+      schema = { type: "number" };
+      break;
+    case "boolean":
+      schema = { type: "boolean" };
+      break;
+    case "date":
+      schema = { type: "string", format: "date" };
+      break;
+    case "datetime":
+      schema = { type: "string", format: "date-time" };
+      break;
+    case "email":
+      schema = { type: "string", format: "email" };
+      break;
+    case "url":
+      schema = { type: "string", format: "uri" };
+      break;
+    case "enum": {
+      const enumeration = snapshot.enumerations.find((e) => e.id === field.config?.enumerationId);
+      schema = { type: "string", enum: enumeration?.values.map((value) => value.apiId) ?? [] };
+      break;
+    }
+    case "reference":
+      schema = { type: "string", description: "An entry id; an entry with `populate`." };
+      break;
+    case "asset":
+      schema = { type: "string", description: "An asset id; the asset with `populate`." };
+      break;
+    case "location":
+      schema = {
+        type: "object",
+        properties: { lat: { type: "number" }, lng: { type: "number" } },
+        required: ["lat", "lng"],
+      };
+      break;
+    case "richText":
+      schema = { type: "object", description: "A ProseMirror JSON document." };
+      break;
+    case "component":
+      schema = {
+        type: "object",
+        description: "`{ component, data }`, with the component's apiId and its fields.",
+        properties: { component: { type: "string" }, data: { type: "object" } },
+      };
+      break;
+    case "json":
+      schema = {};
+      break;
+    default:
+      schema = { type: "string" };
+  }
+  if (field.description) schema.description = field.description;
+  return field.list ? { type: "array", items: schema } : schema;
+}
+
+/** The OpenAPI document of an environment's REST API, generated from its schema. */
+export function openApiDocument(
+  environment: Doc<"environments">,
+  snapshot: SchemaSnapshot,
+  baseUrl: string,
+): Record<string, unknown> {
+  const schemas: Record<string, Schema> = {
+    Entry: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        model: { type: "string" },
+        stage: { type: "string", enum: environment.stages.map((stage) => stage.apiId) },
+        locale: { type: "string" },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+        publishedAt: { type: ["string", "null"], format: "date-time" },
+        localizations: { type: "array", items: { type: "string" } },
+        documentInStages: { type: "array", items: { type: "string" } },
+      },
+    },
+    Error: {
+      type: "object",
+      properties: {
+        error: {
+          type: "object",
+          properties: {
+            code: { type: "string" },
+            message: { type: "string" },
+            details: {},
+          },
+          required: ["code", "message"],
+        },
+      },
+    },
+  };
+  const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+  const errors = Object.fromEntries(
+    ["400", "401", "403", "404", "409", "422"].map((status) => [
+      status,
+      { description: "An error", content: { "application/json": { schema: ref("Error") } } },
+    ]),
+  );
+  const param = (name: string, description: string, schema: Schema = { type: "string" }) => ({
+    name,
+    in: "query",
+    description,
+    schema,
+  });
+  const readParams = [
+    param("stage", "The stage to read; defaults to PUBLISHED, or DRAFT for preview tokens."),
+    param("locale", "Locales to read, in fallback order, comma-separated."),
+    param("select", "Fields to include, comma-separated apiIds."),
+    param("populate", `Expand references and assets this many levels (0–${MAX_POPULATE}).`, {
+      type: "integer",
+      minimum: 0,
+      maximum: MAX_POPULATE,
+    }),
+  ];
+  const json = (schema: Schema) => ({ "application/json": { schema } });
+  const paths: Record<string, unknown> = {};
+
+  for (const model of snapshot.models) {
+    if (model.kind === "component") continue;
+    const name = model.apiId;
+    schemas[`${name}Fields`] = {
+      type: "object",
+      properties: Object.fromEntries(
+        model.fields.map((field) => [field.apiId, fieldSchema(field, snapshot)]),
+      ),
+    };
+    schemas[`${name}Entry`] = {
+      allOf: [ref("Entry"), { type: "object", properties: { fields: ref(`${name}Fields`) } }],
+    };
+    const one = json({ type: "object", properties: { data: ref(`${name}Entry`) } });
+    const body = { required: true, content: json(ref(`${name}Fields`)) };
+    const localeParam = param("locale", "The locale localized fields are written in.");
+    const base = `/${collectionOf(model)}`;
+    const tag = [name];
+    const publishBody = (stageKey: "to" | "from") => ({
+      required: false,
+      content: json({
+        type: "object",
+        properties: {
+          locales: { type: "array", items: { type: "string" } },
+          [stageKey]: { type: "string" },
+        },
+      }),
+    });
+
+    if (model.kind === "singleton") {
+      paths[base] = {
+        get: {
+          tags: tag,
+          operationId: `get${name}`,
+          summary: `Read ${name}`,
+          parameters: readParams,
+          responses: { 200: { description: "The entry", content: one }, ...errors },
+        },
+        put: {
+          tags: tag,
+          operationId: `upsert${name}`,
+          summary: `Create or change ${name}'s draft`,
+          parameters: [localeParam],
+          requestBody: body,
+          responses: { 200: { description: "The draft", content: one }, ...errors },
+        },
+        delete: {
+          tags: tag,
+          operationId: `delete${name}`,
+          summary: `Delete ${name}`,
+          responses: { 204: { description: "Deleted" }, ...errors },
+        },
+      };
+      paths[`${base}/publish`] = {
+        post: {
+          tags: tag,
+          operationId: `publish${name}`,
+          summary: `Publish ${name}`,
+          requestBody: publishBody("to"),
+          responses: { 200: { description: "The published entry", content: one }, ...errors },
+        },
+      };
+      paths[`${base}/unpublish`] = {
+        post: {
+          tags: tag,
+          operationId: `unpublish${name}`,
+          summary: `Unpublish ${name}`,
+          requestBody: publishBody("from"),
+          responses: { 200: { description: "The draft", content: one }, ...errors },
+        },
+      };
+      continue;
+    }
+    const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
+    paths[base] = {
+      get: {
+        tags: tag,
+        operationId: `list${model.pluralApiId}`,
+        summary: `List ${model.pluralApiId}`,
+        parameters: [
+          ...readParams,
+          param(
+            "where",
+            'A filter as JSON, with the GraphQL API\'s where keys, e.g. {"title_starts_with":"A"}.',
+          ),
+          param("orderBy", "`<field>_ASC` or `<field>_DESC`; defaults to updatedAt_DESC."),
+          param("first", "Page size: 25 by default, at most 100.", { type: "integer" }),
+          param("skip", "Entries to skip; skip + first is at most 1,000.", { type: "integer" }),
+        ],
+        responses: {
+          200: {
+            description: "A page of entries",
+            content: json({
+              type: "object",
+              properties: {
+                data: { type: "array", items: ref(`${name}Entry`) },
+                meta: {
+                  type: "object",
+                  properties: { first: { type: "integer" }, skip: { type: "integer" } },
+                },
+              },
+            }),
+          },
+          ...errors,
+        },
+      },
+      post: {
+        tags: tag,
+        operationId: `create${name}`,
+        summary: `Create a ${name}`,
+        parameters: [localeParam],
+        requestBody: body,
+        responses: { 201: { description: "The new draft", content: one }, ...errors },
+      },
+    };
+    paths[`${base}/{id}`] = {
+      parameters: [idParam],
+      get: {
+        tags: tag,
+        operationId: `get${name}`,
+        summary: `Read a ${name}`,
+        parameters: readParams,
+        responses: { 200: { description: "The entry", content: one }, ...errors },
+      },
+      patch: {
+        tags: tag,
+        operationId: `update${name}`,
+        summary: `Change a ${name}'s draft`,
+        parameters: [localeParam],
+        requestBody: body,
+        responses: { 200: { description: "The draft", content: one }, ...errors },
+      },
+      delete: {
+        tags: tag,
+        operationId: `delete${name}`,
+        summary: `Delete a ${name}`,
+        responses: { 204: { description: "Deleted" }, ...errors },
+      },
+    };
+    paths[`${base}/{id}/publish`] = {
+      parameters: [idParam],
+      post: {
+        tags: tag,
+        operationId: `publish${name}`,
+        summary: `Publish a ${name}`,
+        requestBody: publishBody("to"),
+        responses: { 200: { description: "The published entry", content: one }, ...errors },
+      },
+    };
+    paths[`${base}/{id}/unpublish`] = {
+      parameters: [idParam],
+      post: {
+        tags: tag,
+        operationId: `unpublish${name}`,
+        summary: `Unpublish a ${name}`,
+        requestBody: publishBody("from"),
+        responses: { 200: { description: "The draft", content: one }, ...errors },
+      },
+    };
+  }
+
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: `Tessera Content API (${environment.displayName})`,
+      version: String(environment.schemaVersion),
+      description:
+        "Entries of this environment. Send an API token as `Authorization: Bearer <token>`.",
+    },
+    servers: [{ url: baseUrl }],
+    security: [{ bearer: [] }],
+    paths,
+    components: {
+      schemas,
+      securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+    },
+  };
+}

@@ -103,15 +103,15 @@ Without these settings, and for SVGs and files that aren't images, `url` returns
 
 Tokens with write permissions (**Settings → API tokens**: create, update, delete, publish) can change content. Mutations go by `POST` only, write as the token (the audit log and webhooks show `token:<id>`), and validate exactly like the Studio. Every model gets:
 
-| Mutation | Needs | Returns |
-| --- | --- | --- |
-| `createPost(data, locale)` | create | the new draft |
-| `updatePost(where, data, locale)` | update | the draft |
-| `upsertPost(where, upsert: { create, update }, locale)` | create or update | the draft |
-| `deletePost(where)` | delete | the last draft |
-| `publishPost(where, locales, to)` | publish | the entry in `to` (`PUBLISHED` by default) |
-| `unpublishPost(where, locales, from)` | publish | the draft |
-| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above | `{ count, failed { id code message } }` |
+| Mutation                                                                       | Needs            | Returns                                    |
+| ------------------------------------------------------------------------------ | ---------------- | ------------------------------------------ |
+| `createPost(data, locale)`                                                     | create           | the new draft                              |
+| `updatePost(where, data, locale)`                                              | update           | the draft                                  |
+| `upsertPost(where, upsert: { create, update }, locale)`                        | create or update | the draft                                  |
+| `deletePost(where)`                                                            | delete           | the last draft                             |
+| `publishPost(where, locales, to)`                                              | publish          | the entry in `to` (`PUBLISHED` by default) |
+| `unpublishPost(where, locales, from)`                                          | publish          | the draft                                  |
+| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above         | `{ count, failed { id code message } }`    |
 
 Singletons have `upsert…`, `delete…`, `publish…` and `unpublish…` without `where`.
 
@@ -123,12 +123,60 @@ Singletons have `upsert…`, `delete…`, `publish…` and `unpublish…` withou
 
 ```graphql
 mutation {
-  createPost(data: { title: "Hello", author: "j97…", category: Guides }) { id slug }
-  publishPost(where: { slug: "hello" }) { stage publishedAt }
+  createPost(data: { title: "Hello", author: "j97…", category: Guides }) {
+    id
+    slug
+  }
+  publishPost(where: { slug: "hello" }) {
+    stage
+    publishedAt
+  }
 }
 ```
 
 The playground runs mutations too, once per run, as you and with your permissions.
+
+## REST API
+
+The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_URL}/rest/v1`. Collections are named like the GraphQL list fields (`posts`); a singleton answers at its own name (`siteSettings`).
+
+| Request                                                            | Does                                                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `GET /posts`                                                       | lists entries: `where` (JSON with the GraphQL where keys), `orderBy`, `first`, `skip` |
+| `GET /posts/{id}`                                                  | reads one entry                                                                       |
+| `POST /posts`                                                      | creates a draft from the body's fields (201)                                          |
+| `PATCH /posts/{id}`                                                | changes the draft; fields left out keep their value                                   |
+| `DELETE /posts/{id}`                                               | deletes the entry (204)                                                               |
+| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }`               |
+| `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                |
+| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                 |
+| `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                 |
+
+Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`). Writes take `locale` for localized fields. An entry looks like this:
+
+```json
+{
+  "data": {
+    "id": "j97…",
+    "model": "Post",
+    "stage": "PUBLISHED",
+    "locale": "en",
+    "createdAt": "2026-12-06T10:00:00.000Z",
+    "updatedAt": "…",
+    "publishedAt": "…",
+    "localizations": ["en"],
+    "documentInStages": ["DRAFT", "PUBLISHED"],
+    "fields": { "title": "Hello", "slug": "hello", "author": "j98…" }
+  }
+}
+```
+
+Lists add `"meta": { "first": 25, "skip": 0 }`. Errors are `{ "error": { "code", "message", "details" } }` with the status of their code: 400 `BAD_REQUEST` and `QUERY_TOO_BROAD`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 409 `UNIQUE_VIOLATION` and `SINGLETON_EXISTS`, 422 `VALIDATION_FAILED`.
+
+```bash
+curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22%3A%22H%22%7D" \
+  -H "Authorization: Bearer $TESSERA_TOKEN"
+```
 
 ## Filters
 

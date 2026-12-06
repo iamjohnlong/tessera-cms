@@ -8,7 +8,6 @@ import {
   IMAGE_FORMATS,
   type ImageTransform,
   type ImgproxyConfig,
-  INDEXABLE_TYPES,
   imgproxyPath,
   isComponentValue,
   type ModelDef,
@@ -56,6 +55,7 @@ import {
   loadView,
   type QueryScope,
   type Where,
+  whereKeys,
 } from "./contentQuery";
 import type { EntryView } from "./entryView";
 import { buildMutationFields } from "./graphqlMutations";
@@ -338,22 +338,13 @@ const SCALARS: Partial<Record<FieldType, GraphQLScalarType>> = {
   json: JsonScalar,
 };
 
-/** Filters each filterable type offers, besides `<field>` itself (equality). */
-const COMPARABLE: Partial<Record<FieldType, true>> = {
-  string: true,
-  slug: true,
-  email: true,
-  url: true,
-  int: true,
-  float: true,
-  date: true,
-  datetime: true,
-};
-const TEXTUAL: Partial<Record<FieldType, true>> = {
-  string: true,
-  slug: true,
-  email: true,
-  url: true,
+/** Where keys that take a list of values. */
+const LIST_OPS: Partial<Record<FilterOp, true>> = {
+  in: true,
+  not_in: true,
+  contains_some: true,
+  contains_all: true,
+  contains_none: true,
 };
 
 function toGraphQLError(error: unknown): GraphQLError {
@@ -699,69 +690,31 @@ export function buildContentSchema(
 
   /** Where, unique-where and order-by inputs of a model, plus how each where key filters. */
   function filterTypes(model: ModelDef) {
-    const keys = new Map<string, FilterKey>();
+    const keys = whereKeys(model, snapshot);
     const whereFields: GraphQLInputFieldConfigMap = {};
-    const uniqueFields: GraphQLInputFieldConfigMap = {};
+    const uniqueFields: GraphQLInputFieldConfigMap = { id: { type: GraphQLID } };
     const orderValues: GraphQLEnumValueConfigMap = {};
-
-    const add = (
-      name: string,
-      type: GraphQLNullableInputType | GraphQLList<GraphQLNonNull<GraphQLNullableInputType>>,
-      target: FilterKey["target"],
-      op: FilterOp,
-    ) => {
-      whereFields[name] = { type };
-      keys.set(name, { target, op });
-    };
     const list = (type: GraphQLNullableInputType) => new GraphQLList(new GraphQLNonNull(type));
+    const baseType = (target: FilterKey["target"]) => {
+      if (target.kind === "system") return target.name === "id" ? GraphQLID : DateTimeScalar;
+      const { field } = target;
+      return field.type === "enum"
+        ? enumTypes.get(field.config?.enumerationId ?? "")
+        : SCALARS[field.type];
+    };
 
-    add("id", GraphQLID, { kind: "system", name: "id" }, "eq");
-    add("id_in", list(GraphQLID), { kind: "system", name: "id" }, "in");
-    uniqueFields.id = { type: GraphQLID };
-    for (const name of ["createdAt", "updatedAt", "publishedAt"] as const) {
-      for (const op of ["lt", "lte", "gt", "gte"] as const) {
-        add(`${name}_${op}`, DateTimeScalar, { kind: "system", name }, op);
-      }
+    for (const [name, key] of keys) {
+      const type = baseType(key.target);
+      if (type) whereFields[name] = { type: LIST_OPS[key.op] ? list(type) : type };
+    }
+    for (const name of ["createdAt", "updatedAt", "publishedAt"]) {
       orderValues[`${name}_ASC`] = { value: `${name}_ASC` };
       orderValues[`${name}_DESC`] = { value: `${name}_DESC` };
     }
-
     for (const field of model.fields) {
-      if (!field.filterable || !INDEXABLE_TYPES[field.type]) continue;
-      const type =
-        field.type === "enum"
-          ? enumTypes.get(field.config?.enumerationId ?? "")
-          : SCALARS[field.type];
-      if (!type) continue;
-      const target = { kind: "field", field } as const;
-      if (field.list) {
-        add(`${field.apiId}_contains_some`, list(type), target, "contains_some");
-        add(`${field.apiId}_contains_all`, list(type), target, "contains_all");
-        add(`${field.apiId}_contains_none`, list(type), target, "contains_none");
-        continue;
-      }
-      add(field.apiId, type, target, "eq");
-      add(`${field.apiId}_not`, type, target, "not");
-      add(`${field.apiId}_in`, list(type), target, "in");
-      add(`${field.apiId}_not_in`, list(type), target, "not_in");
-      if (COMPARABLE[field.type]) {
-        for (const op of ["lt", "lte", "gt", "gte"] as const) {
-          add(`${field.apiId}_${op}`, type, target, op);
-        }
-      }
-      if (TEXTUAL[field.type]) {
-        for (const op of [
-          "contains",
-          "not_contains",
-          "starts_with",
-          "not_starts_with",
-          "ends_with",
-          "not_ends_with",
-        ] as const) {
-          add(`${field.apiId}_${op}`, type, target, op);
-        }
-      }
-      if (field.unique) uniqueFields[field.apiId] = { type };
+      if (!keys.has(field.apiId)) continue;
+      const type = baseType({ kind: "field", field });
+      if (field.unique && type) uniqueFields[field.apiId] = { type };
       orderValues[`${field.apiId}_ASC`] = { value: `${field.apiId}_ASC` };
       orderValues[`${field.apiId}_DESC`] = { value: `${field.apiId}_DESC` };
     }

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { PERMISSIONS, type Permission, requirePermission } from "./lib/access";
-import { generateToken, hashToken, TOKEN_LOOKUP_LENGTH } from "./lib/apiTokens";
+import { generateToken, hashToken, isLastUseStale, TOKEN_LOOKUP_LENGTH } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 
@@ -9,9 +9,6 @@ import { fail } from "./lib/errors";
 const TOKEN_PERMISSIONS: Partial<Record<string, Permission>> = Object.fromEntries(
   PERMISSIONS.filter((permission) => permission.startsWith("content:")).map((p) => [p, p]),
 );
-
-/** `lastUsedAt` is refreshed at most this often, so busy tokens don't write on every request. */
-const LAST_USED_RESOLUTION_MS = 60_000;
 
 const tokenV = v.object({
   _id: v.id("apiTokens"),
@@ -131,9 +128,8 @@ export const touch = internalMutation({
   returns: v.null(),
   handler: async (ctx, { tokenId }) => {
     const token = await ctx.db.get(tokenId);
-    const now = Date.now();
-    if (token && (token.lastUsedAt ?? 0) < now - LAST_USED_RESOLUTION_MS) {
-      await ctx.db.patch(tokenId, { lastUsedAt: now });
+    if (token && isLastUseStale(token)) {
+      await ctx.db.patch(tokenId, { lastUsedAt: Date.now() });
     }
     return null;
   },

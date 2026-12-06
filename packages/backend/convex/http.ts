@@ -8,7 +8,7 @@ const http = httpRouter();
 /** The Content API is read with tokens, never cookies, so any origin may call it. */
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
   "Access-Control-Max-Age": "86400",
 };
@@ -36,8 +36,7 @@ function isMutation(query: string, operationName: string | undefined): boolean {
  * POST takes `{query, variables, operationName}`; GET takes the same as URL parameters.
  */
 const graphqlHandler = httpAction(async (ctx, request) => {
-  const authorization = request.headers.get("Authorization") ?? "";
-  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  const token = bearerToken(request);
   if (!token) {
     return json(
       401,
@@ -92,6 +91,86 @@ const graphqlHandler = httpAction(async (ctx, request) => {
     await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
   }
   return json(result.status, result.body);
+});
+
+const bearerToken = (request: Request) => {
+  const authorization = request.headers.get("Authorization") ?? "";
+  return authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+};
+
+const REST_PREFIX = "/rest/v1/";
+
+/**
+ * REST Content API: `/rest/v1/<collection>[/<id>[/publish|/unpublish]]` and
+ * `/rest/v1/openapi.json`. See `rest.ts`.
+ */
+const restHandler = httpAction(async (ctx, request) => {
+  const token = bearerToken(request);
+  const restError = (status: number, code: string, message: string) =>
+    json(status, JSON.stringify({ error: { code, message } }));
+  if (!token) {
+    return restError(
+      401,
+      "UNAUTHENTICATED",
+      "Send an API token as `Authorization: Bearer <token>`",
+    );
+  }
+  const url = new URL(request.url);
+  const segments = url.pathname
+    .slice(url.pathname.indexOf(REST_PREFIX) + REST_PREFIX.length)
+    .split("/")
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  const [collection, id, action, ...rest] = segments;
+  if (!collection || rest.length > 0) return restError(404, "NOT_FOUND", "No such path");
+
+  if (collection === "openapi.json" && segments.length === 1) {
+    if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
+    const result = await ctx.runQuery(internal.rest.openapi, {
+      token,
+      baseUrl: `${url.origin}${REST_PREFIX.slice(0, -1)}`,
+    });
+    if (result.touchTokenId) {
+      await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
+    }
+    return json(result.status, result.body);
+  }
+
+  // A singleton's actions come straight after it: `/siteSettings/publish`.
+  const path = {
+    collection,
+    ...(id === "publish" || id === "unpublish" ? { action: id } : {}),
+    ...(id !== undefined && id !== "publish" && id !== "unpublish" ? { id } : {}),
+    ...(action !== undefined ? { action } : {}),
+  };
+  const params = Object.fromEntries(url.searchParams);
+  if (request.method === "GET") {
+    const result = await ctx.runQuery(internal.rest.read, { token, path, params });
+    if (result.touchTokenId) {
+      await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
+    }
+    return json(result.status, result.body);
+  }
+  const body = await request.text();
+  const result = await ctx.runMutation(internal.rest.write, {
+    token,
+    method: request.method,
+    path,
+    params,
+    ...(body ? { body } : {}),
+  });
+  return result.status === 204
+    ? new Response(null, { status: 204, headers: CORS_HEADERS })
+    : json(result.status, result.body);
+});
+
+for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
+  http.route({ pathPrefix: REST_PREFIX, method, handler: restHandler });
+}
+http.route({
+  pathPrefix: REST_PREFIX,
+  method: "OPTIONS",
+  handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
 });
 
 http.route({ path: "/graphql", method: "POST", handler: graphqlHandler });
