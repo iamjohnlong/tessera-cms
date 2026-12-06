@@ -18,6 +18,7 @@ const BADGE_TONES = {
   success: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
   info: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200",
   warning: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
+  danger: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
 } as const;
 
 export function Badge(props: { tone?: keyof typeof BADGE_TONES; children: JSX.Element }) {

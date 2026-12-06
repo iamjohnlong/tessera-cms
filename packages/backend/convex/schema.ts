@@ -263,4 +263,46 @@ export default defineSchema({
       searchField: "searchText",
       filterFields: ["environmentId", "kind"],
     }),
+
+  /** Where to send events of an environment, and which. Empty filters match everything. */
+  webhooks: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    name: v.string(),
+    url: v.string(),
+    /** Signs requests; shown to admins so receivers can verify them. */
+    secret: v.string(),
+    enabled: v.boolean(),
+    events: v.array(v.string()),
+    /** Entry events only fire for these models (by stable id); empty: every model. */
+    modelIds: v.array(v.string()),
+    /** Entry events only fire for these stages; empty: every stage. */
+    stages: v.array(v.string()),
+    /** Whether entry events carry the entry's data. */
+    includePayload: v.boolean(),
+    createdBy: v.string(),
+  }).index("by_env", ["environmentId"]),
+
+  /** One event sent to one webhook, with its attempts so far. */
+  webhookDeliveries: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    webhookId: v.id("webhooks"),
+    event: v.string(),
+    /** The request body, JSON text, sent unchanged on every attempt and redelivery. */
+    body: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("retrying"),
+      v.literal("succeeded"),
+      v.literal("failed"),
+    ),
+    attempts: v.number(),
+    nextAttemptAt: v.optional(v.number()),
+    lastAttemptAt: v.optional(v.number()),
+    responseStatus: v.optional(v.number()),
+    /** The first part of the response body, or why the request failed. */
+    responseText: v.optional(v.string()),
+    durationMs: v.optional(v.number()),
+  }).index("by_webhook", ["webhookId"]),
 });

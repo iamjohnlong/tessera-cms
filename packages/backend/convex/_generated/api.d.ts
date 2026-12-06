@@ -28,11 +28,13 @@ import type * as lib_entryView from "../lib/entryView.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_graphqlSchema from "../lib/graphqlSchema.js";
 import type * as lib_snapshot from "../lib/snapshot.js";
+import type * as lib_webhooks from "../lib/webhooks.js";
 import type * as maintenance from "../maintenance.js";
 import type * as models from "../models.js";
 import type * as previews from "../previews.js";
 import type * as projects from "../projects.js";
 import type * as users from "../users.js";
+import type * as webhooks from "../webhooks.js";
 
 import type {
   ApiFromModules,
@@ -61,11 +63,13 @@ declare const fullApi: ApiFromModules<{
   "lib/errors": typeof lib_errors;
   "lib/graphqlSchema": typeof lib_graphqlSchema;
   "lib/snapshot": typeof lib_snapshot;
+  "lib/webhooks": typeof lib_webhooks;
   maintenance: typeof maintenance;
   models: typeof models;
   previews: typeof previews;
   projects: typeof projects;
   users: typeof users;
+  webhooks: typeof webhooks;
 }>;
 
 /**

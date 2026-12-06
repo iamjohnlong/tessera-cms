@@ -16,6 +16,7 @@ import {
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
+import { emitWebhookEvent } from "./lib/webhooks";
 
 /**
  * The asset library: files uploaded to an environment and stored in Convex file storage.
@@ -158,6 +159,12 @@ export const create = mutation({
       targetType: "asset",
       targetId: assetId,
       details: { fileName, mimeType, size: file.size },
+    });
+    await emitWebhookEvent(ctx, {
+      environment,
+      event: "asset.create",
+      actorId: userId,
+      asset: { id: assetId, fileName, mimeType },
     });
     return { assetId, duplicate: false };
   },
@@ -399,6 +406,12 @@ export const remove = mutation({
       targetType: "asset",
       targetId: asset._id,
       details: { fileName: asset.fileName },
+    });
+    await emitWebhookEvent(ctx, {
+      environment: await environmentOf(ctx, asset.environmentId),
+      event: "asset.delete",
+      actorId: userId,
+      asset: { id: asset._id, fileName: asset.fileName, mimeType: asset.mimeType },
     });
     return null;
   },

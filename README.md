@@ -38,6 +38,7 @@ Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
 - [Roadmap](docs/ROADMAP.md)
 - [Competitive research](docs/COMPETITIVE-RESEARCH.md)
 - [GraphQL Content API](docs/CONTENT-API.md)
+- [Webhooks](docs/WEBHOOKS.md)
 
 ## License
 

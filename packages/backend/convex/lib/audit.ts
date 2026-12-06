@@ -18,7 +18,10 @@ export type AuditAction =
   | "previewLink.create"
   | "previewLink.revoke"
   | "asset.create"
-  | "asset.delete";
+  | "asset.delete"
+  | "webhook.create"
+  | "webhook.update"
+  | "webhook.delete";
 
 export async function audit(
   ctx: MutationCtx,

@@ -351,6 +351,20 @@ export const purgeEnvironment = internalMutation({
       // A full batch may leave more behind: run again before deleting the environment.
       budget = assets.length === limit ? 0 : budget - assets.length;
     }
+    if (budget > 0) {
+      // Each webhook's deliveries are deleted by a job of their own.
+      const webhooks = await ctx.db
+        .query("webhooks")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const webhook of webhooks) {
+        await ctx.db.delete(webhook._id);
+        await ctx.scheduler.runAfter(0, internal.webhooks.purgeDeliveries, {
+          webhookId: webhook._id,
+        });
+      }
+      budget -= webhooks.length;
+    }
 
     if (budget === 0) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, { environmentId });

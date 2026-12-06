@@ -15,6 +15,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { PreviewSection } from "~/components/settings/PreviewSection";
+import { WebhooksSection } from "~/components/settings/WebhooksSection";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -36,6 +37,7 @@ function SettingsPage() {
       <PreviewSection />
       <Show when={workspace().permissions.includes("settings:write")}>
         <ApiTokensSection />
+        <WebhooksSection />
       </Show>
       <Show when={workspace().permissions.includes("project:admin")}>
         <DangerZone />

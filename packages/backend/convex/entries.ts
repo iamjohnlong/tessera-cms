@@ -29,6 +29,7 @@ import {
 import { describeEntry, type EntryView, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
+import { emitWebhookEvent } from "./lib/webhooks";
 
 const DRAFT = "DRAFT";
 const PUBLISHED = "PUBLISHED";
@@ -136,6 +137,56 @@ async function checkReferences(
   return errors;
 }
 
+/**
+ * Tells the environment's webhooks about a change to an entry. `stage` is null for deletes;
+ * the entry's data is read (in the stage) only if a webhook wants it.
+ */
+async function emitEntryEvent(
+  ctx: MutationCtx,
+  args: {
+    event: "entry.create" | "entry.update" | "entry.publish" | "entry.unpublish" | "entry.delete";
+    environment: Doc<"environments">;
+    snapshot: SchemaSnapshot;
+    entry: Doc<"entries">;
+    model: ModelDef;
+    stage: string | null;
+    locales?: string[];
+    actorId: string;
+  },
+) {
+  const { environment, snapshot, entry, stage } = args;
+  // The default locale's view, unless the event concerns only other locales.
+  const locale =
+    !args.locales || args.locales.includes(environment.defaultLocale)
+      ? environment.defaultLocale
+      : (args.locales[0] ?? environment.defaultLocale);
+  await emitWebhookEvent(ctx, {
+    environment,
+    event: args.event,
+    actorId: args.actorId,
+    entry: {
+      id: entry._id,
+      modelId: args.model.id,
+      modelApiId: args.model.apiId,
+      stage,
+      ...(args.locales ? { locales: args.locales } : {}),
+    },
+    ...(stage && args.event !== "entry.unpublish"
+      ? {
+          loadData: async () =>
+            (
+              await describeEntry(ctx, {
+                entry,
+                snapshot,
+                stage,
+                chain: localeChain(environment, locale),
+              })
+            )?.data,
+        }
+      : {}),
+  });
+}
+
 export const create = mutation({
   args: {
     environmentId: v.id("environments"),
@@ -202,6 +253,16 @@ export const create = mutation({
       targetId: entryId,
       details: { model: model.apiId, locale },
     });
+    await emitEntryEvent(ctx, {
+      event: "entry.create",
+      environment,
+      snapshot,
+      entry,
+      model,
+      stage: DRAFT,
+      locales: [locale],
+      actorId: userId,
+    });
     return entryId;
   },
 });
@@ -233,6 +294,16 @@ export const update = mutation({
     await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
     await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
     await ctx.db.patch(entry._id, { updatedAt: now, updatedBy: userId });
+    await emitEntryEvent(ctx, {
+      event: "entry.update",
+      environment,
+      snapshot,
+      entry,
+      model,
+      stage: DRAFT,
+      locales: [args.locale],
+      actorId: userId,
+    });
     return null;
   },
 });
@@ -452,6 +523,16 @@ export const publish = mutation({
       targetId: entry._id,
       details: { stage: toStage, locales, revision },
     });
+    await emitEntryEvent(ctx, {
+      event: "entry.publish",
+      environment,
+      snapshot,
+      entry,
+      model,
+      stage: toStage,
+      locales,
+      actorId: userId,
+    });
     return { revision };
   },
 });
@@ -486,6 +567,20 @@ export const unpublish = mutation({
       targetId: entry._id,
       details: { stage: fromStage, ...(locales ? { locales } : {}) },
     });
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+    if (model) {
+      await emitEntryEvent(ctx, {
+        event: "entry.unpublish",
+        environment,
+        snapshot,
+        entry,
+        model,
+        stage: fromStage,
+        ...(locales ? { locales } : {}),
+        actorId: userId,
+      });
+    }
     return null;
   },
 });
@@ -506,6 +601,19 @@ export const remove = mutation({
       targetId: entry._id,
       details: { modelId: entry.modelId },
     });
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+    if (model) {
+      await emitEntryEvent(ctx, {
+        event: "entry.delete",
+        environment,
+        snapshot,
+        entry,
+        model,
+        stage: null,
+        actorId: userId,
+      });
+    }
     return null;
   },
 });
