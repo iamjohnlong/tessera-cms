@@ -1,6 +1,6 @@
 # AI
 
-Tessera's AI features run on your own Anthropic key. Set it on the Convex deployment:
+Tessera's AI features run on your own Anthropic key. From the repository root, run `pnpm ai:key` and paste the key when asked (it isn't shown or saved in your shell history). Or set it on the Convex deployment yourself:
 
 ```sh
 npx convex env set ANTHROPIC_API_KEY sk-ant-…

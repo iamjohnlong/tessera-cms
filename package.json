@@ -19,7 +19,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "codegen": "turbo run codegen",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "ai:key": "pnpm --filter @tessera/backend ai:key"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
