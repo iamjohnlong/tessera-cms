@@ -1,0 +1,138 @@
+import { applyOps, isDestructiveOp, SchemaError, type SchemaOp, schemaOpV } from "@tessera/core";
+import { v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
+import { authenticateToken } from "./lib/apiTokens";
+import { applyChangeset, proposeChangeset } from "./lib/changesets";
+import { loadSnapshot } from "./lib/snapshot";
+import { TOKEN_ACTOR } from "./lib/webhooks";
+
+/**
+ * The management API's schema endpoints, for the CLI: read an environment's schema, and apply
+ * ops computed against one schema version. Calls are authenticated with an API token; writing
+ * needs the token's schema:write permission. Results are `{ status, body }` for `http.ts`, with
+ * errors as `{ error: { code, message, details? } }`.
+ */
+
+const responseV = v.object({ status: v.number(), body: v.string() });
+type Response = { status: number; body: string };
+
+const STATUS: Record<string, number> = {
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  STALE_CHANGESET: 409,
+  CONFIRMATION_REQUIRED: 409,
+  INVALID_SCHEMA: 422,
+  VALIDATION_FAILED: 422,
+};
+
+const json = (status: number, body: unknown): Response => ({ status, body: JSON.stringify(body) });
+const error = (code: string, message: string, details?: unknown) =>
+  json(STATUS[code] ?? 400, {
+    error: { code, message, ...(details === undefined ? {} : { details }) },
+  });
+
+async function caller(
+  ctx: QueryCtx,
+  secret: string,
+): Promise<{ token: Doc<"apiTokens">; environment: Doc<"environments"> } | Response> {
+  const token = await authenticateToken(ctx, secret);
+  if (!token) return error("UNAUTHENTICATED", "Invalid or expired API token");
+  const [environment, project] = await Promise.all([
+    ctx.db.get(token.environmentId),
+    ctx.db.get(token.projectId),
+  ]);
+  if (!environment || !project) return error("NOT_FOUND", "Environment not found");
+  return { token, environment };
+}
+
+/** The token's environment and its schema, at its current version. */
+export const schema = internalQuery({
+  args: { token: v.string() },
+  returns: responseV,
+  handler: async (ctx, { token: secret }) => {
+    const auth = await caller(ctx, secret);
+    if ("status" in auth) return auth;
+    const { environment } = auth;
+    const project = await ctx.db.get(environment.projectId);
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    return json(200, {
+      project: project?.slug ?? null,
+      environment: environment.apiId,
+      schemaVersion: environment.schemaVersion,
+      snapshot,
+    });
+  },
+});
+
+/**
+ * Proposes `ops` as a changeset made in code and applies it, only while the schema is still at
+ * `baseSchemaVersion` (the version the plan was made against), and with `confirmDestructive`
+ * when it deletes or moves content.
+ */
+export const applySchema = internalMutation({
+  args: {
+    token: v.string(),
+    title: v.string(),
+    baseSchemaVersion: v.number(),
+    ops: v.array(schemaOpV),
+    confirmDestructive: v.boolean(),
+  },
+  returns: responseV,
+  handler: async (ctx, args) => {
+    const auth = await caller(ctx, args.token);
+    if ("status" in auth) return auth;
+    const { token, environment } = auth;
+    if (!token.permissions.includes("schema:write")) {
+      return error("FORBIDDEN", "This token can't change the schema: give it schema:write");
+    }
+    if (environment.schemaVersion !== args.baseSchemaVersion) {
+      return error("STALE_CHANGESET", "The schema changed since this plan was made: plan again", {
+        baseSchemaVersion: args.baseSchemaVersion,
+        schemaVersion: environment.schemaVersion,
+      });
+    }
+    // Every refusal happens before anything is written, so a refused plan leaves no changeset.
+    const ops: SchemaOp[] = args.ops;
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    try {
+      applyOps(snapshot, ops);
+    } catch (cause) {
+      if (cause instanceof SchemaError) {
+        return error(
+          "INVALID_SCHEMA",
+          "The schema change is invalid",
+          cause.issues.map((issue) => ({ ...issue })),
+        );
+      }
+      throw cause;
+    }
+    const destructive = ops.filter((op) => isDestructiveOp(op, snapshot));
+    if (destructive.length > 0 && !args.confirmDestructive) {
+      return error(
+        "CONFIRMATION_REQUIRED",
+        "This plan deletes or moves content; confirm to apply it",
+        { ops: destructive },
+      );
+    }
+    const userId = `${TOKEN_ACTOR}${token._id}`;
+    const changesetId = await proposeChangeset(ctx, {
+      environment,
+      userId,
+      title: args.title,
+      source: "code",
+      ops,
+    });
+    const changeset = await ctx.db.get(changesetId);
+    if (!changeset) return error("NOT_FOUND", "Changeset not found");
+    const { schemaVersion } = await applyChangeset(ctx, {
+      changeset,
+      environment,
+      userId,
+      confirmDestructive: args.confirmDestructive,
+    });
+    return json(200, { changesetId, schemaVersion });
+  },
+});

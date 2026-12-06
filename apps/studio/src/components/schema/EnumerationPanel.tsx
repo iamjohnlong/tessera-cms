@@ -1,9 +1,8 @@
 import { useNavigate } from "@tanstack/solid-router";
-import { type EnumerationDef, type EnumerationValue, newId } from "@tessera/core";
+import { type EnumerationDef, type EnumerationValue, newId, toModelApiId } from "@tessera/core";
 import { Button, FormDrawer, TextField } from "@tessera/ui";
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
-import { toModelApiId } from "~/lib/naming";
 import { useWorkspace } from "~/lib/workspace";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 

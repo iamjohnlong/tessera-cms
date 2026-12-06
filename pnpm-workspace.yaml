@@ -52,6 +52,9 @@ catalog:
   # Content API
   graphql: 17.1.0
 
+  # CLI: bundles the command, and loads tessera.config.ts
+  esbuild: 0.27.0
+
   # Studio code editor (GraphQL playground)
   codemirror: 6.0.2
   "@codemirror/autocomplete": 6.20.4

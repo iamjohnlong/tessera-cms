@@ -8,6 +8,7 @@ import {
   NON_LOCALIZABLE_TYPES,
   newId,
   SEARCHABLE_TYPES,
+  toFieldApiId,
   UNIQUE_CAPABLE_TYPES,
   type Validations,
 } from "@tessera/core";
@@ -21,7 +22,6 @@ import {
 } from "@tessera/ui";
 import { createSignal, Show } from "solid-js";
 import { createForm } from "~/lib/form";
-import { toFieldApiId } from "~/lib/naming";
 import { useWorkspace } from "~/lib/workspace";
 import { TYPE_LABELS } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";

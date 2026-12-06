@@ -1,4 +1,7 @@
+import { schemaOpV } from "@tessera/core";
 import { httpRouter } from "convex/server";
+import { v } from "convex/values";
+import { validate } from "convex-helpers/validators";
 import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
@@ -98,6 +101,17 @@ const bearerToken = (request: Request) => {
   return authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
 };
 
+const unauthenticated = () =>
+  json(
+    401,
+    JSON.stringify({
+      error: {
+        code: "UNAUTHENTICATED",
+        message: "Send an API token as `Authorization: Bearer <token>`",
+      },
+    }),
+  );
+
 const REST_PREFIX = "/rest/v1/";
 
 /**
@@ -171,6 +185,61 @@ http.route({
   pathPrefix: REST_PREFIX,
   method: "OPTIONS",
   handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
+});
+
+/**
+ * Management API for schema-as-code (the CLI): `GET /management/v1/schema` and
+ * `POST /management/v1/schema/apply`. See `management.ts`.
+ */
+http.route({
+  path: "/management/v1/schema",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runQuery(internal.management.schema, { token });
+    return json(result.status, result.body);
+  }),
+});
+http.route({
+  path: "/management/v1/schema/apply",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      body = undefined;
+    }
+    if (
+      typeof body !== "object" ||
+      body === null ||
+      !("ops" in body) ||
+      !validate(v.array(schemaOpV), body.ops) ||
+      !("baseSchemaVersion" in body) ||
+      typeof body.baseSchemaVersion !== "number"
+    ) {
+      return json(
+        400,
+        JSON.stringify({
+          error: {
+            code: "BAD_REQUEST",
+            message: "Send { baseSchemaVersion, ops, title?, confirmDestructive? }",
+          },
+        }),
+      );
+    }
+    const result = await ctx.runMutation(internal.management.applySchema, {
+      token,
+      baseSchemaVersion: body.baseSchemaVersion,
+      ops: body.ops,
+      title: "title" in body && typeof body.title === "string" ? body.title : "Schema as code",
+      confirmDestructive: "confirmDestructive" in body && body.confirmDestructive === true,
+    });
+    return json(result.status, result.body);
+  }),
 });
 
 http.route({ path: "/graphql", method: "POST", handler: graphqlHandler });

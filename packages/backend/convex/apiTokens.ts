@@ -12,9 +12,14 @@ import {
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 
-/** Tokens act on content only; project and schema administration needs a signed-in member. */
+/**
+ * Tokens act on content and, for schema-as-code (the CLI), on the schema; members, settings and
+ * the project itself need a signed-in member.
+ */
 const TOKEN_PERMISSIONS: Partial<Record<string, Permission>> = Object.fromEntries(
-  PERMISSIONS.filter((permission) => permission.startsWith("content:")).map((p) => [p, p]),
+  PERMISSIONS.filter(
+    (permission) => permission.startsWith("content:") || permission === "schema:write",
+  ).map((p) => [p, p]),
 );
 
 const tokenV = v.object({

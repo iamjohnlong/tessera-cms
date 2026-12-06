@@ -48,11 +48,20 @@ const STAGES_BY_ACCESS: Record<string, string[]> = {
 };
 /** Write permissions a token may have, with the short label the token list shows. */
 const WRITE_OPTIONS = (
-  ["content:create", "content:update", "content:delete", "content:publish"] as const
-).map((permission) => ({
+  [
+    ["content:create", "create"],
+    ["content:update", "update"],
+    ["content:delete", "delete"],
+    ["content:publish", "publish"],
+    ["schema:write", "schema"],
+  ] as const
+).map(([permission, short]) => ({
   value: permission,
-  label: PERMISSION_INFO[permission].label,
-  short: permission.slice("content:".length),
+  label:
+    permission === "schema:write"
+      ? `${PERMISSION_INFO[permission].label} (for the CLI)`
+      : PERMISSION_INFO[permission].label,
+  short,
 }));
 const EXPIRY_OPTIONS = [
   { value: "never", label: "Never" },
@@ -258,8 +267,11 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
   const form = createForm<TokenFormValues>({
     defaultValues: EMPTY_TOKEN,
     onSubmit: async (values) => {
-      // Mutations return the draft they wrote, so a token that writes must read drafts.
-      if (values.writes.length > 0 && values.access === "published") {
+      // Mutations return the draft they wrote, so a token that writes content must read drafts.
+      if (
+        values.writes.some((permission) => permission.startsWith("content:")) &&
+        values.access === "published"
+      ) {
         setError("A token that writes needs to read drafts: choose “Published and draft content”.");
         return;
       }
@@ -312,7 +324,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
       />
       <MultiSelectField
         label="Can write"
-        description="Lets the token run mutations. Leave empty for a read-only token."
+        description="Content writes let the token run mutations; schema changes let the CLI apply tessera.config.ts. Leave empty for a read-only token."
         placeholder="Nothing (read-only)"
         options={WRITE_OPTIONS}
         value={form.values().writes}

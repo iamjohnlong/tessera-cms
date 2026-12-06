@@ -1,0 +1,110 @@
+import {
+  type FieldDef,
+  humanizeApiId,
+  type ModelDef,
+  pluralize,
+  type SchemaSnapshot,
+} from "@tessera/core";
+import type { EnumerationInput, FieldInput, ModelInput, TesseraConfig } from "./config";
+
+/**
+ * `tessera pull`: the config that describes a snapshot, as TypeScript. Defaults are left out
+ * (see `resolveConfig`), ids are kept so renames in code stay renames, and references name
+ * models, fields and enumerations by apiId.
+ */
+export function printConfig(snapshot: SchemaSnapshot): string {
+  const config: TesseraConfig = {
+    ...(snapshot.enumerations.length > 0
+      ? { enumerations: snapshot.enumerations.map(toEnumerationInput) }
+      : {}),
+    models: snapshot.models.map((model) => toModelInput(model, snapshot)),
+  };
+  return [
+    "// Schema as code: `tessera plan` shows what `tessera apply` would change.",
+    'import { defineConfig } from "@tessera/cli";',
+    "",
+    `export default defineConfig(${printValue(config, 0)});`,
+    "",
+  ].join("\n");
+}
+
+function toEnumerationInput(enumeration: SchemaSnapshot["enumerations"][number]) {
+  const input: EnumerationInput = {
+    id: enumeration.id,
+    apiId: enumeration.apiId,
+    ...(enumeration.displayName !== humanizeApiId(enumeration.apiId)
+      ? { displayName: enumeration.displayName }
+      : {}),
+    values: enumeration.values.map((value) => ({
+      id: value.id,
+      apiId: value.apiId,
+      ...(value.displayName !== value.apiId ? { displayName: value.displayName } : {}),
+    })),
+  };
+  return input;
+}
+
+function toModelInput(model: ModelDef, snapshot: SchemaSnapshot): ModelInput {
+  const titleField = model.fields.find((field) => field.id === model.titleFieldId);
+  return {
+    id: model.id,
+    apiId: model.apiId,
+    ...(model.pluralApiId !== pluralize(model.apiId) ? { pluralApiId: model.pluralApiId } : {}),
+    ...(model.displayName !== humanizeApiId(model.apiId) ? { displayName: model.displayName } : {}),
+    ...(model.description !== undefined ? { description: model.description } : {}),
+    ...(model.kind !== "model" ? { kind: model.kind } : {}),
+    ...(titleField ? { titleField: titleField.apiId } : {}),
+    fields: model.fields.map((field) => toFieldInput(field, model, snapshot)),
+  };
+}
+
+function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot): FieldInput {
+  const modelApiId = (id: string) =>
+    snapshot.models.find((candidate) => candidate.id === id)?.apiId ?? id;
+  const { config } = field;
+  const enumeration = snapshot.enumerations.find((e) => e.id === config?.enumerationId);
+  const slugSource = model.fields.find((f) => f.id === config?.slugSourceFieldId);
+  const flags = (["list", "required", "unique", "localized", "filterable", "searchable"] as const)
+    .filter((flag) => field[flag])
+    .map((flag) => [flag, true]);
+  return {
+    id: field.id,
+    apiId: field.apiId,
+    ...(field.displayName !== humanizeApiId(field.apiId) ? { displayName: field.displayName } : {}),
+    ...(field.description !== undefined ? { description: field.description } : {}),
+    type: field.type,
+    ...Object.fromEntries(flags),
+    ...(field.visibility !== "readWrite" ? { visibility: field.visibility } : {}),
+    ...(field.initialValue !== undefined ? { initialValue: field.initialValue } : {}),
+    ...(field.validations ? { validations: field.validations } : {}),
+    ...(config?.allowedModelIds ? { models: config.allowedModelIds.map(modelApiId) } : {}),
+    ...(config?.allowedComponentIds
+      ? { components: config.allowedComponentIds.map(modelApiId) }
+      : {}),
+    ...(enumeration ? { enumeration: enumeration.apiId } : {}),
+    ...(slugSource ? { slugSource: slugSource.apiId } : {}),
+    ...(config?.allowedMimeTypes ? { mimeTypes: config.allowedMimeTypes } : {}),
+  };
+}
+
+const LINE_WIDTH = 100;
+const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+/** A value as a TypeScript literal: on one line when it fits, else one entry per line. */
+function printValue(value: unknown, indent: number): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "undefined";
+  const entries = Array.isArray(value)
+    ? value.map((item) => printValue(item, indent + 2))
+    : Object.entries(value)
+        .filter(([, item]) => item !== undefined)
+        .map(
+          ([key, item]) =>
+            `${IDENTIFIER.test(key) ? key : JSON.stringify(key)}: ${printValue(item, indent + 2)}`,
+        );
+  const [open, close] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
+  if (entries.length === 0) return `${open}${close}`;
+  const inline = Array.isArray(value) ? `[${entries.join(", ")}]` : `{ ${entries.join(", ")} }`;
+  if (!inline.includes("\n") && indent + inline.length <= LINE_WIDTH) return inline;
+  const pad = " ".repeat(indent + 2);
+  return `${open}\n${entries.map((entry) => `${pad}${entry},`).join("\n")}\n${" ".repeat(indent)}${close}`;
+}

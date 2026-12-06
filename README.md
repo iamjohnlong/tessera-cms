@@ -11,6 +11,7 @@ packages/backend/       Convex schema and functions
 packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
 packages/ui/            Tessera component kit on ui-sdk (@ui-sdk/solid)
 packages/client/        @tessera/client: GraphQL Content API client, live queries, rich text rendering
+packages/cli/           @tessera/cli: schema as code (pull, plan, apply tessera.config.ts)
 examples/starter/       TanStack Start (Solid) site reading the demo content live
 docs/                   Feature catalog, architecture, roadmap, competitive research
 ```
@@ -45,6 +46,7 @@ Unfinished Studio features sit behind flags, off by default. Turn one on with it
 - [Competitive research](docs/COMPETITIVE-RESEARCH.md)
 - [GraphQL Content API](docs/CONTENT-API.md)
 - [Webhooks](docs/WEBHOOKS.md)
+- [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
 
 ## License
 

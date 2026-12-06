@@ -1,9 +1,15 @@
 import { useNavigate } from "@tanstack/solid-router";
-import { type FieldDef, type ModelDef, type ModelKind, newId } from "@tessera/core";
+import {
+  type FieldDef,
+  type ModelDef,
+  type ModelKind,
+  newId,
+  pluralize,
+  toModelApiId,
+} from "@tessera/core";
 import { Badge, Button, FormDrawer, SelectField, TextField } from "@tessera/ui";
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
-import { pluralize, toModelApiId } from "~/lib/naming";
 import { useWorkspace } from "~/lib/workspace";
 import { FieldDrawer } from "./FieldDrawer";
 import { KIND_LABELS, TYPE_LABELS } from "./labels";
