@@ -1,19 +1,29 @@
 import { v } from "convex/values";
 import { type GraphQLSchema, graphql } from "graphql";
 import type { Doc } from "./_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
 import { fail } from "./lib/errors";
-import { buildContentSchema } from "./lib/graphqlSchema";
+import { buildContentSchema, type GraphQLContext } from "./lib/graphqlSchema";
 import { loadSnapshot } from "./lib/snapshot";
+import { TOKEN_ACTOR } from "./lib/webhooks";
 
 /**
  * Entry points of the GraphQL Content API. They share one executor:
  * - `execute` serves the HTTP endpoint (`/graphql`) for an API token;
  * - `live` is the same request as a Convex query, so `@tessera/client` can subscribe to it and
  *   get a new result whenever the content it read changes;
- * - `studio` runs a request as the signed-in member, for the Studio's playground.
+ * - `executeMutation` serves the same endpoint for a mutation, as a Convex mutation;
+ * - `studio` and `studioMutate` run a request as the signed-in member, for the Studio's
+ *   playground.
  * Each request runs inside one query, so it reads one consistent snapshot. Results are returned
  * as JSON text: GraphQL field names like `__typename` aren't valid Convex object keys.
  */
@@ -53,6 +63,7 @@ async function run(
   environment: Doc<"environments">,
   access: { stages: readonly string[]; defaultStage?: string },
   request: GraphQLRequest,
+  writer?: GraphQLContext["writer"],
 ): Promise<{ status: number; body: string }> {
   let variableValues: Record<string, unknown> | undefined;
   if (request.variables) {
@@ -95,8 +106,9 @@ async function run(
       environment,
       stages: access.stages,
       ...(access.defaultStage ? { defaultStage: access.defaultStage } : {}),
+      ...(writer ? { writer } : {}),
       views: new Map(),
-    },
+    } satisfies GraphQLContext,
   });
   return {
     status: result.data === undefined && result.errors ? 400 : 200,
@@ -140,6 +152,33 @@ export const execute = internalQuery({
   },
 });
 
+/** One HTTP request whose operation is a mutation; it writes as the token. */
+export const executeMutation = internalMutation({
+  args: { token: v.string(), ...requestArgs },
+  returns: v.object({ status: v.number(), body: v.string() }),
+  handler: async (ctx, { token: secret, ...request }) => {
+    const auth = await tokenEnvironment(ctx, secret);
+    if ("status" in auth) return auth;
+    const { token, environment } = auth;
+    if ((token.lastUsedAt ?? 0) < Date.now() - LAST_USED_RESOLUTION_MS) {
+      await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
+    }
+    return await run(
+      ctx,
+      environment,
+      token,
+      request,
+      writerOf(ctx, `${TOKEN_ACTOR}${token._id}`, token.permissions),
+    );
+  },
+});
+
+const writerOf = (ctx: MutationCtx, actorId: string, permissions: readonly string[]) => ({
+  ctx,
+  actorId,
+  permissions,
+});
+
 /** A request as a reactive query: subscribers get a new body whenever the content changes. */
 export const live = query({
   args: { token: v.string(), ...requestArgs },
@@ -161,5 +200,19 @@ export const studio = query({
     await requirePermission(ctx, environment.projectId, "content:read");
     const stages = environment.stages.map((stage) => stage.apiId);
     return (await run(ctx, environment, { stages }, request)).body;
+  },
+});
+
+/** A mutation as the signed-in member, with the member's permissions: the playground's writes. */
+export const studioMutate = mutation({
+  args: { environmentId: v.id("environments"), ...requestArgs },
+  returns: v.string(),
+  handler: async (ctx, { environmentId, ...request }) => {
+    const environment = await ctx.db.get(environmentId);
+    if (!environment) fail("NOT_FOUND", "Environment not found");
+    const access = await requirePermission(ctx, environment.projectId, "content:read");
+    const stages = environment.stages.map((stage) => stage.apiId);
+    const writer = writerOf(ctx, access.userId, access.permissions);
+    return (await run(ctx, environment, { stages }, request, writer)).body;
   },
 });

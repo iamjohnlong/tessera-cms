@@ -1,0 +1,535 @@
+import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
+import { ConvexError } from "convex/values";
+import {
+  type GraphQLEnumType,
+  GraphQLError,
+  type GraphQLFieldConfigArgumentMap,
+  type GraphQLFieldConfigMap,
+  GraphQLID,
+  type GraphQLInputFieldConfigMap,
+  GraphQLInputObjectType,
+  type GraphQLInputType,
+  GraphQLInt,
+  GraphQLList,
+  GraphQLNonNull,
+  GraphQLObjectType,
+  type GraphQLScalarType,
+  GraphQLString,
+} from "graphql";
+import type { Doc } from "../_generated/dataModel";
+import type { Permission } from "./access";
+import { type FilterKey, findEntries, type QueryScope, type Where } from "./contentQuery";
+import { type EntryView, localeChain } from "./entryView";
+import {
+  createEntry,
+  DRAFT,
+  PUBLISHED,
+  publishEntry,
+  removeEntry,
+  unpublishEntry,
+  updateDraft,
+} from "./entryWrites";
+import type { GraphQLContext, Source } from "./graphqlSchema";
+
+/**
+ * The GraphQL Content API's mutations, per model: create, update, upsert, delete, publish and
+ * unpublish one entry, and update, delete, publish and unpublish many. They write through the
+ * same functions as the Studio, so they validate, audit and notify webhooks the same way, and
+ * they need the token permission of their kind (`content:create`, `content:update`,
+ * `content:delete`, `content:publish`). Writes go to the DRAFT, in `locale` for localized
+ * fields; reference and asset fields take ids, rich text, component, location and JSON fields
+ * take the same JSON the queries return (components as `{component, data}`).
+ */
+
+/** At most this many entries per batch mutation, as in the Studio's bulk actions. */
+const MAX_BATCH = 50;
+
+/** The arguments of a batch mutation. */
+interface ManyArgs {
+  where?: Where | null;
+  first?: number | null;
+  data?: Record<string, unknown>;
+  locale?: string | null;
+  locales?: string[] | null;
+  to?: string | null;
+  from?: string | null;
+}
+
+type Writer = NonNullable<GraphQLContext["writer"]>;
+
+export interface MutationDeps {
+  environment: Doc<"environments">;
+  snapshot: SchemaSnapshot;
+  objectTypes: ReadonlyMap<string, GraphQLObjectType<Source, GraphQLContext>>;
+  enumTypes: ReadonlyMap<string, GraphQLEnumType>;
+  scalars: Partial<Record<FieldDef["type"], GraphQLScalarType>>;
+  jsonScalar: GraphQLScalarType;
+  filters: ReadonlyMap<
+    string,
+    {
+      keys: ReadonlyMap<string, FilterKey>;
+      whereInput: GraphQLInputObjectType;
+      uniqueInput: GraphQLInputObjectType;
+    }
+  >;
+  stageEnum: GraphQLEnumType;
+  localeEnum: GraphQLEnumType;
+  toSource: (view: EntryView, scope: QueryScope) => Source;
+}
+
+const ACTIONS: Record<Permission & `content:${string}`, string> = {
+  "content:read": "read content",
+  "content:create": "create entries",
+  "content:update": "update entries",
+  "content:delete": "delete entries",
+  "content:publish": "publish entries",
+};
+
+/** A ConvexError from a write, as a GraphQL error with its code and details. */
+function graphQLErrorOf(error: unknown): GraphQLError {
+  if (error instanceof ConvexError) {
+    const data: unknown = error.data;
+    if (typeof data === "object" && data !== null && "code" in data && "message" in data) {
+      return new GraphQLError(String(data.message), {
+        extensions: {
+          code: String(data.code),
+          ...("details" in data && data.details !== undefined ? { details: data.details } : {}),
+        },
+      });
+    }
+  }
+  return error instanceof GraphQLError ? error : new GraphQLError(String(error));
+}
+
+export function buildMutationFields(
+  deps: MutationDeps,
+): GraphQLFieldConfigMap<unknown, GraphQLContext> {
+  const { environment, snapshot } = deps;
+  const fields: GraphQLFieldConfigMap<unknown, GraphQLContext> = {};
+
+  const BatchFailure = new GraphQLObjectType({
+    name: "BatchFailure",
+    fields: {
+      id: { type: new GraphQLNonNull(GraphQLID) },
+      code: { type: new GraphQLNonNull(GraphQLString) },
+      message: { type: new GraphQLNonNull(GraphQLString) },
+    },
+  });
+  const BatchPayload = new GraphQLObjectType({
+    name: "BatchPayload",
+    description: "How many entries the batch changed, and the ones it couldn't, with why.",
+    fields: {
+      count: { type: new GraphQLNonNull(GraphQLInt) },
+      failed: { type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(BatchFailure))) },
+    },
+  });
+
+  /** A field's input type: ids for references and assets, JSON for structured values. */
+  const inputType = (field: FieldDef): GraphQLInputType => {
+    let base: GraphQLInputType;
+    if (field.type === "enum") {
+      base = deps.enumTypes.get(field.config?.enumerationId ?? "") ?? GraphQLString;
+    } else if (field.type === "reference" || field.type === "asset") {
+      base = GraphQLID;
+    } else {
+      base = deps.scalars[field.type] ?? deps.jsonScalar;
+    }
+    return field.list ? new GraphQLList(new GraphQLNonNull(base)) : base;
+  };
+
+  /** The caller, once it may make this kind of change and read the stage the result is in. */
+  const writerOf = (
+    context: GraphQLContext,
+    permission: keyof typeof ACTIONS,
+    readStage: string,
+  ) => {
+    const writer = context.writer;
+    if (!writer) {
+      throw new GraphQLError("Send mutations as POST requests", {
+        extensions: { code: "BAD_REQUEST" },
+      });
+    }
+    if (!writer.permissions.includes(permission)) {
+      throw new GraphQLError(`This token can't ${ACTIONS[permission]}`, {
+        extensions: { code: "FORBIDDEN" },
+      });
+    }
+    if (!context.stages.includes(readStage)) {
+      throw new GraphQLError(`This token can't read the ${readStage} stage this mutation returns`, {
+        extensions: { code: "FORBIDDEN" },
+      });
+    }
+    return writer;
+  };
+
+  const scopeFor = (context: GraphQLContext, stage: string, locale: string): QueryScope => ({
+    ctx: context.ctx,
+    snapshot,
+    environment,
+    stage,
+    chain: localeChain(environment, locale),
+    views: context.views,
+  });
+
+  /** The entry a mutation returns, read fresh in `stage` after the write. */
+  const payload = async (
+    context: GraphQLContext,
+    model: ModelDef,
+    entryId: string,
+    stage: string,
+    locale: string,
+  ) => {
+    context.views.clear();
+    const scope = scopeFor(context, stage, locale);
+    const filters = deps.filters.get(model.id);
+    if (!filters) return null;
+    const [view] = await findEntries(scope, model, filters.keys, {
+      where: { id: entryId },
+      first: 1,
+    });
+    return view ? deps.toSource(view, scope) : null;
+  };
+
+  /** The one entry `where` names in `stage`; fails when none or several match. */
+  const findOne = async (
+    context: GraphQLContext,
+    model: ModelDef,
+    where: Where | undefined,
+    stage: string,
+  ): Promise<Doc<"entries">> => {
+    let entryId: string | undefined;
+    if (model.kind === "singleton" && !where) {
+      const entry = await context.ctx.db
+        .query("entries")
+        .withIndex("by_env_model", (q) =>
+          q.eq("environmentId", environment._id).eq("modelId", model.id),
+        )
+        .first();
+      entryId = entry?._id;
+    } else {
+      if (!where || Object.values(where).every((value) => value === undefined || value === null)) {
+        throw new GraphQLError(`Give one unique field of ${model.apiId} in where`, {
+          extensions: { code: "BAD_REQUEST" },
+        });
+      }
+      const filters = deps.filters.get(model.id);
+      const views = filters
+        ? await findEntries(
+            scopeFor(context, stage, environment.defaultLocale),
+            model,
+            filters.keys,
+            {
+              where,
+              first: 2,
+            },
+          )
+        : [];
+      if (views.length > 1) {
+        throw new GraphQLError(`Several ${model.apiId} entries match in ${stage}; use the id`, {
+          extensions: { code: "BAD_REQUEST" },
+        });
+      }
+      entryId = views[0]?.id;
+    }
+    const id = entryId ? context.ctx.db.normalizeId("entries", entryId) : null;
+    const entry = id ? await context.ctx.db.get(id) : null;
+    if (!entry || entry.environmentId !== environment._id || entry.modelId !== model.id) {
+      throw new GraphQLError(`No ${model.apiId} entry matches in ${stage}`, {
+        extensions: { code: "NOT_FOUND" },
+      });
+    }
+    return entry;
+  };
+
+  /** Runs a write, turning its errors into GraphQL errors. */
+  const write = async <T>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      throw graphQLErrorOf(error);
+    }
+  };
+
+  const localeArg = {
+    type: deps.localeEnum,
+    description: "The locale localized fields are written in. Defaults to the default locale.",
+  };
+  const localesArg = {
+    type: new GraphQLList(new GraphQLNonNull(deps.localeEnum)),
+    description: "Defaults to every locale the draft has.",
+  };
+
+  for (const model of snapshot.models) {
+    if (model.kind === "component") continue;
+    const type = deps.objectTypes.get(model.id);
+    const filters = deps.filters.get(model.id);
+    if (!type || !filters) continue;
+    const inputFields: GraphQLInputFieldConfigMap = {};
+    for (const field of model.fields) {
+      inputFields[field.apiId] = {
+        type: inputType(field),
+        ...(field.description ? { description: field.description } : {}),
+      };
+    }
+    const input = new GraphQLInputObjectType({
+      name: `${model.apiId}Input`,
+      description: `Values of ${model.apiId}'s fields. Fields left out keep their value; null clears one.`,
+      fields: inputFields,
+    });
+    const singleton = model.kind === "singleton";
+    const whereArg: GraphQLFieldConfigArgumentMap = singleton
+      ? {}
+      : { where: { type: new GraphQLNonNull(filters.uniqueInput) } };
+    const localeOf = (args: { locale?: string | null }) => args.locale ?? environment.defaultLocale;
+
+    const create = async (
+      context: GraphQLContext,
+      data: Record<string, unknown>,
+      locale: string,
+    ) => {
+      const writer = writerOf(context, "content:create", DRAFT);
+      const entryId = await write(() =>
+        createEntry(writer.ctx, {
+          environment,
+          userId: writer.actorId,
+          modelApiId: model.apiId,
+          locale,
+          data,
+        }),
+      );
+      return await payload(context, model, entryId, DRAFT, locale);
+    };
+    const update = async (
+      context: GraphQLContext,
+      entry: Doc<"entries">,
+      data: Record<string, unknown>,
+      locale: string,
+    ) => {
+      const writer = writerOf(context, "content:update", DRAFT);
+      await write(() =>
+        updateDraft(writer.ctx, { entry, environment, userId: writer.actorId, locale, data }),
+      );
+      return await payload(context, model, entry._id, DRAFT, locale);
+    };
+
+    if (!singleton) {
+      fields[`create${model.apiId}`] = {
+        type,
+        description: `Creates a ${model.apiId} entry; it starts as a draft.`,
+        args: { data: { type: new GraphQLNonNull(input) }, locale: localeArg },
+        resolve: async (_root, args, context) => await create(context, args.data, localeOf(args)),
+      };
+      fields[`update${model.apiId}`] = {
+        type,
+        description: `Changes a ${model.apiId} entry's draft.`,
+        args: { ...whereArg, data: { type: new GraphQLNonNull(input) }, locale: localeArg },
+        resolve: async (_root, args, context) => {
+          writerOf(context, "content:update", DRAFT);
+          const entry = await findOne(context, model, args.where, DRAFT);
+          return await update(context, entry, args.data, localeOf(args));
+        },
+      };
+    }
+    fields[`upsert${model.apiId}`] = {
+      type,
+      description: singleton
+        ? `Creates ${model.apiId}'s entry, or changes its draft when it exists.`
+        : `Changes the ${model.apiId} entry \`where\` names, or creates one when none matches.`,
+      args: {
+        ...whereArg,
+        upsert: {
+          type: new GraphQLNonNull(
+            new GraphQLInputObjectType({
+              name: `${model.apiId}UpsertInput`,
+              fields: {
+                create: { type: new GraphQLNonNull(input) },
+                update: { type: new GraphQLNonNull(input) },
+              },
+            }),
+          ),
+        },
+        locale: localeArg,
+      },
+      resolve: async (_root, args, context) => {
+        let entry: Doc<"entries"> | null = null;
+        try {
+          entry = await findOne(context, model, args.where, DRAFT);
+        } catch (error) {
+          if (!(error instanceof GraphQLError) || error.extensions.code !== "NOT_FOUND")
+            throw error;
+        }
+        return entry
+          ? await update(context, entry, args.upsert.update, localeOf(args))
+          : await create(context, args.upsert.create, localeOf(args));
+      },
+    };
+    fields[`delete${model.apiId}`] = {
+      type,
+      description: `Deletes a ${model.apiId} entry from every stage; returns its last draft.`,
+      args: whereArg,
+      resolve: async (_root, args, context) => {
+        const writer = writerOf(context, "content:delete", DRAFT);
+        const entry = await findOne(context, model, args.where, DRAFT);
+        const before = await payload(context, model, entry._id, DRAFT, environment.defaultLocale);
+        await write(() => removeEntry(writer.ctx, { entry, environment, userId: writer.actorId }));
+        context.views.clear();
+        return before;
+      },
+    };
+    fields[`publish${model.apiId}`] = {
+      type,
+      description: `Publishes a ${model.apiId} entry's draft to \`to\` (PUBLISHED by default); returns it there.`,
+      args: { ...whereArg, locales: localesArg, to: { type: deps.stageEnum } },
+      resolve: async (_root, args, context) => {
+        const to = args.to ?? PUBLISHED;
+        const writer = writerOf(context, "content:publish", to);
+        const entry = await findOne(context, model, args.where, DRAFT);
+        await write(() =>
+          publishEntry(writer.ctx, {
+            entry,
+            environment,
+            userId: writer.actorId,
+            locales: args.locales ?? undefined,
+            toStage: to,
+          }),
+        );
+        return await payload(
+          context,
+          model,
+          entry._id,
+          to,
+          args.locales?.[0] ?? environment.defaultLocale,
+        );
+      },
+    };
+    fields[`unpublish${model.apiId}`] = {
+      type,
+      description: `Removes a ${model.apiId} entry from \`from\` (PUBLISHED by default), or only some locales of it; returns its draft.`,
+      args: { ...whereArg, locales: localesArg, from: { type: deps.stageEnum } },
+      resolve: async (_root, args, context) => {
+        const from = args.from ?? PUBLISHED;
+        const writer = writerOf(context, "content:publish", DRAFT);
+        const entry = await findOne(context, model, args.where, from);
+        await write(() =>
+          unpublishEntry(writer.ctx, {
+            entry,
+            environment,
+            userId: writer.actorId,
+            fromStage: from,
+            locales: args.locales ?? undefined,
+          }),
+        );
+        return await payload(context, model, entry._id, DRAFT, environment.defaultLocale);
+      },
+    };
+    if (singleton) continue;
+
+    /** Runs `act` on up to 50 entries that `where` matches in `stage`, each on its own. */
+    const many =
+      (
+        permission: keyof typeof ACTIONS,
+        stage: (args: ManyArgs) => string,
+        act: (writer: Writer, entry: Doc<"entries">, args: ManyArgs) => Promise<unknown>,
+      ) =>
+      async (_root: unknown, args: ManyArgs, context: GraphQLContext) => {
+        const writer = writerOf(context, permission, DRAFT);
+        const first = Math.min(Math.max(args.first ?? MAX_BATCH, 0), MAX_BATCH);
+        const views = await findEntries(
+          scopeFor(context, stage(args), environment.defaultLocale),
+          model,
+          filters.keys,
+          {
+            where: args.where ?? null,
+            first,
+          },
+        );
+        let count = 0;
+        const failed: { id: string; code: string; message: string }[] = [];
+        for (const view of views) {
+          const entry = await context.ctx.db.get(view.id);
+          if (!entry) continue;
+          try {
+            await act(writer, entry, args);
+            count++;
+          } catch (error) {
+            // Each write checks everything before it writes, so a failed entry is unchanged.
+            if (!(error instanceof ConvexError)) throw error;
+            const graphQLError = graphQLErrorOf(error);
+            failed.push({
+              id: view.id,
+              code: String(graphQLError.extensions.code),
+              message: graphQLError.message,
+            });
+          }
+        }
+        context.views.clear();
+        return { count, failed };
+      };
+    const manyArgs = {
+      where: {
+        type: filters.whereInput,
+        description: "Entries to change; all of them when left out.",
+      },
+      first: {
+        type: GraphQLInt,
+        description: `How many matching entries to change: ${MAX_BATCH} at most.`,
+      },
+    };
+    const plural = model.pluralApiId.charAt(0).toUpperCase() + model.pluralApiId.slice(1);
+    const draft = () => DRAFT;
+    fields[`updateMany${plural}`] = {
+      type: new GraphQLNonNull(BatchPayload),
+      description: `Sets the same values on the drafts of ${model.apiId} entries that match.`,
+      args: { ...manyArgs, data: { type: new GraphQLNonNull(input) }, locale: localeArg },
+      resolve: many("content:update", draft, (writer, entry, args) =>
+        updateDraft(writer.ctx, {
+          entry,
+          environment,
+          userId: writer.actorId,
+          locale: args.locale ?? environment.defaultLocale,
+          data: args.data ?? {},
+        }),
+      ),
+    };
+    fields[`deleteMany${plural}`] = {
+      type: new GraphQLNonNull(BatchPayload),
+      description: `Deletes ${model.apiId} entries whose drafts match.`,
+      args: manyArgs,
+      resolve: many("content:delete", draft, (writer, entry) =>
+        removeEntry(writer.ctx, { entry, environment, userId: writer.actorId }),
+      ),
+    };
+    fields[`publishMany${plural}`] = {
+      type: new GraphQLNonNull(BatchPayload),
+      description: `Publishes ${model.apiId} entries whose drafts match.`,
+      args: { ...manyArgs, locales: localesArg, to: { type: deps.stageEnum } },
+      resolve: many("content:publish", draft, (writer, entry, args) =>
+        publishEntry(writer.ctx, {
+          entry,
+          environment,
+          userId: writer.actorId,
+          locales: args.locales ?? undefined,
+          toStage: args.to ?? PUBLISHED,
+        }),
+      ),
+    };
+    fields[`unpublishMany${plural}`] = {
+      type: new GraphQLNonNull(BatchPayload),
+      description: `Removes ${model.apiId} entries that match in \`from\` (PUBLISHED by default) from it.`,
+      args: { ...manyArgs, locales: localesArg, from: { type: deps.stageEnum } },
+      resolve: many(
+        "content:publish",
+        (args) => args.from ?? PUBLISHED,
+        (writer, entry, args) =>
+          unpublishEntry(writer.ctx, {
+            entry,
+            environment,
+            userId: writer.actorId,
+            fromStage: args.from ?? PUBLISHED,
+            locales: args.locales ?? undefined,
+          }),
+      ),
+    };
+  }
+  return fields;
+}

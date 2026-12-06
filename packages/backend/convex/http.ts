@@ -1,4 +1,5 @@
 import { httpRouter } from "convex/server";
+import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 
@@ -20,6 +21,15 @@ const json = (status: number, body: string) =>
 
 const badRequest = (message: string) =>
   json(400, JSON.stringify({ errors: [{ message, extensions: { code: "BAD_REQUEST" } }] }));
+
+/** Whether the request's operation is a mutation; a document that doesn't parse runs as a query, which reports the syntax error. */
+function isMutation(query: string, operationName: string | undefined): boolean {
+  try {
+    return getOperationAST(parse(query), operationName)?.operation === "mutation";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * GraphQL Content API. `Authorization: Bearer <token>` picks the project and environment.
@@ -65,12 +75,19 @@ const graphqlHandler = httpAction(async (ctx, request) => {
   }
   if (typeof query !== "string" || !query.trim()) return badRequest("Send a GraphQL query");
 
-  const result = await ctx.runQuery(internal.graphql.execute, {
+  const args = {
     token,
     query,
     ...(typeof variables === "string" ? { variables } : {}),
     ...(typeof operationName === "string" && operationName ? { operationName } : {}),
-  });
+  };
+  if (isMutation(query, args.operationName)) {
+    if (request.method === "GET") return badRequest("Send mutations as POST requests");
+    const result = await ctx.runMutation(internal.graphql.executeMutation, args);
+    return json(result.status, result.body);
+  }
+
+  const result = await ctx.runQuery(internal.graphql.execute, args);
   if (result.touchTokenId) {
     await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
   }

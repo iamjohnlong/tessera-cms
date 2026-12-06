@@ -3,6 +3,9 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
+/** The actor id prefix of changes made with an API token. */
+export const TOKEN_ACTOR = "token:";
+
 /** Payloads larger than this are sent without the entry's data. */
 const MAX_BODY_LENGTH = 256 * 1024;
 
@@ -74,7 +77,10 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
     createdAt: new Date().toISOString(),
     project: { id: input.environment.projectId, slug: project?.slug ?? null },
     environment: input.environment.apiId,
-    actor: { type: "member", id: input.actorId },
+    // API tokens act as `token:<id>`; everyone else is a member.
+    actor: input.actorId.startsWith(TOKEN_ACTOR)
+      ? { type: "token", id: input.actorId.slice(TOKEN_ACTOR.length) }
+      : { type: "member", id: input.actorId },
     ...(input.entry
       ? {
           entry: {

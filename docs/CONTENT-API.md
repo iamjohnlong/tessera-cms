@@ -5,7 +5,7 @@ Every environment serves its content over GraphQL. The schema is generated from 
 ## Endpoint and tokens
 
 - **Endpoint:** `POST {CONVEX_SITE_URL}/graphql` (the Studio shows the full URL under **Settings → API tokens**). `GET` with `query`, `variables` and `operationName` URL parameters works too.
-- **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment and reads either published content, or published and draft content (for previews). The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately.
+- **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately.
 - **CORS:** any origin may call the API; it never uses cookies.
 
 ```bash
@@ -99,6 +99,37 @@ npx convex env set IMGPROXY_SOURCE_URL http://host.docker.internal:3210
 
 Without these settings, and for SVGs and files that aren't images, `url` returns the original file whatever the transform. Signed URLs can't be altered: imgproxy answers 403 to a changed size.
 
+## Mutations
+
+Tokens with write permissions (**Settings → API tokens**: create, update, delete, publish) can change content. Mutations go by `POST` only, write as the token (the audit log and webhooks show `token:<id>`), and validate exactly like the Studio. Every model gets:
+
+| Mutation | Needs | Returns |
+| --- | --- | --- |
+| `createPost(data, locale)` | create | the new draft |
+| `updatePost(where, data, locale)` | update | the draft |
+| `upsertPost(where, upsert: { create, update }, locale)` | create or update | the draft |
+| `deletePost(where)` | delete | the last draft |
+| `publishPost(where, locales, to)` | publish | the entry in `to` (`PUBLISHED` by default) |
+| `unpublishPost(where, locales, from)` | publish | the draft |
+| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above | `{ count, failed { id code message } }` |
+
+Singletons have `upsert…`, `delete…`, `publish…` and `unpublish…` without `where`.
+
+- **`where`** names one entry by `id` or a unique field, in the draft (or in `from` for unpublishing). Several drafts can share a unique value until they're published; then use `id`.
+- **`data`** holds field values by apiId. Fields left out keep their value; `null` clears one. Localized fields are written in `locale` (the default locale when left out). Reference and asset fields take ids; rich text, component, location and JSON fields take the same JSON the queries return, with components as `{ "component": "Hero", "data": { … } }`. A slug left empty is filled from its source field.
+- **Batches** change at most 50 entries that match `where` (`first` lowers that). Each entry succeeds or fails on its own, and a failed one is left unchanged.
+- **Reading the result** needs read access to the stage it comes from, so a writing token must be able to read drafts.
+- **Errors** carry the reason in `extensions.code`: `VALIDATION_FAILED` (with `details.errors`, one per field path), `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `NOT_FOUND`, `FORBIDDEN`.
+
+```graphql
+mutation {
+  createPost(data: { title: "Hello", author: "j97…", category: Guides }) { id slug }
+  publishPost(where: { slug: "hello" }) { stage publishedAt }
+}
+```
+
+The playground runs mutations too, once per run, as you and with your permissions.
+
 ## Filters
 
 `where` accepts, for every **filterable** field:
@@ -151,4 +182,4 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 
 ## Errors
 
-Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage), `QUERY_TOO_BROAD`, `BAD_REQUEST`.
+Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `QUERY_TOO_BROAD`, `BAD_REQUEST`, and the write errors listed under Mutations.

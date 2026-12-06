@@ -47,7 +47,7 @@ import {
   valueFromASTUntyped,
 } from "graphql";
 import type { Doc } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import {
   ContentQueryError,
   type FilterKey,
@@ -58,6 +58,7 @@ import {
   type Where,
 } from "./contentQuery";
 import type { EntryView } from "./entryView";
+import { buildMutationFields } from "./graphqlMutations";
 
 /**
  * The GraphQL Content API of one environment, generated from its schema snapshot. Types use the
@@ -67,6 +68,8 @@ import type { EntryView } from "./entryView";
 
 export interface GraphQLContext {
   ctx: QueryCtx;
+  /** Present when the request runs in a mutation: who writes, with which permissions. */
+  writer?: { ctx: MutationCtx; actorId: string; permissions: readonly string[] };
   snapshot: SchemaSnapshot;
   environment: Doc<"environments">;
   /** Stages the API token may read. */
@@ -77,7 +80,7 @@ export interface GraphQLContext {
 }
 
 /** What a model or component type resolves its fields from. */
-interface Source {
+export interface Source {
   typeName: string;
   data: ApiData;
   scope: QueryScope;
@@ -632,11 +635,13 @@ export function buildContentSchema(
   });
 
   const queryFields: GraphQLFieldConfigMap<unknown, GraphQLContext> = {};
+  const filtersByModel = new Map<string, ReturnType<typeof filterTypes>>();
   for (const model of snapshot.models) {
     if (model.kind === "component") continue;
     const type = objectTypes.get(model.id);
     if (!type) continue;
     const { keys, whereInput, uniqueInput, orderByEnum } = filterTypes(model);
+    filtersByModel.set(model.id, { keys, whereInput, uniqueInput, orderByEnum });
 
     if (model.kind === "singleton") {
       queryFields[lowerFirst(model.apiId)] = {
@@ -843,8 +848,23 @@ export function buildContentSchema(
     },
   };
 
+  const mutationFields = buildMutationFields({
+    environment,
+    snapshot,
+    objectTypes,
+    enumTypes,
+    scalars: SCALARS,
+    jsonScalar: JsonScalar,
+    filters: filtersByModel,
+    stageEnum,
+    localeEnum,
+    toSource,
+  });
   return new GraphQLSchema({
     query: new GraphQLObjectType({ name: "Query", fields: queryFields }),
+    ...(Object.keys(mutationFields).length > 0
+      ? { mutation: new GraphQLObjectType({ name: "Mutation", fields: mutationFields }) }
+      : {}),
     // Component and union types are reachable only through fields; list them so they all exist.
     types: [...objectTypes.values()],
   });

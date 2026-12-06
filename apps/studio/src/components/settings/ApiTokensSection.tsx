@@ -1,6 +1,14 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, FormDrawer, SelectField, TextField, tableClasses } from "@tessera/ui";
+import {
+  Badge,
+  Button,
+  FormDrawer,
+  MultiSelectField,
+  SelectField,
+  TextField,
+  tableClasses,
+} from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -37,6 +45,13 @@ const STAGES_BY_ACCESS: Record<string, string[]> = {
   published: ["PUBLISHED"],
   preview: ["DRAFT", "PUBLISHED"],
 };
+/** Write permissions a token may have, with the short label the token list shows. */
+const WRITE_OPTIONS = [
+  { value: "content:create", label: "Create entries", short: "create" },
+  { value: "content:update", label: "Change drafts", short: "update" },
+  { value: "content:delete", label: "Delete entries", short: "delete" },
+  { value: "content:publish", label: "Publish and unpublish", short: "publish" },
+];
 const EXPIRY_OPTIONS = [
   { value: "never", label: "Never" },
   { value: "30", label: "In 30 days" },
@@ -76,7 +91,8 @@ export function ApiTokensSection() {
             API tokens
           </h2>
           <p class="text-sm text-muted">
-            Tokens read this environment's content over the GraphQL API
+            Tokens read, and with write permissions change, this environment's content over the
+            GraphQL API
             <Show when={endpoint()}>
               {(url) => (
                 <>
@@ -99,6 +115,7 @@ export function ApiTokensSection() {
               <th class={tableClasses.headCell}>Name</th>
               <th class={tableClasses.headCell}>Token</th>
               <th class={tableClasses.headCell}>Reads</th>
+              <th class={tableClasses.headCell}>Writes</th>
               <th class={tableClasses.headCell}>Last used</th>
               <th class={tableClasses.headCell}>Expires</th>
               <th class={tableClasses.headCell}>
@@ -113,7 +130,7 @@ export function ApiTokensSection() {
               )}
               fallback={
                 <tr>
-                  <td colspan={6} class="px-3 py-6 text-center text-muted">
+                  <td colspan={7} class="px-3 py-6 text-center text-muted">
                     No tokens yet.
                   </td>
                 </tr>
@@ -126,6 +143,18 @@ export function ApiTokensSection() {
                   <td class={tableClasses.cell}>
                     <div class="flex gap-1">
                       <For each={token.stages}>{(stage) => <Badge>{stage}</Badge>}</For>
+                    </div>
+                  </td>
+                  <td class={tableClasses.cell}>
+                    <div class="flex flex-wrap gap-1">
+                      <For
+                        each={WRITE_OPTIONS.filter((option) =>
+                          token.permissions.includes(option.value),
+                        )}
+                        fallback={<span class="text-muted">—</span>}
+                      >
+                        {(option) => <Badge tone="warning">{option.short}</Badge>}
+                      </For>
                     </div>
                   </td>
                   <td class={`${tableClasses.cell} text-muted`}>{formatTime(token.lastUsedAt)}</td>
@@ -200,10 +229,11 @@ export function ApiTokensSection() {
 interface TokenFormValues extends Record<string, unknown> {
   name: string;
   access: string;
+  writes: string[];
   expiry: string;
 }
 
-const EMPTY_TOKEN: TokenFormValues = { name: "", access: "published", expiry: "never" };
+const EMPTY_TOKEN: TokenFormValues = { name: "", access: "published", writes: [], expiry: "never" };
 
 function TokenDrawer(props: { onCreated: (token: string) => void }) {
   const workspace = useWorkspace();
@@ -214,11 +244,16 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
   const form = createForm<TokenFormValues>({
     defaultValues: EMPTY_TOKEN,
     onSubmit: async (values) => {
+      // Mutations return the draft they wrote, so a token that writes must read drafts.
+      if (values.writes.length > 0 && values.access === "published") {
+        setError("A token that writes needs to read drafts: choose “Published and draft content”.");
+        return;
+      }
       try {
         const { token } = await create({
           environmentId: workspace().environment._id,
           name: values.name,
-          permissions: ["content:read"],
+          permissions: ["content:read", ...values.writes],
           stages: STAGES_BY_ACCESS[values.access] ?? ["PUBLISHED"],
           ...(values.expiry === "never"
             ? {}
@@ -236,7 +271,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
     <FormDrawer
       trigger="Create token"
       title="Create API token"
-      description={`Reads content of the ${workspace().environment.displayName} environment.`}
+      description={`For the ${workspace().environment.displayName} environment.`}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -260,6 +295,14 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         options={ACCESS_OPTIONS}
         value={form.values().access}
         onValueChange={(value) => form.setValue("access", value ?? "published")}
+      />
+      <MultiSelectField
+        label="Can write"
+        description="Lets the token run mutations. Leave empty for a read-only token."
+        placeholder="Nothing (read-only)"
+        options={WRITE_OPTIONS}
+        value={form.values().writes}
+        onValueChange={(value) => form.setValue("writes", value)}
       />
       <SelectField
         label="Expires"

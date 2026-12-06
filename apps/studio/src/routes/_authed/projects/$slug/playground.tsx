@@ -3,7 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import { keymap } from "@codemirror/view";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { Badge, Button } from "@tessera/ui";
 import {
   SegmentedControl,
@@ -14,15 +14,19 @@ import { graphql, graphqlLanguageSupport, updateSchema } from "cm6-graphql";
 import {
   buildClientSchema,
   type ExecutionResult,
+  GraphQLError,
   type GraphQLSchema,
   getIntrospectionQuery,
+  getOperationAST,
   type IntrospectionQuery,
+  parse,
   printSchema,
 } from "graphql";
-import { createEffect, createMemo, createSignal, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
 import { Spinner } from "~/components/Spinner";
 import { api } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 
 export const Route = createFileRoute("/_authed/projects/$slug/playground")({
@@ -169,8 +173,44 @@ function ResultPanel(props: { request: PlaygroundRequest | null }) {
     >
       {(request) => (
         <Loading fallback={<Spinner />}>
-          <LiveResult request={request()} />
+          <Show when={isMutation(request().query)} fallback={<LiveResult request={request()} />}>
+            {/* Keyed by the request, so each run of a mutation writes once. */}
+            <For each={[request()]}>{(current) => <MutationResult request={current} />}</For>
+          </Show>
         </Loading>
+      )}
+    </Show>
+  );
+}
+
+/** Whether the request's operation is a mutation; one that doesn't parse runs as a query. */
+function isMutation(query: string): boolean {
+  try {
+    return getOperationAST(parse(query))?.operation === "mutation";
+  } catch {
+    return false;
+  }
+}
+
+/** Runs a mutation once, as the signed-in member, and shows its result. */
+function MutationResult(props: { request: PlaygroundRequest }) {
+  const workspace = useWorkspace();
+  const mutate = useConvexMutation(api.graphql.studioMutate);
+  const [body, setBody] = createSignal<ExecutionResult | null>(null);
+  onSettled(() => {
+    const { query, variables } = props.request;
+    void mutate({
+      environmentId: workspace().environment._id,
+      query,
+      ...(variables.trim() ? { variables } : {}),
+    })
+      .then((text) => setBody(JSON.parse(text)))
+      .catch((error) => setBody({ errors: [new GraphQLError(toAppError(error).message)] }));
+  });
+  return (
+    <Show when={body()} fallback={<Spinner />}>
+      {(result) => (
+        <ResultView body={result()} note="Mutations run once, as you, with your permissions." />
       )}
     </Show>
   );
@@ -186,15 +226,19 @@ function LiveResult(props: { request: PlaygroundRequest }) {
     }),
   );
   const body = createMemo((): ExecutionResult => JSON.parse(result.data));
-  const pretty = () => JSON.stringify(body(), null, 2);
-  const failed = () => (body().errors?.length ?? 0) > 0;
+  return <ResultView body={body()} note="Updates when the content it reads changes." live />;
+}
+
+function ResultView(props: { body: ExecutionResult; note: string; live?: boolean }) {
+  const pretty = () => JSON.stringify(props.body, null, 2);
+  const failed = () => (props.body.errors?.length ?? 0) > 0;
   return (
     <div class="flex h-full flex-col gap-1">
       <div class="flex items-center gap-2 text-xs text-muted">
-        <Badge tone={failed() ? "warning" : "success"}>{failed() ? "errors" : "live"}</Badge>
-        <span>
-          {failed() ? "The request failed." : "Updates when the content it reads changes."}
-        </span>
+        <Badge tone={failed() ? "warning" : "success"}>
+          {failed() ? "errors" : props.live ? "live" : "done"}
+        </Badge>
+        <span>{failed() ? "The request failed." : props.note}</span>
       </div>
       <CodeEditor
         label="Result"
