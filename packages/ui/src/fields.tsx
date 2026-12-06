@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/solid/checkbox";
 import { DateInput } from "@ui-sdk/solid/date-input";
 import { DatePicker, DatePickerInput, DatePickerTrigger } from "@ui-sdk/solid/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/solid/field";
@@ -278,4 +279,37 @@ function toLocalInput(iso: string): string | null {
   if (Number.isNaN(date.getTime())) return null;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** A checkbox named by `label` alone, for rows and table headers. */
+export function CheckboxControl(props: {
+  label: string;
+  checked: boolean | "indeterminate";
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Checkbox
+      aria-label={props.label}
+      checked={props.checked}
+      disabled={props.disabled}
+      onCheckedChange={(checked) => props.onCheckedChange(checked === true)}
+    >
+      <CheckboxIndicator>
+        {(state) => (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d={state.indeterminate ? "M5 12h14" : "M20 6 9 17l-5-5"} />
+          </svg>
+        )}
+      </CheckboxIndicator>
+    </Checkbox>
+  );
 }

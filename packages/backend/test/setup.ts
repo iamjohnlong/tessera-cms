@@ -138,3 +138,23 @@ export const postModel: ModelDef = {
     field({ id: "fld_rating", apiId: "rating", type: "int" }),
   ],
 };
+
+/** Signs up `username` and makes them a member of the project with a system role. */
+export async function addMember(
+  t: Backend,
+  projectId: Id<"projects">,
+  username: string,
+  roleKey: string,
+): Promise<SessionClient> {
+  const client = await signUp(t, username);
+  await client.mutation(api.instance.ensureMember, {});
+  await t.run(async (ctx) => {
+    const role = await ctx.db
+      .query("roles")
+      .withIndex("by_project_key", (q) => q.eq("projectId", projectId).eq("key", roleKey))
+      .unique();
+    if (!role) throw new Error(`no ${roleKey} role`);
+    await ctx.db.insert("projectMembers", { projectId, userId: client.userId, roleId: role._id });
+  });
+  return client;
+}

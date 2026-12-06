@@ -1,0 +1,256 @@
+import { useConvexMutation } from "@tessera/convex-solid";
+import type { FieldDef, ModelDef } from "@tessera/core";
+import { Button, NumberField, SelectField, SwitchField, TextField } from "@tessera/ui";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  createConfirm,
+} from "@ui-sdk/solid/alert-dialog";
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@ui-sdk/solid/popover";
+import { toast } from "@ui-sdk/solid/toast";
+import type { FunctionArgs } from "convex/server";
+import { createSignal, Match, Show, Switch } from "solid-js";
+import { api, type Id } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
+import { useWorkspace } from "~/lib/workspace";
+import { inlineKindOf, useEnumLabels } from "./cells";
+
+type BulkAction = FunctionArgs<typeof api.entries.bulk>["action"];
+
+/** The server takes this many entries per call. */
+const CHUNK = 50;
+
+const DONE: Record<BulkAction["type"], string> = {
+  publish: "Published",
+  unpublish: "Unpublished",
+  delete: "Deleted",
+  set: "Updated",
+};
+
+/**
+ * Actions on the selected entries: publish, unpublish, set a field, delete. Entries that fail
+ * stay selected, and the toast says why.
+ */
+export function BulkActions(props: {
+  model: ModelDef;
+  locale: string;
+  selectedIds: Id<"entries">[];
+  onDone: (failedIds: Id<"entries">[]) => void;
+}) {
+  const workspace = useWorkspace();
+  const bulk = useConvexMutation(api.entries.bulk);
+  const confirmDelete = createConfirm<number>();
+  const [busy, setBusy] = createSignal(false);
+
+  const run = async (action: BulkAction) => {
+    setBusy(true);
+    const ids = props.selectedIds;
+    const failed: { entryId: Id<"entries">; message: string }[] = [];
+    let succeeded = 0;
+    try {
+      for (let start = 0; start < ids.length; start += CHUNK) {
+        const result = await bulk({ entryIds: ids.slice(start, start + CHUNK), action });
+        succeeded += result.succeeded.length;
+        failed.push(...result.failed);
+      }
+      const [first] = failed;
+      toast(
+        `${DONE[action.type]} ${succeeded} ${succeeded === 1 ? "entry" : "entries"}${failed.length > 0 ? `, ${failed.length} failed` : ""}`,
+        first ? { description: first.message } : undefined,
+      );
+      props.onDone(failed.map((item) => item.entryId));
+      return true;
+    } catch (error) {
+      toast("Something went wrong", { description: toAppError(error).message });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      class="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm dark:border-indigo-900 dark:bg-indigo-950/40"
+      aria-label="Bulk actions"
+    >
+      <span class="font-medium">{props.selectedIds.length} selected</span>
+      <Show when={workspace().permissions.includes("content:publish")}>
+        <Button variant="outline" disabled={busy()} onClick={() => void run({ type: "publish" })}>
+          Publish
+        </Button>
+        <Button variant="outline" disabled={busy()} onClick={() => void run({ type: "unpublish" })}>
+          Unpublish
+        </Button>
+      </Show>
+      <Show when={workspace().permissions.includes("content:update")}>
+        <SetFieldControl model={props.model} locale={props.locale} disabled={busy()} onSet={run} />
+      </Show>
+      <Show when={workspace().permissions.includes("content:delete")}>
+        <Button
+          variant="destructive"
+          disabled={busy()}
+          onClick={() =>
+            void confirmDelete(props.selectedIds.length).then((confirmed) => {
+              if (confirmed) void run({ type: "delete" });
+            })
+          }
+        >
+          Delete
+        </Button>
+      </Show>
+      <Button variant="outline" class="ml-auto" disabled={busy()} onClick={() => props.onDone([])}>
+        Clear selection
+      </Button>
+      <AlertDialog controller={confirmDelete.controller}>
+        <AlertDialogBackdrop />
+        <AlertDialogContent<number>>
+          {(state) => (
+            <div class="flex flex-col gap-4">
+              <AlertDialogTitle class="text-lg font-semibold">
+                Delete {state.payload} {state.payload === 1 ? "entry" : "entries"}?
+              </AlertDialogTitle>
+              <AlertDialogDescription class="text-sm text-muted">
+                Their drafts, published versions and every locale are removed.
+              </AlertDialogDescription>
+              <div class="flex justify-end gap-2">
+                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose data-variant="destructive" value="confirm">
+                  Delete entries
+                </AlertDialogClose>
+              </div>
+            </div>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
+
+/** Sets one simple field to the same value on every selected entry's draft. */
+function SetFieldControl(props: {
+  model: ModelDef;
+  locale: string;
+  disabled: boolean;
+  onSet: (action: BulkAction) => Promise<boolean>;
+}) {
+  const enums = useEnumLabels();
+  const [open, setOpen] = createSignal(false);
+  const [fieldId, setFieldId] = createSignal<string | null>(null);
+  const [value, setValue] = createSignal<unknown>(null);
+  const fields = () => props.model.fields.filter((field) => inlineKindOf(field) !== undefined);
+  const field = (): FieldDef | undefined =>
+    fields().find((candidate) => candidate.id === fieldId());
+  const kind = () => {
+    const current = field();
+    return current ? inlineKindOf(current) : undefined;
+  };
+  const number = () => {
+    const current = value();
+    return typeof current === "number" ? current : null;
+  };
+  const text = () => {
+    const current = value();
+    return typeof current === "string" ? current : null;
+  };
+
+  return (
+    <Popover
+      open={open()}
+      onOpenChange={(next) => {
+        if (next) {
+          setFieldId(fields()[0]?.id ?? null);
+          setValue(null);
+        }
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger disabled={props.disabled}>Set field…</PopoverTrigger>
+      <PopoverContent class="flex w-80 flex-col gap-3">
+        <PopoverTitle class="text-sm font-semibold">
+          Set a field on the selected entries
+        </PopoverTitle>
+        <SelectField
+          label="Field"
+          options={fields().map((candidate) => ({
+            value: candidate.id,
+            label: candidate.displayName,
+          }))}
+          value={fieldId()}
+          onValueChange={(id) => {
+            setFieldId(id);
+            setValue(null);
+          }}
+        />
+        <Switch>
+          <Match when={kind() === "boolean"}>
+            <SwitchField label="Value" checked={value() === true} onCheckedChange={setValue} />
+          </Match>
+          <Match when={kind() === "number"}>
+            <NumberField label="Value" value={number()} onValueChange={setValue} />
+          </Match>
+          <Match when={kind() === "enum"}>
+            <SelectField
+              label="Value"
+              options={(() => {
+                const current = field();
+                return current
+                  ? enums(current).values.map((item) => ({
+                      value: item.apiId,
+                      label: item.displayName,
+                    }))
+                  : [];
+              })()}
+              value={text()}
+              onValueChange={setValue}
+            />
+          </Match>
+          <Match when={kind()}>
+            <TextField
+              label={kind() === "date" ? "Value (YYYY-MM-DD)" : "Value"}
+              description="Leave empty to clear the field."
+              value={text() ?? ""}
+              onValueChange={setValue}
+            />
+          </Match>
+        </Switch>
+        <Show when={field()?.localized}>
+          <p class="m-0 text-xs text-muted">Localized: sets the {props.locale} value.</p>
+        </Show>
+        <div class="flex justify-end gap-2">
+          <PopoverClose>Cancel</PopoverClose>
+          <Button
+            variant="solid"
+            disabled={!field()}
+            onClick={() => {
+              const current = field();
+              if (!current) return;
+              const next = value() === "" ? null : value();
+              void props
+                .onSet({
+                  type: "set",
+                  locale: props.locale,
+                  field: current.apiId,
+                  value: kind() === "boolean" ? next === true : next,
+                })
+                .then((ok) => {
+                  if (ok) setOpen(false);
+                });
+            }}
+          >
+            Apply to selected
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

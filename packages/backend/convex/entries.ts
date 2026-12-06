@@ -13,7 +13,7 @@ import {
   validateEntryData,
 } from "@tessera/core";
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
@@ -267,39 +267,54 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const { entry, environment } = await loadEntry(ctx, args.entryId);
     const { userId } = await requirePermission(ctx, environment.projectId, "content:update");
-    assertLocale(environment, args.locale);
-    const snapshot = await loadSnapshot(ctx, environment._id);
-    const model = modelById(snapshot, entry.modelId);
-
-    const neutralDoc = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
-    const localeDoc = await getDocument(ctx, entry._id, DRAFT, args.locale);
-    const current = toApi(model, snapshot, { ...neutralDoc?.data, ...localeDoc?.data });
-    const apiData: ApiData = { ...current, ...args.data };
-    fillSlugs(model, apiData);
-    const result = validateEntryData(model, snapshot, apiData, { mode: "draft" });
-    if (!result.ok) failValidation(result.errors);
-    const referenceErrors = await checkReferences(ctx, model, environment._id, args.data);
-    if (referenceErrors.length > 0) failValidation(referenceErrors);
-
-    const now = Date.now();
-    const { neutral, localized } = splitByLocalization(model, toStored(model, snapshot, apiData));
-    const write = { entry, stage: DRAFT, model, userId, now };
-    await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
-    await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
-    await ctx.db.patch(entry._id, { updatedAt: now, updatedBy: userId });
-    await emitEntryEvent(ctx, {
-      event: "entry.update",
-      environment,
-      snapshot,
-      entry,
-      model,
-      stage: DRAFT,
-      locales: [args.locale],
-      actorId: userId,
-    });
+    await updateDraft(ctx, { entry, environment, userId, locale: args.locale, data: args.data });
     return null;
   },
 });
+
+interface EntryAction {
+  entry: Doc<"entries">;
+  environment: Doc<"environments">;
+  userId: string;
+}
+
+/** Merges `data` into the entry's DRAFT in `locale`; fails before writing when it's invalid. */
+async function updateDraft(
+  ctx: MutationCtx,
+  args: EntryAction & { locale: string; data: Record<string, unknown> },
+): Promise<void> {
+  const { entry, environment, userId } = args;
+  assertLocale(environment, args.locale);
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model = modelById(snapshot, entry.modelId);
+
+  const neutralDoc = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
+  const localeDoc = await getDocument(ctx, entry._id, DRAFT, args.locale);
+  const current = toApi(model, snapshot, { ...neutralDoc?.data, ...localeDoc?.data });
+  const apiData: ApiData = { ...current, ...args.data };
+  fillSlugs(model, apiData);
+  const result = validateEntryData(model, snapshot, apiData, { mode: "draft" });
+  if (!result.ok) failValidation(result.errors);
+  const referenceErrors = await checkReferences(ctx, model, environment._id, args.data);
+  if (referenceErrors.length > 0) failValidation(referenceErrors);
+
+  const now = Date.now();
+  const { neutral, localized } = splitByLocalization(model, toStored(model, snapshot, apiData));
+  const write = { entry, stage: DRAFT, model, userId, now };
+  await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
+  await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
+  await ctx.db.patch(entry._id, { updatedAt: now, updatedBy: userId });
+  await emitEntryEvent(ctx, {
+    event: "entry.update",
+    environment,
+    snapshot,
+    entry,
+    model,
+    stage: DRAFT,
+    locales: [args.locale],
+    actorId: userId,
+  });
+}
 
 export const get = query({
   args: { entryId: v.id("entries"), stage: v.string(), locale: v.string() },
@@ -452,83 +467,102 @@ export const publish = mutation({
   handler: async (ctx, args) => {
     const { entry, environment } = await loadEntry(ctx, args.entryId);
     const { userId } = await requirePermission(ctx, environment.projectId, "content:publish");
-    const toStage = args.toStage ?? PUBLISHED;
-    if (toStage === DRAFT || !environment.stages.some((stage) => stage.apiId === toStage)) {
-      fail("VALIDATION_FAILED", `Can't publish to stage "${toStage}"`);
-    }
-    const snapshot = await loadSnapshot(ctx, environment._id);
-    const model = modelById(snapshot, entry.modelId);
-    const draftDocs = await ctx.db
-      .query("entryDocuments")
-      .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", DRAFT))
-      .collect();
-    const neutral = draftDocs.find((doc) => doc.locale === NEUTRAL_LOCALE);
-    if (!neutral) fail("NOT_FOUND", "The entry has no draft");
-    const localeDocs = draftDocs.filter((doc) => doc.locale !== NEUTRAL_LOCALE);
-    const locales = args.locales ?? localeDocs.map((doc) => doc.locale);
-    const selected = locales.map((locale) => {
-      const doc = localeDocs.find((candidate) => candidate.locale === locale);
-      if (!doc) fail("VALIDATION_FAILED", `The draft has no "${locale}" content`);
-      return doc;
-    });
-
-    for (const doc of selected) {
-      const apiData = toApi(model, snapshot, { ...neutral.data, ...doc.data });
-      const result = validateEntryData(model, snapshot, apiData, { mode: "publish" });
-      if (!result.ok) failValidation(result.errors, { locale: doc.locale });
-    }
-    const unique = { model, environmentId: environment._id, stage: toStage, entryId: entry._id };
-    await assertUnique(ctx, { ...unique, locale: NEUTRAL_LOCALE, data: neutral.data });
-    for (const doc of selected)
-      await assertUnique(ctx, { ...unique, locale: doc.locale, data: doc.data });
-
-    const now = Date.now();
-    const revision = entry.revision + 1;
-    for (const doc of [neutral, ...selected]) {
-      await writeDocument(ctx, {
-        entry,
-        stage: toStage,
-        locale: doc.locale,
-        data: doc.data,
-        model,
-        userId,
-        now,
-        publishedAt: now,
-      });
-      await ctx.db.insert("entryVersions", {
-        projectId: entry.projectId,
-        environmentId: entry.environmentId,
-        entryId: entry._id,
-        revision,
-        stage: toStage,
-        locale: doc.locale,
-        data: doc.data,
-        createdBy: userId,
-      });
-    }
-    await ctx.db.patch(entry._id, { revision, firstPublishedAt: entry.firstPublishedAt ?? now });
-    await audit(ctx, {
-      projectId: entry.projectId,
-      environmentId: entry.environmentId,
-      actorId: userId,
-      action: "entry.publish",
-      targetType: "entry",
-      targetId: entry._id,
-      details: { stage: toStage, locales, revision },
-    });
-    await emitEntryEvent(ctx, {
-      event: "entry.publish",
-      environment,
-      snapshot,
+    const revision = await publishEntry(ctx, {
       entry,
-      model,
-      stage: toStage,
-      locales,
-      actorId: userId,
+      environment,
+      userId,
+      locales: args.locales,
+      toStage: args.toStage,
     });
     return { revision };
   },
 });
+
+/**
+ * Copies the DRAFT (all its locales, or `locales`) to `toStage` (PUBLISHED by default) and
+ * records a version. Every check runs before anything is written; returns the new revision.
+ */
+async function publishEntry(
+  ctx: MutationCtx,
+  args: EntryAction & { locales?: string[] | undefined; toStage?: string | undefined },
+): Promise<number> {
+  const { entry, environment, userId } = args;
+  const toStage = args.toStage ?? PUBLISHED;
+  if (toStage === DRAFT || !environment.stages.some((stage) => stage.apiId === toStage)) {
+    fail("VALIDATION_FAILED", `Can't publish to stage "${toStage}"`);
+  }
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model = modelById(snapshot, entry.modelId);
+  const draftDocs = await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", DRAFT))
+    .collect();
+  const neutral = draftDocs.find((doc) => doc.locale === NEUTRAL_LOCALE);
+  if (!neutral) fail("NOT_FOUND", "The entry has no draft");
+  const localeDocs = draftDocs.filter((doc) => doc.locale !== NEUTRAL_LOCALE);
+  const locales = args.locales ?? localeDocs.map((doc) => doc.locale);
+  const selected = locales.map((locale) => {
+    const doc = localeDocs.find((candidate) => candidate.locale === locale);
+    if (!doc) fail("VALIDATION_FAILED", `The draft has no "${locale}" content`);
+    return doc;
+  });
+
+  for (const doc of selected) {
+    const apiData = toApi(model, snapshot, { ...neutral.data, ...doc.data });
+    const result = validateEntryData(model, snapshot, apiData, { mode: "publish" });
+    if (!result.ok) failValidation(result.errors, { locale: doc.locale });
+  }
+  const unique = { model, environmentId: environment._id, stage: toStage, entryId: entry._id };
+  await assertUnique(ctx, { ...unique, locale: NEUTRAL_LOCALE, data: neutral.data });
+  for (const doc of selected)
+    await assertUnique(ctx, { ...unique, locale: doc.locale, data: doc.data });
+
+  const now = Date.now();
+  const revision = entry.revision + 1;
+  for (const doc of [neutral, ...selected]) {
+    await writeDocument(ctx, {
+      entry,
+      stage: toStage,
+      locale: doc.locale,
+      data: doc.data,
+      model,
+      userId,
+      now,
+      publishedAt: now,
+    });
+    await ctx.db.insert("entryVersions", {
+      projectId: entry.projectId,
+      environmentId: entry.environmentId,
+      entryId: entry._id,
+      revision,
+      stage: toStage,
+      locale: doc.locale,
+      data: doc.data,
+      createdBy: userId,
+    });
+  }
+  await ctx.db.patch(entry._id, { revision, firstPublishedAt: entry.firstPublishedAt ?? now });
+  await audit(ctx, {
+    projectId: entry.projectId,
+    environmentId: entry.environmentId,
+    actorId: userId,
+    action: "entry.publish",
+    targetType: "entry",
+    targetId: entry._id,
+    details: { stage: toStage, locales, revision },
+  });
+  await emitEntryEvent(ctx, {
+    event: "entry.publish",
+    environment,
+    snapshot,
+    entry,
+    model,
+    stage: toStage,
+    locales,
+    actorId: userId,
+  });
+  return revision;
+}
 
 /** Removes the entry from a stage, or only some locales of it. */
 export const unpublish = mutation({
@@ -541,42 +575,56 @@ export const unpublish = mutation({
   handler: async (ctx, args) => {
     const { entry, environment } = await loadEntry(ctx, args.entryId);
     const { userId } = await requirePermission(ctx, environment.projectId, "content:publish");
-    const fromStage = args.fromStage ?? PUBLISHED;
-    if (fromStage === DRAFT) fail("VALIDATION_FAILED", "Delete the entry to remove its draft");
-    const docs = await ctx.db
-      .query("entryDocuments")
-      .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", fromStage))
-      .collect();
-    const { locales } = args;
-    for (const doc of docs) {
-      if (!locales || locales.includes(doc.locale)) await deleteDocument(ctx, doc);
-    }
-    await audit(ctx, {
-      projectId: entry.projectId,
-      environmentId: entry.environmentId,
-      actorId: userId,
-      action: "entry.unpublish",
-      targetType: "entry",
-      targetId: entry._id,
-      details: { stage: fromStage, ...(locales ? { locales } : {}) },
+    await unpublishEntry(ctx, {
+      entry,
+      environment,
+      userId,
+      fromStage: args.fromStage,
+      locales: args.locales,
     });
-    const snapshot = await loadSnapshot(ctx, environment._id);
-    const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
-    if (model) {
-      await emitEntryEvent(ctx, {
-        event: "entry.unpublish",
-        environment,
-        snapshot,
-        entry,
-        model,
-        stage: fromStage,
-        ...(locales ? { locales } : {}),
-        actorId: userId,
-      });
-    }
     return null;
   },
 });
+
+async function unpublishEntry(
+  ctx: MutationCtx,
+  args: EntryAction & { fromStage?: string | undefined; locales?: string[] | undefined },
+): Promise<void> {
+  const { entry, environment, userId } = args;
+  const fromStage = args.fromStage ?? PUBLISHED;
+  if (fromStage === DRAFT) fail("VALIDATION_FAILED", "Delete the entry to remove its draft");
+  const docs = await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", fromStage))
+    .collect();
+  const { locales } = args;
+  for (const doc of docs) {
+    if (!locales || locales.includes(doc.locale)) await deleteDocument(ctx, doc);
+  }
+  await audit(ctx, {
+    projectId: entry.projectId,
+    environmentId: entry.environmentId,
+    actorId: userId,
+    action: "entry.unpublish",
+    targetType: "entry",
+    targetId: entry._id,
+    details: { stage: fromStage, ...(locales ? { locales } : {}) },
+  });
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+  if (model) {
+    await emitEntryEvent(ctx, {
+      event: "entry.unpublish",
+      environment,
+      snapshot,
+      entry,
+      model,
+      stage: fromStage,
+      ...(locales ? { locales } : {}),
+      actorId: userId,
+    });
+  }
+}
 
 export const remove = mutation({
   args: { entryId: v.id("entries") },
@@ -584,30 +632,107 @@ export const remove = mutation({
   handler: async (ctx, { entryId }) => {
     const { entry, environment } = await loadEntry(ctx, entryId);
     const { userId } = await requirePermission(ctx, environment.projectId, "content:delete");
-    await deleteEntryEverywhere(ctx, entry._id);
-    await audit(ctx, {
-      projectId: entry.projectId,
-      environmentId: entry.environmentId,
-      actorId: userId,
-      action: "entry.delete",
-      targetType: "entry",
-      targetId: entry._id,
-      details: { modelId: entry.modelId },
-    });
-    const snapshot = await loadSnapshot(ctx, environment._id);
-    const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
-    if (model) {
-      await emitEntryEvent(ctx, {
-        event: "entry.delete",
-        environment,
-        snapshot,
-        entry,
-        model,
-        stage: null,
-        actorId: userId,
-      });
-    }
+    await removeEntry(ctx, { entry, environment, userId });
     return null;
+  },
+});
+
+async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<void> {
+  const { entry, environment, userId } = args;
+  await deleteEntryEverywhere(ctx, entry._id);
+  await audit(ctx, {
+    projectId: entry.projectId,
+    environmentId: entry.environmentId,
+    actorId: userId,
+    action: "entry.delete",
+    targetType: "entry",
+    targetId: entry._id,
+    details: { modelId: entry.modelId },
+  });
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+  if (model) {
+    await emitEntryEvent(ctx, {
+      event: "entry.delete",
+      environment,
+      snapshot,
+      entry,
+      model,
+      stage: null,
+      actorId: userId,
+    });
+  }
+}
+
+const MAX_BULK = 50;
+
+const bulkActionV = v.union(
+  v.object({ type: v.literal("publish"), toStage: v.optional(v.string()) }),
+  v.object({ type: v.literal("unpublish"), fromStage: v.optional(v.string()) }),
+  v.object({ type: v.literal("delete") }),
+  /** Sets one field (by apiId) of each entry's DRAFT in `locale`. */
+  v.object({ type: v.literal("set"), locale: v.string(), field: v.string(), value: v.any() }),
+);
+
+/**
+ * Runs one action on up to 50 entries of a project. Each entry succeeds or fails on its own:
+ * the checks of every action run before it writes, so a failed entry changes nothing, and the
+ * others go ahead. Returns which entries failed and why.
+ */
+export const bulk = mutation({
+  args: { entryIds: v.array(v.id("entries")), action: bulkActionV },
+  returns: v.object({
+    succeeded: v.array(v.id("entries")),
+    failed: v.array(v.object({ entryId: v.id("entries"), message: v.string() })),
+  }),
+  handler: async (ctx, { entryIds, action }) => {
+    if (entryIds.length > MAX_BULK) {
+      fail("VALIDATION_FAILED", `Change at most ${MAX_BULK} entries at once`);
+    }
+    const permission =
+      action.type === "delete"
+        ? "content:delete"
+        : action.type === "set"
+          ? "content:update"
+          : "content:publish";
+    const succeeded: Id<"entries">[] = [];
+    const failed: { entryId: Id<"entries">; message: string }[] = [];
+    const access = new Map<Id<"projects">, string>();
+    for (const entryId of new Set(entryIds)) {
+      const { entry, environment } = await loadEntry(ctx, entryId);
+      let userId = access.get(entry.projectId);
+      if (userId === undefined) {
+        userId = (await requirePermission(ctx, entry.projectId, permission)).userId;
+        access.set(entry.projectId, userId);
+      }
+      const target = { entry, environment, userId };
+      try {
+        if (action.type === "publish") {
+          await publishEntry(ctx, { ...target, toStage: action.toStage });
+        } else if (action.type === "unpublish") {
+          await unpublishEntry(ctx, { ...target, fromStage: action.fromStage });
+        } else if (action.type === "delete") {
+          await removeEntry(ctx, target);
+        } else {
+          await updateDraft(ctx, {
+            ...target,
+            locale: action.locale,
+            data: { [action.field]: action.value },
+          });
+        }
+        succeeded.push(entryId);
+      } catch (error) {
+        // Only the checks' own errors: they're raised before the entry is written.
+        if (!(error instanceof ConvexError)) throw error;
+        const data: unknown = error.data;
+        const message =
+          typeof data === "object" && data !== null && "message" in data
+            ? String(data.message)
+            : "Failed";
+        failed.push({ entryId, message });
+      }
+    }
+    return { succeeded, failed };
   },
 });
 

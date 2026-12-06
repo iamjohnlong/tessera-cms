@@ -1,0 +1,285 @@
+import { useConvexMutation } from "@tessera/convex-solid";
+import {
+  type FieldDef,
+  type FieldType,
+  type ModelDef,
+  parseRichText,
+  richTextToPlainText,
+  type SystemColumn,
+} from "@tessera/core";
+import { Badge, CheckboxControl } from "@tessera/ui";
+import { toast } from "@ui-sdk/solid/toast";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { api, type Id } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
+import { useWorkspace } from "~/lib/workspace";
+
+export const SYSTEM_LABELS: Record<SystemColumn, string> = {
+  updatedAt: "Updated",
+  createdAt: "Created",
+  publishedAt: "Published",
+  stages: "Stages",
+};
+
+export interface Row {
+  id: Id<"entries">;
+  createdAt: number;
+  updatedAt: number;
+  publishedAt: number | null;
+  documentInStages: string[];
+  data: Record<string, unknown>;
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** A field value as short text for a table cell. */
+export function cellText(
+  field: FieldDef,
+  value: unknown,
+  enumLabel: (value: string) => string,
+): string {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) {
+    if (field.type === "reference") return plural(value.length, "entry", "entries");
+    if (field.type === "asset") return plural(value.length, "file", "files");
+    if (field.type === "component") {
+      return value
+        .map((item) =>
+          item && typeof item === "object" && "component" in item ? String(item.component) : "",
+        )
+        .join(", ");
+    }
+    return value
+      .map((item) => (field.type === "enum" ? enumLabel(String(item)) : String(item)))
+      .join(", ");
+  }
+  switch (field.type) {
+    case "boolean":
+      return value === true ? "Yes" : "No";
+    case "datetime":
+      return typeof value === "string" ? new Date(value).toLocaleString() : "";
+    case "enum":
+      return enumLabel(String(value));
+    case "reference":
+      return "1 entry";
+    case "asset":
+      return "1 file";
+    case "richText": {
+      const parsed = parseRichText(value, { embeds: true });
+      return "document" in parsed ? richTextToPlainText(parsed.document).slice(0, 200) : "";
+    }
+    case "component":
+      return typeof value === "object" && "component" in value ? String(value.component) : "";
+    case "location":
+      return typeof value === "object" && "lat" in value && "lng" in value
+        ? `${value.lat}, ${value.lng}`
+        : "";
+    case "json":
+      return JSON.stringify(value).slice(0, 120);
+    default:
+      return String(value);
+  }
+}
+
+/** How a field is edited in its cell; fields without one open the entry to edit. */
+type InlineKind = "text" | "number" | "boolean" | "date" | "enum";
+
+const INLINE_KINDS: Partial<Record<FieldType, InlineKind>> = {
+  string: "text",
+  slug: "text",
+  email: "text",
+  url: "text",
+  color: "text",
+  text: "text",
+  int: "number",
+  float: "number",
+  boolean: "boolean",
+  date: "date",
+  enum: "enum",
+};
+
+export const inlineKindOf = (field: FieldDef): InlineKind | undefined =>
+  field.list ? undefined : INLINE_KINDS[field.type];
+
+export function useEnumLabels() {
+  const workspace = useWorkspace();
+  return (field: FieldDef) => {
+    const values =
+      workspace().snapshot.enumerations.find((e) => e.id === field.config?.enumerationId)?.values ??
+      [];
+    return {
+      values,
+      label: (apiId: string) => values.find((value) => value.apiId === apiId)?.displayName ?? apiId,
+    };
+  };
+}
+
+/** A system column's cell. */
+export function SystemCell(props: { column: SystemColumn; row: Row }) {
+  const time = () => {
+    const column = props.column;
+    return column === "stages" ? null : props.row[column];
+  };
+  return (
+    <Switch fallback={<span class="whitespace-nowrap text-muted">{formatTime(time())}</span>}>
+      <Match when={props.column === "stages"}>
+        <span class="flex gap-1">
+          <For each={props.row.documentInStages}>
+            {(stage) => <Badge tone={stage === "PUBLISHED" ? "success" : "neutral"}>{stage}</Badge>}
+          </For>
+        </span>
+      </Match>
+    </Switch>
+  );
+}
+
+const formatTime = (time: number | null) => (time === null ? "" : new Date(time).toLocaleString());
+
+/**
+ * A field's cell. Editable cells (simple fields, in the draft, with permission) turn into an
+ * input on click; Enter or leaving the input saves the draft, Escape cancels.
+ */
+export function FieldCell(props: {
+  model: ModelDef;
+  field: FieldDef;
+  row: Row;
+  locale: string;
+  editable: boolean;
+}) {
+  const update = useConvexMutation(api.entries.update);
+  const enums = useEnumLabels();
+  const [editing, setEditing] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
+  const value = () => props.row.data[props.field.apiId] ?? null;
+  const kind = () => (props.editable ? inlineKindOf(props.field) : undefined);
+  const text = () => cellText(props.field, value(), enums(props.field).label);
+
+  const save = async (next: unknown) => {
+    setEditing(false);
+    if (next === value() || (next === "" && value() === null)) return;
+    setSaving(true);
+    try {
+      await update({
+        entryId: props.row.id,
+        locale: props.locale,
+        data: { [props.field.apiId]: next === "" ? null : next },
+      });
+    } catch (error) {
+      toast(`Couldn't save ${props.field.displayName}`, { description: toAppError(error).message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Switch
+      fallback={
+        <span class="line-clamp-2 break-words" title={text()}>
+          <Show when={props.field.type === "color" && typeof value() === "string"}>
+            <span
+              class="mr-1.5 inline-block size-3 rounded-sm border border-line align-middle"
+              style={{ "background-color": String(value()) }}
+            />
+          </Show>
+          {text()}
+        </span>
+      }
+    >
+      <Match when={kind() === "boolean"}>
+        <CheckboxControl
+          label={props.field.displayName}
+          checked={value() === true}
+          disabled={saving()}
+          onCheckedChange={(checked) => void save(checked)}
+        />
+      </Match>
+      <Match when={kind() && editing()}>
+        <InlineInput
+          kind={kind() ?? "text"}
+          label={props.field.displayName}
+          value={value()}
+          options={enums(props.field).values.map((v) => ({ value: v.apiId, label: v.displayName }))}
+          onCommit={(next) => void save(next)}
+          onCancel={() => setEditing(false)}
+        />
+      </Match>
+      <Match when={kind()}>
+        <button
+          type="button"
+          class={`-mx-1 block min-h-6 w-full rounded px-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${saving() ? "opacity-50" : ""}`}
+          aria-label={`Edit ${props.field.displayName}: ${text() || "empty"}`}
+          onClick={() => setEditing(true)}
+        >
+          <span class="line-clamp-2 break-words">{text()}</span>
+        </button>
+      </Match>
+    </Switch>
+  );
+}
+
+function InlineInput(props: {
+  kind: InlineKind;
+  label: string;
+  value: unknown;
+  options: { value: string; label: string }[];
+  onCommit: (value: unknown) => void;
+  onCancel: () => void;
+}) {
+  let done = false;
+  const commit = (raw: string) => {
+    if (done) return;
+    done = true;
+    if (props.kind === "number") props.onCommit(raw.trim() === "" ? null : Number(raw));
+    else props.onCommit(raw === "" ? null : raw);
+  };
+  const cancel = () => {
+    done = true;
+    props.onCancel();
+  };
+  const inputClass =
+    "w-full min-w-24 rounded border border-indigo-500 bg-white px-1.5 py-0.5 text-sm outline-none dark:bg-slate-950";
+  return (
+    <Show
+      when={props.kind === "enum"}
+      fallback={
+        <input
+          ref={(el) => queueMicrotask(() => el.focus())}
+          class={inputClass}
+          aria-label={props.label}
+          type={props.kind === "number" ? "number" : props.kind === "date" ? "date" : "text"}
+          value={props.value === null || props.value === undefined ? "" : String(props.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit(event.currentTarget.value);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              cancel();
+            }
+          }}
+          onBlur={(event) => commit(event.currentTarget.value)}
+        />
+      }
+    >
+      <select
+        ref={(el) => queueMicrotask(() => el.focus())}
+        class={inputClass}
+        aria-label={props.label}
+        value={typeof props.value === "string" ? props.value : ""}
+        onChange={(event) => commit(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancel();
+          }
+        }}
+        onBlur={(event) => commit(event.currentTarget.value)}
+      >
+        <option value="">—</option>
+        <For each={props.options}>
+          {(option) => <option value={option.value}>{option.label}</option>}
+        </For>
+      </select>
+    </Show>
+  );
+}

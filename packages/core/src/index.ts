@@ -1,5 +1,6 @@
 export * from "./applyOps";
 export * from "./assets";
+export * from "./contentViews";
 export * from "./diff";
 export * from "./entryData";
 export * from "./fieldTypes";

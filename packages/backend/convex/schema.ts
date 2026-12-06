@@ -5,6 +5,7 @@ import {
   focalPointV,
   modelKindV,
   schemaOpV,
+  viewConfigV,
 } from "@tessera/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -320,4 +321,19 @@ export default defineSchema({
     data: v.record(v.string(), v.any()),
     createdBy: v.string(),
   }).index("by_env_component", ["environmentId", "componentId"]),
+
+  /** Saved entry table views of a model: columns, filters and sort, personal or shared. */
+  contentViews: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    /** The model's stable id. */
+    modelId: v.string(),
+    name: v.string(),
+    /** Views with the same group are listed together under its name. */
+    group: v.optional(v.string()),
+    /** Shared views are listed for everyone; personal ones only for their owner. */
+    shared: v.boolean(),
+    ownerId: v.string(),
+    config: viewConfigV,
+  }).index("by_env_model", ["environmentId", "modelId"]),
 });

@@ -12,6 +12,7 @@ import type * as apiTokens from "../apiTokens.js";
 import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
 import type * as changesets from "../changesets.js";
+import type * as contentTable from "../contentTable.js";
 import type * as crons from "../crons.js";
 import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
@@ -35,6 +36,7 @@ import type * as presets from "../presets.js";
 import type * as previews from "../previews.js";
 import type * as projects from "../projects.js";
 import type * as users from "../users.js";
+import type * as views from "../views.js";
 import type * as webhooks from "../webhooks.js";
 
 import type {
@@ -48,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   assets: typeof assets;
   auth: typeof auth;
   changesets: typeof changesets;
+  contentTable: typeof contentTable;
   crons: typeof crons;
   entries: typeof entries;
   environments: typeof environments;
@@ -71,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   previews: typeof previews;
   projects: typeof projects;
   users: typeof users;
+  views: typeof views;
   webhooks: typeof webhooks;
 }>;
 

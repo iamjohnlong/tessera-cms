@@ -52,6 +52,13 @@ export const purgeModel = internalMutation({
         )
         .collect();
       for (const row of presets) await ctx.db.delete(row._id);
+      const views = await ctx.db
+        .query("contentViews")
+        .withIndex("by_env_model", (q) =>
+          q.eq("environmentId", args.environmentId).eq("modelId", args.modelId),
+        )
+        .collect();
+      for (const row of views) await ctx.db.delete(row._id);
     }
     const page = await ctx.db
       .query("entries")
@@ -351,6 +358,14 @@ export const purgeEnvironment = internalMutation({
         .take(budget);
       for (const row of presets) await ctx.db.delete(row._id);
       budget -= presets.length;
+    }
+    if (budget > 0) {
+      const views = await ctx.db
+        .query("contentViews")
+        .withIndex("by_env_model", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of views) await ctx.db.delete(row._id);
+      budget -= views.length;
     }
     if (budget > 0) {
       // Files are deleted with their assets; a smaller share keeps the run within its limits.
