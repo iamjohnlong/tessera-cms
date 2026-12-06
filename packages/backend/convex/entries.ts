@@ -1,6 +1,7 @@
 import type { ModelDef, SchemaSnapshot } from "@tessera/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
@@ -16,6 +17,7 @@ import {
 } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
+import { TOKEN_ACTOR } from "./lib/webhooks";
 
 const MAX_PAGE_SIZE = 100;
 
@@ -357,6 +359,46 @@ export const versions = query({
       locale: row.locale,
       createdAt: row._creationTime,
       createdBy: row.createdBy,
+    }));
+  },
+});
+
+/** The entry's draft history, newest first: one snapshot per author per 5 minutes of editing. */
+export const draftHistory = query({
+  args: { entryId: v.id("entries") },
+  returns: v.array(
+    v.object({
+      _id: v.id("draftHistory"),
+      locale: v.string(),
+      author: v.union(v.string(), v.null()),
+      byToken: v.boolean(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, { entryId }) => {
+    const { environment } = await loadEntry(ctx, entryId);
+    await requirePermission(ctx, environment.projectId, "content:read");
+    const rows = await ctx.db
+      .query("draftHistory")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .order("desc")
+      .take(50);
+    const names = new Map<string, string | null>();
+    for (const row of rows) {
+      if (names.has(row.createdBy) || row.createdBy.startsWith(TOKEN_ACTOR)) continue;
+      names.set(
+        row.createdBy,
+        await ctx.runQuery(components.authUsername.public.getUsername, { userId: row.createdBy }),
+      );
+    }
+    return rows.map((row) => ({
+      _id: row._id,
+      locale: row.locale,
+      author: names.get(row.createdBy) ?? null,
+      byToken: row.createdBy.startsWith(TOKEN_ACTOR),
+      createdAt: row._creationTime,
+      updatedAt: row.updatedAt,
     }));
   },
 });

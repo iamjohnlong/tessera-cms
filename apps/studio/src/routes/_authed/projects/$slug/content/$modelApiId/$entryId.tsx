@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import type { ModelDef } from "@tessera/core";
 import { Button } from "@tessera/ui";
-import { Show } from "solid-js";
+import { createEffect, Show } from "solid-js";
 import { z } from "zod";
 import {
   EntryEditor,
@@ -10,8 +10,10 @@ import {
   type EntryView,
   entryTitle,
 } from "~/components/entries/EntryEditor";
+import { FavoriteButton } from "~/components/entries/FavoriteButton";
 import { PreviewDrawer } from "~/components/preview/PreviewDrawer";
 import type { Id } from "~/lib/convex";
+import { rememberEntry } from "~/lib/recent";
 import { useWorkspace } from "~/lib/workspace";
 
 const searchSchema = z.object({
@@ -52,6 +54,14 @@ function EntryPage() {
 
 /** The editor as a page: a link back to the list, the preview, versions, and URL-driven state. */
 function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; locale: string }) {
+  const workspace = useWorkspace();
+  // Opened entries lead the command menu's recent list on this device.
+  createEffect(
+    () => props.entry?.id,
+    (entryId) => {
+      if (entryId) rememberEntry(workspace().environment._id, entryId);
+    },
+  );
   const params = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -93,19 +103,22 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
             }
           >
             {(entry) => (
-              <PreviewDrawer
-                model={props.model}
-                entry={entry()}
-                locale={props.locale}
-                title={entryTitle(props.model, entry().data)}
-                open={previewOpen()}
-                onOpenChange={(open) =>
-                  void navigate({
-                    search: (prev) => ({ ...prev, preview: open ? true : undefined }),
-                    replace: true,
-                  })
-                }
-              />
+              <>
+                <FavoriteButton entryId={entry().id} />
+                <PreviewDrawer
+                  model={props.model}
+                  entry={entry()}
+                  locale={props.locale}
+                  title={entryTitle(props.model, entry().data)}
+                  open={previewOpen()}
+                  onOpenChange={(open) =>
+                    void navigate({
+                      search: (prev) => ({ ...prev, preview: open ? true : undefined }),
+                      replace: true,
+                    })
+                  }
+                />
+              </>
             )}
           </Show>
         }

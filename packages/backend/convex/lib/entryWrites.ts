@@ -227,10 +227,12 @@ export async function createEntry(
     revision: 0,
   });
   const entry = (await ctx.db.get(entryId)) as Doc<"entries">;
-  const { neutral, localized } = splitByLocalization(model, toStored(model, snapshot, apiData));
+  const stored = toStored(model, snapshot, apiData);
+  const { neutral, localized } = splitByLocalization(model, stored);
   const write = { entry, stage: DRAFT, model, userId, now };
   await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
   await writeDocument(ctx, { ...write, locale, data: localized });
+  await recordDraft(ctx, { entryId, locale, data: stored, userId, now });
   await audit(ctx, {
     projectId: environment.projectId,
     environmentId: environment._id,
@@ -251,6 +253,42 @@ export async function createEntry(
     actorId: userId,
   });
   return entryId;
+}
+
+/** Saves within this long of an author's last snapshot (same locale) update it. */
+export const DRAFT_HISTORY_WINDOW_MS = 5 * 60 * 1000;
+
+/** Records the draft in the author's history, coalescing saves into 5-minute snapshots. */
+async function recordDraft(
+  ctx: MutationCtx,
+  args: {
+    entryId: Id<"entries">;
+    locale: string;
+    data: Record<string, unknown>;
+    userId: string;
+    now: number;
+  },
+) {
+  const latest = await ctx.db
+    .query("draftHistory")
+    .withIndex("by_entry_author", (q) => q.eq("entryId", args.entryId).eq("createdBy", args.userId))
+    .order("desc")
+    .first();
+  if (
+    latest &&
+    latest.locale === args.locale &&
+    args.now - latest._creationTime < DRAFT_HISTORY_WINDOW_MS
+  ) {
+    await ctx.db.patch(latest._id, { data: args.data, updatedAt: args.now });
+    return;
+  }
+  await ctx.db.insert("draftHistory", {
+    entryId: args.entryId,
+    locale: args.locale,
+    data: args.data,
+    createdBy: args.userId,
+    updatedAt: args.now,
+  });
 }
 
 export interface EntryAction {
@@ -280,10 +318,12 @@ export async function updateDraft(
   if (referenceErrors.length > 0) failValidation(referenceErrors);
 
   const now = Date.now();
-  const { neutral, localized } = splitByLocalization(model, toStored(model, snapshot, apiData));
+  const stored = toStored(model, snapshot, apiData);
+  const { neutral, localized } = splitByLocalization(model, stored);
   const write = { entry, stage: DRAFT, model, userId, now };
   await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
   await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
+  await recordDraft(ctx, { entryId: entry._id, locale: args.locale, data: stored, userId, now });
   await ctx.db.patch(entry._id, { updatedAt: now, updatedBy: userId });
   await emitEntryEvent(ctx, {
     event: "entry.update",

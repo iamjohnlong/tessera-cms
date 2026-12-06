@@ -16,6 +16,7 @@ import type * as contentTable from "../contentTable.js";
 import type * as crons from "../crons.js";
 import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
+import type * as favorites from "../favorites.js";
 import type * as graphql from "../graphql.js";
 import type * as http from "../http.js";
 import type * as instance from "../instance.js";
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   entries: typeof entries;
   environments: typeof environments;
+  favorites: typeof favorites;
   graphql: typeof graphql;
   http: typeof http;
   instance: typeof instance;

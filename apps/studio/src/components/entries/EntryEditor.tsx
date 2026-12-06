@@ -22,7 +22,7 @@ import {
 } from "@ui-sdk/solid/timeline";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, Loading, Show } from "solid-js";
+import { createEffect, createSignal, For, Loading, onCleanup, Show } from "solid-js";
 import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
@@ -64,6 +64,16 @@ export function EntryLoader(props: {
     </Loading>
   );
 }
+
+/** How long editing must pause before the draft saves itself. */
+const AUTOSAVE_DELAY_MS = 1500;
+
+const SAVE_STATE_LABELS = {
+  saved: "All changes saved",
+  pending: "Unsaved changes",
+  saving: "Saving…",
+  failed: "Not saved: check the highlighted fields",
+} as const;
 
 /**
  * The form for one entry in one locale: a field per model field, and Save draft, Publish,
@@ -119,10 +129,12 @@ export function EntryEditor(props: {
 
   const isPublished = () => props.entry?.documentInStages.includes("PUBLISHED") ?? false;
 
-  const reportError = (error: unknown) => {
+  /** Shows a failed save on its fields; a toast too, unless it was an autosave. */
+  const reportError = (error: unknown, quiet = false) => {
     const appError = toAppError(error);
     const fieldErrors = fieldErrorsOf(appError);
     form.setErrors(fieldErrors);
+    if (quiet) return;
     toast(
       appError.code === "VALIDATION_FAILED" || appError.code === "UNIQUE_VIOLATION"
         ? "Fix the highlighted fields"
@@ -141,8 +153,21 @@ export function EntryEditor(props: {
   );
   let savedData: Record<string, unknown> = "data" in loaded ? loaded.data : {};
 
+  /** Whether the form holds something the server doesn't: changed or invalid values. */
+  const isDirty = () => {
+    const result = toData(props.model, workspace().snapshot, form.values());
+    return (
+      "errors" in result ||
+      Object.entries(result.data).some(([key, value]) => !isDeepEqual(value, savedData[key]))
+    );
+  };
+
+  const [saveState, setSaveState] = createSignal<"saved" | "pending" | "saving" | "failed">(
+    "saved",
+  );
+
   /** Saves the draft; returns the entry id, or null when the save failed. */
-  const save = async (): Promise<Id<"entries"> | null> => {
+  const save = async (quiet = false): Promise<Id<"entries"> | null> => {
     const result = toData(props.model, workspace().snapshot, form.values());
     if ("errors" in result) {
       form.setErrors(result.errors);
@@ -159,6 +184,7 @@ export function EntryEditor(props: {
           await update({ entryId: existingId, locale: props.locale, data: changed });
           savedData = { ...savedData, ...changed };
         }
+        if (!isDirty()) setSaveState("saved");
         return existingId;
       }
       const entryId = await create({
@@ -171,10 +197,35 @@ export function EntryEditor(props: {
       savedData = result.data;
       return entryId;
     } catch (error) {
-      reportError(error);
+      reportError(error, quiet);
       return null;
     }
   };
+
+  // Autosave: a saved entry's draft is saved once editing pauses, and when the editor closes.
+  // A new entry waits for its first explicit save, so typing doesn't create entries.
+  const autosaving = () => Boolean(props.entry || createdId()) && canSave();
+  const autosave = async () => {
+    if (busy()) return;
+    if (!isDirty()) {
+      setSaveState("saved");
+      return;
+    }
+    setSaveState("saving");
+    if (!(await save(true))) setSaveState("failed");
+  };
+  createEffect(
+    () => (autosaving() ? form.values() : null),
+    (values) => {
+      if (!values || !isDirty()) return;
+      setSaveState("pending");
+      const timer = window.setTimeout(() => void autosave(), AUTOSAVE_DELAY_MS);
+      return () => window.clearTimeout(timer);
+    },
+  );
+  onCleanup(() => {
+    if (autosaving() && isDirty()) void save(true);
+  });
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -242,6 +293,11 @@ export function EntryEditor(props: {
             <Badge tone={isPublished() ? "success" : "neutral"}>
               {isPublished() ? "PUBLISHED" : "DRAFT"}
             </Badge>
+          </Show>
+          <Show when={autosaving()}>
+            <span class="text-xs text-muted" role="status">
+              {SAVE_STATE_LABELS[saveState()]}
+            </span>
           </Show>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -360,6 +416,39 @@ export function EntryHistory(props: { entryId: Id<"entries"> }) {
           </Timeline>
         </Show>
       </Loading>
+      <h2 class="mt-6 mb-3 text-sm font-semibold">Draft history</h2>
+      <Loading fallback={<Spinner />}>
+        <DraftHistory entryId={props.entryId} />
+      </Loading>
     </aside>
+  );
+}
+
+/** Who changed the draft and when: one snapshot per author per 5 minutes of editing. */
+function DraftHistory(props: { entryId: Id<"entries"> }) {
+  const history = useQuery(() => convexQuery(api.entries.draftHistory, { entryId: props.entryId }));
+  const time = (at: number) =>
+    new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return (
+    <Show
+      when={history.data.length > 0}
+      fallback={<p class="text-xs text-muted">Saved drafts appear here.</p>}
+    >
+      <ul class="flex flex-col gap-2" aria-label="Draft history">
+        <For each={history.data}>
+          {(row) => (
+            <li class="flex flex-col">
+              <span class="text-sm">
+                {row.byToken ? "API token" : (row.author ?? "Unknown user")}
+              </span>
+              <span class="text-xs text-muted">
+                {row.locale} · {new Date(row.createdAt).toLocaleDateString()} {time(row.createdAt)}
+                {row.updatedAt - row.createdAt >= 60_000 ? `–${time(row.updatedAt)}` : ""}
+              </span>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
   );
 }

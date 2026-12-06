@@ -172,6 +172,30 @@ export default defineSchema({
     createdBy: v.string(),
   }).index("by_entry_revision", ["entryId", "revision"]),
 
+  /**
+   * Draft history: what an author's draft held, one row per author per 5 minutes of editing
+   * (later saves in the window update the row). `data` is stored data, by field id.
+   */
+  draftHistory: defineTable({
+    entryId: v.id("entries"),
+    locale: v.string(),
+    data: v.record(v.string(), v.any()),
+    createdBy: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_entry", ["entryId"])
+    .index("by_entry_author", ["entryId", "createdBy"]),
+
+  /** Entries a member starred, for the command menu. */
+  favorites: defineTable({
+    userId: v.string(),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+  })
+    .index("by_user_environment", ["userId", "environmentId"])
+    .index("by_user_entry", ["userId", "entryId"])
+    .index("by_entry", ["entryId"]),
+
   /** One row per (document, filterable field, value); list fields give one row per element. */
   fieldIndex: defineTable({
     environmentId: v.id("environments"),
