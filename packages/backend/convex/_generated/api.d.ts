@@ -9,6 +9,7 @@
  */
 
 import type * as apiTokens from "../apiTokens.js";
+import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
 import type * as changesets from "../changesets.js";
 import type * as crons from "../crons.js";
@@ -41,6 +42,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   apiTokens: typeof apiTokens;
+  assets: typeof assets;
   auth: typeof auth;
   changesets: typeof changesets;
   crons: typeof crons;

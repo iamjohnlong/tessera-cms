@@ -15,6 +15,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
 import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
 import { Route as AuthedProjectsSlugIndexRouteImport } from './routes/_authed/projects/$slug/index'
+import { Route as AuthedProjectsSlugAssetsRouteImport } from './routes/_authed/projects/$slug/assets'
 import { Route as AuthedProjectsSlugPlaygroundRouteImport } from './routes/_authed/projects/$slug/playground'
 import { Route as AuthedProjectsSlugSchemaRouteImport } from './routes/_authed/projects/$slug/schema'
 import { Route as AuthedProjectsSlugSettingsRouteImport } from './routes/_authed/projects/$slug/settings'
@@ -50,6 +51,12 @@ const AuthedProjectsSlugIndexRoute = AuthedProjectsSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedProjectsSlugRoute,
 } as any)
+const AuthedProjectsSlugAssetsRoute =
+  AuthedProjectsSlugAssetsRouteImport.update({
+    id: '/assets',
+    path: '/assets',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
 const AuthedProjectsSlugPlaygroundRoute =
   AuthedProjectsSlugPlaygroundRouteImport.update({
     id: '/playground',
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
+  '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
   '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
   '/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
@@ -97,6 +105,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof AuthedIndexRoute
   '/projects': typeof AuthedProjectsIndexRoute
+  '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
   '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
   '/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
@@ -111,6 +120,7 @@ export interface FileRoutesById {
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/_authed/projects/': typeof AuthedProjectsIndexRoute
+  '/_authed/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/_authed/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
   '/_authed/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
   '/_authed/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/projects/$slug'
     | '/projects/'
+    | '/projects/$slug/assets'
     | '/projects/$slug/playground'
     | '/projects/$slug/schema'
     | '/projects/$slug/settings'
@@ -136,6 +147,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/'
     | '/projects'
+    | '/projects/$slug/assets'
     | '/projects/$slug/playground'
     | '/projects/$slug/schema'
     | '/projects/$slug/settings'
@@ -149,6 +161,7 @@ export interface FileRouteTypes {
     | '/_authed/'
     | '/_authed/projects/$slug'
     | '/_authed/projects/'
+    | '/_authed/projects/$slug/assets'
     | '/_authed/projects/$slug/playground'
     | '/_authed/projects/$slug/schema'
     | '/_authed/projects/$slug/settings'
@@ -206,6 +219,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedProjectsSlugIndexRouteImport
       parentRoute: typeof AuthedProjectsSlugRoute
     }
+    '/_authed/projects/$slug/assets': {
+      id: '/_authed/projects/$slug/assets'
+      path: '/assets'
+      fullPath: '/projects/$slug/assets'
+      preLoaderRoute: typeof AuthedProjectsSlugAssetsRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
     '/_authed/projects/$slug/playground': {
       id: '/_authed/projects/$slug/playground'
       path: '/playground'
@@ -245,6 +265,7 @@ declare module '@tanstack/solid-router' {
 }
 
 interface AuthedProjectsSlugRouteChildren {
+  AuthedProjectsSlugAssetsRoute: typeof AuthedProjectsSlugAssetsRoute
   AuthedProjectsSlugPlaygroundRoute: typeof AuthedProjectsSlugPlaygroundRoute
   AuthedProjectsSlugSchemaRoute: typeof AuthedProjectsSlugSchemaRoute
   AuthedProjectsSlugSettingsRoute: typeof AuthedProjectsSlugSettingsRoute
@@ -254,6 +275,7 @@ interface AuthedProjectsSlugRouteChildren {
 }
 
 const AuthedProjectsSlugRouteChildren: AuthedProjectsSlugRouteChildren = {
+  AuthedProjectsSlugAssetsRoute: AuthedProjectsSlugAssetsRoute,
   AuthedProjectsSlugPlaygroundRoute: AuthedProjectsSlugPlaygroundRoute,
   AuthedProjectsSlugSchemaRoute: AuthedProjectsSlugSchemaRoute,
   AuthedProjectsSlugSettingsRoute: AuthedProjectsSlugSettingsRoute,

@@ -9,6 +9,8 @@
  *
  *   TESSERA_USERNAME=owner TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo [slug]
  */
+
+import { crc32, deflateSync } from "node:zlib";
 import type {
   EnumerationDef,
   FieldDef,
@@ -237,6 +239,7 @@ const postFields = [
   field("tags", "string", { list: true, filterable: true }),
   field("seo", "component", { config: { allowedComponentIds: [seo] } }),
   field("metadata", "json"),
+  field("coverImage", "asset", { config: { allowedMimeTypes: ["image/*"] } }),
 ];
 const post = ensureModel(
   { apiId: "Post", pluralApiId: "Posts", displayName: "Post", kind: "model", titleField: "title" },
@@ -703,6 +706,98 @@ await entry(
   },
   { de: { tagline: "Jeder Feldtyp an einem Ort" }, publish: true },
 );
+
+// ── Assets ───────────────────────────────────────────────────────────────────────────────────
+type Rgb = [number, number, number];
+
+/** A PNG of a diagonal gradient, so the demo has cover images without downloading any. */
+function gradientPng(width: number, height: number, from: Rgb, to: Rgb): Uint8Array<ArrayBuffer> {
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1);
+    for (let x = 0; x < width; x++) {
+      const t = (x / width + y / height) / 2;
+      const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
+      rows.set([mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2])], row + 1 + x * 3);
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+  const file = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+  return new Uint8Array(file);
+}
+
+const hex = (color: Rgb) => `#${color.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+
+/** Post covers. The post whose draft is meant to be ahead of what's published isn't republished. */
+const covers: [slug: string, from: Rgb, to: Rgb][] = [
+  ["tessera-1-0-is-here", [79, 70, 229], [236, 72, 153]],
+  ["filtering-content-with-graphql", [14, 165, 233], [16, 185, 129]],
+  ["designing-a-multi-brand-schema", [245, 158, 11], [239, 68, 68]],
+  ["roadmap-after-1-0", [100, 116, 139], [30, 41, 59]],
+  ["mobile-previews-with-draft-tokens", [168, 85, 247], [59, 130, 246]],
+];
+const keepDraftAhead = new Set(["designing-a-multi-brand-schema"]);
+for (const [slug, from, to] of covers) {
+  const [post] = (
+    await client.query(api.entries.list, {
+      environmentId,
+      modelApiId: "Post",
+      stage: "DRAFT",
+      locale: "en",
+      paginationOpts: { numItems: 1, cursor: null },
+      where: { field: "slug", op: "eq", value: slug },
+    })
+  ).page;
+  if (!post || post.data.coverImage) continue;
+  const uploadUrl = await client.mutation(api.assets.generateUploadUrl, { environmentId });
+  const upload = await fetch(uploadUrl, {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: gradientPng(1200, 630, from, to),
+  });
+  const { storageId } = (await upload.json()) as { storageId: Id<"_storage"> };
+  const { assetId } = await client.mutation(api.assets.create, {
+    environmentId,
+    storageId,
+    fileName: `${slug}-cover.png`,
+    dominantColor: hex([
+      Math.round((from[0] + to[0]) / 2),
+      Math.round((from[1] + to[1]) / 2),
+      Math.round((from[2] + to[2]) / 2),
+    ]),
+  });
+  await client.mutation(api.assets.update, {
+    assetId,
+    locale: "en",
+    alt: `Cover of “${String(post.data.title)}”: a color gradient`,
+    focalPoint: { x: 0.5, y: 0.4 },
+  });
+  await client.mutation(api.entries.update, {
+    entryId: post.id,
+    locale: "en",
+    data: { coverImage: assetId },
+  });
+  if (post.documentInStages.includes("PUBLISHED") && !keepDraftAhead.has(slug)) {
+    await client.mutation(api.entries.publish, { entryId: post.id });
+  }
+  console.log(`  Cover for ${slug}`);
+}
 
 // Preview URLs pointing at examples/starter; STARTER_URL overrides where it runs.
 const starterUrl = (process.env.STARTER_URL ?? "http://localhost:3001").replace(/\/$/, "");

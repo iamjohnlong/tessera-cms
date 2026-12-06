@@ -337,6 +337,20 @@ export const purgeEnvironment = internalMutation({
       for (const row of previewUrls) await ctx.db.delete(row._id);
       budget -= previewUrls.length;
     }
+    if (budget > 0) {
+      // Files are deleted with their assets; a smaller share keeps the run within its limits.
+      const limit = Math.min(budget, 100);
+      const assets = await ctx.db
+        .query("assets")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(limit);
+      for (const asset of assets) {
+        await ctx.db.delete(asset._id);
+        await ctx.storage.delete(asset.storageId);
+      }
+      // A full batch may leave more behind: run again before deleting the environment.
+      budget = assets.length === limit ? 0 : budget - assets.length;
+    }
 
     if (budget === 0) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, { environmentId });

@@ -1,8 +1,15 @@
 import {
   type ApiData,
+  ASSET_KINDS,
+  checkTransform,
   type FieldDef,
   type FieldType,
+  IMAGE_FITS,
+  IMAGE_FORMATS,
+  type ImageTransform,
+  type ImgproxyConfig,
   INDEXABLE_TYPES,
+  imgproxyPath,
   isComponentValue,
   type ModelDef,
   parseRichText,
@@ -12,6 +19,7 @@ import {
   richTextToMarkdown,
   richTextToPlainText,
   type SchemaSnapshot,
+  signImgproxyPath,
 } from "@tessera/core";
 import {
   GraphQLBoolean,
@@ -168,6 +176,149 @@ const RichTextType = new GraphQLObjectType<RichTextSource, GraphQLContext>({
   fields: richTextFields,
 });
 
+/** An asset as its resolvers see it: the stored row and where it was read. */
+interface AssetSource {
+  asset: Doc<"assets">;
+  scope: QueryScope;
+}
+
+const ImageFitEnum = new GraphQLEnumType({
+  name: "ImageFit",
+  values: {
+    COVER: { value: "cover", description: "Fill the box, cropping around the focal point." },
+    CONTAIN: { value: "contain", description: "Fit inside the box, keeping the aspect ratio." },
+    STRETCH: { value: "stretch", description: "Fill the box, distorting the image." },
+  },
+});
+
+const ImageFormatEnum = new GraphQLEnumType({
+  name: "ImageFormat",
+  values: {
+    WEBP: { value: "webp" },
+    AVIF: { value: "avif" },
+    JPG: { value: "jpg" },
+    PNG: { value: "png" },
+  },
+});
+
+const AssetKindEnum = new GraphQLEnumType({
+  name: "AssetKind",
+  values: Object.fromEntries(ASSET_KINDS.map((kind) => [kind.toUpperCase(), { value: kind }])),
+});
+
+const AssetTransformInput = new GraphQLInputObjectType({
+  name: "AssetTransform",
+  description:
+    "Resizing and conversion for images, applied when the deployment has imgproxy configured; otherwise the original file is served.",
+  fields: {
+    width: { type: GraphQLInt, description: "Pixels, up to 8192." },
+    height: { type: GraphQLInt, description: "Pixels, up to 8192." },
+    fit: { type: ImageFitEnum, description: "COVER by default." },
+    format: { type: ImageFormatEnum },
+    quality: { type: GraphQLInt, description: "1 to 100." },
+    dpr: { type: GraphQLFloat, description: "Device pixel ratio, 1 to 4." },
+    blur: { type: GraphQLFloat, description: "Blur radius (sigma), 0.1 to 100." },
+  },
+});
+
+const FocalPointType = new GraphQLObjectType<{ x: number; y: number }>({
+  name: "FocalPoint",
+  description: "Where crops center, from 0,0 (top left) to 1,1 (bottom right).",
+  fields: {
+    x: { type: new GraphQLNonNull(GraphQLFloat) },
+    y: { type: new GraphQLNonNull(GraphQLFloat) },
+  },
+});
+
+/** imgproxy settings from the deployment's environment variables, when all are set. */
+function imgproxySettings(): (ImgproxyConfig & { sourceUrl: string | undefined }) | null {
+  const baseUrl = process.env.IMGPROXY_URL;
+  const key = process.env.IMGPROXY_KEY;
+  const salt = process.env.IMGPROXY_SALT;
+  if (!baseUrl || !key || !salt) return null;
+  return { baseUrl, key, salt, sourceUrl: process.env.IMGPROXY_SOURCE_URL };
+}
+
+const numberOf = (value: unknown) => (typeof value === "number" ? value : undefined);
+
+/** The GraphQL transform input as an ImageTransform; nulls mean "not set". */
+const transformOf = (input: { [key: string]: unknown }): ImageTransform => ({
+  width: numberOf(input.width),
+  height: numberOf(input.height),
+  fit: IMAGE_FITS.find((fit) => fit === input.fit),
+  format: IMAGE_FORMATS.find((format) => format === input.format),
+  quality: numberOf(input.quality),
+  dpr: numberOf(input.dpr),
+  blur: numberOf(input.blur),
+});
+
+/** The first text among the locales being read, or null. */
+const localizedText = (texts: Record<string, string>, chain: readonly string[]) =>
+  chain.map((code) => texts[code]).find((text) => text !== undefined) ?? null;
+
+const AssetType = new GraphQLObjectType<AssetSource, GraphQLContext>({
+  name: "Asset",
+  description: "An uploaded file. Assets aren't staged: every stage reads the same library.",
+  fields: {
+    id: { type: new GraphQLNonNull(GraphQLID), resolve: ({ asset }) => asset._id },
+    fileName: { type: new GraphQLNonNull(GraphQLString), resolve: ({ asset }) => asset.fileName },
+    mimeType: { type: new GraphQLNonNull(GraphQLString), resolve: ({ asset }) => asset.mimeType },
+    kind: { type: new GraphQLNonNull(AssetKindEnum), resolve: ({ asset }) => asset.kind },
+    size: {
+      type: new GraphQLNonNull(GraphQLInt),
+      description: "Bytes.",
+      resolve: ({ asset }) => asset.size,
+    },
+    width: { type: GraphQLInt, resolve: ({ asset }) => asset.width ?? null },
+    height: { type: GraphQLInt, resolve: ({ asset }) => asset.height ?? null },
+    alt: {
+      type: GraphQLString,
+      description: "Alternative text, in the first of the requested locales that has one.",
+      resolve: ({ asset, scope }) => localizedText(asset.alt, scope.chain),
+    },
+    title: {
+      type: GraphQLString,
+      resolve: ({ asset, scope }) => localizedText(asset.title, scope.chain),
+    },
+    lqip: {
+      type: GraphQLString,
+      description: "A tiny blurred preview as a data URL, to show while the image loads.",
+      resolve: ({ asset }) => asset.lqip ?? null,
+    },
+    dominantColor: { type: GraphQLString, resolve: ({ asset }) => asset.dominantColor ?? null },
+    focalPoint: { type: FocalPointType, resolve: ({ asset }) => asset.focalPoint ?? null },
+    createdAt: {
+      type: new GraphQLNonNull(DateTimeScalar),
+      resolve: ({ asset }) => asset._creationTime,
+    },
+    url: {
+      type: new GraphQLNonNull(GraphQLString),
+      description:
+        "The file. With `transform`, an image resized and converted by imgproxy (when configured).",
+      args: { transform: { type: AssetTransformInput } },
+      resolve: async (
+        { asset, scope },
+        args: { transform?: { [key: string]: unknown } | null },
+      ) => {
+        const original = await scope.ctx.storage.getUrl(asset.storageId);
+        if (!original) throw new GraphQLError("The asset's file is missing");
+        if (!args.transform) return original;
+        const transform = transformOf(args.transform);
+        const problem = checkTransform(transform);
+        if (problem) throw new GraphQLError(problem, { extensions: { code: "BAD_REQUEST" } });
+        const settings = imgproxySettings();
+        // SVGs scale on their own; other files can't be transformed.
+        if (!settings || asset.kind !== "image" || asset.mimeType === "image/svg+xml")
+          return original;
+        const source = settings.sourceUrl
+          ? `${settings.sourceUrl.replace(/\/$/, "")}${new URL(original).pathname}`
+          : original;
+        return await signImgproxyPath(settings, imgproxyPath(source, transform, asset.focalPoint));
+      },
+    },
+  },
+});
+
 const SCALARS: Partial<Record<FieldType, GraphQLScalarType>> = {
   string: GraphQLString,
   text: GraphQLString,
@@ -311,6 +462,9 @@ export function buildContentSchema(
       case "location":
         base = LocationType;
         break;
+      case "asset":
+        base = AssetType;
+        break;
       case "richText":
         base = richTextType(owner, field);
         break;
@@ -346,6 +500,15 @@ export function buildContentSchema(
         data: item.data as ApiData,
         scope: source.scope,
       } satisfies Source;
+    }
+    if (field.type === "asset") {
+      if (typeof item !== "string") return null;
+      const { ctx, environment } = source.scope;
+      const assetId = ctx.db.normalizeId("assets", item);
+      const asset = assetId ? await ctx.db.get(assetId) : null;
+      return asset && asset.environmentId === environment._id
+        ? ({ asset, scope: source.scope } satisfies AssetSource)
+        : null;
     }
     if (field.type === "richText") {
       const parsed = parseRichText(item, { embeds: true });
@@ -618,13 +781,67 @@ export function buildContentSchema(
     return { keys, whereInput, uniqueInput, orderByEnum };
   }
 
-  if (Object.keys(queryFields).length === 0) {
-    queryFields._empty = {
-      type: GraphQLBoolean,
-      description: "Present until the schema has a model.",
-      resolve: () => null,
-    };
-  }
+  const assetUnique = new GraphQLInputObjectType({
+    name: "AssetWhereUniqueInput",
+    fields: { id: { type: new GraphQLNonNull(GraphQLID) } },
+  });
+  queryFields.asset = {
+    type: AssetType,
+    description: "One asset by id, or null.",
+    args: { where: { type: new GraphQLNonNull(assetUnique) }, locales: scopeArgs.locales },
+    resolve: async (
+      _source,
+      args: { where: { id: string }; locales?: string[] | null },
+      context,
+    ) => {
+      const scope = scopeOf(context, { locales: args.locales ?? null });
+      const assetId = scope.ctx.db.normalizeId("assets", args.where.id);
+      const asset = assetId ? await scope.ctx.db.get(assetId) : null;
+      return asset && asset.environmentId === scope.environment._id ? { asset, scope } : null;
+    },
+  };
+  queryFields.assets = {
+    type: nonNull(new GraphQLList(nonNull(AssetType))),
+    description: "The asset library, newest first.",
+    args: {
+      kind: { type: AssetKindEnum },
+      first: { type: GraphQLInt, description: "Page size: 25 by default, at most 100." },
+      skip: { type: GraphQLInt, description: "`skip + first` can't exceed 1,000." },
+      locales: scopeArgs.locales,
+    },
+    resolve: async (
+      _source,
+      args: {
+        kind?: Doc<"assets">["kind"] | null;
+        first?: number | null;
+        skip?: number | null;
+        locales?: string[] | null;
+      },
+      context,
+    ) => {
+      const scope = scopeOf(context, { locales: args.locales ?? null });
+      const first = Math.min(Math.max(args.first ?? 25, 0), 100);
+      const skip = Math.max(args.skip ?? 0, 0);
+      if (skip + first > 1000) {
+        throw new GraphQLError("skip + first can't exceed 1,000", {
+          extensions: { code: "BAD_REQUEST" },
+        });
+      }
+      const environmentId = scope.environment._id;
+      const kind = args.kind;
+      const rows = await (kind
+        ? scope.ctx.db
+            .query("assets")
+            .withIndex("by_env_kind", (q) => q.eq("environmentId", environmentId).eq("kind", kind))
+        : scope.ctx.db
+            .query("assets")
+            .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+      )
+        .order("desc")
+        .take(skip + first);
+      return rows.slice(skip).map((asset) => ({ asset, scope }));
+    },
+  };
 
   return new GraphQLSchema({
     query: new GraphQLObjectType({ name: "Query", fields: queryFields }),

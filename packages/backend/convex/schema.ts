@@ -1,4 +1,11 @@
-import { enumerationValueV, fieldDefV, modelKindV, schemaOpV } from "@tessera/core";
+import {
+  assetKindV,
+  enumerationValueV,
+  fieldDefV,
+  focalPointV,
+  modelKindV,
+  schemaOpV,
+} from "@tessera/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
@@ -221,4 +228,39 @@ export default defineSchema({
     name: v.string(),
     template: v.string(),
   }).index("by_env_model", ["environmentId", "modelId"]),
+
+  /**
+   * Uploaded files of an environment, kept in Convex file storage. Assets aren't staged: an
+   * asset is readable as soon as it's uploaded. `alt` and `title` are per locale code.
+   */
+  assets: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    storageId: v.id("_storage"),
+    fileName: v.string(),
+    mimeType: v.string(),
+    kind: assetKindV,
+    size: v.number(),
+    /** Base64 SHA-256 of the file, from storage; finds duplicate uploads. */
+    sha256: v.string(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
+    /** A tiny blurred preview as a data URL, shown while the image loads. */
+    lqip: v.optional(v.string()),
+    dominantColor: v.optional(v.string()),
+    focalPoint: v.optional(focalPointV),
+    alt: v.record(v.string(), v.string()),
+    title: v.record(v.string(), v.string()),
+    /** File name, titles and alt texts, for the library's search. */
+    searchText: v.string(),
+    createdBy: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_env", ["environmentId"])
+    .index("by_env_kind", ["environmentId", "kind"])
+    .index("by_env_sha", ["environmentId", "sha256"])
+    .searchIndex("search_text", {
+      searchField: "searchText",
+      filterFields: ["environmentId", "kind"],
+    }),
 });

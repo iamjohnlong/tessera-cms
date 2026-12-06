@@ -34,6 +34,7 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
+import { AssetField } from "~/components/assets/AssetField";
 import { RichTextEditor } from "~/components/richtext/RichTextEditor";
 import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
@@ -54,6 +55,7 @@ type Widget =
   | "datetime"
   | "enum"
   | "reference"
+  | "asset"
   | "richText"
   | "json";
 
@@ -75,12 +77,14 @@ const WIDGETS: Record<FieldType, Widget> = {
   json: "json",
   location: "json",
   reference: "reference",
+  asset: "asset",
   component: "json",
 };
 
-/** References and enums edit lists themselves; other lists are edited as JSON. */
+/** References, assets and enums edit lists themselves; other lists are edited as JSON. */
+const LIST_WIDGETS: Partial<Record<FieldType, true>> = { enum: true, reference: true, asset: true };
 const widgetOf = (field: FieldDef): Widget =>
-  field.list && field.type !== "enum" && field.type !== "reference" ? "json" : WIDGETS[field.type];
+  field.list && !LIST_WIDGETS[field.type] ? "json" : WIDGETS[field.type];
 
 type FormValues = Record<string, unknown>;
 
@@ -102,6 +106,7 @@ function toFormValues(model: ModelDef, data: Record<string, unknown>): FormValue
         break;
       case "enum":
       case "reference":
+      case "asset":
         values[field.apiId] = value ?? (field.list ? [] : null);
         break;
       default:
@@ -467,6 +472,14 @@ export function EntryEditor(props: {
                   {...common()}
                   field={field}
                   locale={props.locale}
+                  value={value()}
+                  onValueChange={(next) => form.setValue(field.apiId, next)}
+                />
+              </Match>
+              <Match when={widgetOf(field) === "asset"}>
+                <AssetField
+                  {...common()}
+                  field={field}
                   value={value()}
                   onValueChange={(next) => form.setValue(field.apiId, next)}
                 />

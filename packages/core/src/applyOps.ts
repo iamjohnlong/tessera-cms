@@ -1,3 +1,4 @@
+import { MIME_PATTERN } from "./assets";
 import {
   INDEXABLE_TYPES,
   NON_LOCALIZABLE_TYPES,
@@ -428,6 +429,14 @@ function checkModel(
       const source = fieldsById.get(config.slugSourceFieldId);
       if (source?.type !== "string") {
         push(path, "The slug source must be a string field of the same model");
+      }
+    }
+    if (config.allowedMimeTypes !== undefined) {
+      if (field.type !== "asset") push(path, "Only asset fields have allowed file types");
+      for (const pattern of config.allowedMimeTypes) {
+        if (!MIME_PATTERN.test(pattern)) {
+          push(path, `"${pattern}" isn't a MIME type like image/png or image/*`);
+        }
       }
     }
   }

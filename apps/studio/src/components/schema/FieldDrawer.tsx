@@ -40,6 +40,7 @@ interface FieldFormValues extends Record<string, unknown> {
   isTitle: boolean;
   allowedModelIds: string[];
   allowedComponentIds: string[];
+  allowedMimeTypes: string[];
   enumerationId: string | null;
   slugSourceFieldId: string | null;
   minLength: number | null;
@@ -48,6 +49,14 @@ interface FieldFormValues extends Record<string, unknown> {
   max: number | null;
   pattern: string;
 }
+
+/** File types an asset field can be limited to. */
+const FILE_TYPE_OPTIONS = [
+  { value: "image/*", label: "Images" },
+  { value: "video/*", label: "Videos" },
+  { value: "audio/*", label: "Audio" },
+  { value: "application/pdf", label: "PDF documents" },
+];
 
 const STRING_LIKE: Partial<Record<FieldType, true>> = {
   string: true,
@@ -73,6 +82,7 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     isTitle,
     allowedModelIds: field?.config?.allowedModelIds ?? [],
     allowedComponentIds: field?.config?.allowedComponentIds ?? [],
+    allowedMimeTypes: field?.config?.allowedMimeTypes ?? [],
     enumerationId: field?.config?.enumerationId ?? null,
     slugSourceFieldId: field?.config?.slugSourceFieldId ?? null,
     minLength: field?.validations?.minLength ?? null,
@@ -109,6 +119,9 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     config.allowedModelIds = values.allowedModelIds;
   }
   if (values.type === "component") config.allowedComponentIds = values.allowedComponentIds;
+  if (values.type === "asset" && values.allowedMimeTypes.length > 0) {
+    config.allowedMimeTypes = values.allowedMimeTypes;
+  }
   if (values.type === "enum" && values.enumerationId) config.enumerationId = values.enumerationId;
   if (values.type === "slug" && values.slugSourceFieldId) {
     config.slugSourceFieldId = values.slugSourceFieldId;
@@ -258,6 +271,16 @@ export function FieldDrawer(props: { model: ModelDef; field?: FieldDef }) {
           options={modelOptions((model) => model.kind !== "component")}
           value={form.values().allowedModelIds}
           onValueChange={(value) => form.setValue("allowedModelIds", value)}
+        />
+      </Show>
+      <Show when={type() === "asset"}>
+        <MultiSelectField
+          label="Allowed file types"
+          description="Leave empty to allow any file."
+          placeholder="Any file"
+          options={FILE_TYPE_OPTIONS}
+          value={form.values().allowedMimeTypes}
+          onValueChange={(value) => form.setValue("allowedMimeTypes", value)}
         />
       </Show>
       <Show when={type() === "component"}>

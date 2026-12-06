@@ -180,6 +180,10 @@ function validateItem(
       if (typeof value !== "string" || value.length === 0)
         push("type", `${name} must be an entry id`);
       return;
+    case "asset":
+      if (typeof value !== "string" || value.length === 0)
+        push("type", `${name} must be an asset id`);
+      return;
     case "richText": {
       const embeds = (field.config?.allowedModelIds?.length ?? 0) > 0;
       const parsed = parseRichText(value, { embeds });

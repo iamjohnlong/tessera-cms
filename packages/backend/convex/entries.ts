@@ -3,6 +3,7 @@ import {
   type EntryIssue,
   isMissingValue,
   type ModelDef,
+  mimeAllowed,
   referencedEntryIds,
   type SchemaSnapshot,
   slugify,
@@ -80,7 +81,8 @@ function fillSlugs(model: ModelDef, data: ApiData): void {
 
 /**
  * Every reference, and every entry a rich text field embeds, must be an existing entry of an
- * allowed model in the same environment.
+ * allowed model in the same environment; every asset must be in the environment's library and
+ * have a file type the field allows.
  */
 async function checkReferences(
   ctx: MutationCtx,
@@ -90,8 +92,31 @@ async function checkReferences(
 ): Promise<EntryIssue[]> {
   const errors: EntryIssue[] = [];
   for (const field of model.fields) {
-    if (data[field.apiId] == null) continue;
-    const ids = referencedEntryIds(field, data[field.apiId]);
+    const value = data[field.apiId];
+    if (value == null) continue;
+    if (field.type === "asset") {
+      const items = field.list && Array.isArray(value) ? value : [value];
+      for (const [index, item] of items.entries()) {
+        const assetId = typeof item === "string" ? ctx.db.normalizeId("assets", item) : null;
+        const asset = assetId ? await ctx.db.get(assetId) : null;
+        const path = field.list ? `${field.apiId}[${index}]` : field.apiId;
+        if (!asset || asset.environmentId !== environmentId) {
+          errors.push({
+            path,
+            code: "type",
+            message: `${field.displayName} must be an asset of this environment`,
+          });
+        } else if (!mimeAllowed(field.config?.allowedMimeTypes, asset.mimeType)) {
+          errors.push({
+            path,
+            code: "type",
+            message: `${field.displayName} doesn't take ${asset.mimeType} files`,
+          });
+        }
+      }
+      continue;
+    }
+    const ids = referencedEntryIds(field, value);
     const allowed = field.config?.allowedModelIds ?? [];
     for (const [index, id] of ids.entries()) {
       const entryId = ctx.db.normalizeId("entries", id);

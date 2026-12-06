@@ -47,4 +47,10 @@ export const RESERVED_MODEL_API_IDS: readonly string[] = [
   "Json",
   "Location",
   "RichText",
+  "Assets",
+  "AssetTransform",
+  "FocalPoint",
+  "ImageFit",
+  "ImageFormat",
+  "AssetKind",
 ];

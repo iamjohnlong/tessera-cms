@@ -24,6 +24,8 @@ export const fieldConfigV = v.object({
   allowedComponentIds: v.optional(v.array(v.string())),
   enumerationId: v.optional(v.string()),
   slugSourceFieldId: v.optional(v.string()),
+  /** Asset fields: MIME types an asset may have, exact or with a wildcard subtype (`image/*`). */
+  allowedMimeTypes: v.optional(v.array(v.string())),
 });
 
 export const visibilityV = v.union(

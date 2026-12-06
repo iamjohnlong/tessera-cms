@@ -17,6 +17,7 @@ export const FIELD_TYPES = [
   "component",
   "email",
   "url",
+  "asset",
 ] as const;
 
 export type FieldType = (typeof FIELD_TYPES)[number];

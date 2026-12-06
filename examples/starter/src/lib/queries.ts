@@ -52,6 +52,19 @@ export const LAYOUT = `query Layout($locales: [Locale!]) {
   }
 }`;
 
+/** An image asset, its URL already resized and converted (when the deployment runs imgproxy). */
+export interface Image {
+  url: string;
+  alt: string | null;
+  width: number | null;
+  height: number | null;
+  lqip: string | null;
+  dominantColor: string | null;
+}
+
+const IMAGE = (transform: string) =>
+  `{ url(transform: { ${transform} }) alt width height lqip dominantColor }`;
+
 export interface PostSummary {
   title: string;
   slug: string;
@@ -61,9 +74,11 @@ export interface PostSummary {
   readingMinutes: number | null;
   tags: string[];
   author: { name: string } | null;
+  coverImage: Image | null;
 }
 
-const POST_SUMMARY = `title slug excerpt publishedOn category readingMinutes tags author { name }`;
+const POST_SUMMARY = `title slug excerpt publishedOn category readingMinutes tags author { name }
+  coverImage ${IMAGE("width: 640, height: 336, format: WEBP")}`;
 
 export interface HomeData {
   page: {
@@ -122,6 +137,7 @@ export interface PostData {
       avatarColor: string | null;
     } | null;
     relatedPosts: { title: string; slug: string }[];
+    coverImage: Image | null;
   } | null;
 }
 
@@ -133,6 +149,7 @@ export const POST = `query Post($slug: String!, $locales: [Locale!]) {
     seo { metaTitle metaDescription }
     author { name bio website avatarColor }
     relatedPosts { title slug }
+    coverImage ${IMAGE("width: 1200, height: 630, format: WEBP")}
   }
 }`;
 

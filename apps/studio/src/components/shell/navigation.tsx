@@ -162,6 +162,18 @@ export function ProjectNavigation() {
         />
       </SidebarGroup>
       <SidebarGroup label="Content">
+        <SidebarItem
+          label="Assets"
+          icon={<Icon name="image" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/assets"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
         <For
           each={contentModels()}
           fallback={
@@ -208,6 +220,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/_authed/projects/$slug/schema": "Schema",
   "/_authed/projects/$slug/playground": "API playground",
   "/_authed/projects/$slug/settings": "Settings",
+  "/_authed/projects/$slug/assets": "Assets",
 };
 const CRUMB_LINK = "truncate no-underline hover:text-slate-900 dark:hover:text-slate-100";
 

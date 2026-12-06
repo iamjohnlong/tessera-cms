@@ -16,7 +16,9 @@ export type AuditAction =
   | "previewUrl.update"
   | "previewUrl.remove"
   | "previewLink.create"
-  | "previewLink.revoke";
+  | "previewLink.revoke"
+  | "asset.create"
+  | "asset.delete";
 
 export async function audit(
   ctx: MutationCtx,

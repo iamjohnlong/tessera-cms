@@ -43,10 +43,61 @@ Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`
 | Rich text                                       | `RichText { json html markdown text }`; with embeds `<Model><Field>RichText`, which adds `references` |
 | Enumeration                                     | the enumeration's enum type                                                                           |
 | Reference, Component                            | the target type, or a union `<Model><Field>Union` when several are allowed                            |
+| Asset                                           | `Asset`                                                                                               |
 
 List fields are lists. Fields are nullable, since drafts may lack required values.
 
 **Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (http(s), mailto, relative), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
+
+## Assets
+
+Files live in each environment's asset library (**Assets** in the Studio): upload by dropping, pasting or choosing files, or import one from a URL. A file that's already in the library (same SHA-256) isn't stored again; the existing asset is used. Image sizes are read from the file, and the Studio stores a tiny blurred preview (`lqip`) and the dominant color. Alt text and titles are per locale; a **focal point** (click the image in the asset's details) sets where crops center. Asset fields can be limited to file types (`image/*`, `application/pdf`, …), which the API enforces. Assets aren't staged: every stage reads the same library.
+
+```graphql
+{
+  post(where: { slug: "hello" }) {
+    coverImage {
+      url(transform: { width: 1200, height: 630, format: WEBP })
+      alt
+      width
+      height
+      lqip
+      dominantColor
+      focalPoint {
+        x
+        y
+      }
+    }
+  }
+  assets(kind: IMAGE, first: 10) {
+    id
+    fileName
+    url
+  }
+  asset(where: { id: "…" }) {
+    fileName
+    mimeType
+    size
+  }
+}
+```
+
+`Asset` has `id`, `fileName`, `mimeType`, `kind` (`IMAGE`, `VIDEO`, `AUDIO`, `DOCUMENT`, `OTHER`), `size` (bytes), `width`, `height`, `alt` and `title` (in the first requested locale that has one), `lqip`, `dominantColor`, `focalPoint`, `createdAt` and `url`.
+
+**Image transforms.** `url(transform: { width, height, fit, format, quality, dpr, blur })` returns a signed [imgproxy](https://imgproxy.net) URL: `fit` is `COVER` (crop to fill, around the focal point; the default), `CONTAIN` or `STRETCH`; `format` is `WEBP`, `AVIF`, `JPG` or `PNG`. Tessera doesn't process images itself. Run imgproxy with a key and salt and set them on the Convex deployment:
+
+```bash
+docker run -p 8080:8080 -e IMGPROXY_KEY=$KEY -e IMGPROXY_SALT=$SALT ghcr.io/imgproxy/imgproxy
+npx convex env set IMGPROXY_URL https://img.example.com
+npx convex env set IMGPROXY_KEY $KEY      # hex
+npx convex env set IMGPROXY_SALT $SALT    # hex
+# Optional: where imgproxy reaches the deployment's files, when that differs from their public
+# URL (e.g. http://host.docker.internal:3210 for a local backend; imgproxy then also needs
+# IMGPROXY_ALLOW_PRIVATE_SOURCE_ADDRESSES=true and IMGPROXY_ALLOW_LOOPBACK_SOURCE_ADDRESSES=true).
+npx convex env set IMGPROXY_SOURCE_URL http://host.docker.internal:3210
+```
+
+Without these settings, and for SVGs and files that aren't images, `url` returns the original file whatever the transform. Signed URLs can't be altered: imgproxy answers 403 to a changed size.
 
 ## Filters
 

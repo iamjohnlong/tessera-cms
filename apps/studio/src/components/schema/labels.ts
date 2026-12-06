@@ -25,4 +25,5 @@ export const TYPE_LABELS: Record<FieldType, string> = {
   component: "Component",
   email: "Email",
   url: "URL",
+  asset: "Asset",
 };

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
 import { escapeHtml, richTextToHtml } from "@tessera/client";
 import { For, Show } from "solid-js";
+import { CoverImage } from "~/components/CoverImage";
 import { POST, type PostData } from "~/lib/queries";
 import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
 
@@ -70,6 +71,9 @@ function PostPage() {
             </Show>
           </div>
           <h1 class="mt-3 text-4xl font-bold tracking-tight">{post().title}</h1>
+          <Show when={post().coverImage}>
+            {(image) => <CoverImage image={image()} eager class="mt-6 aspect-[40/21] rounded-xl" />}
+          </Show>
           <Show when={post().excerpt}>
             <p class="mt-4 text-lg text-slate-600">{post().excerpt}</p>
           </Show>

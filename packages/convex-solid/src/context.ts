@@ -23,6 +23,14 @@ export function useConvexMutation<Mutation extends FunctionReference<"mutation">
   return (args) => client.mutation(mutation, args);
 }
 
+/** A function that runs a Convex action (functions that fetch, store files and the like). */
+export function useConvexAction<Action extends FunctionReference<"action">>(
+  action: Action,
+): (args: FunctionArgs<Action>) => Promise<FunctionReturnType<Action>> {
+  const client = useConvex();
+  return (args) => client.action(action, args);
+}
+
 type PaginatedItem<Query extends FunctionReference<"query">> =
   FunctionReturnType<Query> extends PaginationResult<infer Item> ? Item : never;
 
