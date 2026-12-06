@@ -192,7 +192,7 @@ export function AssetField(props: {
  * Chooses assets from the library or uploads new ones. Files the field doesn't accept are left
  * out of the library and can't be chosen.
  */
-function AssetPicker(props: {
+export function AssetPicker(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;

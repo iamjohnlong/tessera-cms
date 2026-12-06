@@ -31,6 +31,7 @@ import type * as lib_snapshot from "../lib/snapshot.js";
 import type * as lib_webhooks from "../lib/webhooks.js";
 import type * as maintenance from "../maintenance.js";
 import type * as models from "../models.js";
+import type * as presets from "../presets.js";
 import type * as previews from "../previews.js";
 import type * as projects from "../projects.js";
 import type * as users from "../users.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   "lib/webhooks": typeof lib_webhooks;
   maintenance: typeof maintenance;
   models: typeof models;
+  presets: typeof presets;
   previews: typeof previews;
   projects: typeof projects;
   users: typeof users;

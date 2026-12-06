@@ -27,7 +27,7 @@ import {
   writeDocument,
 } from "./lib/entryStore";
 import { describeEntry, type EntryView, localeChain } from "./lib/entryView";
-import { fail } from "./lib/errors";
+import { fail, failValidation } from "./lib/errors";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { emitWebhookEvent } from "./lib/webhooks";
 
@@ -58,13 +58,6 @@ function assertLocale(environment: Doc<"environments">, locale: string): void {
   if (!environment.locales.some((candidate) => candidate.code === locale)) {
     fail("VALIDATION_FAILED", `Locale "${locale}" is not configured`);
   }
-}
-
-function failValidation(errors: EntryIssue[], extra: Record<string, string> = {}): never {
-  fail("VALIDATION_FAILED", errors[0]?.message ?? "The entry is invalid", {
-    ...extra,
-    errors: errors.map((error) => ({ ...error })),
-  });
 }
 
 /** Fills empty slugs from their source field. */

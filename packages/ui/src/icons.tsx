@@ -37,6 +37,23 @@ const PATHS = {
       <path d="M16 17H8" />
     </>
   ),
+  gripVertical: () => (
+    <>
+      <circle cx="9" cy="12" r="1" />
+      <circle cx="9" cy="5" r="1" />
+      <circle cx="9" cy="19" r="1" />
+      <circle cx="15" cy="12" r="1" />
+      <circle cx="15" cy="5" r="1" />
+      <circle cx="15" cy="19" r="1" />
+    </>
+  ),
+  ellipsis: () => (
+    <>
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+      <circle cx="5" cy="12" r="1" />
+    </>
+  ),
   image: () => (
     <>
       <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />

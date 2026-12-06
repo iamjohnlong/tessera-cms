@@ -21,7 +21,9 @@ export type AuditAction =
   | "asset.delete"
   | "webhook.create"
   | "webhook.update"
-  | "webhook.delete";
+  | "webhook.delete"
+  | "preset.create"
+  | "preset.delete";
 
 export async function audit(
   ctx: MutationCtx,

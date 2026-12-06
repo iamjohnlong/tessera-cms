@@ -305,4 +305,19 @@ export default defineSchema({
     responseText: v.optional(v.string()),
     durationMs: v.optional(v.number()),
   }).index("by_webhook", ["webhookId"]),
+
+  /** Ready-made blocks: a component's data saved under a name, offered when adding blocks. */
+  componentPresets: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    /** The component model's stable id. */
+    componentId: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    /** An image asset showing what the block looks like. */
+    imageAssetId: v.optional(v.id("assets")),
+    /** The block's data, keyed by field id like stored entries. */
+    data: v.record(v.string(), v.any()),
+    createdBy: v.string(),
+  }).index("by_env_component", ["environmentId", "componentId"]),
 });

@@ -25,3 +25,14 @@ export function fail(code: ErrorCode, message: string, details?: Value): never {
   const data: ErrorData = details === undefined ? { code, message } : { code, message, details };
   throw new ConvexError(data as unknown as Value);
 }
+
+/** Fails with VALIDATION_FAILED, listing every issue (path, code, message) in `details.errors`. */
+export function failValidation(
+  errors: { path: string; code: string; message: string }[],
+  extra: Record<string, string> = {},
+): never {
+  fail("VALIDATION_FAILED", errors[0]?.message ?? "The entry is invalid", {
+    ...extra,
+    errors: errors.map((error) => ({ ...error })),
+  });
+}
