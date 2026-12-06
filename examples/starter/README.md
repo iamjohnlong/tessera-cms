@@ -24,7 +24,7 @@ The seed adds preview URLs for Post, Page, Event and Site settings that point he
 (`?preview={token}`; set `STARTER_URL` when seeding to point elsewhere). With a `preview` search
 parameter the site uses that token instead of its own, so every query reads drafts, a banner
 offers to leave preview mode, and links keep the parameter. Open an entry in the Studio and press
-**Preview** to see it next to the editor; saved drafts show up without a reload.
+**Preview** to see it in a sheet below the editor; saved drafts show up without a reload.
 
 ## Where things are
 

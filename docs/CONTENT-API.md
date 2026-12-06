@@ -87,7 +87,7 @@ Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors`
 
 `{token}` is a **preview token**: an API token that can read every stage, defaults to `DRAFT` and expires. Use it in place of the site's own token for that visit, and the site's queries return drafts without changes. With the live client, saving a draft in the Studio updates the page at once.
 
-- The entry editor's **Preview** opens the URL next to the form, sized as a desktop, tablet or phone. Its token lasts two hours and is renewed while the preview is open.
+- The entry editor's **Preview** opens the URL in a sheet that slides up from the bottom, sized as a desktop, tablet or phone. At half height the editor above stays usable, so you can edit, save and watch the page change; drag the sheet or press its handle to fill the screen. Its token lasts two hours and is renewed while the preview is open.
 - **Share** copies a link with its own token, valid for an hour, a day or a week, for people without a Studio account. Active links are listed under **Settings → Previews**, where their creator or a project admin can revoke them.
 
 Preview tokens don't appear under API tokens. Expired ones are deleted every hour.

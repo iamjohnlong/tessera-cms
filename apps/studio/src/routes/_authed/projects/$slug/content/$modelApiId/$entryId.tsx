@@ -35,7 +35,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
-import { PreviewPane } from "~/components/preview/PreviewPane";
+import { PreviewDrawer } from "~/components/preview/PreviewDrawer";
 import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
@@ -342,13 +342,8 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
       ?.values.map((value) => ({ value: value.apiId, label: value.displayName })) ?? [];
 
   return (
-    <div
-      class={
-        previewOpen()
-          ? "grid grid-cols-1 items-start gap-6 p-6 xl:grid-cols-2"
-          : "flex items-start gap-6 p-6"
-      }
-    >
+    // While the preview sheet is open the page scrolls far enough to bring every field above it.
+    <div class={`flex items-start gap-6 p-6 ${previewOpen() ? "pb-[55dvh]" : ""}`}>
       <form
         class="flex min-w-0 flex-1 flex-col gap-4"
         aria-label={`${props.model.displayName} entry`}
@@ -376,19 +371,30 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
             </Show>
           </div>
           <div class="flex gap-2">
-            <Button
-              variant="outline"
-              aria-pressed={previewOpen() ? "true" : "false"}
-              disabled={!props.entry}
-              title={props.entry ? undefined : "Save the entry to preview it"}
-              onClick={() =>
-                void navigate({
-                  search: (prev) => ({ ...prev, preview: prev.preview ? undefined : true }),
-                })
+            <Show
+              when={props.entry}
+              fallback={
+                <Button variant="outline" disabled title="Save the entry to preview it">
+                  Preview
+                </Button>
               }
             >
-              {previewOpen() ? "Close preview" : "Preview"}
-            </Button>
+              {(entry) => (
+                <PreviewDrawer
+                  model={props.model}
+                  entry={entry()}
+                  locale={props.locale}
+                  title={entryTitle()}
+                  open={previewOpen()}
+                  onOpenChange={(open) =>
+                    void navigate({
+                      search: (prev) => ({ ...prev, preview: open ? true : undefined }),
+                      replace: true,
+                    })
+                  }
+                />
+              )}
+            </Show>
             <Show when={props.entry}>
               <Button variant="destructive" disabled={busy()} onClick={() => void onDelete()}>
                 Delete
@@ -514,23 +520,7 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
           }}
         </For>
       </form>
-      <Show
-        when={previewOpen() && props.entry}
-        fallback={
-          <Show when={props.entry}>{(entry) => <EntryHistory entryId={entry().id} />}</Show>
-        }
-      >
-        {(entry) => (
-          <div class="sticky top-20 flex h-[calc(100svh-6.5rem)] min-h-96 flex-col">
-            <PreviewPane
-              model={props.model}
-              entry={entry()}
-              locale={props.locale}
-              title={entryTitle()}
-            />
-          </div>
-        )}
-      </Show>
+      <Show when={props.entry}>{(entry) => <EntryHistory entryId={entry().id} />}</Show>
       <AlertDialog controller={confirmDelete.controller}>
         <AlertDialogBackdrop />
         <AlertDialogContent>
