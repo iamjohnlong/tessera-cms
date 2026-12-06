@@ -16,6 +16,7 @@ import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projec
 import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
 import { Route as AuthedProjectsSlugIndexRouteImport } from './routes/_authed/projects/$slug/index'
 import { Route as AuthedProjectsSlugSchemaRouteImport } from './routes/_authed/projects/$slug/schema'
+import { Route as AuthedProjectsSlugSettingsRouteImport } from './routes/_authed/projects/$slug/settings'
 import { Route as AuthedProjectsSlugContentModelApiIdIndexRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/index'
 import { Route as AuthedProjectsSlugContentModelApiIdEntryIdRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/$entryId'
 
@@ -54,6 +55,12 @@ const AuthedProjectsSlugSchemaRoute =
     path: '/schema',
     getParentRoute: () => AuthedProjectsSlugRoute,
   } as any)
+const AuthedProjectsSlugSettingsRoute =
+  AuthedProjectsSlugSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
 const AuthedProjectsSlugContentModelApiIdIndexRoute =
   AuthedProjectsSlugContentModelApiIdIndexRouteImport.update({
     id: '/content/$modelApiId/',
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
   '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
+  '/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
   '/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
   '/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   '/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
@@ -82,6 +90,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/projects': typeof AuthedProjectsIndexRoute
   '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
+  '/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
   '/projects/$slug': typeof AuthedProjectsSlugIndexRoute
   '/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   '/projects/$slug/content/$modelApiId': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
@@ -94,6 +103,7 @@ export interface FileRoutesById {
   '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/_authed/projects/': typeof AuthedProjectsIndexRoute
   '/_authed/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
+  '/_authed/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
   '/_authed/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
   '/_authed/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   '/_authed/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/projects/$slug'
     | '/projects/'
     | '/projects/$slug/schema'
+    | '/projects/$slug/settings'
     | '/projects/$slug/'
     | '/projects/$slug/content/$modelApiId/$entryId'
     | '/projects/$slug/content/$modelApiId/'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '/'
     | '/projects'
     | '/projects/$slug/schema'
+    | '/projects/$slug/settings'
     | '/projects/$slug'
     | '/projects/$slug/content/$modelApiId/$entryId'
     | '/projects/$slug/content/$modelApiId'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
     | '/_authed/projects/$slug'
     | '/_authed/projects/'
     | '/_authed/projects/$slug/schema'
+    | '/_authed/projects/$slug/settings'
     | '/_authed/projects/$slug/'
     | '/_authed/projects/$slug/content/$modelApiId/$entryId'
     | '/_authed/projects/$slug/content/$modelApiId/'
@@ -187,6 +200,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedProjectsSlugSchemaRouteImport
       parentRoute: typeof AuthedProjectsSlugRoute
     }
+    '/_authed/projects/$slug/settings': {
+      id: '/_authed/projects/$slug/settings'
+      path: '/settings'
+      fullPath: '/projects/$slug/settings'
+      preLoaderRoute: typeof AuthedProjectsSlugSettingsRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
     '/_authed/projects/$slug/content/$modelApiId/': {
       id: '/_authed/projects/$slug/content/$modelApiId/'
       path: '/content/$modelApiId'
@@ -206,6 +226,7 @@ declare module '@tanstack/solid-router' {
 
 interface AuthedProjectsSlugRouteChildren {
   AuthedProjectsSlugSchemaRoute: typeof AuthedProjectsSlugSchemaRoute
+  AuthedProjectsSlugSettingsRoute: typeof AuthedProjectsSlugSettingsRoute
   AuthedProjectsSlugIndexRoute: typeof AuthedProjectsSlugIndexRoute
   AuthedProjectsSlugContentModelApiIdEntryIdRoute: typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   AuthedProjectsSlugContentModelApiIdIndexRoute: typeof AuthedProjectsSlugContentModelApiIdIndexRoute
@@ -213,6 +234,7 @@ interface AuthedProjectsSlugRouteChildren {
 
 const AuthedProjectsSlugRouteChildren: AuthedProjectsSlugRouteChildren = {
   AuthedProjectsSlugSchemaRoute: AuthedProjectsSlugSchemaRoute,
+  AuthedProjectsSlugSettingsRoute: AuthedProjectsSlugSettingsRoute,
   AuthedProjectsSlugIndexRoute: AuthedProjectsSlugIndexRoute,
   AuthedProjectsSlugContentModelApiIdEntryIdRoute:
     AuthedProjectsSlugContentModelApiIdEntryIdRoute,

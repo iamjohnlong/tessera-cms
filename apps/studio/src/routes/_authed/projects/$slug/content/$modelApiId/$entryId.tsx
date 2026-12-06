@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import type { FieldDef, FieldType, ModelDef } from "@tessera/core";
+import { type FieldDef, type FieldType, isDeepEqual, type ModelDef } from "@tessera/core";
 import {
   Badge,
   Button,
@@ -172,9 +172,10 @@ function ExistingEntry(props: { model: ModelDef; entryId: Id<"entries">; locale:
         fallback={<p class="p-6 text-sm text-muted">This entry doesn't exist.</p>}
       >
         {(entry) => (
-          // Keyed by entry and locale so the form starts over when either changes.
-          <For each={[`${props.entryId}:${props.locale}`]}>
-            {() => <EntryEditor model={props.model} entry={entry()} locale={props.locale} />}
+          // Keyed by the loaded entry and its locale, so the form starts over once the data for
+          // another entry or locale has arrived (keying by the URL would remount while it loads).
+          <For each={[`${entry().id}:${entry().locale}`]}>
+            {() => <EntryEditor model={props.model} entry={entry()} locale={entry().locale} />}
           </For>
         )}
       </Show>
@@ -231,6 +232,12 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
     );
   };
 
+  // What the server holds for this locale, as of the last load or save. Updates send only the
+  // fields that differ, so a localized value shown through a fallback locale isn't copied into
+  // this locale on save.
+  const loaded = toData(props.model, toFormValues(props.model, props.entry?.data ?? {}));
+  let savedData: Record<string, unknown> = "data" in loaded ? loaded.data : {};
+
   /** Saves the draft; returns the entry id, or null when the save failed. */
   const save = async (): Promise<Id<"entries"> | null> => {
     const result = toData(props.model, form.values());
@@ -242,7 +249,13 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
     try {
       const existingId = props.entry?.id ?? createdId();
       if (existingId) {
-        await update({ entryId: existingId, locale: props.locale, data: result.data });
+        const changed = Object.fromEntries(
+          Object.entries(result.data).filter(([key, value]) => !isDeepEqual(value, savedData[key])),
+        );
+        if (Object.keys(changed).length > 0) {
+          await update({ entryId: existingId, locale: props.locale, data: changed });
+          savedData = { ...savedData, ...changed };
+        }
         return existingId;
       }
       const entryId = await create({
@@ -252,6 +265,7 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
         data: result.data,
       });
       setCreatedId(entryId);
+      savedData = result.data;
       return entryId;
     } catch (error) {
       reportError(error);
@@ -362,6 +376,25 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
             </Button>
           </div>
         </div>
+        <Show when={workspace().environment.locales.length > 1}>
+          <div class="w-64">
+            <SelectField
+              label="Locale"
+              description="Localized fields hold a value per locale; the rest are shared."
+              options={workspace().environment.locales.map((locale) => ({
+                value: locale.code,
+                label:
+                  props.entry && !props.entry.localizations.includes(locale.code)
+                    ? `${locale.displayName} (not translated)`
+                    : locale.displayName,
+              }))}
+              value={props.locale}
+              onValueChange={(locale) => {
+                if (locale) void navigate({ search: (prev) => ({ ...prev, locale }) });
+              }}
+            />
+          </div>
+        </Show>
         <For
           each={props.model.fields}
           fallback={<p class="text-sm text-muted">This model has no fields yet.</p>}

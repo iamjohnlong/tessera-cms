@@ -5,6 +5,7 @@ import { For, Loading } from "solid-js";
 import { z } from "zod";
 import { Spinner } from "~/components/Spinner";
 import { api } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
 import { WorkspaceContext } from "~/lib/workspace";
 
 const searchSchema = z.object({
@@ -15,6 +16,19 @@ export const Route = createFileRoute("/_authed/projects/$slug")({
   ssr: false,
   validateSearch: searchSchema,
   component: ProjectLayout,
+  errorComponent: (props) => (
+    <div class="mx-auto flex max-w-md flex-col items-center gap-3 p-12 text-center">
+      <h1 class="text-lg font-semibold">
+        {toAppError(props.error).code === "NOT_FOUND"
+          ? "Project not found"
+          : "Something went wrong"}
+      </h1>
+      <p class="text-sm text-muted">{toAppError(props.error).message}</p>
+      <Link to="/projects" class="text-sm text-brand underline">
+        Back to projects
+      </Link>
+    </div>
+  ),
 });
 
 function ProjectLayout() {
@@ -48,6 +62,15 @@ function ProjectLayout() {
                 activeProps={{ class: "bg-slate-100 font-medium dark:bg-slate-800" }}
               >
                 Schema
+              </Link>
+              <Link
+                to="/projects/$slug/settings"
+                params={{ slug: params().slug }}
+                search={(prev) => ({ env: prev.env ?? "main" })}
+                class="rounded px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                activeProps={{ class: "bg-slate-100 font-medium dark:bg-slate-800" }}
+              >
+                Settings
               </Link>
             </nav>
             <div class="flex flex-col gap-1 text-sm">

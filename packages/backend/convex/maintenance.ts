@@ -5,6 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import {
   clearDocumentRows,
+  deleteDocument,
   deleteEntryEverywhere,
   fieldLivesIn,
   NEUTRAL_LOCALE,
@@ -14,8 +15,8 @@ import {
 import { loadModel } from "./lib/snapshot";
 
 /**
- * Content clean-up after schema changes. Each mutation handles one page and reschedules itself
- * with the next cursor until done, staying inside Convex's per-transaction limits. All of them
+ * Content clean-up after schema changes and project deletion. Each mutation handles one batch
+ * and reschedules itself until done, staying inside Convex's per-transaction limits. All of them
  * are idempotent, so a re-run after a failure is safe.
  */
 
@@ -105,6 +106,28 @@ export const reindexField = internalMutation({
     }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.maintenance.reindexField, {
+        ...args,
+        cursor: page.continueCursor,
+      });
+    }
+    return null;
+  },
+});
+
+/** Recomputes `searchText` for a model's documents after a field's `searchable` flag changed. */
+export const rebuildSearchText = internalMutation({
+  args: { environmentId: v.id("environments"), modelId: v.string(), cursor: cursorV },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    if (!model) return null;
+    const page = await documentsPage(ctx, args, DOCUMENT_BATCH);
+    for (const doc of page.page) {
+      const searchText = buildSearchText(model, doc.data);
+      if (searchText !== doc.searchText) await ctx.db.patch(doc._id, { searchText });
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.rebuildSearchText, {
         ...args,
         cursor: page.continueCursor,
       });
@@ -238,3 +261,88 @@ function documentsPage(
     )
     .paginate({ numItems, cursor: args.cursor });
 }
+
+/**
+ * Deletes everything of an environment whose project was deleted: entries (with their documents,
+ * versions, index and reference rows), then the schema and any leftover rows, then the
+ * environment itself. Each run deletes one batch and reschedules until nothing is left.
+ */
+export const purgeEnvironment = internalMutation({
+  args: { environmentId: v.id("environments") },
+  returns: v.null(),
+  handler: async (ctx, { environmentId }) => {
+    const entries = await ctx.db
+      .query("entries")
+      .withIndex("by_env_model", (q) => q.eq("environmentId", environmentId))
+      .take(ENTRY_BATCH);
+    for (const entry of entries) await deleteEntryEverywhere(ctx, entry._id);
+
+    let budget = entries.length > 0 ? 0 : DOCUMENT_BATCH;
+    if (budget > 0) {
+      const models = await ctx.db
+        .query("models")
+        .withIndex("by_env_modelId", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of models) await ctx.db.delete(row._id);
+      budget -= models.length;
+    }
+    if (budget > 0) {
+      const enumerations = await ctx.db
+        .query("enumerations")
+        .withIndex("by_env_enumId", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of enumerations) await ctx.db.delete(row._id);
+      budget -= enumerations.length;
+    }
+    if (budget > 0) {
+      const changesets = await ctx.db
+        .query("schemaChangesets")
+        .withIndex("by_env_status", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of changesets) await ctx.db.delete(row._id);
+      budget -= changesets.length;
+    }
+    if (budget > 0) {
+      // Documents left behind by a deleted entry; deleting one also drops its reference rows,
+      // which have no environment index of their own.
+      const docs = await ctx.db
+        .query("entryDocuments")
+        .withIndex("by_list", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const doc of docs) await deleteDocument(ctx, doc);
+      budget -= docs.length;
+    }
+    if (budget > 0) {
+      const indexRows = await ctx.db
+        .query("fieldIndex")
+        .withIndex("by_value", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of indexRows) await ctx.db.delete(row._id);
+      budget -= indexRows.length;
+    }
+
+    if (budget === 0) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, { environmentId });
+    } else if (await ctx.db.get(environmentId)) {
+      await ctx.db.delete(environmentId);
+    }
+    return null;
+  },
+});
+
+/** Deletes a deleted project's audit log in batches. */
+export const purgeAuditLog = internalMutation({
+  args: { projectId: v.id("projects") },
+  returns: v.null(),
+  handler: async (ctx, { projectId }) => {
+    const rows = await ctx.db
+      .query("auditLog")
+      .withIndex("by_project", (q) => q.eq("projectId", projectId))
+      .take(DOCUMENT_BATCH);
+    for (const row of rows) await ctx.db.delete(row._id);
+    if (rows.length === DOCUMENT_BATCH) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.purgeAuditLog, { projectId });
+    }
+    return null;
+  },
+});

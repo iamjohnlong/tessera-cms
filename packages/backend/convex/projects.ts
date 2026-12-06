@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getInstanceRole, requirePermission, SYSTEM_ROLES } from "./lib/access";
@@ -151,5 +152,45 @@ export const create = mutation({
       details: { slug },
     });
     return projectId;
+  },
+});
+
+/**
+ * Deletes a project. The project, its members and roles go at once, so it disappears from every
+ * listing; its environments' content and its audit log are purged in background batches.
+ */
+export const remove = mutation({
+  args: { projectId: v.id("projects"), confirmSlug: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { projectId, confirmSlug }) => {
+    await requirePermission(ctx, projectId, "project:admin");
+    const project = await ctx.db.get(projectId);
+    if (!project) fail("NOT_FOUND", "Project not found");
+    if (confirmSlug !== project.slug) {
+      fail("VALIDATION_FAILED", `Type the project slug "${project.slug}" to confirm`);
+    }
+    const [members, roles, environments] = await Promise.all([
+      ctx.db
+        .query("projectMembers")
+        .withIndex("by_project_user", (q) => q.eq("projectId", projectId))
+        .take(1000),
+      ctx.db
+        .query("roles")
+        .withIndex("by_project_key", (q) => q.eq("projectId", projectId))
+        .take(500),
+      ctx.db
+        .query("environments")
+        .withIndex("by_project_apiId", (q) => q.eq("projectId", projectId))
+        .take(100),
+    ]);
+    for (const row of [...members, ...roles]) await ctx.db.delete(row._id);
+    await ctx.db.delete(projectId);
+    for (const environment of environments) {
+      await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, {
+        environmentId: environment._id,
+      });
+    }
+    await ctx.scheduler.runAfter(0, internal.maintenance.purgeAuditLog, { projectId });
+    return null;
   },
 });

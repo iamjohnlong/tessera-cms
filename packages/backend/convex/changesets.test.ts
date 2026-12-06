@@ -156,4 +156,41 @@ describe("changesets", () => {
       expect.objectContaining({ entryId, stage: "DRAFT", locale: "*", value: 4 }),
     ]);
   });
+
+  it("rebuilds search text when a field's searchable flag changes", async () => {
+    const t = newBackend();
+    const { owner, projectId, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    // Seeded with an empty searchText, as if body had not been searchable when it was written.
+    const entryId = await seedPostEntry(t, projectId, environmentId, {
+      fld_body: "Quarterly report",
+    });
+    const searchTextOf = () =>
+      t.run(async (ctx) => {
+        const docs = await ctx.db.query("entryDocuments").collect();
+        return docs.find((doc) => doc.entryId === entryId)?.searchText;
+      });
+
+    await changeSchema(owner, environmentId, [
+      {
+        op: "updateField",
+        modelId: postModel.id,
+        fieldId: "fld_body",
+        patch: { searchable: false },
+      },
+    ]);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await searchTextOf()).toBe("");
+
+    await changeSchema(owner, environmentId, [
+      {
+        op: "updateField",
+        modelId: postModel.id,
+        fieldId: "fld_body",
+        patch: { searchable: true },
+      },
+    ]);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await searchTextOf()).toContain("Quarterly report");
+  });
 });

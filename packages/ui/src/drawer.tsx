@@ -16,6 +16,9 @@ import { Button } from "./display";
  */
 export function FormDrawer(props: {
   trigger: string;
+  /** Accessible name for the trigger when its text is ambiguous, e.g. "Edit" in a table row. */
+  triggerLabel?: string;
+  triggerVariant?: "solid" | "outline";
   title: string;
   description?: string;
   open: boolean;
@@ -27,7 +30,12 @@ export function FormDrawer(props: {
 }) {
   return (
     <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
-      <DrawerTrigger data-variant="solid">{props.trigger}</DrawerTrigger>
+      <DrawerTrigger
+        data-variant={props.triggerVariant === "outline" ? undefined : "solid"}
+        aria-label={props.triggerLabel}
+      >
+        {props.trigger}
+      </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent class="w-[30rem] max-w-[90vw] gap-0 p-0">
         <form

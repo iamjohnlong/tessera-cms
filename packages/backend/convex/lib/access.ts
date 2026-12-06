@@ -56,7 +56,8 @@ export interface Access {
 /**
  * Authorizes the caller for one project permission. Instance owners and admins pass every
  * check. Non-members get NOT_FOUND so private projects don't leak; members without the
- * permission get FORBIDDEN.
+ * permission get FORBIDDEN. A deleted project is NOT_FOUND for everyone, so nothing writes into
+ * an environment while it is being purged.
  */
 export async function requirePermission(
   ctx: QueryCtx | MutationCtx,
@@ -64,6 +65,7 @@ export async function requirePermission(
   permission: Permission,
 ): Promise<Access> {
   const userId = await requireUserId(ctx);
+  if (!(await ctx.db.get(projectId))) fail("NOT_FOUND", "Project not found");
   const instanceRole = await getInstanceRole(ctx, userId);
   if (instanceRole === "owner" || instanceRole === "admin") {
     return { userId, permissions: PERMISSIONS };

@@ -42,7 +42,8 @@ export const tableClasses = {
 /** Renders the toasts queued with ui-sdk's `toast()`. Mount once at the root. */
 export function ToastHost() {
   return (
-    <ToastRegion class="fixed right-4 bottom-4 z-50 flex w-80 flex-col gap-2">
+    // Bottom left: right-side drawers keep their submit buttons bottom right.
+    <ToastRegion class="fixed bottom-4 left-4 z-[60] flex w-80 flex-col gap-2">
       {() => (
         <Toast class="rounded-lg border border-line bg-surface p-3 shadow-lg">
           <ToastTitle class="text-sm font-medium" />

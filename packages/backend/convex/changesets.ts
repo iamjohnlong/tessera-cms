@@ -163,6 +163,7 @@ async function scheduleMaintenance(
       continue;
     }
     const newFields = new Map(newModel.fields.map((field) => [field.id, field]));
+    let searchChanged = false;
     for (const oldField of oldModel.fields) {
       const args = { environmentId, modelId: oldModel.id, fieldId: oldField.id, cursor: null };
       const newField = newFields.get(oldField.id);
@@ -171,6 +172,7 @@ async function scheduleMaintenance(
         await ctx.scheduler.runAfter(0, maintenance.purgeField, args);
         continue;
       }
+      if (newField.searchable !== oldField.searchable) searchChanged = true;
       if (newField.localized !== oldField.localized) {
         await ctx.scheduler.runAfter(0, maintenance.relocalizeField, {
           ...args,
@@ -181,6 +183,13 @@ async function scheduleMaintenance(
       } else if (!newField.filterable && oldField.filterable) {
         await ctx.scheduler.runAfter(0, maintenance.purgeFieldIndex, args);
       }
+    }
+    if (searchChanged) {
+      await ctx.scheduler.runAfter(0, maintenance.rebuildSearchText, {
+        environmentId,
+        modelId: oldModel.id,
+        cursor: null,
+      });
     }
   }
 }
