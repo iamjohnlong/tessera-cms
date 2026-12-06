@@ -11,7 +11,10 @@ import {
 import { api } from "./_generated/api";
 
 let model = mockModel({ content: [{ type: "text", text: "unused" }] });
-vi.mock("./lib/ai", () => ({ aiModel: () => model }));
+vi.mock("./lib/ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./lib/ai")>()),
+  aiModel: () => model,
+}));
 
 async function setup() {
   const t = newBackend();

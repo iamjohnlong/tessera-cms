@@ -15,7 +15,10 @@ import { api } from "./_generated/api";
 /** The scripted model the Copilot talks to; each test sets its answers, step by step. */
 let model = mockModel({ contentSteps: [[{ type: "text", text: "unused" }]] });
 
-vi.mock("./lib/ai", () => ({ aiModel: () => model }));
+vi.mock("./lib/ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./lib/ai")>()),
+  aiModel: () => model,
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();

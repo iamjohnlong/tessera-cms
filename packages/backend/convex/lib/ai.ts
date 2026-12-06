@@ -1,5 +1,5 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
-import type { LanguageModelV4 } from "@ai-sdk/provider";
+import { APICallError, type LanguageModelV4 } from "@ai-sdk/provider";
 import { fail } from "./errors";
 
 /**
@@ -21,4 +21,19 @@ export function aiModel(kind: keyof typeof DEFAULTS): LanguageModelV4 {
     (kind === "copilot" ? process.env.TESSERA_AI_MODEL : process.env.TESSERA_AI_FAST_MODEL) ??
     DEFAULTS[kind];
   return createAnthropic({ apiKey })(name);
+}
+
+/**
+ * Runs a model call and turns the provider's refusals (no credit, bad key, overload) into an
+ * error people can read, instead of a server error with a stack trace.
+ */
+export async function withModel<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (APICallError.isInstance(error)) {
+      fail("CONFLICT", `The AI provider refused the request: ${error.message}`);
+    }
+    throw error;
+  }
 }
