@@ -185,4 +185,36 @@ describe("GraphQL Content API", () => {
     expect(JSON.stringify(tokens)).not.toContain(token);
     expect(tokens[0]?.prefix).toBe(token.slice(0, 12));
   });
+
+  it("serves the same request as a live query, with the token's stage limits", async () => {
+    const t = newBackend();
+    const { post, token } = await setupApi(t);
+    await post({ title: "Live" }, true);
+    await post({ title: "Unpublished" }, false);
+    const live = async (query: string) =>
+      JSON.parse(await t.query(api.graphql.live, { token, query }));
+
+    expect(await live("{ posts { title } }")).toEqual({ data: { posts: [{ title: "Live" }] } });
+    expect((await live("{ posts(stage: DRAFT) { title } }")).errors[0].extensions.code).toBe(
+      "FORBIDDEN",
+    );
+    const unknown = JSON.parse(
+      await t.query(api.graphql.live, { token: "tsr_unknown_token", query: "{ posts { title } }" }),
+    );
+    expect(unknown.errors[0].extensions.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("lets members read every stage in the Studio playground", async () => {
+    const t = newBackend();
+    const { owner, environmentId, post } = await setupApi(t);
+    await post({ title: "Draft only" }, false);
+    const body = await owner.query(api.graphql.studio, {
+      environmentId,
+      query: "query Drafts($stage: Stage) { posts(stage: $stage) { title stage } }",
+      variables: JSON.stringify({ stage: "DRAFT" }),
+    });
+    expect(JSON.parse(body)).toEqual({
+      data: { posts: [{ title: "Draft only", stage: "DRAFT" }] },
+    });
+  });
 });

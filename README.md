@@ -10,6 +10,8 @@ packages/core/          Pure TypeScript: schema validators, changeset engine, en
 packages/backend/       Convex schema and functions
 packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
 packages/ui/            Tessera component kit on ui-sdk (@ui-sdk/solid)
+packages/client/        @tessera/client: GraphQL Content API client, live queries, rich text rendering
+examples/starter/       TanStack Start (Solid) site reading the demo content live
 docs/                   Feature catalog, architecture, roadmap, competitive research
 ```
 

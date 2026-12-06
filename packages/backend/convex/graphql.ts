@@ -1,10 +1,22 @@
 import { v } from "convex/values";
-import { type ExecutionResult, type GraphQLSchema, graphql } from "graphql";
+import { type GraphQLSchema, graphql } from "graphql";
 import type { Doc } from "./_generated/dataModel";
-import { internalQuery } from "./_generated/server";
+import { internalQuery, type QueryCtx, query } from "./_generated/server";
+import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
+import { fail } from "./lib/errors";
 import { buildContentSchema } from "./lib/graphqlSchema";
 import { loadSnapshot } from "./lib/snapshot";
+
+/**
+ * Entry points of the GraphQL Content API. They share one executor:
+ * - `execute` serves the HTTP endpoint (`/graphql`) for an API token;
+ * - `live` is the same request as a Convex query, so `@tessera/client` can subscribe to it and
+ *   get a new result whenever the content it read changes;
+ * - `studio` runs a request as the signed-in member, for the Studio's playground.
+ * Each request runs inside one query, so it reads one consistent snapshot. Results are returned
+ * as JSON text: GraphQL field names like `__typename` aren't valid Convex object keys.
+ */
 
 /** How often a token's `lastUsedAt` is refreshed; mirrors `apiTokens.touch`. */
 const LAST_USED_RESOLUTION_MS = 60_000;
@@ -16,10 +28,43 @@ const LAST_USED_RESOLUTION_MS = 60_000;
 const schemas = new Map<string, GraphQLSchema>();
 const SCHEMA_CACHE_SIZE = 20;
 
-function schemaFor(
+const requestArgs = {
+  query: v.string(),
+  /** JSON text of the variables object. */
+  variables: v.optional(v.string()),
+  operationName: v.optional(v.string()),
+};
+
+interface GraphQLRequest {
+  query: string;
+  variables?: string;
+  operationName?: string;
+}
+
+const errorBody = (message: string, code: string) =>
+  JSON.stringify({ errors: [{ message, extensions: { code } }] });
+
+/** Runs a request against an environment; `stages` are the stages the caller may read. */
+async function run(
+  ctx: QueryCtx,
   environment: Doc<"environments">,
-  snapshot: Parameters<typeof buildContentSchema>[1],
-): GraphQLSchema {
+  stages: readonly string[],
+  request: GraphQLRequest,
+): Promise<{ status: number; body: string }> {
+  let variableValues: Record<string, unknown> | undefined;
+  if (request.variables) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(request.variables);
+    } catch {
+      parsed = undefined;
+    }
+    if (typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { status: 400, body: errorBody("variables must be a JSON object", "BAD_REQUEST") };
+    }
+    variableValues = parsed === null ? undefined : Object.fromEntries(Object.entries(parsed));
+  }
+  const snapshot = await loadSnapshot(ctx, environment._id);
   const key = JSON.stringify([
     environment._id,
     environment.schemaVersion,
@@ -36,72 +81,75 @@ function schemaFor(
     }
     schemas.set(key, schema);
   }
-  return schema;
+  const result = await graphql({
+    schema,
+    source: request.query,
+    variableValues,
+    operationName: request.operationName,
+    contextValue: { ctx, snapshot, environment, stages, views: new Map() },
+  });
+  return {
+    status: result.data === undefined && result.errors ? 400 : 200,
+    body: JSON.stringify(result),
+  };
 }
 
-const errorBody = (message: string, code: string) =>
-  JSON.stringify({ errors: [{ message, extensions: { code } }] });
+/** The token's environment, or the HTTP error to answer with. */
+async function tokenEnvironment(
+  ctx: QueryCtx,
+  secret: string,
+): Promise<
+  { token: Doc<"apiTokens">; environment: Doc<"environments"> } | { status: number; body: string }
+> {
+  const token = await authenticateToken(ctx, secret);
+  if (!token) {
+    return { status: 401, body: errorBody("Invalid or expired API token", "UNAUTHENTICATED") };
+  }
+  if (!token.permissions.includes("content:read")) {
+    return { status: 403, body: errorBody("This token can't read content", "FORBIDDEN") };
+  }
+  const environment = await ctx.db.get(token.environmentId);
+  if (!environment) return { status: 404, body: errorBody("Environment not found", "NOT_FOUND") };
+  return { token, environment };
+}
 
-/**
- * Runs one GraphQL request for an API token. The whole operation executes inside this query, so
- * it reads one consistent snapshot. The body is returned as JSON text, ready to send.
- */
+/** One HTTP request; also reports whether the token's `lastUsedAt` is due for a refresh. */
 export const execute = internalQuery({
-  args: {
-    token: v.string(),
-    query: v.string(),
-    variables: v.optional(v.string()),
-    operationName: v.optional(v.string()),
-  },
+  args: { token: v.string(), ...requestArgs },
   returns: v.object({
     status: v.number(),
     body: v.string(),
-    touchTokenId: v.optional(v.id("apiTokens")),
+    touchTokenId: v.union(v.id("apiTokens"), v.null()),
   }),
-  handler: async (ctx, args) => {
-    const token = await authenticateToken(ctx, args.token);
-    if (!token) {
-      return { status: 401, body: errorBody("Invalid or expired API token", "UNAUTHENTICATED") };
-    }
-    if (!token.permissions.includes("content:read")) {
-      return { status: 403, body: errorBody("This token can't read content", "FORBIDDEN") };
-    }
-    const environment = await ctx.db.get(token.environmentId);
-    if (!environment) {
-      return { status: 404, body: errorBody("Environment not found", "NOT_FOUND") };
-    }
-    let variableValues: Record<string, unknown> | undefined;
-    if (args.variables) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(args.variables);
-      } catch {
-        parsed = undefined;
-      }
-      if (typeof parsed !== "object" || Array.isArray(parsed)) {
-        return { status: 400, body: errorBody("variables must be a JSON object", "BAD_REQUEST") };
-      }
-      variableValues = parsed === null ? undefined : Object.fromEntries(Object.entries(parsed));
-    }
-    const snapshot = await loadSnapshot(ctx, environment._id);
-    const result: ExecutionResult = await graphql({
-      schema: schemaFor(environment, snapshot),
-      source: args.query,
-      variableValues,
-      operationName: args.operationName,
-      contextValue: {
-        ctx,
-        snapshot,
-        environment,
-        stages: token.stages,
-        views: new Map(),
-      },
-    });
-    const stale = (token.lastUsedAt ?? 0) < Date.now() - LAST_USED_RESOLUTION_MS;
-    return {
-      status: result.data === undefined && result.errors ? 400 : 200,
-      body: JSON.stringify(result),
-      ...(stale ? { touchTokenId: token._id } : {}),
-    };
+  handler: async (ctx, { token: secret, ...request }) => {
+    const auth = await tokenEnvironment(ctx, secret);
+    if ("status" in auth) return { ...auth, touchTokenId: null };
+    const result = await run(ctx, auth.environment, auth.token.stages, request);
+    const stale = (auth.token.lastUsedAt ?? 0) < Date.now() - LAST_USED_RESOLUTION_MS;
+    return { ...result, touchTokenId: stale ? auth.token._id : null };
+  },
+});
+
+/** A request as a reactive query: subscribers get a new body whenever the content changes. */
+export const live = query({
+  args: { token: v.string(), ...requestArgs },
+  returns: v.string(),
+  handler: async (ctx, { token: secret, ...request }) => {
+    const auth = await tokenEnvironment(ctx, secret);
+    if ("status" in auth) return auth.body;
+    return (await run(ctx, auth.environment, auth.token.stages, request)).body;
+  },
+});
+
+/** A request as the signed-in member, who may read every stage: the Studio's playground. */
+export const studio = query({
+  args: { environmentId: v.id("environments"), ...requestArgs },
+  returns: v.string(),
+  handler: async (ctx, { environmentId, ...request }) => {
+    const environment = await ctx.db.get(environmentId);
+    if (!environment) fail("NOT_FOUND", "Environment not found");
+    await requirePermission(ctx, environment.projectId, "content:read");
+    const stages = environment.stages.map((stage) => stage.apiId);
+    return (await run(ctx, environment, stages, request)).body;
   },
 });

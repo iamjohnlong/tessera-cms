@@ -9,6 +9,14 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "catalog:",
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-json": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/lint": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@lezer/highlight": "catalog:",
     "@solidjs/web": "catalog:",
     "@tanstack/form-core": "catalog:",
     "@tanstack/solid-query": "catalog:",
@@ -21,7 +29,10 @@
     "@tessera/ui": "workspace:*",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/solid": "catalog:",
+    "cm6-graphql": "catalog:",
+    "codemirror": "catalog:",
     "convex": "catalog:",
+    "graphql": "catalog:",
     "solid-js": "catalog:",
     "zod": "catalog:"
   },

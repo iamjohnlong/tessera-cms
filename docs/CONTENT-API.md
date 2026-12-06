@@ -59,6 +59,32 @@ plus `id`, `id_in`, `createdAt_*`/`updatedAt_*`/`publishedAt_*` ranges, and `AND
 
 Mark a field **Filterable** in the schema to filter or order by it. One equality, list or range filter on a filterable field is answered from an index; the others are checked on the matching entries. A request that would need to check more than 1,000 entries fails with `QUERY_TOO_BROAD`: add a filter on a filterable field.
 
+## JavaScript client and live queries
+
+`@tessera/client` sends the same requests over the deployment's Convex connection, and can keep a query live: the callback runs again whenever the content the query read changes.
+
+```ts
+import { createClient, richTextToHtml } from "@tessera/client";
+
+const tessera = createClient({ url: "https://happy-otter-123.convex.cloud", token });
+
+const { posts } = await tessera.request<{ posts: { title: string }[] }>(
+  "query ($locales: [Locale!]) { posts(first: 5, locales: $locales) { title } }",
+  { locales: ["de", "en"] },
+);
+
+const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) => render(data));
+subscription.unsubscribe();
+```
+
+Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links.
+
+[`examples/starter`](../examples/starter) is a TanStack Start site built this way.
+
+## Playground
+
+**API playground** in the Studio runs queries as the signed-in member (every stage is readable), with completion and errors from the live schema, a variables editor, the schema as SDL, and results that update as content changes.
+
 ## Errors
 
 Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token; HTTP 401), `FORBIDDEN` (the token can't read that stage), `QUERY_TOO_BROAD`, `BAD_REQUEST`.

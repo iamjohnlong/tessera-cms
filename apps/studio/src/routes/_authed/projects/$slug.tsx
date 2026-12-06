@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link, Outlet } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
-import { For, Loading } from "solid-js";
+import { For, Loading, Show } from "solid-js";
 import { z } from "zod";
 import { Spinner } from "~/components/Spinner";
 import { api } from "~/lib/convex";
@@ -72,6 +72,15 @@ function ProjectLayout() {
               >
                 Settings
               </Link>
+              <Link
+                to="/projects/$slug/playground"
+                params={{ slug: params().slug }}
+                search={(prev) => ({ env: prev.env ?? "main" })}
+                class="rounded px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                activeProps={{ class: "bg-slate-100 font-medium dark:bg-slate-800" }}
+              >
+                API playground
+              </Link>
             </nav>
             <div class="flex flex-col gap-1 text-sm">
               <span class="px-2 text-xs font-medium uppercase tracking-wide text-muted">
@@ -100,7 +109,11 @@ function ProjectLayout() {
             </div>
           </aside>
           <section class="min-w-0 flex-1">
-            <Outlet />
+            {/* Pages read the workspace as they're created (e.g. in query options), so they're
+                only created once it has loaded. */}
+            <Show when={workspace.data}>
+              <Outlet />
+            </Show>
           </section>
         </div>
       </WorkspaceContext>
