@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createFileRoute, Navigate, Outlet } from "@tanstack/solid-router";
+import { createFileRoute, Navigate, Outlet, useLocation } from "@tanstack/solid-router";
 import { useConvexAuth, useConvexMutation } from "@tessera/convex-solid";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Spinner } from "~/components/Spinner";
@@ -13,10 +13,12 @@ export const Route = createFileRoute("/_authed")({
 /** Signed-in pages. Each renders its own frame (AppShell) with the sidebar that fits it. */
 function AuthedLayout() {
   const auth = useConvexAuth();
+  const location = useLocation();
   return (
     <Switch fallback={<Spinner />}>
       <Match when={!auth.isLoading() && !auth.isAuthenticated()}>
-        <Navigate to="/sign-in" />
+        {/* Back here after signing in, e.g. to an invitation link. */}
+        <Navigate to="/sign-in" search={{ redirect: location().href }} />
       </Match>
       <Match when={auth.isAuthenticated()}>
         <InstanceMember>

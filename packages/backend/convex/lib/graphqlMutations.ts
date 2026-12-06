@@ -1,4 +1,4 @@
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
+import type { FieldDef, ModelDef, Permission, SchemaSnapshot } from "@tessera/core";
 import { ConvexError } from "convex/values";
 import {
   type GraphQLEnumType,
@@ -17,7 +17,7 @@ import {
   GraphQLString,
 } from "graphql";
 import type { Doc } from "../_generated/dataModel";
-import type { Permission } from "./access";
+
 import { type FilterKey, findEntries, type QueryScope, type Where } from "./contentQuery";
 import { type EntryView, localeChain } from "./entryView";
 import {

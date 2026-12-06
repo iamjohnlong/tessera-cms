@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { PERMISSION_INFO } from "@tessera/core";
 import {
   Badge,
   Button,
@@ -46,12 +47,13 @@ const STAGES_BY_ACCESS: Record<string, string[]> = {
   preview: ["DRAFT", "PUBLISHED"],
 };
 /** Write permissions a token may have, with the short label the token list shows. */
-const WRITE_OPTIONS = [
-  { value: "content:create", label: "Create entries", short: "create" },
-  { value: "content:update", label: "Change drafts", short: "update" },
-  { value: "content:delete", label: "Delete entries", short: "delete" },
-  { value: "content:publish", label: "Publish and unpublish", short: "publish" },
-];
+const WRITE_OPTIONS = (
+  ["content:create", "content:update", "content:delete", "content:publish"] as const
+).map((permission) => ({
+  value: permission,
+  label: PERMISSION_INFO[permission].label,
+  short: permission.slice("content:".length),
+}));
 const EXPIRY_OPTIONS = [
   { value: "never", label: "Never" },
   { value: "30", label: "In 30 days" },

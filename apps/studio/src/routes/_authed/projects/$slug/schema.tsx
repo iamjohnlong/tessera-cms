@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { Badge } from "@tessera/ui";
-import { For, Match, Switch } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { EnumerationDetail, EnumerationDrawer } from "~/components/schema/EnumerationPanel";
 import { KIND_LABELS } from "~/components/schema/labels";
@@ -38,7 +38,9 @@ function SchemaPage() {
         <div class="flex w-72 shrink-0 flex-col gap-4 border-r border-line p-4">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-semibold">Models</h2>
-            <ModelDrawer />
+            <Show when={workspace().permissions.includes("schema:write")}>
+              <ModelDrawer />
+            </Show>
           </div>
           <ul class="flex flex-col gap-1" aria-label="Models">
             <For each={models()} fallback={<li class="text-xs text-muted">No models yet.</li>}>
@@ -60,7 +62,9 @@ function SchemaPage() {
           </ul>
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-semibold">Enumerations</h2>
-            <EnumerationDrawer />
+            <Show when={workspace().permissions.includes("schema:write")}>
+              <EnumerationDrawer />
+            </Show>
           </div>
           <ul class="flex flex-col gap-1" aria-label="Enumerations">
             <For

@@ -1,38 +1,21 @@
+import { PERMISSIONS, type Permission } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireUserId } from "./auth";
 import { fail } from "./errors";
 
-export const PERMISSIONS = [
-  "project:admin",
-  "members:manage",
-  "settings:write",
-  "schema:write",
-  "content:read",
-  "content:create",
-  "content:update",
-  "content:delete",
-  "content:publish",
-] as const;
-
-export type Permission = (typeof PERMISSIONS)[number];
-
-const CONTENT_PERMISSIONS = PERMISSIONS.filter((permission) => permission.startsWith("content:"));
-
-export const SYSTEM_ROLES: Record<string, { name: string; permissions: readonly Permission[] }> = {
-  owner: { name: "Owner", permissions: PERMISSIONS },
-  admin: { name: "Admin", permissions: PERMISSIONS },
-  developer: {
-    name: "Developer",
-    permissions: PERMISSIONS.filter((p) => p !== "project:admin" && p !== "members:manage"),
-  },
-  editor: { name: "Editor", permissions: CONTENT_PERMISSIONS },
-  contributor: {
-    name: "Contributor",
-    permissions: ["content:read", "content:create", "content:update"],
-  },
-  viewer: { name: "Viewer", permissions: ["content:read"] },
-};
+/**
+ * Fails unless the caller holds every one of `permissions`: nobody hands out, or takes away,
+ * more than they have themselves.
+ */
+export function requireAll(access: Access, permissions: readonly string[], action: string): void {
+  const missing = permissions.filter(
+    (permission) => !access.permissions.some((held) => held === permission),
+  );
+  if (missing.length > 0) {
+    fail("FORBIDDEN", `You can't ${action}: it needs ${missing.join(", ")}, which you don't have`);
+  }
+}
 
 export type InstanceRole = Doc<"instanceMembers">["role"];
 

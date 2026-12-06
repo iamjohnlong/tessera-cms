@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedInviteSecretRouteImport } from './routes/_authed/invite.$secret'
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
 import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
 import { Route as AuthedProjectsSlugIndexRouteImport } from './routes/_authed/projects/$slug/index'
@@ -34,6 +35,11 @@ const SignInRoute = SignInRouteImport.update({
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedInviteSecretRoute = AuthedInviteSecretRouteImport.update({
+  id: '/invite/$secret',
+  path: '/invite/$secret',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedProjectsIndexRoute = AuthedProjectsIndexRouteImport.update({
@@ -91,6 +97,7 @@ const AuthedProjectsSlugContentModelApiIdEntryIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/sign-in': typeof SignInRoute
+  '/invite/$secret': typeof AuthedInviteSecretRoute
   '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
   '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/': typeof AuthedIndexRoute
+  '/invite/$secret': typeof AuthedInviteSecretRoute
   '/projects': typeof AuthedProjectsIndexRoute
   '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/invite/$secret': typeof AuthedInviteSecretRoute
   '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/_authed/projects/': typeof AuthedProjectsIndexRoute
   '/_authed/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/sign-in'
+    | '/invite/$secret'
     | '/projects/$slug'
     | '/projects/'
     | '/projects/$slug/assets'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
   to:
     | '/sign-in'
     | '/'
+    | '/invite/$secret'
     | '/projects'
     | '/projects/$slug/assets'
     | '/projects/$slug/playground'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/sign-in'
     | '/_authed/'
+    | '/_authed/invite/$secret'
     | '/_authed/projects/$slug'
     | '/_authed/projects/'
     | '/_authed/projects/$slug/assets'
@@ -196,6 +208,13 @@ declare module '@tanstack/solid-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/invite/$secret': {
+      id: '/_authed/invite/$secret'
+      path: '/invite/$secret'
+      fullPath: '/invite/$secret'
+      preLoaderRoute: typeof AuthedInviteSecretRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/projects/': {
@@ -291,12 +310,14 @@ const AuthedProjectsSlugRouteWithChildren =
 
 interface AuthedRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedInviteSecretRoute: typeof AuthedInviteSecretRoute
   AuthedProjectsSlugRoute: typeof AuthedProjectsSlugRouteWithChildren
   AuthedProjectsIndexRoute: typeof AuthedProjectsIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedInviteSecretRoute: AuthedInviteSecretRoute,
   AuthedProjectsSlugRoute: AuthedProjectsSlugRouteWithChildren,
   AuthedProjectsIndexRoute: AuthedProjectsIndexRoute,
 }

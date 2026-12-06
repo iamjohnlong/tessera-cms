@@ -8,10 +8,11 @@ export const TOKEN_LOOKUP_LENGTH = 12;
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-export function generateToken(): string {
+/** A random secret: `prefix` + 43 base64url characters (256 random bits). */
+export function generateSecret(prefix: string): string {
   // 64 symbols, so each random byte maps to one without bias.
   const bytes = crypto.getRandomValues(new Uint8Array(43));
-  return TOKEN_PREFIX + Array.from(bytes, (byte) => ALPHABET[byte % 64]).join("");
+  return prefix + Array.from(bytes, (byte) => ALPHABET[byte % 64]).join("");
 }
 
 export async function hashToken(token: string): Promise<string> {

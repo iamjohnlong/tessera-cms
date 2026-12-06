@@ -36,17 +36,19 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
           <h1 class="text-xl font-semibold">{props.enumeration.displayName}</h1>
           <p class="font-mono text-xs text-muted">{props.enumeration.apiId}</p>
         </div>
-        <div class="flex gap-2">
-          <Button
-            variant="destructive"
-            disabled={usedBy().length > 0}
-            title={usedBy().length > 0 ? "Remove the fields that use it first" : undefined}
-            onClick={remove}
-          >
-            Delete enumeration
-          </Button>
-          <EnumerationDrawer enumeration={props.enumeration} />
-        </div>
+        <Show when={workspace().permissions.includes("schema:write")}>
+          <div class="flex gap-2">
+            <Button
+              variant="destructive"
+              disabled={usedBy().length > 0}
+              title={usedBy().length > 0 ? "Remove the fields that use it first" : undefined}
+              onClick={remove}
+            >
+              Delete enumeration
+            </Button>
+            <EnumerationDrawer enumeration={props.enumeration} />
+          </div>
+        </Show>
       </div>
       <Show when={usedBy().length > 0}>
         <p class="text-sm text-muted">Used by {usedBy().join(", ")}</p>

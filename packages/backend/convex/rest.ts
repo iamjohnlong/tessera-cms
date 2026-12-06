@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera/core";
+import type { ModelDef, Permission } from "@tessera/core";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -7,7 +7,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import type { Permission } from "./lib/access";
+
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import {
   ContentQueryError,

@@ -8,6 +8,7 @@ export * from "./ids";
 export * from "./imageUrl";
 export * from "./indexing";
 export * from "./ops";
+export * from "./permissions";
 export * from "./previewUrl";
 export * from "./richText";
 export * from "./schemaTypes";

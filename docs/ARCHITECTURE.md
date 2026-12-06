@@ -129,7 +129,9 @@ stateDiagram-v2
 - Users authenticate with Convex Auth. `lib/auth.ts#requireUserId` is the only reader of identity.
 - Authorization: `lib/access.ts#requirePermission(ctx, projectId, permission)` runs in every public function.
   - Instance roles: owner, admin, member.
-  - Project roles: 6 system roles plus custom roles holding permission strings.
+  - Project roles: 6 system roles plus custom roles holding permission strings (`@tessera/core` `PERMISSIONS`). Every role reads content.
+  - Members join through invitation links: single-use, valid 7 days, stored hashed. There's no mail provider; the Studio offers the link and a `mailto:` draft.
+  - Nobody grants, changes or removes a role holding permissions they lack, and a project always keeps a member with the owner role.
   - Content conditions and field-level rules are added in P2.
 
 ## Tenancy & deployment

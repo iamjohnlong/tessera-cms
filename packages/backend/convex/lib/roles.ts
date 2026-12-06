@@ -1,0 +1,39 @@
+import { OWNER_ROLE, type Permission } from "@tessera/core";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
+import { requireAll } from "./access";
+import { fail } from "./errors";
+
+export async function projectRoles(ctx: QueryCtx, projectId: Id<"projects">) {
+  return await ctx.db
+    .query("roles")
+    .withIndex("by_project_key", (q) => q.eq("projectId", projectId))
+    .take(500);
+}
+
+/** A role of `projectId` the caller may give: one whose permissions they all hold. */
+export async function grantableRole(
+  ctx: QueryCtx,
+  access: { userId: string; permissions: readonly Permission[] },
+  projectId: Id<"projects">,
+  roleId: Id<"roles">,
+): Promise<Doc<"roles">> {
+  const role = await ctx.db.get(roleId);
+  if (!role || role.projectId !== projectId) fail("NOT_FOUND", "Role not found");
+  requireAll(access, role.permissions, `give the ${role.name} role`);
+  return role;
+}
+
+/** Fails when `member` is the project's last owner and is about to stop being one. */
+export async function keepAnOwner(ctx: QueryCtx, member: Doc<"projectMembers">) {
+  const role = await ctx.db.get(member.roleId);
+  if (role?.key !== OWNER_ROLE) return;
+  const owners = await ctx.db
+    .query("projectMembers")
+    .withIndex("by_project_user", (q) => q.eq("projectId", member.projectId))
+    .filter((q) => q.eq(q.field("roleId"), member.roleId))
+    .take(2);
+  if (owners.length < 2) {
+    fail("CONFLICT", "A project needs an owner: make someone else an owner first");
+  }
+}

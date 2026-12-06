@@ -47,6 +47,21 @@ export default defineSchema({
     .index("by_project_user", ["projectId", "userId"])
     .index("by_user", ["userId"]),
 
+  /** Single-use links that make whoever opens them, signed in, a member with `roleId`. */
+  invitations: defineTable({
+    projectId: v.id("projects"),
+    roleId: v.id("roles"),
+    /** Who the link is for, as the inviter wrote it; nothing checks it on acceptance. */
+    email: v.optional(v.string()),
+    /** SHA-256 of the link's secret; the secret itself is shown once. */
+    hash: v.string(),
+    invitedBy: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_hash", ["hash"])
+    .index("by_expiresAt", ["expiresAt"]),
+
   environments: defineTable({
     projectId: v.id("projects"),
     apiId: v.string(),

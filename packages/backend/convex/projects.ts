@@ -1,8 +1,9 @@
+import { SYSTEM_ROLES } from "@tessera/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { getInstanceRole, requirePermission, SYSTEM_ROLES } from "./lib/access";
+import { getInstanceRole, requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
@@ -169,7 +170,7 @@ export const remove = mutation({
     if (confirmSlug !== project.slug) {
       fail("VALIDATION_FAILED", `Type the project slug "${project.slug}" to confirm`);
     }
-    const [members, roles, tokens, environments] = await Promise.all([
+    const [members, roles, tokens, invitations, environments] = await Promise.all([
       ctx.db
         .query("projectMembers")
         .withIndex("by_project_user", (q) => q.eq("projectId", projectId))
@@ -183,11 +184,17 @@ export const remove = mutation({
         .withIndex("by_project", (q) => q.eq("projectId", projectId))
         .take(1000),
       ctx.db
+        .query("invitations")
+        .withIndex("by_project", (q) => q.eq("projectId", projectId))
+        .take(1000),
+      ctx.db
         .query("environments")
         .withIndex("by_project_apiId", (q) => q.eq("projectId", projectId))
         .take(100),
     ]);
-    for (const row of [...members, ...roles, ...tokens]) await ctx.db.delete(row._id);
+    for (const row of [...members, ...roles, ...tokens, ...invitations]) {
+      await ctx.db.delete(row._id);
+    }
     await ctx.db.delete(projectId);
     for (const environment of environments) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, {

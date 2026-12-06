@@ -4,6 +4,14 @@ import type { MutationCtx } from "../_generated/server";
 
 export type AuditAction =
   | "project.create"
+  | "member.join"
+  | "member.role"
+  | "member.remove"
+  | "role.create"
+  | "role.update"
+  | "role.delete"
+  | "invitation.create"
+  | "invitation.revoke"
   | "locales.update"
   | "schema.apply"
   | "entry.create"

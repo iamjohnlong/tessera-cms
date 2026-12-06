@@ -227,14 +227,16 @@ function ModelEntries(props: { model: ModelDef }) {
               />
             </div>
           </Show>
-          <Link
-            to="/projects/$slug/content/$modelApiId/$entryId"
-            params={{ ...params(), entryId: "new" }}
-            search={(prev) => ({ env: prev.env ?? "main", locale: locale() })}
-            class="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white no-underline"
-          >
-            New entry
-          </Link>
+          <Show when={workspace().permissions.includes("content:create")}>
+            <Link
+              to="/projects/$slug/content/$modelApiId/$entryId"
+              params={{ ...params(), entryId: "new" }}
+              search={(prev) => ({ env: prev.env ?? "main", locale: locale() })}
+              class="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white no-underline"
+            >
+              New entry
+            </Link>
+          </Show>
         </div>
       </div>
 

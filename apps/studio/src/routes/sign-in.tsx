@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, useNavigate } from "@tanstack/solid-router";
+import { createFileRoute, useNavigate } from "@tanstack/solid-router";
 import { useConvexAuth } from "@tessera/convex-solid";
 import { Button, PasswordField, TextField } from "@tessera/ui";
 import {
@@ -6,14 +6,23 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
-import { createSignal, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { z } from "zod";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 
+/** Only paths inside the Studio, so a crafted link can't send people elsewhere after sign-in. */
+const searchSchema = z.object({
+  redirect: z
+    .string()
+    .optional()
+    .transform((path) => (path?.startsWith("/") && !path.startsWith("//") ? path : undefined)),
+});
+
 export const Route = createFileRoute("/sign-in")({
   ssr: false,
+  validateSearch: searchSchema,
   component: SignInPage,
 });
 
@@ -49,6 +58,16 @@ function describeUserError(error: { error: string } & Record<string, unknown>): 
 function SignInPage() {
   const auth = useConvexAuth();
   const navigate = useNavigate();
+  const search = Route.useSearch();
+  const destination = () => search().redirect ?? "/projects";
+  const invited = () => search().redirect?.startsWith("/invite/") ?? false;
+  // Someone already signed in goes straight on.
+  createEffect(
+    () => auth.isAuthenticated(),
+    (authenticated) => {
+      if (authenticated) void navigate({ href: destination() });
+    },
+  );
   const [mode, setMode] = createSignal<Mode>("signIn");
   const [formError, setFormError] = createSignal("");
 
@@ -62,10 +81,8 @@ function SignInPage() {
           mode() === "signUp"
             ? await auth.signIn(api.auth.signUpWithUsernamePassword, values)
             : await auth.signIn(api.auth.signInWithUsernamePassword, values);
-        if (result.status === "complete") {
-          await navigate({ to: "/projects" });
-          return;
-        }
+        // Once the session is in, the effect above moves on.
+        if (result.status === "complete") return;
         setFormError(describeUserError(result.userError));
       } catch (error) {
         setFormError(toAppError(error).message);
@@ -75,9 +92,6 @@ function SignInPage() {
 
   return (
     <main class="flex min-h-screen items-center justify-center p-6">
-      <Show when={auth.isAuthenticated()}>
-        <Navigate to="/projects" />
-      </Show>
       <form
         class="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-line p-6 shadow-sm"
         onSubmit={(event) => {
@@ -88,7 +102,11 @@ function SignInPage() {
         <div class="flex flex-col gap-1">
           <h1 class="text-xl font-semibold">Tessera Studio</h1>
           <p class="text-sm text-muted">
-            {mode() === "signIn" ? "Sign in to your workspace." : "Create an account."}
+            {invited()
+              ? "Sign in, or create an account, to accept your invitation."
+              : mode() === "signIn"
+                ? "Sign in to your workspace."
+                : "Create an account."}
           </p>
         </div>
         <SegmentedControl<Mode>

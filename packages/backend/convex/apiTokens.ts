@@ -1,7 +1,14 @@
+import { PERMISSIONS, type Permission } from "@tessera/core";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { PERMISSIONS, type Permission, requirePermission } from "./lib/access";
-import { generateToken, hashToken, isLastUseStale, TOKEN_LOOKUP_LENGTH } from "./lib/apiTokens";
+import { requirePermission } from "./lib/access";
+import {
+  generateSecret,
+  hashToken,
+  isLastUseStale,
+  TOKEN_LOOKUP_LENGTH,
+  TOKEN_PREFIX,
+} from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 
@@ -76,7 +83,7 @@ export const create = mutation({
       fail("VALIDATION_FAILED", "The expiry must be in the future");
     }
 
-    const token = generateToken();
+    const token = generateSecret(TOKEN_PREFIX);
     const tokenId = await ctx.db.insert("apiTokens", {
       projectId: environment.projectId,
       environmentId: environment._id,

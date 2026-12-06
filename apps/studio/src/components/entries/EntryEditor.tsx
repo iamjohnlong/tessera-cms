@@ -85,6 +85,9 @@ export function EntryEditor(props: {
   onLocaleChange: (locale: string) => void;
 }) {
   const workspace = useWorkspace();
+  const can = (permission: string) => workspace().permissions.some((held) => held === permission);
+  // A new entry is created on its first save; an existing one is updated.
+  const canSave = () => can(props.entry || createdId() ? "content:update" : "content:create");
   const create = useConvexMutation(api.entries.create);
   const update = useConvexMutation(api.entries.update);
   const publish = useConvexMutation(api.entries.publish);
@@ -243,22 +246,27 @@ export function EntryEditor(props: {
         </div>
         <div class="flex flex-wrap gap-2">
           {props.actions}
-          <Show when={props.entry || createdId()}>
+          <Show when={(props.entry || createdId()) && can("content:delete")}>
             <Button variant="destructive" disabled={busy()} onClick={() => void onDelete()}>
               Delete
             </Button>
           </Show>
-          <Show when={isPublished()}>
+          <Show when={isPublished() && can("content:publish")}>
             <Button variant="outline" disabled={busy()} onClick={() => void onUnpublish()}>
               Unpublish
             </Button>
           </Show>
-          <Button type="submit" variant="outline" disabled={busy()}>
-            Save draft
-          </Button>
-          <Button variant="solid" disabled={busy()} onClick={() => void onPublish()}>
-            Publish
-          </Button>
+          <Show when={canSave()} fallback={<Badge>read-only</Badge>}>
+            <Button type="submit" variant="outline" disabled={busy()}>
+              Save draft
+            </Button>
+            {/* Publishing saves the draft first. */}
+            <Show when={can("content:publish")}>
+              <Button variant="solid" disabled={busy()} onClick={() => void onPublish()}>
+                Publish
+              </Button>
+            </Show>
+          </Show>
         </div>
       </div>
       <Show when={workspace().environment.locales.length > 1}>

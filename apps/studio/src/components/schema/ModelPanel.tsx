@@ -11,6 +11,7 @@ import { IssueList, useSchemaEdit } from "./schemaEdit";
 
 export function ModelDetail(props: { model: ModelDef }) {
   const workspace = useWorkspace();
+  const canEdit = () => workspace().permissions.includes("schema:write");
   const edit = useSchemaEdit();
 
   const withModel = (model: ModelDef) => {
@@ -67,13 +68,15 @@ export function ModelDetail(props: { model: ModelDef }) {
             <p class="mt-1 text-sm text-muted">{props.model.description}</p>
           </Show>
         </div>
-        <div class="flex gap-2">
-          <Button variant="destructive" onClick={deleteModel}>
-            Delete model
-          </Button>
-          <ModelDrawer model={props.model} />
-          <FieldDrawer model={props.model} />
-        </div>
+        <Show when={canEdit()}>
+          <div class="flex gap-2">
+            <Button variant="destructive" onClick={deleteModel}>
+              Delete model
+            </Button>
+            <ModelDrawer model={props.model} />
+            <FieldDrawer model={props.model} />
+          </div>
+        </Show>
       </div>
       <table class="w-full border-collapse text-sm">
         <thead class="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
@@ -130,32 +133,34 @@ export function ModelDetail(props: { model: ModelDef }) {
                   </div>
                 </td>
                 <td class="px-3 py-2">
-                  <div class="flex justify-end gap-1">
-                    <Button
-                      variant="outline"
-                      aria-label={`Move ${field.apiId} up`}
-                      disabled={index() === 0}
-                      onClick={() => move(index(), index() - 1)}
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      variant="outline"
-                      aria-label={`Move ${field.apiId} down`}
-                      disabled={index() === props.model.fields.length - 1}
-                      onClick={() => move(index(), index() + 1)}
-                    >
-                      ↓
-                    </Button>
-                    <FieldDrawer model={props.model} field={field} />
-                    <Button
-                      variant="outline"
-                      aria-label={`Delete field ${field.apiId}`}
-                      onClick={() => deleteField(field)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                  <Show when={canEdit()}>
+                    <div class="flex justify-end gap-1">
+                      <Button
+                        variant="outline"
+                        aria-label={`Move ${field.apiId} up`}
+                        disabled={index() === 0}
+                        onClick={() => move(index(), index() - 1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        variant="outline"
+                        aria-label={`Move ${field.apiId} down`}
+                        disabled={index() === props.model.fields.length - 1}
+                        onClick={() => move(index(), index() + 1)}
+                      >
+                        ↓
+                      </Button>
+                      <FieldDrawer model={props.model} field={field} />
+                      <Button
+                        variant="outline"
+                        aria-label={`Delete field ${field.apiId}`}
+                        onClick={() => deleteField(field)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </Show>
                 </td>
               </tr>
             )}
