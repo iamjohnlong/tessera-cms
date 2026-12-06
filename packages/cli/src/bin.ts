@@ -3,12 +3,12 @@ import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { SchemaError } from "@tessera/core";
+import { describeOp, SchemaError } from "@tessera/core";
 import { ApiError, applyPlan, fetchSchema, type Remote } from "./api";
 import { printConfig } from "./codegen";
 import { ConfigError, resolveConfig } from "./config";
 import { loadConfig } from "./load";
-import { describeOp, planSchema } from "./plan";
+import { planSchema } from "./plan";
 
 const USAGE = `Usage: tessera <command> [options]
 

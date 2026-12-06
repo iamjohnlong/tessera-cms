@@ -1,13 +1,13 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera/core";
+import { describeOp, EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
 import { ConfigError, resolveConfig, type TesseraConfig } from "./config";
 import { loadConfig } from "./load";
-import { describeOp, planSchema } from "./plan";
+import { planSchema } from "./plan";
 
 const folders: string[] = [];
 afterEach(async () => {

@@ -34,6 +34,7 @@ import type * as lib_entryWrites from "../lib/entryWrites.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_graphqlMutations from "../lib/graphqlMutations.js";
 import type * as lib_graphqlSchema from "../lib/graphqlSchema.js";
+import type * as lib_mcp from "../lib/mcp.js";
 import type * as lib_restApi from "../lib/restApi.js";
 import type * as lib_roles from "../lib/roles.js";
 import type * as lib_snapshot from "../lib/snapshot.js";
@@ -87,6 +88,7 @@ declare const fullApi: ApiFromModules<{
   "lib/errors": typeof lib_errors;
   "lib/graphqlMutations": typeof lib_graphqlMutations;
   "lib/graphqlSchema": typeof lib_graphqlSchema;
+  "lib/mcp": typeof lib_mcp;
   "lib/restApi": typeof lib_restApi;
   "lib/roles": typeof lib_roles;
   "lib/snapshot": typeof lib_snapshot;

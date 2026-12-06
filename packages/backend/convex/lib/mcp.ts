@@ -1,0 +1,439 @@
+import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera/core";
+import { schemaOpV } from "@tessera/core";
+import { v } from "convex/values";
+import { validate } from "convex-helpers/validators";
+import { internal } from "../_generated/api";
+import type { ActionCtx } from "../_generated/server";
+import { collectionOf } from "./restApi";
+
+/**
+ * The MCP server (`POST /mcp`, Streamable HTTP without streaming): JSON-RPC 2.0 messages from an
+ * AI client, authenticated with an API token. Tools read and write content through the REST
+ * API's functions, so they get the same permissions, validation, audit log and webhooks as any
+ * other client; schema changes are only proposed, as draft changesets for a person to apply.
+ */
+
+const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+const SERVER_INFO = { name: "tessera", version: "0.1.0" };
+
+interface Message {
+  jsonrpc?: unknown;
+  id?: string | number | null;
+  method?: unknown;
+  params?: unknown;
+}
+
+interface Session {
+  ctx: ActionCtx;
+  token: string;
+  permissions: readonly string[];
+  environment: string;
+  snapshot: SchemaSnapshot;
+}
+
+type Json = Record<string, unknown>;
+
+interface Tool {
+  name: string;
+  description: string;
+  /** The permission a token needs for the tool to be listed and to run. */
+  permission: string;
+  inputSchema: Json;
+  run: (session: Session, args: Json) => Promise<{ status: number; body: string }>;
+}
+
+const modelArg = {
+  type: "string",
+  description: "The model's apiId, as get_schema lists it (e.g. Post).",
+};
+const idArg = { type: "string", description: "The entry id; leave out for a singleton." };
+const localeArg = { type: "string", description: "A locale code; the default locale if left out." };
+
+function modelOf(session: Session, args: Json): ModelDef {
+  const model = session.snapshot.models.find(
+    (candidate) => candidate.apiId === args.model && candidate.kind !== "component",
+  );
+  if (!model) {
+    throw new ToolError(`No model "${String(args.model)}"; get_schema lists the models.`);
+  }
+  return model;
+}
+
+class ToolError extends Error {}
+
+const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+
+/** The `locale` a write is made in, as a query parameter. */
+function localeParams(args: Json): Record<string, string> {
+  const locale = text(args.locale);
+  return locale ? { locale } : {};
+}
+
+/** Query parameters for the REST read functions, from tool arguments. */
+function readParams(args: Json): Record<string, string> {
+  const params: Record<string, string> = {};
+  for (const key of ["stage", "locale", "orderBy"] as const) {
+    const value = text(args[key]);
+    if (value) params[key] = value;
+  }
+  for (const key of ["first", "skip", "populate"] as const) {
+    if (typeof args[key] === "number") params[key] = String(args[key]);
+  }
+  if (args.where !== undefined) params.where = JSON.stringify(args.where);
+  if (Array.isArray(args.select)) params.select = args.select.join(",");
+  return params;
+}
+
+const entryPath = (session: Session, args: Json, action?: string) => {
+  const model = modelOf(session, args);
+  const id = text(args.id);
+  if (model.kind !== "singleton" && !id) throw new ToolError(`Give the ${model.apiId} entry's id.`);
+  return {
+    collection: collectionOf(model),
+    ...(model.kind === "singleton" || !id ? {} : { id }),
+    ...(action ? { action } : {}),
+  };
+};
+
+const write = (
+  session: Session,
+  method: string,
+  path: { collection: string; id?: string; action?: string },
+  params: Record<string, string>,
+  body?: unknown,
+) =>
+  session.ctx.runMutation(internal.rest.write, {
+    token: session.token,
+    method,
+    path,
+    params,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+/** A compact schema for a model to read: what it can query and write. */
+function describeSchema(snapshot: SchemaSnapshot) {
+  const name = (id: string) => snapshot.models.find((model) => model.id === id)?.apiId ?? id;
+  return {
+    models: snapshot.models.map((model) => ({
+      apiId: model.apiId,
+      kind: model.kind,
+      ...(model.description ? { description: model.description } : {}),
+      titleField: model.fields.find((field) => field.id === model.titleFieldId)?.apiId,
+      fields: model.fields.map((field) => ({
+        apiId: field.apiId,
+        type: field.type,
+        ...(field.description ? { description: field.description } : {}),
+        ...(field.list ? { list: true } : {}),
+        ...(field.required ? { required: true } : {}),
+        ...(field.unique ? { unique: true } : {}),
+        ...(field.localized ? { localized: true } : {}),
+        ...(field.filterable ? { filterable: true } : {}),
+        ...(field.config?.enumerationId
+          ? {
+              values: snapshot.enumerations
+                .find((enumeration) => enumeration.id === field.config?.enumerationId)
+                ?.values.map((value) => value.apiId),
+            }
+          : {}),
+        ...(field.config?.allowedModelIds
+          ? { models: field.config.allowedModelIds.map(name) }
+          : {}),
+        ...(field.config?.allowedComponentIds
+          ? { components: field.config.allowedComponentIds.map(name) }
+          : {}),
+      })),
+    })),
+  };
+}
+
+const TOOLS: Tool[] = [
+  {
+    name: "get_schema",
+    description:
+      "The environment's models and their fields: types, flags, enumeration values and what references point to. Model and field ids are in `ids` for propose_schema_change.",
+    permission: "content:read",
+    inputSchema: { type: "object", properties: {} },
+    run: async (session) => ({
+      status: 200,
+      body: JSON.stringify({
+        environment: session.environment,
+        ...describeSchema(session.snapshot),
+        ids: session.snapshot.models.map((model) => ({
+          model: model.apiId,
+          id: model.id,
+          fields: Object.fromEntries(model.fields.map((field) => [field.apiId, field.id])),
+        })),
+      }),
+    }),
+  },
+  {
+    name: "find_entries",
+    description:
+      'Lists entries of a model. `where` takes the GraphQL API\'s filter keys, e.g. {"title_contains": "launch"} or {"rating_gte": 4}; only filterable fields can be filtered and sorted.',
+    permission: "content:read",
+    inputSchema: {
+      type: "object",
+      properties: {
+        model: modelArg,
+        where: { type: "object", description: "Filter, with keys like field_contains." },
+        orderBy: { type: "string", description: "<field>_ASC or <field>_DESC." },
+        first: { type: "number", description: "Page size, at most 100." },
+        skip: { type: "number" },
+        stage: {
+          type: "string",
+          description: "DRAFT or PUBLISHED; the token's default otherwise.",
+        },
+        locale: localeArg,
+        select: { type: "array", items: { type: "string" }, description: "Fields to return." },
+        populate: { type: "number", description: "Expand references and assets 0–2 levels." },
+      },
+      required: ["model"],
+    },
+    run: async (session, args) =>
+      session.ctx.runQuery(internal.rest.read, {
+        token: session.token,
+        path: { collection: collectionOf(modelOf(session, args)) },
+        params: readParams(args),
+      }),
+  },
+  {
+    name: "get_entry",
+    description: "Reads one entry, or a singleton's entry.",
+    permission: "content:read",
+    inputSchema: {
+      type: "object",
+      properties: {
+        model: modelArg,
+        id: idArg,
+        stage: { type: "string" },
+        locale: localeArg,
+        populate: { type: "number" },
+      },
+      required: ["model"],
+    },
+    run: async (session, args) => {
+      const model = modelOf(session, args);
+      const id = text(args.id);
+      return session.ctx.runQuery(internal.rest.read, {
+        token: session.token,
+        path: { collection: collectionOf(model), ...(id ? { id } : {}) },
+        params: readParams(args),
+      });
+    },
+  },
+  {
+    name: "create_entry",
+    description:
+      "Creates a draft entry from field values by apiId. References and assets take ids; rich text takes ProseMirror JSON. A singleton's entry is created or changed.",
+    permission: "content:create",
+    inputSchema: {
+      type: "object",
+      properties: { model: modelArg, data: { type: "object" }, locale: localeArg },
+      required: ["model", "data"],
+    },
+    run: async (session, args) => {
+      const model = modelOf(session, args);
+      const method = model.kind === "singleton" ? "PUT" : "POST";
+      return write(
+        session,
+        method,
+        { collection: collectionOf(model) },
+        localeParams(args),
+        args.data,
+      );
+    },
+  },
+  {
+    name: "update_entry",
+    description: "Changes an entry's draft: fields left out keep their value, null clears one.",
+    permission: "content:update",
+    inputSchema: {
+      type: "object",
+      properties: { model: modelArg, id: idArg, data: { type: "object" }, locale: localeArg },
+      required: ["model", "data"],
+    },
+    run: async (session, args) => {
+      const path = entryPath(session, args);
+      return write(session, path.id ? "PATCH" : "PUT", path, localeParams(args), args.data);
+    },
+  },
+  {
+    name: "publish_entry",
+    description: "Publishes an entry's draft, in every locale or the ones given.",
+    permission: "content:publish",
+    inputSchema: {
+      type: "object",
+      properties: {
+        model: modelArg,
+        id: idArg,
+        locales: { type: "array", items: { type: "string" } },
+      },
+      required: ["model"],
+    },
+    run: async (session, args) =>
+      write(
+        session,
+        "POST",
+        entryPath(session, args, "publish"),
+        {},
+        {
+          ...(Array.isArray(args.locales) ? { locales: args.locales } : {}),
+        },
+      ),
+  },
+  {
+    name: "unpublish_entry",
+    description: "Takes an entry out of PUBLISHED, in every locale or the ones given.",
+    permission: "content:publish",
+    inputSchema: {
+      type: "object",
+      properties: {
+        model: modelArg,
+        id: idArg,
+        locales: { type: "array", items: { type: "string" } },
+      },
+      required: ["model"],
+    },
+    run: async (session, args) =>
+      write(
+        session,
+        "POST",
+        entryPath(session, args, "unpublish"),
+        {},
+        {
+          ...(Array.isArray(args.locales) ? { locales: args.locales } : {}),
+        },
+      ),
+  },
+  {
+    name: "delete_entry",
+    description: "Deletes an entry with its drafts, published versions and every locale.",
+    permission: "content:delete",
+    inputSchema: {
+      type: "object",
+      properties: { model: modelArg, id: idArg },
+      required: ["model"],
+    },
+    run: async (session, args) => write(session, "DELETE", entryPath(session, args), {}),
+  },
+  {
+    name: "propose_schema_change",
+    description:
+      "Proposes schema ops (createModel, addField, updateField, …, as Tessera's changeset ops, using ids from get_schema and new ids like fld_xxxxxxxxxxxx) as a draft changeset. A person reviews and applies it in the Studio; nothing changes until then.",
+    permission: "schema:write",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "What the change is for." },
+        ops: { type: "array", items: { type: "object" } },
+      },
+      required: ["title", "ops"],
+    },
+    run: async (session, args) => {
+      if (!validate(v.array(schemaOpV), args.ops)) {
+        throw new ToolError("`ops` must be Tessera schema ops; get_schema shows the ids to use.");
+      }
+      const ops: SchemaOp[] = args.ops;
+      return session.ctx.runMutation(internal.management.proposeSchema, {
+        token: session.token,
+        title: text(args.title) ?? "Proposed by an agent",
+        ops,
+      });
+    },
+  },
+];
+
+const result = (id: Message["id"], value: unknown) => ({ jsonrpc: "2.0", id, result: value });
+const failure = (id: Message["id"], code: number, message: string) => ({
+  jsonrpc: "2.0",
+  id,
+  error: { code, message },
+});
+
+async function handle(
+  open: () => Promise<Session | { status: number; body: string }>,
+  message: Message,
+) {
+  const { id, method } = message;
+  const params: Json =
+    typeof message.params === "object" && message.params !== null
+      ? Object.fromEntries(Object.entries(message.params))
+      : {};
+  if (message.jsonrpc !== "2.0" || typeof method !== "string") {
+    return failure(id ?? null, -32600, "Invalid request");
+  }
+  switch (method) {
+    case "initialize": {
+      const asked = text(params.protocolVersion);
+      return result(id, {
+        protocolVersion:
+          asked && SUPPORTED_VERSIONS.includes(asked) ? asked : SUPPORTED_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER_INFO,
+        instructions:
+          "Tessera CMS content for one environment. Call get_schema first; entries are named by model apiId. Writes go to drafts; publishing and schema changes follow the token's permissions, and schema changes are proposals a person applies.",
+      });
+    }
+    case "ping":
+      return result(id, {});
+    case "tools/list": {
+      const session = await open();
+      if ("status" in session) return failure(id, -32001, JSON.parse(session.body).error.message);
+      return result(id, {
+        tools: TOOLS.filter((tool) => session.permissions.includes(tool.permission)).map(
+          ({ name, description, inputSchema }) => ({ name, description, inputSchema }),
+        ),
+      });
+    }
+    case "tools/call": {
+      const session = await open();
+      if ("status" in session) return failure(id, -32001, JSON.parse(session.body).error.message);
+      const tool = TOOLS.find((candidate) => candidate.name === params.name);
+      if (!tool || !session.permissions.includes(tool.permission)) {
+        return failure(id, -32602, `Unknown tool "${String(params.name)}"`);
+      }
+      const args: Json =
+        typeof params.arguments === "object" && params.arguments !== null
+          ? Object.fromEntries(Object.entries(params.arguments))
+          : {};
+      try {
+        const response = await tool.run(session, args);
+        return result(id, {
+          content: [{ type: "text", text: response.body || "Done." }],
+          isError: response.status >= 400,
+        });
+      } catch (cause) {
+        if (!(cause instanceof ToolError)) throw cause;
+        return result(id, { content: [{ type: "text", text: cause.message }], isError: true });
+      }
+    }
+    default:
+      return failure(id, -32601, `Method not found: ${method}`);
+  }
+}
+
+/** Answers one HTTP request to `/mcp`: a message or a batch, given a valid token. */
+export async function handleMcp(ctx: ActionCtx, token: string, body: unknown) {
+  let session: Promise<Session | { status: number; body: string }> | undefined;
+  // The token and schema load once per request, and only when a message needs them.
+  const open = () => {
+    session ??= ctx
+      .runQuery(internal.management.context, { token })
+      .then((context) => ("status" in context ? context : { ctx, token, ...context }));
+    return session;
+  };
+  const messages: unknown[] = Array.isArray(body) ? body : [body];
+  const replies = [];
+  for (const raw of messages) {
+    if (typeof raw !== "object" || raw === null) {
+      replies.push(failure(null, -32600, "Invalid request"));
+      continue;
+    }
+    const message: Message = raw;
+    // Notifications (no id) get no reply.
+    const reply = await handle(open, message);
+    if (message.id !== undefined) replies.push(reply);
+  }
+  if (replies.length === 0) return null;
+  return Array.isArray(body) ? replies : replies[0];
+}

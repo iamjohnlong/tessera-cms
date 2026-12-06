@@ -47,6 +47,7 @@ Unfinished Studio features sit behind flags, off by default. Turn one on with it
 - [GraphQL Content API](docs/CONTENT-API.md)
 - [Webhooks](docs/WEBHOOKS.md)
 - [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
+- [MCP server](docs/MCP.md)
 
 ## License
 

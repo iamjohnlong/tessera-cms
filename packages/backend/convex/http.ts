@@ -5,6 +5,7 @@ import { validate } from "convex-helpers/validators";
 import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
+import { handleMcp } from "./lib/mcp";
 
 const http = httpRouter();
 
@@ -240,6 +241,40 @@ http.route({
     });
     return json(result.status, result.body);
   }),
+});
+
+/** MCP server for AI clients; see `lib/mcp.ts`. Only POST: there's no server-sent stream. */
+http.route({
+  path: "/mcp",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json(
+        400,
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32700, message: "Parse error" },
+        }),
+      );
+    }
+    const reply = await handleMcp(ctx, token, body);
+    return reply === null
+      ? new Response(null, { status: 202, headers: CORS_HEADERS })
+      : json(200, JSON.stringify(reply));
+  }),
+});
+http.route({
+  path: "/mcp",
+  method: "GET",
+  handler: httpAction(
+    async () => new Response(null, { status: 405, headers: { ...CORS_HEADERS, Allow: "POST" } }),
+  ),
 });
 
 http.route({ path: "/graphql", method: "POST", handler: graphqlHandler });

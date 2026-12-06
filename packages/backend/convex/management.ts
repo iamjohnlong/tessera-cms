@@ -1,4 +1,11 @@
-import { applyOps, isDestructiveOp, SchemaError, type SchemaOp, schemaOpV } from "@tessera/core";
+import {
+  applyOps,
+  isDestructiveOp,
+  SchemaError,
+  type SchemaOp,
+  schemaOpV,
+  schemaSnapshotV,
+} from "@tessera/core";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
@@ -134,5 +141,72 @@ export const applySchema = internalMutation({
       confirmDestructive: args.confirmDestructive,
     });
     return json(200, { changesetId, schemaVersion });
+  },
+});
+
+/**
+ * What an MCP session works with: the token's permissions, its environment's name, and the
+ * schema. Errors are a response, like the other management functions.
+ */
+export const context = internalQuery({
+  args: { token: v.string() },
+  returns: v.union(
+    responseV,
+    v.object({
+      permissions: v.array(v.string()),
+      environment: v.string(),
+      snapshot: schemaSnapshotV,
+    }),
+  ),
+  handler: async (ctx, { token: secret }) => {
+    const auth = await caller(ctx, secret);
+    if ("status" in auth) return auth;
+    return {
+      permissions: auth.token.permissions,
+      environment: auth.environment.apiId,
+      snapshot: await loadSnapshot(ctx, auth.environment._id),
+    };
+  },
+});
+
+/**
+ * Stores ops as a draft changeset for a person to review in the Studio; nothing changes until
+ * they apply it. Agents (MCP) propose schema changes this way.
+ */
+export const proposeSchema = internalMutation({
+  args: { token: v.string(), title: v.string(), ops: v.array(schemaOpV) },
+  returns: responseV,
+  handler: async (ctx, args) => {
+    const auth = await caller(ctx, args.token);
+    if ("status" in auth) return auth;
+    const { token, environment } = auth;
+    if (!token.permissions.includes("schema:write")) {
+      return error("FORBIDDEN", "This token can't change the schema: give it schema:write");
+    }
+    const ops: SchemaOp[] = args.ops;
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    try {
+      applyOps(snapshot, ops);
+    } catch (cause) {
+      if (cause instanceof SchemaError) {
+        return error(
+          "INVALID_SCHEMA",
+          "The schema change is invalid",
+          cause.issues.map((issue) => ({ ...issue })),
+        );
+      }
+      throw cause;
+    }
+    const changesetId = await proposeChangeset(ctx, {
+      environment,
+      userId: `${TOKEN_ACTOR}${token._id}`,
+      title: args.title,
+      source: "agent",
+      ops,
+    });
+    return json(200, {
+      changesetId,
+      destructive: ops.some((op) => isDestructiveOp(op, snapshot)),
+    });
   },
 });

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EnumerationDetail, EnumerationDrawer } from "~/components/schema/EnumerationPanel";
 import { KIND_LABELS } from "~/components/schema/labels";
 import { ModelDetail, ModelDrawer } from "~/components/schema/ModelPanel";
+import { ProposedChanges } from "~/components/schema/ProposedChanges";
 import { SchemaEditProvider } from "~/components/schema/schemaEdit";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -89,6 +90,9 @@ function SchemaPage() {
           </ul>
         </div>
         <div class="min-w-0 flex-1 p-6">
+          <Show when={workspace().permissions.includes("schema:write")}>
+            <ProposedChanges />
+          </Show>
           <Switch
             fallback={<p class="text-sm text-muted">Add a model to start shaping your content.</p>}
           >
