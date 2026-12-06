@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import {
   FIELD_TYPES,
@@ -17,6 +16,7 @@ import {
 import {
   Badge,
   Button,
+  FormDrawer,
   MultiSelectField,
   NumberField,
   SelectField,
@@ -32,14 +32,6 @@ import {
   AlertDialogTitle,
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
 import { z } from "zod";
@@ -110,7 +102,7 @@ function SchemaPage() {
       <div class="flex w-64 shrink-0 flex-col gap-4 border-r border-line p-4">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold">Models</h2>
-          <AddModelDialog />
+          <AddModelDrawer />
         </div>
         <ul class="flex flex-col gap-1" aria-label="Models">
           <For each={models()} fallback={<li class="text-xs text-muted">No models yet.</li>}>
@@ -184,7 +176,7 @@ function ModelDetail(props: { model: ModelDef }) {
             {props.model.apiId} · {props.model.pluralApiId}
           </p>
         </div>
-        <AddFieldDialog model={props.model} />
+        <AddFieldDrawer model={props.model} />
       </div>
       <table class="w-full border-collapse text-sm">
         <thead class="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
@@ -288,43 +280,7 @@ function IssueList(props: { issues: string[] }) {
   );
 }
 
-function SchemaDialog(props: {
-  trigger: string;
-  title: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSubmit: () => void;
-  submitLabel: string;
-  submitting: boolean;
-  children: JSX.Element;
-}) {
-  return (
-    <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
-      <DialogTrigger data-variant="solid">{props.trigger}</DialogTrigger>
-      <DialogBackdrop />
-      <DialogContent class="max-h-[90vh] w-full max-w-lg overflow-y-auto">
-        <form
-          class="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            props.onSubmit();
-          }}
-        >
-          <DialogTitle class="text-lg font-semibold">{props.title}</DialogTitle>
-          {props.children}
-          <div class="flex justify-end gap-2">
-            <DialogClose>Cancel</DialogClose>
-            <Button type="submit" variant="solid" disabled={props.submitting}>
-              {props.submitLabel}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AddModelDialog() {
+function AddModelDrawer() {
   const workspace = useWorkspace();
   const changeSchema = useSchemaChange();
   const navigate = Route.useNavigate();
@@ -360,7 +316,7 @@ function AddModelDialog() {
   });
 
   return (
-    <SchemaDialog
+    <FormDrawer
       trigger="Add model"
       title="Add model"
       open={open()}
@@ -404,7 +360,7 @@ function AddModelDialog() {
         onValueChange={(value) => form.setValue("kind", (value ?? "model") as ModelKind)}
       />
       <IssueList issues={issues()} />
-    </SchemaDialog>
+    </FormDrawer>
   );
 }
 
@@ -492,7 +448,7 @@ const EMPTY_FIELD_FORM: FieldFormValues = {
   pattern: "",
 };
 
-function AddFieldDialog(props: { model: ModelDef }) {
+function AddFieldDrawer(props: { model: ModelDef }) {
   const workspace = useWorkspace();
   const changeSchema = useSchemaChange();
   const [open, setOpen] = createSignal(false);
@@ -547,7 +503,7 @@ function AddFieldDialog(props: { model: ModelDef }) {
   );
 
   return (
-    <SchemaDialog
+    <FormDrawer
       trigger="Add field"
       title={`Add field to ${props.model.displayName}`}
       open={open()}
@@ -670,6 +626,6 @@ function AddFieldDialog(props: { model: ModelDef }) {
         </div>
       </Show>
       <IssueList issues={issues()} />
-    </SchemaDialog>
+    </FormDrawer>
   );
 }

@@ -136,9 +136,9 @@ export function NumberField(
         required={props.required}
       >
         <NumberInputGroup>
-          <NumberInputDecrement aria-label={`Decrease ${props.label}`}>−</NumberInputDecrement>
+          <NumberInputDecrement aria-label={`Decrease ${props.label}`} />
           <NumberInputControl />
-          <NumberInputIncrement aria-label={`Increase ${props.label}`}>+</NumberInputIncrement>
+          <NumberInputIncrement aria-label={`Increase ${props.label}`} />
         </NumberInputGroup>
       </NumberInput>
     </FieldShell>
@@ -152,9 +152,10 @@ export function SwitchField(
     <Field
       name={props.name}
       disabled={props.disabled}
-      class="flex items-center justify-between gap-3 text-sm"
+      class="flex-row items-center justify-between gap-3 text-sm"
     >
-      <span class="flex flex-col">
+      {/* ui-sdk's field is a column; this one is a row: text on the left, the switch on the right. */}
+      <span class="flex min-w-0 flex-col items-start text-left">
         <FieldLabel class="font-medium">{props.label}</FieldLabel>
         {props.description ? (
           <FieldDescription class="text-xs text-muted">{props.description}</FieldDescription>
