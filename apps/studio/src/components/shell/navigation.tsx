@@ -1,0 +1,268 @@
+import { useQuery } from "@tanstack/solid-query";
+import { Link, useMatches, useNavigate } from "@tanstack/solid-router";
+import { convexQuery } from "@tessera/convex-solid";
+import { Icon, SidebarGroup, SidebarItem, sidebarItemClass } from "@tessera/ui";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import { For, Loading, Show } from "solid-js";
+import { api } from "~/lib/convex";
+import { useWorkspace } from "~/lib/workspace";
+import { Monogram } from "./AppShell";
+import { Breadcrumbs } from "./Breadcrumbs";
+
+/** A project's initial at icon size, so it still reads when the sidebar is collapsed. */
+function ProjectIcon(props: { name: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      class="flex size-4 shrink-0 items-center justify-center rounded bg-indigo-100 text-[10px] font-semibold uppercase text-indigo-700"
+    >
+      {props.name.charAt(0)}
+    </span>
+  );
+}
+
+/** Sidebar header outside a project: the product mark. */
+export function BrandHeader() {
+  return (
+    <div class={`${sidebarItemClass("lg")} hover:bg-transparent`}>
+      <Monogram text="Tessera" />
+      <span class="flex min-w-0 flex-col leading-tight">
+        <span class="truncate font-semibold">Tessera</span>
+        <span class="truncate text-xs text-muted">Studio</span>
+      </span>
+    </div>
+  );
+}
+
+/** Every project the caller can open. */
+export function ProjectsGroup() {
+  const projects = useQuery(() => convexQuery(api.projects.list, {}));
+  return (
+    <SidebarGroup label="Projects">
+      <Loading>
+        <For each={projects.data}>
+          {(project) => (
+            <SidebarItem
+              label={project.name}
+              icon={<ProjectIcon name={project.name} />}
+              render={(attributes) => (
+                <Link
+                  {...attributes}
+                  to="/projects/$slug"
+                  params={{ slug: project.slug }}
+                  search={{ env: "main" }}
+                />
+              )}
+            />
+          )}
+        </For>
+      </Loading>
+    </SidebarGroup>
+  );
+}
+
+/** Sidebar header inside a project: the current project and environment, and a menu to switch. */
+export function ProjectSwitcher() {
+  const workspace = useWorkspace();
+  const navigate = useNavigate();
+  const projects = useQuery(() => convexQuery(api.projects.list, {}));
+
+  return (
+    <Menu
+      onAction={(value) => {
+        if (value === "__all") void navigate({ to: "/projects" });
+        else
+          void navigate({
+            to: "/projects/$slug",
+            params: { slug: String(value) },
+            search: { env: "main" },
+          });
+      }}
+    >
+      <MenuTrigger
+        class={sidebarItemClass("lg")}
+        aria-label={`Project: ${workspace().project.name}`}
+      >
+        <Monogram text={workspace().project.name} />
+        <span class="flex min-w-0 flex-1 flex-col leading-tight">
+          <span class="truncate font-semibold">{workspace().project.name}</span>
+          <span class="truncate text-xs text-muted">{workspace().environment.displayName}</span>
+        </span>
+        <Icon name="chevronsUpDown" class="ml-auto size-4 text-muted" />
+      </MenuTrigger>
+      <MenuContent side="bottom" align="start" class="min-w-60">
+        <MenuGroup>
+          <MenuGroupLabel>Projects</MenuGroupLabel>
+          <Loading>
+            <For each={projects.data}>
+              {(project) => (
+                <MenuItem value={project.slug}>
+                  <ProjectIcon name={project.name} />
+                  <span class="flex-1">{project.name}</span>
+                  <Show when={project.slug === workspace().project.slug}>
+                    <Icon name="check" label="Current project" />
+                  </Show>
+                </MenuItem>
+              )}
+            </For>
+          </Loading>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuItem value="__all">
+          <Icon name="layoutGrid" />
+          All projects
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** A project's navigation: building the schema and API, its content by model, and settings. */
+export function ProjectNavigation() {
+  const workspace = useWorkspace();
+  const slug = () => workspace().project.slug;
+  const env = () => workspace().environment.apiId;
+  const contentModels = () =>
+    workspace().snapshot.models.filter((model) => model.kind !== "component");
+
+  return (
+    <>
+      <SidebarGroup label="Build">
+        <SidebarItem
+          label="Schema"
+          icon={<Icon name="database" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/schema"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+        <SidebarItem
+          label="API playground"
+          icon={<Icon name="terminal" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/playground"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+      </SidebarGroup>
+      <SidebarGroup label="Content">
+        <For
+          each={contentModels()}
+          fallback={
+            <li class="px-2 py-1 text-xs text-muted group-data-[state=collapsed]/sidebar:hidden">
+              No models yet
+            </li>
+          }
+        >
+          {(model) => (
+            <SidebarItem
+              label={model.displayName}
+              icon={<Icon name={model.kind === "singleton" ? "appWindow" : "fileText"} />}
+              render={(attributes) => (
+                <Link
+                  {...attributes}
+                  to="/projects/$slug/content/$modelApiId"
+                  params={{ slug: slug(), modelApiId: model.apiId }}
+                  search={{ env: env() }}
+                />
+              )}
+            />
+          )}
+        </For>
+      </SidebarGroup>
+      <SidebarGroup label="Project">
+        <SidebarItem
+          label="Settings"
+          icon={<Icon name="settings" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/settings"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+      </SidebarGroup>
+    </>
+  );
+}
+
+const PAGE_LABELS: Record<string, string> = {
+  "/_authed/projects/$slug/schema": "Schema",
+  "/_authed/projects/$slug/playground": "API playground",
+  "/_authed/projects/$slug/settings": "Settings",
+};
+const CRUMB_LINK = "truncate no-underline hover:text-slate-900 dark:hover:text-slate-100";
+
+/** The trail for the current project page, from the route that matched. */
+export function ProjectBreadcrumbs() {
+  const workspace = useWorkspace();
+  const matches = useMatches();
+  const slug = () => workspace().project.slug;
+  const env = () => workspace().environment.apiId;
+  const leaf = () => matches().at(-1);
+  const params = (): Record<string, unknown> => ({ ...leaf()?.params });
+  const modelApiId = () => {
+    const value = params().modelApiId;
+    return typeof value === "string" ? value : "";
+  };
+  const model = () => workspace().snapshot.models.find((m) => m.apiId === modelApiId());
+  const project = () => ({
+    label: workspace().project.name,
+    link: (label: string) => (
+      <Link
+        to="/projects/$slug"
+        params={{ slug: slug() }}
+        search={{ env: env() }}
+        class={CRUMB_LINK}
+      >
+        {label}
+      </Link>
+    ),
+  });
+  const modelCrumb = () => ({
+    label: model()?.displayName ?? modelApiId(),
+    link: (label: string) => (
+      <Link
+        to="/projects/$slug/content/$modelApiId"
+        params={{ slug: slug(), modelApiId: modelApiId() }}
+        search={{ env: env() }}
+        class={CRUMB_LINK}
+      >
+        {label}
+      </Link>
+    ),
+  });
+  const crumbs = () => {
+    const routeId = leaf()?.routeId ?? "";
+    const page = PAGE_LABELS[routeId];
+    if (page) return [project(), { label: page }];
+    if (routeId === "/_authed/projects/$slug/content/$modelApiId/") {
+      return [project(), { label: "Content" }, modelCrumb()];
+    }
+    if (routeId === "/_authed/projects/$slug/content/$modelApiId/$entryId") {
+      const entry = params().entryId === "new" ? "New entry" : "Edit entry";
+      return [project(), { label: "Content" }, modelCrumb(), { label: entry }];
+    }
+    return [project()];
+  };
+
+  return <Breadcrumbs crumbs={crumbs()} />;
+}

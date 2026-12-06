@@ -7,6 +7,9 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { z } from "zod";
 import { Spinner } from "~/components/Spinner";
+import { AppShell } from "~/components/shell/AppShell";
+import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
+import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -20,41 +23,47 @@ function ProjectsPage() {
   const projects = useQuery(() => convexQuery(api.projects.list, {}));
   const me = useQuery(() => convexQuery(api.instance.me, {}));
   return (
-    <main class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <Loading fallback={<Spinner />}>
-        <div class="flex items-center justify-between">
-          <h1 class="text-xl font-semibold">Projects</h1>
-          <Show when={me.data.role === "owner" || me.data.role === "admin"}>
-            <NewProjectDrawer />
-          </Show>
-        </div>
-        <ul
-          class="flex flex-col divide-y divide-line rounded-xl border border-line"
-          aria-label="Projects"
-        >
-          <For
-            each={projects.data}
-            fallback={
-              <li class="p-4 text-sm text-muted">No projects yet. Create the first one.</li>
-            }
+    <AppShell
+      header={<BrandHeader />}
+      navigation={<ProjectsGroup />}
+      breadcrumbs={<Breadcrumbs crumbs={[{ label: "Projects" }]} />}
+    >
+      <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+        <Loading fallback={<Spinner />}>
+          <div class="flex items-center justify-between">
+            <h1 class="text-xl font-semibold">Projects</h1>
+            <Show when={me.data.role === "owner" || me.data.role === "admin"}>
+              <NewProjectDrawer />
+            </Show>
+          </div>
+          <ul
+            class="flex flex-col divide-y divide-line rounded-xl border border-line"
+            aria-label="Projects"
           >
-            {(project) => (
-              <li class="flex items-center justify-between p-4">
-                <Link
-                  to="/projects/$slug"
-                  params={{ slug: project.slug }}
-                  search={{ env: "main" }}
-                  class="font-medium hover:underline"
-                >
-                  {project.name}
-                </Link>
-                <span class="font-mono text-xs text-muted">{project.slug}</span>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Loading>
-    </main>
+            <For
+              each={projects.data}
+              fallback={
+                <li class="p-4 text-sm text-muted">No projects yet. Create the first one.</li>
+              }
+            >
+              {(project) => (
+                <li class="flex items-center justify-between p-4">
+                  <Link
+                    to="/projects/$slug"
+                    params={{ slug: project.slug }}
+                    search={{ env: "main" }}
+                    class="font-medium hover:underline"
+                  >
+                    {project.name}
+                  </Link>
+                  <span class="font-mono text-xs text-muted">{project.slug}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Loading>
+      </div>
+    </AppShell>
   );
 }
 

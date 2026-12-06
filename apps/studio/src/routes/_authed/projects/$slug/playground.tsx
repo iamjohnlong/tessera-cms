@@ -90,7 +90,7 @@ function PlaygroundPage() {
   );
 
   return (
-    <div class="flex h-[calc(100vh-57px)] flex-col gap-3 p-4">
+    <div class="flex h-[calc(100svh-3.5rem)] flex-col gap-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-semibold">API playground</h1>

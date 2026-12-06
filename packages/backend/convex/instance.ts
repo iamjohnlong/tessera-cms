@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { components } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { getInstanceRole } from "./lib/access";
 import { requireUserId } from "./lib/auth";
@@ -20,12 +21,20 @@ export const ensureMember = mutation({
   },
 });
 
-/** The caller's instance role, or null before `ensureMember` ran. */
+/** The caller's username and instance role (null before `ensureMember` ran). */
 export const me = query({
   args: {},
-  returns: v.object({ userId: v.string(), role: v.union(instanceRoleV, v.null()) }),
+  returns: v.object({
+    userId: v.string(),
+    username: v.union(v.string(), v.null()),
+    role: v.union(instanceRoleV, v.null()),
+  }),
   handler: async (ctx) => {
     const userId = await requireUserId(ctx);
-    return { userId, role: await getInstanceRole(ctx, userId) };
+    const [username, role] = await Promise.all([
+      ctx.runQuery(components.authUsername.public.getUsername, { userId }),
+      getInstanceRole(ctx, userId),
+    ]);
+    return { userId, username, role };
   },
 });

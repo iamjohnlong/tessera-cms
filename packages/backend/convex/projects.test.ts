@@ -18,6 +18,7 @@ describe("instance membership", () => {
     expect(await alice.mutation(api.instance.ensureMember, {})).toBe("owner");
     expect(await alice.mutation(api.instance.ensureMember, {})).toBe("owner");
     expect(await bob.mutation(api.instance.ensureMember, {})).toBe("member");
+    expect(await bob.query(api.instance.me, {})).toMatchObject({ username: "bob", role: "member" });
   });
 
   it("rejects callers without a session", async () => {
