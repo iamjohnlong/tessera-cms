@@ -5,6 +5,7 @@ import {
   fieldConfigV,
   fieldDefV,
   modelDefV,
+  modelKindV,
   validationsV,
   visibilityV,
 } from "./schemaTypes";
@@ -31,6 +32,8 @@ export const fieldPatchV = v.object({
 
 export const modelPatchV = v.object({
   apiId: v.optional(v.string()),
+  /** Changing a model's kind can strand its entries, so it counts as destructive. */
+  kind: v.optional(modelKindV),
   pluralApiId: v.optional(v.string()),
   displayName: v.optional(v.string()),
   description: v.optional(v.union(v.string(), v.null())),

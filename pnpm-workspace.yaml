@@ -70,3 +70,7 @@ catalog:
   "@tiptap/extension-table": 3.35.1
   "@tiptap/extensions": 3.35.1
   "@tiptap/suggestion": 3.35.1
+
+  # Oracle testing (preview)
+  "@tanstack/oracles": 0.0.1
+  fast-check: 4.11.0

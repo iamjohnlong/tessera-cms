@@ -499,8 +499,8 @@ function checkComponentCycles(
 }
 
 /**
- * True when applying `op` to `before` can lose content: deletions, removed enum values,
- * moving values between locales, or collapsing a list into a single value.
+ * True when applying `op` to `before` can lose content: deletions, removed enum values, a
+ * changed model kind, moving values between locales, or collapsing a list into a single value.
  */
 export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
   switch (op.op) {
@@ -513,6 +513,10 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
       const enumeration = before.enumerations.find((e) => e.id === op.enumerationId);
       const kept = new Set(op.patch.values.map((value) => value.id));
       return enumeration?.values.some((value) => !kept.has(value.id)) ?? false;
+    }
+    case "updateModel": {
+      const model = before.models.find((candidate) => candidate.id === op.modelId);
+      return op.patch.kind !== undefined && model !== undefined && op.patch.kind !== model.kind;
     }
     case "updateField": {
       const field = before.models

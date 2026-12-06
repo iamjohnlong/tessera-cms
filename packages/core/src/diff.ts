@@ -1,10 +1,11 @@
 import { applyOpsUnchecked } from "./applyOps";
 import type { EnumerationPatch, FieldPatch, ModelPatch, SchemaOp } from "./ops";
-import type { ModelDef, SchemaSnapshot } from "./schemaTypes";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 const ENUMERATION_PATCH_KEYS = ["apiId", "displayName", "values"] as const;
 const MODEL_PATCH_KEYS = [
   "apiId",
+  "kind",
   "pluralApiId",
   "displayName",
   "description",
@@ -82,7 +83,9 @@ export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[
     }
     for (const targetField of target.fields) {
       const field = current().fields.find((candidate) => candidate.id === targetField.id);
-      const patch = field && patchOf(field, targetField, FIELD_PATCH_KEYS);
+      const patch =
+        field &&
+        patchOf(withoutNullInitial(field), withoutNullInitial(targetField), FIELD_PATCH_KEYS);
       if (patch) {
         emit({ op: "updateField", modelId, fieldId: targetField.id, patch: patch as FieldPatch });
       }
@@ -111,6 +114,13 @@ export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[
     }
   }
   return ops;
+}
+
+/** An `initialValue` of `null` means no initial value, so fields compare without it. */
+function withoutNullInitial(field: FieldDef): FieldDef {
+  if (field.initialValue !== null) return field;
+  const { initialValue: _none, ...rest } = field;
+  return rest;
 }
 
 /** The changed keys of `to` relative to `from`; a key missing from `to` becomes `null`. */
