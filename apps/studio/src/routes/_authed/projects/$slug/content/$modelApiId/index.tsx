@@ -44,6 +44,7 @@ import {
 } from "~/components/table/ViewControls";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
+import { flags } from "~/lib/flags";
 import { useWorkspace } from "~/lib/workspace";
 
 /** Unsaved table settings travel in the URL, so a reload or a shared link keeps them. */
@@ -124,7 +125,9 @@ function ModelEntries(props: { model: ModelDef }) {
   const dirty = () => search().cfg !== undefined;
   const canShare = () => workspace().permissions.includes("content:publish");
   const editable = () =>
-    search().stage === "DRAFT" && workspace().permissions.includes("content:update");
+    flags.tableCellEditing &&
+    search().stage === "DRAFT" &&
+    workspace().permissions.includes("content:update");
   const searchable = () => props.model.fields.some((field) => field.searchable);
   const text = () => search().q?.trim() ?? "";
   const groups = () => [

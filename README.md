@@ -31,6 +31,12 @@ pnpm dev        # runs `convex dev` (backend) and `vite dev` (studio) together
 
 Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
 
+Unfinished Studio features sit behind flags, off by default. Turn one on with its variable in `apps/studio/.env.local` and restart `pnpm dev`:
+
+| Variable                            | Feature                                      |
+| ----------------------------------- | -------------------------------------------- |
+| `VITE_FLAG_TABLE_CELL_EDITING=true` | Edit field values in the entry table's cells |
+
 ## Documentation
 
 - [Feature catalog](docs/FEATURES.md)
