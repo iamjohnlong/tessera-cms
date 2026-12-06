@@ -373,6 +373,9 @@ importers:
       '@edge-runtime/vm':
         specifier: 'catalog:'
         version: 5.0.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.1.1-rc

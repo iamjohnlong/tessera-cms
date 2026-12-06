@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "convex dev --typecheck disable",
     "codegen": "convex codegen --typecheck disable",
-    "typecheck": "tsc -p convex",
-    "test": "vitest run"
+    "typecheck": "tsc -p convex && tsc -p scripts",
+    "test": "vitest run",
+    "seed:demo": "node --env-file-if-exists=.env.local scripts/seed-demo.ts"
   },
   "dependencies": {
     "@convex-dev/auth": "catalog:",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
+    "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "convex-test": "catalog:",
     "vite": "catalog:",
