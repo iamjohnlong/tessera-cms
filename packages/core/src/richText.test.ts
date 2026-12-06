@@ -84,6 +84,37 @@ describe("parseRichText", () => {
     );
     expect(problem({ type: "doc", content: [{ type: "embed", attrs: {} }] }, true)).toMatch(/id/);
   });
+
+  it("accepts http(s), mailto and path links, and rejects every other link target", () => {
+    const accepts = (href: string) =>
+      "document" in
+      parseRichText(
+        { type: "doc", content: [paragraph(text("x", [{ type: "link", attrs: { href } }]))] },
+        { embeds: false },
+      );
+    for (const href of [
+      "https://a.dev",
+      "HTTP://a.dev",
+      "mailto:a@b.dev",
+      "/docs",
+      "#top",
+      "?q=1",
+    ]) {
+      expect(accepts(href), href).toBe(true);
+    }
+    for (const href of [
+      "javascript:alert(1)",
+      "JaVaScRiPt:alert(1)",
+      " javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "data:text/html,<script>",
+      "vbscript:x",
+      "docs/page",
+      "",
+    ]) {
+      expect(accepts(href), JSON.stringify(href)).toBe(false);
+    }
+  });
 });
 
 describe("richTextEmbeds", () => {

@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera/core";
+import { type FieldDef, isSafeLinkHref, type ModelDef } from "@tessera/core";
 import { Button, TextField } from "@tessera/ui";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
@@ -16,7 +16,6 @@ import { useWorkspace } from "~/lib/workspace";
 import { Embed, type SlashItem, type SlashMenuState, slashCommands } from "./extensions";
 
 /** Links keep to web, mail and relative URLs: the same ones the renderers output. */
-const SAFE_HREF = /^(https?:\/\/|mailto:|[/#?])/i;
 
 const TOOL_CLASS =
   "inline-flex h-7 min-w-7 items-center justify-center rounded border-0 bg-transparent px-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 aria-pressed:bg-indigo-100 aria-pressed:text-indigo-800 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-pressed:bg-indigo-950 dark:aria-pressed:text-indigo-200";
@@ -257,8 +256,8 @@ export function RichTextEditor(props: {
   };
   const applyLink = () => {
     const value = href().trim();
-    if (!SAFE_HREF.test(value)) {
-      setLinkError("Use an http(s) or mailto link, or a path starting with /");
+    if (!isSafeLinkHref(value)) {
+      setLinkError("Use an http(s) or mailto link, or a path starting with /, # or ?");
       return;
     }
     run((e) => {

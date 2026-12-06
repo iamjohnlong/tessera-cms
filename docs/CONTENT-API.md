@@ -47,7 +47,7 @@ Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`
 
 List fields are lists. Fields are nullable, since drafts may lack required values.
 
-**Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (http(s), mailto, relative), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
+**Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (to http(s) and mailto addresses, or paths starting with `/`, `#` or `?`), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
 
 ## Assets
 

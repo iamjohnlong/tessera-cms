@@ -59,7 +59,10 @@ const MARK_TYPES: Record<string, AttrCheck | null> = {
   underline: null,
   strike: null,
   code: null,
-  link: (attrs) => (typeof attrs.href === "string" ? null : "A link needs an href"),
+  link: (attrs) =>
+    typeof attrs.href === "string" && isSafeLinkHref(attrs.href)
+      ? null
+      : "A link must go to an http(s) or mailto address, or a path starting with /, # or ?",
 };
 
 const MAX_DEPTH = 32;
@@ -210,11 +213,18 @@ const ESCAPES: Record<string, string> = {
 export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 
+/**
+ * Whether a link may point at `href`: http(s) and mailto addresses, and paths starting with
+ * `/`, `#` or `?`. Anything else, such as `javascript:` or `data:`, could run script or load
+ * content where the link is rendered.
+ */
+export function isSafeLinkHref(href: string): boolean {
+  const trimmed = href.trim();
+  return /^(https?:|mailto:)/i.test(trimmed) || /^[/#?]/.test(trimmed);
+}
+
 function safeHref(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const href = value.trim();
-  if (/^(https?:|mailto:)/i.test(href) || /^[/#?]/.test(href)) return href;
-  return null;
+  return typeof value === "string" && isSafeLinkHref(value) ? value.trim() : null;
 }
 
 export interface RichTextRenderOptions {
