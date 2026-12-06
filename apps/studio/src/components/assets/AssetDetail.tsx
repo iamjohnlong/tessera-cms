@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexAction, useConvexMutation } from "@tessera/convex-solid";
 import { Button, SelectField, TextAreaField, TextField } from "@tessera/ui";
 import {
   AlertDialog,
@@ -96,6 +96,9 @@ function AssetForm(props: {
   const confirmDelete = createConfirm();
   const [fileName, setFileName] = createSignal(props.asset.fileName);
   const [alt, setAlt] = createSignal(props.asset.alt[props.locale] ?? "");
+  // A suggestion only fills the field; saving is still the person's call.
+  const suggestAlt = useConvexAction(api.assist.altText);
+  const [suggesting, setSuggesting] = createSignal(false);
   const [title, setTitle] = createSignal(props.asset.title[props.locale] ?? "");
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
@@ -273,6 +276,27 @@ function AssetForm(props: {
             onValueChange={setAlt}
             disabled={!canEdit()}
           />
+          <Show when={canEdit() && props.asset.mimeType.startsWith("image/")}>
+            <div>
+              <Button
+                variant="outline"
+                disabled={suggesting()}
+                onClick={() => {
+                  setSuggesting(true);
+                  void suggestAlt({ assetId: props.asset._id, locale: props.locale })
+                    .then((text) => setAlt(text))
+                    .catch((cause) =>
+                      toast("Couldn't suggest alt text", {
+                        description: toAppError(cause).message,
+                      }),
+                    )
+                    .finally(() => setSuggesting(false));
+                }}
+              >
+                {suggesting() ? "Looking at the image…" : "✦ Suggest alt text"}
+              </Button>
+            </div>
+          </Show>
           <TextField label="Title" value={title()} onValueChange={setTitle} disabled={!canEdit()} />
           <Show when={error()}>
             <p role="alert" class="m-0 text-xs text-red-600">

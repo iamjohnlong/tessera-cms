@@ -15,6 +15,11 @@
     "@tessera/core": "workspace:*",
     "convex": "catalog:",
     "convex-helpers": "catalog:",
+    "@convex-dev/agent": "catalog:",
+    "ai": "catalog:",
+    "@ai-sdk/anthropic": "catalog:",
+    "@ai-sdk/provider": "catalog:",
+    "@ai-sdk/provider-utils": "catalog:",
     "graphql": "catalog:"
   },
   "devDependencies": {

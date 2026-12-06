@@ -28,6 +28,7 @@ import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
 import { FieldInput } from "./FieldInput";
 import { type FormValues, toData, toFormValues } from "./formValues";
 import { FieldPresence, PresenceAvatars, usePresence } from "./Presence";
@@ -318,7 +319,12 @@ export function EntryEditor(props: {
         <div class="flex flex-wrap gap-2">
           {props.actions}
           <Show when={(props.entry || createdId()) && can("content:delete")}>
-            <Button variant="destructive" disabled={busy()} onClick={() => void onDelete()}>
+            <Button
+              variant="destructive"
+              disabled={busy()}
+              data-agent-confirm="Deletes this entry, its published versions and every locale"
+              onClick={() => void onDelete()}
+            >
               Delete
             </Button>
           </Show>
@@ -378,6 +384,16 @@ export function EntryEditor(props: {
             <div class="absolute top-0 right-0 flex items-center gap-2">
               <Show when={savedId()}>
                 {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
+              </Show>
+              <Show when={ASSISTED_TYPES[field.type] && canSave()}>
+                <AssistMenu
+                  model={props.model}
+                  field={field}
+                  value={form.values()[field.apiId]}
+                  values={() => form.values()}
+                  locale={props.locale}
+                  onUse={(value) => form.setValue(field.apiId, value)}
+                />
               </Show>
               {props.fieldAddon?.(field)}
             </div>

@@ -4,6 +4,7 @@ import { convexQuery } from "@tessera/convex-solid";
 import { Loading, Show } from "solid-js";
 import { z } from "zod";
 import { CommandMenu } from "~/components/CommandMenu";
+import { CopilotButton } from "~/components/copilot/Copilot";
 import { Spinner } from "~/components/Spinner";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
@@ -67,7 +68,12 @@ function ProjectLayout() {
             header={<ProjectSwitcher />}
             navigation={<ProjectNavigation />}
             breadcrumbs={<ProjectBreadcrumbs />}
-            actions={<CommandMenu />}
+            actions={
+              <>
+                <CopilotButton />
+                <CommandMenu />
+              </>
+            }
           >
             <Outlet />
           </AppShell>

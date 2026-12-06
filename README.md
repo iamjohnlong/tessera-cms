@@ -48,6 +48,7 @@ Unfinished Studio features sit behind flags, off by default. Turn one on with it
 - [Webhooks](docs/WEBHOOKS.md)
 - [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
 - [MCP server](docs/MCP.md)
+- [AI: Copilot and AI Assist](docs/AI.md)
 
 ## License
 

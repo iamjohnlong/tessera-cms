@@ -231,6 +231,22 @@ export default defineSchema({
     .index("by_comment", ["commentId"])
     .index("by_entry", ["entryId"]),
 
+  /**
+   * A member's Copilot conversation in an environment: its Agent thread, the turn being answered
+   * (the prompt message), and the page tools the Studio offers it.
+   */
+  copilotThreads: defineTable({
+    userId: v.string(),
+    environmentId: v.id("environments"),
+    threadId: v.string(),
+    status: v.union(v.literal("idle"), v.literal("thinking"), v.literal("waitingForPage")),
+    promptMessageId: v.optional(v.string()),
+    error: v.optional(v.string()),
+    pageTools: v.array(
+      v.object({ name: v.string(), description: v.string(), inputSchema: v.any() }),
+    ),
+  }).index("by_user_environment", ["userId", "environmentId"]),
+
   /** Entries a member starred, for the command menu. */
   favorites: defineTable({
     userId: v.string(),

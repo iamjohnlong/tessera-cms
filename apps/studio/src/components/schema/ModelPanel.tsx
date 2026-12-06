@@ -76,7 +76,11 @@ export function ModelDetail(props: { model: ModelDef }) {
         </div>
         <Show when={canEdit()}>
           <div class="flex gap-2">
-            <Button variant="destructive" onClick={deleteModel}>
+            <Button
+              variant="destructive"
+              data-agent-confirm="Deletes this model and all its entries"
+              onClick={deleteModel}
+            >
               Delete model
             </Button>
             <ModelDrawer model={props.model} />

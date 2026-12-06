@@ -52,6 +52,13 @@ catalog:
   # Content API
   graphql: 17.1.0
 
+  # AI: Model Copilot and AI Assist (the user's Anthropic key)
+  "@convex-dev/agent": 0.7.11
+  ai: 7.1.1
+  "@ai-sdk/anthropic": 4.0.115
+  "@ai-sdk/provider": 4.0.40
+  "@ai-sdk/provider-utils": 5.0.88
+
   # CLI: bundles the command, and loads tessera.config.ts
   esbuild: 0.27.0
 

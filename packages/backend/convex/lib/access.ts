@@ -49,19 +49,30 @@ export async function requirePermission(
 ): Promise<Access> {
   const userId = await requireUserId(ctx);
   if (!(await ctx.db.get(projectId))) fail("NOT_FOUND", "Project not found");
-  const instanceRole = await getInstanceRole(ctx, userId);
-  if (instanceRole === "owner" || instanceRole === "admin") {
-    return { userId, permissions: PERMISSIONS };
-  }
-  const member = await ctx.db
-    .query("projectMembers")
-    .withIndex("by_project_user", (q) => q.eq("projectId", projectId).eq("userId", userId))
-    .unique();
-  if (!member) fail("NOT_FOUND", "Project not found");
-  const role = await ctx.db.get(member.roleId);
-  const permissions = (role?.permissions ?? []) as Permission[];
+  const permissions = await permissionsOf(ctx, projectId, userId);
+  if (!permissions) fail("NOT_FOUND", "Project not found");
   if (!permissions.includes(permission)) {
     fail("FORBIDDEN", `Your role doesn't allow ${permission}`);
   }
   return { userId, permissions };
+}
+
+/**
+ * What `userId` may do in a project, or null when they aren't a member. For work that runs on a
+ * person's behalf without their session, like an agent's scheduled turn.
+ */
+export async function permissionsOf(
+  ctx: QueryCtx | MutationCtx,
+  projectId: Id<"projects">,
+  userId: string,
+): Promise<readonly Permission[] | null> {
+  const instanceRole = await getInstanceRole(ctx, userId);
+  if (instanceRole === "owner" || instanceRole === "admin") return PERMISSIONS;
+  const member = await ctx.db
+    .query("projectMembers")
+    .withIndex("by_project_user", (q) => q.eq("projectId", projectId).eq("userId", userId))
+    .unique();
+  if (!member) return null;
+  const role = await ctx.db.get(member.roleId);
+  return (role?.permissions ?? []) as Permission[];
 }

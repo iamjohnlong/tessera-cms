@@ -2,6 +2,7 @@
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerUsername } from "@convex-dev/auth/components/username/test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
+import { register as registerAgent } from "@convex-dev/agent/test";
 import type { FieldDef, ModelDef, SchemaOp } from "@tessera/core";
 import { ConvexError } from "convex/values";
 import { convexTest, type TestConvex, type TestConvexForDataModel } from "convex-test";
@@ -26,6 +27,7 @@ export function newBackend(): Backend {
   registerCore(t);
   registerPassword(t);
   registerUsername(t);
+  registerAgent(t);
   return t;
 }
 

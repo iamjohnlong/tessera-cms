@@ -10,10 +10,12 @@
 
 import type * as apiTokens from "../apiTokens.js";
 import type * as assets from "../assets.js";
+import type * as assist from "../assist.js";
 import type * as auth from "../auth.js";
 import type * as changesets from "../changesets.js";
 import type * as comments from "../comments.js";
 import type * as contentTable from "../contentTable.js";
+import type * as copilot from "../copilot.js";
 import type * as crons from "../crons.js";
 import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
@@ -23,6 +25,7 @@ import type * as http from "../http.js";
 import type * as instance from "../instance.js";
 import type * as invitations from "../invitations.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_ai from "../lib/ai.js";
 import type * as lib_apiTokens from "../lib/apiTokens.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -64,10 +67,12 @@ import type {
 declare const fullApi: ApiFromModules<{
   apiTokens: typeof apiTokens;
   assets: typeof assets;
+  assist: typeof assist;
   auth: typeof auth;
   changesets: typeof changesets;
   comments: typeof comments;
   contentTable: typeof contentTable;
+  copilot: typeof copilot;
   crons: typeof crons;
   entries: typeof entries;
   environments: typeof environments;
@@ -77,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   instance: typeof instance;
   invitations: typeof invitations;
   "lib/access": typeof lib_access;
+  "lib/ai": typeof lib_ai;
   "lib/apiTokens": typeof lib_apiTokens;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
@@ -140,4 +146,5 @@ export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
   authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
   authUsername: import("@convex-dev/auth/components/username/_generated/component.js").ComponentApi<"authUsername">;
+  agent: import("@convex-dev/agent/_generated/component.js").ComponentApi<"agent">;
 };
