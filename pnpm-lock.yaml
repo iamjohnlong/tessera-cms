@@ -225,6 +225,9 @@ catalogs:
     '@edge-runtime/vm':
       specifier: 5.0.0
       version: 5.0.0
+    '@fontsource-variable/inter':
+      specifier: 5.3.1
+      version: 5.3.1
     '@lezer/highlight':
       specifier: 1.2.5
       version: 1.2.5
@@ -660,6 +663,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@ui-sdk/core':
         specifier: 'catalog:'
         version: 0.1.0-beta.24
@@ -1099,6 +1105,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/inter@5.3.1':
+    resolution: {integrity: sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -3309,6 +3318,8 @@ snapshots:
       '@floating-ui/utils': 0.2.12
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/inter@5.3.1': {}
 
   '@hexagon/base64@1.1.28': {}
 

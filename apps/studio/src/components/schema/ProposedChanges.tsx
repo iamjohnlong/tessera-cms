@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { applyOps, describeOp, SchemaError, type SchemaSnapshot } from "@tessera/core";
-import { Badge, Button } from "@tessera/ui";
+import { Badge, Button, Icon } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -49,12 +49,25 @@ export function ProposedChanges() {
     <Loading fallback={null}>
       <Show when={drafts.data.length > 0}>
         <section
-          class="mb-6 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50/60 p-4 dark:border-amber-800 dark:bg-amber-950/30"
+          class="flex flex-col gap-4 rounded-xl border border-indigo-200 bg-brand-soft p-4 dark:border-indigo-400/20"
           aria-labelledby="proposed-heading"
         >
-          <h2 id="proposed-heading" class="text-sm font-semibold">
-            Proposed changes
-          </h2>
+          <div class="flex items-start gap-3">
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface text-brand shadow-xs ring-1 ring-indigo-200 dark:ring-indigo-400/20">
+              <Icon name="sparkles" class="size-4" />
+            </span>
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <h2 id="proposed-heading" class="text-[0.9375rem] font-semibold">
+                Proposed changes
+                <span class="ml-2 text-[0.8125rem] font-normal text-muted">
+                  {drafts.data.length}
+                </span>
+              </h2>
+              <p class="text-[0.8125rem] text-muted">
+                Agents and code proposed these schema changes. Review them before they apply.
+              </p>
+            </div>
+          </div>
           <For each={drafts.data} keyed={(changeset) => changeset._id}>
             {(changeset) => <ProposedChangeset changeset={changeset()} />}
           </For>
@@ -63,6 +76,25 @@ export function ProposedChanges() {
     </Loading>
   );
 }
+
+/** `describeOp` prefixes each line with `+`, `~` or `-`; each gets its own colour. */
+const DIFF_MARKS: Record<string, { sign: string; class: string; label: string }> = {
+  "+": {
+    sign: "+",
+    label: "Adds",
+    class: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+  },
+  "~": {
+    sign: "~",
+    label: "Changes",
+    class: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
+  },
+  "-": {
+    sign: "−",
+    label: "Deletes",
+    class: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300",
+  },
+};
 
 function ProposedChangeset(props: { changeset: Changeset }) {
   const workspace = useWorkspace();
@@ -87,36 +119,53 @@ function ProposedChangeset(props: { changeset: Changeset }) {
   };
 
   return (
-    <article class="flex flex-col gap-2 rounded-lg border border-line bg-white p-3 dark:bg-slate-950">
-      <div class="flex flex-wrap items-center gap-2">
-        <h3 class="text-sm font-medium">{props.changeset.title}</h3>
-        <Badge tone="info">from {SOURCE_LABELS[props.changeset.source]}</Badge>
+    <article class="flex flex-col overflow-clip rounded-lg border border-line bg-surface shadow-xs">
+      <div class="flex flex-wrap items-center gap-2 px-4 pt-3.5 pb-3">
+        <h3 class="mr-1 text-sm font-medium">{props.changeset.title}</h3>
+        <Badge tone="info">From {SOURCE_LABELS[props.changeset.source]}</Badge>
         <Show when={props.changeset.destructive}>
-          <Badge tone="danger">deletes content</Badge>
+          <Badge tone="danger">Deletes content</Badge>
         </Show>
         <Show when={stale()}>
-          <Badge tone="warning">schema changed since</Badge>
+          <Badge tone="warning">Schema changed since</Badge>
         </Show>
       </div>
       <Show
         when={after()}
         fallback={
-          <p class="text-xs text-muted">
+          <p class="border-t border-line px-4 py-3 text-xs text-muted">
             These changes no longer fit the current schema; discard them and ask for new ones.
           </p>
         }
       >
         {(result) => (
-          <ul class="font-mono text-xs">
+          <ul aria-label="Changes" class="flex flex-col gap-px border-t border-line py-1.5">
             <For each={props.changeset.ops}>
-              {(op) => <li>{describeOp(unwrap(op), unwrap(snapshot()), result())}</li>}
+              {(op) => {
+                const line = () => describeOp(unwrap(op), unwrap(snapshot()), result());
+                const mark = () => DIFF_MARKS[line().charAt(0)];
+                return (
+                  <li class="flex items-start gap-2.5 px-4 py-1 font-mono text-xs">
+                    <span
+                      title={mark()?.label}
+                      class={`flex size-4 shrink-0 items-center justify-center rounded font-semibold ${mark()?.class ?? ""}`}
+                    >
+                      {mark()?.sign ?? "·"}
+                    </span>
+                    <span class="min-w-0 break-words text-ink">
+                      {mark() ? line().slice(2) : line()}
+                    </span>
+                  </li>
+                );
+              }}
             </For>
           </ul>
         )}
       </Show>
-      <div class="flex justify-end gap-2">
+      <div class="flex justify-end gap-2 border-t border-line bg-canvas/50 px-4 py-2.5">
         <Button
-          variant="outline"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             void discard({ changesetId: props.changeset._id })
               .then(() => toast("Discarded", { description: props.changeset.title }))
@@ -129,6 +178,7 @@ function ProposedChangeset(props: { changeset: Changeset }) {
         </Button>
         <Button
           variant="solid"
+          size="sm"
           disabled={stale() || after() === null}
           title={stale() ? "Proposed against an older schema; ask for a new proposal" : undefined}
           onClick={() => void onApply()}

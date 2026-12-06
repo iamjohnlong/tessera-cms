@@ -49,12 +49,12 @@ function FieldShell(props: FieldProps & { children: JSX.Element }) {
       invalid={props.error ? true : undefined}
       class="flex flex-col gap-1.5"
     >
-      <FieldLabel class="text-sm font-medium">{props.label}</FieldLabel>
+      <FieldLabel class="text-[0.8125rem] font-medium text-ink">{props.label}</FieldLabel>
       {props.children}
       {props.description ? (
         <FieldDescription class="text-xs text-muted">{props.description}</FieldDescription>
       ) : null}
-      <FieldError class="text-xs text-red-600">
+      <FieldError class="text-xs text-red-600 dark:text-red-400">
         {(state) => props.error || state.message}
       </FieldError>
     </Field>

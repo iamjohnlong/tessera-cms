@@ -1,11 +1,17 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import type { FieldDef, ModelDef } from "@tessera/core";
-import { Badge, Button, SelectField } from "@tessera/ui";
+import { Avatar, Badge, Button, Icon, IconButton, RelativeTime, Skeleton } from "@tessera/ui";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -14,16 +20,17 @@ const MENTION_AT_END = /(^|\s)@([\w.-]*)$/;
 const MENTION = /(@[\w.-]{3,64})/;
 const IS_MENTION = /^@[\w.-]{3,64}$/;
 
-const when = (at: number) =>
-  new Date(at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
-
 /** Comment text with @mentions emphasized. */
 function Body(props: { text: string }) {
   return (
-    <p class="text-sm whitespace-pre-wrap break-words">
+    <p class="m-0 text-sm leading-relaxed break-words whitespace-pre-wrap">
       <For each={props.text.split(MENTION)}>
         {(part) =>
-          IS_MENTION.test(part) ? <strong class="font-medium text-brand">{part}</strong> : part
+          IS_MENTION.test(part) ? (
+            <strong class="rounded bg-brand-soft px-0.5 font-medium text-brand">{part}</strong>
+          ) : (
+            part
+          )
         }
       </For>
     </p>
@@ -36,6 +43,7 @@ function Composer(props: {
   placeholder: string;
   submitLabel: string;
   onSubmit: (body: string) => Promise<void>;
+  onCancel?: () => void;
 }) {
   const members = useQuery(() => convexQuery(api.comments.mentionable, { entryId: props.entryId }));
   const [text, setText] = createSignal("");
@@ -62,12 +70,12 @@ function Composer(props: {
     }
   };
   return (
-    <div class="flex flex-col gap-2">
+    <div class="flex flex-col rounded-lg border border-line bg-surface shadow-xs transition-[border-color,box-shadow] focus-within:border-[var(--ui-ring-border)] focus-within:ring-3 focus-within:ring-[var(--ui-ring)]">
       <textarea
         ref={(el) => {
           input = el;
         }}
-        class="min-h-16 w-full rounded-md border border-line bg-transparent p-2 text-sm"
+        class="min-h-16 w-full resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted"
         placeholder={props.placeholder}
         aria-label={props.placeholder}
         value={text()}
@@ -78,11 +86,12 @@ function Composer(props: {
       />
       <Loading fallback={null}>
         <Show when={suggestions().length > 0}>
-          <div class="flex flex-wrap gap-1">
+          <div class="flex flex-wrap gap-1 px-2 pb-1">
             <For each={suggestions()}>
               {(name) => (
                 <Button
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setText(
                       text().replace(MENTION_AT_END, (_, space: string) => `${space}@${name} `),
@@ -90,16 +99,29 @@ function Composer(props: {
                     input?.focus();
                   }}
                 >
-                  @{name}
+                  <Avatar name={name} size="xs" />@{name}
                 </Button>
               )}
             </For>
           </div>
         </Show>
       </Loading>
-      <div class="flex items-center justify-end gap-2">
-        <span class="mr-auto text-xs text-muted">@ mentions a member · ⌘↵ posts</span>
-        <Button variant="solid" disabled={busy() || !text().trim()} onClick={() => void submit()}>
+      <div class="flex items-center justify-end gap-1.5 px-2 pb-2">
+        <span class="mr-auto pl-1 text-[11px] text-muted">@ to mention · ⌘↵ to post</span>
+        <Show when={props.onCancel}>
+          {(cancel) => (
+            <Button variant="ghost" size="sm" onClick={() => cancel()()}>
+              Cancel
+            </Button>
+          )}
+        </Show>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy() || !text().trim()}
+          onClick={() => void submit()}
+        >
+          <Icon name="send" class="size-3.5" />
           {props.submitLabel}
         </Button>
       </div>
@@ -111,6 +133,21 @@ type Thread = FunctionReturnType<typeof api.comments.list>[number];
 
 const useComments = (entryId: () => Id<"entries">) =>
   useQuery(() => convexQuery(api.comments.list, { entryId: entryId() }));
+
+/** How many open threads the entry has, for a tab label; nothing while there are none. */
+export function OpenCommentCount(props: { entryId: Id<"entries"> }) {
+  const threads = useComments(() => props.entryId);
+  const count = () => threads.data.filter((thread) => thread.resolvedAt === null).length;
+  return (
+    <Loading fallback={null}>
+      <Show when={count() > 0}>
+        <span class="rounded-full bg-canvas px-1.5 text-[11px] font-medium text-muted tabular-nums ring-1 ring-line ring-inset">
+          {count()}
+        </span>
+      </Show>
+    </Loading>
+  );
+}
 
 /**
  * An entry's comment threads: post on the whole entry or one field, reply, resolve, and delete
@@ -132,18 +169,32 @@ export function CommentsPanel(props: {
     threads.data.filter((thread) => props.field === null || thread.field === props.field);
   const open = () => visible().filter((thread) => thread.resolvedAt === null);
   const resolved = () => visible().filter((thread) => thread.resolvedAt !== null);
+  const targets = () => [
+    { value: "", label: "The whole entry" },
+    ...props.model.fields.map((field) => ({ value: field.apiId, label: field.displayName })),
+  ];
 
   return (
-    <div class="flex flex-col gap-4">
-      <SelectField
-        label="Comment on"
-        options={[
-          { value: "", label: "The whole entry" },
-          ...props.model.fields.map((field) => ({ value: field.apiId, label: field.displayName })),
-        ]}
-        value={props.field ?? ""}
-        onValueChange={(value) => props.onFieldChange(value ? value : null)}
-      />
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center gap-2 text-xs text-muted">
+        <span aria-hidden="true">On</span>
+        <Select<string>
+          value={props.field ?? ""}
+          onValueChange={(value) => props.onFieldChange(value ? (value as string) : null)}
+          itemToLabel={(value) =>
+            targets().find((target) => target.value === value)?.label ?? String(value)
+          }
+        >
+          <SelectTrigger aria-label="Comment on" class="h-7 min-w-0 flex-1 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <For each={targets()}>
+              {(target) => <SelectItem value={target.value}>{target.label}</SelectItem>}
+            </For>
+          </SelectContent>
+        </Select>
+      </div>
       <Composer
         entryId={props.entryId}
         placeholder={
@@ -158,12 +209,27 @@ export function CommentsPanel(props: {
           });
         }}
       />
-      <Loading fallback={<Spinner />}>
+      <Loading
+        fallback={
+          <div class="flex flex-col gap-2">
+            <Skeleton class="h-16" />
+            <Skeleton class="h-16" />
+          </div>
+        }
+      >
         <Show
           when={visible().length > 0}
-          fallback={<p class="text-xs text-muted">No comments yet.</p>}
+          fallback={
+            <div class="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-4 py-7 text-center dark:border-zinc-700">
+              <Icon name="messageSquare" class="size-4 text-muted" />
+              <p class="m-0 text-[0.8125rem] font-medium">No comments yet</p>
+              <p class="m-0 text-xs text-muted">
+                Discuss the entry or a field; @mention someone to notify them.
+              </p>
+            </div>
+          }
         >
-          <ul class="flex flex-col gap-3" aria-label="Comment threads">
+          <ul class="m-0 flex list-none flex-col gap-2.5 p-0" aria-label="Comment threads">
             <For each={open()} keyed={(thread) => thread._id}>
               {(thread) => (
                 <ThreadItem
@@ -176,11 +242,20 @@ export function CommentsPanel(props: {
             </For>
           </ul>
           <Show when={resolved().length > 0}>
-            <Button variant="outline" onClick={() => setShowResolved(!showResolved())}>
-              {showResolved() ? "Hide" : "Show"} {resolved().length} resolved
-            </Button>
+            <div>
+              <Button variant="ghost" size="sm" onClick={() => setShowResolved(!showResolved())}>
+                <Icon
+                  name="chevronRight"
+                  class={`size-3.5 transition-transform ${showResolved() ? "rotate-90" : ""}`}
+                />
+                {showResolved() ? "Hide" : "Show"} {resolved().length} resolved
+              </Button>
+            </div>
             <Show when={showResolved()}>
-              <ul class="flex flex-col gap-3 opacity-75" aria-label="Resolved threads">
+              <ul
+                class="m-0 flex list-none flex-col gap-2.5 p-0 opacity-75"
+                aria-label="Resolved threads"
+              >
                 <For each={resolved()} keyed={(thread) => thread._id}>
                   {(thread) => (
                     <ThreadItem
@@ -213,61 +288,88 @@ function ThreadItem(props: {
   const report = (title: string) => (error: unknown) =>
     toast(title, { description: toAppError(error).message });
   return (
-    <li class="flex flex-col gap-2 rounded-lg border border-line p-3">
-      <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span class="font-medium text-fg">{props.thread.author ?? "Someone"}</span>
-        <span>{when(props.thread.createdAt)}</span>
-        <Show when={props.thread.field}>
-          {(field) => <Badge tone="info">{props.fieldName(field())}</Badge>}
-        </Show>
-        <Show when={props.thread.resolvedAt !== null}>
-          <Badge tone="success">resolved by {props.thread.resolvedBy ?? "someone"}</Badge>
-        </Show>
-      </div>
-      <Body text={props.thread.body} />
-      <For each={props.thread.replies} keyed={(reply) => reply._id}>
-        {(reply) => (
-          <div class="ml-3 flex flex-col gap-1 border-l-2 border-line pl-3">
-            <div class="flex gap-2 text-xs text-muted">
-              <span class="font-medium text-fg">{reply().author ?? "Someone"}</span>
-              <span>{when(reply().createdAt)}</span>
-            </div>
-            <Body text={reply().body} />
+    <li class="group/thread flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 shadow-xs">
+      <div class="flex gap-2.5">
+        <Avatar name={props.thread.author ?? "?"} size="sm" />
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <span class="text-[0.8125rem] font-medium text-ink">
+              {props.thread.author ?? "Someone"}
+            </span>
+            <RelativeTime time={props.thread.createdAt} />
           </div>
-        )}
-      </For>
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => setReplying(!replying())}>
-          Reply
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() =>
-            void resolve({
-              commentId: props.thread._id,
-              resolved: props.thread.resolvedAt === null,
-            }).catch(report("Couldn't update the thread"))
-          }
-        >
-          {props.thread.resolvedAt === null ? "Resolve" : "Reopen"}
-        </Button>
-        <Show when={props.thread.authorId === props.myId}>
-          <Button
-            variant="outline"
-            aria-label="Delete this thread"
-            onClick={() =>
-              void remove({ commentId: props.thread._id }).catch(report("Couldn't delete it"))
-            }
-          >
-            Delete
-          </Button>
-        </Show>
+          <Show when={props.thread.field !== null || props.thread.resolvedAt !== null}>
+            <div class="flex flex-wrap gap-1">
+              <Show when={props.thread.field}>
+                {(field) => <Badge tone="info">{props.fieldName(field())}</Badge>}
+              </Show>
+              <Show when={props.thread.resolvedAt !== null}>
+                <Badge tone="success">Resolved by {props.thread.resolvedBy ?? "someone"}</Badge>
+              </Show>
+            </div>
+          </Show>
+          <Body text={props.thread.body} />
+        </div>
       </div>
-      <Show when={replying()}>
+      <Show when={props.thread.replies.length > 0}>
+        <ul class="m-0 ml-[0.6875rem] flex list-none flex-col gap-2.5 border-l border-line p-0 pl-[1.1875rem]">
+          <For each={props.thread.replies} keyed={(reply) => reply._id}>
+            {(reply) => (
+              <li class="flex gap-2">
+                <Avatar name={reply().author ?? "?"} size="xs" class="mt-px" />
+                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div class="flex items-center gap-2 text-xs text-muted">
+                    <span class="font-medium text-ink">{reply().author ?? "Someone"}</span>
+                    <RelativeTime time={reply().createdAt} />
+                  </div>
+                  <Body text={reply().body} />
+                </div>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <Show
+        when={replying()}
+        fallback={
+          <div class="-mb-1 ml-7 flex items-center gap-0.5">
+            <Button variant="ghost" size="sm" onClick={() => setReplying(true)}>
+              Reply
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                void resolve({
+                  commentId: props.thread._id,
+                  resolved: props.thread.resolvedAt === null,
+                }).catch(report("Couldn't update the thread"))
+              }
+            >
+              <Icon name={props.thread.resolvedAt === null ? "circleCheck" : "history"} />
+              {props.thread.resolvedAt === null ? "Resolve" : "Reopen"}
+            </Button>
+            <Show when={props.thread.authorId === props.myId}>
+              <span class="ml-auto opacity-0 transition-opacity group-hover/thread:opacity-100 focus-within:opacity-100">
+                <IconButton
+                  icon="trash"
+                  variant="ghost"
+                  size="sm"
+                  label="Delete this thread"
+                  onClick={() =>
+                    void remove({ commentId: props.thread._id }).catch(report("Couldn't delete it"))
+                  }
+                />
+              </span>
+            </Show>
+          </div>
+        }
+      >
         <Composer
           entryId={props.entryId}
           placeholder="Reply…"
           submitLabel="Reply"
+          onCancel={() => setReplying(false)}
           onSubmit={async (body) => {
             await add({ entryId: props.entryId, body, parentId: props.thread._id });
             setReplying(false);
@@ -278,7 +380,10 @@ function ThreadItem(props: {
   );
 }
 
-/** A field's open comment count, which opens its comments. */
+/**
+ * A field's comments button: the open thread count when there are some (always shown), or an
+ * icon shown while the field is hovered or focused (the editor's `group/field`).
+ */
 export function FieldCommentButton(props: {
   entryId: Id<"entries">;
   field: FieldDef;
@@ -291,14 +396,24 @@ export function FieldCommentButton(props: {
     ).length;
   return (
     <Loading fallback={null}>
-      <button
-        type="button"
-        class="text-xs text-muted hover:text-fg hover:underline"
+      <Button
+        variant="ghost"
+        size="sm"
+        data-icon-only={count() > 0 ? undefined : ""}
+        class={
+          count() > 0
+            ? "text-brand"
+            : "opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
+        }
         aria-label={`Comments on ${props.field.displayName}`}
+        title={count() > 0 ? `${count()} open comment${count() === 1 ? "" : "s"}` : "Comment"}
         onClick={() => props.onOpen(props.field.apiId)}
       >
-        {count() > 0 ? `${count()} comment${count() === 1 ? "" : "s"}` : "Comment"}
-      </button>
+        <Icon name="messageSquare" class="size-3.5" />
+        <Show when={count() > 0}>
+          <span class="tabular-nums">{count()}</span>
+        </Show>
+      </Button>
     </Loading>
   );
 }

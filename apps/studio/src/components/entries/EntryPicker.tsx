@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import { Badge, Button, TextField } from "@tessera/ui";
+import { Button, EmptyState, Icon, RelativeTime, Skeleton, StatusBadge } from "@tessera/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -9,9 +9,10 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { Input } from "@ui-sdk/solid/input";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
+import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 
 const SEARCH_DELAY_MS = 200;
@@ -23,14 +24,21 @@ export function useModelName() {
     workspace().snapshot.models.find((model) => model.apiId === apiId)?.displayName ?? apiId;
 }
 
-/** Draft and published badges for an entry's stages. */
-export function StageBadges(props: { stages: readonly string[] }) {
+/**
+ * The status of an entry known only by its summary: published or draft. Summaries don't carry
+ * the last publish time, so a newer draft of a published entry still reads as published.
+ */
+export function SummaryStatus(props: {
+  entry: { documentInStages: readonly string[]; updatedAt: number };
+}) {
   return (
-    <span class="flex gap-1">
-      <For each={props.stages}>
-        {(stage) => <Badge tone={stage === "PUBLISHED" ? "success" : "neutral"}>{stage}</Badge>}
-      </For>
-    </span>
+    <StatusBadge
+      status={entryStatus({
+        documentInStages: [...props.entry.documentInStages],
+        updatedAt: props.entry.updatedAt,
+        publishedAt: null,
+      })}
+    />
   );
 }
 
@@ -52,7 +60,7 @@ export function EntryPicker(props: {
   return (
     <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DialogBackdrop />
-      <DialogContent class="w-full max-w-xl">
+      <DialogContent class="w-full max-w-xl gap-0 p-0">
         <PickerBody {...props} />
       </DialogContent>
     </Dialog>
@@ -94,60 +102,107 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
   };
 
   return (
-    <div class="flex flex-col gap-4">
-      <DialogTitle class="text-lg font-semibold">{props.title}</DialogTitle>
-      <DialogDescription class="text-sm text-muted">
-        Recently edited entries are listed first; search by title or text.
-      </DialogDescription>
-      <TextField label="Search" type="search" value={text()} onValueChange={setText} />
-      <Loading fallback={<Spinner />}>
-        <ul
-          class="flex max-h-80 flex-col divide-y divide-line overflow-y-auto rounded-lg border border-line"
-          aria-label="Entries"
+    <div class="flex max-h-[80dvh] flex-col">
+      <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
+        <DialogTitle class="text-base font-semibold">{props.title}</DialogTitle>
+        <DialogDescription class="text-[0.8125rem] text-muted">
+          Recently edited entries are listed first; search by title or text.
+        </DialogDescription>
+      </header>
+      <div class="relative mx-5 mb-3">
+        <Icon
+          name="search"
+          class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
+        />
+        <Input
+          type="search"
+          aria-label="Search"
+          placeholder="Search entries…"
+          class="w-full pl-8"
+          value={text()}
+          onValueChange={setText}
+        />
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto border-y border-line">
+        <Loading
+          fallback={
+            <div class="flex flex-col gap-3 p-4">
+              <Skeleton class="h-8" />
+              <Skeleton class="h-8" />
+              <Skeleton class="h-8" />
+            </div>
+          }
         >
-          <For
-            each={available()}
-            fallback={<li class="p-4 text-center text-sm text-muted">No entries found.</li>}
+          <Show
+            when={available().length > 0}
+            fallback={
+              <EmptyState
+                icon="search"
+                title="No entries found"
+                description={
+                  query() ? "Try another search." : "There are no entries to choose yet."
+                }
+              />
+            }
           >
-            {(entry) => {
-              const isChecked = () => checked().includes(entry.id);
-              return (
-                <li>
-                  <button
-                    type="button"
-                    aria-pressed={props.multiple ? (isChecked() ? "true" : "false") : undefined}
-                    onClick={() => (props.multiple ? toggle(entry.id) : choose([entry.id]))}
-                    class={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800 ${
-                      isChecked() ? "bg-indigo-50 dark:bg-indigo-950" : ""
-                    }`}
-                  >
-                    <Show when={props.multiple}>
-                      <span
-                        aria-hidden="true"
-                        class={`flex size-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                          isChecked()
-                            ? "border-indigo-600 bg-indigo-600 text-white"
-                            : "border-slate-300"
+            <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Entries">
+              <For each={available()}>
+                {(entry) => {
+                  const isChecked = () => checked().includes(entry.id);
+                  return (
+                    <li>
+                      <button
+                        type="button"
+                        aria-pressed={props.multiple ? (isChecked() ? "true" : "false") : undefined}
+                        onClick={() => (props.multiple ? toggle(entry.id) : choose([entry.id]))}
+                        class={`flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm transition-colors hover:bg-canvas ${
+                          isChecked() ? "bg-brand-soft" : ""
                         }`}
                       >
-                        {isChecked() ? "✓" : ""}
-                      </span>
-                    </Show>
-                    <span class="min-w-0 flex-1">
-                      <span class="block truncate font-medium">{entry.title ?? "Untitled"}</span>
-                      <span class="block text-xs text-muted">
-                        {modelName(entry.modelApiId)} · {new Date(entry.updatedAt).toLocaleString()}
-                      </span>
-                    </span>
-                    <StageBadges stages={entry.documentInStages} />
-                  </button>
-                </li>
-              );
-            }}
-          </For>
-        </ul>
-      </Loading>
-      <div class="flex justify-end gap-2">
+                        <Show
+                          when={props.multiple}
+                          fallback={
+                            <span class="flex size-7 shrink-0 items-center justify-center rounded-md bg-canvas text-muted ring-1 ring-line ring-inset">
+                              <Icon name="fileText" class="size-3.5" />
+                            </span>
+                          }
+                        >
+                          <span
+                            aria-hidden="true"
+                            class={`flex size-4 shrink-0 items-center justify-center rounded border ${
+                              isChecked()
+                                ? "border-brand bg-brand text-white dark:text-zinc-950"
+                                : "border-zinc-300 dark:border-zinc-600"
+                            }`}
+                          >
+                            <Show when={isChecked()}>
+                              <Icon name="check" class="size-3" />
+                            </Show>
+                          </span>
+                        </Show>
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate font-medium">
+                            {entry.title ?? "Untitled"}
+                          </span>
+                          <span class="block text-xs text-muted">
+                            {modelName(entry.modelApiId)} · edited{" "}
+                            <RelativeTime time={entry.updatedAt} />
+                          </span>
+                        </span>
+                        <SummaryStatus entry={entry} />
+                      </button>
+                    </li>
+                  );
+                }}
+              </For>
+            </ul>
+          </Show>
+        </Loading>
+      </div>
+      <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
+        <Show when={props.multiple && checked().length > 0}>
+          <span class="mr-auto text-xs text-muted">{checked().length} selected</span>
+        </Show>
         <DialogClose>Cancel</DialogClose>
         <Show when={props.multiple}>
           <Button
@@ -158,7 +213,7 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
             {checked().length > 1 ? `Add ${checked().length} entries` : "Add entry"}
           </Button>
         </Show>
-      </div>
+      </footer>
     </div>
   );
 }

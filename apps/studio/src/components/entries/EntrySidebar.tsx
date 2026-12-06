@@ -1,0 +1,242 @@
+import { useQuery } from "@tanstack/solid-query";
+import { convexQuery } from "@tessera/convex-solid";
+import type { ModelDef } from "@tessera/core";
+import { Avatar, Badge, Card, IconButton, RelativeTime, Skeleton, StatusBadge } from "@tessera/ui";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
+import { toast } from "@ui-sdk/solid/toast";
+import { createSignal, For, Loading, Show } from "solid-js";
+import { api, type Id } from "~/lib/convex";
+import { entryStatus } from "~/lib/status";
+import { useWorkspace } from "~/lib/workspace";
+import { CommentsPanel, OpenCommentCount } from "./CommentsPanel";
+import type { EntryView } from "./EntryEditor";
+
+/** "*" is the backend's document for the fields that aren't localized. */
+const localeLabel = (locale: string) => (locale === "*" ? "Shared fields" : locale);
+
+const TAB_CLASS =
+  "-mb-px inline-flex items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 pb-2.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink aria-selected:border-brand aria-selected:text-ink";
+
+/**
+ * The entry page's side column: the entry's details, then its comments and history in tabs.
+ * `field` narrows the comments to one field; the page sets it from a field's comment button.
+ */
+export function EntrySidebar(props: {
+  entry: EntryView;
+  model: ModelDef;
+  panel: "comments" | "history";
+  onPanelChange: (panel: "comments" | "history") => void;
+  field: string | null;
+  onFieldChange: (field: string | null) => void;
+}) {
+  return (
+    <aside
+      class="flex w-full shrink-0 flex-col gap-5 lg:w-80"
+      aria-label="Details, comments and history"
+    >
+      <EntryDetails entry={props.entry} />
+      <Tabs<"comments" | "history">
+        value={props.panel}
+        onValueChange={(value) => value && props.onPanelChange(value)}
+      >
+        <TabsList aria-label="Comments and history" class="flex gap-5 border-b border-line">
+          <TabsTab value="comments" class={TAB_CLASS}>
+            Comments
+            <OpenCommentCount entryId={props.entry.id} />
+          </TabsTab>
+          <TabsTab value="history" class={TAB_CLASS}>
+            History
+          </TabsTab>
+        </TabsList>
+        <TabsPanel value="comments" class="pt-4">
+          <CommentsPanel
+            entryId={props.entry.id}
+            model={props.model}
+            field={props.field}
+            onFieldChange={props.onFieldChange}
+          />
+        </TabsPanel>
+        <TabsPanel value="history" class="pt-4">
+          <EntryHistory entryId={props.entry.id} />
+        </TabsPanel>
+      </Tabs>
+    </aside>
+  );
+}
+
+/** The entry's status, times, locales and id. */
+function EntryDetails(props: { entry: EntryView }) {
+  const workspace = useWorkspace();
+  return (
+    <Card title="Details">
+      <dl class="m-0 grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-[0.8125rem]">
+        <dt class="text-muted">Status</dt>
+        <dd class="m-0">
+          <StatusBadge status={entryStatus(props.entry)} />
+        </dd>
+        <dt class="text-muted">Created</dt>
+        <dd class="m-0">
+          <RelativeTime time={props.entry.createdAt} />
+        </dd>
+        <dt class="text-muted">Updated</dt>
+        <dd class="m-0">
+          <RelativeTime time={props.entry.updatedAt} />
+        </dd>
+        <dt class="text-muted">Published</dt>
+        <dd class="m-0">
+          <Show when={props.entry.publishedAt} fallback={<span class="text-muted">Never</span>}>
+            {(time) => <RelativeTime time={time()} />}
+          </Show>
+        </dd>
+        <dt class="text-muted">Locales</dt>
+        <dd class="m-0 flex flex-wrap gap-1">
+          <For each={workspace().environment.locales}>
+            {(locale) => (
+              <span
+                title={`${locale.displayName}${props.entry.localizations.includes(locale.code) ? "" : ": not translated"}`}
+                class={`rounded-md border px-1.5 py-px text-[11px] font-medium uppercase ${
+                  props.entry.localizations.includes(locale.code)
+                    ? "border-line bg-canvas text-ink"
+                    : "border-dashed border-line text-muted"
+                }`}
+              >
+                {locale.code}
+              </span>
+            )}
+          </For>
+        </dd>
+        <dt class="text-muted">ID</dt>
+        <dd class="m-0 flex min-w-0 items-center gap-1">
+          <code class="min-w-0 truncate font-mono text-xs text-muted">{props.entry.id}</code>
+          <IconButton
+            icon="copy"
+            variant="ghost"
+            size="sm"
+            label="Copy entry ID"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(props.entry.id)
+                .then(() => toast("Entry ID copied", { description: props.entry.id }))
+            }
+          />
+        </dd>
+      </dl>
+    </Card>
+  );
+}
+
+/** Published versions by revision, then who changed the draft and when. */
+export function EntryHistory(props: { entryId: Id<"entries"> }) {
+  const workspace = useWorkspace();
+  const versions = useQuery(() => convexQuery(api.entries.versions, { entryId: props.entryId }));
+  // One row per publish: its documents (shared fields and each locale) share a revision.
+  const revisions = () => {
+    const rows: { revision: number; stage: string; locales: string[]; createdAt: number }[] = [];
+    for (const version of versions.data) {
+      const row = rows.find(
+        (candidate) => candidate.revision === version.revision && candidate.stage === version.stage,
+      );
+      if (row) row.locales.push(version.locale);
+      else rows.push({ ...version, locales: [version.locale] });
+    }
+    return rows;
+  };
+  const stageName = (apiId: string) =>
+    workspace().environment.stages.find((stage) => stage.apiId === apiId)?.displayName ?? apiId;
+
+  return (
+    <section aria-label="Versions" class="flex flex-col gap-6">
+      <div class="flex flex-col gap-3">
+        <h3 class="m-0 text-xs font-medium text-muted">Published versions</h3>
+        <Loading fallback={<Skeleton class="h-12" />}>
+          <Show
+            when={revisions().length > 0}
+            fallback={<p class="m-0 text-xs text-muted">Each publish adds a version here.</p>}
+          >
+            <ol class="m-0 flex list-none flex-col p-0">
+              <For each={revisions()}>
+                {(row, index) => (
+                  <li class="relative flex gap-3 pb-4 last:pb-0">
+                    <Show when={index() < revisions().length - 1}>
+                      <span
+                        aria-hidden="true"
+                        class="absolute top-4 bottom-0 left-[4.5px] w-px bg-line"
+                      />
+                    </Show>
+                    <span
+                      aria-hidden="true"
+                      class={`relative mt-1.5 size-2.5 shrink-0 rounded-full ring-4 ring-surface ${
+                        index() === 0 ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-600"
+                      }`}
+                    />
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                      <p class="m-0 flex items-center gap-2 text-[0.8125rem] font-medium">
+                        Revision {row.revision}
+                        <Badge tone={row.stage === "PUBLISHED" ? "success" : "neutral"}>
+                          {stageName(row.stage)}
+                        </Badge>
+                      </p>
+                      <p class="m-0 text-xs text-muted">
+                        {row.locales.map(localeLabel).join(", ")} ·{" "}
+                        <RelativeTime time={row.createdAt} />
+                      </p>
+                    </div>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </Show>
+        </Loading>
+      </div>
+      <div class="flex flex-col gap-3">
+        <h3 class="m-0 text-xs font-medium text-muted">Draft history</h3>
+        <Loading fallback={<Skeleton class="h-12" />}>
+          <DraftHistory entryId={props.entryId} />
+        </Loading>
+      </div>
+    </section>
+  );
+}
+
+/** Who changed the draft and when: one snapshot per author per 5 minutes of editing. */
+function DraftHistory(props: { entryId: Id<"entries"> }) {
+  const history = useQuery(() => convexQuery(api.entries.draftHistory, { entryId: props.entryId }));
+  const [showAll, setShowAll] = createSignal(false);
+  const shown = () => (showAll() ? history.data : history.data.slice(0, 8));
+  return (
+    <Show
+      when={history.data.length > 0}
+      fallback={<p class="m-0 text-xs text-muted">Saved drafts appear here.</p>}
+    >
+      <ul class="m-0 flex list-none flex-col gap-3 p-0" aria-label="Draft history">
+        <For each={shown()}>
+          {(row) => {
+            const author = () => (row.byToken ? "API token" : (row.author ?? "Unknown user"));
+            const minutes = () => Math.round((row.updatedAt - row.createdAt) / 60_000);
+            return (
+              <li class="flex items-start gap-2.5">
+                <Avatar name={author()} size="sm" />
+                <div class="flex min-w-0 flex-col">
+                  <span class="text-[0.8125rem] font-medium">{author()}</span>
+                  <span class="text-xs text-muted">
+                    Edited {row.locale} · <RelativeTime time={row.createdAt} />
+                    {minutes() >= 1 ? ` · for ${minutes()} min` : ""}
+                  </span>
+                </div>
+              </li>
+            );
+          }}
+        </For>
+      </ul>
+      <Show when={history.data.length > 8}>
+        <button
+          type="button"
+          class="self-start text-xs font-medium text-brand hover:underline"
+          onClick={() => setShowAll(!showAll())}
+        >
+          {showAll() ? "Show fewer" : `Show all ${history.data.length}`}
+        </button>
+      </Show>
+    </Show>
+  );
+}

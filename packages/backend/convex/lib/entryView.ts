@@ -55,7 +55,11 @@ export async function describeEntry(
     locale: chain[0] ?? NEUTRAL_LOCALE,
     createdAt: entry._creationTime,
     updatedAt: neutral.updatedAt,
-    publishedAt: neutral.publishedAt ?? null,
+    // When the entry was last published, in every stage (as Hygraph reports it), so a draft
+    // can tell whether it has changed since.
+    publishedAt:
+      docs.find((doc) => doc.stage === "PUBLISHED" && doc.locale === NEUTRAL_LOCALE)?.publishedAt ??
+      null,
     localizations: stageDocs.map((doc) => doc.locale).filter((code) => code !== NEUTRAL_LOCALE),
     documentInStages: docs.filter((doc) => doc.locale === NEUTRAL_LOCALE).map((doc) => doc.stage),
     data: toApi(model, snapshot, mergeLocales(stageDocs, chain)),

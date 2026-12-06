@@ -7,18 +7,19 @@ import {
   richTextToPlainText,
   type SystemColumn,
 } from "@tessera/core";
-import { Badge, CheckboxControl } from "@tessera/ui";
+import { CheckboxControl, RelativeTime, StatusBadge } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
+import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 
 export const SYSTEM_LABELS: Record<SystemColumn, string> = {
   updatedAt: "Updated",
   createdAt: "Created",
   publishedAt: "Published",
-  stages: "Stages",
+  stages: "Status",
 };
 
 export interface Row {
@@ -114,26 +115,31 @@ export function useEnumLabels() {
   };
 }
 
-/** A system column's cell. */
+/** A system column's cell: the entry's one status, or a time relative to now. */
 export function SystemCell(props: { column: SystemColumn; row: Row }) {
   const time = () => {
     const column = props.column;
     return column === "stages" ? null : props.row[column];
   };
   return (
-    <Switch fallback={<span class="whitespace-nowrap text-muted">{formatTime(time())}</span>}>
+    <Switch
+      fallback={
+        <Show when={time()} fallback={<span class="text-muted/50">—</span>}>
+          {(current) => (
+            <RelativeTime time={current()} class="whitespace-nowrap text-[0.8125rem] text-muted" />
+          )}
+        </Show>
+      }
+    >
       <Match when={props.column === "stages"}>
-        <span class="flex gap-1">
-          <For each={props.row.documentInStages}>
-            {(stage) => <Badge tone={stage === "PUBLISHED" ? "success" : "neutral"}>{stage}</Badge>}
-          </For>
-        </span>
+        <StatusBadge
+          status={entryStatus(props.row)}
+          title={`In ${props.row.documentInStages.map((stage) => stage.toLowerCase()).join(" and ")}`}
+        />
       </Match>
     </Switch>
   );
 }
-
-const formatTime = (time: number | null) => (time === null ? "" : new Date(time).toLocaleString());
 
 /**
  * A field's cell. Editable cells (simple fields, in the draft, with permission) turn into an
@@ -171,18 +177,34 @@ export function FieldCell(props: {
     }
   };
 
+  const time = () => {
+    const current = value();
+    const parsed =
+      props.field.type === "datetime" && typeof current === "string" ? Date.parse(current) : NaN;
+    return Number.isNaN(parsed) ? undefined : parsed;
+  };
+
   return (
     <Switch
       fallback={
-        <span class="line-clamp-2 break-words" title={text()}>
-          <Show when={props.field.type === "color" && typeof value() === "string"}>
-            <span
-              class="mr-1.5 inline-block size-3 rounded-sm border border-line align-middle"
-              style={{ "background-color": String(value()) }}
-            />
-          </Show>
-          {text()}
-        </span>
+        <Show
+          when={time()}
+          fallback={
+            <Show when={text()} fallback={<span class="text-muted/50">—</span>}>
+              <span class="line-clamp-2 break-words" title={text()}>
+                <Show when={props.field.type === "color" && typeof value() === "string"}>
+                  <span
+                    class="mr-1.5 inline-block size-3 rounded-sm border border-line align-middle"
+                    style={{ "background-color": String(value()) }}
+                  />
+                </Show>
+                {text()}
+              </span>
+            </Show>
+          }
+        >
+          {(current) => <RelativeTime time={current()} class="whitespace-nowrap" />}
+        </Show>
       }
     >
       <Match when={kind() === "boolean"}>

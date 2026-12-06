@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/solid-query";
-import { createFileRoute, Link, Outlet } from "@tanstack/solid-router";
+import { createFileRoute, Outlet } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import { Loading, Show } from "solid-js";
 import { z } from "zod";
 import { CommandMenu } from "~/components/CommandMenu";
 import { CopilotButton } from "~/components/copilot/Copilot";
-import { Spinner } from "~/components/Spinner";
+import { StatusScreen } from "~/components/NotFound";
+import { ShellSkeleton } from "~/components/Spinner";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import {
@@ -33,17 +34,20 @@ export const Route = createFileRoute("/_authed/projects/$slug")({
       navigation={<ProjectsGroup />}
       breadcrumbs={<Breadcrumbs crumbs={[{ label: "Projects" }]} />}
     >
-      <div class="mx-auto flex max-w-md flex-col items-center gap-3 p-12 text-center">
-        <h1 class="text-lg font-semibold">
-          {toAppError(props.error).code === "NOT_FOUND"
+      <StatusScreen
+        icon={toAppError(props.error).code === "NOT_FOUND" ? "search" : "zap"}
+        tone={toAppError(props.error).code === "NOT_FOUND" ? "neutral" : "danger"}
+        title={
+          toAppError(props.error).code === "NOT_FOUND"
             ? "Project not found"
-            : "Something went wrong"}
-        </h1>
-        <p class="text-sm text-muted">{toAppError(props.error).message}</p>
-        <Link to="/projects" class="text-sm text-brand underline">
-          Back to projects
-        </Link>
-      </div>
+            : "Something went wrong"
+        }
+        description={
+          toAppError(props.error).code === "NOT_FOUND"
+            ? "It may have been renamed or deleted, or you don't have access to it."
+            : toAppError(props.error).message
+        }
+      />
     </AppShell>
   ),
 });
@@ -59,7 +63,7 @@ function ProjectLayout() {
   );
 
   return (
-    <Loading fallback={<Spinner />}>
+    <Loading fallback={<ShellSkeleton label="Loading the project…" />}>
       {/* Pages read the workspace as they're created (e.g. in query options), so nothing
           below is created until it has loaded. */}
       <Show when={workspace.data}>
@@ -70,8 +74,8 @@ function ProjectLayout() {
             breadcrumbs={<ProjectBreadcrumbs />}
             actions={
               <>
-                <CopilotButton />
                 <CommandMenu />
+                <CopilotButton />
               </>
             }
           >

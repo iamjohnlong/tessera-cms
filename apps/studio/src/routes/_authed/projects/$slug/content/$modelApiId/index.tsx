@@ -1,8 +1,19 @@
+import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera/convex-solid";
 import { defaultViewConfig, FILTER_OPS, type ModelDef, type ViewConfig } from "@tessera/core";
-import { Button, SelectField, TextField } from "@tessera/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  Page,
+  PageHeader,
+  Skeleton,
+  TextField,
+  Toolbar,
+} from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -21,20 +32,28 @@ import {
   type DialogController,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
-import { createSignal, Loading, Show } from "solid-js";
+import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
-import { Spinner } from "~/components/Spinner";
 import { BulkActions } from "~/components/table/BulkActions";
-import { EntryTable } from "~/components/table/EntryTable";
+import { EntryTable, EntryTableSkeleton } from "~/components/table/EntryTable";
 import {
   ColumnsControl,
+  columnLabel,
   FiltersControl,
   SaveViewControl,
   SortControl,
@@ -85,7 +104,18 @@ function EntriesPage() {
   const model = () =>
     workspace().snapshot.models.find((candidate) => candidate.apiId === params().modelApiId);
   return (
-    <Show when={model()} fallback={<p class="p-6 text-sm text-muted">This model doesn't exist.</p>}>
+    <Show
+      when={model()}
+      fallback={
+        <Page>
+          <EmptyState
+            icon="layers"
+            title="This model doesn't exist"
+            description="It may have been renamed or deleted. Pick a model from the sidebar."
+          />
+        </Page>
+      }
+    >
       {(current) => <ModelEntries model={current()} />}
     </Show>
   );
@@ -196,119 +226,299 @@ function ModelEntries(props: { model: ModelDef }) {
     }
   };
 
+  const canCreate = () => workspace().permissions.includes("content:create");
+  const newEntryLink = (variant: "solid" | "outline") => (
+    <Link
+      to="/projects/$slug/content/$modelApiId/$entryId"
+      params={{ ...params(), entryId: "new" }}
+      search={(prev) => ({ env: prev.env ?? "main", locale: locale() })}
+      data-slot="button"
+      data-variant={variant === "solid" ? "solid" : undefined}
+    >
+      <Icon name="plus" class="size-4" />
+      New entry
+    </Link>
+  );
+  const clearSearch = () => {
+    setQuery("");
+    void navigate({ search: (prev) => ({ ...prev, q: undefined }), replace: true });
+  };
+
   return (
-    <div class="flex min-w-0 flex-col gap-4 p-6">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl font-semibold">{props.model.displayName}</h1>
-        <div class="flex items-center gap-3">
-          <SegmentedControl<"DRAFT" | "PUBLISHED">
-            aria-label="Stage"
-            value={search().stage}
-            onValueChange={(stage) => {
-              if (stage) void navigate({ search: (prev) => ({ ...prev, stage }) });
-            }}
-          >
-            <SegmentedControlIndicator />
-            <SegmentedControlItem value="DRAFT">Draft</SegmentedControlItem>
-            <SegmentedControlItem value="PUBLISHED">Published</SegmentedControlItem>
-          </SegmentedControl>
-          <Show when={workspace().environment.locales.length > 1}>
-            <div class="w-40">
-              <SelectField
-                label="Locale"
-                options={workspace().environment.locales.map((l) => ({
-                  value: l.code,
-                  label: l.displayName,
-                }))}
+    <Page width="wide">
+      <PageHeader
+        title={props.model.displayName}
+        description={
+          props.model.description || (
+            <Loading fallback={<Skeleton class="mt-1 h-3.5 w-24" />}>
+              {(() => {
+                const count = rows.results().length;
+                const more = rows.status() === "CanLoadMore" || rows.status() === "LoadingMore";
+                return `${count}${more ? "+" : ""} ${config().filters.length > 0 ? "matching " : ""}${count === 1 && !more ? "entry" : "entries"}`;
+              })()}
+            </Loading>
+          )
+        }
+        actions={
+          <>
+            <SegmentedControl<"DRAFT" | "PUBLISHED">
+              aria-label="Stage"
+              value={search().stage}
+              onValueChange={(stage) => {
+                if (stage) void navigate({ search: (prev) => ({ ...prev, stage }) });
+              }}
+            >
+              <SegmentedControlIndicator />
+              <SegmentedControlItem value="DRAFT" class="h-[1.625rem] px-2.5">
+                Draft
+              </SegmentedControlItem>
+              <SegmentedControlItem value="PUBLISHED" class="h-[1.625rem] px-2.5">
+                Published
+              </SegmentedControlItem>
+            </SegmentedControl>
+            <Show when={workspace().environment.locales.length > 1}>
+              <Select<string>
                 value={locale()}
                 onValueChange={(value) => {
-                  if (value) void navigate({ search: (prev) => ({ ...prev, locale: value }) });
+                  if (typeof value === "string")
+                    void navigate({ search: (prev) => ({ ...prev, locale: value }) });
                 }}
-              />
+                itemToLabel={(code) =>
+                  workspace().environment.locales.find((l) => l.code === code)?.displayName ?? code
+                }
+              >
+                <SelectTrigger aria-label="Locale" title="Locale" class="min-w-0 gap-1.5 px-2.5">
+                  <Icon name="globe" class="size-3.5 shrink-0 text-muted" />
+                  <SelectValue />
+                  <Icon name="chevronDown" class="size-3 shrink-0 text-muted" />
+                </SelectTrigger>
+                <SelectContent>
+                  <For each={workspace().environment.locales}>
+                    {(l) => <SelectItem value={l.code}>{l.displayName}</SelectItem>}
+                  </For>
+                </SelectContent>
+              </Select>
+            </Show>
+            <Show when={canCreate()}>{newEntryLink("solid")}</Show>
+          </>
+        }
+      />
+
+      <Card flush>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-line px-4">
+          <Loading
+            fallback={
+              <div class="flex h-10 items-center">
+                <Skeleton class="h-3.5 w-20" />
+              </div>
+            }
+          >
+            <ViewTabs
+              views={views.data ?? []}
+              activeId={activeView()?._id ?? null}
+              onSelect={showView}
+            />
+          </Loading>
+          <Show when={dirty() || activeView()?.editable}>
+            <div class="flex flex-wrap items-center gap-1.5 py-1.5">
+              <Show when={dirty()}>
+                <span class="mr-1 flex items-center gap-1.5 text-xs text-muted">
+                  <span aria-hidden="true" class="size-1.5 rounded-full bg-amber-500" />
+                  Unsaved changes
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => showView(activeView()?._id ?? null)}
+                >
+                  Reset
+                </Button>
+                <Show when={activeView()?.editable ? activeView() : undefined}>
+                  {(view) => (
+                    <Button size="sm" onClick={() => void saveView(view())}>
+                      Save view
+                    </Button>
+                  )}
+                </Show>
+                <SaveViewControl canShare={canShare()} groups={groups()} onSave={saveAsView} />
+              </Show>
+              <Show when={activeView()?.editable ? activeView() : undefined}>
+                {(view) => (
+                  <ViewMenu
+                    view={view()}
+                    canShare={canShare()}
+                    onRename={() => void renameDialog.open({ payload: view() })}
+                    onToggleShared={() =>
+                      void updateView({ viewId: view()._id, shared: !view().shared }).catch(report)
+                    }
+                    onDelete={() => void deleteView(view())}
+                  />
+                )}
+              </Show>
             </div>
           </Show>
-          <Show when={workspace().permissions.includes("content:create")}>
-            <Link
-              to="/projects/$slug/content/$modelApiId/$entryId"
-              params={{ ...params(), entryId: "new" }}
-              search={(prev) => ({ env: prev.env ?? "main", locale: locale() })}
-              class="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white no-underline"
-            >
-              New entry
-            </Link>
-          </Show>
         </div>
-      </div>
 
-      <Loading fallback={<Spinner />}>
-        <ViewTabs
-          views={views.data ?? []}
-          activeId={activeView()?._id ?? null}
-          onSelect={showView}
-        />
-      </Loading>
-
-      <div class="flex flex-wrap items-end gap-2">
-        <Show when={searchable()}>
-          <div class="w-64">
-            <TextField
-              label="Search"
-              type="search"
-              value={query()}
-              onValueChange={(q) => {
-                setQuery(q);
-                void navigate({
-                  search: (prev) => ({ ...prev, q: q || undefined }),
-                  replace: true,
-                });
-              }}
-            />
-          </div>
-        </Show>
-        <SortControl
-          model={props.model}
-          sort={config().sort}
-          onChange={(sort) => setConfig({ ...config(), sort })}
-        />
-        <ColumnsControl
-          model={props.model}
-          columns={config().columns}
-          onChange={(columns) => setConfig({ ...config(), columns })}
-        />
-        <FiltersControl
-          model={props.model}
-          filters={config().filters}
-          onApply={(filters) => setConfig({ ...config(), filters })}
-        />
-        <div class="ml-auto flex items-center gap-2">
-          <Show when={dirty()}>
-            <Button variant="outline" onClick={() => showView(activeView()?._id ?? null)}>
-              Reset
-            </Button>
-            <Show when={activeView()?.editable ? activeView() : undefined}>
-              {(view) => (
-                <Button variant="solid" onClick={() => void saveView(view())}>
-                  Save view
-                </Button>
-              )}
+        <div class="border-b border-line px-3 py-2.5">
+          <Toolbar label="Table controls">
+            <Show when={searchable()}>
+              <div class="relative flex max-w-sm min-w-44 flex-1 items-center">
+                <Icon
+                  name="search"
+                  class="pointer-events-none absolute left-2.5 size-3.5 text-muted"
+                />
+                <Input
+                  type="search"
+                  aria-label="Search"
+                  placeholder="Search entries…"
+                  class="h-7 w-full pl-8 text-xs"
+                  value={query()}
+                  onValueChange={(q) => {
+                    setQuery(q);
+                    void navigate({
+                      search: (prev) => ({ ...prev, q: q || undefined }),
+                      replace: true,
+                    });
+                  }}
+                />
+              </div>
             </Show>
-            <SaveViewControl canShare={canShare()} groups={groups()} onSave={saveAsView} />
-          </Show>
-          <Show when={activeView()?.editable ? activeView() : undefined}>
-            {(view) => (
-              <ViewMenu
-                view={view()}
-                canShare={canShare()}
-                onRename={() => void renameDialog.open({ payload: view() })}
-                onToggleShared={() =>
-                  void updateView({ viewId: view()._id, shared: !view().shared }).catch(report)
-                }
-                onDelete={() => void deleteView(view())}
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+              <SortControl
+                model={props.model}
+                sort={config().sort}
+                onChange={(sort) => setConfig({ ...config(), sort })}
               />
-            )}
-          </Show>
+              <FiltersControl
+                model={props.model}
+                filters={config().filters}
+                onApply={(filters) => setConfig({ ...config(), filters })}
+              />
+              <ColumnsControl
+                model={props.model}
+                columns={config().columns}
+                onChange={(columns) => setConfig({ ...config(), columns })}
+              />
+            </div>
+          </Toolbar>
         </div>
-      </div>
+
+        <Loading
+          fallback={
+            <EntryTableSkeleton
+              labels={config().columns.map((key) => columnLabel(props.model, key))}
+            />
+          }
+        >
+          <Show
+            when={text() && searchable()}
+            fallback={
+              <>
+                <EntryTable
+                  slug={params().slug}
+                  model={props.model}
+                  rows={rows.results()}
+                  columns={config().columns}
+                  locale={locale()}
+                  editable={editable()}
+                  selected={selected()}
+                  onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
+                  empty={
+                    <Switch
+                      fallback={
+                        <EmptyState
+                          icon={search().stage === "DRAFT" ? "fileText" : "globe"}
+                          title={
+                            search().stage === "DRAFT"
+                              ? `No ${props.model.displayName} entries yet`
+                              : "Nothing published yet"
+                          }
+                          description={
+                            search().stage === "DRAFT"
+                              ? "Entries you create show up here as drafts."
+                              : "Entries appear here once they're published."
+                          }
+                          action={
+                            search().stage === "DRAFT" && canCreate()
+                              ? newEntryLink("outline")
+                              : undefined
+                          }
+                        />
+                      }
+                    >
+                      <Match when={config().filters.length > 0 && rows.status() === "CanLoadMore"}>
+                        <EmptyState
+                          icon="filter"
+                          title="No matches yet"
+                          description="None of the entries read so far match the filters. Load more to keep looking."
+                        />
+                      </Match>
+                      <Match when={config().filters.length > 0}>
+                        <EmptyState
+                          icon="filter"
+                          title="No entries match the filters"
+                          description="Change or clear the filters to see more entries."
+                          action={
+                            <Button
+                              size="sm"
+                              onClick={() => setConfig({ ...config(), filters: [] })}
+                            >
+                              Clear filters
+                            </Button>
+                          }
+                        />
+                      </Match>
+                    </Switch>
+                  }
+                />
+                <Show when={rows.status() === "CanLoadMore" || rows.status() === "LoadingMore"}>
+                  <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5">
+                    <span class="text-xs text-muted">
+                      Showing {rows.results().length}{" "}
+                      {rows.results().length === 1 ? "entry" : "entries"}
+                    </span>
+                    <Button
+                      size="sm"
+                      disabled={rows.status() === "LoadingMore"}
+                      onClick={() => rows.loadMore(PAGE_SIZE)}
+                    >
+                      {rows.status() === "LoadingMore" ? "Loading…" : "Load more"}
+                    </Button>
+                  </div>
+                </Show>
+              </>
+            }
+          >
+            <SearchResults
+              slug={params().slug}
+              model={props.model}
+              columns={config().columns}
+              editable={editable()}
+              selected={selected()}
+              onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
+              args={{
+                environmentId: workspace().environment._id,
+                modelApiId: props.model.apiId,
+                stage: search().stage,
+                locale: locale(),
+                text: text(),
+              }}
+              empty={
+                <EmptyState
+                  icon="search"
+                  title={`No results for “${text()}”`}
+                  description="Try a different word, or clear the search."
+                  action={
+                    <Button size="sm" onClick={clearSearch}>
+                      Clear search
+                    </Button>
+                  }
+                />
+              }
+            />
+          </Show>
+        </Loading>
+      </Card>
 
       <Show when={selected().length > 0}>
         <BulkActions
@@ -318,56 +528,6 @@ function ModelEntries(props: { model: ModelDef }) {
           onDone={setSelected}
         />
       </Show>
-
-      <Loading fallback={<Spinner />}>
-        <Show
-          when={text() && searchable()}
-          fallback={
-            <>
-              <EntryTable
-                slug={params().slug}
-                model={props.model}
-                rows={rows.results()}
-                columns={config().columns}
-                locale={locale()}
-                editable={editable()}
-                selected={selected()}
-                onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
-                empty={
-                  config().filters.length > 0
-                    ? rows.status() === "CanLoadMore"
-                      ? "No matches among the entries read so far."
-                      : "No entries match the filters."
-                    : `No entries in ${search().stage === "DRAFT" ? "draft" : "published"} yet.`
-                }
-              />
-              <Show when={rows.status() === "CanLoadMore"}>
-                <div>
-                  <Button variant="outline" onClick={() => rows.loadMore(PAGE_SIZE)}>
-                    Load more
-                  </Button>
-                </div>
-              </Show>
-            </>
-          }
-        >
-          <SearchResults
-            slug={params().slug}
-            model={props.model}
-            columns={config().columns}
-            editable={editable()}
-            selected={selected()}
-            onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
-            args={{
-              environmentId: workspace().environment._id,
-              modelApiId: props.model.apiId,
-              stage: search().stage,
-              locale: locale(),
-              text: text(),
-            }}
-          />
-        </Show>
-      </Loading>
 
       <RenameViewDialog controller={renameDialog} groups={groups()} onSave={updateView} />
       <AlertDialog controller={confirmDelete.controller}>
@@ -391,7 +551,7 @@ function ModelEntries(props: { model: ModelDef }) {
           )}
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Page>
   );
 }
 
@@ -411,6 +571,7 @@ function SearchResults(props: {
   selected: Id<"entries">[];
   onSelect: (ids: Id<"entries">[], selected: boolean) => void;
   args: SearchArgs;
+  empty: JSX.Element;
 }) {
   const found = useQuery(() => convexQuery(api.entries.search, props.args));
   return (
@@ -423,7 +584,7 @@ function SearchResults(props: {
       editable={props.editable}
       selected={props.selected}
       onSelect={props.onSelect}
-      empty={`No entries match “${props.args.text}”.`}
+      empty={props.empty}
     />
   );
 }

@@ -1,23 +1,32 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { PERMISSION_INFO, PERMISSIONS } from "@tessera/core";
-import { Badge, Button, CheckboxControl, FormDrawer, TextField, tableClasses } from "@tessera/ui";
 import {
-  AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  createConfirm,
-} from "@ui-sdk/solid/alert-dialog";
+  Badge,
+  Card,
+  CheckboxControl,
+  FormDrawer,
+  Icon,
+  TextField,
+  tableClasses,
+} from "@tessera/ui";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import {
+  type Confirmation,
+  ConfirmDialog,
+  FormError,
+  REVEAL_ON_HOVER,
+  RowMenu,
+  RowsSkeleton,
+  SettingsSection,
+} from "./parts";
 
 interface Role {
   _id: Id<"roles">;
@@ -29,14 +38,36 @@ interface Role {
 
 /** Roles and what they allow; members:manage holders create and edit custom roles. */
 export function RolesSection() {
+  return (
+    <SettingsSection
+      id="roles"
+      title="Roles"
+      description="System roles are fixed. Custom roles hold any permissions you have yourself, and changing one changes what its members can do at once."
+      actions={<RoleDrawer />}
+    >
+      <Card flush>
+        <Loading fallback={<RowsSkeleton rows={6} />}>
+          <RolesTable />
+        </Loading>
+      </Card>
+    </SettingsSection>
+  );
+}
+
+function RolesTable() {
   const workspace = useWorkspace();
   const roles = useQuery(() => convexQuery(api.roles.list, { projectId: workspace().project._id }));
   const remove = useConvexMutation(api.roles.remove);
-  const confirmRemove = createConfirm<{ name: string }>();
+  const confirm = createConfirm<Confirmation>();
   const holds = (permission: string) => workspace().permissions.some((held) => held === permission);
 
   const onRemove = async (role: Role) => {
-    if (!(await confirmRemove({ name: role.name }))) return;
+    const confirmed = await confirm({
+      title: `Delete ${role.name}?`,
+      description: "Only a role no member or invitation uses can be deleted.",
+      action: "Delete role",
+    });
+    if (!confirmed) return;
     try {
       await remove({ roleId: role._id });
       toast("Role deleted", { description: role.name });
@@ -46,91 +77,85 @@ export function RolesSection() {
   };
 
   return (
-    <section class="flex flex-col gap-4" aria-labelledby="roles-heading">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <h2 id="roles-heading" class="text-lg font-semibold">
-            Roles
-          </h2>
-          <p class="text-sm text-muted">
-            System roles are fixed. Custom roles hold any permissions you have yourself, and
-            changing one changes what its members can do at once.
-          </p>
-        </div>
-        <RoleDrawer />
-      </div>
-      <Loading fallback={<Spinner />}>
-        <table class={tableClasses.table} aria-label="Roles">
-          <thead class={tableClasses.head}>
-            <tr>
-              <th class={tableClasses.headCell}>Role</th>
-              <th class={tableClasses.headCell}>Permissions</th>
-              <th class={tableClasses.headCell}>Members</th>
-              <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <For each={roles.data} keyed={(role) => role._id}>
-              {(role) => (
+    <div class="overflow-x-auto">
+      <table class={tableClasses.table} aria-label="Roles">
+        <thead class={tableClasses.head}>
+          <tr>
+            <th class={tableClasses.headCell}>Role</th>
+            <th class={tableClasses.headCell}>Permissions</th>
+            <th class={tableClasses.headCell}>Members</th>
+            <th class={tableClasses.headCell}>
+              <span class="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={roles.data} keyed={(role) => role._id}>
+            {(role) => {
+              const labels = () =>
+                PERMISSIONS.filter((permission) => role().permissions.includes(permission))
+                  .map((permission) => PERMISSION_INFO[permission].label)
+                  .join(", ");
+              return (
                 <tr class={tableClasses.row}>
-                  <td class={tableClasses.cell}>
-                    <div class="flex items-center gap-2">
-                      {role().name}
+                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                    <div class="flex items-center gap-2.5">
+                      <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-muted">
+                        <Icon name="shield" class="size-3.5" />
+                      </span>
+                      <span class="font-medium">{role().name}</span>
                       <Show when={role().system}>
-                        <Badge>system</Badge>
+                        <Badge>System</Badge>
                       </Show>
                     </div>
                   </td>
-                  <td class={`${tableClasses.cell} text-muted`}>
-                    {PERMISSIONS.filter((permission) => role().permissions.includes(permission))
-                      .map((permission) => PERMISSION_INFO[permission].label)
-                      .join(", ")}
+                  <td class={tableClasses.cell}>
+                    <div class="flex flex-col gap-0.5">
+                      <span class="text-[0.8125rem]">
+                        {role().permissions.length === PERMISSIONS.length
+                          ? "All permissions"
+                          : `${role().permissions.length} of ${PERMISSIONS.length} permissions`}
+                      </span>
+                      <span class="line-clamp-1 max-w-md text-xs text-muted" title={labels()}>
+                        {labels()}
+                      </span>
+                    </div>
                   </td>
-                  <td class={`${tableClasses.cell} text-muted`}>{role().memberCount}</td>
-                  <td class={`${tableClasses.cell} text-right`}>
+                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                    <span class="inline-flex items-center gap-1.5">
+                      <Icon name="users" class="size-3.5" />
+                      {role().memberCount}
+                    </span>
+                  </td>
+                  <td class={`${tableClasses.cell} w-px`}>
                     <Show when={!role().system && role().permissions.every(holds)}>
-                      <div class="flex justify-end gap-2">
-                        <RoleDrawer role={role()} />
-                        <Button
-                          variant="outline"
-                          aria-label={`Delete role ${role().name}`}
-                          onClick={() => void onRemove(role())}
-                        >
-                          Delete
-                        </Button>
+                      <div class="flex items-center justify-end gap-1">
+                        <div class={REVEAL_ON_HOVER}>
+                          <RoleDrawer role={role()} />
+                        </div>
+                        <RowMenu label={`Actions for role ${role().name}`}>
+                          <MenuItem
+                            destructive
+                            aria-label={`Delete role ${role().name}`}
+                            onSelect={() => void onRemove(role())}
+                          >
+                            <MenuItemIcon>
+                              <Icon name="trash" class="size-4" />
+                            </MenuItemIcon>
+                            Delete role
+                          </MenuItem>
+                        </RowMenu>
                       </div>
                     </Show>
                   </td>
                 </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
-      </Loading>
-      <AlertDialog controller={confirmRemove.controller}>
-        <AlertDialogBackdrop />
-        <AlertDialogContent<{ name: string }>>
-          {(state) => (
-            <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">
-                Delete {state.payload?.name}?
-              </AlertDialogTitle>
-              <AlertDialogDescription class="text-sm text-muted">
-                Only a role no member or invitation uses can be deleted.
-              </AlertDialogDescription>
-              <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
-                <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete role
-                </AlertDialogClose>
-              </div>
-            </div>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+              );
+            }}
+          </For>
+        </tbody>
+      </table>
+      <ConfirmDialog controller={confirm.controller} />
+    </div>
   );
 }
 
@@ -177,7 +202,8 @@ function RoleDrawer(props: { role?: Role }) {
     <FormDrawer
       trigger={props.role ? "Edit" : "Create role"}
       triggerLabel={props.role ? `Edit role ${props.role.name}` : undefined}
-      triggerVariant={props.role ? "outline" : "solid"}
+      triggerVariant={props.role ? "ghost" : "solid"}
+      triggerSize={props.role ? "sm" : "md"}
       title={props.role ? `Edit ${props.role.name}` : "Create a role"}
       description="Members with this role can do what you tick, in every environment."
       open={open()}
@@ -194,42 +220,46 @@ function RoleDrawer(props: { role?: Role }) {
     >
       <TextField
         label="Name"
+        placeholder="Translator"
         value={form.values().name}
         onValueChange={(value) => form.setValue("name", value)}
       />
-      <fieldset class="flex flex-col gap-3">
-        <legend class="mb-3 text-sm font-medium">Permissions</legend>
-        <For each={PERMISSIONS}>
-          {(permission) => (
-            <div class="flex items-start gap-3">
-              <div class="pt-0.5">
-                <CheckboxControl
-                  label={PERMISSION_INFO[permission].label}
-                  checked={form.values().permissions.includes(permission)}
-                  // Every role reads content; nobody grants what they don't hold.
-                  disabled={permission === "content:read" || !holds(permission)}
-                  onCheckedChange={(checked) => toggle(permission, checked)}
-                />
+      <fieldset class="m-0 flex min-w-0 flex-col border-0 p-0">
+        <legend class="mb-2 p-0 text-[0.8125rem] font-medium">
+          Permissions
+          <span class="ml-1.5 font-normal text-muted">
+            {form.values().permissions.length} of {PERMISSIONS.length}
+          </span>
+        </legend>
+        <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
+          <For each={PERMISSIONS}>
+            {(permission) => (
+              <div class="flex items-start gap-3 px-3 py-2.5">
+                <div class="pt-0.5">
+                  <CheckboxControl
+                    label={PERMISSION_INFO[permission].label}
+                    checked={form.values().permissions.includes(permission)}
+                    // Every role reads content; nobody grants what they don't hold.
+                    disabled={permission === "content:read" || !holds(permission)}
+                    onCheckedChange={(checked) => toggle(permission, checked)}
+                  />
+                </div>
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <span class="text-sm">{PERMISSION_INFO[permission].label}</span>
+                  <span class="text-xs text-muted">
+                    {permission === "content:read"
+                      ? "Every role can read content."
+                      : holds(permission)
+                        ? PERMISSION_INFO[permission].description
+                        : "You don't have this permission, so you can't give it."}
+                  </span>
+                </div>
               </div>
-              <div class="flex flex-col">
-                <span class="text-sm">{PERMISSION_INFO[permission].label}</span>
-                <span class="text-xs text-muted">
-                  {permission === "content:read"
-                    ? "Every role can read content."
-                    : holds(permission)
-                      ? PERMISSION_INFO[permission].description
-                      : "You don't have this permission, so you can't give it."}
-                </span>
-              </div>
-            </div>
-          )}
-        </For>
+            )}
+          </For>
+        </div>
       </fieldset>
-      <Show when={error()}>
-        <p role="alert" class="text-xs text-red-600">
-          {error()}
-        </p>
-      </Show>
+      <FormError message={error()} />
     </FormDrawer>
   );
 }

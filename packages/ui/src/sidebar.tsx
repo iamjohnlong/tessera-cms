@@ -66,7 +66,7 @@ export function SidebarProvider(props: { children: JSX.Element; storageKey?: str
 
   return (
     <SidebarContext value={{ collapsed, mobile, mobileOpen, setMobileOpen, toggle }}>
-      <div class="flex min-h-svh w-full">{props.children}</div>
+      <div class="flex min-h-svh w-full bg-canvas">{props.children}</div>
     </SidebarContext>
   );
 }
@@ -80,7 +80,7 @@ export function Sidebar(props: { children: JSX.Element; label: string }) {
         <aside
           aria-label={props.label}
           data-state={sidebar.collapsed() ? "collapsed" : "expanded"}
-          class="group/sidebar sticky top-0 flex h-svh w-64 shrink-0 flex-col border-r border-line bg-slate-50 transition-[width] duration-200 ease-out data-[state=collapsed]:w-12 dark:bg-slate-900"
+          class="group/sidebar sticky top-0 flex h-svh w-60 shrink-0 flex-col bg-canvas transition-[width] duration-200 ease-out data-[state=collapsed]:w-14"
         >
           {props.children}
           <button
@@ -89,7 +89,7 @@ export function Sidebar(props: { children: JSX.Element; label: string }) {
             title="Toggle sidebar (⌘B)"
             tabindex={-1}
             onClick={() => sidebar.toggle()}
-            class="absolute inset-y-0 -right-2 w-4 cursor-ew-resize after:absolute after:inset-y-0 after:left-1/2 after:w-px hover:after:bg-slate-300"
+            class="absolute inset-y-0 -right-1 w-2 cursor-ew-resize after:absolute after:inset-y-4 after:left-1/2 after:w-px after:rounded-full after:transition-colors hover:after:bg-zinc-300 dark:hover:after:bg-zinc-700"
           />
         </aside>
       }
@@ -104,7 +104,7 @@ export function Sidebar(props: { children: JSX.Element; label: string }) {
           <nav
             aria-label={props.label}
             data-state="expanded"
-            class="group/sidebar flex h-full flex-col bg-slate-50 dark:bg-slate-900"
+            class="group/sidebar flex h-full flex-col bg-canvas"
           >
             <DrawerTitle class="sr-only">{props.label}</DrawerTitle>
             {props.children}
@@ -135,11 +135,11 @@ export function SidebarGroup(props: { label?: string; children: JSX.Element }) {
   return (
     <section class="relative flex w-full min-w-0 flex-col p-2">
       <Show when={props.label}>
-        <h2 class="flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-muted transition-[margin,opacity] duration-200 group-data-[state=collapsed]/sidebar:-mt-8 group-data-[state=collapsed]/sidebar:opacity-0">
+        <h2 class="flex h-7 shrink-0 items-center rounded-md px-2 text-[11px] font-medium tracking-wide text-muted/80 uppercase transition-[margin,opacity] duration-200 group-data-[state=collapsed]/sidebar:-mt-7 group-data-[state=collapsed]/sidebar:opacity-0">
           {props.label}
         </h2>
       </Show>
-      <ul class="flex w-full min-w-0 flex-col gap-1">{props.children}</ul>
+      <ul class="flex w-full min-w-0 flex-col gap-px">{props.children}</ul>
     </section>
   );
 }
@@ -149,10 +149,10 @@ export function SidebarGroup(props: { label?: string; children: JSX.Element }) {
  * highlighted; collapsed, an item shrinks to its icon.
  */
 const ITEM_CLASS =
-  "flex w-full min-w-0 items-center gap-2 overflow-hidden justify-start rounded-md border-0 bg-transparent px-2 text-left text-sm font-normal no-underline text-slate-700 outline-none ring-indigo-500 transition-[width,height,padding] hover:bg-slate-200/70 hover:text-slate-900 focus-visible:ring-2 data-[status=active]:bg-slate-200/80 data-[status=active]:font-medium data-[status=active]:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:data-[status=active]:bg-slate-800 [&>span]:truncate [&>svg]:size-4 [&>svg]:shrink-0";
+  "flex w-full min-w-0 items-center gap-2.5 overflow-hidden justify-start rounded-lg border-0 bg-transparent px-2 text-left text-[0.8125rem] font-normal shadow-none text-zinc-600 outline-none ring-brand/40 transition-[width,height,padding,background-color,color] hover:bg-zinc-200/60 hover:text-zinc-900 focus-visible:ring-2 data-[status=active]:bg-surface data-[status=active]:font-medium data-[status=active]:text-zinc-900 data-[status=active]:shadow-sm data-[status=active]:ring-1 data-[status=active]:ring-zinc-950/5 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100 dark:data-[status=active]:bg-zinc-800 dark:data-[status=active]:text-zinc-50 dark:data-[status=active]:ring-white/5 [&>span]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-zinc-400 data-[status=active]:[&>svg]:text-brand dark:[&>svg]:text-zinc-500";
 const SIZE_CLASS = {
   md: "h-8 group-data-[state=collapsed]/sidebar:size-8 group-data-[state=collapsed]/sidebar:p-2",
-  lg: "h-12 group-data-[state=collapsed]/sidebar:size-8 group-data-[state=collapsed]/sidebar:p-0",
+  lg: "h-12 hover:bg-zinc-200/50 group-data-[state=collapsed]/sidebar:size-10 group-data-[state=collapsed]/sidebar:p-1",
 };
 
 export const sidebarItemClass = (size: keyof typeof SIZE_CLASS = "md") =>
@@ -211,13 +211,24 @@ export function SidebarTrigger() {
       aria-label="Toggle sidebar"
       title="Toggle sidebar (⌘B)"
       onClick={() => sidebar.toggle()}
-      class="-ml-1 inline-flex size-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800"
+      class="-ml-1 inline-flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-muted hover:text-ink"
     >
       <Icon name="panelLeft" />
     </button>
   );
 }
 
+/**
+ * The page beside the sidebar. On wide screens it's a raised panel that scrolls by itself, so
+ * its sticky header and rounded corners stay put; on narrow screens the page scrolls.
+ */
 export function SidebarInset(props: { children: JSX.Element }) {
-  return <div class="flex min-w-0 flex-1 flex-col">{props.children}</div>;
+  return (
+    <div
+      data-scroll-root=""
+      class="flex min-w-0 flex-1 flex-col bg-surface md:my-2 md:mr-2 md:h-[calc(100svh-1rem)] md:overflow-y-auto md:rounded-xl md:border md:border-line md:shadow-sm dark:md:border-zinc-800/80"
+    >
+      {props.children}
+    </div>
+  );
 }

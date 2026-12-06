@@ -1,14 +1,15 @@
+import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import type { FieldDef, ModelDef } from "@tessera/core";
-import { Button } from "@tessera/ui";
+import { Button, Icon, IconButton, Skeleton } from "@tessera/ui";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { EntryDrawer } from "./EntryDrawer";
-import { EntryPicker, StageBadges, useModelName } from "./EntryPicker";
+import { EntryPicker, SummaryStatus, useModelName } from "./EntryPicker";
+import { FieldFooter, FieldHeading, FieldName } from "./FieldInput";
 
 /** The entry ids held by a reference field's value: one id, a list of ids, or nothing. */
 const idsOf = (value: unknown): string[] =>
@@ -33,6 +34,8 @@ export function ReferenceField(props: {
   locale: string;
   value: unknown;
   onValueChange: (value: string | string[] | null) => void;
+  /** The field's actions, beside its label. */
+  addon?: JSX.Element;
 }) {
   const workspace = useWorkspace();
   const modelName = useModelName();
@@ -74,143 +77,166 @@ export function ReferenceField(props: {
     setIds(next);
   };
   const canAdd = () => props.field.list || ids().length === 0;
-  const errorId = () => `${props.name}-error`;
+  const labelId = () => `${props.name}-label`;
 
   return (
     <fieldset
       class="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0"
-      aria-describedby={props.error ? errorId() : undefined}
+      aria-labelledby={labelId()}
+      aria-describedby={props.error ? `${props.name}-error` : undefined}
     >
-      <legend class="mb-1.5 p-0 text-sm font-medium">
-        {props.label}
-        <Show when={props.required}>
-          <span class="text-red-600" aria-hidden="true">
-            {" "}
-            *
+      <FieldHeading
+        field={props.field}
+        locale={props.locale}
+        addon={props.addon}
+        label={
+          <span id={labelId()} class="text-sm font-medium">
+            <FieldName field={props.field} />
           </span>
-        </Show>
-      </legend>
-      <Loading fallback={<Spinner />}>
-        <Show when={ids().length > 0}>
-          <ul
-            class="flex flex-col divide-y divide-line rounded-lg border border-line"
-            aria-label={props.label}
-          >
-            <For each={ids()}>
-              {(id, index) => {
-                const summary = () => summaries.data[index()] ?? null;
-                return (
-                  <li class="flex items-center gap-3 px-3 py-2 text-sm">
-                    <Show
-                      when={summary()}
-                      fallback={
-                        <span class="min-w-0 flex-1 text-muted">
-                          Missing entry <code class="text-xs">{id}</code>
-                        </span>
-                      }
-                    >
-                      {(entry) => (
-                        <>
-                          <span class="min-w-0 flex-1">
-                            <span class="block truncate font-medium">
-                              {entry().title ?? "Untitled"}
-                            </span>
-                            <span class="block text-xs text-muted">
-                              {modelName(entry().modelApiId)}
-                            </span>
-                          </span>
-                          <StageBadges stages={entry().documentInStages} />
-                          <Button
-                            variant="outline"
-                            aria-label={`Edit ${entry().title ?? "entry"}`}
-                            onClick={() => {
-                              const model = workspace().snapshot.models.find(
-                                (candidate) => candidate.apiId === entry().modelApiId,
-                              );
-                              if (model) setEditing({ model, entryId: entry().id });
-                            }}
-                          >
-                            Edit
-                          </Button>
-                        </>
-                      )}
-                    </Show>
-                    <Show when={props.field.list}>
-                      <Button
-                        variant="outline"
-                        aria-label="Move up"
-                        disabled={index() === 0}
-                        onClick={() => move(index(), -1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="outline"
-                        aria-label="Move down"
-                        disabled={index() === ids().length - 1}
-                        onClick={() => move(index(), 1)}
-                      >
-                        ↓
-                      </Button>
-                    </Show>
-                    <Button
-                      variant="outline"
-                      aria-label={`Remove ${summary()?.title ?? "entry"}`}
-                      onClick={() => setIds(ids().filter((_, i) => i !== index()))}
-                    >
-                      Remove
-                    </Button>
-                  </li>
-                );
-              }}
-            </For>
-          </ul>
-        </Show>
-      </Loading>
-      <Show when={canAdd()}>
-        <div class="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setPicking(true)}>
-            {props.field.list ? "Add existing" : "Choose existing"}
-          </Button>
-          <Show
-            when={allowedModels().length > 1}
-            fallback={
-              <Show when={allowedModels()[0]}>
-                {(model) => (
-                  <Button
-                    variant="outline"
-                    onClick={() => setEditing({ model: model(), entryId: null })}
-                  >
-                    Create {model().displayName}
-                  </Button>
-                )}
-              </Show>
-            }
-          >
-            <Menu
-              onAction={(modelId) => {
-                const model = allowedModels().find((candidate) => candidate.id === modelId);
-                if (model) setEditing({ model, entryId: null });
-              }}
+        }
+      />
+      <div
+        class={`flex flex-col overflow-hidden rounded-lg border ${
+          props.error
+            ? "border-red-400 dark:border-red-500/60"
+            : ids().length > 0
+              ? "border-line"
+              : "border-zinc-300 dark:border-zinc-700"
+        } ${ids().length > 0 ? "bg-surface shadow-xs" : "border-dashed"}`}
+      >
+        <Loading fallback={<Skeleton class="m-3 h-9 w-auto" />}>
+          <Show when={ids().length > 0}>
+            <ul
+              class="m-0 flex list-none flex-col divide-y divide-line p-0"
+              aria-label={props.label}
             >
-              <MenuTrigger>Create new</MenuTrigger>
-              <MenuContent align="start">
-                <For each={allowedModels()}>
-                  {(model) => <MenuItem value={model.id}>{model.displayName}</MenuItem>}
-                </For>
-              </MenuContent>
-            </Menu>
+              <For each={ids()}>
+                {(id, index) => {
+                  const summary = () => summaries.data[index()] ?? null;
+                  return (
+                    <li class="group/row flex items-center gap-3 px-3 py-2 text-sm">
+                      <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-canvas text-muted ring-1 ring-line ring-inset">
+                        <Icon name="fileText" />
+                      </span>
+                      <Show
+                        when={summary()}
+                        fallback={
+                          <span class="min-w-0 flex-1 text-muted">
+                            Missing entry <code class="text-xs">{id}</code>
+                          </span>
+                        }
+                      >
+                        {(entry) => (
+                          <>
+                            <span class="min-w-0 flex-1">
+                              <span class="block truncate font-medium">
+                                {entry().title ?? "Untitled"}
+                              </span>
+                              <span class="block text-xs text-muted">
+                                {modelName(entry().modelApiId)}
+                              </span>
+                            </span>
+                            <SummaryStatus entry={entry()} />
+                            <IconButton
+                              icon="pencil"
+                              variant="ghost"
+                              size="sm"
+                              label={`Edit ${entry().title ?? "entry"}`}
+                              onClick={() => {
+                                const model = workspace().snapshot.models.find(
+                                  (candidate) => candidate.apiId === entry().modelApiId,
+                                );
+                                if (model) setEditing({ model, entryId: entry().id });
+                              }}
+                            />
+                          </>
+                        )}
+                      </Show>
+                      <Show when={props.field.list}>
+                        <span class="flex items-center opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+                          <IconButton
+                            icon="arrowUp"
+                            variant="ghost"
+                            size="sm"
+                            label="Move up"
+                            disabled={index() === 0}
+                            onClick={() => move(index(), -1)}
+                          />
+                          <IconButton
+                            icon="arrowDown"
+                            variant="ghost"
+                            size="sm"
+                            label="Move down"
+                            disabled={index() === ids().length - 1}
+                            onClick={() => move(index(), 1)}
+                          />
+                        </span>
+                      </Show>
+                      <IconButton
+                        icon="x"
+                        variant="ghost"
+                        size="sm"
+                        label={`Remove ${summary()?.title ?? "entry"}`}
+                        onClick={() => setIds(ids().filter((_, i) => i !== index()))}
+                      />
+                    </li>
+                  );
+                }}
+              </For>
+            </ul>
           </Show>
-        </div>
-      </Show>
-      <Show when={props.description}>
-        <p class="m-0 text-xs text-muted">{props.description}</p>
-      </Show>
-      <Show when={props.error}>
-        <p id={errorId()} role="alert" class="m-0 text-xs text-red-600">
-          {props.error}
-        </p>
-      </Show>
+        </Loading>
+        <Show when={canAdd()}>
+          <div
+            class={`flex flex-wrap items-center gap-2 px-3 py-2.5 ${
+              ids().length > 0 ? "border-t border-line bg-canvas/50" : ""
+            }`}
+          >
+            <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
+              <Icon name="link" class="size-3.5" />
+              {props.field.list ? "Add existing" : "Choose existing"}
+            </Button>
+            <Show
+              when={allowedModels().length > 1}
+              fallback={
+                <Show when={allowedModels()[0]}>
+                  {(model) => (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditing({ model: model(), entryId: null })}
+                    >
+                      <Icon name="plus" class="size-3.5" />
+                      Create {model().displayName}
+                    </Button>
+                  )}
+                </Show>
+              }
+            >
+              <Menu
+                onAction={(modelId) => {
+                  const model = allowedModels().find((candidate) => candidate.id === modelId);
+                  if (model) setEditing({ model, entryId: null });
+                }}
+              >
+                <MenuTrigger data-variant="ghost" data-size="sm">
+                  <Icon name="plus" class="size-3.5" />
+                  Create new
+                </MenuTrigger>
+                <MenuContent align="start">
+                  <For each={allowedModels()}>
+                    {(model) => <MenuItem value={model.id}>{model.displayName}</MenuItem>}
+                  </For>
+                </MenuContent>
+              </Menu>
+            </Show>
+            <Show when={ids().length === 0}>
+              <span class="ml-auto text-xs text-muted">Nothing linked yet</span>
+            </Show>
+          </div>
+        </Show>
+      </div>
+      <FieldFooter id={props.name} description={props.description} error={props.error} />
       <EntryPicker
         open={picking()}
         onOpenChange={setPicking}

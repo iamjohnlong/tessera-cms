@@ -1,5 +1,32 @@
-import { createFileRoute, Navigate } from "@tanstack/solid-router";
-import { Match, Switch } from "solid-js";
+import { useQuery } from "@tanstack/solid-query";
+import { createFileRoute, Link } from "@tanstack/solid-router";
+import { convexQuery } from "@tessera/convex-solid";
+import type { Permission } from "@tessera/core";
+import {
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  type IconName,
+  Page,
+  PageHeader,
+  RelativeTime,
+  Skeleton,
+  StatusBadge,
+} from "@tessera/ui";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import type { FunctionReturnType } from "convex/server";
+import { For, Loading, Show } from "solid-js";
+import { api } from "~/lib/convex";
+import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 
 export const Route = createFileRoute("/_authed/projects/$slug/")({
@@ -7,26 +34,554 @@ export const Route = createFileRoute("/_authed/projects/$slug/")({
   component: ProjectHome,
 });
 
-/** Where a project opens: the schema for those who build it, otherwise the first content. */
+type Overview = FunctionReturnType<typeof api.dashboard.overview>;
+type ModelStats = Overview["models"][number];
+
+/** The backend's count cap (`COUNT_CAP` in convex/dashboard.ts): a count at it reads "500+". */
+const COUNT_CAP = 500;
+const formatCount = (count: number) => (count >= COUNT_CAP ? `${COUNT_CAP}+` : String(count));
+
+/** Where a project opens: a greeting, its content at a glance, recent edits and next steps. */
 function ProjectHome() {
   const workspace = useWorkspace();
-  const params = Route.useParams();
-  const search = Route.useSearch();
-  const firstModel = () => workspace().snapshot.models.find((model) => model.kind !== "component");
+  const me = useQuery(() => convexQuery(api.instance.me, {}));
+  const overview = useQuery(() =>
+    convexQuery(api.dashboard.overview, { environmentId: workspace().environment._id }),
+  );
+  const can = (permission: Permission) => workspace().permissions.includes(permission);
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 5
+      ? "Good evening"
+      : hour < 12
+        ? "Good morning"
+        : hour < 18
+          ? "Good afternoon"
+          : "Good evening";
+  const creatable = () =>
+    (overview.data?.models ?? []).filter((model) => model.kind === "model" || model.total === 0);
+
   return (
-    <Switch>
-      <Match when={workspace().permissions.includes("schema:write") || !firstModel()}>
-        <Navigate to="/projects/$slug/schema" params={params()} search={search()} />
-      </Match>
-      <Match when={firstModel()}>
+    <Page width="wide">
+      <PageHeader
+        eyebrow={
+          <>
+            <span>{workspace().project.name}</span>
+            <span aria-hidden="true">·</span>
+            <span>{workspace().environment.displayName}</span>
+          </>
+        }
+        title={
+          <Loading fallback={greeting}>
+            {greeting}
+            {me.data.username ? `, ${me.data.username}` : ""}
+          </Loading>
+        }
+        description="Here's what's happening in your project."
+        actions={
+          <Show when={can("content:create") && creatable().length > 0}>
+            <NewEntryMenu models={creatable()} />
+          </Show>
+        }
+      />
+      <Loading fallback={<DashboardSkeleton />}>
+        <StatGrid overview={overview.data} />
+        <div class="grid gap-6 lg:grid-cols-3">
+          <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+            <RecentlyEdited overview={overview.data} />
+          </div>
+          <div class="flex min-w-0 flex-col gap-6">
+            <GettingStarted overview={overview.data} />
+            <QuickActions />
+          </div>
+        </div>
+      </Loading>
+    </Page>
+  );
+}
+
+function NewEntryMenu(props: { models: ModelStats[] }) {
+  const workspace = useWorkspace();
+  return (
+    <Menu>
+      <MenuTrigger data-variant="solid">
+        <Icon name="plus" />
+        New entry
+        <Icon name="chevronDown" class="size-3.5 opacity-70" />
+      </MenuTrigger>
+      <MenuContent align="end" class="min-w-52">
+        <MenuGroup>
+          <MenuGroupLabel>Create in</MenuGroupLabel>
+          <For each={props.models}>
+            {(model) => (
+              <MenuItem
+                render={(attributes) => (
+                  <Link
+                    {...attributes}
+                    to="/projects/$slug/content/$modelApiId/$entryId"
+                    params={{
+                      slug: workspace().project.slug,
+                      modelApiId: model.apiId,
+                      entryId: "new",
+                    }}
+                    search={{ env: workspace().environment.apiId }}
+                  />
+                )}
+              >
+                <Icon name={model.kind === "singleton" ? "appWindow" : "fileText"} />
+                {model.displayName}
+              </MenuItem>
+            )}
+          </For>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const STAT_SEGMENTS = [
+  { key: "published", label: "published", dot: "bg-emerald-500" },
+  { key: "changed", label: "changed", dot: "bg-amber-500" },
+  { key: "draft", label: "draft", dot: "bg-zinc-300 dark:bg-zinc-600" },
+] as const;
+
+const STAT_CARD =
+  "group relative flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-700";
+const STRETCHED_LINK =
+  "rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand";
+
+/** Entries per content model by status, then assets and (for schema builders) proposals. */
+function StatGrid(props: { overview: Overview }) {
+  const workspace = useWorkspace();
+  const slug = () => workspace().project.slug;
+  const env = () => workspace().environment.apiId;
+  return (
+    <ul aria-label="Overview" class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+      <For each={props.overview.models}>
         {(model) => (
-          <Navigate
-            to="/projects/$slug/content/$modelApiId"
-            params={{ slug: params().slug, modelApiId: model().apiId }}
-            search={{ env: search().env }}
-          />
+          <li class={STAT_CARD}>
+            <div class="flex items-center justify-between gap-2">
+              <Link
+                to="/projects/$slug/content/$modelApiId"
+                params={{ slug: slug(), modelApiId: model.apiId }}
+                search={{ env: env() }}
+                class={`flex min-w-0 items-center gap-2 text-[0.8125rem] font-medium text-muted transition-colors group-hover:text-ink ${STRETCHED_LINK}`}
+              >
+                <Icon
+                  name={model.kind === "singleton" ? "appWindow" : "fileText"}
+                  class="size-4 shrink-0"
+                />
+                <span class="truncate">{model.displayName}</span>
+              </Link>
+              <Icon
+                name="arrowRight"
+                class="size-3.5 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100"
+              />
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+                {formatCount(model.total)}
+              </span>
+              <span class="text-xs text-muted">{model.total === 1 ? "entry" : "entries"}</span>
+            </div>
+            <div class="flex h-1.5 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
+              <For each={STAT_SEGMENTS}>
+                {(segment) => (
+                  <span
+                    class={segment.dot}
+                    style={{
+                      width: `${model.total ? (model[segment.key] / model.total) * 100 : 0}%`,
+                    }}
+                  />
+                )}
+              </For>
+            </div>
+            <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+              <For
+                each={STAT_SEGMENTS.filter((segment) => model[segment.key] > 0)}
+                fallback={<span>Nothing written yet</span>}
+              >
+                {(segment) => (
+                  <span class="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" class={`size-1.5 rounded-full ${segment.dot}`} />
+                    <span class="tabular-nums">{model[segment.key]}</span> {segment.label}
+                    {segment.key === "draft" && model.draft !== 1 ? "s" : ""}
+                  </span>
+                )}
+              </For>
+            </p>
+          </li>
         )}
-      </Match>
-    </Switch>
+      </For>
+      <li class={STAT_CARD}>
+        <div class="flex items-center justify-between gap-2">
+          <Link
+            to="/projects/$slug/assets"
+            params={{ slug: slug() }}
+            search={{ env: env() }}
+            class={`flex items-center gap-2 text-[0.8125rem] font-medium text-muted transition-colors group-hover:text-ink ${STRETCHED_LINK}`}
+          >
+            <Icon name="image" class="size-4" />
+            Assets
+          </Link>
+          <Icon
+            name="arrowRight"
+            class="size-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100"
+          />
+        </div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+            {formatCount(props.overview.assets)}
+          </span>
+          <span class="text-xs text-muted">{props.overview.assets === 1 ? "file" : "files"}</span>
+        </div>
+        <p class="mt-auto text-xs text-muted">Images, videos and documents</p>
+      </li>
+      <Show when={props.overview.proposals}>
+        {(proposals) => (
+          <li class={STAT_CARD}>
+            <div class="flex items-center justify-between gap-2">
+              <Link
+                to="/projects/$slug/schema"
+                params={{ slug: slug() }}
+                search={{ env: env() }}
+                class={`flex items-center gap-2 text-[0.8125rem] font-medium text-muted transition-colors group-hover:text-ink ${STRETCHED_LINK}`}
+              >
+                <Icon name="gitBranch" class="size-4" />
+                Schema proposals
+              </Link>
+              <Icon
+                name="arrowRight"
+                class="size-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100"
+              />
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
+                {formatCount(proposals())}
+              </span>
+              <span class="text-xs text-muted">pending</span>
+            </div>
+            <p class="mt-auto text-xs text-muted">Drafted changes waiting for review</p>
+          </li>
+        )}
+      </Show>
+    </ul>
+  );
+}
+
+function RecentlyEdited(props: { overview: Overview }) {
+  const workspace = useWorkspace();
+  const slug = () => workspace().project.slug;
+  const env = () => workspace().environment.apiId;
+  const firstModel = () =>
+    props.overview.models.find((model) => model.kind === "model" || model.total === 0);
+  return (
+    <Card title="Recently edited" description="The latest drafts across every model." flush>
+      <ul class="divide-y divide-line">
+        <For
+          each={props.overview.recent}
+          fallback={
+            <li>
+              <EmptyState
+                icon="fileText"
+                title="No entries yet"
+                description={
+                  props.overview.models.length === 0
+                    ? "Content lives in models. Add one to the schema, then write the first entry."
+                    : "Entries you and your team edit show up here."
+                }
+                action={
+                  <>
+                    <Show when={workspace().permissions.includes("content:create") && firstModel()}>
+                      {(model) => (
+                        <Button
+                          size="sm"
+                          render={(attributes) => (
+                            <Link
+                              {...attributes}
+                              to="/projects/$slug/content/$modelApiId/$entryId"
+                              params={{ slug: slug(), modelApiId: model().apiId, entryId: "new" }}
+                              search={{ env: env() }}
+                            />
+                          )}
+                        >
+                          <Icon name="plus" />
+                          New {model().displayName}
+                        </Button>
+                      )}
+                    </Show>
+                    <Show
+                      when={
+                        props.overview.models.length === 0 &&
+                        workspace().permissions.includes("schema:write")
+                      }
+                    >
+                      <Button
+                        size="sm"
+                        render={(attributes) => (
+                          <Link
+                            {...attributes}
+                            to="/projects/$slug/schema"
+                            params={{ slug: slug() }}
+                            search={{ env: env() }}
+                          />
+                        )}
+                      >
+                        <Icon name="database" />
+                        Open the schema
+                      </Button>
+                    </Show>
+                  </>
+                }
+              />
+            </li>
+          }
+        >
+          {(entry) => (
+            <li class="group/row relative flex items-center gap-3 px-5 py-3 transition-colors hover:bg-canvas/70">
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
+                <Icon name="fileText" class="size-4" />
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col">
+                <Link
+                  to="/projects/$slug/content/$modelApiId/$entryId"
+                  params={{ slug: slug(), modelApiId: entry.modelApiId, entryId: entry.id }}
+                  search={{ env: env() }}
+                  class={`truncate text-sm font-medium ${entry.title ? "" : "text-muted italic"} rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset`}
+                >
+                  {entry.title ?? "Untitled"}
+                </Link>
+                <span class="truncate text-xs text-muted">{entry.modelName}</span>
+              </div>
+              <StatusBadge status={entryStatus(entry)} />
+              <span class="hidden w-36 shrink-0 items-center justify-end gap-2 text-xs text-muted sm:flex">
+                <Show when={entry.editor}>
+                  {(editor) => (
+                    <span title={`Edited by ${editor()}`} class="flex">
+                      <Avatar name={editor()} size="xs" />
+                    </span>
+                  )}
+                </Show>
+                <RelativeTime time={entry.updatedAt} />
+              </span>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Card>
+  );
+}
+
+/** The first steps, while the project is still close to empty. */
+function GettingStarted(props: { overview: Overview }) {
+  const workspace = useWorkspace();
+  const can = (permission: Permission) => workspace().permissions.includes(permission);
+  const entries = () => props.overview.models.reduce((sum, model) => sum + model.total, 0);
+  const firstModel = () => props.overview.models[0];
+  const steps = () => [
+    {
+      label: "Model your content",
+      description: "Add a model with the fields your content needs.",
+      done: props.overview.models.length > 0,
+      allowed: can("schema:write"),
+      link: { to: "/projects/$slug/schema" as const },
+    },
+    {
+      label: "Write the first entry",
+      description: "Fill in a draft and publish it.",
+      done: entries() > 0,
+      allowed: can("content:create") && firstModel() !== undefined,
+      link: firstModel()
+        ? {
+            to: "/projects/$slug/content/$modelApiId/$entryId" as const,
+            params: { modelApiId: firstModel()?.apiId ?? "", entryId: "new" },
+          }
+        : { to: "/projects/$slug/schema" as const },
+    },
+    {
+      label: "Upload an asset",
+      description: "Images, videos and documents for your entries.",
+      done: props.overview.assets > 0,
+      allowed: can("content:create"),
+      link: { to: "/projects/$slug/assets" as const },
+    },
+    {
+      label: "Create an API token",
+      description: "Read content from your site or app.",
+      done: (props.overview.tokens ?? 0) > 0,
+      allowed: props.overview.tokens !== null,
+      link: { to: "/projects/$slug/settings" as const, hash: "api-tokens" },
+    },
+  ];
+  const visible = () => steps().filter((step) => step.allowed || step.done);
+  const doneCount = () => visible().filter((step) => step.done).length;
+  const show = () =>
+    props.overview.models.length === 0 || entries() === 0 || props.overview.tokens === 0;
+
+  return (
+    <Show when={show() && visible().length > 0}>
+      <Card title="Get started" description={`${doneCount()} of ${visible().length} done`} flush>
+        <div class="h-1 bg-canvas" aria-hidden="true">
+          <div
+            class="h-full bg-brand transition-[width]"
+            style={{ width: `${(doneCount() / visible().length) * 100}%` }}
+          />
+        </div>
+        <ol class="flex flex-col p-2">
+          <For each={visible()}>
+            {(step) => (
+              <li>
+                <Link
+                  to={step.link.to}
+                  params={{
+                    slug: workspace().project.slug,
+                    ...("params" in step.link ? step.link.params : {}),
+                  }}
+                  search={{ env: workspace().environment.apiId }}
+                  hash={"hash" in step.link ? step.link.hash : undefined}
+                  class="group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-canvas"
+                >
+                  <span
+                    class={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${
+                      step.done
+                        ? "border-transparent bg-emerald-500 text-white"
+                        : "border-zinc-300 dark:border-zinc-600"
+                    }`}
+                  >
+                    <Show when={step.done}>
+                      <Icon name="check" class="size-3" label="Done" />
+                    </Show>
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span
+                      class={`text-sm font-medium ${step.done ? "text-muted line-through decoration-zinc-400/60" : ""}`}
+                    >
+                      {step.label}
+                    </span>
+                    <span class="text-xs text-muted">{step.description}</span>
+                  </span>
+                  <Icon
+                    name="chevronRight"
+                    class="mt-0.5 size-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100"
+                  />
+                </Link>
+              </li>
+            )}
+          </For>
+        </ol>
+      </Card>
+    </Show>
+  );
+}
+
+/** Shortcuts to the places people go next, limited to what the caller may do. */
+function QuickActions() {
+  const workspace = useWorkspace();
+  const can = (permission: Permission) => workspace().permissions.includes(permission);
+  const actions = (): {
+    label: string;
+    description: string;
+    icon: IconName;
+    to:
+      | "/projects/$slug/schema"
+      | "/projects/$slug/playground"
+      | "/projects/$slug/assets"
+      | "/projects/$slug/settings";
+    hash?: string;
+  }[] => [
+    ...(can("schema:write")
+      ? [
+          {
+            label: "Open the schema",
+            description: "Models, components and enumerations",
+            icon: "database" as const,
+            to: "/projects/$slug/schema" as const,
+          },
+        ]
+      : []),
+    {
+      label: "API playground",
+      description: "Query content with GraphQL",
+      icon: "terminal",
+      to: "/projects/$slug/playground",
+    },
+    {
+      label: "Browse assets",
+      description: "Upload and manage files",
+      icon: "image",
+      to: "/projects/$slug/assets",
+    },
+    ...(can("members:manage")
+      ? [
+          {
+            label: "Invite people",
+            description: "Add teammates with a role",
+            icon: "users" as const,
+            to: "/projects/$slug/settings" as const,
+            hash: "members",
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Card title="Quick actions" flush>
+      <ul class="flex flex-col p-2">
+        <For each={actions()}>
+          {(action) => (
+            <li>
+              <Link
+                to={action.to}
+                params={{ slug: workspace().project.slug }}
+                search={{ env: workspace().environment.apiId }}
+                hash={action.hash}
+                class="group flex items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-canvas"
+              >
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted shadow-xs transition-colors group-hover:text-brand">
+                  <Icon name={action.icon} class="size-4" />
+                </span>
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="text-sm font-medium">{action.label}</span>
+                  <span class="truncate text-xs text-muted">{action.description}</span>
+                </span>
+                <Icon
+                  name="chevronRight"
+                  class="size-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100"
+                />
+              </Link>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Card>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div role="status" class="flex flex-col gap-6">
+      <span class="sr-only">Loading the overview…</span>
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+        <For each={[0, 1, 2]}>
+          {() => (
+            <div class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+              <Skeleton class="h-3 w-24 opacity-30" />
+              <Skeleton class="h-6 w-12 opacity-30" />
+              <Skeleton class="h-1.5 w-full opacity-20" />
+            </div>
+          )}
+        </For>
+      </div>
+      <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
+        <For each={[0, 1, 2, 3, 4]}>
+          {() => (
+            <div class="flex items-center gap-4 border-b border-line px-5 py-3.5 last:border-b-0">
+              <Skeleton class="size-8 rounded-lg opacity-20" />
+              <Skeleton class="h-3 w-1/3 opacity-25" />
+              <Skeleton class="ml-auto h-3 w-16 opacity-15" />
+            </div>
+          )}
+        </For>
+      </div>
+    </div>
   );
 }

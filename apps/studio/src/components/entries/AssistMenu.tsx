@@ -1,8 +1,9 @@
 import { useConvexAction } from "@tessera/convex-solid";
 import type { FieldDef, ModelDef } from "@tessera/core";
-import { Button } from "@tessera/ui";
+import { Button, Icon } from "@tessera/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { createSignal, For, Match, Switch } from "solid-js";
+import { SpinnerIcon } from "~/components/Spinner";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -102,46 +103,57 @@ export function AssistMenu(props: {
         setOpen(next);
       }}
     >
+      {/* Shown while the field is hovered or focused (the editor's `group/field`), or open. */}
       <PopoverTrigger
-        class="h-auto w-auto border-0 bg-transparent p-0 text-xs text-muted shadow-none hover:text-fg hover:underline"
+        data-variant="ghost"
+        data-size="sm"
+        data-icon-only=""
+        class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100 data-[open]:opacity-100"
         aria-label={`AI Assist for ${props.field.displayName}`}
+        title="AI Assist"
       >
-        ✦ AI
+        <Icon name="sparkles" class="size-3.5" />
       </PopoverTrigger>
-      <PopoverContent class="flex w-80 flex-col gap-2 p-3 text-left">
-        <PopoverTitle class="text-sm font-semibold">
-          AI Assist · {props.field.displayName}
+      <PopoverContent class="flex w-80 flex-col gap-2.5 p-2 text-left">
+        <PopoverTitle class="flex items-center gap-2 px-1.5 pt-1 text-[0.8125rem] font-semibold">
+          <Icon name="sparkles" class="size-3.5 text-brand" />
+          AI Assist
+          <span class="truncate font-normal text-muted">{props.field.displayName}</span>
         </PopoverTitle>
         <Switch>
           <Match when={busy()}>
-            <p class="text-sm text-muted" role="status">
+            <p class="flex items-center gap-2 px-1.5 py-2 text-sm text-muted" role="status">
+              <SpinnerIcon class="size-3.5 text-brand" />
               Writing…
             </p>
           </Match>
           <Match when={error()}>
             {(message) => (
               <>
-                <p class="text-sm text-red-600" role="alert">
+                <p class="px-1.5 text-sm text-red-600 dark:text-red-400" role="alert">
                   {message()}
                 </p>
-                <Button variant="outline" onClick={backToMenu}>
-                  Back
-                </Button>
+                <div class="flex justify-end">
+                  <Button variant="outline" size="sm" onClick={backToMenu}>
+                    Back
+                  </Button>
+                </div>
               </>
             )}
           </Match>
           <Match when={suggestion()}>
             {(text) => (
               <>
-                <p class="rounded-md border border-line p-2 text-sm whitespace-pre-wrap">
+                <p class="m-0 max-h-60 overflow-y-auto rounded-md bg-canvas p-2.5 text-sm whitespace-pre-wrap ring-1 ring-line ring-inset">
                   {text()}
                 </p>
                 <div class="flex justify-end gap-2">
-                  <Button variant="outline" onClick={backToMenu}>
+                  <Button variant="ghost" size="sm" onClick={backToMenu}>
                     Back
                   </Button>
                   <Button
                     variant="solid"
+                    size="sm"
                     onClick={() => {
                       props.onUse(text());
                       setOpen(false);
@@ -159,7 +171,7 @@ export function AssistMenu(props: {
                 {(item) => (
                   <button
                     type="button"
-                    class="rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                    class="rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-canvas"
                     onClick={() => void run(item.action)}
                   >
                     {item.label}

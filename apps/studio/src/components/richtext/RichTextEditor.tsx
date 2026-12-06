@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import { type FieldDef, isSafeLinkHref, type ModelDef } from "@tessera/core";
-import { Button, TextField } from "@tessera/ui";
+import { Button, Icon, TextField } from "@tessera/ui";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
@@ -11,14 +11,73 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/s
 import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { EntryDrawer } from "~/components/entries/EntryDrawer";
 import { EntryPicker } from "~/components/entries/EntryPicker";
+import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { Embed, type SlashItem, type SlashMenuState, slashCommands } from "./extensions";
 
-/** Links keep to web, mail and relative URLs: the same ones the renderers output. */
-
 const TOOL_CLASS =
-  "inline-flex h-7 min-w-7 items-center justify-center rounded border-0 bg-transparent px-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 aria-pressed:bg-indigo-100 aria-pressed:text-indigo-800 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-pressed:bg-indigo-950 dark:aria-pressed:text-indigo-200";
+  "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent px-1.5 text-xs font-medium whitespace-nowrap text-muted transition-colors hover:bg-canvas hover:text-ink disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-brand-soft aria-pressed:text-brand";
+
+/** Toolbar icons the shared icon set doesn't have (Lucide's paths). */
+const TOOL_ICONS = {
+  paragraph: ["M13 4v16", "M17 4v16", "M19 4H9.5a4.5 4.5 0 0 0 0 9H13"],
+  heading1: ["M4 12h8", "M4 18V6", "M12 18V6", "m17 12 3-2v8"],
+  heading2: ["M4 12h8", "M4 18V6", "M12 18V6", "M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1"],
+  heading3: [
+    "M4 12h8",
+    "M4 18V6",
+    "M12 18V6",
+    "M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2",
+    "M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2",
+  ],
+  bold: ["M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"],
+  italic: ["M19 4h-9", "M14 20H5", "M15 4 9 20"],
+  underline: ["M6 4v6a6 6 0 0 0 12 0V4", "M4 20h16"],
+  strike: ["M16 4H9a3 3 0 0 0-2.83 4", "M14 12a4 4 0 0 1 0 8H6", "M4 12h16"],
+  code: ["m16 18 6-6-6-6", "m8 6-6 6 6 6"],
+  bulletList: ["M3 12h.01", "M3 18h.01", "M3 6h.01", "M8 12h13", "M8 18h13", "M8 6h13"],
+  orderedList: [
+    "M10 12h11",
+    "M10 18h11",
+    "M10 6h11",
+    "M4 10h2",
+    "M4 6h1v4",
+    "M6 18H4c0-1 2-2 2-3s-1-1.5-2-1",
+  ],
+  quote: ["M17 6H3", "M21 12H8", "M21 18H8", "M3 12v6"],
+  codeBlock: [
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "m10 9-3 3 3 3",
+    "m14 15 3-3-3-3",
+  ],
+  divider: ["M5 12h14"],
+  table: [
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "M3 9h18",
+    "M3 15h18",
+    "M12 3v18",
+  ],
+  undo: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
+  redo: ["m15 14 5-5-5-5", "M20 9H9.5a5.5 5.5 0 0 0 0 11H13"],
+} satisfies Record<string, string[]>;
+
+function ToolIcon(props: { name: keyof typeof TOOL_ICONS }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class="size-4"
+      aria-hidden="true"
+    >
+      <For each={TOOL_ICONS[props.name]}>{(path) => <path d={path} />}</For>
+    </svg>
+  );
+}
 
 function ToolButton(props: {
   label: string;
@@ -44,9 +103,7 @@ function ToolButton(props: {
   );
 }
 
-const Divider = () => (
-  <span aria-hidden="true" class="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700" />
-);
+const Divider = () => <span aria-hidden="true" class="mx-1 h-4 w-px shrink-0 bg-line" />;
 
 /**
  * Edits a rich text field with Tiptap: headings, marks, links, lists, quotes, code, tables and,
@@ -65,6 +122,8 @@ export function RichTextEditor(props: {
   locale: string;
   value: unknown;
   onValueChange: (value: JSONContent | null) => void;
+  /** The field's actions, beside its label. */
+  addon?: JSX.Element;
 }) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
@@ -278,258 +337,255 @@ export function RichTextEditor(props: {
   };
 
   return (
-    <div class="flex flex-col gap-1.5">
-      <span id={ids.label} class="text-sm font-medium">
-        {props.label}
-        <Show when={props.required}>
-          <span class="text-red-600" aria-hidden="true">
-            {" "}
-            *
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <FieldHeading
+        field={props.field}
+        locale={props.locale}
+        addon={props.addon}
+        label={
+          <span id={ids.label} class="text-sm font-medium">
+            <FieldName field={props.field} />
           </span>
-        </Show>
-      </span>
+        }
+      />
       <div
-        class={`overflow-hidden rounded-md border bg-surface focus-within:ring-2 focus-within:ring-indigo-300 ${
-          props.error ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+        class={`overflow-clip rounded-lg border bg-surface shadow-xs transition-[border-color,box-shadow] focus-within:border-[var(--ui-ring-border)] focus-within:ring-3 focus-within:ring-[var(--ui-ring)] ${
+          props.error ? "border-red-400 dark:border-red-500/60" : "border-line"
         }`}
       >
-        <div
-          role="toolbar"
-          aria-label={`${props.label} formatting`}
-          class="flex flex-wrap items-center gap-0.5 border-b border-line bg-slate-50 px-1.5 py-1 dark:bg-slate-900"
-        >
-          <ToolButton
-            label="Paragraph"
-            active={active("paragraph")}
-            onClick={() => run((e) => e.chain().focus().setParagraph().run())}
-          >
-            P
-          </ToolButton>
-          <For each={[1, 2, 3] as const}>
-            {(level) => (
-              <ToolButton
-                label={`Heading ${level}`}
-                active={active("heading", { level })}
-                onClick={() => run((e) => e.chain().focus().toggleHeading({ level }).run())}
-              >
-                H{level}
-              </ToolButton>
-            )}
-          </For>
-          <Divider />
-          <ToolButton
-            label="Bold"
-            active={active("bold")}
-            onClick={() => run((e) => e.chain().focus().toggleBold().run())}
-          >
-            <strong>B</strong>
-          </ToolButton>
-          <ToolButton
-            label="Italic"
-            active={active("italic")}
-            onClick={() => run((e) => e.chain().focus().toggleItalic().run())}
-          >
-            <em>I</em>
-          </ToolButton>
-          <ToolButton
-            label="Underline"
-            active={active("underline")}
-            onClick={() => run((e) => e.chain().focus().toggleUnderline().run())}
-          >
-            <u>U</u>
-          </ToolButton>
-          <ToolButton
-            label="Strikethrough"
-            active={active("strike")}
-            onClick={() => run((e) => e.chain().focus().toggleStrike().run())}
-          >
-            <s>S</s>
-          </ToolButton>
-          <ToolButton
-            label="Inline code"
-            active={active("code")}
-            onClick={() => run((e) => e.chain().focus().toggleCode().run())}
-          >
-            {"</>"}
-          </ToolButton>
-          <Popover open={linkOpen()} onOpenChange={openLink}>
-            <PopoverTrigger
-              aria-label="Link"
-              title="Link"
-              aria-pressed={active("link") ? "true" : "false"}
-              onMouseDown={(event) => event.preventDefault()}
-              class={TOOL_CLASS}
-            >
-              Link
-            </PopoverTrigger>
-            <PopoverContent class="w-80">
-              <div class="flex flex-col gap-3">
-                <PopoverTitle class="text-sm font-semibold">Link</PopoverTitle>
-                <TextField
-                  label="URL"
-                  type="url"
-                  placeholder="https://"
-                  value={href()}
-                  error={linkError() ?? undefined}
-                  onValueChange={setHref}
-                />
-                <div class="flex justify-end gap-2">
-                  <Show when={active("link")}>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        run((e) => e.chain().focus().extendMarkRange("link").unsetLink().run());
-                        setLinkOpen(false);
-                      }}
-                    >
-                      Remove link
-                    </Button>
-                  </Show>
-                  <Button variant="solid" onClick={applyLink}>
-                    Apply
-                  </Button>
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
-          <Divider />
-          <ToolButton
-            label="Bulleted list"
-            active={active("bulletList")}
-            onClick={() => run((e) => e.chain().focus().toggleBulletList().run())}
-          >
-            • List
-          </ToolButton>
-          <ToolButton
-            label="Numbered list"
-            active={active("orderedList")}
-            onClick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
-          >
-            1. List
-          </ToolButton>
-          <ToolButton
-            label="Quote"
-            active={active("blockquote")}
-            onClick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
-          >
-            “ ”
-          </ToolButton>
-          <ToolButton
-            label="Code block"
-            active={active("codeBlock")}
-            onClick={() => run((e) => e.chain().focus().toggleCodeBlock().run())}
-          >
-            {"{ }"}
-          </ToolButton>
-          <ToolButton
-            label="Divider"
-            onClick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
-          >
-            ―
-          </ToolButton>
-          <ToolButton
-            label="Table"
-            onClick={() =>
-              run((e) =>
-                e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-              )
-            }
-          >
-            Table
-          </ToolButton>
-          <Show when={canEmbed()}>
-            <ToolButton label="Embed entry" onClick={() => setPicking(true)}>
-              Embed
-            </ToolButton>
-          </Show>
-          <Divider />
-          <ToolButton
-            label="Undo"
-            disabled={!can((e) => e.can().undo())}
-            onClick={() => run((e) => e.chain().focus().undo().run())}
-          >
-            ↶
-          </ToolButton>
-          <ToolButton
-            label="Redo"
-            disabled={!can((e) => e.can().redo())}
-            onClick={() => run((e) => e.chain().focus().redo().run())}
-          >
-            ↷
-          </ToolButton>
-        </div>
-        <Show when={active("table")}>
+        {/* Stays in view below the page's bars while long text scrolls. */}
+        <div class="sticky top-[var(--editor-sticky-top,0px)] z-[5] border-b border-line bg-surface/95 backdrop-blur-sm">
           <div
             role="toolbar"
-            aria-label="Table"
-            class="flex flex-wrap items-center gap-0.5 border-b border-line bg-indigo-50/60 px-1.5 py-1 dark:bg-indigo-950/40"
+            aria-label={`${props.label} formatting`}
+            class="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1 [scrollbar-width:none]"
           >
             <ToolButton
-              label="Add row above"
-              onClick={() => run((e) => e.chain().focus().addRowBefore().run())}
+              label="Paragraph"
+              active={active("paragraph")}
+              onClick={() => run((e) => e.chain().focus().setParagraph().run())}
             >
-              + Row above
+              <ToolIcon name="paragraph" />
+            </ToolButton>
+            <For each={[1, 2, 3] as const}>
+              {(level) => (
+                <ToolButton
+                  label={`Heading ${level}`}
+                  active={active("heading", { level })}
+                  onClick={() => run((e) => e.chain().focus().toggleHeading({ level }).run())}
+                >
+                  <ToolIcon name={`heading${level}`} />
+                </ToolButton>
+              )}
+            </For>
+            <Divider />
+            <ToolButton
+              label="Bold"
+              active={active("bold")}
+              onClick={() => run((e) => e.chain().focus().toggleBold().run())}
+            >
+              <ToolIcon name="bold" />
             </ToolButton>
             <ToolButton
-              label="Add row below"
-              onClick={() => run((e) => e.chain().focus().addRowAfter().run())}
+              label="Italic"
+              active={active("italic")}
+              onClick={() => run((e) => e.chain().focus().toggleItalic().run())}
             >
-              + Row below
+              <ToolIcon name="italic" />
             </ToolButton>
             <ToolButton
-              label="Add column left"
-              onClick={() => run((e) => e.chain().focus().addColumnBefore().run())}
+              label="Underline"
+              active={active("underline")}
+              onClick={() => run((e) => e.chain().focus().toggleUnderline().run())}
             >
-              + Column left
+              <ToolIcon name="underline" />
             </ToolButton>
             <ToolButton
-              label="Add column right"
-              onClick={() => run((e) => e.chain().focus().addColumnAfter().run())}
+              label="Strikethrough"
+              active={active("strike")}
+              onClick={() => run((e) => e.chain().focus().toggleStrike().run())}
             >
-              + Column right
+              <ToolIcon name="strike" />
             </ToolButton>
             <ToolButton
-              label="Toggle header row"
-              onClick={() => run((e) => e.chain().focus().toggleHeaderRow().run())}
+              label="Inline code"
+              active={active("code")}
+              onClick={() => run((e) => e.chain().focus().toggleCode().run())}
             >
-              Header row
+              <ToolIcon name="code" />
+            </ToolButton>
+            <Popover open={linkOpen()} onOpenChange={openLink}>
+              <PopoverTrigger
+                aria-label="Link"
+                title="Link"
+                aria-pressed={active("link") ? "true" : "false"}
+                onMouseDown={(event) => event.preventDefault()}
+                class={TOOL_CLASS}
+              >
+                <Icon name="link" />
+              </PopoverTrigger>
+              <PopoverContent class="w-80">
+                <div class="flex flex-col gap-3">
+                  <PopoverTitle class="text-sm font-semibold">Link</PopoverTitle>
+                  <TextField
+                    label="URL"
+                    type="url"
+                    placeholder="https://"
+                    value={href()}
+                    error={linkError() ?? undefined}
+                    onValueChange={setHref}
+                  />
+                  <div class="flex justify-end gap-2">
+                    <Show when={active("link")}>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          run((e) => e.chain().focus().extendMarkRange("link").unsetLink().run());
+                          setLinkOpen(false);
+                        }}
+                      >
+                        Remove link
+                      </Button>
+                    </Show>
+                    <Button variant="solid" onClick={applyLink}>
+                      Apply
+                    </Button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+            <Divider />
+            <ToolButton
+              label="Bulleted list"
+              active={active("bulletList")}
+              onClick={() => run((e) => e.chain().focus().toggleBulletList().run())}
+            >
+              <ToolIcon name="bulletList" />
             </ToolButton>
             <ToolButton
-              label="Delete row"
-              onClick={() => run((e) => e.chain().focus().deleteRow().run())}
+              label="Numbered list"
+              active={active("orderedList")}
+              onClick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
             >
-              − Row
+              <ToolIcon name="orderedList" />
             </ToolButton>
             <ToolButton
-              label="Delete column"
-              onClick={() => run((e) => e.chain().focus().deleteColumn().run())}
+              label="Quote"
+              active={active("blockquote")}
+              onClick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
             >
-              − Column
+              <ToolIcon name="quote" />
             </ToolButton>
             <ToolButton
-              label="Delete table"
-              onClick={() => run((e) => e.chain().focus().deleteTable().run())}
+              label="Code block"
+              active={active("codeBlock")}
+              onClick={() => run((e) => e.chain().focus().toggleCodeBlock().run())}
             >
-              Delete table
+              <ToolIcon name="codeBlock" />
+            </ToolButton>
+            <ToolButton
+              label="Divider"
+              onClick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
+            >
+              <ToolIcon name="divider" />
+            </ToolButton>
+            <ToolButton
+              label="Table"
+              onClick={() =>
+                run((e) =>
+                  e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+                )
+              }
+            >
+              <ToolIcon name="table" />
+            </ToolButton>
+            <Show when={canEmbed()}>
+              <ToolButton label="Embed entry" onClick={() => setPicking(true)}>
+                <Icon name="layers" />
+                <span class="ml-1">Embed</span>
+              </ToolButton>
+            </Show>
+            <span class="ml-auto" />
+            <Divider />
+            <ToolButton
+              label="Undo"
+              disabled={!can((e) => e.can().undo())}
+              onClick={() => run((e) => e.chain().focus().undo().run())}
+            >
+              <ToolIcon name="undo" />
+            </ToolButton>
+            <ToolButton
+              label="Redo"
+              disabled={!can((e) => e.can().redo())}
+              onClick={() => run((e) => e.chain().focus().redo().run())}
+            >
+              <ToolIcon name="redo" />
             </ToolButton>
           </div>
-        </Show>
+          <Show when={active("table")}>
+            <div
+              role="toolbar"
+              aria-label="Table"
+              class="flex items-center gap-0.5 overflow-x-auto border-t border-line bg-canvas/60 px-1.5 py-1 [scrollbar-width:none]"
+            >
+              <ToolButton
+                label="Add row above"
+                onClick={() => run((e) => e.chain().focus().addRowBefore().run())}
+              >
+                + Row above
+              </ToolButton>
+              <ToolButton
+                label="Add row below"
+                onClick={() => run((e) => e.chain().focus().addRowAfter().run())}
+              >
+                + Row below
+              </ToolButton>
+              <ToolButton
+                label="Add column left"
+                onClick={() => run((e) => e.chain().focus().addColumnBefore().run())}
+              >
+                + Column left
+              </ToolButton>
+              <ToolButton
+                label="Add column right"
+                onClick={() => run((e) => e.chain().focus().addColumnAfter().run())}
+              >
+                + Column right
+              </ToolButton>
+              <ToolButton
+                label="Toggle header row"
+                onClick={() => run((e) => e.chain().focus().toggleHeaderRow().run())}
+              >
+                Header row
+              </ToolButton>
+              <ToolButton
+                label="Delete row"
+                onClick={() => run((e) => e.chain().focus().deleteRow().run())}
+              >
+                − Row
+              </ToolButton>
+              <ToolButton
+                label="Delete column"
+                onClick={() => run((e) => e.chain().focus().deleteColumn().run())}
+              >
+                − Column
+              </ToolButton>
+              <ToolButton
+                label="Delete table"
+                onClick={() => run((e) => e.chain().focus().deleteTable().run())}
+              >
+                Delete table
+              </ToolButton>
+            </div>
+          </Show>
+        </div>
         <div
           ref={(element) => {
             host = element;
           }}
         />
       </div>
-      <Show when={props.description}>
-        <p id={ids.description} class="m-0 text-xs text-muted">
-          {props.description}
-        </p>
-      </Show>
-      <Show when={props.error}>
-        <p id={ids.error} role="alert" class="m-0 text-xs text-red-600">
-          {props.error}
-        </p>
-      </Show>
+      <FieldFooter id={props.name} description={props.description} error={props.error} />
       <div
         ref={(element) => {
           slashMenu = element;
@@ -541,7 +597,7 @@ export function RichTextEditor(props: {
           top: `${(slash()?.rect?.bottom ?? 0) + 6}px`,
           left: `${slash()?.rect?.left ?? 0}px`,
         }}
-        class="fixed m-0 max-h-80 w-64 overflow-y-auto rounded-lg border border-line bg-white p-1 shadow-lg dark:bg-slate-900"
+        class="fixed m-0 max-h-80 w-64 overflow-y-auto rounded-[0.625rem] border border-line bg-surface p-1 shadow-lg"
       >
         <For
           each={slash()?.items ?? []}
@@ -556,7 +612,7 @@ export function RichTextEditor(props: {
                 event.preventDefault();
                 slash()?.choose(item);
               }}
-              class="flex cursor-pointer flex-col rounded-md px-2 py-1.5 text-sm aria-selected:bg-indigo-50 dark:aria-selected:bg-indigo-950"
+              class="flex cursor-pointer flex-col rounded-md px-2 py-1.5 text-sm aria-selected:bg-brand-soft"
             >
               <span class="font-medium">{item.title}</span>
               <span class="text-xs text-muted">{item.description}</span>

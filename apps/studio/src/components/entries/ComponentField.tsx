@@ -1,7 +1,8 @@
+import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import type { FieldDef, ModelDef } from "@tessera/core";
-import { Badge, Button, Icon, TextAreaField, TextField } from "@tessera/ui";
+import { Badge, Button, Icon, IconButton, TextAreaField, TextField } from "@tessera/ui";
 import {
   createDialogController,
   Dialog,
@@ -21,7 +22,7 @@ import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
-import { FieldInput } from "./FieldInput";
+import { FieldFooter, FieldHeading, FieldInput, FieldName } from "./FieldInput";
 import {
   type BlockValue,
   blockSummary,
@@ -52,6 +53,8 @@ export function ComponentField(props: {
   locale: string;
   value: unknown;
   onValueChange: (value: BlockValue | BlockValue[] | null) => void;
+  /** The field's actions, beside its label. */
+  addon?: JSX.Element;
 }) {
   const workspace = useWorkspace();
   const blocks = () => blockValuesOf(props.value);
@@ -126,37 +129,41 @@ export function ComponentField(props: {
     );
   const allCollapsed = () =>
     blocks().length > 0 && blocks().every((block) => collapsed()[block.key]);
-  const errorId = () => `${props.name}-error`;
+  const labelId = () => `${props.name}-label`;
 
   return (
     <fieldset
       class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
-      aria-describedby={props.error ? errorId() : undefined}
+      aria-labelledby={labelId()}
+      aria-describedby={props.error ? `${props.name}-error` : undefined}
     >
-      <div class="flex items-center justify-between gap-2">
-        <legend class="float-left p-0 text-sm font-medium">
-          {props.label}
-          <Show when={props.required}>
-            <span class="text-red-600" aria-hidden="true">
-              {" "}
-              *
-            </span>
-          </Show>
-        </legend>
-        <Show when={props.field.list && blocks().length > 1}>
-          <button
-            type="button"
-            class="text-xs text-muted hover:text-fg"
-            onClick={() =>
-              setCollapsed(
-                Object.fromEntries(blocks().map((block) => [block.key, !allCollapsed()])),
-              )
-            }
-          >
-            {allCollapsed() ? "Expand all" : "Collapse all"}
-          </button>
-        </Show>
-      </div>
+      <FieldHeading
+        field={props.field}
+        locale={props.locale}
+        label={
+          <span id={labelId()} class="text-sm font-medium">
+            <FieldName field={props.field} />
+          </span>
+        }
+        addon={
+          <>
+            <Show when={props.field.list && blocks().length > 1}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setCollapsed(
+                    Object.fromEntries(blocks().map((block) => [block.key, !allCollapsed()])),
+                  )
+                }
+              >
+                {allCollapsed() ? "Expand all" : "Collapse all"}
+              </Button>
+            </Show>
+            {props.addon}
+          </>
+        }
+      />
       <Show when={blocks().length > 0}>
         <ol class="m-0 flex list-none flex-col gap-2 p-0" aria-label={props.label}>
           <For each={blocks()} keyed={(block) => block.key}>
@@ -170,11 +177,11 @@ export function ComponentField(props: {
                   ref={(el) => {
                     item = el;
                   }}
-                  class={`rounded-lg border bg-white dark:bg-slate-950 ${
+                  class={`overflow-clip rounded-xl border bg-surface shadow-xs transition-colors ${
                     dropIndex() === index() && dragKey() !== block().key
-                      ? "border-indigo-500 ring-2 ring-indigo-500/30"
+                      ? "border-brand ring-2 ring-brand/25"
                       : hasErrors(index())
-                        ? "border-red-400"
+                        ? "border-red-400 dark:border-red-500/60"
                         : "border-line"
                   } ${dragKey() === block().key ? "opacity-50" : ""}`}
                   onDragOver={(event) => {
@@ -194,11 +201,11 @@ export function ComponentField(props: {
                     setDropIndex(null);
                   }}
                 >
-                  <div class="flex items-center gap-1 px-2 py-1.5">
+                  <div class="flex items-center gap-1 px-1.5 py-1.5">
                     <Show when={props.field.list}>
                       <span
                         draggable="true"
-                        class="cursor-grab rounded p-1 text-muted hover:bg-slate-100 active:cursor-grabbing dark:hover:bg-slate-800"
+                        class="cursor-grab rounded-md p-1 text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
                         title="Drag to reorder"
                         aria-hidden="true"
                         onDragStart={(event) => {
@@ -213,52 +220,62 @@ export function ComponentField(props: {
                           setDropIndex(null);
                         }}
                       >
-                        <Icon name="gripVertical" class="size-4" />
+                        <Icon name="gripVertical" class="size-3.5" />
                       </span>
                     </Show>
                     <button
                       type="button"
-                      class="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-900"
+                      class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-canvas"
                       aria-expanded={open() ? "true" : "false"}
                       aria-controls={bodyId()}
                       onClick={() => setCollapsed({ ...collapsed(), [block().key]: open() })}
                     >
                       <Icon
                         name="chevronRight"
-                        class={`size-4 shrink-0 text-muted transition-transform ${open() ? "rotate-90" : ""}`}
+                        class={`size-3.5 shrink-0 text-muted transition-transform ${open() ? "rotate-90" : ""}`}
                       />
-                      <Badge tone="info">{component()?.displayName ?? block().component}</Badge>
+                      <span class="flex size-5 shrink-0 items-center justify-center rounded bg-brand-soft text-brand">
+                        <Icon name="box" class="size-3" />
+                      </span>
+                      <span class="shrink-0 font-medium">
+                        {component()?.displayName ?? block().component}
+                      </span>
                       <Show when={component()}>
                         {(model) => (
-                          <span class="truncate text-muted">
+                          <span class="truncate text-[0.8125rem] text-muted">
                             {blockSummary(model(), block().data)}
                           </span>
                         )}
                       </Show>
                       <Show when={hasErrors(index())}>
-                        <span class="ml-auto shrink-0 text-xs text-red-600">Has errors</span>
+                        <span class="ml-auto shrink-0">
+                          <Badge tone="danger">Has errors</Badge>
+                        </span>
                       </Show>
                     </button>
                     <Show when={props.field.list}>
-                      <Button
-                        variant="outline"
-                        aria-label={`Move ${component()?.displayName ?? "block"} ${index() + 1} up`}
+                      <IconButton
+                        icon="arrowUp"
+                        variant="ghost"
+                        size="sm"
+                        label={`Move ${component()?.displayName ?? "block"} ${index() + 1} up`}
                         disabled={index() === 0}
                         onClick={() => moveTo(index(), index() - 1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="outline"
-                        aria-label={`Move ${component()?.displayName ?? "block"} ${index() + 1} down`}
+                      />
+                      <IconButton
+                        icon="arrowDown"
+                        variant="ghost"
+                        size="sm"
+                        label={`Move ${component()?.displayName ?? "block"} ${index() + 1} down`}
                         disabled={index() === blocks().length - 1}
                         onClick={() => moveTo(index(), index() + 1)}
-                      >
-                        ↓
-                      </Button>
+                      />
                     </Show>
                     <Menu>
                       <MenuTrigger
+                        data-variant="ghost"
+                        data-size="sm"
+                        data-icon-only=""
                         aria-label={`More actions for ${component()?.displayName ?? "block"} ${index() + 1}`}
                       >
                         <Icon name="ellipsis" class="size-4" />
@@ -285,7 +302,10 @@ export function ComponentField(props: {
                     </Menu>
                   </div>
                   <Show when={open()}>
-                    <div id={bodyId()} class="flex flex-col gap-4 border-t border-line p-4">
+                    <div
+                      id={bodyId()}
+                      class="flex flex-col gap-5 border-t border-line bg-canvas/40 px-4 py-4"
+                    >
                       <Show
                         when={component()}
                         fallback={
@@ -325,27 +345,21 @@ export function ComponentField(props: {
         </ol>
       </Show>
       <Show when={props.field.list || blocks().length === 0}>
-        <div>
-          <Button
-            variant="outline"
-            disabled={allowed().length === 0}
-            onClick={() => add(blocks().length)}
-          >
-            <Icon name="plus" class="size-4" />
-            {props.field.list
-              ? "Add block"
-              : `Add ${allowed().length === 1 ? allowed()[0]?.displayName : "component"}`}
-          </Button>
-        </div>
+        <button
+          type="button"
+          disabled={allowed().length === 0}
+          class={`flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 text-[0.8125rem] text-muted transition-colors hover:border-brand hover:bg-brand-soft hover:text-ink disabled:pointer-events-none disabled:opacity-50 ${
+            blocks().length === 0 ? "py-5" : "py-2"
+          } ${props.error ? "border-red-400 dark:border-red-500/60" : "border-zinc-300 dark:border-zinc-700"}`}
+          onClick={() => add(blocks().length)}
+        >
+          <Icon name="plus" class="size-4" />
+          {props.field.list
+            ? "Add block"
+            : `Add ${allowed().length === 1 ? allowed()[0]?.displayName : "component"}`}
+        </button>
       </Show>
-      <Show when={props.description}>
-        <p class="m-0 text-xs text-muted">{props.description}</p>
-      </Show>
-      <Show when={props.error}>
-        <p id={errorId()} role="alert" class="m-0 text-xs text-red-600">
-          {props.error}
-        </p>
-      </Show>
+      <FieldFooter id={props.name} description={props.description} error={props.error} />
       <BlockPicker
         controller={picker}
         title={props.field.list ? `Add a block to ${props.label}` : `Choose ${props.label}`}
@@ -395,7 +409,7 @@ function BlockPicker(props: {
                       <li>
                         <button
                           type="button"
-                          class="flex h-full w-full flex-col gap-1 rounded-lg border border-line p-3 text-left text-sm hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                          class="flex h-full w-full flex-col gap-1 rounded-lg border border-line p-3 text-left text-sm transition-colors hover:border-brand hover:bg-brand-soft"
                           onClick={() => pick(component, initialData(component))}
                         >
                           <span class="font-medium">{component.displayName}</span>
@@ -420,14 +434,14 @@ function BlockPicker(props: {
                             <li class="group relative">
                               <button
                                 type="button"
-                                class="flex h-full w-full flex-col overflow-hidden rounded-lg border border-line text-left text-sm hover:border-indigo-500"
+                                class="flex h-full w-full flex-col overflow-hidden rounded-lg border border-line text-left text-sm transition-colors hover:border-brand"
                                 aria-label={`${preset.name} (${component().displayName} preset)`}
                                 onClick={() => pick(component(), preset.data)}
                               >
                                 <Show
                                   when={preset.imageUrl}
                                   fallback={
-                                    <span class="flex aspect-video w-full items-center justify-center bg-slate-50 text-muted dark:bg-slate-900">
+                                    <span class="flex aspect-video w-full items-center justify-center bg-canvas text-muted">
                                       <Icon name="layoutGrid" class="size-6" />
                                     </span>
                                   }
@@ -436,7 +450,7 @@ function BlockPicker(props: {
                                     <img
                                       src={url()}
                                       alt=""
-                                      class="aspect-video w-full bg-slate-50 object-cover dark:bg-slate-900"
+                                      class="aspect-video w-full bg-canvas object-cover"
                                     />
                                   )}
                                 </Show>
@@ -455,7 +469,7 @@ function BlockPicker(props: {
                               <Show when={workspace().permissions.includes("content:create")}>
                                 <button
                                   type="button"
-                                  class="absolute top-1 right-1 hidden rounded bg-white/90 px-1.5 py-0.5 text-xs text-red-600 shadow group-focus-within:block group-hover:block dark:bg-slate-900/90"
+                                  class="absolute top-1 right-1 hidden rounded-md bg-surface/90 px-1.5 py-0.5 text-xs text-red-600 shadow-sm group-focus-within:block group-hover:block dark:text-red-400"
                                   aria-label={`Delete preset ${preset.name}`}
                                   onClick={() =>
                                     void removePreset({ presetId: preset._id })

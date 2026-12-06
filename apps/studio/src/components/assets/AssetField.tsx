@@ -1,7 +1,8 @@
+import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import { type AssetKind, type FieldDef, mimeAllowed } from "@tessera/core";
-import { Button } from "@tessera/ui";
+import { Button, Icon, IconButton, Skeleton } from "@tessera/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -11,7 +12,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
+import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { AssetDetail } from "./AssetDetail";
@@ -45,8 +46,11 @@ export function AssetField(props: {
   error?: string | undefined;
   required: boolean;
   field: FieldDef;
+  locale: string;
   value: unknown;
   onValueChange: (value: string | string[] | null) => void;
+  /** The field's actions, beside its label. */
+  addon?: JSX.Element;
 }) {
   const workspace = useWorkspace();
   const [picking, setPicking] = createSignal(false);
@@ -67,44 +71,51 @@ export function AssetField(props: {
     next.splice(index + by, 0, item);
     setIds(next);
   };
-  const errorId = () => `${props.name}-error`;
+  const labelId = () => `${props.name}-label`;
 
   return (
     <fieldset
       class="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0"
-      aria-describedby={props.error ? errorId() : undefined}
+      aria-labelledby={labelId()}
+      aria-describedby={props.error ? `${props.name}-error` : undefined}
     >
-      <legend class="mb-1.5 p-0 text-sm font-medium">
-        {props.label}
-        <Show when={props.required}>
-          <span class="text-red-600" aria-hidden="true">
-            {" "}
-            *
+      <FieldHeading
+        field={props.field}
+        locale={props.locale}
+        addon={props.addon}
+        label={
+          <span id={labelId()} class="text-sm font-medium">
+            <FieldName field={props.field} />
           </span>
-        </Show>
-      </legend>
-      <Loading fallback={<Spinner />}>
+        }
+      />
+      <Loading fallback={<Skeleton class="h-16 w-full rounded-lg" />}>
         <Show when={ids().length > 0}>
           <ul
-            class="flex flex-col divide-y divide-line rounded-lg border border-line"
+            class={`m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-lg border bg-surface p-0 shadow-xs ${
+              props.error ? "border-red-400 dark:border-red-500/60" : "border-line"
+            }`}
             aria-label={props.label}
           >
             <For each={ids()}>
               {(id, index) => {
                 const asset = () => assets.data[index()] ?? null;
                 return (
-                  <li class="flex items-center gap-3 px-3 py-2 text-sm">
+                  <li class="group/row flex items-center gap-3 px-2.5 py-2 text-sm">
                     <Show
                       when={asset()}
                       fallback={
-                        <span class="min-w-0 flex-1 text-muted">
+                        <span class="min-w-0 flex-1 px-1 text-muted">
                           Missing asset <code class="text-xs">{id}</code>
                         </span>
                       }
                     >
                       {(current) => (
                         <>
-                          <AssetThumb asset={current()} class="size-12 shrink-0 rounded-md" />
+                          <AssetThumb
+                            asset={current()}
+                            class="size-12 shrink-0 rounded-md ring-1 ring-line"
+                          />
                           <span class="min-w-0 flex-1">
                             <span class="block truncate font-medium">{current().fileName}</span>
                             <span class="block text-xs text-muted">
@@ -115,7 +126,8 @@ export function AssetField(props: {
                             </span>
                           </span>
                           <Button
-                            variant="outline"
+                            variant="ghost"
+                            size="sm"
                             aria-label={`Details of ${current().fileName}`}
                             onClick={() => setDetail(current()._id)}
                           >
@@ -125,30 +137,32 @@ export function AssetField(props: {
                       )}
                     </Show>
                     <Show when={props.field.list}>
-                      <Button
-                        variant="outline"
-                        aria-label="Move up"
-                        disabled={index() === 0}
-                        onClick={() => move(index(), -1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="outline"
-                        aria-label="Move down"
-                        disabled={index() === ids().length - 1}
-                        onClick={() => move(index(), 1)}
-                      >
-                        ↓
-                      </Button>
+                      <span class="flex items-center opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+                        <IconButton
+                          icon="arrowUp"
+                          variant="ghost"
+                          size="sm"
+                          label="Move up"
+                          disabled={index() === 0}
+                          onClick={() => move(index(), -1)}
+                        />
+                        <IconButton
+                          icon="arrowDown"
+                          variant="ghost"
+                          size="sm"
+                          label="Move down"
+                          disabled={index() === ids().length - 1}
+                          onClick={() => move(index(), 1)}
+                        />
+                      </span>
                     </Show>
-                    <Button
-                      variant="outline"
-                      aria-label={`Remove ${asset()?.fileName ?? "asset"}`}
+                    <IconButton
+                      icon="x"
+                      variant="ghost"
+                      size="sm"
+                      label={`Remove ${asset()?.fileName ?? "asset"}`}
                       onClick={() => setIds(ids().filter((_, i) => i !== index()))}
-                    >
-                      Remove
-                    </Button>
+                    />
                   </li>
                 );
               }}
@@ -157,20 +171,18 @@ export function AssetField(props: {
         </Show>
       </Loading>
       <Show when={props.field.list || ids().length === 0}>
-        <div>
-          <Button variant="outline" onClick={() => setPicking(true)}>
-            {props.field.list ? "Add assets" : "Choose asset"}
-          </Button>
-        </div>
+        <button
+          type="button"
+          class={`flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 text-[0.8125rem] text-muted transition-colors hover:border-brand hover:bg-brand-soft hover:text-ink ${
+            ids().length === 0 ? "py-5" : "py-2"
+          } ${props.error && ids().length === 0 ? "border-red-400 dark:border-red-500/60" : "border-zinc-300 dark:border-zinc-700"}`}
+          onClick={() => setPicking(true)}
+        >
+          <Icon name={ids().length === 0 ? "upload" : "plus"} class="size-4" />
+          {props.field.list ? "Add assets" : "Choose asset"}
+        </button>
       </Show>
-      <Show when={props.description}>
-        <p class="m-0 text-xs text-muted">{props.description}</p>
-      </Show>
-      <Show when={props.error}>
-        <p id={errorId()} role="alert" class="m-0 text-xs text-red-600">
-          {props.error}
-        </p>
-      </Show>
+      <FieldFooter id={props.name} description={props.description} error={props.error} />
       <AssetPicker
         open={picking()}
         onOpenChange={setPicking}
@@ -256,7 +268,7 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
           );
         }}
       />
-      <div class="sticky bottom-0 flex justify-end gap-2 bg-white pt-2 dark:bg-slate-950">
+      <div class="sticky bottom-0 flex justify-end gap-2 bg-surface pt-2">
         <DialogClose>Cancel</DialogClose>
         <Show when={props.multiple}>
           <Button

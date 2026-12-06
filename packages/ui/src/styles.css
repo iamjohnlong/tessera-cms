@@ -1,7 +1,9 @@
 /*
  * Tessera's global stylesheet. Order matters: the ui-sdk layer first, Tailwind, then ui-sdk's
- * default look in the components layer, so Tailwind utilities still win over it.
+ * default look in the components layer, so Tailwind utilities still win over it. Rules placed
+ * directly in the components layer beat ui-sdk's own, which sit in its nested `ui-sdk` layer.
  */
+@import "@fontsource-variable/inter";
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "@ui-sdk/core/web.css" layer(components);
@@ -12,46 +14,230 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--tessera-canvas);
   --color-surface: var(--ui-background);
   --color-ink: var(--ui-foreground);
   --color-muted: var(--ui-muted-foreground);
   --color-line: var(--ui-border);
   --color-brand: var(--ui-primary);
+  --color-brand-soft: var(--tessera-brand-soft);
+
+  /* One neutral family: the Studio's `slate-*` classes draw from zinc, so grays never mix. */
+  --color-slate-50: var(--color-zinc-50);
+  --color-slate-100: var(--color-zinc-100);
+  --color-slate-200: var(--color-zinc-200);
+  --color-slate-300: var(--color-zinc-300);
+  --color-slate-400: var(--color-zinc-400);
+  --color-slate-500: var(--color-zinc-500);
+  --color-slate-600: var(--color-zinc-600);
+  --color-slate-700: var(--color-zinc-700);
+  --color-slate-800: var(--color-zinc-800);
+  --color-slate-900: var(--color-zinc-900);
+  --color-slate-950: var(--color-zinc-950);
+
+  --shadow-xs: 0 1px 2px 0 rgb(24 24 27 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(24 24 27 / 0.05), 0 1px 3px 0 rgb(24 24 27 / 0.04);
 }
 
 /* ui-sdk's design tokens, set to Tessera's palette. */
 :root {
+  color-scheme: light;
   --ui-font-sans: var(--font-sans);
   --ui-radius: 0.5rem;
+  --ui-font-size: 0.8125rem;
   --ui-background: #ffffff;
-  --ui-foreground: #0f172a;
-  --ui-muted: #f1f5f9;
-  --ui-muted-foreground: #64748b;
-  --ui-border: #e2e8f0;
-  --ui-input: #cbd5e1;
+  --ui-foreground: #18181b;
+  --ui-muted: #f4f4f5;
+  --ui-muted-foreground: #71717a;
+  --ui-border: #e7e7ea;
+  --ui-input: #d9d9de;
   --ui-primary: #4f46e5;
   --ui-primary-foreground: #ffffff;
   --ui-destructive: #dc2626;
-  --ui-ring: #818cf8;
+  --ui-ring: color-mix(in oklab, #4f46e5 28%, transparent);
+  --ui-ring-border: #6366f1;
+  --ui-shadow:
+    0 0 0 1px rgb(24 24 27 / 0.06), 0 4px 8px -2px rgb(24 24 27 / 0.08),
+    0 16px 32px -8px rgb(24 24 27 / 0.14);
+  --tessera-canvas: #f6f6f7;
+  --tessera-brand-soft: #eef0ff;
 }
 
 [data-theme="dark"] {
-  --ui-background: #0b1020;
-  --ui-foreground: #e2e8f0;
-  --ui-muted: #1e293b;
-  --ui-muted-foreground: #94a3b8;
-  --ui-border: #1e293b;
-  --ui-input: #334155;
+  color-scheme: dark;
+  --ui-background: #141416;
+  --ui-foreground: #f4f4f5;
+  --ui-muted: #1f1f23;
+  --ui-muted-foreground: #a1a1aa;
+  --ui-border: #27272b;
+  --ui-input: #3a3a40;
   --ui-primary: #818cf8;
-  --ui-primary-foreground: #0b1020;
-  --ui-ring: #6366f1;
+  --ui-primary-foreground: #0b0b14;
+  --ui-destructive: #f87171;
+  --ui-ring: color-mix(in oklab, #818cf8 35%, transparent);
+  --ui-ring-border: #818cf8;
+  --ui-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 16px 32px -8px rgb(0 0 0 / 0.6);
+  --tessera-canvas: #0c0c0e;
+  --tessera-brand-soft: rgb(129 140 248 / 0.12);
+}
+
+html {
+  background: var(--tessera-canvas);
 }
 
 body {
-  background: var(--ui-background);
+  background: var(--tessera-canvas);
   color: var(--ui-foreground);
   font-family: var(--ui-font-sans);
+  font-size: 0.875rem;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--ui-primary) 22%, transparent);
+}
+
+@layer components {
+  /* App chrome links read as UI, not prose: no underline. Prose (rich text, `.link`) keeps it. */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .link {
+    color: var(--ui-primary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--ui-primary) 35%, transparent);
+    text-underline-offset: 0.2em;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  /* Buttons: a quiet outline by default, a crisp primary, and denser and icon-only sizes. */
+  :is(
+    [data-slot="button"],
+    [data-slot="toggle"],
+    [data-slot="dialog-trigger"],
+    [data-slot="alert-dialog-trigger"],
+    [data-slot="drawer-trigger"],
+    [data-slot="popover-trigger"],
+    [data-slot="menu-trigger"]
+  ) {
+    border-color: var(--ui-border);
+    box-shadow: var(--shadow-xs);
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      box-shadow 120ms,
+      color 120ms;
+
+    &:hover:not([data-disabled]) {
+      border-color: var(--ui-input);
+      background: color-mix(in oklab, var(--ui-muted) 70%, var(--ui-background));
+    }
+
+    &:active:not([data-disabled]) {
+      background: var(--ui-muted);
+    }
+
+    &[data-variant="solid"] {
+      border-color: color-mix(in oklab, var(--ui-primary) 80%, black);
+      background: var(--ui-primary);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.16),
+        0 1px 2px rgb(24 24 27 / 0.12);
+
+      [data-theme="dark"] & {
+        border-color: var(--ui-primary);
+        box-shadow: none;
+      }
+
+      &:hover:not([data-disabled]) {
+        border-color: color-mix(in oklab, var(--ui-primary) 80%, black);
+        background: color-mix(in oklab, var(--ui-primary) 90%, black);
+      }
+    }
+
+    &[data-variant="ghost"] {
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+      color: var(--ui-muted-foreground);
+
+      &:hover:not([data-disabled]) {
+        border-color: transparent;
+        background: var(--ui-muted);
+        color: var(--ui-foreground);
+      }
+    }
+
+    &[data-size="sm"] {
+      height: 1.75rem;
+      padding-inline: 0.625rem;
+      font-size: 0.75rem;
+      gap: 0.375rem;
+    }
+
+    &[data-icon-only] {
+      width: 2rem;
+      padding-inline: 0;
+
+      &[data-size="sm"] {
+        width: 1.75rem;
+      }
+    }
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  /* Inputs: hairline borders that firm up on hover, and a soft ring on focus. */
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="number-input-group"],
+    [data-slot="combobox-input"],
+    [data-slot="date-picker-input"],
+    [data-slot="password-input"]
+  ) {
+    border-color: var(--ui-border);
+    box-shadow: var(--shadow-xs);
+    transition:
+      border-color 120ms,
+      box-shadow 120ms;
+
+    &:hover:not([data-disabled]) {
+      border-color: var(--ui-input);
+    }
+  }
+
+  :is(
+    [data-slot="menu-content"],
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-slot="combobox-content"]
+  ) {
+    border-color: var(--ui-border);
+    border-radius: 0.625rem;
+  }
+
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    border-color: var(--ui-border);
+    border-radius: 0.875rem;
+  }
+
+  [data-slot="tooltip-content"] {
+    border-radius: 0.375rem;
+  }
 }
 
 /* Rich text: the Studio's editor content (Tiptap/ProseMirror). */

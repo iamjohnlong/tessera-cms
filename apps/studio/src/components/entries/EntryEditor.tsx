@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { type FieldDef, isDeepEqual, type ModelDef } from "@tessera/core";
-import { Badge, Button, SelectField } from "@tessera/ui";
+import { Badge, Button, Icon, StatusBadge } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -13,20 +13,29 @@ import {
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
 import {
-  Timeline,
-  TimelineConnector,
-  TimelineDescription,
-  TimelineItem,
-  TimelineMarker,
-  TimelineTitle,
-} from "@ui-sdk/solid/timeline";
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuItemIcon,
+  MenuSeparator,
+  MenuShortcut,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, onCleanup, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
+import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
 import { FieldInput } from "./FieldInput";
@@ -71,27 +80,39 @@ export function EntryLoader(props: {
 const AUTOSAVE_DELAY_MS = 1500;
 
 const SAVE_STATE_LABELS = {
-  saved: "All changes saved",
+  saved: "Saved",
   pending: "Unsaved changes",
   saving: "Saving…",
   failed: "Not saved: check the highlighted fields",
 } as const;
 
+/** Where the sticky bar sits, and how far below it the rich text toolbars stick. */
+const LAYOUTS = {
+  page: { bar: "top-12", stickyTop: "6.5rem" },
+  sheet: { bar: "top-0", stickyTop: "3.5rem" },
+};
+
 /**
- * The form for one entry in one locale: a field per model field, and Save draft, Publish,
- * Unpublish and Delete. A new entry (`entry` null) is created on its first save. The page and
- * the nested editor of a reference both use it; they decide what happens after creating or
- * deleting, and when the locale changes.
+ * The form for one entry in one locale under a sticky bar: the live title, status and autosave
+ * state, then Publish and a menu with Save draft, Unpublish, Copy ID and Delete. A new entry
+ * (`entry` null) is created on its first save. The page and the nested editor of a reference
+ * both use it; they decide what happens after creating or deleting, and when the locale changes.
  */
 export function EntryEditor(props: {
   model: ModelDef;
   entry: EntryView | null;
   locale: string;
-  /** Shown before the title, e.g. a link back to the list. */
+  /** A page below the app header (the default), or a sheet of its own. */
+  layout?: keyof typeof LAYOUTS;
+  /** Shown before the title, e.g. the model in a sheet. */
   breadcrumb?: JSX.Element;
-  /** Extra actions before Delete, e.g. the preview. */
+  /** Extra actions in the bar before Publish, e.g. the star and the preview. */
   actions?: JSX.Element;
-  /** Shown next to each field's label, e.g. its comments. */
+  /** Beside the fields, e.g. the entry's details, comments and history. */
+  aside?: JSX.Element;
+  /** At the end of the bar, e.g. a sheet's close button. */
+  end?: JSX.Element;
+  /** Shown in each field's label row, e.g. its comments. */
   fieldAddon?: (field: FieldDef) => JSX.Element;
   /** Called once a new entry's first save (and publish, when publishing) has succeeded. */
   onCreated: (entryId: Id<"entries">) => void | Promise<void>;
@@ -114,6 +135,7 @@ export function EntryEditor(props: {
   // inline errors.
   const [createdId, setCreatedId] = createSignal<Id<"entries"> | null>(null);
   let reported = false;
+  const layout = () => LAYOUTS[props.layout ?? "page"];
 
   const reportCreated = async () => {
     const entryId = createdId();
@@ -280,141 +302,256 @@ export function EntryEditor(props: {
       }
     });
 
+  // The title as it's typed; a new entry is "New entry" until it has one.
+  const title = () => {
+    const typed = entryTitle(props.model, form.values());
+    return typed === "Untitled" && !savedId() ? "New entry" : typed;
+  };
+
   return (
-    <form
-      class="flex min-w-0 flex-1 flex-col gap-4"
-      aria-label={`${props.model.displayName} entry`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void run(() => form.submit());
-      }}
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
+    <div class="flex min-w-0 flex-1 flex-col" style={{ "--editor-sticky-top": layout().stickyTop }}>
+      <div
+        class={`sticky z-10 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface/85 px-5 backdrop-blur-md sm:px-8 ${layout().bar}`}
+      >
+        <div class="flex min-w-0 flex-1 items-center gap-2.5">
           {props.breadcrumb}
-          <h1 class="text-xl font-semibold">
-            {props.entry || createdId() ? "Edit entry" : "New entry"}
-          </h1>
-          <Show when={props.entry}>
-            <Badge tone={isPublished() ? "success" : "neutral"}>
-              {isPublished() ? "PUBLISHED" : "DRAFT"}
-            </Badge>
-          </Show>
+          <h1 class="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight">{title()}</h1>
           <Show when={savedId()}>
-            {(entryId) => (
-              <PresenceAvatars
-                entryId={entryId()}
-                fieldName={(apiId) =>
-                  props.model.fields.find((field) => field.apiId === apiId)?.displayName ?? apiId
-                }
-              />
-            )}
+            <StatusBadge
+              status={props.entry ? entryStatus(props.entry) : "draft"}
+              title={
+                props.entry && entryStatus(props.entry) === "changed"
+                  ? "Published, with newer draft changes"
+                  : undefined
+              }
+            />
           </Show>
           <Show when={autosaving()}>
-            <span class="text-xs text-muted" role="status">
+            <span
+              role="status"
+              class={`hidden shrink-0 items-center gap-1 text-xs sm:flex ${
+                saveState() === "failed" ? "text-red-600 dark:text-red-400" : "text-muted"
+              }`}
+            >
+              <Show when={saveState() === "saving"}>
+                <SpinnerIcon class="size-3" />
+              </Show>
+              <Show when={saveState() === "saved"}>
+                <Icon name="check" class="size-3" />
+              </Show>
               {SAVE_STATE_LABELS[saveState()]}
             </span>
           </Show>
+          <Show when={!canSave()}>
+            <Badge>Read-only</Badge>
+          </Show>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex shrink-0 items-center gap-1.5">
+          <Show when={savedId()}>
+            {(entryId) => (
+              <span class="mr-1 hidden md:flex">
+                <PresenceAvatars
+                  entryId={entryId()}
+                  fieldName={(apiId) =>
+                    props.model.fields.find((field) => field.apiId === apiId)?.displayName ?? apiId
+                  }
+                />
+              </span>
+            )}
+          </Show>
           {props.actions}
-          <Show when={(props.entry || createdId()) && can("content:delete")}>
-            <Button
-              variant="destructive"
-              disabled={busy()}
-              data-agent-confirm="Deletes this entry, its published versions and every locale"
-              onClick={() => void onDelete()}
-            >
-              Delete
-            </Button>
-          </Show>
-          <Show when={isPublished() && can("content:publish")}>
-            <Button variant="outline" disabled={busy()} onClick={() => void onUnpublish()}>
-              Unpublish
-            </Button>
-          </Show>
-          <Show when={canSave()} fallback={<Badge>read-only</Badge>}>
-            <Button type="submit" variant="outline" disabled={busy()}>
+          {/* A new entry doesn't autosave: its first save is explicit. */}
+          <Show when={!savedId() && canSave()}>
+            <Button disabled={busy()} onClick={() => void run(() => form.submit())}>
               Save draft
             </Button>
-            {/* Publishing saves the draft first. */}
-            <Show when={can("content:publish")}>
-              <Button variant="solid" disabled={busy()} onClick={() => void onPublish()}>
-                Publish
-              </Button>
-            </Show>
           </Show>
+          {/* Publishing saves the draft first. */}
+          <Show when={canSave() && can("content:publish")}>
+            <Button variant="solid" disabled={busy()} onClick={() => void onPublish()}>
+              Publish
+            </Button>
+          </Show>
+          <Show when={savedId()}>
+            {(entryId) => (
+              <Menu>
+                <MenuTrigger
+                  data-variant="ghost"
+                  data-icon-only=""
+                  aria-label="More entry actions"
+                  title="More actions"
+                >
+                  <Icon name="ellipsis" />
+                </MenuTrigger>
+                <MenuContent align="end" class="min-w-48">
+                  <Show when={canSave()}>
+                    <MenuItem disabled={busy()} onSelect={() => void run(() => form.submit())}>
+                      <MenuItemIcon>
+                        <Icon name="check" />
+                      </MenuItemIcon>
+                      Save draft
+                      <MenuShortcut>⌘S</MenuShortcut>
+                    </MenuItem>
+                  </Show>
+                  <Show when={isPublished() && can("content:publish")}>
+                    <MenuItem disabled={busy()} onSelect={() => void onUnpublish()}>
+                      <MenuItemIcon>
+                        <Icon name="eye" />
+                      </MenuItemIcon>
+                      Unpublish
+                    </MenuItem>
+                  </Show>
+                  <MenuItem
+                    onSelect={() =>
+                      void navigator.clipboard
+                        .writeText(entryId())
+                        .then(() => toast("Entry ID copied", { description: entryId() }))
+                    }
+                  >
+                    <MenuItemIcon>
+                      <Icon name="copy" />
+                    </MenuItemIcon>
+                    Copy ID
+                  </MenuItem>
+                  <Show when={can("content:delete")}>
+                    <MenuSeparator />
+                    <MenuItem
+                      class="text-red-600 dark:text-red-400"
+                      disabled={busy()}
+                      data-agent-confirm="Deletes this entry, its published versions and every locale"
+                      onSelect={() => void onDelete()}
+                    >
+                      <MenuItemIcon>
+                        <Icon name="trash" />
+                      </MenuItemIcon>
+                      Delete entry
+                    </MenuItem>
+                  </Show>
+                </MenuContent>
+              </Menu>
+            )}
+          </Show>
+          {props.end}
         </div>
       </div>
-      <Show when={workspace().environment.locales.length > 1}>
-        <div class="w-64">
-          <SelectField
-            label="Locale"
-            description="Localized fields hold a value per locale; the rest are shared."
-            options={workspace().environment.locales.map((locale) => ({
-              value: locale.code,
-              label:
-                props.entry && !props.entry.localizations.includes(locale.code)
-                  ? `${locale.displayName} (not translated)`
-                  : locale.displayName,
-            }))}
-            value={props.locale}
-            onValueChange={(locale) => {
-              if (locale) props.onLocaleChange(locale);
-            }}
-          />
-        </div>
-      </Show>
-      <For
-        each={props.model.fields}
-        fallback={<p class="text-sm text-muted">This model has no fields yet.</p>}
-      >
-        {(field) => (
-          // Focus inside a field is shared with the others who have the entry open.
-          <div
-            class="relative"
-            onFocusIn={() => setFocusField(field.apiId)}
-            onFocusOut={(event) => {
-              const next = event.relatedTarget;
-              if (!(next instanceof Node && event.currentTarget.contains(next))) {
-                setFocusField(null);
-              }
-            }}
-          >
-            <div class="absolute top-0 right-0 flex items-center gap-2">
-              <Show when={savedId()}>
-                {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
-              </Show>
-              <Show when={ASSISTED_TYPES[field.type] && canSave()}>
-                <AssistMenu
-                  model={props.model}
-                  field={field}
-                  value={form.values()[field.apiId]}
-                  values={() => form.values()}
-                  locale={props.locale}
-                  onUse={(value) => form.setValue(field.apiId, value)}
-                />
-              </Show>
-              {props.fieldAddon?.(field)}
+      <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 lg:flex-row lg:justify-center">
+        <form
+          class="flex w-full max-w-[45rem] min-w-0 flex-1 flex-col gap-6"
+          aria-label={`${props.model.displayName} entry`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => form.submit());
+          }}
+          onKeyDown={(event) => {
+            // ⌘S / Ctrl+S saves the draft, as the menu's shortcut says.
+            if (event.key !== "s" || !(event.metaKey || event.ctrlKey)) return;
+            event.preventDefault();
+            if (canSave() && !busy()) void run(() => form.submit());
+          }}
+        >
+          <Show when={workspace().environment.locales.length > 1}>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Select<string>
+                value={props.locale}
+                onValueChange={(locale) => {
+                  if (locale) props.onLocaleChange(locale as string);
+                }}
+                itemToLabel={(code) =>
+                  workspace().environment.locales.find((locale) => locale.code === code)
+                    ?.displayName ?? String(code)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Locale"
+                  class="h-8 w-auto min-w-40 justify-start gap-2 text-[0.8125rem]"
+                >
+                  <Icon name="globe" class="size-3.5 text-muted" />
+                  <SelectValue />
+                  <Icon name="chevronsUpDown" class="ml-auto size-3.5 text-muted" />
+                </SelectTrigger>
+                <SelectContent>
+                  <For each={workspace().environment.locales}>
+                    {(locale) => (
+                      <SelectItem value={locale.code}>
+                        {locale.displayName}
+                        <Show
+                          when={props.entry && !props.entry.localizations.includes(locale.code)}
+                        >
+                          <span class="ml-2 text-xs text-muted">Not translated</span>
+                        </Show>
+                      </SelectItem>
+                    )}
+                  </For>
+                </SelectContent>
+              </Select>
+              <span class="flex items-center gap-1 text-xs text-muted">
+                Fields marked
+                <Icon name="globe" class="size-3" label="localized" />
+                hold a value per locale; the rest are shared.
+              </span>
             </div>
-            <FieldInput
-              field={field}
-              path={field.apiId}
-              value={form.values()[field.apiId]}
-              onValueChange={(next) => form.setValue(field.apiId, next)}
-              errors={form.errors()}
-              locale={props.locale}
-            />
-          </div>
-        )}
-      </For>
+          </Show>
+          <For
+            each={props.model.fields}
+            fallback={
+              <p class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-muted dark:border-zinc-700">
+                This model has no fields yet.
+              </p>
+            }
+          >
+            {(field) => (
+              // Focus inside a field is shared with the others who have the entry open; hover
+              // and focus reveal its actions.
+              <div
+                class="group/field"
+                onFocusIn={() => setFocusField(field.apiId)}
+                onFocusOut={(event) => {
+                  const next = event.relatedTarget;
+                  if (!(next instanceof Node && event.currentTarget.contains(next))) {
+                    setFocusField(null);
+                  }
+                }}
+              >
+                <FieldInput
+                  field={field}
+                  path={field.apiId}
+                  value={form.values()[field.apiId]}
+                  onValueChange={(next) => form.setValue(field.apiId, next)}
+                  errors={form.errors()}
+                  locale={props.locale}
+                  addon={
+                    <>
+                      <Show when={savedId()}>
+                        {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
+                      </Show>
+                      <Show when={ASSISTED_TYPES[field.type] && canSave()}>
+                        <AssistMenu
+                          model={props.model}
+                          field={field}
+                          value={form.values()[field.apiId]}
+                          values={() => form.values()}
+                          locale={props.locale}
+                          onUse={(value) => form.setValue(field.apiId, value)}
+                        />
+                      </Show>
+                      {props.fieldAddon?.(field)}
+                    </>
+                  }
+                />
+              </div>
+            )}
+          </For>
+        </form>
+        {props.aside}
+      </div>
       <AlertDialog controller={confirmDelete.controller}>
         <AlertDialogBackdrop />
         <AlertDialogContent>
           <div class="flex flex-col gap-4">
-            <AlertDialogTitle class="text-lg font-semibold">Delete this entry?</AlertDialogTitle>
+            <AlertDialogTitle class="text-base font-semibold">Delete this entry?</AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
-              Its drafts, published versions and every locale are removed.
+              “{title()}”, its drafts, published versions and every locale are removed. This can't
+              be undone.
             </AlertDialogDescription>
             <div class="flex justify-end gap-2">
               <AlertDialogClose>Cancel</AlertDialogClose>
@@ -425,79 +562,6 @@ export function EntryEditor(props: {
           </div>
         </AlertDialogContent>
       </AlertDialog>
-    </form>
-  );
-}
-
-export function EntryHistory(props: { entryId: Id<"entries"> }) {
-  const versions = useQuery(() => convexQuery(api.entries.versions, { entryId: props.entryId }));
-  return (
-    <section aria-label="Versions">
-      <h2 class="mb-3 text-sm font-semibold">Versions</h2>
-      <Loading fallback={<Spinner />}>
-        <Show
-          when={versions.data.length > 0}
-          fallback={<p class="text-xs text-muted">Published versions appear here.</p>}
-        >
-          <Timeline class="flex flex-col gap-3">
-            <For each={versions.data}>
-              {(version) => (
-                <TimelineItem
-                  value={`${version.revision}:${version.locale}`}
-                  status="complete"
-                  class="relative flex gap-2"
-                >
-                  <TimelineMarker />
-                  <TimelineConnector />
-                  <div class="flex flex-col">
-                    <TimelineTitle class="text-sm">
-                      Revision {version.revision} · {version.stage}
-                    </TimelineTitle>
-                    <TimelineDescription class="text-xs text-muted">
-                      {/* "*" is the backend's document for fields that aren't localized. */}
-                      {version.locale === "*" ? "Shared fields" : version.locale} ·{" "}
-                      {new Date(version.createdAt).toLocaleString()}
-                    </TimelineDescription>
-                  </div>
-                </TimelineItem>
-              )}
-            </For>
-          </Timeline>
-        </Show>
-      </Loading>
-      <h2 class="mt-6 mb-3 text-sm font-semibold">Draft history</h2>
-      <Loading fallback={<Spinner />}>
-        <DraftHistory entryId={props.entryId} />
-      </Loading>
-    </section>
-  );
-}
-
-/** Who changed the draft and when: one snapshot per author per 5 minutes of editing. */
-function DraftHistory(props: { entryId: Id<"entries"> }) {
-  const history = useQuery(() => convexQuery(api.entries.draftHistory, { entryId: props.entryId }));
-  const time = (at: number) =>
-    new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return (
-    <Show
-      when={history.data.length > 0}
-      fallback={<p class="text-xs text-muted">Saved drafts appear here.</p>}
-    >
-      <ul class="flex flex-col gap-2" aria-label="Draft history">
-        <For each={history.data}>
-          {(row) => (
-            <li class="flex flex-col">
-              <span class="text-sm">
-                {row.byToken ? "API token" : (row.author ?? "Unknown user")}
-              </span>
-              <span class="text-xs text-muted">
-                {row.locale} · {new Date(row.createdAt).toLocaleDateString()} {time(row.createdAt)}
-                {row.updatedAt - row.createdAt >= 60_000 ? `–${time(row.updatedAt)}` : ""}
-              </span>
-            </li>
-          )}
-        </For>
-      </ul>
-    </Show>
+    </div>
   );
 }

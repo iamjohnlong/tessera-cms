@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { type ModelDef, resolvePreviewUrl } from "@tessera/core";
-import { Button } from "@tessera/ui";
+import { Button, EmptyState, Icon, IconButton } from "@tessera/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -79,16 +79,19 @@ export function PreviewDrawer(
       snapPoints={SNAP_POINTS}
       modalAbove={SNAP_POINTS[0]}
     >
-      <DrawerTrigger>Preview</DrawerTrigger>
+      <DrawerTrigger>
+        <Icon name="eye" />
+        Preview
+      </DrawerTrigger>
       <DrawerBackdrop class="bg-black/30" />
       {/* --drawer-progress is registered with `inherits: false`, so the sheet copies it into a
           variable its children can read. */}
-      <DrawerContent class="h-[calc(100dvh-4rem)] max-h-none max-w-none gap-0 overflow-hidden p-0 [--sheet-shown:var(--drawer-progress)]">
+      <DrawerContent class="h-[calc(100dvh-4rem)] max-h-none max-w-none gap-0 overflow-hidden rounded-t-2xl p-0 [--sheet-shown:var(--drawer-progress)]">
         {/* Sized to the part of the sheet on screen, so the frame never runs below the fold. */}
         <div class="flex h-[calc(var(--sheet-shown,1)*100%)] min-h-0 flex-col">
           <DrawerHandle
             aria-label="Resize preview"
-            class="mx-auto mt-2 h-1.5 w-12 shrink-0 cursor-grab rounded-full border-0 bg-slate-300 p-0 hover:bg-slate-400 dark:bg-slate-600"
+            class="mx-auto mt-2 h-1 w-10 shrink-0 cursor-grab rounded-full border-0 bg-zinc-300 p-0 hover:bg-zinc-400 dark:bg-zinc-700 dark:hover:bg-zinc-600"
           />
           <PreviewPanel {...props} />
         </div>
@@ -142,8 +145,12 @@ function PreviewPanel(props: PreviewProps) {
 
   return (
     <>
-      <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 pt-1 pb-3">
-        <DrawerTitle class="mr-2 min-w-0 truncate text-base">Preview · {props.title}</DrawerTitle>
+      <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 pt-1.5 pb-3">
+        <DrawerTitle class="mr-2 flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <Icon name="eye" class="size-4 text-muted" />
+          Preview
+          <span class="truncate font-normal text-muted">{props.title}</span>
+        </DrawerTitle>
         <Loading>
           <Show when={modelUrls().length > 1}>
             <Select<string>
@@ -162,32 +169,37 @@ function PreviewPanel(props: PreviewProps) {
             </Select>
           </Show>
         </Loading>
-        <SegmentedControl<Device>
-          aria-label="Device"
-          value={device()}
-          onValueChange={(value) => value && setDevice(value)}
-        >
-          <SegmentedControlIndicator />
-          <SegmentedControlItem value="desktop">Desktop</SegmentedControlItem>
-          <SegmentedControlItem value="tablet">Tablet</SegmentedControlItem>
-          <SegmentedControlItem value="mobile">Mobile</SegmentedControlItem>
-        </SegmentedControl>
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex items-center gap-1.5">
+          <SegmentedControl<Device>
+            aria-label="Device"
+            value={device()}
+            onValueChange={(value) => value && setDevice(value)}
+          >
+            <SegmentedControlIndicator />
+            <SegmentedControlItem value="desktop">Desktop</SegmentedControlItem>
+            <SegmentedControlItem value="tablet">Tablet</SegmentedControlItem>
+            <SegmentedControlItem value="mobile">Mobile</SegmentedControlItem>
+          </SegmentedControl>
           <Show when={selected() && token()}>
-            <Button variant="outline" onClick={() => setFrameKey(frameKey() + 1)}>
+            <span aria-hidden="true" class="mx-1 h-5 w-px bg-line" />
+            <Button variant="ghost" size="sm" onClick={() => setFrameKey(frameKey() + 1)}>
               Reload
             </Button>
             <a
               href={urlFor(selected()?.template ?? "", token() ?? "")}
               target="_blank"
               rel="noopener"
-              class="text-sm text-brand underline"
+              class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
             >
+              <Icon name="externalLink" class="size-3.5" />
               Open in new tab
             </a>
             <Show when={workspace().permissions.includes("content:update")}>
               <Menu onAction={(value) => share(Number(value))}>
-                <MenuTrigger>Share</MenuTrigger>
+                <MenuTrigger data-size="sm">
+                  <Icon name="link" class="size-3.5" />
+                  Share
+                </MenuTrigger>
                 <MenuContent align="end">
                   <MenuGroup>
                     <MenuGroupLabel>Copy a preview link</MenuGroupLabel>
@@ -199,31 +211,41 @@ function PreviewPanel(props: PreviewProps) {
               </Menu>
             </Show>
           </Show>
-          <DrawerClose>Close</DrawerClose>
+          <DrawerClose
+            render={(closeProps) => (
+              <IconButton {...closeProps} icon="x" variant="ghost" size="sm" label="Close" />
+            )}
+          />
         </div>
       </div>
       {/* The frame keeps its own pointer drags; the handle and header move the sheet. */}
       <div
         data-drawer-no-drag
-        class="flex min-h-0 flex-1 justify-center overflow-auto bg-slate-50 p-3 dark:bg-slate-900"
+        class="flex min-h-0 flex-1 justify-center overflow-auto bg-canvas p-4"
       >
         <Loading fallback={<Spinner />}>
           <Show
             when={selected()}
             fallback={
-              <div class="flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted">
-                <p>{props.model.displayName} has no preview URL yet.</p>
-                <Show when={workspace().permissions.includes("settings:write")}>
-                  <Link
-                    to="/projects/$slug/settings"
-                    params={{ slug: workspace().project.slug }}
-                    search={{ env: workspace().environment.apiId }}
-                    hash="previews"
-                    class="text-brand underline"
-                  >
-                    Add one in Settings
-                  </Link>
-                </Show>
+              <div class="flex items-center justify-center">
+                <EmptyState
+                  icon="appWindow"
+                  title="No preview URL yet"
+                  description={`Add a preview URL for ${props.model.displayName} to see entries as your frontend renders them.`}
+                  action={
+                    <Show when={workspace().permissions.includes("settings:write")}>
+                      <Link
+                        to="/projects/$slug/settings"
+                        params={{ slug: workspace().project.slug }}
+                        search={{ env: workspace().environment.apiId }}
+                        hash="previews"
+                        class="link text-sm"
+                      >
+                        Add one in Settings
+                      </Link>
+                    </Show>
+                  }
+                />
               </div>
             }
           >

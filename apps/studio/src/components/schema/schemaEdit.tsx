@@ -98,7 +98,10 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
 export function IssueList(props: { issues: string[] }) {
   return (
     <Show when={props.issues.length > 0}>
-      <ul role="alert" class="list-disc rounded-md bg-red-50 py-2 pr-3 pl-6 text-xs text-red-700">
+      <ul
+        role="alert"
+        class="list-disc space-y-1 rounded-lg border border-red-200 bg-red-50 py-2.5 pr-3 pl-7 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+      >
         <For each={props.issues}>{(issue) => <li>{issue}</li>}</For>
       </ul>
     </Show>

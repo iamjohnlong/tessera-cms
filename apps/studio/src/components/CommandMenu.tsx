@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
-import { Icon, type IconName } from "@tessera/ui";
+import { Icon, type IconName, Kbd } from "@tessera/ui";
 import {
   Command,
   CommandEmpty,
@@ -24,6 +24,7 @@ import { createEffect, createMemo, createSignal, For, Loading, Show } from "soli
 import { api, type Id } from "~/lib/convex";
 import { recentEntries } from "~/lib/recent";
 import { useWorkspace } from "~/lib/workspace";
+import { SpinnerIcon } from "./Spinner";
 
 const SEARCH_DELAY_MS = 200;
 
@@ -33,8 +34,17 @@ type Target =
   | { page: "list" | "new"; modelApiId: string }
   | { page: "entry"; modelApiId: string; entryId: string };
 
+type CommandGroupKey = "content" | "create" | "pages";
+
+const COMMAND_GROUPS: { key: CommandGroupKey; label: string }[] = [
+  { key: "content", label: "Content" },
+  { key: "create", label: "Create" },
+  { key: "pages", label: "Go to" },
+];
+
 interface PageCommand {
   value: string;
+  group: CommandGroupKey;
   label: string;
   icon: IconName;
   keywords: string[];
@@ -51,14 +61,14 @@ export function CommandMenu() {
     <Dialog open={open()} onOpenChange={setOpen}>
       <DialogTrigger
         shortcut="mod+k"
-        class="flex h-8 items-center gap-2 rounded-md border border-line px-2 text-sm text-muted"
+        class="flex h-8 w-8 items-center justify-center gap-2 rounded-lg bg-canvas/60 px-0 text-[0.8125rem] font-normal text-muted sm:w-56 sm:justify-start sm:px-2.5"
       >
-        <Icon name="search" />
-        <span>Search…</span>
-        <DialogShortcut class="rounded border border-line px-1 font-mono text-xs" />
+        <Icon name="search" class="size-4 shrink-0" />
+        <span class="hidden flex-1 text-left sm:inline">Search…</span>
+        <DialogShortcut class="hidden h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-sans text-[11px] font-medium text-muted sm:inline-flex" />
       </DialogTrigger>
-      <DialogBackdrop />
-      <DialogContent class="w-full max-w-xl p-0">
+      <DialogBackdrop class="bg-zinc-950/25 backdrop-blur-[2px] dark:bg-black/50" />
+      <DialogContent class="mt-[12vh] mb-auto w-[min(40rem,calc(100%-2rem))] max-w-none gap-0 overflow-hidden p-0 shadow-2xl ring-1 ring-black/5 dark:ring-white/5">
         <DialogTitle class="sr-only">Command menu</DialogTitle>
         {/* Created when the menu opens, so each opening starts from an empty search. */}
         <Show when={open()}>
@@ -87,6 +97,7 @@ function CommandBody(props: { onDone: () => void }) {
     ...models().map(
       (model): PageCommand => ({
         value: `list:${model.apiId}`,
+        group: "content",
         label: model.displayName,
         icon: "fileText",
         keywords: [model.apiId, model.pluralApiId, "content", "entries"],
@@ -100,6 +111,7 @@ function CommandBody(props: { onDone: () => void }) {
           .map(
             (model): PageCommand => ({
               value: `new:${model.apiId}`,
+              group: "create",
               label: `New ${model.displayName}`,
               icon: "plus",
               keywords: ["create", "add", model.apiId],
@@ -109,6 +121,7 @@ function CommandBody(props: { onDone: () => void }) {
       : []),
     {
       value: "go:schema",
+      group: "pages",
       label: "Schema",
       icon: "database",
       keywords: ["models", "fields"],
@@ -116,6 +129,7 @@ function CommandBody(props: { onDone: () => void }) {
     },
     {
       value: "go:assets",
+      group: "pages",
       label: "Assets",
       icon: "image",
       keywords: ["media", "files", "images"],
@@ -123,6 +137,7 @@ function CommandBody(props: { onDone: () => void }) {
     },
     {
       value: "go:playground",
+      group: "pages",
       label: "API playground",
       icon: "terminal",
       keywords: ["graphql", "query"],
@@ -130,6 +145,7 @@ function CommandBody(props: { onDone: () => void }) {
     },
     {
       value: "go:settings",
+      group: "pages",
       label: "Settings",
       icon: "settings",
       keywords: ["members", "roles", "tokens", "locales", "webhooks"],
@@ -194,15 +210,16 @@ function CommandBody(props: { onDone: () => void }) {
         if (target) void go(target);
       }}
     >
-      <div class="flex items-center gap-2 border-b border-line px-3">
-        <Icon name="search" class="size-4 text-muted" />
+      <div class="flex items-center gap-3 border-b border-line px-4">
+        <Icon name="search" class="size-[18px] text-muted" />
         <CommandInput
           aria-label="Search the project"
           placeholder="Search entries, or jump to a page…"
-          class="h-12 flex-1 bg-transparent text-sm outline-none"
+          class="h-14 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
         />
+        <Kbd>Esc</Kbd>
       </div>
-      <CommandList class="max-h-[60vh] overflow-y-auto p-2">
+      <CommandList class="max-h-[min(26rem,55vh)] scroll-py-2 overflow-y-auto p-2">
         <Show
           when={query()}
           fallback={
@@ -212,37 +229,72 @@ function CommandBody(props: { onDone: () => void }) {
           }
         >
           {(current) => (
-            <Loading fallback={<p class="px-2 py-1.5 text-xs text-muted">Searching entries…</p>}>
+            <Loading
+              fallback={
+                <p class="flex items-center gap-2 px-2.5 py-2 text-xs text-muted" role="status">
+                  <SpinnerIcon class="size-3.5" />
+                  Searching entries…
+                </p>
+              }
+            >
               <FoundEntries text={current()} remember={remember} onResults={setHighlighted} />
             </Loading>
           )}
         </Show>
-        <Show when={matching().length > 0}>
-          <CommandGroup>
-            <CommandGroupLabel class={GROUP_LABEL}>Go to</CommandGroupLabel>
-            <For each={matching()}>
-              {(command) => (
-                <CommandItem value={command.value} class={ITEM}>
-                  <CommandItemIcon>
-                    <Icon name={command.icon} class="size-4 text-muted" />
-                  </CommandItemIcon>
-                  {command.label}
-                </CommandItem>
-              )}
-            </For>
-          </CommandGroup>
-        </Show>
+        <For each={COMMAND_GROUPS}>
+          {(group) => (
+            <Show when={matching().some((command) => command.group === group.key)}>
+              <CommandGroup>
+                <CommandGroupLabel class={GROUP_LABEL}>{group.label}</CommandGroupLabel>
+                <For each={matching().filter((command) => command.group === group.key)}>
+                  {(command) => (
+                    <CommandItem value={command.value} class={ITEM}>
+                      <CommandItemIcon class={ITEM_ICON}>
+                        <Icon name={command.icon} class="size-3.5" />
+                      </CommandItemIcon>
+                      <span class="min-w-0 flex-1 truncate">{command.label}</span>
+                      <Icon name="arrowRight" class={ITEM_HINT} />
+                    </CommandItem>
+                  )}
+                </For>
+              </CommandGroup>
+            </Show>
+          )}
+        </For>
       </CommandList>
-      <CommandEmpty class="px-4 py-6 text-center text-sm text-muted">
-        Nothing matches “{text()}”.
+      <CommandEmpty class="flex flex-col items-center gap-2 px-6 pt-10 pb-12 text-center empty:hidden">
+        <span class="mb-1 flex size-10 items-center justify-center rounded-xl border border-line bg-canvas text-muted shadow-xs">
+          <Icon name="search" class="size-[18px]" />
+        </span>
+        <p class="text-sm font-medium">No results for “{text().trim()}”</p>
+        <p class="text-[0.8125rem] text-muted">Try an entry title, a model or a page name.</p>
       </CommandEmpty>
+      <div class="flex h-10 shrink-0 items-center gap-4 border-t border-line bg-canvas/50 px-4 text-xs text-muted">
+        <span class="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          to navigate
+        </span>
+        <span class="flex items-center gap-1.5">
+          <Kbd>↵</Kbd>
+          to open
+        </span>
+        <span class="ml-auto flex items-center gap-1.5">
+          <Kbd>Esc</Kbd>
+          to close
+        </span>
+      </div>
     </Command>
   );
 }
 
-const GROUP_LABEL = "px-2 pt-2 pb-1 text-xs font-medium text-muted";
+const GROUP_LABEL = "px-2.5 pt-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted uppercase";
 const ITEM =
-  "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm data-[highlighted]:bg-slate-100 dark:data-[highlighted]:bg-slate-800";
+  "group/item flex h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm text-ink data-[highlighted]:bg-zinc-100 dark:data-[highlighted]:bg-white/[0.07]";
+const ITEM_ICON =
+  "flex size-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted shadow-xs group-data-[highlighted]/item:text-ink";
+const ITEM_HINT =
+  "size-3.5 shrink-0 text-muted opacity-0 transition-opacity group-data-[highlighted]/item:opacity-100";
 
 type Remember = (value: string, target: Target) => string;
 
@@ -277,11 +329,16 @@ function EntryItems(props: {
               label={entry.title ?? "Untitled"}
               class={ITEM}
             >
-              <CommandItemIcon>
-                <Icon name={props.icon} class="size-4 text-muted" />
+              <CommandItemIcon class={ITEM_ICON}>
+                <Icon name={props.icon} class="size-3.5" />
               </CommandItemIcon>
-              <span class="min-w-0 flex-1 truncate">{entry.title ?? "Untitled"}</span>
-              <span class="text-xs text-muted">{modelName(entry.modelApiId)}</span>
+              <span class={`min-w-0 flex-1 truncate ${entry.title ? "" : "text-muted italic"}`}>
+                {entry.title ?? "Untitled"}
+              </span>
+              <span class="shrink-0 rounded-md bg-zinc-100 px-1.5 text-[11px] leading-5 text-muted dark:bg-white/5">
+                {modelName(entry.modelApiId)}
+              </span>
+              <Icon name="arrowRight" class={ITEM_HINT} />
             </CommandItem>
           )}
         </For>

@@ -5,39 +5,59 @@ import { omit } from "solid-js";
 
 type BaseButtonProps = Parameters<typeof BaseButton>[0];
 
-/** ui-sdk's Button with Tessera's variants: `solid` (primary), `destructive`, or outline. */
-export function Button(props: BaseButtonProps & { variant?: "solid" | "destructive" | "outline" }) {
-  const rest = omit(props, "variant");
+/**
+ * ui-sdk's Button with Tessera's variants: `solid` (primary), `destructive`, `ghost` (no
+ * border until hovered), or outline; `size="sm"` for dense rows and toolbars.
+ */
+export function Button(
+  props: BaseButtonProps & {
+    variant?: "solid" | "destructive" | "outline" | "ghost";
+    size?: "sm" | "md";
+  },
+) {
+  const rest = omit(props, "variant", "size");
   return (
-    <BaseButton {...rest} data-variant={props.variant === "outline" ? undefined : props.variant} />
+    <BaseButton
+      {...rest}
+      data-variant={props.variant === "outline" ? undefined : props.variant}
+      data-size={props.size === "sm" ? "sm" : undefined}
+    />
   );
 }
 
 const BADGE_TONES = {
-  neutral: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-  success: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  info: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200",
-  warning: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  danger: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
+  neutral:
+    "bg-zinc-100 text-zinc-700 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700",
+  success:
+    "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30",
+  info: "bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30",
+  warning:
+    "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30",
+  danger:
+    "bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30",
 } as const;
 
 export function Badge(props: { tone?: keyof typeof BADGE_TONES; children: JSX.Element }) {
   return (
     <span
-      class={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${BADGE_TONES[props.tone ?? "neutral"]}`}
+      class={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] leading-4 font-medium ring-1 ring-inset ${BADGE_TONES[props.tone ?? "neutral"]}`}
     >
       {props.children}
     </span>
   );
 }
 
-/** Class names for plain tables (the entries list), until TanStack Table supports Solid 2. */
+/**
+ * Class names for plain tables, until TanStack Table supports Solid 2. Put a table in a flush
+ * `Card` (or `tableClasses.frame`) so it gets the rounded border.
+ */
 export const tableClasses = {
+  frame: "overflow-x-auto rounded-xl border border-line bg-surface shadow-xs",
   table: "w-full border-collapse text-sm",
-  head: "border-b border-line text-left text-xs uppercase tracking-wide text-muted",
-  headCell: "px-3 py-2 font-medium",
-  row: "border-b border-line hover:bg-slate-50 dark:hover:bg-slate-900",
-  cell: "px-3 py-2 align-middle",
+  head: "border-b border-line bg-canvas/60 text-left text-xs text-muted",
+  headCell: "px-4 py-2.5 font-medium whitespace-nowrap",
+  row: "group/row border-b border-line last:border-b-0 transition-colors hover:bg-canvas/70",
+  cell: "px-4 py-2.5 align-middle",
 };
 
 /** Renders the toasts queued with ui-sdk's `toast()`. Mount once at the root. */
@@ -46,7 +66,7 @@ export function ToastHost() {
     // Bottom left: right-side drawers keep their submit buttons bottom right.
     <ToastRegion class="fixed bottom-4 left-4 z-[60] flex w-80 flex-col gap-2">
       {() => (
-        <Toast class="rounded-lg border border-line bg-surface p-3 shadow-lg">
+        <Toast class="rounded-xl border border-line bg-surface p-3.5 pr-8 shadow-lg">
           <ToastTitle class="text-sm font-medium" />
           <ToastDescription class="text-xs text-muted" />
           <ToastClose aria-label="Dismiss" class="absolute top-2 right-2 text-muted" />

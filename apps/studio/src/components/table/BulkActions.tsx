@@ -1,6 +1,14 @@
 import { useConvexMutation } from "@tessera/convex-solid";
 import type { FieldDef, ModelDef } from "@tessera/core";
-import { Button, NumberField, SelectField, SwitchField, TextField } from "@tessera/ui";
+import {
+  Button,
+  Icon,
+  IconButton,
+  NumberField,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -39,7 +47,8 @@ const DONE: Record<BulkAction["type"], string> = {
 
 /**
  * Actions on the selected entries: publish, unpublish, set a field, delete. Entries that fail
- * stay selected, and the toast says why.
+ * stay selected, and the toast says why. The bar floats at the bottom of the page while rows
+ * are selected; place it last in the page column.
  */
 export function BulkActions(props: {
   model: ModelDef;
@@ -79,60 +88,94 @@ export function BulkActions(props: {
   };
 
   return (
-    <section
-      class="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm dark:border-indigo-900 dark:bg-indigo-950/40"
-      aria-label="Bulk actions"
-    >
-      <span class="font-medium">{props.selectedIds.length} selected</span>
-      <Show when={workspace().permissions.includes("content:publish")}>
-        <Button variant="outline" disabled={busy()} onClick={() => void run({ type: "publish" })}>
-          Publish
-        </Button>
-        <Button variant="outline" disabled={busy()} onClick={() => void run({ type: "unpublish" })}>
-          Unpublish
-        </Button>
-      </Show>
-      <Show when={workspace().permissions.includes("content:update")}>
-        <SetFieldControl model={props.model} locale={props.locale} disabled={busy()} onSet={run} />
-      </Show>
-      <Show when={workspace().permissions.includes("content:delete")}>
-        <Button
-          variant="destructive"
+    // A zero-height sticky rail: the bar hangs below it, so it rides above the bottom edge
+    // while the list scrolls and rests under the list when the list is short.
+    <div class="pointer-events-none sticky bottom-[4.5rem] z-30 -mt-3 flex h-0 items-start justify-center">
+      <section
+        class="pointer-events-auto flex max-w-[calc(100vw-2rem)] shrink-0 flex-wrap items-center justify-center gap-0.5 rounded-xl border border-line bg-surface p-1.5 pl-3 text-[0.8125rem] shadow-lg ring-1 ring-black/5 sm:flex-nowrap dark:ring-white/5"
+        aria-label="Bulk actions"
+      >
+        <span class="flex shrink-0 items-center gap-1.5 pr-1 font-medium whitespace-nowrap">
+          <span class="min-w-5 rounded-md bg-brand-soft px-1.5 text-center text-xs leading-5 text-brand tabular-nums">
+            {props.selectedIds.length}
+          </span>
+          selected
+        </span>
+        <span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line" />
+        <Show when={workspace().permissions.includes("content:publish")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy()}
+            onClick={() => void run({ type: "publish" })}
+          >
+            Publish
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy()}
+            onClick={() => void run({ type: "unpublish" })}
+          >
+            Unpublish
+          </Button>
+        </Show>
+        <Show when={workspace().permissions.includes("content:update")}>
+          <SetFieldControl
+            model={props.model}
+            locale={props.locale}
+            disabled={busy()}
+            onSet={run}
+          />
+        </Show>
+        <Show when={workspace().permissions.includes("content:delete")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+            disabled={busy()}
+            onClick={() =>
+              void confirmDelete(props.selectedIds.length).then((confirmed) => {
+                if (confirmed) void run({ type: "delete" });
+              })
+            }
+          >
+            <Icon name="trash" class="size-3.5" />
+            Delete
+          </Button>
+        </Show>
+        <span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line" />
+        <IconButton
+          icon="x"
+          variant="ghost"
+          size="sm"
+          label="Clear selection"
           disabled={busy()}
-          onClick={() =>
-            void confirmDelete(props.selectedIds.length).then((confirmed) => {
-              if (confirmed) void run({ type: "delete" });
-            })
-          }
-        >
-          Delete
-        </Button>
-      </Show>
-      <Button variant="outline" class="ml-auto" disabled={busy()} onClick={() => props.onDone([])}>
-        Clear selection
-      </Button>
-      <AlertDialog controller={confirmDelete.controller}>
-        <AlertDialogBackdrop />
-        <AlertDialogContent<number>>
-          {(state) => (
-            <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">
-                Delete {state.payload} {state.payload === 1 ? "entry" : "entries"}?
-              </AlertDialogTitle>
-              <AlertDialogDescription class="text-sm text-muted">
-                Their drafts, published versions and every locale are removed.
-              </AlertDialogDescription>
-              <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
-                <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete entries
-                </AlertDialogClose>
+          onClick={() => props.onDone([])}
+        />
+        <AlertDialog controller={confirmDelete.controller}>
+          <AlertDialogBackdrop />
+          <AlertDialogContent<number>>
+            {(state) => (
+              <div class="flex flex-col gap-4">
+                <AlertDialogTitle class="text-lg font-semibold">
+                  Delete {state.payload} {state.payload === 1 ? "entry" : "entries"}?
+                </AlertDialogTitle>
+                <AlertDialogDescription class="text-sm text-muted">
+                  Their drafts, published versions and every locale are removed.
+                </AlertDialogDescription>
+                <div class="flex justify-end gap-2">
+                  <AlertDialogClose>Cancel</AlertDialogClose>
+                  <AlertDialogClose data-variant="destructive" value="confirm">
+                    Delete entries
+                  </AlertDialogClose>
+                </div>
               </div>
-            </div>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+            )}
+          </AlertDialogContent>
+        </AlertDialog>
+      </section>
+    </div>
   );
 }
 
@@ -174,9 +217,12 @@ function SetFieldControl(props: {
         setOpen(next);
       }}
     >
-      <PopoverTrigger disabled={props.disabled}>Set field…</PopoverTrigger>
+      <PopoverTrigger data-variant="ghost" data-size="sm" disabled={props.disabled}>
+        <Icon name="pencil" class="size-3.5" />
+        Set field…
+      </PopoverTrigger>
       <PopoverContent class="flex w-80 flex-col gap-3">
-        <PopoverTitle class="text-sm font-semibold">
+        <PopoverTitle class="text-[0.8125rem] font-semibold">
           Set a field on the selected entries
         </PopoverTitle>
         <SelectField
@@ -226,10 +272,11 @@ function SetFieldControl(props: {
         <Show when={field()?.localized}>
           <p class="m-0 text-xs text-muted">Localized: sets the {props.locale} value.</p>
         </Show>
-        <div class="flex justify-end gap-2">
-          <PopoverClose>Cancel</PopoverClose>
+        <div class="flex justify-end gap-2 border-t border-line pt-3">
+          <PopoverClose class="h-7 px-2.5 text-xs">Cancel</PopoverClose>
           <Button
             variant="solid"
+            size="sm"
             disabled={!field()}
             onClick={() => {
               const current = field();

@@ -13,18 +13,20 @@ import {
   type Validations,
 } from "@tessera/core";
 import {
-  FormDrawer,
+  Button,
+  Icon,
   MultiSelectField,
   NumberField,
   SelectField,
   SwitchField,
   TextField,
 } from "@tessera/ui";
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
-import { TYPE_LABELS } from "./labels";
+import { TYPE_GROUPS, TYPE_LABELS, TYPE_META } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
+import { FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
 
 interface FieldFormValues extends Record<string, unknown> {
   type: FieldType;
@@ -148,11 +150,30 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
 
 type Flag = "required" | "unique" | "localized" | "filterable" | "searchable" | "list" | "isTitle";
 
-/** Adds a field to `model`, or edits `field` when given. A field's type can't change. */
-export function FieldDrawer(props: { model: ModelDef; field?: FieldDef }) {
+/** Types whose fields have a "Configuration" section. */
+const CONFIGURABLE: Partial<Record<FieldType, true>> = {
+  reference: true,
+  richText: true,
+  asset: true,
+  component: true,
+  enum: true,
+  slug: true,
+};
+
+/**
+ * Adds a field to `model`, or edits `field` when given. Adding starts with a type picker; a
+ * field's type can't change. `triggerRef` lets a field's row open its editor on click.
+ */
+export function FieldDrawer(props: {
+  model: ModelDef;
+  field?: FieldDef;
+  trigger?: string;
+  triggerRef?: (element: HTMLButtonElement) => void;
+}) {
   const workspace = useWorkspace();
   const edit = useSchemaEdit();
   const [open, setOpen] = createSignal(false);
+  const [picking, setPicking] = createSignal(false);
   const [issues, setIssues] = createSignal<string[]>([]);
   const [apiIdEdited, setApiIdEdited] = createSignal(false);
 
@@ -188,6 +209,7 @@ export function FieldDrawer(props: { model: ModelDef; field?: FieldDef }) {
       form.reset(toFormValues(props.field, isTitleField()));
       setIssues([]);
       setApiIdEdited(props.field !== undefined);
+      setPicking(props.field === undefined);
     }
     setOpen(next);
   };
@@ -198,175 +220,261 @@ export function FieldDrawer(props: { model: ModelDef; field?: FieldDef }) {
       .snapshot.models.filter(include)
       .map((model) => ({ value: model.id, label: model.displayName }));
   const flag = (name: Flag, label: string, description: string) => (
-    <SwitchField
-      label={label}
-      description={description}
-      checked={form.values()[name]}
-      onCheckedChange={(checked) => {
-        form.setValue(name, checked);
-        if (name === "unique" && checked) form.setValue("filterable", true);
-      }}
-    />
+    <div class="px-3.5 py-3">
+      <SwitchField
+        label={label}
+        description={description}
+        checked={form.values()[name]}
+        onCheckedChange={(checked) => {
+          form.setValue(name, checked);
+          if (name === "unique" && checked) form.setValue("filterable", true);
+        }}
+      />
+    </div>
   );
 
   return (
-    <FormDrawer
-      trigger={props.field ? "Edit" : "Add field"}
+    <SchemaDrawer
+      trigger={
+        props.field ? <Icon name="pencil" class="size-3.5" /> : (props.trigger ?? "Add field")
+      }
       triggerLabel={props.field ? `Edit field ${props.field.apiId}` : undefined}
-      triggerVariant={props.field ? "outline" : "solid"}
+      triggerVariant={props.field ? "ghost" : props.trigger ? "outline" : "solid"}
+      triggerSize={props.field ? "sm" : undefined}
+      triggerIconOnly={props.field !== undefined}
+      triggerRef={props.triggerRef}
+      wide
       title={
         props.field ? `Edit ${props.field.displayName}` : `Add field to ${props.model.displayName}`
+      }
+      description={
+        props.field
+          ? `${TYPE_LABELS[type()]} field. To change its type, delete it and add a new one.`
+          : picking()
+            ? "Choose what kind of content the field holds."
+            : "Name it, then choose how it behaves."
+      }
+      icon={
+        <Show
+          when={props.field}
+          fallback={
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
+              <Icon name="plus" class="size-[18px]" />
+            </span>
+          }
+        >
+          <TypeChip type={type()} size="md" />
+        </Show>
       }
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
       submitLabel={props.field ? "Save field" : "Add field"}
       submitting={form.isSubmitting()}
+      submitDisabled={picking()}
     >
-      <SelectField
-        label="Type"
-        description={
-          props.field ? "To change the type, delete the field and add a new one." : undefined
+      <Show
+        when={!picking()}
+        fallback={
+          <fieldset class="flex flex-col gap-5">
+            <legend class="sr-only">Type</legend>
+            <For each={Object.entries(TYPE_GROUPS)}>
+              {([group, label]) => (
+                <div class="flex flex-col gap-2">
+                  <h3 class="text-xs font-medium text-muted">{label}</h3>
+                  <div class="grid grid-cols-2 gap-2">
+                    <For each={FIELD_TYPES.filter((value) => TYPE_META[value].group === group)}>
+                      {(value) => (
+                        <button
+                          type="button"
+                          aria-pressed={type() === value ? "true" : "false"}
+                          aria-label={TYPE_LABELS[value]}
+                          class="flex items-center gap-3 rounded-lg border border-line bg-surface p-2.5 text-left shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas/60 focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand dark:hover:border-zinc-700"
+                          onClick={() => {
+                            form.setValue("type", value);
+                            setPicking(false);
+                          }}
+                        >
+                          <TypeChip type={value} size="md" />
+                          <span class="flex min-w-0 flex-col">
+                            <span class="truncate text-[0.8125rem] font-medium">
+                              {TYPE_LABELS[value]}
+                            </span>
+                            <span class="truncate text-xs text-muted">
+                              {TYPE_META[value].description}
+                            </span>
+                          </span>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              )}
+            </For>
+          </fieldset>
         }
-        disabled={props.field !== undefined}
-        options={FIELD_TYPES.map((value) => ({ value, label: TYPE_LABELS[value] }))}
-        value={type()}
-        onValueChange={(value) => form.setValue("type", (value ?? "string") as FieldType)}
-      />
-      <TextField
-        label="Display name"
-        value={form.values().displayName}
-        onValueChange={(value) => {
-          form.setValue("displayName", value);
-          if (!apiIdEdited()) form.setValue("apiId", toFieldApiId(value));
-        }}
-      />
-      <TextField
-        label="API ID"
-        value={form.values().apiId}
-        onValueChange={(value) => {
-          setApiIdEdited(true);
-          form.setValue("apiId", value);
-        }}
-      />
-      <TextField
-        label="Help text"
-        description="Shown to editors under the field."
-        value={form.values().description}
-        onValueChange={(value) => form.setValue("description", value)}
-      />
-      <Show when={type() === "reference"}>
-        <MultiSelectField
-          label="Allowed models"
-          options={modelOptions((model) => model.kind !== "component")}
-          value={form.values().allowedModelIds}
-          onValueChange={(value) => form.setValue("allowedModelIds", value)}
-        />
-      </Show>
-      <Show when={type() === "richText"}>
-        <MultiSelectField
-          label="Embeddable models"
-          description="Editors can embed entries of these models in the text. Leave empty for none."
-          placeholder="None"
-          options={modelOptions((model) => model.kind !== "component")}
-          value={form.values().allowedModelIds}
-          onValueChange={(value) => form.setValue("allowedModelIds", value)}
-        />
-      </Show>
-      <Show when={type() === "asset"}>
-        <MultiSelectField
-          label="Allowed file types"
-          description="Leave empty to allow any file."
-          placeholder="Any file"
-          options={FILE_TYPE_OPTIONS}
-          value={form.values().allowedMimeTypes}
-          onValueChange={(value) => form.setValue("allowedMimeTypes", value)}
-        />
-      </Show>
-      <Show when={type() === "component"}>
-        <MultiSelectField
-          label="Allowed components"
-          options={modelOptions((model) => model.kind === "component")}
-          value={form.values().allowedComponentIds}
-          onValueChange={(value) => form.setValue("allowedComponentIds", value)}
-        />
-      </Show>
-      <Show when={type() === "enum"}>
-        <SelectField
-          label="Enumeration"
-          options={workspace().snapshot.enumerations.map((enumeration) => ({
-            value: enumeration.id,
-            label: enumeration.displayName,
-          }))}
-          value={form.values().enumerationId}
-          onValueChange={(value) => form.setValue("enumerationId", value)}
-        />
-      </Show>
-      <Show when={type() === "slug"}>
-        <SelectField
-          label="Generate from"
-          placeholder="Type the slug by hand"
-          options={props.model.fields
-            .filter((f) => f.type === "string")
-            .map((f) => ({ value: f.id, label: f.displayName }))}
-          value={form.values().slugSourceFieldId}
-          onValueChange={(value) => form.setValue("slugSourceFieldId", value)}
-        />
-      </Show>
-      <div class="grid grid-cols-1 gap-3 rounded-lg border border-line p-3">
-        {flag("required", "Required", "Must have a value to publish")}
-        <Show when={UNIQUE_CAPABLE_TYPES[type()]}>
-          {flag("unique", "Unique", "No two published entries share a value")}
-        </Show>
-        <Show when={!NON_LOCALIZABLE_TYPES[type()]}>
-          {flag("localized", "Localized", "A value per locale")}
-        </Show>
-        <Show when={INDEXABLE_TYPES[type()]}>
-          {flag("filterable", "Filterable", "Can be filtered and sorted in the API")}
-        </Show>
-        <Show when={SEARCHABLE_TYPES[type()]}>
-          {flag("searchable", "Searchable", "Included in full-text search")}
-        </Show>
-        {flag("list", "List", "Holds several values")}
-        <Show when={type() === "string"}>
-          {flag("isTitle", "Title field", "Names entries in lists")}
-        </Show>
-      </div>
-      <Show when={STRING_LIKE[type()]}>
-        <div class="grid grid-cols-2 gap-3">
-          <NumberField
-            label="Min length"
-            value={form.values().minLength}
-            onValueChange={(value) => form.setValue("minLength", value)}
+      >
+        <FormSection title="Basics">
+          <Show when={!props.field}>
+            <div class="flex items-center gap-3 rounded-lg border border-line bg-canvas/50 px-3 py-2.5">
+              <TypeChip type={type()} />
+              <div class="flex min-w-0 flex-1 flex-col">
+                <span class="text-[0.8125rem] font-medium">{TYPE_LABELS[type()]}</span>
+                <span class="text-xs text-muted">{TYPE_META[type()].description}</span>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setPicking(true)}>
+                Change type
+              </Button>
+            </div>
+          </Show>
+          <div class="grid grid-cols-2 gap-3">
+            <TextField
+              label="Display name"
+              value={form.values().displayName}
+              onValueChange={(value) => {
+                form.setValue("displayName", value);
+                if (!apiIdEdited()) form.setValue("apiId", toFieldApiId(value));
+              }}
+            />
+            <TextField
+              label="API ID"
+              value={form.values().apiId}
+              onValueChange={(value) => {
+                setApiIdEdited(true);
+                form.setValue("apiId", value);
+              }}
+            />
+          </div>
+          <TextField
+            label="Help text"
+            description="Shown to editors under the field."
+            value={form.values().description}
+            onValueChange={(value) => form.setValue("description", value)}
           />
-          <NumberField
-            label="Max length"
-            value={form.values().maxLength}
-            onValueChange={(value) => form.setValue("maxLength", value)}
-          />
-        </div>
-        <TextField
-          label="Pattern"
-          description="A regular expression the value must match"
-          value={form.values().pattern}
-          onValueChange={(value) => form.setValue("pattern", value)}
-        />
+        </FormSection>
+        <Show when={CONFIGURABLE[type()]}>
+          <FormSection title="Configuration">
+            <Show when={type() === "reference"}>
+              <MultiSelectField
+                label="Allowed models"
+                options={modelOptions((model) => model.kind !== "component")}
+                value={form.values().allowedModelIds}
+                onValueChange={(value) => form.setValue("allowedModelIds", value)}
+              />
+            </Show>
+            <Show when={type() === "richText"}>
+              <MultiSelectField
+                label="Embeddable models"
+                description="Editors can embed entries of these models in the text. Leave empty for none."
+                placeholder="None"
+                options={modelOptions((model) => model.kind !== "component")}
+                value={form.values().allowedModelIds}
+                onValueChange={(value) => form.setValue("allowedModelIds", value)}
+              />
+            </Show>
+            <Show when={type() === "asset"}>
+              <MultiSelectField
+                label="Allowed file types"
+                description="Leave empty to allow any file."
+                placeholder="Any file"
+                options={FILE_TYPE_OPTIONS}
+                value={form.values().allowedMimeTypes}
+                onValueChange={(value) => form.setValue("allowedMimeTypes", value)}
+              />
+            </Show>
+            <Show when={type() === "component"}>
+              <MultiSelectField
+                label="Allowed components"
+                options={modelOptions((model) => model.kind === "component")}
+                value={form.values().allowedComponentIds}
+                onValueChange={(value) => form.setValue("allowedComponentIds", value)}
+              />
+            </Show>
+            <Show when={type() === "enum"}>
+              <SelectField
+                label="Enumeration"
+                options={workspace().snapshot.enumerations.map((enumeration) => ({
+                  value: enumeration.id,
+                  label: enumeration.displayName,
+                }))}
+                value={form.values().enumerationId}
+                onValueChange={(value) => form.setValue("enumerationId", value)}
+              />
+            </Show>
+            <Show when={type() === "slug"}>
+              <SelectField
+                label="Generate from"
+                placeholder="Type the slug by hand"
+                options={props.model.fields
+                  .filter((f) => f.type === "string")
+                  .map((f) => ({ value: f.id, label: f.displayName }))}
+                value={form.values().slugSourceFieldId}
+                onValueChange={(value) => form.setValue("slugSourceFieldId", value)}
+              />
+            </Show>
+          </FormSection>
+        </Show>
+        <FormSection title="Settings">
+          <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
+            {flag("required", "Required", "Must have a value to publish")}
+            <Show when={UNIQUE_CAPABLE_TYPES[type()]}>
+              {flag("unique", "Unique", "No two published entries share a value")}
+            </Show>
+            <Show when={!NON_LOCALIZABLE_TYPES[type()]}>
+              {flag("localized", "Localized", "A value per locale")}
+            </Show>
+            <Show when={INDEXABLE_TYPES[type()]}>
+              {flag("filterable", "Filterable", "Can be filtered and sorted in the API")}
+            </Show>
+            <Show when={SEARCHABLE_TYPES[type()]}>
+              {flag("searchable", "Searchable", "Included in full-text search")}
+            </Show>
+            {flag("list", "List", "Holds several values")}
+            <Show when={type() === "string"}>
+              {flag("isTitle", "Title field", "Names entries in lists")}
+            </Show>
+          </div>
+        </FormSection>
+        <Show when={STRING_LIKE[type()]}>
+          <FormSection title="Validation">
+            <div class="grid grid-cols-2 gap-3">
+              <NumberField
+                label="Min length"
+                value={form.values().minLength}
+                onValueChange={(value) => form.setValue("minLength", value)}
+              />
+              <NumberField
+                label="Max length"
+                value={form.values().maxLength}
+                onValueChange={(value) => form.setValue("maxLength", value)}
+              />
+            </div>
+            <TextField
+              label="Pattern"
+              description="A regular expression the value must match"
+              value={form.values().pattern}
+              onValueChange={(value) => form.setValue("pattern", value)}
+            />
+          </FormSection>
+        </Show>
+        <Show when={type() === "int" || type() === "float"}>
+          <FormSection title="Validation">
+            <div class="grid grid-cols-2 gap-3">
+              <NumberField
+                label="Minimum"
+                value={form.values().min}
+                onValueChange={(value) => form.setValue("min", value)}
+              />
+              <NumberField
+                label="Maximum"
+                value={form.values().max}
+                onValueChange={(value) => form.setValue("max", value)}
+              />
+            </div>
+          </FormSection>
+        </Show>
+        <IssueList issues={issues()} />
       </Show>
-      <Show when={type() === "int" || type() === "float"}>
-        <div class="grid grid-cols-2 gap-3">
-          <NumberField
-            label="Minimum"
-            value={form.values().min}
-            onValueChange={(value) => form.setValue("min", value)}
-          />
-          <NumberField
-            label="Maximum"
-            value={form.values().max}
-            onValueChange={(value) => form.setValue("max", value)}
-          />
-        </div>
-      </Show>
-      <IssueList issues={issues()} />
-    </FormDrawer>
+    </SchemaDrawer>
   );
 }

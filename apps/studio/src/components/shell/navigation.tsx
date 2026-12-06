@@ -22,7 +22,7 @@ function ProjectIcon(props: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      class="flex size-4 shrink-0 items-center justify-center rounded bg-indigo-100 text-[10px] font-semibold uppercase text-indigo-700"
+      class="flex size-4 shrink-0 items-center justify-center rounded bg-linear-to-br from-indigo-500 to-violet-600 text-[9px] font-semibold text-white uppercase"
     >
       {props.name.charAt(0)}
     </span>
@@ -135,28 +135,17 @@ export function ProjectNavigation() {
 
   return (
     <>
-      <SidebarGroup label="Build">
+      <SidebarGroup>
         <SidebarItem
-          label="Schema"
-          icon={<Icon name="database" />}
+          label="Home"
+          icon={<Icon name="house" />}
           render={(attributes) => (
             <Link
               {...attributes}
-              to="/projects/$slug/schema"
+              to="/projects/$slug"
               params={{ slug: slug() }}
               search={{ env: env() }}
-            />
-          )}
-        />
-        <SidebarItem
-          label="API playground"
-          icon={<Icon name="terminal" />}
-          render={(attributes) => (
-            <Link
-              {...attributes}
-              to="/projects/$slug/playground"
-              params={{ slug: slug() }}
-              search={{ env: env() }}
+              activeOptions={{ exact: true, includeSearch: false }}
             />
           )}
         />
@@ -198,6 +187,32 @@ export function ProjectNavigation() {
           )}
         </For>
       </SidebarGroup>
+      <SidebarGroup label="Build">
+        <SidebarItem
+          label="Schema"
+          icon={<Icon name="database" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/schema"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+        <SidebarItem
+          label="API playground"
+          icon={<Icon name="terminal" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/playground"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+      </SidebarGroup>
       <SidebarGroup label="Project">
         <SidebarItem
           label="Settings"
@@ -222,7 +237,20 @@ const PAGE_LABELS: Record<string, string> = {
   "/_authed/projects/$slug/settings": "Settings",
   "/_authed/projects/$slug/assets": "Assets",
 };
-const CRUMB_LINK = "truncate no-underline hover:text-slate-900 dark:hover:text-slate-100";
+const CRUMB_LINK = "truncate transition-colors hover:text-ink";
+
+/** An entry's title for the trail, live as it's edited. */
+function EntryCrumb(props: { entryId: string }) {
+  const workspace = useWorkspace();
+  const summaries = useQuery(() =>
+    convexQuery(api.entries.summaries, {
+      environmentId: workspace().environment._id,
+      entryIds: [props.entryId],
+      locale: workspace().environment.defaultLocale,
+    }),
+  );
+  return <Loading fallback="Entry">{summaries.data[0]?.title ?? "Untitled"}</Loading>;
+}
 
 /** The trail for the current project page, from the route that matched. */
 export function ProjectBreadcrumbs() {
@@ -271,8 +299,15 @@ export function ProjectBreadcrumbs() {
       return [project(), { label: "Content" }, modelCrumb()];
     }
     if (routeId === "/_authed/projects/$slug/content/$modelApiId/$entryId") {
-      const entry = params().entryId === "new" ? "New entry" : "Edit entry";
-      return [project(), { label: "Content" }, modelCrumb(), { label: entry }];
+      const entryId = String(params().entryId);
+      if (entryId === "new")
+        return [project(), { label: "Content" }, modelCrumb(), { label: "New entry" }];
+      return [
+        project(),
+        { label: "Content" },
+        modelCrumb(),
+        { label: "Entry", render: () => <EntryCrumb entryId={entryId} /> },
+      ];
     }
     return [project()];
   };

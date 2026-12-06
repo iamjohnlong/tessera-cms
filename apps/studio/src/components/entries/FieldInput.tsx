@@ -1,15 +1,27 @@
+import type { JSX } from "@solidjs/web";
 import type { FieldDef } from "@tessera/core";
+import { Icon } from "@tessera/ui";
+import { DateInput } from "@ui-sdk/solid/date-input";
+import { DatePicker, DatePickerInput, DatePickerTrigger } from "@ui-sdk/solid/date-picker";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/solid/field";
+import { Input } from "@ui-sdk/solid/input";
 import {
-  DateField,
-  DateTimeField,
-  MultiSelectField,
-  NumberField,
-  SelectField,
-  SwitchField,
-  TextAreaField,
-  TextField,
-} from "@tessera/ui";
-import { Match, Switch } from "solid-js";
+  NumberInput,
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputGroup,
+  NumberInputIncrement,
+} from "@ui-sdk/solid/number-input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/solid/select";
+import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
+import { Textarea } from "@ui-sdk/solid/textarea";
+import { For, Match, Show, Switch } from "solid-js";
 import { AssetField } from "~/components/assets/AssetField";
 import { RichTextEditor } from "~/components/richtext/RichTextEditor";
 import type { FormErrors } from "~/lib/form";
@@ -18,8 +30,68 @@ import { ComponentField } from "./ComponentField";
 import { widgetOf } from "./formValues";
 import { ReferenceField } from "./ReferenceField";
 
+/** A field's name with its required marker, for the label element the widget renders. */
+export function FieldName(props: { field: FieldDef }) {
+  return (
+    <>
+      {props.field.displayName}
+      <Show when={props.field.required}>
+        <span class="ml-0.5 text-red-500" aria-hidden="true" title="Required">
+          *
+        </span>
+      </Show>
+    </>
+  );
+}
+
 /**
- * The editor for one field's form value, by field type. `path` names the value the way the API
+ * A field's label row: `label` (the widget's label element), the locale it's edited in when the
+ * field is localized, and `addon` on the right: the field's actions and who else is in it.
+ */
+export function FieldHeading(props: {
+  field: FieldDef;
+  locale: string;
+  label: JSX.Element;
+  addon?: JSX.Element;
+}) {
+  return (
+    <div class="flex min-h-7 min-w-0 items-center gap-2">
+      {props.label}
+      <Show when={props.field.localized}>
+        <span
+          class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-medium text-muted uppercase ring-1 ring-line ring-inset"
+          title="Localized: this field holds a value per locale"
+        >
+          <Icon name="globe" class="size-3" />
+          {props.locale}
+        </span>
+      </Show>
+      <div class="ml-auto flex shrink-0 items-center gap-0.5">{props.addon}</div>
+    </div>
+  );
+}
+
+/** A field's helper text and error, below its control. */
+export function FieldFooter(props: { id: string; description?: string; error?: string }) {
+  return (
+    <>
+      <Show when={props.description}>
+        <p id={`${props.id}-description`} class="m-0 text-xs text-muted">
+          {props.description}
+        </p>
+      </Show>
+      <Show when={props.error}>
+        <p id={`${props.id}-error`} role="alert" class="m-0 text-xs text-red-600 dark:text-red-400">
+          {props.error}
+        </p>
+      </Show>
+    </>
+  );
+}
+
+/**
+ * The editor for one field's form value, by field type, under a label row with the field's name,
+ * required marker, locale and `addon` (its actions). `path` names the value the way the API
  * reports errors (`seo.metaTitle`, `blocks[2].title`); `errors` holds every error of the form,
  * so blocks can show their nested fields' errors.
  */
@@ -30,71 +102,28 @@ export function FieldInput(props: {
   onValueChange: (value: unknown) => void;
   errors: FormErrors;
   locale: string;
+  addon?: JSX.Element;
 }) {
   const workspace = useWorkspace();
-  const common = () => ({
-    label: props.field.displayName,
-    name: props.path,
-    required: props.field.required,
-    error: props.errors[props.path],
-    description: props.field.description,
-  });
   const widget = () => widgetOf(props.field);
+  const error = () => props.errors[props.path];
   const text = () => (typeof props.value === "string" ? props.value : null);
   const enumOptions = () =>
     workspace()
       .snapshot.enumerations.find((e) => e.id === props.field.config?.enumerationId)
       ?.values.map((value) => ({ value: value.apiId, label: value.displayName })) ?? [];
+  const enumLabel = (value: string) =>
+    enumOptions().find((option) => option.value === value)?.label ?? value;
+  const common = () => ({
+    label: props.field.displayName,
+    name: props.path,
+    required: props.field.required,
+    error: error(),
+    description: props.field.description,
+  });
 
   return (
     <Switch>
-      <Match when={widget() === "text"}>
-        <TextField {...common()} value={text() ?? ""} onValueChange={props.onValueChange} />
-      </Match>
-      <Match when={widget() === "textarea"}>
-        <TextAreaField {...common()} value={text() ?? ""} onValueChange={props.onValueChange} />
-      </Match>
-      <Match when={widget() === "number"}>
-        <NumberField
-          {...common()}
-          step={props.field.type === "int" ? 1 : undefined}
-          value={typeof props.value === "number" ? props.value : null}
-          onValueChange={props.onValueChange}
-        />
-      </Match>
-      <Match when={widget() === "switch"}>
-        <SwitchField
-          {...common()}
-          checked={props.value === true}
-          onCheckedChange={props.onValueChange}
-        />
-      </Match>
-      <Match when={widget() === "date"}>
-        <DateField {...common()} value={text()} onValueChange={props.onValueChange} />
-      </Match>
-      <Match when={widget() === "datetime"}>
-        <DateTimeField {...common()} value={text()} onValueChange={props.onValueChange} />
-      </Match>
-      <Match when={widget() === "enum" && props.field.list}>
-        <MultiSelectField
-          {...common()}
-          options={enumOptions()}
-          value={
-            Array.isArray(props.value)
-              ? props.value.filter((item): item is string => typeof item === "string")
-              : []
-          }
-          onValueChange={props.onValueChange}
-        />
-      </Match>
-      <Match when={widget() === "enum"}>
-        <SelectField
-          {...common()}
-          options={enumOptions()}
-          value={text()}
-          onValueChange={props.onValueChange}
-        />
-      </Match>
       <Match when={widget() === "reference"}>
         <ReferenceField
           {...common()}
@@ -102,14 +131,17 @@ export function FieldInput(props: {
           locale={props.locale}
           value={props.value}
           onValueChange={props.onValueChange}
+          addon={props.addon}
         />
       </Match>
       <Match when={widget() === "asset"}>
         <AssetField
           {...common()}
           field={props.field}
+          locale={props.locale}
           value={props.value}
           onValueChange={props.onValueChange}
+          addon={props.addon}
         />
       </Match>
       <Match when={widget() === "richText"}>
@@ -119,6 +151,7 @@ export function FieldInput(props: {
           locale={props.locale}
           value={props.value}
           onValueChange={props.onValueChange}
+          addon={props.addon}
         />
       </Match>
       <Match when={widget() === "component"}>
@@ -129,17 +162,181 @@ export function FieldInput(props: {
           locale={props.locale}
           value={props.value}
           onValueChange={props.onValueChange}
+          addon={props.addon}
         />
       </Match>
-      <Match when={widget() === "json"}>
-        <TextAreaField
-          {...common()}
-          description={props.field.description ?? "JSON"}
-          rows={6}
-          value={text() ?? ""}
-          onValueChange={props.onValueChange}
-        />
+      <Match when={widget() === "switch"}>
+        {/* A row: the name and help on the left, the switch on the right. */}
+        <Field
+          name={props.path}
+          class="flex-row items-center justify-between gap-4 rounded-lg border border-line px-3.5 py-3 shadow-xs"
+        >
+          <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left">
+            <FieldHeading
+              field={props.field}
+              locale={props.locale}
+              addon={props.addon}
+              label={
+                <FieldLabel class="text-sm font-medium">
+                  <FieldName field={props.field} />
+                </FieldLabel>
+              }
+            />
+            <Show when={props.field.description}>
+              <FieldDescription class="text-xs text-muted">
+                {props.field.description}
+              </FieldDescription>
+            </Show>
+          </span>
+          <Toggle
+            checked={props.value === true}
+            onCheckedChange={(checked) => props.onValueChange(checked)}
+          >
+            <SwitchThumb />
+          </Toggle>
+        </Field>
+      </Match>
+      <Match when>
+        <Field
+          name={props.path}
+          invalid={error() ? true : undefined}
+          class="flex min-w-0 flex-col gap-1.5"
+        >
+          <FieldHeading
+            field={props.field}
+            locale={props.locale}
+            addon={props.addon}
+            label={
+              <FieldLabel class="text-sm font-medium">
+                <FieldName field={props.field} />
+              </FieldLabel>
+            }
+          />
+          <Switch>
+            <Match when={widget() === "text"}>
+              <Input
+                value={text() ?? ""}
+                onValueChange={(value) => props.onValueChange(value)}
+                required={props.field.required}
+              />
+            </Match>
+            <Match when={widget() === "textarea"}>
+              <Textarea
+                value={text() ?? ""}
+                onValueChange={(value) => props.onValueChange(value)}
+                rows={4}
+                required={props.field.required}
+              />
+            </Match>
+            <Match when={widget() === "json"}>
+              <Textarea
+                class="font-mono text-[0.8125rem]"
+                spellcheck={false}
+                value={text() ?? ""}
+                onValueChange={(value) => props.onValueChange(value)}
+                rows={6}
+                required={props.field.required}
+              />
+            </Match>
+            <Match when={widget() === "number"}>
+              <NumberInput
+                value={typeof props.value === "number" ? props.value : null}
+                onValueChange={(value) => props.onValueChange(value)}
+                step={props.field.type === "int" ? 1 : undefined}
+                required={props.field.required}
+              >
+                <NumberInputGroup class="max-w-56">
+                  <NumberInputDecrement aria-label={`Decrease ${props.field.displayName}`} />
+                  <NumberInputControl />
+                  <NumberInputIncrement aria-label={`Increase ${props.field.displayName}`} />
+                </NumberInputGroup>
+              </NumberInput>
+            </Match>
+            <Match when={widget() === "date"}>
+              <DatePicker
+                value={text()}
+                onValueChange={(value) =>
+                  props.onValueChange(typeof value === "string" ? value : null)
+                }
+                required={props.field.required}
+              >
+                <div class="flex max-w-72 items-center gap-2">
+                  <DatePickerInput />
+                  <DatePickerTrigger aria-label={`Choose ${props.field.displayName}`} />
+                </div>
+              </DatePicker>
+            </Match>
+            <Match when={widget() === "datetime"}>
+              {/* A UTC ISO time with `Z`; the input edits local wall-clock time. */}
+              <DateInput
+                class="max-w-72"
+                granularity="minute"
+                value={text() ? toLocalInput(text() ?? "") : null}
+                onValueChange={(value) =>
+                  props.onValueChange(value ? new Date(value).toISOString() : null)
+                }
+                required={props.field.required}
+              />
+            </Match>
+            <Match when={widget() === "enum" && props.field.list}>
+              <Select<string>
+                multiple
+                value={
+                  Array.isArray(props.value)
+                    ? props.value.filter((item): item is string => typeof item === "string")
+                    : []
+                }
+                onValueChange={(value) => props.onValueChange((value as string[] | null) ?? [])}
+                placeholder="Choose…"
+                itemToLabel={enumLabel}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <For each={enumOptions()}>
+                    {(option) => <SelectItem value={option.value}>{option.label}</SelectItem>}
+                  </For>
+                </SelectContent>
+              </Select>
+            </Match>
+            <Match when={widget() === "enum"}>
+              <Select<string>
+                value={text()}
+                onValueChange={(value) => props.onValueChange(value as string | null)}
+                placeholder="Choose…"
+                itemToLabel={enumLabel}
+                required={props.field.required}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <For each={enumOptions()}>
+                    {(option) => <SelectItem value={option.value}>{option.label}</SelectItem>}
+                  </For>
+                </SelectContent>
+              </Select>
+            </Match>
+          </Switch>
+          <Show when={props.field.description ?? (widget() === "json" ? "JSON" : undefined)}>
+            {(description) => (
+              <FieldDescription class="text-xs text-muted">{description()}</FieldDescription>
+            )}
+          </Show>
+          <FieldError class="text-xs text-red-600 dark:text-red-400">
+            {(state) => error() || state.message}
+          </FieldError>
+        </Field>
       </Match>
     </Switch>
   );
+}
+
+/** An ISO time as the local `YYYY-MM-DDTHH:mm` the date input edits; null when it isn't one. */
+function toLocalInput(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

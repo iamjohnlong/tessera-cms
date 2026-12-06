@@ -4,6 +4,7 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanst
 import { ToastHost } from "@tessera/ui";
 import type { ConvexClient } from "convex/browser";
 import { NotFound } from "~/components/NotFound";
+import { THEME_SCRIPT } from "~/lib/theme";
 import appCss from "~/styles/app.css?url";
 
 export interface RouterContext {
@@ -22,6 +23,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico" },
     ],
+    scripts: [{ children: THEME_SCRIPT }],
   }),
   notFoundComponent: NotFound,
   component: RootComponent,
@@ -33,7 +35,7 @@ function RootComponent() {
       <head>
         <HeadContent />
       </head>
-      <body class="min-h-screen antialiased">
+      <body class="min-h-screen">
         <Outlet />
         <ToastHost />
         <Scripts />

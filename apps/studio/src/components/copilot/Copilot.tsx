@@ -2,7 +2,7 @@ import { Portal } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Button } from "@tessera/ui";
+import { Button, Icon, IconButton, type IconName, Kbd } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -16,6 +16,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   Loading,
@@ -25,7 +26,7 @@ import {
   Show,
   Switch,
 } from "solid-js";
-import { Spinner } from "~/components/Spinner";
+import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { PAGE_TOOLS, runPageTool, setPageAgentAsk } from "~/lib/pageAgent";
@@ -45,27 +46,53 @@ export function CopilotButton() {
   return (
     <>
       <Button
-        variant="outline"
+        variant="ghost"
+        class="h-8 gap-1.5 px-2.5 text-[0.8125rem] aria-pressed:bg-brand-soft aria-pressed:text-brand"
         aria-pressed={open() ? "true" : "false"}
         onClick={() => setOpen(!open())}
       >
-        ✦ Copilot
+        <Icon name="sparkles" class="size-4 text-brand" />
+        <span class="hidden sm:inline">Copilot</span>
       </Button>
       {/* The header is a containing block for fixed elements (backdrop blur), so this leaves it. */}
       <Show when={open()}>
         <Portal>
           <aside
             data-agent-hidden
-            class="fixed top-14 right-0 bottom-0 z-30 flex w-[26rem] max-w-full flex-col border-l border-line bg-white shadow-xl dark:bg-slate-950"
+            class="fixed top-16 right-2 bottom-2 z-30 flex w-[26rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl ring-1 ring-black/[0.03] dark:border-zinc-800 dark:ring-white/[0.03]"
             aria-label="Copilot"
           >
-            <Loading fallback={<Spinner />}>
+            <Loading fallback={<Spinner label="Opening the Copilot…" />}>
               <CopilotChat onClose={() => setOpen(false)} />
             </Loading>
           </aside>
         </Portal>
       </Show>
     </>
+  );
+}
+
+const EXAMPLES: { icon: IconName; prompt: string }[] = [
+  { icon: "database", prompt: "Add an Event model with a title, a date and a venue." },
+  { icon: "braces", prompt: "Here's a JSON sample of our products; model it." },
+  { icon: "pencil", prompt: "Fill in this entry's excerpt from its body." },
+];
+
+/** The Copilot's mark: a sparkle on the brand gradient. */
+function CopilotMark(props: { size: "sm" | "md" | "lg" }) {
+  return (
+    <span
+      aria-hidden="true"
+      class={`flex shrink-0 items-center justify-center bg-linear-to-br from-indigo-500 to-violet-600 text-white shadow-sm ring-1 ring-white/20 ring-inset ${
+        props.size === "lg"
+          ? "size-11 rounded-xl"
+          : props.size === "md"
+            ? "size-7 rounded-lg"
+            : "size-6 rounded-md"
+      }`}
+    >
+      <Icon name="sparkles" class={props.size === "lg" ? "size-5" : "size-3.5"} />
+    </span>
   );
 }
 
@@ -145,61 +172,127 @@ function CopilotChat(props: { onClose: () => void }) {
     }
   };
 
+  // Consecutive messages from one side read as one turn, under one avatar.
+  const turns = createMemo(() => {
+    const result: { id: string; user: boolean; parts: Part[] }[] = [];
+    for (const message of state.data?.messages ?? []) {
+      const user = message.role === "user";
+      const last = result.at(-1);
+      if (last && last.user === user) last.parts.push(...message.parts);
+      else result.push({ id: message.id, user, parts: [...message.parts] });
+    }
+    return result;
+  });
+
+  let input: HTMLTextAreaElement | undefined;
+  // The composer grows with its text, up to a few lines, and shrinks back once sent.
+  createEffect(text, () => {
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  });
+
   return (
     <>
-      <header class="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 class="text-sm font-semibold">Copilot</h2>
-        <div class="flex gap-2">
-          <Button
-            variant="outline"
-            disabled={busy()}
-            onClick={() => void reset({ environmentId: environmentId() })}
-          >
-            New chat
-          </Button>
-          <Button variant="outline" aria-label="Close the Copilot" onClick={props.onClose}>
-            ✕
-          </Button>
+      <header class="flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-2 pl-4">
+        <CopilotMark size="md" />
+        <div class="flex min-w-0 flex-1 flex-col leading-tight">
+          <h2 class="text-sm font-semibold">Copilot</h2>
+          <p class="truncate text-xs text-muted">Schema and page assistant</p>
         </div>
+        <IconButton
+          icon="pencil"
+          label="New chat"
+          variant="ghost"
+          size="sm"
+          disabled={busy() || !state.data}
+          onClick={() => void reset({ environmentId: environmentId() })}
+        />
+        <IconButton
+          icon="x"
+          label="Close the Copilot"
+          variant="ghost"
+          size="sm"
+          onClick={props.onClose}
+        />
       </header>
       <div
         ref={(el) => {
           list = el;
         }}
-        class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+        class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5"
       >
         <Show
           when={state.data}
           fallback={
-            <div class="flex flex-col gap-2 text-sm text-muted">
-              <p>Ask me to design or change the schema, or to work on the page you have open.</p>
-              <p>“Add an Event model with a title, a date and a venue.”</p>
-              <p>“Here's a JSON sample of our products; model it.”</p>
-              <p>“Fill in this entry's excerpt from its body.”</p>
+            <div class="my-auto flex flex-col items-center gap-5 px-2 text-center">
+              <CopilotMark size="lg" />
+              <div class="flex flex-col gap-1">
+                <p class="text-[15px] font-semibold">How can I help?</p>
+                <p class="text-[0.8125rem] text-pretty text-muted">
+                  Ask me to design or change the schema, or to work on the page you have open.
+                </p>
+              </div>
+              <ul class="flex w-full flex-col gap-2" aria-label="Example prompts">
+                <For each={EXAMPLES}>
+                  {(example) => (
+                    <li>
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-left text-[0.8125rem] shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas dark:hover:border-zinc-700"
+                        onClick={() => {
+                          setText(example.prompt);
+                          input?.focus();
+                        }}
+                      >
+                        <Icon name={example.icon} class="size-4 shrink-0 text-brand" />
+                        <span class="flex-1">{example.prompt}</span>
+                        <Icon name="arrowRight" class="size-3.5 shrink-0 text-muted" />
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
             </div>
           }
         >
           {(current) => (
             <>
-              <For each={current().messages} keyed={(message) => message.id}>
-                {(message) => (
-                  <div
-                    class={`flex flex-col gap-1.5 ${message().role === "user" ? "items-end" : "items-start"}`}
+              <For each={turns()} keyed={(turn) => turn.id}>
+                {(turn) => (
+                  <Show
+                    when={!turn().user}
+                    fallback={
+                      <div class="flex flex-col items-end gap-1.5 pl-10">
+                        <For each={turn().parts}>{(part) => <PartView part={part} user />}</For>
+                      </div>
+                    }
                   >
-                    <For each={message().parts}>
-                      {(part) => <PartView part={part} user={message().role === "user"} />}
-                    </For>
-                  </div>
+                    <div class="flex gap-2.5">
+                      <CopilotMark size="sm" />
+                      <div class="flex min-w-0 flex-1 flex-col items-start gap-2 pt-0.5">
+                        <For each={turn().parts}>
+                          {(part) => <PartView part={part} user={false} />}
+                        </For>
+                      </div>
+                    </div>
+                  </Show>
                 )}
               </For>
               <Switch>
                 <Match when={current().status === "thinking"}>
-                  <p class="text-xs text-muted" role="status">
+                  <p class="flex items-center gap-2.5 pl-0.5 text-xs text-muted" role="status">
+                    <span class="flex items-center gap-1" aria-hidden="true">
+                      <span class="size-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.3s]" />
+                      <span class="size-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.15s]" />
+                      <span class="size-1.5 animate-bounce rounded-full bg-brand" />
+                    </span>
                     Thinking…
                   </p>
                 </Match>
                 <Match when={current().status === "waitingForPage"}>
-                  <p class="text-xs text-muted" role="status">
+                  <p class="flex items-center gap-2 pl-0.5 text-xs text-muted" role="status">
+                    <SpinnerIcon class="size-3.5 text-brand" />
                     Working on the page…
                   </p>
                 </Match>
@@ -208,8 +301,9 @@ function CopilotChat(props: { onClose: () => void }) {
                 {(error) => (
                   <p
                     role="alert"
-                    class="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-200"
+                    class="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                   >
+                    <Icon name="zap" class="mt-px size-3.5 shrink-0" />
                     {error()}
                   </p>
                 )}
@@ -218,33 +312,58 @@ function CopilotChat(props: { onClose: () => void }) {
           )}
         </Show>
       </div>
-      <div class="flex flex-col gap-2 border-t border-line p-3">
-        <textarea
-          class="min-h-20 w-full rounded-md border border-line bg-transparent p-2 text-sm"
-          placeholder="Ask the Copilot…"
-          aria-label="Message to the Copilot"
-          value={text()}
-          onInput={(event) => setText(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit();
-          }}
-        />
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-muted">Schema changes wait for your review · ⌘↵ sends</span>
-          <Button variant="solid" disabled={busy() || !text().trim()} onClick={() => void submit()}>
-            Send
-          </Button>
+      <div class="shrink-0 border-t border-line p-3">
+        <div class="flex items-end gap-2 rounded-xl border border-line bg-surface p-1.5 pl-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15">
+          <textarea
+            ref={(el) => {
+              input = el;
+            }}
+            rows={1}
+            class="max-h-40 min-h-7 flex-1 resize-none bg-transparent py-1 text-sm leading-5 outline-none placeholder:text-muted"
+            placeholder="Ask the Copilot…"
+            aria-label="Message to the Copilot"
+            value={text()}
+            onInput={(event) => setText(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit();
+            }}
+          />
+          <IconButton
+            icon="arrowUp"
+            label="Send"
+            variant="solid"
+            size="sm"
+            class="rounded-lg"
+            disabled={busy() || !text().trim()}
+            onClick={() => void submit()}
+          />
         </div>
+        <p class="mt-2 flex items-center justify-between px-1 text-[11px] text-muted">
+          <span>Schema changes wait for your review</span>
+          <span class="flex items-center gap-1">
+            <Kbd>⌘</Kbd>
+            <Kbd>↵</Kbd>
+            to send
+          </span>
+        </p>
       </div>
       <AlertDialog controller={confirm.controller}>
         <AlertDialogBackdrop />
-        <AlertDialogContent<{ question: string }> data-agent-hidden>
+        <AlertDialogContent<{ question: string }>
+          data-agent-hidden
+          class="w-[min(26rem,calc(100%-2rem))]"
+        >
           {(dialog) => (
-            <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">Allow this?</AlertDialogTitle>
-              <AlertDialogDescription class="text-sm text-muted">
-                {dialog.payload?.question}
-              </AlertDialogDescription>
+            <div class="flex flex-col gap-5">
+              <div class="flex gap-3.5">
+                <CopilotMark size="md" />
+                <div class="flex flex-col gap-1">
+                  <AlertDialogTitle class="text-[15px] font-semibold">Allow this?</AlertDialogTitle>
+                  <AlertDialogDescription class="text-[0.8125rem] text-muted">
+                    {dialog.payload?.question}
+                  </AlertDialogDescription>
+                </div>
+              </div>
               <div class="flex justify-end gap-2">
                 <AlertDialogClose>Don't allow</AlertDialogClose>
                 <AlertDialogClose data-variant="solid" value="confirm">
@@ -259,11 +378,11 @@ function CopilotChat(props: { onClose: () => void }) {
   );
 }
 
-const TOOL_LABELS: Record<string, string> = {
-  getSchema: "Read the schema",
-  snapshot: "Looked at the page",
-  query: "Searched the page",
-  act: "Worked on the page",
+const TOOLS: Record<string, { label: string; icon: IconName }> = {
+  getSchema: { label: "Read the schema", icon: "database" },
+  snapshot: { label: "Looked at the page", icon: "eye" },
+  query: { label: "Searched the page", icon: "search" },
+  act: { label: "Worked on the page", icon: "zap" },
 };
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -279,8 +398,10 @@ function PartView(props: { part: Part; user: boolean }) {
       <Match when={textOf(props.part)}>
         {(text) => (
           <p
-            class={`max-w-[90%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${
-              props.user ? "bg-brand text-white" : "bg-slate-100 dark:bg-slate-800"
+            class={`text-sm leading-relaxed break-words whitespace-pre-wrap ${
+              props.user
+                ? "max-w-full rounded-2xl rounded-br-md bg-brand-soft px-3.5 py-2 text-ink"
+                : "max-w-full text-ink"
             }`}
           >
             {text()}
@@ -292,8 +413,19 @@ function PartView(props: { part: Part; user: boolean }) {
       </Match>
       <Match when={toolOf(props.part)}>
         {(part) => (
-          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted dark:bg-slate-800">
-            {TOOL_LABELS[part().name] ?? part().name}
+          <span class="flex items-center gap-2 text-xs text-muted">
+            <span class="flex size-5 items-center justify-center rounded-full border border-line bg-canvas">
+              <Show
+                when={part().state.startsWith("output")}
+                fallback={<SpinnerIcon class="size-3 text-brand" />}
+              >
+                <Icon name={TOOLS[part().name]?.icon ?? "zap"} class="size-3" />
+              </Show>
+            </span>
+            {TOOLS[part().name]?.label ?? part().name}
+            <Show when={part().state === "output-available"}>
+              <Icon name="check" class="size-3 text-emerald-600 dark:text-emerald-400" />
+            </Show>
           </span>
         )}
       </Match>
@@ -311,32 +443,69 @@ function Proposal(props: { part: ToolPart }) {
     return Array.isArray(value) ? value.filter((change) => typeof change === "string") : null;
   };
   return (
-    <div class="max-w-[90%] rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-2 text-xs dark:border-amber-800 dark:bg-amber-950/30">
-      <Show
-        when={changes()}
-        fallback={
-          <span>
-            {output().error ? `Couldn't propose: ${String(output().error)}` : "Proposing a change…"}
-          </span>
-        }
-      >
-        {(list) => (
-          <>
-            <p class="font-medium">Proposed “{title()}”</p>
-            <ul class="font-mono">
-              <For each={list()}>{(change) => <li>{change}</li>}</For>
-            </ul>
-            <Link
-              to="/projects/$slug/schema"
-              params={{ slug: workspace().project.slug }}
-              search={{ env: workspace().environment.apiId }}
-              class="text-brand underline"
-            >
-              Review it under Schema
-            </Link>
-          </>
-        )}
-      </Show>
-    </div>
+    <Show
+      when={changes()}
+      fallback={
+        <Show
+          when={output().error}
+          fallback={
+            <span class="flex items-center gap-2 text-xs text-muted">
+              <span class="flex size-5 items-center justify-center rounded-full border border-line bg-canvas">
+                <SpinnerIcon class="size-3 text-brand" />
+              </span>
+              Proposing a change…
+            </span>
+          }
+        >
+          {(error) => (
+            <p class="flex w-full gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              <Icon name="zap" class="mt-px size-3.5 shrink-0" />
+              Couldn't propose: {String(error())}
+            </p>
+          )}
+        </Show>
+      }
+    >
+      {(list) => (
+        <div class="flex w-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
+          <div class="flex items-start gap-2.5 border-b border-line bg-canvas/60 px-3 py-2.5">
+            <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              <Icon name="gitBranch" class="size-3.5" />
+            </span>
+            <div class="flex min-w-0 flex-1 flex-col">
+              <p class="text-[0.8125rem] font-medium">Proposed “{title()}”</p>
+              <p class="text-xs text-muted">
+                Draft changeset · {list().length} {list().length === 1 ? "change" : "changes"}
+              </p>
+            </div>
+          </div>
+          <ul class="flex flex-col gap-1 px-3 py-2.5 font-mono text-[11px] leading-relaxed">
+            <For each={list()}>
+              {(change) => (
+                <li class={`break-words ${CHANGE_TONES[change.charAt(0)] ?? "text-ink"}`}>
+                  {change}
+                </li>
+              )}
+            </For>
+          </ul>
+          <Link
+            to="/projects/$slug/schema"
+            params={{ slug: workspace().project.slug }}
+            search={{ env: workspace().environment.apiId }}
+            class="flex items-center justify-between border-t border-line px-3 py-2 text-xs font-medium text-brand transition-colors hover:bg-canvas"
+          >
+            Review it under Schema
+            <Icon name="arrowRight" class="size-3.5" />
+          </Link>
+        </div>
+      )}
+    </Show>
   );
 }
+
+/** Proposal lines start with + (added), - (removed) or ~ (changed). */
+const CHANGE_TONES: Record<string, string> = {
+  "+": "text-emerald-700 dark:text-emerald-300",
+  "-": "text-red-700 dark:text-red-300",
+  "~": "text-amber-700 dark:text-amber-300",
+};

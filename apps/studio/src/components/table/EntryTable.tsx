@@ -1,11 +1,19 @@
+import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
+import { convexQuery } from "@tessera/convex-solid";
 import type { ModelDef } from "@tessera/core";
-import { CheckboxControl, tableClasses } from "@tessera/ui";
-import { For, Show } from "solid-js";
+import { CheckboxControl, Icon, Skeleton, tableClasses } from "@tessera/ui";
+import { For, Loading, Show } from "solid-js";
+import { AssetThumb } from "~/components/assets/AssetThumb";
 import { entryTitle } from "~/components/entries/EntryEditor";
-import type { Id } from "~/lib/convex";
+import { api, type Id } from "~/lib/convex";
+import { useWorkspace } from "~/lib/workspace";
 import { FieldCell, type Row, SystemCell } from "./cells";
 import { columnLabel, columnOf } from "./ViewControls";
+
+const ROW_CELL = "px-4 py-3 align-middle";
+const CHECK_CELL = "w-11 py-3 pr-0 pl-4 align-middle leading-none *:align-middle";
 
 /**
  * Entries as rows with the view's columns. The first column opens the entry; field cells can
@@ -20,7 +28,7 @@ export function EntryTable(props: {
   editable: boolean;
   selected: Id<"entries">[];
   onSelect: (ids: Id<"entries">[], selected: boolean) => void;
-  empty: string;
+  empty: JSX.Element;
 }) {
   const isSelected = (id: Id<"entries">) => props.selected.includes(id);
   // "all", "some" or "none" of the loaded rows; read by <Show> so pending rows suspend instead
@@ -29,15 +37,21 @@ export function EntryTable(props: {
     const count = props.rows.filter((row) => isSelected(row.id)).length;
     return count === 0 ? "none" : count === props.rows.length ? "all" : "some";
   };
+  // The model's first field that holds images; its first file leads each row's title.
+  const imageField = () =>
+    props.model.fields.find(
+      (field) =>
+        field.type === "asset" &&
+        (field.config?.allowedMimeTypes?.length
+          ? field.config.allowedMimeTypes.some((type) => type.startsWith("image"))
+          : true),
+    );
   return (
-    <div class="overflow-x-auto rounded-lg border border-line">
-      <table
-        class={`${tableClasses.table} border-0`}
-        aria-label={`${props.model.displayName} entries`}
-      >
+    <div class="overflow-x-auto">
+      <table class={tableClasses.table} aria-label={`${props.model.displayName} entries`}>
         <thead class={tableClasses.head}>
           <tr>
-            <th class={`${tableClasses.headCell} w-8`}>
+            <th class={`${CHECK_CELL} py-2.5`}>
               <Show when={selection()} keyed>
                 {(state) => (
                   <CheckboxControl
@@ -55,11 +69,7 @@ export function EntryTable(props: {
               </Show>
             </th>
             <For each={props.columns}>
-              {(key) => (
-                <th class={`${tableClasses.headCell} whitespace-nowrap`}>
-                  {columnLabel(props.model, key)}
-                </th>
-              )}
+              {(key) => <th class={tableClasses.headCell}>{columnLabel(props.model, key)}</th>}
             </For>
           </tr>
         </thead>
@@ -68,17 +78,15 @@ export function EntryTable(props: {
             each={props.rows}
             fallback={
               <tr>
-                <td colspan={props.columns.length + 1} class="px-3 py-6 text-center text-muted">
-                  {props.empty}
-                </td>
+                <td colspan={props.columns.length + 1}>{props.empty}</td>
               </tr>
             }
           >
             {(row) => (
               <tr
-                class={`${tableClasses.row} ${isSelected(row.id) ? "bg-indigo-50/60 dark:bg-indigo-950/30" : ""}`}
+                class={`${tableClasses.row} ${isSelected(row.id) ? "bg-brand-soft hover:bg-brand-soft" : ""}`}
               >
-                <td class={`${tableClasses.cell} w-8`}>
+                <td class={CHECK_CELL}>
                   <CheckboxControl
                     label={`Select ${entryTitle(props.model, row.data)}`}
                     checked={isSelected(row.id)}
@@ -89,7 +97,9 @@ export function EntryTable(props: {
                   {(key, index) => {
                     const column = () => columnOf(props.model, key);
                     return (
-                      <td class={`${tableClasses.cell} max-w-80 align-top`}>
+                      <td
+                        class={`${ROW_CELL} ${index() === 0 ? "min-w-56 max-w-md" : "max-w-80 min-w-24 text-[0.8125rem]"}`}
+                      >
                         <Show
                           when={index() !== 0}
                           fallback={
@@ -101,9 +111,14 @@ export function EntryTable(props: {
                                 entryId: row.id,
                               }}
                               search={(prev) => ({ env: prev.env ?? "main", locale: props.locale })}
-                              class="font-medium hover:underline"
+                              class="group/title -my-1 flex min-w-0 items-center gap-3 rounded-md py-1 font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                             >
-                              {entryTitle(props.model, row.data)}
+                              <Show when={imageField()}>
+                                {(field) => <RowThumb value={row.data[field().apiId]} />}
+                              </Show>
+                              <span class="truncate group-hover/title:text-brand">
+                                {entryTitle(props.model, row.data)}
+                              </span>
                             </Link>
                           }
                         >
@@ -127,6 +142,86 @@ export function EntryTable(props: {
                       </td>
                     );
                   }}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const THUMB = "size-8 shrink-0 rounded-md ring-1 ring-line ring-inset";
+
+/** The tile shown when a row has no image, so titles stay aligned. */
+function EmptyThumb() {
+  return (
+    <span
+      aria-hidden="true"
+      class={`${THUMB} flex items-center justify-center bg-slate-50 text-slate-300 dark:bg-white/[0.03] dark:text-slate-600`}
+    >
+      <Icon name="image" class="size-3.5" />
+    </span>
+  );
+}
+
+/** The first file of the row's image field. */
+function RowThumb(props: { value: unknown }) {
+  const workspace = useWorkspace();
+  const id = () => {
+    const value = Array.isArray(props.value) ? props.value[0] : props.value;
+    return typeof value === "string" ? value : undefined;
+  };
+  return (
+    <Show when={id()} fallback={<EmptyThumb />}>
+      {(assetId) => {
+        const found = useQuery(() =>
+          convexQuery(api.assets.getMany, {
+            environmentId: workspace().environment._id,
+            assetIds: [assetId()],
+          }),
+        );
+        return (
+          <Loading fallback={<Skeleton class={THUMB} />}>
+            <Show when={found.data[0]} fallback={<EmptyThumb />}>
+              {(asset) => <AssetThumb asset={asset()} class={THUMB} />}
+            </Show>
+          </Loading>
+        );
+      }}
+    </Show>
+  );
+}
+
+/** Placeholder rows under the real column headings while the first page loads. */
+export function EntryTableSkeleton(props: { labels: string[] }) {
+  return (
+    <div class="overflow-x-auto" role="status" aria-label="Loading entries">
+      <table class={tableClasses.table}>
+        <thead class={tableClasses.head}>
+          <tr>
+            <th class={`${CHECK_CELL} py-2.5`}>
+              <Skeleton class="size-4 rounded" />
+            </th>
+            <For each={props.labels}>
+              {(label) => <th class={tableClasses.headCell}>{label}</th>}
+            </For>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-7/12", "w-5/12"]}>
+            {(width) => (
+              <tr class={tableClasses.row}>
+                <td class={CHECK_CELL}>
+                  <Skeleton class="size-4 rounded" />
+                </td>
+                <For each={props.labels}>
+                  {(_, index) => (
+                    <td class={ROW_CELL}>
+                      <Skeleton class={index() === 0 ? `h-4 ${width}` : "h-3.5 w-20"} />
+                    </td>
+                  )}
                 </For>
               </tr>
             )}

@@ -4,21 +4,17 @@ import { PERMISSION_INFO } from "@tessera/core";
 import {
   Badge,
   Button,
+  Card,
+  EmptyState,
   FormDrawer,
+  Icon,
   MultiSelectField,
+  RelativeTime,
   SelectField,
   TextField,
   tableClasses,
 } from "@tessera/ui";
-import {
-  AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  createConfirm,
-} from "@ui-sdk/solid/alert-dialog";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Dialog,
   DialogBackdrop,
@@ -27,13 +23,25 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import {
+  type Confirmation,
+  ConfirmDialog,
+  CopyButton,
+  DetailRow,
+  FormError,
+  FormGroup,
+  Mono,
+  RowMenu,
+  RowsSkeleton,
+  SettingsSection,
+} from "./parts";
 
 /** Where the deployment serves HTTP actions; the GraphQL endpoint lives there. */
 const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
@@ -49,11 +57,11 @@ const STAGES_BY_ACCESS: Record<string, string[]> = {
 /** Write permissions a token may have, with the short label the token list shows. */
 const WRITE_OPTIONS = (
   [
-    ["content:create", "create"],
-    ["content:update", "update"],
-    ["content:delete", "delete"],
-    ["content:publish", "publish"],
-    ["schema:write", "schema"],
+    ["content:create", "Create"],
+    ["content:update", "Update"],
+    ["content:delete", "Delete"],
+    ["content:publish", "Publish"],
+    ["schema:write", "Schema"],
   ] as const
 ).map(([permission, short]) => ({
   value: permission,
@@ -71,22 +79,116 @@ const EXPIRY_OPTIONS = [
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const formatTime = (time: number | undefined) =>
-  time === undefined ? "—" : new Date(time).toLocaleString();
 
 export function ApiTokensSection() {
+  const [created, setCreated] = createSignal<string | null>(null);
+
+  return (
+    <SettingsSection
+      id="api-tokens"
+      title="API tokens"
+      description={
+        <>
+          Tokens read, and with write permissions change, this environment's content over the
+          GraphQL and REST APIs. Send one as{" "}
+          <code class="font-mono text-xs text-ink">Authorization: Bearer …</code>.
+        </>
+      }
+      actions={<TokenDrawer onCreated={setCreated} />}
+    >
+      <Show when={SITE_URL}>
+        {(site) => (
+          <Card title="Endpoints" flush>
+            <dl class="m-0 divide-y divide-line">
+              <DetailRow label="GraphQL">
+                <Mono class="min-w-0 truncate">{`${site()}/graphql`}</Mono>
+                <CopyButton
+                  value={`${site()}/graphql`}
+                  label="Copy the GraphQL endpoint"
+                  copied="Endpoint copied"
+                />
+              </DetailRow>
+              <DetailRow label="REST">
+                <Mono class="min-w-0 truncate">{`${site()}/rest/v1`}</Mono>
+                <CopyButton
+                  value={`${site()}/rest/v1`}
+                  label="Copy the REST base URL"
+                  copied="Endpoint copied"
+                />
+              </DetailRow>
+              <DetailRow label="OpenAPI">
+                <Mono class="min-w-0 truncate">{`${site()}/rest/v1/openapi.json`}</Mono>
+                <CopyButton
+                  value={`${site()}/rest/v1/openapi.json`}
+                  label="Copy the OpenAPI document URL"
+                  copied="URL copied"
+                />
+              </DetailRow>
+            </dl>
+          </Card>
+        )}
+      </Show>
+      <Card title="Tokens" flush>
+        <Loading fallback={<RowsSkeleton />}>
+          <TokensTable />
+        </Loading>
+      </Card>
+      <Dialog open={created() !== null} onOpenChange={(open) => !open && setCreated(null)}>
+        <DialogBackdrop />
+        <DialogContent class="w-full max-w-lg">
+          <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-1.5">
+              <DialogTitle class="text-base font-semibold">Copy your token</DialogTitle>
+              <DialogDescription class="text-[0.8125rem] text-muted">
+                This is the only time it is shown. Store it somewhere safe; if it's lost, revoke it
+                and create another.
+              </DialogDescription>
+            </div>
+            <div class="flex items-start gap-2 rounded-lg border border-line bg-canvas py-2 pr-2 pl-3">
+              <Icon name="key" class="mt-0.5 size-3.5 shrink-0 text-muted" />
+              <code class="min-w-0 flex-1 font-mono text-xs leading-5 break-all select-all">
+                {created()}
+              </code>
+            </div>
+            <div class="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard.writeText(created() ?? "");
+                  toast("Token copied");
+                }}
+              >
+                <Icon name="copy" class="size-3.5" />
+                Copy
+              </Button>
+              <DialogClose data-variant="solid">Done</DialogClose>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </SettingsSection>
+  );
+}
+
+function TokensTable() {
   const workspace = useWorkspace();
   const tokens = useQuery(() =>
     convexQuery(api.apiTokens.list, { projectId: workspace().project._id }),
   );
   const revoke = useConvexMutation(api.apiTokens.revoke);
-  const confirmRevoke = createConfirm<{ name: string }>();
-  const [created, setCreated] = createSignal<string | null>(null);
-  const endpoint = () => (SITE_URL ? `${SITE_URL}/graphql` : null);
-  const restBase = () => (SITE_URL ? `${SITE_URL}/rest/v1` : null);
+  const confirm = createConfirm<Confirmation>();
+  const environmentTokens = () =>
+    tokens.data.filter((token) => token.environmentId === workspace().environment._id);
+  const stageName = (apiId: string) =>
+    workspace().environment.stages.find((stage) => stage.apiId === apiId)?.displayName ?? apiId;
 
   const onRevoke = async (tokenId: Id<"apiTokens">, name: string) => {
-    if (!(await confirmRevoke({ name }))) return;
+    const confirmed = await confirm({
+      title: `Revoke ${name}?`,
+      description: "Requests with this token fail from now on.",
+      action: "Revoke token",
+    });
+    if (!confirmed) return;
     try {
       await revoke({ tokenId });
       toast("Token revoked", { description: name });
@@ -96,42 +198,17 @@ export function ApiTokensSection() {
   };
 
   return (
-    <section class="flex flex-col gap-4" aria-labelledby="tokens-heading">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <h2 id="tokens-heading" class="text-lg font-semibold">
-            API tokens
-          </h2>
-          <p class="text-sm text-muted">
-            Tokens read, and with write permissions change, this environment's content over the
-            GraphQL API
-            <Show when={endpoint()}>
-              {(url) => (
-                <>
-                  {" at "}
-                  <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-800">
-                    {url()}
-                  </code>
-                </>
-              )}
-            </Show>
-            <Show when={restBase()}>
-              {(url) => (
-                <>
-                  {" and the REST API at "}
-                  <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-800">
-                    {url()}
-                  </code>{" "}
-                  (described by <code class="font-mono text-xs">openapi.json</code> there)
-                </>
-              )}
-            </Show>
-            . Send one as <code class="font-mono text-xs">Authorization: Bearer …</code>.
-          </p>
-        </div>
-        <TokenDrawer onCreated={setCreated} />
-      </div>
-      <Loading fallback={<Spinner />}>
+    <Show
+      when={environmentTokens().length > 0}
+      fallback={
+        <EmptyState
+          icon="key"
+          title="No API tokens yet"
+          description={`Create one for each site or app that reads ${workspace().environment.displayName} content, so you can revoke them one by one.`}
+        />
+      }
+    >
+      <div class="overflow-x-auto">
         <table class={tableClasses.table} aria-label="API tokens">
           <thead class={tableClasses.head}>
             <tr>
@@ -147,25 +224,29 @@ export function ApiTokensSection() {
             </tr>
           </thead>
           <tbody>
-            <For
-              each={tokens.data.filter(
-                (token) => token.environmentId === workspace().environment._id,
-              )}
-              fallback={
-                <tr>
-                  <td colspan={7} class="px-3 py-6 text-center text-muted">
-                    No tokens yet.
-                  </td>
-                </tr>
-              }
-            >
+            <For each={environmentTokens()}>
               {(token) => (
                 <tr class={tableClasses.row}>
-                  <td class={tableClasses.cell}>{token.name}</td>
-                  <td class={`${tableClasses.cell} font-mono text-xs`}>{token.prefix}…</td>
+                  <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>{token.name}</td>
+                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                    <span class="inline-flex items-center gap-0.5">
+                      <Mono>{token.prefix}••••••••</Mono>
+                      <CopyButton
+                        value={token.prefix}
+                        label={`Copy the prefix of ${token.name}`}
+                        copied="Token prefix copied"
+                      />
+                    </span>
+                  </td>
                   <td class={tableClasses.cell}>
                     <div class="flex gap-1">
-                      <For each={token.stages}>{(stage) => <Badge>{stage}</Badge>}</For>
+                      <For each={token.stages}>
+                        {(stage) => (
+                          <Badge tone={stage === "PUBLISHED" ? "success" : "neutral"}>
+                            {stageName(stage)}
+                          </Badge>
+                        )}
+                      </For>
                     </div>
                   </td>
                   <td class={tableClasses.cell}>
@@ -174,78 +255,53 @@ export function ApiTokensSection() {
                         each={WRITE_OPTIONS.filter((option) =>
                           token.permissions.includes(option.value),
                         )}
-                        fallback={<span class="text-muted">—</span>}
+                        fallback={<span class="text-[0.8125rem] text-muted">Read-only</span>}
                       >
                         {(option) => <Badge tone="warning">{option.short}</Badge>}
                       </For>
                     </div>
                   </td>
-                  <td class={`${tableClasses.cell} text-muted`}>{formatTime(token.lastUsedAt)}</td>
-                  <td class={`${tableClasses.cell} text-muted`}>{formatTime(token.expiresAt)}</td>
-                  <td class={`${tableClasses.cell} text-right`}>
-                    <Button
-                      variant="outline"
-                      aria-label={`Revoke token ${token.name}`}
-                      onClick={() => void onRevoke(token._id, token.name)}
-                    >
-                      Revoke
-                    </Button>
+                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                    <Show when={token.lastUsedAt} fallback="Never">
+                      {(time) => <RelativeTime time={time()} />}
+                    </Show>
+                  </td>
+                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                    <Show when={token.expiresAt} fallback="Never">
+                      {(time) => (
+                        <Show
+                          when={time() > Date.now()}
+                          fallback={<Badge tone="danger">Expired</Badge>}
+                        >
+                          <RelativeTime time={time()} />
+                        </Show>
+                      )}
+                    </Show>
+                  </td>
+                  <td class={`${tableClasses.cell} w-px`}>
+                    <div class="flex justify-end">
+                      <RowMenu label={`Actions for token ${token.name}`}>
+                        <MenuItem
+                          destructive
+                          aria-label={`Revoke token ${token.name}`}
+                          onSelect={() => void onRevoke(token._id, token.name)}
+                        >
+                          <MenuItemIcon>
+                            <Icon name="x" class="size-4" />
+                          </MenuItemIcon>
+                          Revoke token
+                        </MenuItem>
+                      </RowMenu>
+                    </div>
                   </td>
                 </tr>
               )}
             </For>
           </tbody>
         </table>
-      </Loading>
-      <Dialog open={created() !== null} onOpenChange={(open) => !open && setCreated(null)}>
-        <DialogBackdrop />
-        <DialogContent class="w-full max-w-lg">
-          <div class="flex flex-col gap-4">
-            <DialogTitle class="text-lg font-semibold">Copy your token</DialogTitle>
-            <DialogDescription class="text-sm text-muted">
-              This is the only time it is shown. Store it somewhere safe; if it's lost, revoke it
-              and create another.
-            </DialogDescription>
-            <code class="block rounded-md border border-line p-3 font-mono text-xs break-all select-all">
-              {created()}
-            </code>
-            <div class="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  void navigator.clipboard.writeText(created() ?? "");
-                  toast("Token copied");
-                }}
-              >
-                Copy
-              </Button>
-              <DialogClose data-variant="solid">Done</DialogClose>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog controller={confirmRevoke.controller}>
-        <AlertDialogBackdrop />
-        <AlertDialogContent<{ name: string }>>
-          {(state) => (
-            <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">
-                Revoke {state.payload?.name}?
-              </AlertDialogTitle>
-              <AlertDialogDescription class="text-sm text-muted">
-                Requests with this token fail from now on.
-              </AlertDialogDescription>
-              <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
-                <AlertDialogClose data-variant="destructive" value="confirm">
-                  Revoke token
-                </AlertDialogClose>
-              </div>
-            </div>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+      </div>
+      <ConfirmDialog controller={confirm.controller} />
+    </Show>
   );
 }
 
@@ -310,37 +366,38 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
       submitLabel="Create token"
       submitting={form.isSubmitting()}
     >
-      <TextField
-        label="Name"
-        description="Where the token is used, like “Website” or “Mobile app”."
-        value={form.values().name}
-        onValueChange={(value) => form.setValue("name", value)}
-      />
-      <SelectField
-        label="Can read"
-        options={ACCESS_OPTIONS}
-        value={form.values().access}
-        onValueChange={(value) => form.setValue("access", value ?? "published")}
-      />
-      <MultiSelectField
-        label="Can write"
-        description="Content writes let the token run mutations; schema changes let the CLI apply tessera.config.ts. Leave empty for a read-only token."
-        placeholder="Nothing (read-only)"
-        options={WRITE_OPTIONS}
-        value={form.values().writes}
-        onValueChange={(value) => form.setValue("writes", value)}
-      />
-      <SelectField
-        label="Expires"
-        options={EXPIRY_OPTIONS}
-        value={form.values().expiry}
-        onValueChange={(value) => form.setValue("expiry", value ?? "never")}
-      />
-      <Show when={error()}>
-        <p role="alert" class="text-xs text-red-600">
-          {error()}
-        </p>
-      </Show>
+      <FormGroup title="Token">
+        <TextField
+          label="Name"
+          description="Where the token is used, like “Website” or “Mobile app”."
+          placeholder="Website"
+          value={form.values().name}
+          onValueChange={(value) => form.setValue("name", value)}
+        />
+        <SelectField
+          label="Expires"
+          options={EXPIRY_OPTIONS}
+          value={form.values().expiry}
+          onValueChange={(value) => form.setValue("expiry", value ?? "never")}
+        />
+      </FormGroup>
+      <FormGroup title="Access" description="What requests with this token may read and change.">
+        <SelectField
+          label="Can read"
+          options={ACCESS_OPTIONS}
+          value={form.values().access}
+          onValueChange={(value) => form.setValue("access", value ?? "published")}
+        />
+        <MultiSelectField
+          label="Can write"
+          description="Content writes let the token run mutations; schema changes let the CLI apply tessera.config.ts. Leave empty for a read-only token."
+          placeholder="Nothing (read-only)"
+          options={WRITE_OPTIONS}
+          value={form.values().writes}
+          onValueChange={(value) => form.setValue("writes", value)}
+        />
+      </FormGroup>
+      <FormError message={error()} />
     </FormDrawer>
   );
 }

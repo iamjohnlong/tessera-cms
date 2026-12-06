@@ -17,6 +17,7 @@ import type * as comments from "../comments.js";
 import type * as contentTable from "../contentTable.js";
 import type * as copilot from "../copilot.js";
 import type * as crons from "../crons.js";
+import type * as dashboard from "../dashboard.js";
 import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
 import type * as favorites from "../favorites.js";
@@ -74,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   contentTable: typeof contentTable;
   copilot: typeof copilot;
   crons: typeof crons;
+  dashboard: typeof dashboard;
   entries: typeof entries;
   environments: typeof environments;
   favorites: typeof favorites;

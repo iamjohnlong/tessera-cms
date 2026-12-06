@@ -18,7 +18,8 @@ export function FormDrawer(props: {
   trigger: string;
   /** Accessible name for the trigger when its text is ambiguous, e.g. "Edit" in a table row. */
   triggerLabel?: string;
-  triggerVariant?: "solid" | "outline";
+  triggerVariant?: "solid" | "outline" | "ghost";
+  triggerSize?: "sm" | "md";
   title: string;
   description?: string;
   open: boolean;
@@ -31,7 +32,10 @@ export function FormDrawer(props: {
   return (
     <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DrawerTrigger
-        data-variant={props.triggerVariant === "outline" ? undefined : "solid"}
+        data-variant={
+          props.triggerVariant === "outline" ? undefined : (props.triggerVariant ?? "solid")
+        }
+        data-size={props.triggerSize === "sm" ? "sm" : undefined}
         aria-label={props.triggerLabel}
       >
         {props.trigger}
@@ -46,15 +50,17 @@ export function FormDrawer(props: {
           }}
         >
           <header class="flex flex-col gap-1 border-b border-line px-6 py-5">
-            <DrawerTitle>{props.title}</DrawerTitle>
+            <DrawerTitle class="text-base font-semibold tracking-tight">{props.title}</DrawerTitle>
             {props.description ? (
-              <DrawerDescription class="text-sm text-muted">{props.description}</DrawerDescription>
+              <DrawerDescription class="text-[0.8125rem] text-muted">
+                {props.description}
+              </DrawerDescription>
             ) : null}
           </header>
-          <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+          <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
             {props.children}
           </div>
-          <footer class="flex justify-end gap-2 border-t border-line px-6 py-4">
+          <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
             <DrawerClose>Cancel</DrawerClose>
             <Button type="submit" variant="solid" disabled={props.submitting}>
               {props.submitLabel}

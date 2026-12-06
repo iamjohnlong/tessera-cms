@@ -7,18 +7,29 @@ import {
   pluralize,
   toModelApiId,
 } from "@tessera/core";
-import { Badge, Button, FormDrawer, SelectField, TextField } from "@tessera/ui";
+import { Badge, Card, EmptyState, Icon, SelectField, TextField } from "@tessera/ui";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { FieldDrawer } from "./FieldDrawer";
-import { KIND_LABELS, TYPE_LABELS } from "./labels";
+import { KIND_LABELS, KIND_META, TYPE_LABELS } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
+import { CopyValue, FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
+
+/** A field setting, quieter than a badge: settings repeat on every row. */
+const SETTING_CLASS =
+  "inline-flex items-center rounded px-1.5 py-px text-[11px] leading-4 font-medium text-zinc-600 bg-zinc-100 dark:bg-white/6 dark:text-zinc-400";
+
+/** The small up/down buttons that replace a row's grip on hover. */
+const MOVE_CLASS =
+  "flex h-3.5 w-5 items-center justify-center rounded text-muted hover:bg-zinc-200/70 hover:text-ink disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/10";
 
 export function ModelDetail(props: { model: ModelDef }) {
   const workspace = useWorkspace();
   const canEdit = () => workspace().permissions.includes("schema:write");
   const edit = useSchemaEdit();
+  const navigate = useNavigate({ from: "/projects/$slug/schema" });
 
   const withModel = (model: ModelDef) => {
     const snapshot = workspace().snapshot;
@@ -61,122 +72,205 @@ export function ModelDetail(props: { model: ModelDef }) {
   };
 
   return (
-    <div class="flex flex-col gap-4">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <h1 class="flex items-center gap-2 text-xl font-semibold">
-            {props.model.displayName} <Badge>{KIND_LABELS[props.model.kind]}</Badge>
-          </h1>
-          <p class="font-mono text-xs text-muted">
-            {props.model.apiId} · {props.model.pluralApiId}
-          </p>
-          <Show when={props.model.description}>
-            <p class="mt-1 text-sm text-muted">{props.model.description}</p>
-          </Show>
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div class="flex min-w-0 items-start gap-3.5">
+          <span class="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas text-muted shadow-xs">
+            <Icon name={KIND_META[props.model.kind].icon} class="size-5" />
+          </span>
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="truncate text-[1.375rem] leading-8 font-semibold tracking-tight">
+                {props.model.displayName}
+              </h1>
+              <Badge tone={props.model.kind === "model" ? "neutral" : "info"}>
+                {KIND_LABELS[props.model.kind]}
+              </Badge>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <span class="flex items-center gap-1.5">
+                API ID <CopyValue value={props.model.apiId} label="API ID" />
+              </span>
+              <span class="flex items-center gap-1.5">
+                Plural <CopyValue value={props.model.pluralApiId} label="plural API ID" />
+              </span>
+              <span>
+                {props.model.fields.length} {props.model.fields.length === 1 ? "field" : "fields"}
+              </span>
+            </div>
+            <Show when={props.model.description}>
+              <p class="max-w-2xl text-sm text-muted">{props.model.description}</p>
+            </Show>
+          </div>
         </div>
         <Show when={canEdit()}>
-          <div class="flex gap-2">
-            <Button
-              variant="destructive"
-              data-agent-confirm="Deletes this model and all its entries"
-              onClick={deleteModel}
-            >
-              Delete model
-            </Button>
+          <div class="flex shrink-0 items-center gap-2">
+            <Menu>
+              <MenuTrigger aria-label="Model actions" title="Model actions">
+                <Icon name="ellipsis" />
+              </MenuTrigger>
+              <MenuContent align="end" class="min-w-48">
+                <Show when={props.model.kind !== "component"}>
+                  <MenuItem
+                    onSelect={() =>
+                      void navigate({
+                        to: "/projects/$slug/content/$modelApiId",
+                        params: { slug: workspace().project.slug, modelApiId: props.model.apiId },
+                        search: { env: workspace().environment.apiId },
+                      })
+                    }
+                  >
+                    <Icon name="arrowRight" />
+                    View entries
+                  </MenuItem>
+                  <MenuSeparator />
+                </Show>
+                <MenuItem
+                  destructive
+                  data-agent-confirm="Deletes this model and all its entries"
+                  onSelect={deleteModel}
+                >
+                  <Icon name="trash" />
+                  Delete model
+                </MenuItem>
+              </MenuContent>
+            </Menu>
             <ModelDrawer model={props.model} />
             <FieldDrawer model={props.model} />
           </div>
         </Show>
-      </div>
-      <table class="w-full border-collapse text-sm">
-        <thead class="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
-          <tr>
-            <th class="px-3 py-2 font-medium">API ID</th>
-            <th class="px-3 py-2 font-medium">Type</th>
-            <th class="px-3 py-2 font-medium">Settings</th>
-            <th class="px-3 py-2 font-medium">
-              <span class="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <For
-            each={props.model.fields}
-            fallback={
-              <tr>
-                <td colspan={4} class="px-3 py-6 text-center text-muted">
-                  No fields yet.
-                </td>
-              </tr>
-            }
-          >
-            {(field, index) => (
-              <tr class="border-b border-line">
-                <td class="px-3 py-2">
-                  <span class="font-mono">{field.apiId}</span>
-                  <Show when={props.model.titleFieldId === field.id}>
-                    {" "}
-                    <Badge tone="info">title</Badge>
-                  </Show>
-                </td>
-                <td class="px-3 py-2">
-                  {TYPE_LABELS[field.type]}
-                  {field.list ? " (list)" : ""}
-                </td>
-                <td class="px-3 py-2">
-                  <div class="flex flex-wrap gap-1">
-                    <Show when={field.required}>
-                      <Badge>required</Badge>
-                    </Show>
-                    <Show when={field.unique}>
-                      <Badge tone="warning">unique</Badge>
-                    </Show>
-                    <Show when={field.localized}>
-                      <Badge>localized</Badge>
-                    </Show>
-                    <Show when={field.filterable}>
-                      <Badge>filterable</Badge>
-                    </Show>
-                    <Show when={field.searchable}>
-                      <Badge>searchable</Badge>
-                    </Show>
-                  </div>
-                </td>
-                <td class="px-3 py-2">
-                  <Show when={canEdit()}>
-                    <div class="flex justify-end gap-1">
-                      <Button
-                        variant="outline"
-                        aria-label={`Move ${field.apiId} up`}
-                        disabled={index() === 0}
-                        onClick={() => move(index(), index() - 1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="outline"
-                        aria-label={`Move ${field.apiId} down`}
-                        disabled={index() === props.model.fields.length - 1}
-                        onClick={() => move(index(), index() + 1)}
-                      >
-                        ↓
-                      </Button>
-                      <FieldDrawer model={props.model} field={field} />
-                      <Button
-                        variant="outline"
-                        aria-label={`Delete field ${field.apiId}`}
-                        onClick={() => deleteField(field)}
-                      >
-                        Delete
-                      </Button>
+      </header>
+      <Card
+        title="Fields"
+        description={
+          canEdit()
+            ? "The order here is the order editors see. Click a field to edit it."
+            : "The order here is the order editors see."
+        }
+        flush
+        id="model-fields"
+      >
+        <Show
+          when={props.model.fields.length > 0}
+          fallback={
+            <EmptyState
+              icon="type"
+              title="No fields yet"
+              description={`Fields define what editors fill in for each ${props.model.displayName}.`}
+              action={
+                canEdit() ? (
+                  <FieldDrawer model={props.model} trigger="Add your first field" />
+                ) : undefined
+              }
+            />
+          }
+        >
+          <ul aria-label="Fields" class="divide-y divide-line">
+            <For each={props.model.fields}>
+              {(field, index) => {
+                let editTrigger: HTMLButtonElement | undefined;
+                return (
+                  // biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut to the row's edit button, which is the keyboard path
+                  <li
+                    class={`group/row relative flex items-center gap-3 py-2.5 pr-3 pl-2 transition-colors hover:bg-canvas/70 ${canEdit() ? "cursor-pointer" : ""}`}
+                    onClick={(event) => {
+                      if (!(event.target instanceof Element)) return;
+                      if (event.target.closest("button, a, [role=menuitem]")) return;
+                      editTrigger?.click();
+                    }}
+                  >
+                    <div class="relative flex h-8 w-5 shrink-0 items-center justify-center">
+                      <Icon
+                        name="gripVertical"
+                        class={`size-3.5 text-zinc-300 dark:text-zinc-600 ${canEdit() ? "group-focus-within/row:opacity-0 group-hover/row:opacity-0" : ""}`}
+                      />
+                      <Show when={canEdit()}>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+                          <button
+                            type="button"
+                            class={MOVE_CLASS}
+                            aria-label={`Move ${field.apiId} up`}
+                            title="Move up"
+                            disabled={index() === 0}
+                            onClick={() => move(index(), index() - 1)}
+                          >
+                            <Icon name="chevronDown" class="size-3 rotate-180" />
+                          </button>
+                          <button
+                            type="button"
+                            class={MOVE_CLASS}
+                            aria-label={`Move ${field.apiId} down`}
+                            title="Move down"
+                            disabled={index() === props.model.fields.length - 1}
+                            onClick={() => move(index(), index() + 1)}
+                          >
+                            <Icon name="chevronDown" class="size-3" />
+                          </button>
+                        </div>
+                      </Show>
                     </div>
-                  </Show>
-                </td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+                    <TypeChip type={field.type} />
+                    <div class="flex min-w-36 flex-[2] flex-col">
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span class="truncate text-sm font-medium">{field.displayName}</span>
+                        <Show when={props.model.titleFieldId === field.id}>
+                          <Badge tone="info">Title</Badge>
+                        </Show>
+                      </div>
+                      <span class="truncate font-mono text-xs text-muted">{field.apiId}</span>
+                    </div>
+                    <div class="hidden w-36 shrink-0 items-center gap-1.5 text-[0.8125rem] text-muted sm:flex">
+                      <span class="truncate">{TYPE_LABELS[field.type]}</span>
+                      <Show when={field.list}>
+                        <span class={SETTING_CLASS} title="Holds several values">
+                          List
+                        </span>
+                      </Show>
+                    </div>
+                    <div class="hidden min-w-0 flex-[3] flex-wrap justify-end gap-1 lg:flex">
+                      <Show when={field.required}>
+                        <span class={SETTING_CLASS}>Required</span>
+                      </Show>
+                      <Show when={field.unique}>
+                        <span class={SETTING_CLASS}>Unique</span>
+                      </Show>
+                      <Show when={field.localized}>
+                        <span class={SETTING_CLASS}>Localized</span>
+                      </Show>
+                      <Show when={field.filterable}>
+                        <span class={SETTING_CLASS}>Filterable</span>
+                      </Show>
+                      <Show when={field.searchable}>
+                        <span class={SETTING_CLASS}>Searchable</span>
+                      </Show>
+                    </div>
+                    <Show when={canEdit()}>
+                      <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+                        <FieldDrawer
+                          model={props.model}
+                          field={field}
+                          triggerRef={(element) => {
+                            editTrigger = element;
+                          }}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Delete field ${field.apiId}`}
+                          title="Delete field"
+                          class="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
+                          onClick={() => deleteField(field)}
+                        >
+                          <Icon name="trash" class="size-3.5" />
+                        </button>
+                      </div>
+                    </Show>
+                  </li>
+                );
+              }}
+            </For>
+          </ul>
+        </Show>
+      </Card>
     </div>
   );
 }
@@ -190,8 +284,11 @@ interface ModelFormValues extends Record<string, unknown> {
   titleFieldId: string | null;
 }
 
-/** Creates a model, or edits `model` when given. A model's kind can't change. */
-export function ModelDrawer(props: { model?: ModelDef }) {
+/**
+ * Creates a model, or edits `model` when given. A model's kind can't change. With `kind` the
+ * trigger is the "+" of that kind's group in the schema list, and the kind starts chosen.
+ */
+export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger?: string }) {
   const workspace = useWorkspace();
   const edit = useSchemaEdit();
   const navigate = useNavigate({ from: "/projects/$slug/schema" });
@@ -205,7 +302,7 @@ export function ModelDrawer(props: { model?: ModelDef }) {
     apiId: props.model?.apiId ?? "",
     pluralApiId: props.model?.pluralApiId ?? "",
     description: props.model?.description ?? "",
-    kind: props.model?.kind ?? "model",
+    kind: props.model?.kind ?? props.kind ?? "model",
     titleFieldId: props.model?.titleFieldId ?? null,
   });
 
@@ -252,72 +349,124 @@ export function ModelDrawer(props: { model?: ModelDef }) {
     setOpen(next);
   };
 
+  const kind = () => form.values().kind;
+
   return (
-    <FormDrawer
-      trigger={props.model ? "Edit model" : "Add model"}
-      triggerVariant={props.model ? "outline" : "solid"}
-      title={props.model ? `Edit ${props.model.displayName}` : "Add model"}
+    <SchemaDrawer
+      trigger={
+        props.kind ? (
+          <Icon name="plus" />
+        ) : (
+          (props.trigger ?? (props.model ? "Edit model" : "Add model"))
+        )
+      }
+      triggerLabel={props.kind ? `Add ${KIND_LABELS[props.kind].toLowerCase()}` : undefined}
+      triggerVariant={props.kind ? "ghost" : props.model ? "outline" : "solid"}
+      triggerSize={props.kind ? "sm" : undefined}
+      triggerIconOnly={props.kind !== undefined}
+      title={
+        props.model ? `Edit ${props.model.displayName}` : `Add ${KIND_LABELS[kind()].toLowerCase()}`
+      }
+      description={
+        props.model
+          ? "Rename it or change how its entries are named."
+          : KIND_META[kind()].description
+      }
+      icon={
+        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
+          <Icon name={KIND_META[kind()].icon} class="size-[18px]" />
+        </span>
+      }
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
-      submitLabel={props.model ? "Save model" : "Create model"}
+      submitLabel={props.model ? "Save model" : `Create ${KIND_LABELS[kind()].toLowerCase()}`}
       submitting={form.isSubmitting()}
     >
-      <TextField
-        label="Display name"
-        value={form.values().displayName}
-        onValueChange={(value) => {
-          form.setValue("displayName", value);
-          const apiId = toModelApiId(value);
-          if (!apiIdEdited()) form.setValue("apiId", apiId);
-          if (!pluralEdited()) form.setValue("pluralApiId", apiId ? pluralize(apiId) : "");
-        }}
-      />
-      <TextField
-        label="API ID"
-        description="The type name in the GraphQL API."
-        value={form.values().apiId}
-        onValueChange={(value) => {
-          setApiIdEdited(true);
-          form.setValue("apiId", value);
-          if (!pluralEdited()) form.setValue("pluralApiId", value ? pluralize(value) : "");
-        }}
-      />
-      <TextField
-        label="Plural API ID"
-        value={form.values().pluralApiId}
-        onValueChange={(value) => {
-          setPluralEdited(true);
-          form.setValue("pluralApiId", value);
-        }}
-      />
-      <TextField
-        label="Description"
-        value={form.values().description}
-        onValueChange={(value) => form.setValue("description", value)}
-      />
-      <SelectField
-        label="Kind"
-        disabled={props.model !== undefined}
-        options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))}
-        value={form.values().kind}
-        onValueChange={(value) => form.setValue("kind", (value ?? "model") as ModelKind)}
-      />
+      <Show when={!props.model}>
+        <FormSection title="Kind">
+          <fieldset class="grid grid-cols-3 gap-2">
+            <legend class="sr-only">Kind</legend>
+            <For each={["model", "component", "singleton"] as const}>
+              {(value) => (
+                <label class="flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-line bg-surface p-3 shadow-xs transition-colors hover:border-zinc-300 has-checked:border-brand has-checked:bg-brand-soft has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-brand dark:hover:border-zinc-700">
+                  <input
+                    type="radio"
+                    name="kind"
+                    value={value}
+                    class="sr-only"
+                    checked={kind() === value}
+                    onChange={() => form.setValue("kind", value)}
+                  />
+                  <Icon
+                    name={KIND_META[value].icon}
+                    class={`size-4 ${kind() === value ? "text-brand" : "text-muted"}`}
+                  />
+                  <span class="text-[0.8125rem] font-medium">{KIND_LABELS[value]}</span>
+                </label>
+              )}
+            </For>
+          </fieldset>
+        </FormSection>
+      </Show>
+      <FormSection title="Basics">
+        <TextField
+          label="Display name"
+          value={form.values().displayName}
+          onValueChange={(value) => {
+            form.setValue("displayName", value);
+            const apiId = toModelApiId(value);
+            if (!apiIdEdited()) form.setValue("apiId", apiId);
+            if (!pluralEdited()) form.setValue("pluralApiId", apiId ? pluralize(apiId) : "");
+          }}
+        />
+        <TextField
+          label="Description"
+          value={form.values().description}
+          onValueChange={(value) => form.setValue("description", value)}
+        />
+      </FormSection>
+      <FormSection title="API" description="How this model is named in the GraphQL and REST APIs.">
+        <div class="grid grid-cols-2 gap-3">
+          <TextField
+            label="API ID"
+            value={form.values().apiId}
+            onValueChange={(value) => {
+              setApiIdEdited(true);
+              form.setValue("apiId", value);
+              if (!pluralEdited()) form.setValue("pluralApiId", value ? pluralize(value) : "");
+            }}
+          />
+          <TextField
+            label="Plural API ID"
+            value={form.values().pluralApiId}
+            onValueChange={(value) => {
+              setPluralEdited(true);
+              form.setValue("pluralApiId", value);
+            }}
+          />
+        </div>
+      </FormSection>
       <Show when={props.model}>
         {(model) => (
-          <SelectField
-            label="Title field"
-            description="Names entries in lists and pickers."
-            placeholder="None"
-            options={model()
-              .fields.filter((field) => field.type === "string" && !field.list)
-              .map((field) => ({ value: field.id, label: field.displayName }))}
-            value={form.values().titleFieldId}
-            onValueChange={(value) => form.setValue("titleFieldId", value)}
-          />
+          <FormSection title="Entries">
+            <SelectField
+              label="Title field"
+              description="Names entries in lists and pickers."
+              placeholder="None"
+              options={model()
+                .fields.filter((field) => field.type === "string" && !field.list)
+                .map((field) => ({ value: field.id, label: field.displayName }))}
+              value={form.values().titleFieldId}
+              onValueChange={(value) => form.setValue("titleFieldId", value)}
+            />
+            <p class="text-xs text-muted">
+              Kind: {KIND_LABELS[model().kind]}. A model's kind can't change after it's created.
+            </p>
+          </FormSection>
         )}
       </Show>
       <IssueList issues={issues()} />
-    </FormDrawer>
+    </SchemaDrawer>
   );
 }

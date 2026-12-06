@@ -1,10 +1,10 @@
+import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Button } from "@tessera/ui";
+import { Avatar, Badge, Button, Icon, type IconName, Page, Skeleton } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Loading, Match, Show, Switch } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
@@ -44,63 +44,150 @@ function InvitePage() {
       navigation={<ProjectsGroup />}
       breadcrumbs={<Breadcrumbs crumbs={[{ label: "Invitation" }]} />}
     >
-      <div class="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
-        <Loading fallback={<Spinner />}>
-          <div class="flex flex-col gap-4 rounded-xl border border-line p-6">
+      <Page width="narrow">
+        <div class="mx-auto flex w-full max-w-md flex-col pt-[8vh]">
+          <Loading
+            fallback={
+              <div
+                role="status"
+                class="flex flex-col items-center gap-4 rounded-2xl border border-line bg-surface p-8"
+              >
+                <span class="sr-only">Loading the invitation…</span>
+                <Skeleton class="size-14 rounded-2xl opacity-20" />
+                <Skeleton class="h-5 w-48 opacity-25" />
+                <Skeleton class="h-3 w-64 opacity-15" />
+              </div>
+            }
+          >
             <Show
               when={invitation.data}
               fallback={
-                <>
-                  <h1 class="text-xl font-semibold">Invitation not found</h1>
-                  <p class="text-sm text-muted">
-                    This link doesn't exist, was revoked, or was already used. Ask for a new one.
-                  </p>
-                </>
+                <InviteCard
+                  icon="link"
+                  title="Invitation not found"
+                  description="This link doesn't exist, was revoked, or was already used. Ask whoever sent it for a new one."
+                >
+                  <Button render={(attributes) => <Link {...attributes} to="/projects" />}>
+                    Go to your projects
+                  </Button>
+                </InviteCard>
               }
             >
               {(offer) => (
-                <>
-                  <h1 class="text-xl font-semibold">Join {offer().projectName}</h1>
-                  <Switch>
-                    <Match when={offer().alreadyMember}>
-                      <p class="text-sm text-muted">You're already a member of this project.</p>
-                      <Link
-                        to="/projects/$slug"
-                        params={{ slug: offer().projectSlug }}
-                        search={{ env: "main" }}
-                        class="text-sm text-brand underline"
+                <Switch>
+                  <Match when={offer().alreadyMember}>
+                    <InviteCard
+                      project={offer().projectName}
+                      title={`You're already in ${offer().projectName}`}
+                      description="This invitation is for a project you're a member of."
+                    >
+                      <Button
+                        variant="solid"
+                        render={(attributes) => (
+                          <Link
+                            {...attributes}
+                            to="/projects/$slug"
+                            params={{ slug: offer().projectSlug }}
+                            search={{ env: "main" }}
+                          />
+                        )}
                       >
                         Open {offer().projectName}
-                      </Link>
-                    </Match>
-                    <Match when={offer().expired}>
-                      <p class="text-sm text-muted">
-                        This invitation has expired. Ask {offer().invitedBy ?? "the inviter"} for a
-                        new one.
-                      </p>
-                    </Match>
-                    <Match when>
-                      <p class="text-sm text-muted">
-                        {offer().invitedBy ?? "Someone"} invited you to join as{" "}
-                        <strong class="text-fg">{offer().roleName}</strong>.
-                      </p>
-                      <div>
-                        <Button
-                          variant="solid"
-                          disabled={joining()}
-                          onClick={() => void onAccept(offer().projectName)}
-                        >
-                          Accept invitation
-                        </Button>
-                      </div>
-                    </Match>
-                  </Switch>
-                </>
+                        <Icon name="arrowRight" />
+                      </Button>
+                    </InviteCard>
+                  </Match>
+                  <Match when={offer().expired}>
+                    <InviteCard
+                      icon="clock"
+                      title="This invitation has expired"
+                      description={`Invitations last 7 days. Ask ${offer().invitedBy ?? "the inviter"} to send a new one for ${offer().projectName}.`}
+                    >
+                      <Button render={(attributes) => <Link {...attributes} to="/projects" />}>
+                        Go to your projects
+                      </Button>
+                    </InviteCard>
+                  </Match>
+                  <Match when>
+                    <InviteCard
+                      project={offer().projectName}
+                      title={`Join ${offer().projectName}`}
+                      description={
+                        <span class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                          <Show when={offer().invitedBy} fallback="You've been invited">
+                            {(name) => (
+                              <>
+                                <Avatar name={name()} size="xs" />
+                                <strong class="font-medium text-ink">{name()}</strong> invited you
+                              </>
+                            )}
+                          </Show>
+                          to join as <Badge tone="info">{offer().roleName}</Badge>
+                        </span>
+                      }
+                    >
+                      <Button
+                        variant="solid"
+                        disabled={joining()}
+                        onClick={() => void onAccept(offer().projectName)}
+                      >
+                        {joining() ? "Joining…" : "Accept invitation"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        render={(attributes) => <Link {...attributes} to="/projects" />}
+                      >
+                        Not now
+                      </Button>
+                    </InviteCard>
+                  </Match>
+                </Switch>
               )}
             </Show>
-          </div>
-        </Loading>
-      </div>
+          </Loading>
+        </div>
+      </Page>
     </AppShell>
+  );
+}
+
+/** The invitation's one card: the project's tile (or an icon), what this is, and what to do. */
+function InviteCard(props: {
+  project?: string;
+  icon?: IconName;
+  title: string;
+  description: JSX.Element;
+  children: JSX.Element;
+}) {
+  return (
+    <section
+      aria-labelledby="invite-title"
+      class="flex flex-col items-center gap-5 rounded-2xl border border-line bg-surface px-8 py-10 text-center shadow-sm"
+    >
+      <Show
+        when={props.project}
+        fallback={
+          <span class="flex size-12 items-center justify-center rounded-xl border border-line bg-canvas text-muted shadow-xs">
+            <Icon name={props.icon ?? "link"} class="size-5" />
+          </span>
+        }
+      >
+        {(project) => (
+          <span
+            aria-hidden="true"
+            class="flex size-14 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-500 to-violet-600 text-xl font-semibold text-white uppercase shadow-sm ring-1 ring-white/20 ring-inset"
+          >
+            {project().trim().charAt(0)}
+          </span>
+        )}
+      </Show>
+      <div class="flex flex-col gap-2">
+        <h1 id="invite-title" class="text-xl font-semibold tracking-tight">
+          {props.title}
+        </h1>
+        <p class="text-sm text-muted">{props.description}</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2">{props.children}</div>
+    </section>
   );
 }

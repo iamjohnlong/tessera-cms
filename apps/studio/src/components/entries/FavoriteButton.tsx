@@ -18,7 +18,8 @@ export function FavoriteButton(props: { entryId: Id<"entries"> }) {
   return (
     <Loading fallback={null}>
       <Button
-        variant="outline"
+        variant="ghost"
+        data-icon-only=""
         aria-pressed={starred() ? "true" : "false"}
         aria-label={starred() ? "Unstar this entry" : "Star this entry"}
         title={starred() ? "Starred: it shows first in the command menu" : "Star"}

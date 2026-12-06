@@ -1,15 +1,18 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, FormDrawer, SelectField, TextField, tableClasses } from "@tessera/ui";
 import {
-  AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  createConfirm,
-} from "@ui-sdk/solid/alert-dialog";
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  FormDrawer,
+  Icon,
+  RelativeTime,
+  SelectField,
+  TextField,
+  tableClasses,
+} from "@tessera/ui";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Dialog,
   DialogBackdrop,
@@ -18,6 +21,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import {
   Select,
   SelectContent,
@@ -32,6 +36,14 @@ import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import {
+  type Confirmation,
+  ConfirmDialog,
+  FormError,
+  RowMenu,
+  RowsSkeleton,
+  SettingsSection,
+} from "./parts";
 
 interface InviteLink {
   url: string;
@@ -53,6 +65,37 @@ function useGrantableRoles() {
 
 export function MembersSection() {
   const workspace = useWorkspace();
+  const canManage = () => workspace().permissions.includes("members:manage");
+  const [link, setLink] = createSignal<InviteLink | null>(null);
+
+  return (
+    <SettingsSection
+      id="members"
+      title="Members"
+      description="People in this project. Their role decides what they can do in every environment."
+      actions={
+        <Show when={canManage()}>
+          <InviteDrawer onCreated={setLink} />
+        </Show>
+      }
+    >
+      <Card flush>
+        <Loading fallback={<RowsSkeleton />}>
+          <MembersTable />
+        </Loading>
+      </Card>
+      <Show when={canManage()}>
+        <Loading>
+          <PendingInvitations />
+        </Loading>
+      </Show>
+      <InviteLinkDialog link={link()} onClose={() => setLink(null)} />
+    </SettingsSection>
+  );
+}
+
+function MembersTable() {
+  const workspace = useWorkspace();
   const projectId = () => workspace().project._id;
   const canManage = () => workspace().permissions.includes("members:manage");
   const members = useQuery(() => convexQuery(api.members.list, { projectId: projectId() }));
@@ -60,8 +103,7 @@ export function MembersSection() {
   const grantable = useGrantableRoles();
   const changeRole = useConvexMutation(api.members.changeRole);
   const removeMember = useConvexMutation(api.members.remove);
-  const confirmRemove = createConfirm<{ name: string; leaving: boolean }>();
-  const [link, setLink] = createSignal<InviteLink | null>(null);
+  const confirm = createConfirm<Confirmation>();
 
   const onChangeRole = async (userId: string, roleId: Id<"roles">) => {
     try {
@@ -73,7 +115,20 @@ export function MembersSection() {
   };
   const onRemove = async (userId: string, name: string) => {
     const leaving = userId === me.data.userId;
-    if (!(await confirmRemove({ name, leaving }))) return;
+    const confirmed = await confirm(
+      leaving
+        ? {
+            title: "Leave this project?",
+            description: "You lose access until someone invites you again.",
+            action: "Leave",
+          }
+        : {
+            title: `Remove ${name}?`,
+            description: "They lose access to this project at once. Their content stays.",
+            action: "Remove",
+          },
+    );
+    if (!confirmed) return;
     try {
       await removeMember({ projectId: projectId(), userId });
       toast(leaving ? "You left the project" : "Member removed", { description: name });
@@ -83,126 +138,94 @@ export function MembersSection() {
   };
 
   return (
-    <section class="flex flex-col gap-4" aria-labelledby="members-heading">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <h2 id="members-heading" class="text-lg font-semibold">
-            Members
-          </h2>
-          <p class="text-sm text-muted">
-            People in this project. Their role decides what they can do in every environment.
-          </p>
-        </div>
-        <Show when={canManage()}>
-          <InviteDrawer onCreated={setLink} />
-        </Show>
-      </div>
-      <Loading fallback={<Spinner />}>
-        <table class={tableClasses.table} aria-label="Members">
-          <thead class={tableClasses.head}>
-            <tr>
-              <th class={tableClasses.headCell}>Username</th>
-              <th class={tableClasses.headCell}>Role</th>
-              <th class={tableClasses.headCell}>Joined</th>
-              <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <For each={members.data} keyed={(member) => member.userId}>
-              {(member) => {
-                const name = () => member().username ?? "Unknown user";
-                const isMe = () => member().userId === me.data.userId;
-                // A member can be managed when the caller holds everything their role grants.
-                const manageable = () =>
-                  canManage() && grantable().some((role) => role._id === member().roleId);
-                return (
-                  <tr class={tableClasses.row}>
-                    <td class={tableClasses.cell}>
-                      {name()}
+    <div class="overflow-x-auto">
+      <table class={tableClasses.table} aria-label="Members">
+        <thead class={tableClasses.head}>
+          <tr>
+            <th class={tableClasses.headCell}>Member</th>
+            <th class={tableClasses.headCell}>Role</th>
+            <th class={tableClasses.headCell}>Joined</th>
+            <th class={tableClasses.headCell}>
+              <span class="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={members.data} keyed={(member) => member.userId}>
+            {(member) => {
+              const name = () => member().username ?? "Unknown user";
+              const isMe = () => member().userId === me.data.userId;
+              // A member can be managed when the caller holds everything their role grants.
+              const manageable = () =>
+                canManage() && grantable().some((role) => role._id === member().roleId);
+              return (
+                <tr class={tableClasses.row}>
+                  <td class={tableClasses.cell}>
+                    <div class="flex items-center gap-2.5">
+                      <Avatar name={name()} size="md" />
+                      <span class="font-medium">{name()}</span>
                       <Show when={isMe()}>
-                        <span class="ml-2">
-                          <Badge>you</Badge>
-                        </span>
+                        <Badge>You</Badge>
                       </Show>
-                    </td>
-                    <td class={tableClasses.cell}>
-                      <Show when={manageable()} fallback={member().roleName}>
-                        <Select<string>
-                          value={member().roleId}
-                          onValueChange={(value) => {
-                            const roleId = grantable().find((role) => role._id === value)?._id;
-                            if (roleId && roleId !== member().roleId) {
-                              void onChangeRole(member().userId, roleId);
-                            }
-                          }}
-                          itemToLabel={(id) =>
-                            grantable().find((role) => role._id === id)?.name ?? member().roleName
+                    </div>
+                  </td>
+                  <td class={tableClasses.cell}>
+                    <Show
+                      when={manageable()}
+                      fallback={<span class="text-[0.8125rem]">{member().roleName}</span>}
+                    >
+                      <Select<string>
+                        value={member().roleId}
+                        onValueChange={(value) => {
+                          const roleId = grantable().find((role) => role._id === value)?._id;
+                          if (roleId && roleId !== member().roleId) {
+                            void onChangeRole(member().userId, roleId);
                           }
-                        >
-                          <SelectTrigger aria-label={`Role of ${name()}`} class="h-8 min-w-36">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <For each={grantable()} keyed={(role) => role._id}>
-                              {(role) => <SelectItem value={role()._id}>{role().name}</SelectItem>}
-                            </For>
-                          </SelectContent>
-                        </Select>
-                      </Show>
-                    </td>
-                    <td class={`${tableClasses.cell} text-muted`}>
-                      {new Date(member().joinedAt).toLocaleDateString()}
-                    </td>
-                    <td class={`${tableClasses.cell} text-right`}>
-                      <Show when={isMe() || manageable()}>
-                        <Button
-                          variant="outline"
-                          aria-label={isMe() ? "Leave the project" : `Remove ${name()}`}
-                          onClick={() => void onRemove(member().userId, name())}
-                        >
-                          {isMe() ? "Leave" : "Remove"}
-                        </Button>
-                      </Show>
-                    </td>
-                  </tr>
-                );
-              }}
-            </For>
-          </tbody>
-        </table>
-      </Loading>
-      <Show when={canManage()}>
-        <Loading fallback={<Spinner />}>
-          <PendingInvitations />
-        </Loading>
-      </Show>
-      <InviteLinkDialog link={link()} onClose={() => setLink(null)} />
-      <AlertDialog controller={confirmRemove.controller}>
-        <AlertDialogBackdrop />
-        <AlertDialogContent<{ name: string; leaving: boolean }>>
-          {(state) => (
-            <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">
-                {state.payload?.leaving ? "Leave this project?" : `Remove ${state.payload?.name}?`}
-              </AlertDialogTitle>
-              <AlertDialogDescription class="text-sm text-muted">
-                {state.payload?.leaving
-                  ? "You lose access until someone invites you again."
-                  : "They lose access to this project at once. Their content stays."}
-              </AlertDialogDescription>
-              <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
-                <AlertDialogClose data-variant="destructive" value="confirm">
-                  {state.payload?.leaving ? "Leave" : "Remove"}
-                </AlertDialogClose>
-              </div>
-            </div>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+                        }}
+                        itemToLabel={(id) =>
+                          grantable().find((role) => role._id === id)?.name ?? member().roleName
+                        }
+                      >
+                        <SelectTrigger aria-label={`Role of ${name()}`} class="h-8 min-w-36">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <For each={grantable()} keyed={(role) => role._id}>
+                            {(role) => <SelectItem value={role()._id}>{role().name}</SelectItem>}
+                          </For>
+                        </SelectContent>
+                      </Select>
+                    </Show>
+                  </td>
+                  <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                    <RelativeTime time={member().joinedAt} />
+                  </td>
+                  <td class={`${tableClasses.cell} w-px`}>
+                    <Show when={isMe() || manageable()}>
+                      <div class="flex justify-end">
+                        <RowMenu label={`Actions for ${name()}`}>
+                          <MenuItem
+                            destructive
+                            aria-label={isMe() ? "Leave the project" : `Remove ${name()}`}
+                            onSelect={() => void onRemove(member().userId, name())}
+                          >
+                            <MenuItemIcon>
+                              <Icon name={isMe() ? "logOut" : "trash"} class="size-4" />
+                            </MenuItemIcon>
+                            {isMe() ? "Leave project" : "Remove from project"}
+                          </MenuItem>
+                        </RowMenu>
+                      </div>
+                    </Show>
+                  </td>
+                </tr>
+              );
+            }}
+          </For>
+        </tbody>
+      </table>
+      <ConfirmDialog controller={confirm.controller} />
+    </div>
   );
 }
 
@@ -214,56 +237,82 @@ function PendingInvitations() {
   const revoke = useConvexMutation(api.invitations.revoke);
   return (
     <Show when={invitations.data.length > 0}>
-      <table class={tableClasses.table} aria-label="Pending invitations">
-        <thead class={tableClasses.head}>
-          <tr>
-            <th class={tableClasses.headCell}>Invitation</th>
-            <th class={tableClasses.headCell}>Role</th>
-            <th class={tableClasses.headCell}>Invited by</th>
-            <th class={tableClasses.headCell}>Expires</th>
-            <th class={tableClasses.headCell}>
-              <span class="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={invitations.data} keyed={(invitation) => invitation._id}>
-            {(invitation) => {
-              const expired = () => invitation().expiresAt <= Date.now();
-              const label = () => invitation().email ?? "Link";
-              return (
-                <tr class={tableClasses.row}>
-                  <td class={tableClasses.cell}>{label()}</td>
-                  <td class={tableClasses.cell}>{invitation().roleName}</td>
-                  <td class={`${tableClasses.cell} text-muted`}>{invitation().invitedBy ?? "—"}</td>
-                  <td class={`${tableClasses.cell} text-muted`}>
-                    <Show when={!expired()} fallback={<Badge tone="warning">expired</Badge>}>
-                      {new Date(invitation().expiresAt).toLocaleDateString()}
-                    </Show>
-                  </td>
-                  <td class={`${tableClasses.cell} text-right`}>
-                    <Button
-                      variant="outline"
-                      aria-label={`Revoke the invitation for ${label()}`}
-                      onClick={() =>
-                        void revoke({ invitationId: invitation()._id })
-                          .then(() => toast("Invitation revoked"))
-                          .catch((error) =>
-                            toast("Couldn't revoke the invitation", {
-                              description: toAppError(error).message,
-                            }),
-                          )
-                      }
-                    >
-                      Revoke
-                    </Button>
-                  </td>
-                </tr>
-              );
-            }}
-          </For>
-        </tbody>
-      </table>
+      <Card
+        title="Pending invitations"
+        description="Links that haven't been used yet. Each adds one person and expires after 7 days."
+        flush
+      >
+        <div class="overflow-x-auto">
+          <table class={tableClasses.table} aria-label="Pending invitations">
+            <thead class={tableClasses.head}>
+              <tr>
+                <th class={tableClasses.headCell}>Invitation</th>
+                <th class={tableClasses.headCell}>Role</th>
+                <th class={tableClasses.headCell}>Invited by</th>
+                <th class={tableClasses.headCell}>Expires</th>
+                <th class={tableClasses.headCell}>
+                  <span class="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={invitations.data} keyed={(invitation) => invitation._id}>
+                {(invitation) => {
+                  const expired = () => invitation().expiresAt <= Date.now();
+                  const label = () => invitation().email ?? "Link";
+                  return (
+                    <tr class={tableClasses.row}>
+                      <td class={tableClasses.cell}>
+                        <div class="flex items-center gap-2.5">
+                          <span class="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-line text-muted">
+                            <Icon name={invitation().email ? "send" : "link"} class="size-3.5" />
+                          </span>
+                          <span class="font-medium">{label()}</span>
+                        </div>
+                      </td>
+                      <td class={`${tableClasses.cell} text-[0.8125rem]`}>
+                        {invitation().roleName}
+                      </td>
+                      <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                        {invitation().invitedBy ?? "—"}
+                      </td>
+                      <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                        <Show when={!expired()} fallback={<Badge tone="warning">Expired</Badge>}>
+                          <RelativeTime time={invitation().expiresAt} />
+                        </Show>
+                      </td>
+                      <td class={`${tableClasses.cell} w-px`}>
+                        <div class="flex justify-end">
+                          <RowMenu label={`Actions for the invitation for ${label()}`}>
+                            <MenuItem
+                              destructive
+                              aria-label={`Revoke the invitation for ${label()}`}
+                              onSelect={() =>
+                                void revoke({ invitationId: invitation()._id })
+                                  .then(() => toast("Invitation revoked"))
+                                  .catch((error) =>
+                                    toast("Couldn't revoke the invitation", {
+                                      description: toAppError(error).message,
+                                    }),
+                                  )
+                              }
+                            >
+                              <MenuItemIcon>
+                                <Icon name="x" class="size-4" />
+                              </MenuItemIcon>
+                              Revoke invitation
+                            </MenuItem>
+                          </RowMenu>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }}
+              </For>
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </Show>
   );
 }
@@ -329,22 +378,20 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
         label="Email (optional)"
         description="Who the link is for; you can send it by email next."
         type="email"
+        placeholder="name@example.com"
         value={form.values().email}
         onValueChange={(value) => form.setValue("email", value)}
       />
       <Loading fallback={<Spinner />}>
         <SelectField
           label="Role"
+          description="What they can do once they join. You can change it later."
           options={grantable().map((role) => ({ value: role._id, label: role.name }))}
           value={form.values().roleId || null}
           onValueChange={(value) => form.setValue("roleId", value ?? "")}
         />
       </Loading>
-      <Show when={error()}>
-        <p role="alert" class="text-xs text-red-600">
-          {error()}
-        </p>
-      </Show>
+      <FormError message={error()} />
     </FormDrawer>
   );
 }
@@ -363,14 +410,18 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
         <Show when={props.link}>
           {(link) => (
             <div class="flex flex-col gap-4">
-              <DialogTitle class="text-lg font-semibold">Share the invitation</DialogTitle>
-              <DialogDescription class="text-sm text-muted">
-                Whoever opens this link and signs in joins as {link().roleName}. It's shown only
-                now; revoke it under Members if it goes to the wrong person.
-              </DialogDescription>
-              <code class="block rounded-md border border-line p-3 font-mono text-xs break-all select-all">
-                {link().url}
-              </code>
+              <div class="flex flex-col gap-1.5">
+                <DialogTitle class="text-base font-semibold">Share the invitation</DialogTitle>
+                <DialogDescription class="text-[0.8125rem] text-muted">
+                  Whoever opens this link and signs in joins as {link().roleName}. It's shown only
+                  now; revoke it under Members if it goes to the wrong person.
+                </DialogDescription>
+              </div>
+              <div class="flex items-center rounded-lg border border-line bg-canvas px-3 py-2.5">
+                <code class="min-w-0 flex-1 font-mono text-xs break-all select-all">
+                  {link().url}
+                </code>
+              </div>
               <div class="flex justify-end gap-2">
                 <Button
                   variant="outline"
@@ -383,9 +434,11 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
                 </Button>
                 <Show when={link().email}>
                   <a
-                    class="inline-flex items-center rounded-md border border-line px-3 text-sm"
+                    data-slot="button"
+                    class="inline-flex items-center gap-1.5"
                     href={mailto(link())}
                   >
+                    <Icon name="send" class="size-3.5" />
                     Send by email
                   </a>
                 </Show>

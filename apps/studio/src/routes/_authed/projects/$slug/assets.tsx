@@ -1,9 +1,16 @@
 import { createFileRoute } from "@tanstack/solid-router";
+import { Page, PageHeader } from "@tessera/ui";
 import { Show } from "solid-js";
 import { z } from "zod";
 import { AssetDetail } from "~/components/assets/AssetDetail";
 import { AssetLibrary } from "~/components/assets/AssetLibrary";
-import { AssetUpload } from "~/components/assets/AssetUpload";
+import {
+  AssetDropTarget,
+  AssetUploads,
+  ImportFromUrlButton,
+  UploadButton,
+  UploadStatus,
+} from "~/components/assets/AssetUpload";
 import type { Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -24,26 +31,57 @@ function AssetsPage() {
   const navigate = Route.useNavigate();
   const open = (assetId: string | undefined) =>
     void navigate({ search: (prev) => ({ ...prev, asset: assetId }) });
+  const canUpload = () => workspace().permissions.includes("content:create");
 
-  return (
-    <div class="flex flex-col gap-6 p-6">
-      <div>
-        <h1 class="text-xl font-semibold">Assets</h1>
-        <p class="text-sm text-muted">
-          Images, videos and documents for {workspace().project.name}. Files already in the library
-          aren't stored twice.
-        </p>
-      </div>
-      <Show when={workspace().permissions.includes("content:create")}>
-        <AssetUpload onUploaded={(ids) => ids.length === 1 && open(ids[0])} />
-      </Show>
-      <AssetLibrary onChoose={(asset) => open(asset._id)} />
+  const page = () => (
+    <Page width="wide">
+      <PageHeader
+        title="Assets"
+        description={
+          <>
+            Images, videos and documents for {workspace().project.name}.{" "}
+            <Show when={canUpload()}>
+              Drop or paste files anywhere on this page; files already in the library aren't stored
+              twice.
+            </Show>
+          </>
+        }
+        meta={
+          <Show when={canUpload()}>
+            <UploadStatus class="text-xs text-muted" />
+          </Show>
+        }
+        actions={
+          <Show when={canUpload()}>
+            <ImportFromUrlButton />
+            <UploadButton />
+          </Show>
+        }
+      />
+      <AssetLibrary
+        onChoose={(asset) => open(asset._id)}
+        emptyAction={
+          <Show when={canUpload()}>
+            <UploadButton label="Upload files" variant="outline" />
+          </Show>
+        }
+      />
       <AssetDetail
         assetId={(search().asset as Id<"assets"> | undefined) ?? null}
         onOpenChange={(isOpen) => {
           if (!isOpen) open(undefined);
         }}
       />
-    </div>
+    </Page>
+  );
+
+  return (
+    <Show when={canUpload()} fallback={page()}>
+      <AssetUploads onUploaded={(ids) => ids.length === 1 && open(ids[0])}>
+        <AssetDropTarget label="Asset library" overlay class="min-h-[calc(100svh-4rem)]">
+          {page()}
+        </AssetDropTarget>
+      </AssetUploads>
+    </Show>
   );
 }

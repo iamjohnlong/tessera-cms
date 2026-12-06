@@ -2,35 +2,38 @@ import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { checkPreviewTemplate, PREVIEW_PLACEHOLDERS } from "@tessera/core";
 import {
-  Button,
+  Card,
+  EmptyState,
   FormDrawer,
+  Icon,
+  RelativeTime,
   SelectField,
   TextAreaField,
   TextField,
   tableClasses,
 } from "@tessera/ui";
-import {
-  AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  createConfirm,
-} from "@ui-sdk/solid/alert-dialog";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import {
+  type Confirmation,
+  ConfirmDialog,
+  FormError,
+  Mono,
+  REVEAL_ON_HOVER,
+  RowMenu,
+  RowsSkeleton,
+  SettingsSection,
+} from "./parts";
 
 const PLACEHOLDER_HELP = `Use {apiId} for a field's value, plus ${Object.keys(PREVIEW_PLACEHOLDERS)
   .map((name) => `{${name}}`)
   .join(", ")}. Pass {token} to your site: it reads drafts.`;
-
-const formatTime = (time: number) => new Date(time).toLocaleString();
 
 /** Preview URLs per model, and the shared preview links that are still valid. */
 export function PreviewSection() {
@@ -44,7 +47,7 @@ export function PreviewSection() {
   );
   const removeUrl = useConvexMutation(api.previews.removeUrl);
   const revokeLink = useConvexMutation(api.previews.revokeLink);
-  const confirm = createConfirm<{ title: string; description: string; action: string }>();
+  const confirm = createConfirm<Confirmation>();
   const canManage = () => workspace().permissions.includes("settings:write");
   const modelName = (modelId: string) =>
     workspace().snapshot.models.find((model) => model.id === modelId)?.displayName ?? modelId;
@@ -80,143 +83,166 @@ export function PreviewSection() {
   };
 
   return (
-    <section id="previews" class="flex flex-col gap-4" aria-labelledby="previews-heading">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <h2 id="previews-heading" class="text-lg font-semibold">
-            Previews
-          </h2>
-          <p class="text-sm text-muted">
-            Where your site shows an entry. Editors see it next to the editor, with drafts.
-          </p>
-        </div>
+    <SettingsSection
+      id="previews"
+      title="Previews"
+      description="Where your site shows an entry. Editors see it next to the editor, with drafts."
+      actions={
         <Show when={canManage()}>
           <PreviewUrlDrawer />
         </Show>
-      </div>
-      <Loading fallback={<Spinner />}>
-        <table class={tableClasses.table} aria-label="Preview URLs">
-          <thead class={tableClasses.head}>
-            <tr>
-              <th class={tableClasses.headCell}>Model</th>
-              <th class={tableClasses.headCell}>Name</th>
-              <th class={tableClasses.headCell}>URL</th>
-              <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <For
-              each={urls.data}
-              fallback={
-                <tr>
-                  <td colspan={4} class="px-3 py-6 text-center text-muted">
-                    No preview URLs yet.
-                  </td>
-                </tr>
-              }
-            >
-              {(url) => (
-                <tr class={tableClasses.row}>
-                  <td class={tableClasses.cell}>{modelName(url.modelId)}</td>
-                  <td class={tableClasses.cell}>{url.name}</td>
-                  <td
-                    class={`${tableClasses.cell} max-w-72 truncate font-mono text-xs`}
-                    title={url.template}
-                  >
-                    {url.template}
-                  </td>
-                  <td class={`${tableClasses.cell} text-right`}>
-                    <Show when={canManage()}>
-                      <div class="flex justify-end gap-2">
-                        <PreviewUrlDrawer url={url} />
-                        <Button
-                          variant="outline"
-                          aria-label={`Remove preview URL ${url.name}`}
-                          onClick={() => void onRemove(url._id, url.name)}
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    </Show>
-                  </td>
-                </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
-        <h3 class="mt-2 text-sm font-semibold">Shared preview links</h3>
-        <table class={tableClasses.table} aria-label="Shared preview links">
-          <thead class={tableClasses.head}>
-            <tr>
-              <th class={tableClasses.headCell}>Name</th>
-              <th class={tableClasses.headCell}>Token</th>
-              <th class={tableClasses.headCell}>Created</th>
-              <th class={tableClasses.headCell}>Expires</th>
-              <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <For
-              each={links.data}
-              fallback={
-                <tr>
-                  <td colspan={5} class="px-3 py-6 text-center text-muted">
-                    No active links. Share one from an entry's preview.
-                  </td>
-                </tr>
-              }
-            >
-              {(link) => (
-                <tr class={tableClasses.row}>
-                  <td class={tableClasses.cell}>{link.name}</td>
-                  <td class={`${tableClasses.cell} font-mono text-xs`}>{link.prefix}…</td>
-                  <td class={`${tableClasses.cell} text-muted`}>
-                    {formatTime(link._creationTime)}
-                  </td>
-                  <td class={`${tableClasses.cell} text-muted`}>{formatTime(link.expiresAt)}</td>
-                  <td class={`${tableClasses.cell} text-right`}>
-                    <Show when={link.createdByMe || canManage()}>
-                      <Button
-                        variant="outline"
-                        aria-label={`Revoke preview link ${link.name}`}
-                        onClick={() => void onRevoke(link._id, link.name)}
-                      >
-                        Revoke
-                      </Button>
-                    </Show>
-                  </td>
-                </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
-      </Loading>
-      <AlertDialog controller={confirm.controller}>
-        <AlertDialogBackdrop />
-        <AlertDialogContent<{ title: string; description: string; action: string }>>
-          {(state) => (
-            <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">
-                {state.payload?.title}
-              </AlertDialogTitle>
-              <AlertDialogDescription class="text-sm text-muted">
-                {state.payload?.description}
-              </AlertDialogDescription>
-              <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
-                <AlertDialogClose data-variant="destructive" value="confirm">
-                  {state.payload?.action}
-                </AlertDialogClose>
-              </div>
+      }
+    >
+      <Card title="Preview URLs" flush>
+        <Loading fallback={<RowsSkeleton />}>
+          <Show
+            when={urls.data.length > 0}
+            fallback={
+              <EmptyState
+                icon="eye"
+                title="No preview URLs yet"
+                description="Add one per model so editors see entries on your site, drafts included, right next to the editor."
+              />
+            }
+          >
+            <div class="overflow-x-auto">
+              <table class={tableClasses.table} aria-label="Preview URLs">
+                <thead class={tableClasses.head}>
+                  <tr>
+                    <th class={tableClasses.headCell}>Model</th>
+                    <th class={tableClasses.headCell}>Name</th>
+                    <th class={tableClasses.headCell}>URL</th>
+                    <th class={tableClasses.headCell}>
+                      <span class="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <For each={urls.data}>
+                    {(url) => (
+                      <tr class={tableClasses.row}>
+                        <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>
+                          {modelName(url.modelId)}
+                        </td>
+                        <td class={`${tableClasses.cell} whitespace-nowrap text-muted`}>
+                          {url.name}
+                        </td>
+                        <td class={`${tableClasses.cell} max-w-0 w-full`}>
+                          <span
+                            class="block truncate font-mono text-xs text-muted"
+                            title={url.template}
+                          >
+                            <For each={url.template.split(/(\{[^}]+\})/)}>
+                              {(part) => (
+                                <Show when={part.startsWith("{")} fallback={part}>
+                                  <span class="text-brand">{part}</span>
+                                </Show>
+                              )}
+                            </For>
+                          </span>
+                        </td>
+                        <td class={`${tableClasses.cell} w-px`}>
+                          <Show when={canManage()}>
+                            <div class="flex items-center justify-end gap-1">
+                              <div class={REVEAL_ON_HOVER}>
+                                <PreviewUrlDrawer url={url} />
+                              </div>
+                              <RowMenu label={`Actions for preview URL ${url.name}`}>
+                                <MenuItem
+                                  destructive
+                                  aria-label={`Remove preview URL ${url.name}`}
+                                  onSelect={() => void onRemove(url._id, url.name)}
+                                >
+                                  <MenuItemIcon>
+                                    <Icon name="trash" class="size-4" />
+                                  </MenuItemIcon>
+                                  Remove URL
+                                </MenuItem>
+                              </RowMenu>
+                            </div>
+                          </Show>
+                        </td>
+                      </tr>
+                    )}
+                  </For>
+                </tbody>
+              </table>
             </div>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+          </Show>
+        </Loading>
+      </Card>
+      <Card
+        title="Shared preview links"
+        description="Links that let people without an account preview drafts, until they expire."
+        flush
+      >
+        <Loading fallback={<RowsSkeleton rows={2} />}>
+          <Show
+            when={links.data.length > 0}
+            fallback={
+              <EmptyState
+                icon="link"
+                title="No active links"
+                description="Share one from an entry's preview. Links show up here until they expire or you revoke them."
+              />
+            }
+          >
+            <div class="overflow-x-auto">
+              <table class={tableClasses.table} aria-label="Shared preview links">
+                <thead class={tableClasses.head}>
+                  <tr>
+                    <th class={tableClasses.headCell}>Name</th>
+                    <th class={tableClasses.headCell}>Token</th>
+                    <th class={tableClasses.headCell}>Created</th>
+                    <th class={tableClasses.headCell}>Expires</th>
+                    <th class={tableClasses.headCell}>
+                      <span class="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <For each={links.data}>
+                    {(link) => (
+                      <tr class={tableClasses.row}>
+                        <td class={`${tableClasses.cell} font-medium`}>{link.name}</td>
+                        <td class={tableClasses.cell}>
+                          <Mono>{link.prefix}••••••••</Mono>
+                        </td>
+                        <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                          <RelativeTime time={link._creationTime} />
+                        </td>
+                        <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                          <RelativeTime time={link.expiresAt} />
+                        </td>
+                        <td class={`${tableClasses.cell} w-px`}>
+                          <Show when={link.createdByMe || canManage()}>
+                            <div class="flex justify-end">
+                              <RowMenu label={`Actions for preview link ${link.name}`}>
+                                <MenuItem
+                                  destructive
+                                  aria-label={`Revoke preview link ${link.name}`}
+                                  onSelect={() => void onRevoke(link._id, link.name)}
+                                >
+                                  <MenuItemIcon>
+                                    <Icon name="x" class="size-4" />
+                                  </MenuItemIcon>
+                                  Revoke link
+                                </MenuItem>
+                              </RowMenu>
+                            </div>
+                          </Show>
+                        </td>
+                      </tr>
+                    )}
+                  </For>
+                </tbody>
+              </table>
+            </div>
+          </Show>
+        </Loading>
+      </Card>
+      <ConfirmDialog controller={confirm.controller} />
+    </SettingsSection>
   );
 }
 
@@ -286,9 +312,10 @@ function PreviewUrlDrawer(props: {
     <FormDrawer
       trigger={props.url ? "Edit" : "Add preview URL"}
       triggerLabel={props.url ? `Edit preview URL ${props.url.name}` : undefined}
-      triggerVariant={props.url ? "outline" : "solid"}
+      triggerVariant={props.url ? "ghost" : "solid"}
+      triggerSize={props.url ? "sm" : "md"}
       title={props.url ? `Edit ${props.url.name}` : "Add preview URL"}
-      description="Where your site shows an entry of this model."
+      description="Where your site shows an entry of this model, with drafts."
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -326,11 +353,7 @@ function PreviewUrlDrawer(props: {
         error={form.errors().template}
         onValueChange={(value) => form.setValue("template", value)}
       />
-      <Show when={error()}>
-        <p role="alert" class="text-xs text-red-600">
-          {error()}
-        </p>
-      </Show>
+      <FormError message={error()} />
     </FormDrawer>
   );
 }
