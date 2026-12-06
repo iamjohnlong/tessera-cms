@@ -1,0 +1,117 @@
+/// <reference types="vite/client" />
+import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/solid-router";
+import { For, Show } from "solid-js";
+import { z } from "zod";
+import { CtaLink } from "~/components/Blocks";
+import { LAYOUT, type LayoutData } from "~/lib/queries";
+import { createLive, LOCALES, localeChain, tessera } from "~/lib/tessera";
+import appCss from "~/styles/app.css?url";
+
+export const Route = createRootRoute({
+  validateSearch: z.object({ locale: z.enum(LOCALES).default("en") }),
+  loaderDeps: ({ search }) => ({ locale: search.locale }),
+  loader: ({ deps }) => tessera.request<LayoutData>(LAYOUT, { locales: localeChain(deps.locale) }),
+  head: ({ loaderData }) => ({
+    meta: [
+      { charset: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: loaderData?.siteSettings?.siteName ?? "Tessera starter" },
+    ],
+    links: [{ rel: "stylesheet", href: appCss }],
+  }),
+  component: RootComponent,
+});
+
+const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
+
+function RootComponent() {
+  const search = Route.useSearch();
+  const loaderData = Route.useLoaderData();
+  const layout = createLive(LAYOUT, () => ({ locales: localeChain(search().locale) }), loaderData);
+  const settings = () => layout().siteSettings;
+
+  return (
+    <html lang={search().locale}>
+      <head>
+        <HeadContent />
+      </head>
+      <body class="min-h-screen bg-white font-sans text-slate-900 antialiased">
+        <header class="border-b border-slate-200">
+          <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+            <Link to="/" search={(prev) => ({ locale: prev.locale })} class="flex flex-col">
+              <span
+                class="text-lg font-bold"
+                style={{ color: settings()?.primaryColor ?? undefined }}
+              >
+                {settings()?.siteName ?? "Tessera"}
+              </span>
+              <Show when={settings()?.tagline}>
+                <span class="text-xs text-slate-500">{settings()?.tagline}</span>
+              </Show>
+            </Link>
+            <nav class="flex items-center gap-5" aria-label="Main">
+              <Link to="/blog" search={(prev) => ({ locale: prev.locale })} class={NAV_CLASS}>
+                Blog
+              </Link>
+              <Link to="/events" search={(prev) => ({ locale: prev.locale })} class={NAV_CLASS}>
+                Events
+              </Link>
+              <For each={layout().pages.filter((page) => page.slug !== "home")}>
+                {(page) => (
+                  <Link
+                    to="/$slug"
+                    params={{ slug: page.slug }}
+                    search={(prev) => ({ locale: prev.locale })}
+                    class={NAV_CLASS}
+                  >
+                    {page.title}
+                  </Link>
+                )}
+              </For>
+              <fieldset class="m-0 flex gap-1 border-0 p-0 text-xs">
+                <legend class="sr-only">Language</legend>
+                <For each={LOCALES}>
+                  {(locale) => (
+                    <Link
+                      to="."
+                      search={(prev) => ({ ...prev, locale })}
+                      aria-current={search().locale === locale ? "true" : undefined}
+                      class={`rounded px-2 py-1 uppercase ${
+                        search().locale === locale
+                          ? "bg-slate-900 text-white"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {locale}
+                    </Link>
+                  )}
+                </For>
+              </fieldset>
+            </nav>
+          </div>
+        </header>
+        <main>
+          <Outlet />
+        </main>
+        <footer class="mt-24 border-t border-slate-200">
+          <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500">
+            <span>
+              Content from Tessera, live: publish in the Studio and this page updates by itself.
+            </span>
+            <div class="flex items-center gap-4">
+              <For each={settings()?.socialLinks ?? []}>
+                {(href) => (
+                  <a href={href} class="hover:text-slate-900">
+                    {new URL(href).hostname}
+                  </a>
+                )}
+              </For>
+              <Show when={settings()?.footerCta}>{(cta) => <CtaLink cta={cta()} />}</Show>
+            </div>
+          </div>
+        </footer>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
