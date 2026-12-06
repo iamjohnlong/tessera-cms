@@ -186,6 +186,51 @@ export default defineSchema({
     .index("by_entry", ["entryId"])
     .index("by_entry_author", ["entryId", "createdBy"]),
 
+  /**
+   * Who has an entry open: one row per editor session, refreshed while it stays open, with the
+   * field it has focus in. Rows older than a few heartbeats count as gone.
+   */
+  presence: defineTable({
+    entryId: v.id("entries"),
+    userId: v.string(),
+    session: v.string(),
+    field: v.optional(v.string()),
+    lastSeen: v.number(),
+  })
+    .index("by_entry", ["entryId", "lastSeen"])
+    .index("by_session", ["session"])
+    .index("by_lastSeen", ["lastSeen"]),
+
+  /** Comments on an entry or one of its fields (by apiId); replies point at their thread. */
+  comments: defineTable({
+    projectId: v.id("projects"),
+    entryId: v.id("entries"),
+    field: v.optional(v.string()),
+    parentId: v.optional(v.id("comments")),
+    body: v.string(),
+    authorId: v.string(),
+    mentions: v.array(v.string()),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.string()),
+  })
+    .index("by_entry", ["entryId"])
+    .index("by_parent", ["parentId"]),
+
+  /** In-app notifications: someone mentioned you, or replied in a thread you're in. */
+  notifications: defineTable({
+    userId: v.string(),
+    projectId: v.id("projects"),
+    kind: v.union(v.literal("mention"), v.literal("reply")),
+    entryId: v.id("entries"),
+    commentId: v.id("comments"),
+    actorId: v.string(),
+    readAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_unread", ["userId", "readAt"])
+    .index("by_comment", ["commentId"])
+    .index("by_entry", ["entryId"]),
+
   /** Entries a member starred, for the command menu. */
   favorites: defineTable({
     userId: v.string(),

@@ -257,7 +257,8 @@ export async function deleteEntryEverywhere(
     .withIndex("by_entry_revision", (q) => q.eq("entryId", entryId))
     .collect();
   for (const version of versions) await ctx.db.delete(version._id);
-  const [history, favorites] = await Promise.all([
+  // Everything else that hangs off the entry goes with it.
+  const [history, favorites, comments, notifications, presence] = await Promise.all([
     ctx.db
       .query("draftHistory")
       .withIndex("by_entry", (q) => q.eq("entryId", entryId))
@@ -266,7 +267,21 @@ export async function deleteEntryEverywhere(
       .query("favorites")
       .withIndex("by_entry", (q) => q.eq("entryId", entryId))
       .collect(),
+    ctx.db
+      .query("comments")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .collect(),
+    ctx.db
+      .query("notifications")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .collect(),
+    ctx.db
+      .query("presence")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .collect(),
   ]);
-  for (const row of [...history, ...favorites]) await ctx.db.delete(row._id);
+  for (const row of [...history, ...favorites, ...comments, ...notifications, ...presence]) {
+    await ctx.db.delete(row._id);
+  }
   await ctx.db.delete(entryId);
 }

@@ -24,6 +24,7 @@ import {
 } from "@ui-sdk/solid/menu";
 import { Loading } from "solid-js";
 import { api } from "~/lib/convex";
+import { NotificationsMenu } from "./Notifications";
 
 /**
  * The Studio's frame: a collapsible sidebar (header, navigation, account) beside the page, whose
@@ -52,7 +53,10 @@ export function AppShell(props: {
           <SidebarTrigger />
           <div class="mr-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
           {props.breadcrumbs}
-          <div class="ml-auto flex items-center gap-2">{props.actions}</div>
+          <div class="ml-auto flex items-center gap-2">
+            {props.actions}
+            <NotificationsMenu />
+          </div>
         </header>
         <main class="min-w-0 flex-1">{props.children}</main>
       </SidebarInset>

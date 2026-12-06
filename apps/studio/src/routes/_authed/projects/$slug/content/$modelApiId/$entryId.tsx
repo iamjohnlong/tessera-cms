@@ -1,8 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import type { ModelDef } from "@tessera/core";
 import { Button } from "@tessera/ui";
-import { createEffect, Show } from "solid-js";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/solid/segmented-control";
+import { createEffect, createSignal, Show } from "solid-js";
 import { z } from "zod";
+import { CommentsPanel, FieldCommentButton } from "~/components/entries/CommentsPanel";
 import {
   EntryEditor,
   EntryHistory,
@@ -65,6 +71,12 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
   const params = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const [panel, setPanel] = createSignal<"comments" | "history">("comments");
+  const [commentField, setCommentField] = createSignal<string | null>(null);
+  const openComments = (field: string) => {
+    setCommentField(field);
+    setPanel("comments");
+  };
   const previewOpen = () => search().preview === true && props.entry !== null;
   const toList = () =>
     navigate({
@@ -130,10 +142,39 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
             replace: true,
           })
         }
+        fieldAddon={(field) => (
+          <Show when={props.entry}>
+            {(entry) => (
+              <FieldCommentButton entryId={entry().id} field={field} onOpen={openComments} />
+            )}
+          </Show>
+        )}
         onDeleted={toList}
         onLocaleChange={(locale) => void navigate({ search: (prev) => ({ ...prev, locale }) })}
       />
-      <Show when={props.entry}>{(entry) => <EntryHistory entryId={entry().id} />}</Show>
+      <Show when={props.entry}>
+        {(entry) => (
+          <aside class="flex w-80 shrink-0 flex-col gap-4" aria-label="Comments and history">
+            <SegmentedControl<"comments" | "history">
+              aria-label="Show"
+              value={panel()}
+              onValueChange={(value) => value && setPanel(value)}
+            >
+              <SegmentedControlIndicator />
+              <SegmentedControlItem value="comments">Comments</SegmentedControlItem>
+              <SegmentedControlItem value="history">History</SegmentedControlItem>
+            </SegmentedControl>
+            <Show when={panel() === "comments"} fallback={<EntryHistory entryId={entry().id} />}>
+              <CommentsPanel
+                entryId={entry().id}
+                model={props.model}
+                field={commentField()}
+                onFieldChange={setCommentField}
+              />
+            </Show>
+          </aside>
+        )}
+      </Show>
     </div>
   );
 }

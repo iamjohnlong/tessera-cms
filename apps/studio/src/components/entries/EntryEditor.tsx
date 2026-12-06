@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { isDeepEqual, type ModelDef } from "@tessera/core";
+import { type FieldDef, isDeepEqual, type ModelDef } from "@tessera/core";
 import { Badge, Button, SelectField } from "@tessera/ui";
 import {
   AlertDialog,
@@ -30,6 +30,7 @@ import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { FieldInput } from "./FieldInput";
 import { type FormValues, toData, toFormValues } from "./formValues";
+import { FieldPresence, PresenceAvatars, usePresence } from "./Presence";
 
 export type EntryView = NonNullable<FunctionReturnType<typeof api.entries.get>>;
 
@@ -89,6 +90,8 @@ export function EntryEditor(props: {
   breadcrumb?: JSX.Element;
   /** Extra actions before Delete, e.g. the preview. */
   actions?: JSX.Element;
+  /** Shown next to each field's label, e.g. its comments. */
+  fieldAddon?: (field: FieldDef) => JSX.Element;
   /** Called once a new entry's first save (and publish, when publishing) has succeeded. */
   onCreated: (entryId: Id<"entries">) => void | Promise<void>;
   onDeleted: () => void | Promise<void>;
@@ -204,6 +207,8 @@ export function EntryEditor(props: {
 
   // Autosave: a saved entry's draft is saved once editing pauses, and when the editor closes.
   // A new entry waits for its first explicit save, so typing doesn't create entries.
+  const savedId = () => props.entry?.id ?? createdId();
+  const setFocusField = usePresence(savedId);
   const autosaving = () => Boolean(props.entry || createdId()) && canSave();
   const autosave = async () => {
     if (busy()) return;
@@ -294,6 +299,16 @@ export function EntryEditor(props: {
               {isPublished() ? "PUBLISHED" : "DRAFT"}
             </Badge>
           </Show>
+          <Show when={savedId()}>
+            {(entryId) => (
+              <PresenceAvatars
+                entryId={entryId()}
+                fieldName={(apiId) =>
+                  props.model.fields.find((field) => field.apiId === apiId)?.displayName ?? apiId
+                }
+              />
+            )}
+          </Show>
           <Show when={autosaving()}>
             <span class="text-xs text-muted" role="status">
               {SAVE_STATE_LABELS[saveState()]}
@@ -349,14 +364,32 @@ export function EntryEditor(props: {
         fallback={<p class="text-sm text-muted">This model has no fields yet.</p>}
       >
         {(field) => (
-          <FieldInput
-            field={field}
-            path={field.apiId}
-            value={form.values()[field.apiId]}
-            onValueChange={(next) => form.setValue(field.apiId, next)}
-            errors={form.errors()}
-            locale={props.locale}
-          />
+          // Focus inside a field is shared with the others who have the entry open.
+          <div
+            class="relative"
+            onFocusIn={() => setFocusField(field.apiId)}
+            onFocusOut={(event) => {
+              const next = event.relatedTarget;
+              if (!(next instanceof Node && event.currentTarget.contains(next))) {
+                setFocusField(null);
+              }
+            }}
+          >
+            <div class="absolute top-0 right-0 flex items-center gap-2">
+              <Show when={savedId()}>
+                {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
+              </Show>
+              {props.fieldAddon?.(field)}
+            </div>
+            <FieldInput
+              field={field}
+              path={field.apiId}
+              value={form.values()[field.apiId]}
+              onValueChange={(next) => form.setValue(field.apiId, next)}
+              errors={form.errors()}
+              locale={props.locale}
+            />
+          </div>
         )}
       </For>
       <AlertDialog controller={confirmDelete.controller}>
@@ -383,7 +416,7 @@ export function EntryEditor(props: {
 export function EntryHistory(props: { entryId: Id<"entries"> }) {
   const versions = useQuery(() => convexQuery(api.entries.versions, { entryId: props.entryId }));
   return (
-    <aside class="w-64 shrink-0" aria-label="Versions">
+    <section aria-label="Versions">
       <h2 class="mb-3 text-sm font-semibold">Versions</h2>
       <Loading fallback={<Spinner />}>
         <Show
@@ -420,7 +453,7 @@ export function EntryHistory(props: { entryId: Id<"entries"> }) {
       <Loading fallback={<Spinner />}>
         <DraftHistory entryId={props.entryId} />
       </Loading>
-    </aside>
+    </section>
   );
 }
 
