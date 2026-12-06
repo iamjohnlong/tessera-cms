@@ -362,9 +362,12 @@ function checkModel(
     }
 
     const config = field.config ?? {};
-    if (field.type === "reference") {
+    // Reference fields point at entries; rich text fields may embed entries of allowed models.
+    if (field.type === "reference" || field.type === "richText") {
       const allowed = config.allowedModelIds ?? [];
-      if (allowed.length === 0) push(path, "A reference field needs at least one allowed model");
+      if (allowed.length === 0 && field.type === "reference") {
+        push(path, "A reference field needs at least one allowed model");
+      }
       for (const targetId of allowed) {
         const target = modelsById.get(targetId);
         const deleted = deletedModels.get(targetId);
@@ -376,7 +379,12 @@ function checkModel(
           );
         } else if (!target) push(path, `Allowed model "${targetId}" doesn't exist`);
         else if (target.kind === "component") {
-          push(path, `A reference can't target component "${target.apiId}"; use a component field`);
+          push(
+            path,
+            field.type === "reference"
+              ? `A reference can't target component "${target.apiId}"; use a component field`
+              : `Rich text can't embed component "${target.apiId}"; embed entries of models`,
+          );
         }
       }
     }

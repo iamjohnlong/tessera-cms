@@ -105,6 +105,9 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
   if (regex) validations.pattern = pattern?.regex === regex ? pattern : { regex };
   const config: FieldConfig = {};
   if (values.type === "reference") config.allowedModelIds = values.allowedModelIds;
+  if (values.type === "richText" && values.allowedModelIds.length > 0) {
+    config.allowedModelIds = values.allowedModelIds;
+  }
   if (values.type === "component") config.allowedComponentIds = values.allowedComponentIds;
   if (values.type === "enum" && values.enumerationId) config.enumerationId = values.enumerationId;
   if (values.type === "slug" && values.slugSourceFieldId) {
@@ -242,6 +245,16 @@ export function FieldDrawer(props: { model: ModelDef; field?: FieldDef }) {
       <Show when={type() === "reference"}>
         <MultiSelectField
           label="Allowed models"
+          options={modelOptions((model) => model.kind !== "component")}
+          value={form.values().allowedModelIds}
+          onValueChange={(value) => form.setValue("allowedModelIds", value)}
+        />
+      </Show>
+      <Show when={type() === "richText"}>
+        <MultiSelectField
+          label="Embeddable models"
+          description="Editors can embed entries of these models in the text. Leave empty for none."
+          placeholder="None"
           options={modelOptions((model) => model.kind !== "component")}
           value={form.values().allowedModelIds}
           onValueChange={(value) => form.setValue("allowedModelIds", value)}

@@ -222,7 +222,11 @@ const postFields = [
   field("slug", "slug", { unique: true, filterable: true }),
   field("category", "enum", { filterable: true, config: { enumerationId: category } }),
   field("excerpt", "text", { localized: true, searchable: true, validations: { maxLength: 300 } }),
-  field("body", "richText", { localized: true, searchable: true }),
+  field("body", "richText", {
+    localized: true,
+    searchable: true,
+    config: { allowedModelIds: [author] },
+  }),
   field("readingMinutes", "int", { filterable: true, validations: { min: 1, max: 120 } }),
   field("rating", "float", { validations: { min: 0, max: 5 } }),
   field("featured", "boolean", { filterable: true }),

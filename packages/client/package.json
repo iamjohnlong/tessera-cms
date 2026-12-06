@@ -12,7 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "convex": "catalog:"
+    "convex": "catalog:",
+    "@tessera/core": "workspace:*"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
-import { richTextToHtml } from "@tessera/client";
+import { escapeHtml, richTextToHtml } from "@tessera/client";
 import { For, Show } from "solid-js";
 import { POST, type PostData } from "~/lib/queries";
 import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
@@ -78,8 +78,23 @@ function PostPage() {
               Not translated yet: showing the English version.
             </p>
           </Show>
-          {/* richTextToHtml escapes text and drops unsafe links, so its HTML is safe to insert. */}
-          <div class="prose-body mt-8" innerHTML={richTextToHtml(post().body?.json)} />
+          {/* richTextToHtml escapes text and drops unsafe links, and embeds are escaped here,
+              so the HTML is safe to insert. */}
+          <div
+            class="prose-body mt-8"
+            innerHTML={richTextToHtml(post().body?.json, {
+              renderEmbed: (entryId) => {
+                const author = post().body?.references.find((entry) => entry.id === entryId);
+                return author
+                  ? `<aside class="my-6 rounded-xl border border-slate-200 p-4"><strong>${escapeHtml(author.name)}</strong>${
+                      author.bio
+                        ? `<p class="mt-1 text-sm text-slate-600">${escapeHtml(author.bio)}</p>`
+                        : ""
+                    }</aside>`
+                  : "";
+              },
+            })}
+          />
           <div class="mt-8 flex flex-wrap gap-2 text-xs">
             <For each={post().platforms}>
               {(platform) => <span class="rounded bg-slate-100 px-2 py-1">{platform}</span>}

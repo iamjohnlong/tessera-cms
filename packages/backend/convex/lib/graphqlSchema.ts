@@ -5,6 +5,12 @@ import {
   INDEXABLE_TYPES,
   isComponentValue,
   type ModelDef,
+  parseRichText,
+  type RichTextNode,
+  richTextEmbeds,
+  richTextToHtml,
+  richTextToMarkdown,
+  richTextToPlainText,
   type SchemaSnapshot,
 } from "@tessera/core";
 import {
@@ -127,21 +133,39 @@ const LocationType = new GraphQLObjectType<{ lat: number; lng: number }>({
   },
 });
 
-/** Plain text of a ProseMirror document: its text nodes, blocks separated by newlines. */
-function richTextToText(node: unknown): string {
-  if (typeof node !== "object" || node === null) return "";
-  const text = "text" in node && typeof node.text === "string" ? node.text : "";
-  const content = "content" in node && Array.isArray(node.content) ? node.content : [];
-  const inner = content.map(richTextToText);
-  return text + inner.join("type" in node && node.type === "paragraph" ? "" : "\n");
+/** A rich text value as its resolvers see it: the parsed document and where it was read. */
+interface RichTextSource {
+  document: RichTextNode;
+  scope: QueryScope;
 }
 
-const RichTextType = new GraphQLObjectType<unknown>({
-  name: "RichText",
-  fields: {
-    json: { type: new GraphQLNonNull(JsonScalar), resolve: (value) => value },
-    text: { type: new GraphQLNonNull(GraphQLString), resolve: (value) => richTextToText(value) },
+const richTextFields = (): GraphQLFieldConfigMap<RichTextSource, GraphQLContext> => ({
+  json: {
+    type: new GraphQLNonNull(JsonScalar),
+    description: "The document as ProseMirror JSON.",
+    resolve: (value) => value.document,
   },
+  html: {
+    type: new GraphQLNonNull(GraphQLString),
+    description: "HTML. Embedded entries are left out; render them from `json` and `references`.",
+    resolve: (value) => richTextToHtml(value.document),
+  },
+  markdown: {
+    type: new GraphQLNonNull(GraphQLString),
+    description: "Markdown with GitHub tables. Embedded entries are left out.",
+    resolve: (value) => richTextToMarkdown(value.document),
+  },
+  text: {
+    type: new GraphQLNonNull(GraphQLString),
+    description: "Plain text, blocks separated by blank lines.",
+    resolve: (value) => richTextToPlainText(value.document),
+  },
+});
+
+/** Rich text of fields that don't embed entries. */
+const RichTextType = new GraphQLObjectType<RichTextSource, GraphQLContext>({
+  name: "RichText",
+  fields: richTextFields,
 });
 
 const SCALARS: Partial<Record<FieldType, GraphQLScalarType>> = {
@@ -244,6 +268,40 @@ export function buildContentSchema(
     return union;
   };
 
+  const richTextTypes = new Map<string, GraphQLObjectType<RichTextSource, GraphQLContext>>();
+
+  /**
+   * `RichText`, or for a field that embeds entries a type of its own named after the field,
+   * with `references`: the embedded entries, resolved in the stage and locales being read.
+   */
+  const richTextType = (owner: ModelDef, field: FieldDef) => {
+    const allowed = field.config?.allowedModelIds ?? [];
+    if (allowed.length === 0) return RichTextType;
+    const name = `${owner.apiId}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}RichText`;
+    let type = richTextTypes.get(name);
+    if (!type) {
+      type = new GraphQLObjectType<RichTextSource, GraphQLContext>({
+        name,
+        fields: () => ({
+          ...richTextFields(),
+          references: {
+            type: nonNull(new GraphQLList(nonNull(targetType(owner, field, allowed)))),
+            description:
+              "The entries the text embeds, in document order. Ones missing from this stage are left out.",
+            resolve: async (value) => {
+              const views = await Promise.all(
+                richTextEmbeds(value.document).map((id) => loadView(value.scope, id)),
+              );
+              return views.flatMap((view) => (view ? [toSource(view, value.scope)] : []));
+            },
+          },
+        }),
+      });
+      richTextTypes.set(name, type);
+    }
+    return type;
+  };
+
   const outputType = (owner: ModelDef, field: FieldDef): GraphQLOutputType => {
     let base: GraphQLNullableOutputType;
     switch (field.type) {
@@ -254,7 +312,7 @@ export function buildContentSchema(
         base = LocationType;
         break;
       case "richText":
-        base = RichTextType;
+        base = richTextType(owner, field);
         break;
       case "reference":
         base = targetType(owner, field, field.config?.allowedModelIds ?? []);
@@ -288,6 +346,12 @@ export function buildContentSchema(
         data: item.data as ApiData,
         scope: source.scope,
       } satisfies Source;
+    }
+    if (field.type === "richText") {
+      const parsed = parseRichText(item, { embeds: true });
+      return "document" in parsed
+        ? ({ document: parsed.document, scope: source.scope } satisfies RichTextSource)
+        : null;
     }
     return item;
   };

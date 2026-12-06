@@ -1,4 +1,5 @@
 import { type ApiData, type EntryIssue, type EntryIssueCode, isComponentValue } from "./entryData";
+import { parseRichText } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 export type ValidationMode = "draft" | "publish";
@@ -180,16 +181,9 @@ function validateItem(
         push("type", `${name} must be an entry id`);
       return;
     case "richText": {
-      const isDoc =
-        typeof value === "object" &&
-        value !== null &&
-        "type" in value &&
-        value.type === "doc" &&
-        "content" in value &&
-        Array.isArray(value.content);
-      if (!isDoc) {
-        push("type", `${name} must be a rich text document`);
-      }
+      const embeds = (field.config?.allowedModelIds?.length ?? 0) > 0;
+      const parsed = parseRichText(value, { embeds });
+      if ("problem" in parsed) push("type", `${name} ${parsed.problem}`);
       return;
     }
     case "component": {

@@ -2,6 +2,7 @@ import {
   buildSearchText,
   indexValues,
   type ModelDef,
+  referencedEntryIds,
   type StoredData,
   UNIQUE_CAPABLE_TYPES,
 } from "@tessera/core";
@@ -46,10 +47,9 @@ export async function reindexDocument(
         entryId: doc.entryId,
       });
     }
-    if (field.type !== "reference") continue;
-    const targets = Array.isArray(value) ? value : [value];
-    for (const [position, target] of targets.entries()) {
-      const toEntryId = typeof target === "string" ? ctx.db.normalizeId("entries", target) : null;
+    // References and rich text embeds both become reference rows (reverse lookups, "where used").
+    for (const [position, target] of referencedEntryIds(field, value).entries()) {
+      const toEntryId = ctx.db.normalizeId("entries", target);
       if (!toEntryId) continue;
       await ctx.db.insert("entryReferences", {
         environmentId: doc.environmentId,

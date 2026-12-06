@@ -6,5 +6,6 @@ export * from "./ids";
 export * from "./indexing";
 export * from "./ops";
 export * from "./previewUrl";
+export * from "./richText";
 export * from "./schemaTypes";
 export * from "./validateEntry";

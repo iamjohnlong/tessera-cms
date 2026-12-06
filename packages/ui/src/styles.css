@@ -53,3 +53,104 @@ body {
   color: var(--ui-foreground);
   font-family: var(--ui-font-sans);
 }
+
+/* Rich text: the Studio's editor content (Tiptap/ProseMirror). */
+@layer components {
+  .rich-text {
+    line-height: 1.6;
+
+    & > * + * {
+      margin-top: 0.75em;
+    }
+    & h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+    & h2 {
+      font-size: 1.25rem;
+      font-weight: 650;
+    }
+    & h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    & h4 {
+      font-weight: 600;
+    }
+    & ul {
+      list-style: disc;
+      padding-left: 1.5rem;
+    }
+    & ol {
+      list-style: decimal;
+      padding-left: 1.5rem;
+    }
+    & li > * + * {
+      margin-top: 0.25em;
+    }
+    & blockquote {
+      border-left: 3px solid var(--ui-border);
+      padding-left: 1rem;
+      color: var(--ui-muted-foreground);
+    }
+    & code {
+      border-radius: 0.25rem;
+      background: var(--ui-muted);
+      padding: 0.1em 0.3em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+    & pre {
+      overflow-x: auto;
+      border-radius: 0.5rem;
+      background: #0f172a;
+      padding: 0.75rem 1rem;
+      color: #e2e8f0;
+
+      & code {
+        background: none;
+        padding: 0;
+        color: inherit;
+      }
+    }
+    & a {
+      color: var(--ui-primary);
+      text-decoration: underline;
+    }
+    & hr {
+      border: 0;
+      border-top: 1px solid var(--ui-border);
+      margin-block: 1.25em;
+    }
+    & table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    & th,
+    & td {
+      border: 1px solid var(--ui-border);
+      padding: 0.35rem 0.5rem;
+      vertical-align: top;
+      text-align: left;
+    }
+    & th {
+      background: var(--ui-muted);
+      font-weight: 600;
+    }
+    & .selectedCell {
+      background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+    }
+    & .ProseMirror-selectednode {
+      outline: 2px solid var(--ui-ring);
+      outline-offset: 2px;
+    }
+    & p.is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+      float: left;
+      height: 0;
+      pointer-events: none;
+      color: var(--ui-muted-foreground);
+    }
+  }
+}

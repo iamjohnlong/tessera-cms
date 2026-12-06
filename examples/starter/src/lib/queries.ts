@@ -101,7 +101,11 @@ export interface PostData {
   post: {
     title: string;
     excerpt: string | null;
-    body: { json: RichTextNode } | null;
+    /** `references` are the entries the body embeds (authors), for rendering embeds. */
+    body: {
+      json: RichTextNode;
+      references: { id: string; name: string; bio: string | null }[];
+    } | null;
     publishedOn: string | null;
     readingMinutes: number | null;
     rating: number | null;
@@ -123,7 +127,8 @@ export interface PostData {
 
 export const POST = `query Post($slug: String!, $locales: [Locale!]) {
   post(where: { slug: $slug }, locales: $locales) {
-    title excerpt body { json } publishedOn readingMinutes rating category difficulty
+    title excerpt publishedOn readingMinutes rating category difficulty
+    body { json references { ... on Author { id name bio } } }
     platforms tags localizations
     seo { metaTitle metaDescription }
     author { name bio website avatarColor }

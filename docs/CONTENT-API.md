@@ -33,18 +33,20 @@ A singleton `Settings` gets one field, `settings(stage, locales)`.
 
 Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`, `localizations` and `documentInStages`, plus its fields:
 
-| Field type                                      | GraphQL type                                                               |
-| ----------------------------------------------- | -------------------------------------------------------------------------- |
-| String, Text, Markdown, Slug, Email, URL, Color | `String`                                                                   |
-| Integer, Float, Boolean                         | `Int`, `Float`, `Boolean`                                                  |
-| Date, Date & time                               | `Date` (`YYYY-MM-DD`), `DateTime` (ISO 8601, UTC)                          |
-| JSON                                            | `Json`                                                                     |
-| Location                                        | `Location { latitude longitude }`                                          |
-| Rich text                                       | `RichText { json text }`                                                   |
-| Enumeration                                     | the enumeration's enum type                                                |
-| Reference, Component                            | the target type, or a union `<Model><Field>Union` when several are allowed |
+| Field type                                      | GraphQL type                                                                                          |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| String, Text, Markdown, Slug, Email, URL, Color | `String`                                                                                              |
+| Integer, Float, Boolean                         | `Int`, `Float`, `Boolean`                                                                             |
+| Date, Date & time                               | `Date` (`YYYY-MM-DD`), `DateTime` (ISO 8601, UTC)                                                     |
+| JSON                                            | `Json`                                                                                                |
+| Location                                        | `Location { latitude longitude }`                                                                     |
+| Rich text                                       | `RichText { json html markdown text }`; with embeds `<Model><Field>RichText`, which adds `references` |
+| Enumeration                                     | the enumeration's enum type                                                                           |
+| Reference, Component                            | the target type, or a union `<Model><Field>Union` when several are allowed                            |
 
 List fields are lists. Fields are nullable, since drafts may lack required values.
+
+**Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (http(s), mailto, relative), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
 
 ## Filters
 
@@ -77,7 +79,7 @@ const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) 
 subscription.unsubscribe();
 ```
 
-Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links.
+Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`).
 
 [`examples/starter`](../examples/starter) is a TanStack Start site built this way.
 

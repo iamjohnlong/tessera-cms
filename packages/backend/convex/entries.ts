@@ -3,6 +3,7 @@ import {
   type EntryIssue,
   isMissingValue,
   type ModelDef,
+  referencedEntryIds,
   type SchemaSnapshot,
   slugify,
   splitByLocalization,
@@ -77,7 +78,10 @@ function fillSlugs(model: ModelDef, data: ApiData): void {
   }
 }
 
-/** Every reference must point to an existing entry of an allowed model in the same environment. */
+/**
+ * Every reference, and every entry a rich text field embeds, must be an existing entry of an
+ * allowed model in the same environment.
+ */
 async function checkReferences(
   ctx: MutationCtx,
   model: ModelDef,
@@ -86,18 +90,20 @@ async function checkReferences(
 ): Promise<EntryIssue[]> {
   const errors: EntryIssue[] = [];
   for (const field of model.fields) {
-    if (field.type !== "reference" || data[field.apiId] == null) continue;
-    const value = data[field.apiId];
-    const ids = Array.isArray(value) ? value : [value];
+    if (data[field.apiId] == null) continue;
+    const ids = referencedEntryIds(field, data[field.apiId]);
     const allowed = field.config?.allowedModelIds ?? [];
     for (const [index, id] of ids.entries()) {
-      const entryId = typeof id === "string" ? ctx.db.normalizeId("entries", id) : null;
+      const entryId = ctx.db.normalizeId("entries", id);
       const target = entryId ? await ctx.db.get(entryId) : null;
       if (!target || target.environmentId !== environmentId || !allowed.includes(target.modelId)) {
         errors.push({
-          path: field.list ? `${field.apiId}[${index}]` : field.apiId,
+          path: field.list && field.type === "reference" ? `${field.apiId}[${index}]` : field.apiId,
           code: "type",
-          message: `${field.displayName} must reference an existing entry of an allowed model`,
+          message:
+            field.type === "reference"
+              ? `${field.displayName} must reference an existing entry of an allowed model`
+              : `${field.displayName} embeds an entry that doesn't exist or isn't allowed`,
         });
       }
     }
@@ -553,5 +559,152 @@ export const search = query({
       }),
     );
     return views.filter((view) => view !== null);
+  },
+});
+
+/** What pickers and reference fields show for an entry: its title, model and stages. */
+const summaryV = v.object({
+  id: v.id("entries"),
+  modelApiId: v.string(),
+  title: v.union(v.string(), v.null()),
+  documentInStages: v.array(v.string()),
+  updatedAt: v.number(),
+});
+
+/** The title field's value, when the model has a title field and the entry a text value. */
+function titleOf(model: ModelDef | undefined, view: EntryView): string | null {
+  const titleField = model?.fields.find((field) => field.id === model.titleFieldId);
+  const value = titleField ? view.data[titleField.apiId] : undefined;
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** Summaries of `entryIds` in draft, in order; null for ids that aren't entries here. */
+async function summarize(
+  ctx: QueryCtx,
+  environment: Doc<"environments">,
+  snapshot: SchemaSnapshot,
+  entryIds: readonly string[],
+  locale: string,
+) {
+  const chain = localeChain(environment, locale);
+  return await Promise.all(
+    entryIds.map(async (id) => {
+      const entryId = ctx.db.normalizeId("entries", id);
+      const entry = entryId ? await ctx.db.get(entryId) : null;
+      if (!entry || entry.environmentId !== environment._id) return null;
+      const view = await describeEntry(ctx, { entry, snapshot, stage: DRAFT, chain });
+      if (!view) return null;
+      const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+      return {
+        id: view.id,
+        modelApiId: view.modelApiId,
+        title: titleOf(model, view),
+        documentInStages: view.documentInStages,
+        updatedAt: view.updatedAt,
+      };
+    }),
+  );
+}
+
+/** Summaries of referenced or embedded entries, for showing them in the editor. */
+export const summaries = query({
+  args: {
+    environmentId: v.id("environments"),
+    entryIds: v.array(v.string()),
+    locale: v.string(),
+  },
+  returns: v.array(v.union(summaryV, v.null())),
+  handler: async (ctx, args) => {
+    const environment = await loadEnvironment(ctx, args.environmentId);
+    await requirePermission(ctx, environment.projectId, "content:read");
+    if (args.entryIds.length > MAX_PAGE_SIZE) {
+      fail("VALIDATION_FAILED", `Ask for at most ${MAX_PAGE_SIZE} entries at once`);
+    }
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    return await summarize(ctx, environment, snapshot, args.entryIds, args.locale);
+  },
+});
+
+const PICK_LIMIT = 20;
+/** How many recent drafts per model a title search looks through. */
+const TITLE_SCAN = 200;
+
+/**
+ * Entries to choose from for a reference or an embed, newest first: the most recently edited
+ * drafts of the allowed models, or, with `text`, those whose title contains it (among each
+ * model's recent drafts) or whose searchable fields match it.
+ */
+export const pick = query({
+  args: {
+    environmentId: v.id("environments"),
+    modelIds: v.array(v.string()),
+    locale: v.string(),
+    text: v.string(),
+  },
+  returns: v.array(summaryV),
+  handler: async (ctx, args) => {
+    const environment = await loadEnvironment(ctx, args.environmentId);
+    await requirePermission(ctx, environment.projectId, "content:read");
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const models = snapshot.models.filter(
+      (model) => args.modelIds.includes(model.id) && model.kind !== "component",
+    );
+    const text = args.text.trim();
+    const recentDocs = (modelId: string, locale: string, take: number) =>
+      ctx.db
+        .query("entryDocuments")
+        .withIndex("by_list", (q) =>
+          q
+            .eq("environmentId", environment._id)
+            .eq("modelId", modelId)
+            .eq("stage", DRAFT)
+            .eq("locale", locale),
+        )
+        .order("desc")
+        .take(take);
+
+    const found = new Map<string, number>();
+    const add = (doc: Doc<"entryDocuments">) => {
+      found.set(doc.entryId, Math.max(found.get(doc.entryId) ?? 0, doc.updatedAt));
+    };
+    for (const model of models) {
+      if (!text) {
+        for (const doc of await recentDocs(model.id, NEUTRAL_LOCALE, PICK_LIMIT)) add(doc);
+        continue;
+      }
+      const needle = text.toLocaleLowerCase();
+      const titleField = model.fields.find((field) => field.id === model.titleFieldId);
+      if (titleField) {
+        const docs = await recentDocs(
+          model.id,
+          titleField.localized ? args.locale : NEUTRAL_LOCALE,
+          TITLE_SCAN,
+        );
+        for (const doc of docs) {
+          const title = doc.data[titleField.id];
+          if (typeof title === "string" && title.toLocaleLowerCase().includes(needle)) add(doc);
+        }
+      }
+      for (const locale of [args.locale, NEUTRAL_LOCALE]) {
+        const hits = await ctx.db
+          .query("entryDocuments")
+          .withSearchIndex("search_text", (q) =>
+            q
+              .search("searchText", text)
+              .eq("environmentId", environment._id)
+              .eq("modelId", model.id)
+              .eq("stage", DRAFT)
+              .eq("locale", locale),
+          )
+          .take(PICK_LIMIT);
+        for (const doc of hits) add(doc);
+      }
+    }
+    const entryIds = [...found.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, PICK_LIMIT)
+      .map(([entryId]) => entryId);
+    const results = await summarize(ctx, environment, snapshot, entryIds, args.locale);
+    return results.filter((summary) => summary !== null);
   },
 });
