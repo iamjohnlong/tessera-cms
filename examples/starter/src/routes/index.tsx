@@ -3,11 +3,12 @@ import { For, Show } from "solid-js";
 import { Blocks } from "~/components/Blocks";
 import { PostCard } from "~/components/PostCard";
 import { HOME, type HomeData } from "~/lib/queries";
-import { createLive, localeChain, tessera } from "~/lib/tessera";
+import { createLive, localeChain, tesseraFor } from "~/lib/tessera";
 
 export const Route = createFileRoute("/")({
-  loaderDeps: ({ search }) => ({ locale: search.locale }),
-  loader: ({ deps }) => tessera.request<HomeData>(HOME, { locales: localeChain(deps.locale) }),
+  loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
+  loader: ({ deps }) =>
+    tesseraFor(deps.preview).request<HomeData>(HOME, { locales: localeChain(deps.locale) }),
   component: HomePage,
 });
 
@@ -17,6 +18,7 @@ function HomePage() {
     HOME,
     () => ({ locales: localeChain(search().locale) }),
     Route.useLoaderData(),
+    () => search().preview,
   );
 
   return (

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { EVENTS, type EventSummary, type EventsData } from "~/lib/queries";
-import { createLive, formatDate, type Locale, localeChain, tessera } from "~/lib/tessera";
+import { createLive, formatDate, type Locale, localeChain, tesseraFor } from "~/lib/tessera";
 
 /** "Now", rounded to the hour so the live query's variables stay stable while the page is open. */
 const currentHour = () => {
@@ -11,9 +11,12 @@ const currentHour = () => {
 };
 
 export const Route = createFileRoute("/events")({
-  loaderDeps: ({ search }) => ({ locale: search.locale }),
+  loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: ({ deps }) =>
-    tessera.request<EventsData>(EVENTS, { now: currentHour(), locales: localeChain(deps.locale) }),
+    tesseraFor(deps.preview).request<EventsData>(EVENTS, {
+      now: currentHour(),
+      locales: localeChain(deps.locale),
+    }),
   head: () => ({ meta: [{ title: "Events" }] }),
   component: EventsPage,
 });
@@ -25,6 +28,7 @@ function EventsPage() {
     EVENTS,
     () => ({ now, locales: localeChain(search().locale) }),
     Route.useLoaderData(),
+    () => search().preview,
   );
 
   return (

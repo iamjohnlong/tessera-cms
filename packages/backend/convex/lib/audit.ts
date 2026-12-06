@@ -11,7 +11,12 @@ export type AuditAction =
   | "entry.unpublish"
   | "entry.delete"
   | "token.create"
-  | "token.revoke";
+  | "token.revoke"
+  | "previewUrl.create"
+  | "previewUrl.update"
+  | "previewUrl.remove"
+  | "previewLink.create"
+  | "previewLink.revoke";
 
 export async function audit(
   ctx: MutationCtx,

@@ -1,4 +1,4 @@
-import { createClient, type Variables } from "@tessera/client";
+import { createClient, type TesseraClient, type Variables } from "@tessera/client";
 import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const url = import.meta.env.VITE_TESSERA_URL as string | undefined;
@@ -8,7 +8,34 @@ if (!url || !token) {
 }
 
 /** One client per runtime: route loaders use it on the server and in the browser. */
-export const tessera = createClient({ url, token });
+const deploymentUrl = url;
+const published = createClient({ url: deploymentUrl, token });
+
+/** Clients for preview tokens, most recently used last; old ones are closed. */
+const previews = new Map<string, TesseraClient>();
+const MAX_PREVIEW_CLIENTS = 20;
+
+/**
+ * The client for a request: the site's published-content client, or, in preview mode, one
+ * using the preview token the Studio put in the URL. Preview tokens read drafts by default, so
+ * the same queries show unpublished changes.
+ */
+export function tesseraFor(preview: string | undefined): TesseraClient {
+  if (!preview) return published;
+  let client = previews.get(preview);
+  if (client) {
+    previews.delete(preview);
+  } else {
+    client = createClient({ url: deploymentUrl, token: preview });
+    const oldest = previews.size >= MAX_PREVIEW_CLIENTS ? previews.keys().next().value : undefined;
+    if (oldest !== undefined) {
+      void previews.get(oldest)?.close();
+      previews.delete(oldest);
+    }
+  }
+  previews.set(preview, client);
+  return client;
+}
 
 export const LOCALES = ["en", "de"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -20,27 +47,27 @@ export const localeChain = (locale: Locale): Locale[] =>
 /**
  * Loader data that keeps itself current: it starts as `initial` (rendered on the server) and,
  * once in the browser, follows a live subscription to the same query, so publishing in the
- * Studio updates the page without a reload.
+ * Studio (or saving a draft, in preview mode) updates the page without a reload.
  */
 export function createLive<T>(
   query: string,
   variables: Accessor<Variables>,
   initial: Accessor<T>,
+  preview: Accessor<string | undefined>,
 ): Accessor<T> {
   const [latest, setLatest] = createSignal<{ key: string; data: T }>();
-  createEffect(
-    () => JSON.stringify(variables()),
-    (key) => {
-      const subscription = tessera.subscribe<T>(query, JSON.parse(key), (data) =>
-        setLatest({ key, data }),
-      );
-      return () => subscription.unsubscribe();
-    },
-  );
+  const keyOf = () => JSON.stringify([preview() ?? null, variables()]);
+  createEffect(keyOf, (key) => {
+    const [token, vars]: [string | null, Variables] = JSON.parse(key);
+    const subscription = tesseraFor(token ?? undefined).subscribe<T>(query, vars, (data) =>
+      setLatest({ key, data }),
+    );
+    return () => subscription.unsubscribe();
+  });
   // Results for earlier variables are ignored until the new subscription answers.
   return () => {
     const live = latest();
-    return live && live.key === JSON.stringify(variables()) ? live.data : initial();
+    return live && live.key === keyOf() ? live.data : initial();
   };
 }
 

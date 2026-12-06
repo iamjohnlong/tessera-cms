@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { z } from "zod";
 import { PostCard } from "~/components/PostCard";
 import { BLOG, type BlogData } from "~/lib/queries";
-import { createLive, type Locale, localeChain, tessera } from "~/lib/tessera";
+import { createLive, type Locale, localeChain, tesseraFor } from "~/lib/tessera";
 
 const CATEGORIES = ["News", "Guides", "Releases"] as const;
 
@@ -14,8 +14,13 @@ const variablesFor = (locale: Locale, category: string | undefined) => ({
 
 export const Route = createFileRoute("/blog/")({
   validateSearch: z.object({ category: z.enum(CATEGORIES).optional() }),
-  loaderDeps: ({ search }) => ({ locale: search.locale, category: search.category }),
-  loader: ({ deps }) => tessera.request<BlogData>(BLOG, variablesFor(deps.locale, deps.category)),
+  loaderDeps: ({ search }) => ({
+    locale: search.locale,
+    preview: search.preview,
+    category: search.category,
+  }),
+  loader: ({ deps }) =>
+    tesseraFor(deps.preview).request<BlogData>(BLOG, variablesFor(deps.locale, deps.category)),
   head: () => ({ meta: [{ title: "Blog" }] }),
   component: BlogPage,
 });
@@ -26,6 +31,7 @@ function BlogPage() {
     BLOG,
     () => variablesFor(search().locale, search().category),
     Route.useLoaderData(),
+    () => search().preview,
   );
   const chip = (active: boolean) =>
     `rounded-full px-3 py-1 text-sm ${active ? "bg-slate-900 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"}`;

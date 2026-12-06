@@ -5,5 +5,6 @@ export * from "./fieldTypes";
 export * from "./ids";
 export * from "./indexing";
 export * from "./ops";
+export * from "./previewUrl";
 export * from "./schemaTypes";
 export * from "./validateEntry";

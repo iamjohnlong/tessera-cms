@@ -200,7 +200,25 @@ export default defineSchema({
     expiresAt: v.optional(v.number()),
     lastUsedAt: v.optional(v.number()),
     createdBy: v.string(),
+    /**
+     * Preview tokens read drafts for a frontend's preview mode: `studioPreview` tokens back the
+     * Studio's side-by-side preview, `previewLink` tokens are shared links. Both expire. Absent
+     * on API tokens.
+     */
+    kind: v.optional(v.union(v.literal("studioPreview"), v.literal("previewLink"))),
+    /** The stage GraphQL reads when a query doesn't pass `stage`; PUBLISHED when absent. */
+    defaultStage: v.optional(v.string()),
   })
     .index("by_prefix", ["prefix"])
-    .index("by_project", ["projectId"]),
+    .index("by_project", ["projectId"])
+    .index("by_kind_expiry", ["kind", "expiresAt"]),
+
+  /** Where a frontend shows a model's entries; see `@tessera/core` previewUrl. */
+  previewUrls: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    modelId: v.string(),
+    name: v.string(),
+    template: v.string(),
+  }).index("by_env_model", ["environmentId", "modelId"]),
 });

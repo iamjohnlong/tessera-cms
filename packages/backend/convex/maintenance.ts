@@ -37,6 +37,15 @@ export const purgeModel = internalMutation({
   args: { environmentId: v.id("environments"), modelId: v.string(), cursor: cursorV },
   returns: v.null(),
   handler: async (ctx, args) => {
+    if (args.cursor === null) {
+      const previewUrls = await ctx.db
+        .query("previewUrls")
+        .withIndex("by_env_model", (q) =>
+          q.eq("environmentId", args.environmentId).eq("modelId", args.modelId),
+        )
+        .collect();
+      for (const row of previewUrls) await ctx.db.delete(row._id);
+    }
     const page = await ctx.db
       .query("entries")
       .withIndex("by_env_model", (q) =>
@@ -319,6 +328,14 @@ export const purgeEnvironment = internalMutation({
         .take(budget);
       for (const row of indexRows) await ctx.db.delete(row._id);
       budget -= indexRows.length;
+    }
+    if (budget > 0) {
+      const previewUrls = await ctx.db
+        .query("previewUrls")
+        .withIndex("by_env_model", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of previewUrls) await ctx.db.delete(row._id);
+      budget -= previewUrls.length;
     }
 
     if (budget === 0) {

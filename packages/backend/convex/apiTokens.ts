@@ -34,7 +34,12 @@ export const list = query({
       .query("apiTokens")
       .withIndex("by_project", (q) => q.eq("projectId", projectId))
       .take(500);
-    return tokens.map(({ projectId: _p, hash: _h, createdBy: _c, ...token }) => token);
+    // Preview tokens are listed and revoked from the preview settings.
+    return tokens
+      .filter((token) => token.kind === undefined)
+      .map(
+        ({ projectId: _p, hash: _h, createdBy: _c, kind: _k, defaultStage: _d, ...token }) => token,
+      );
   },
 });
 

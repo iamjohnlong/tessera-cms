@@ -35,13 +35,18 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
+import { PreviewPane } from "~/components/preview/PreviewPane";
 import { Spinner } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm, type FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 
-const searchSchema = z.object({ locale: z.string().optional() });
+const searchSchema = z.object({
+  locale: z.string().optional(),
+  /** Shows the frontend's preview next to the editor. */
+  preview: z.boolean().optional(),
+});
 
 export const Route = createFileRoute("/_authed/projects/$slug/content/$modelApiId/$entryId")({
   ssr: false,
@@ -186,7 +191,14 @@ function ExistingEntry(props: { model: ModelDef; entryId: Id<"entries">; locale:
 function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: string }) {
   const workspace = useWorkspace();
   const params = Route.useParams();
+  const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const previewOpen = () => search().preview === true && props.entry !== null;
+  const entryTitle = () => {
+    const titleField = props.model.fields.find((f) => f.id === props.model.titleFieldId);
+    const title = titleField ? props.entry?.data[titleField.apiId] : undefined;
+    return typeof title === "string" && title ? title : "Untitled";
+  };
   const create = useConvexMutation(api.entries.create);
   const update = useConvexMutation(api.entries.update);
   const publish = useConvexMutation(api.entries.publish);
@@ -330,7 +342,13 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
       ?.values.map((value) => ({ value: value.apiId, label: value.displayName })) ?? [];
 
   return (
-    <div class="flex gap-6 p-6">
+    <div
+      class={
+        previewOpen()
+          ? "grid grid-cols-1 items-start gap-6 p-6 xl:grid-cols-2"
+          : "flex items-start gap-6 p-6"
+      }
+    >
       <form
         class="flex min-w-0 flex-1 flex-col gap-4"
         aria-label={`${props.model.displayName} entry`}
@@ -358,6 +376,19 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
             </Show>
           </div>
           <div class="flex gap-2">
+            <Button
+              variant="outline"
+              aria-pressed={previewOpen() ? "true" : "false"}
+              disabled={!props.entry}
+              title={props.entry ? undefined : "Save the entry to preview it"}
+              onClick={() =>
+                void navigate({
+                  search: (prev) => ({ ...prev, preview: prev.preview ? undefined : true }),
+                })
+              }
+            >
+              {previewOpen() ? "Close preview" : "Preview"}
+            </Button>
             <Show when={props.entry}>
               <Button variant="destructive" disabled={busy()} onClick={() => void onDelete()}>
                 Delete
@@ -483,7 +514,23 @@ function EntryEditor(props: { model: ModelDef; entry: EntryView | null; locale: 
           }}
         </For>
       </form>
-      <Show when={props.entry}>{(entry) => <EntryHistory entryId={entry().id} />}</Show>
+      <Show
+        when={previewOpen() && props.entry}
+        fallback={
+          <Show when={props.entry}>{(entry) => <EntryHistory entryId={entry().id} />}</Show>
+        }
+      >
+        {(entry) => (
+          <div class="sticky top-20 flex h-[calc(100svh-6.5rem)] min-h-96 flex-col">
+            <PreviewPane
+              model={props.model}
+              entry={entry()}
+              locale={props.locale}
+              title={entryTitle()}
+            />
+          </div>
+        )}
+      </Show>
       <AlertDialog controller={confirmDelete.controller}>
         <AlertDialogBackdrop />
         <AlertDialogContent>

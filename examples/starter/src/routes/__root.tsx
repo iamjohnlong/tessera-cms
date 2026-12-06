@@ -1,16 +1,30 @@
 /// <reference types="vite/client" />
-import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/solid-router";
+import {
+  createRootRoute,
+  HeadContent,
+  Link,
+  Outlet,
+  retainSearchParams,
+  Scripts,
+} from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { z } from "zod";
 import { CtaLink } from "~/components/Blocks";
 import { LAYOUT, type LayoutData } from "~/lib/queries";
-import { createLive, LOCALES, localeChain, tessera } from "~/lib/tessera";
+import { createLive, LOCALES, localeChain, tesseraFor } from "~/lib/tessera";
 import appCss from "~/styles/app.css?url";
 
 export const Route = createRootRoute({
-  validateSearch: z.object({ locale: z.enum(LOCALES).default("en") }),
-  loaderDeps: ({ search }) => ({ locale: search.locale }),
-  loader: ({ deps }) => tessera.request<LayoutData>(LAYOUT, { locales: localeChain(deps.locale) }),
+  validateSearch: z.object({
+    locale: z.enum(LOCALES).default("en"),
+    /** A preview token from the Studio: the site then shows drafts. */
+    preview: z.string().optional(),
+  }),
+  // Links keep the language and preview mode without each one passing them on.
+  search: { middlewares: [retainSearchParams(["locale", "preview"])] },
+  loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
+  loader: ({ deps }) =>
+    tesseraFor(deps.preview).request<LayoutData>(LAYOUT, { locales: localeChain(deps.locale) }),
   head: ({ loaderData }) => ({
     meta: [
       { charset: "utf-8" },
@@ -27,7 +41,12 @@ const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
 function RootComponent() {
   const search = Route.useSearch();
   const loaderData = Route.useLoaderData();
-  const layout = createLive(LAYOUT, () => ({ locales: localeChain(search().locale) }), loaderData);
+  const layout = createLive(
+    LAYOUT,
+    () => ({ locales: localeChain(search().locale) }),
+    loaderData,
+    () => search().preview,
+  );
   const settings = () => layout().siteSettings;
 
   return (
@@ -36,6 +55,21 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body class="min-h-screen bg-white font-sans text-slate-900 antialiased">
+        <Show when={search().preview}>
+          <div
+            role="status"
+            class="flex items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900"
+          >
+            <span>Preview: showing drafts, updated as they're saved.</span>
+            <Link
+              to="."
+              search={(prev) => ({ ...prev, preview: undefined })}
+              class="font-medium underline"
+            >
+              Exit preview
+            </Link>
+          </div>
+        </Show>
         <header class="border-b border-slate-200">
           <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
             <Link to="/" search={(prev) => ({ locale: prev.locale })} class="flex flex-col">

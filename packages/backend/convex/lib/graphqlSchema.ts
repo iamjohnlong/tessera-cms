@@ -57,6 +57,8 @@ export interface GraphQLContext {
   environment: Doc<"environments">;
   /** Stages the API token may read. */
   stages: readonly string[];
+  /** The stage read when a query doesn't name one (preview tokens: DRAFT). */
+  defaultStage?: string;
   views: QueryScope["views"];
 }
 
@@ -351,7 +353,11 @@ export function buildContentSchema(
   }
 
   const scopeArgs = {
-    stage: { type: stageEnum, description: "Defaults to PUBLISHED." },
+    stage: {
+      type: stageEnum,
+      description:
+        "Defaults to the token's default stage: DRAFT for preview tokens, else PUBLISHED.",
+    },
     locales: {
       type: new GraphQLList(new GraphQLNonNull(localeEnum)),
       description:
@@ -365,6 +371,7 @@ export function buildContentSchema(
   ): QueryScope => {
     const stage =
       args.stage ??
+      context.defaultStage ??
       (context.environment.stages.some((s) => s.apiId === "PUBLISHED") ? "PUBLISHED" : "DRAFT");
     if (!context.stages.includes(stage)) {
       throw new GraphQLError(`This token can't read the ${stage} stage`, {

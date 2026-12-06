@@ -44,11 +44,14 @@ interface GraphQLRequest {
 const errorBody = (message: string, code: string) =>
   JSON.stringify({ errors: [{ message, extensions: { code } }] });
 
-/** Runs a request against an environment; `stages` are the stages the caller may read. */
+/**
+ * Runs a request against an environment; `stages` are the stages the caller may read and
+ * `defaultStage` the one read when a query doesn't name one.
+ */
 async function run(
   ctx: QueryCtx,
   environment: Doc<"environments">,
-  stages: readonly string[],
+  access: { stages: readonly string[]; defaultStage?: string },
   request: GraphQLRequest,
 ): Promise<{ status: number; body: string }> {
   let variableValues: Record<string, unknown> | undefined;
@@ -86,7 +89,14 @@ async function run(
     source: request.query,
     variableValues,
     operationName: request.operationName,
-    contextValue: { ctx, snapshot, environment, stages, views: new Map() },
+    contextValue: {
+      ctx,
+      snapshot,
+      environment,
+      stages: access.stages,
+      ...(access.defaultStage ? { defaultStage: access.defaultStage } : {}),
+      views: new Map(),
+    },
   });
   return {
     status: result.data === undefined && result.errors ? 400 : 200,
@@ -124,7 +134,7 @@ export const execute = internalQuery({
   handler: async (ctx, { token: secret, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return { ...auth, touchTokenId: null };
-    const result = await run(ctx, auth.environment, auth.token.stages, request);
+    const result = await run(ctx, auth.environment, auth.token, request);
     const stale = (auth.token.lastUsedAt ?? 0) < Date.now() - LAST_USED_RESOLUTION_MS;
     return { ...result, touchTokenId: stale ? auth.token._id : null };
   },
@@ -137,7 +147,7 @@ export const live = query({
   handler: async (ctx, { token: secret, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return auth.body;
-    return (await run(ctx, auth.environment, auth.token.stages, request)).body;
+    return (await run(ctx, auth.environment, auth.token, request)).body;
   },
 });
 
@@ -150,6 +160,6 @@ export const studio = query({
     if (!environment) fail("NOT_FOUND", "Environment not found");
     await requirePermission(ctx, environment.projectId, "content:read");
     const stages = environment.stages.map((stage) => stage.apiId);
-    return (await run(ctx, environment, stages, request)).body;
+    return (await run(ctx, environment, { stages }, request)).body;
   },
 });

@@ -2,13 +2,13 @@ import { createFileRoute, notFound } from "@tanstack/solid-router";
 import { Show } from "solid-js";
 import { Blocks } from "~/components/Blocks";
 import { PAGE, type PageData } from "~/lib/queries";
-import { createLive, localeChain, tessera } from "~/lib/tessera";
+import { createLive, localeChain, tesseraFor } from "~/lib/tessera";
 
 /** Any published Page by slug, rendered from its blocks. */
 export const Route = createFileRoute("/$slug")({
-  loaderDeps: ({ search }) => ({ locale: search.locale }),
+  loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: async ({ params, deps }) => {
-    const data = await tessera.request<PageData>(PAGE, {
+    const data = await tesseraFor(deps.preview).request<PageData>(PAGE, {
       slug: params.slug,
       locales: localeChain(deps.locale),
     });
@@ -26,6 +26,7 @@ function PageRoute() {
     PAGE,
     () => ({ slug: params().slug, locales: localeChain(search().locale) }),
     Route.useLoaderData(),
+    () => search().preview,
   );
   return (
     <Show when={data().page}>

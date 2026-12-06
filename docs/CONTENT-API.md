@@ -26,7 +26,7 @@ For a model `Post` (plural `Posts`):
 
 A singleton `Settings` gets one field, `settings(stage, locales)`.
 
-- **`stage`** defaults to `PUBLISHED`. The token must be allowed to read the stage.
+- **`stage`** defaults to the token's default stage: `DRAFT` for preview tokens, `PUBLISHED` otherwise. The token must be allowed to read the stage.
 - **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. It defaults to the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`).
 - **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000.
 - **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`.
@@ -81,10 +81,21 @@ Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors`
 
 [`examples/starter`](../examples/starter) is a TanStack Start site built this way.
 
+## Previews
+
+**Settings → Previews** holds, per model, the URLs where a site shows an entry, e.g. `https://example.com/blog/{slug}?locale={locale}&preview={token}`. A placeholder is the apiId of one of the model's single text, number, date, boolean or enumeration fields, or one of `{id}`, `{locale}`, `{stage}`, `{token}`, `{model}` and `{environment}`. Values are URL-encoded.
+
+`{token}` is a **preview token**: an API token that can read every stage, defaults to `DRAFT` and expires. Use it in place of the site's own token for that visit, and the site's queries return drafts without changes. With the live client, saving a draft in the Studio updates the page at once.
+
+- The entry editor's **Preview** opens the URL next to the form, sized as a desktop, tablet or phone. Its token lasts two hours and is renewed while the preview is open.
+- **Share** copies a link with its own token, valid for an hour, a day or a week, for people without a Studio account. Active links are listed under **Settings → Previews**, where their creator or a project admin can revoke them.
+
+Preview tokens don't appear under API tokens. Expired ones are deleted every hour.
+
 ## Playground
 
 **API playground** in the Studio runs queries as the signed-in member (every stage is readable), with completion and errors from the live schema, a variables editor, the schema as SDL, and results that update as content changes.
 
 ## Errors
 
-Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token; HTTP 401), `FORBIDDEN` (the token can't read that stage), `QUERY_TOO_BROAD`, `BAD_REQUEST`.
+Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage), `QUERY_TOO_BROAD`, `BAD_REQUEST`.

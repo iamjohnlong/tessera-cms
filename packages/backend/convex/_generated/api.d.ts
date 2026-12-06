@@ -11,6 +11,7 @@
 import type * as apiTokens from "../apiTokens.js";
 import type * as auth from "../auth.js";
 import type * as changesets from "../changesets.js";
+import type * as crons from "../crons.js";
 import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
 import type * as graphql from "../graphql.js";
@@ -28,6 +29,7 @@ import type * as lib_graphqlSchema from "../lib/graphqlSchema.js";
 import type * as lib_snapshot from "../lib/snapshot.js";
 import type * as maintenance from "../maintenance.js";
 import type * as models from "../models.js";
+import type * as previews from "../previews.js";
 import type * as projects from "../projects.js";
 import type * as users from "../users.js";
 
@@ -41,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   apiTokens: typeof apiTokens;
   auth: typeof auth;
   changesets: typeof changesets;
+  crons: typeof crons;
   entries: typeof entries;
   environments: typeof environments;
   graphql: typeof graphql;
@@ -58,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   "lib/snapshot": typeof lib_snapshot;
   maintenance: typeof maintenance;
   models: typeof models;
+  previews: typeof previews;
   projects: typeof projects;
   users: typeof users;
 }>;

@@ -2,12 +2,12 @@ import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
 import { richTextToHtml } from "@tessera/client";
 import { For, Show } from "solid-js";
 import { POST, type PostData } from "~/lib/queries";
-import { createLive, formatDate, localeChain, tessera } from "~/lib/tessera";
+import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
 
 export const Route = createFileRoute("/blog/$slug")({
-  loaderDeps: ({ search }) => ({ locale: search.locale }),
+  loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: async ({ params, deps }) => {
-    const data = await tessera.request<PostData>(POST, {
+    const data = await tesseraFor(deps.preview).request<PostData>(POST, {
       slug: params.slug,
       locales: localeChain(deps.locale),
     });
@@ -33,6 +33,7 @@ function PostPage() {
     POST,
     () => ({ slug: params().slug, locales: localeChain(search().locale) }),
     Route.useLoaderData(),
+    () => search().preview,
   );
 
   return (

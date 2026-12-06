@@ -18,6 +18,14 @@ query in the browser: publish in the Studio and the open page updates without a 
 
 The token reaches the browser for live updates, so give it published-only access.
 
+## Preview mode
+
+The seed adds preview URLs for Post, Page, Event and Site settings that point here
+(`?preview={token}`; set `STARTER_URL` when seeding to point elsewhere). With a `preview` search
+parameter the site uses that token instead of its own, so every query reads drafts, a banner
+offers to leave preview mode, and links keep the parameter. Open an entry in the Studio and press
+**Preview** to see it next to the editor; saved drafts show up without a reload.
+
 ## Where things are
 
 | File                        | What it does                                                                             |

@@ -700,4 +700,26 @@ await entry(
   { de: { tagline: "Jeder Feldtyp an einem Ort" }, publish: true },
 );
 
+// Preview URLs pointing at examples/starter; STARTER_URL overrides where it runs.
+const starterUrl = (process.env.STARTER_URL ?? "http://localhost:3001").replace(/\/$/, "");
+const previewPaths: Record<string, string> = {
+  Post: "/blog/{slug}",
+  Page: "/{slug}",
+  Event: "/events",
+  SiteSettings: "/",
+};
+const { snapshot: finalSnapshot } = await client.query(api.models.getSnapshot, { environmentId });
+const existingUrls = await client.query(api.previews.listUrls, { environmentId });
+for (const [modelApiId, path] of Object.entries(previewPaths)) {
+  const model = finalSnapshot.models.find((candidate) => candidate.apiId === modelApiId);
+  if (!model || existingUrls.some((url) => url.modelId === model.id)) continue;
+  await client.mutation(api.previews.createUrl, {
+    environmentId,
+    modelId: model.id,
+    name: "Starter site",
+    template: `${starterUrl}${path}?locale={locale}&preview={token}`,
+  });
+  console.log(`Added a preview URL for ${modelApiId}`);
+}
+
 console.log("Done.");
