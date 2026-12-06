@@ -47,3 +47,6 @@ catalog:
 
   # Validation
   zod: 4.6.7
+
+  # Content API
+  graphql: 17.1.0

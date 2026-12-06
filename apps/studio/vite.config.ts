@@ -10,11 +10,19 @@ export default defineConfig(({ mode }) => {
   const backendEnv = loadEnv(mode, backendDir, "");
   const convexUrl =
     process.env.VITE_CONVEX_URL ?? backendEnv.VITE_CONVEX_URL ?? backendEnv.CONVEX_URL;
+  // HTTP actions (the Content APIs) are served from the deployment's site URL.
+  const siteUrl =
+    process.env.VITE_CONVEX_SITE_URL ??
+    backendEnv.VITE_CONVEX_SITE_URL ??
+    backendEnv.CONVEX_SITE_URL;
 
   return {
     server: { port: 3000 },
     resolve: { tsconfigPaths: true },
-    define: convexUrl ? { "import.meta.env.VITE_CONVEX_URL": JSON.stringify(convexUrl) } : {},
+    define: {
+      ...(convexUrl ? { "import.meta.env.VITE_CONVEX_URL": JSON.stringify(convexUrl) } : {}),
+      ...(siteUrl ? { "import.meta.env.VITE_CONVEX_SITE_URL": JSON.stringify(siteUrl) } : {}),
+    },
     // ui-sdk's components and any core entry the app imports must share one copy of the core.
     optimizeDeps: { exclude: ["@ui-sdk/core"] },
     // The Solid plugin must come after Start's.

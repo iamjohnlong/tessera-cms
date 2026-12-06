@@ -13,6 +13,7 @@ import {
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
+import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -31,6 +32,9 @@ function SettingsPage() {
     <div class="flex max-w-3xl flex-col gap-10 p-6">
       <h1 class="text-xl font-semibold">Settings</h1>
       <LocalesSection />
+      <Show when={workspace().permissions.includes("settings:write")}>
+        <ApiTokensSection />
+      </Show>
       <Show when={workspace().permissions.includes("project:admin")}>
         <DangerZone />
       </Show>

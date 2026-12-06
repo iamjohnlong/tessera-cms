@@ -184,4 +184,23 @@ export default defineSchema({
     targetId: v.string(),
     details: v.optional(v.any()),
   }).index("by_project", ["projectId"]),
+
+  /**
+   * Content API tokens. Only a SHA-256 hash of the secret is stored; `prefix` (shown in the
+   * Studio) finds the row. A token reads one environment, in the stages it lists.
+   */
+  apiTokens: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    name: v.string(),
+    prefix: v.string(),
+    hash: v.string(),
+    permissions: v.array(v.string()),
+    stages: v.array(v.string()),
+    expiresAt: v.optional(v.number()),
+    lastUsedAt: v.optional(v.number()),
+    createdBy: v.string(),
+  })
+    .index("by_prefix", ["prefix"])
+    .index("by_project", ["projectId"]),
 });

@@ -8,16 +8,23 @@
  * @module
  */
 
+import type * as apiTokens from "../apiTokens.js";
 import type * as auth from "../auth.js";
 import type * as changesets from "../changesets.js";
 import type * as entries from "../entries.js";
 import type * as environments from "../environments.js";
+import type * as graphql from "../graphql.js";
+import type * as http from "../http.js";
 import type * as instance from "../instance.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_apiTokens from "../lib/apiTokens.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_contentQuery from "../lib/contentQuery.js";
 import type * as lib_entryStore from "../lib/entryStore.js";
+import type * as lib_entryView from "../lib/entryView.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_graphqlSchema from "../lib/graphqlSchema.js";
 import type * as lib_snapshot from "../lib/snapshot.js";
 import type * as maintenance from "../maintenance.js";
 import type * as models from "../models.js";
@@ -31,16 +38,23 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  apiTokens: typeof apiTokens;
   auth: typeof auth;
   changesets: typeof changesets;
   entries: typeof entries;
   environments: typeof environments;
+  graphql: typeof graphql;
+  http: typeof http;
   instance: typeof instance;
   "lib/access": typeof lib_access;
+  "lib/apiTokens": typeof lib_apiTokens;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
+  "lib/contentQuery": typeof lib_contentQuery;
   "lib/entryStore": typeof lib_entryStore;
+  "lib/entryView": typeof lib_entryView;
   "lib/errors": typeof lib_errors;
+  "lib/graphqlSchema": typeof lib_graphqlSchema;
   "lib/snapshot": typeof lib_snapshot;
   maintenance: typeof maintenance;
   models: typeof models;

@@ -21,32 +21,16 @@ import {
   deleteDocument,
   deleteEntryEverywhere,
   getDocument,
-  mergeLocales,
   NEUTRAL_LOCALE,
   writeDocument,
 } from "./lib/entryStore";
+import { describeEntry, type EntryView, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 
 const DRAFT = "DRAFT";
 const PUBLISHED = "PUBLISHED";
 const MAX_PAGE_SIZE = 100;
-
-/** What `get`, `list` and `search` return for one entry. */
-export interface EntryView {
-  id: Id<"entries">;
-  modelApiId: string;
-  stage: string;
-  locale: string;
-  createdAt: number;
-  updatedAt: number;
-  publishedAt: number | null;
-  /** Locales with a document in this stage. */
-  localizations: string[];
-  /** Stages the entry exists in. */
-  documentInStages: string[];
-  data: ApiData;
-}
 
 async function loadEnvironment(ctx: QueryCtx | MutationCtx, environmentId: Id<"environments">) {
   const environment = await ctx.db.get(environmentId);
@@ -71,12 +55,6 @@ function assertLocale(environment: Doc<"environments">, locale: string): void {
   if (!environment.locales.some((candidate) => candidate.code === locale)) {
     fail("VALIDATION_FAILED", `Locale "${locale}" is not configured`);
   }
-}
-
-/** The requested locale followed by its configured fallbacks, in order. */
-function localeChain(environment: Doc<"environments">, locale: string): string[] {
-  const fallbacks = environment.locales.find((candidate) => candidate.code === locale)?.fallbacks;
-  return [locale, ...(fallbacks ?? [])];
 }
 
 function failValidation(errors: EntryIssue[], extra: Record<string, string> = {}): never {
@@ -125,40 +103,6 @@ async function checkReferences(
     }
   }
   return errors;
-}
-
-async function describeEntry(
-  ctx: QueryCtx | MutationCtx,
-  args: {
-    entry: Doc<"entries">;
-    environment: Doc<"environments">;
-    snapshot: SchemaSnapshot;
-    stage: string;
-    locale: string;
-  },
-): Promise<EntryView | null> {
-  const { entry, environment, snapshot, stage, locale } = args;
-  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
-  if (!model) return null;
-  const docs = await ctx.db
-    .query("entryDocuments")
-    .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id))
-    .collect();
-  const stageDocs = docs.filter((doc) => doc.stage === stage);
-  const neutral = stageDocs.find((doc) => doc.locale === NEUTRAL_LOCALE);
-  if (!neutral) return null;
-  return {
-    id: entry._id,
-    modelApiId: model.apiId,
-    stage,
-    locale,
-    createdAt: entry._creationTime,
-    updatedAt: neutral.updatedAt,
-    publishedAt: neutral.publishedAt ?? null,
-    localizations: stageDocs.map((doc) => doc.locale).filter((code) => code !== NEUTRAL_LOCALE),
-    documentInStages: docs.filter((doc) => doc.locale === NEUTRAL_LOCALE).map((doc) => doc.stage),
-    data: toApi(model, snapshot, mergeLocales(stageDocs, localeChain(environment, locale))),
-  };
 }
 
 export const create = mutation({
@@ -270,7 +214,12 @@ export const get = query({
     const environment = await loadEnvironment(ctx, entry.environmentId);
     await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
-    return await describeEntry(ctx, { entry, environment, snapshot, ...args });
+    return await describeEntry(ctx, {
+      entry,
+      snapshot,
+      stage: args.stage,
+      chain: localeChain(environment, args.locale),
+    });
   },
 });
 
@@ -314,10 +263,9 @@ export const list = query({
       if (!entry) return null;
       return await describeEntry(ctx, {
         entry,
-        environment,
         snapshot,
         stage: args.stage,
-        locale: args.locale,
+        chain: localeChain(environment, args.locale),
       });
     };
 
@@ -597,10 +545,9 @@ export const search = query({
         return entry
           ? await describeEntry(ctx, {
               entry,
-              environment,
               snapshot,
               stage: args.stage,
-              locale: args.locale,
+              chain: localeChain(environment, args.locale),
             })
           : null;
       }),

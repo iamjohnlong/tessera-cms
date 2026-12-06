@@ -9,7 +9,9 @@ export type AuditAction =
   | "entry.create"
   | "entry.publish"
   | "entry.unpublish"
-  | "entry.delete";
+  | "entry.delete"
+  | "token.create"
+  | "token.revoke";
 
 export async function audit(
   ctx: MutationCtx,

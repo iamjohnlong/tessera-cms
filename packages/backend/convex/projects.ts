@@ -169,7 +169,7 @@ export const remove = mutation({
     if (confirmSlug !== project.slug) {
       fail("VALIDATION_FAILED", `Type the project slug "${project.slug}" to confirm`);
     }
-    const [members, roles, environments] = await Promise.all([
+    const [members, roles, tokens, environments] = await Promise.all([
       ctx.db
         .query("projectMembers")
         .withIndex("by_project_user", (q) => q.eq("projectId", projectId))
@@ -179,11 +179,15 @@ export const remove = mutation({
         .withIndex("by_project_key", (q) => q.eq("projectId", projectId))
         .take(500),
       ctx.db
+        .query("apiTokens")
+        .withIndex("by_project", (q) => q.eq("projectId", projectId))
+        .take(1000),
+      ctx.db
         .query("environments")
         .withIndex("by_project_apiId", (q) => q.eq("projectId", projectId))
         .take(100),
     ]);
-    for (const row of [...members, ...roles]) await ctx.db.delete(row._id);
+    for (const row of [...members, ...roles, ...tokens]) await ctx.db.delete(row._id);
     await ctx.db.delete(projectId);
     for (const environment of environments) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, {

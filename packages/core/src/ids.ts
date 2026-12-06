@@ -32,7 +32,7 @@ export const RESERVED_FIELD_API_IDS: readonly string[] = [
   "__typename",
 ];
 
-/** Type names the GraphQL API reserves. */
+/** Type names the GraphQL API reserves, including the built-in scalars and object types. */
 export const RESERVED_MODEL_API_IDS: readonly string[] = [
   "Query",
   "Mutation",
@@ -42,4 +42,9 @@ export const RESERVED_MODEL_API_IDS: readonly string[] = [
   "Node",
   "Locale",
   "Stage",
+  "Date",
+  "DateTime",
+  "Json",
+  "Location",
+  "RichText",
 ];

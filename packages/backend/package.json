@@ -12,7 +12,8 @@
   "dependencies": {
     "@convex-dev/auth": "catalog:",
     "@tessera/core": "workspace:*",
-    "convex": "catalog:"
+    "convex": "catalog:",
+    "graphql": "catalog:"
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
