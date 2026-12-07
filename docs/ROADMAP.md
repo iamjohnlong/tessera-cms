@@ -15,7 +15,9 @@ Feature IDs refer to [FEATURES.md](./FEATURES.md).
 
 **Exit criteria:** `pnpm typecheck && pnpm test` green; manual flow (sign up → model → entry → publish) works.
 
-## P1 — MVP: usable headless CMS
+## P1 — MVP: usable headless CMS (done)
+
+Everything below is built, except email notifications (COL-05 email), which are deferred.
 
 1. **Studio editing:**
    - ED-01..07, ED-14
