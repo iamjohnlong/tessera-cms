@@ -4,6 +4,8 @@ import {
   enumerationValueV,
   fieldConfigV,
   fieldDefV,
+  fieldGroupDefV,
+  fieldGroupKindV,
   modelDefV,
   modelKindV,
   validationsV,
@@ -28,6 +30,16 @@ export const fieldPatchV = v.object({
   initialValue: v.optional(v.any()),
   validations: v.optional(v.union(validationsV, v.null())),
   config: v.optional(v.union(fieldConfigV, v.null())),
+  groupId: v.optional(v.union(v.string(), v.null())),
+});
+
+/** Every group property except `id`. */
+export const groupPatchV = v.object({
+  apiId: v.optional(v.string()),
+  displayName: v.optional(v.string()),
+  kind: v.optional(fieldGroupKindV),
+  description: v.optional(v.union(v.string(), v.null())),
+  collapsed: v.optional(v.union(v.boolean(), v.null())),
 });
 
 export const modelPatchV = v.object({
@@ -64,6 +76,22 @@ export const schemaOpV = v.union(
   }),
   v.object({ op: v.literal("deleteField"), modelId: v.string(), fieldId: v.string() }),
   v.object({ op: v.literal("reorderFields"), modelId: v.string(), fieldIds: v.array(v.string()) }),
+  /** Field groups are editor layout: none of these ops touch content. */
+  v.object({
+    op: v.literal("createGroup"),
+    modelId: v.string(),
+    group: fieldGroupDefV,
+    position: v.optional(v.number()),
+  }),
+  v.object({
+    op: v.literal("updateGroup"),
+    modelId: v.string(),
+    groupId: v.string(),
+    patch: groupPatchV,
+  }),
+  /** Deleting a group ungroups its fields. */
+  v.object({ op: v.literal("deleteGroup"), modelId: v.string(), groupId: v.string() }),
+  v.object({ op: v.literal("reorderGroups"), modelId: v.string(), groupIds: v.array(v.string()) }),
   v.object({ op: v.literal("createEnumeration"), enumeration: enumerationDefV }),
   v.object({
     op: v.literal("updateEnumeration"),
@@ -75,5 +103,6 @@ export const schemaOpV = v.union(
 
 export type FieldPatch = Infer<typeof fieldPatchV>;
 export type ModelPatch = Infer<typeof modelPatchV>;
+export type GroupPatch = Infer<typeof groupPatchV>;
 export type EnumerationPatch = Infer<typeof enumerationPatchV>;
 export type SchemaOp = Infer<typeof schemaOpV>;

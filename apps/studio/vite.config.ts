@@ -16,6 +16,12 @@ export default defineConfig(({ mode }) => {
     backendEnv.VITE_CONVEX_SITE_URL ??
     backendEnv.CONVEX_SITE_URL;
 
+  // `STUDIO_STATIC=1` builds a static site for any host (scripts/deploy, docs/DEPLOY.md):
+  // Start prerenders the document shell to dist/client/index.html, and every route renders
+  // in the browser (they are all `ssr: false`). Without it, dist/server serves the shell
+  // (docker/serve.mjs).
+  const staticBuild = process.env.STUDIO_STATIC === "1";
+
   return {
     server: { port: 3000 },
     resolve: { tsconfigPaths: true },
@@ -26,6 +32,12 @@ export default defineConfig(({ mode }) => {
     // ui-sdk's components and any core entry the app imports must share one copy of the core.
     optimizeDeps: { exclude: ["@ui-sdk/core"] },
     // The Solid plugin must come after Start's.
-    plugins: [tailwindcss(), tanstackStart(), viteSolid({ ssr: true })],
+    plugins: [
+      tailwindcss(),
+      tanstackStart(
+        staticBuild ? { spa: { enabled: true, prerender: { outputPath: "/index" } } } : {},
+      ),
+      viteSolid({ ssr: true }),
+    ],
   };
 });

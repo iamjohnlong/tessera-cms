@@ -51,3 +51,33 @@ export default defineConfig({
 - Left out, flags are off, `visibility` is `readWrite`, `kind` is `model`, display names come from the apiId (`publishedOn` → "Published on") and `pluralApiId` is the English plural.
 - **Ids.** `pull` writes an `id` on everything. With ids, changing an apiId in the config is a rename that keeps content. Without one, an element is matched to the live schema by apiId, and a changed apiId reads as a delete and an add. One config can describe several projects: elements without ids match each project's schema by apiId.
 - A config that names something it doesn't define, or names a model, field, enumeration or value twice, is refused before anything is sent, as is a schema the changeset engine rejects.
+
+## Field groups
+
+Groups arrange a model's (or component's) fields in the Studio's entry editor. They are layout only: the GraphQL, REST and live APIs don't see them, and adding, changing or removing a group never touches content.
+
+```ts
+import { defineConfig, defineField, defineGroup, defineModel } from "@tessera/cli";
+
+export default defineConfig({
+  models: [
+    defineModel({
+      apiId: "Post",
+      groups: [
+        defineGroup({ apiId: "seo", displayName: "SEO", kind: "tab" }),
+        defineGroup({ apiId: "details", kind: "section", collapsed: true }),
+      ],
+      fields: [
+        defineField({ apiId: "title", type: "string" }),
+        defineField({ apiId: "rating", type: "int", group: "details" }),
+        defineField({ apiId: "seo", type: "component", components: ["Seo"], group: "seo" }),
+      ],
+    }),
+  ],
+});
+```
+
+- `kind: "tab"` gives the group its own tab; `kind: "section"` is a titled block that can be collapsed (`collapsed: true` starts it closed). Groups appear in the order listed.
+- A field names its group by apiId with `group`. Fields without a group come first: above the sections, or in a leading **Content** tab when the model has tabs.
+- Inside a component field, the component's groups always render as sections, so tabs never nest.
+- Removing a group ungroups its fields; it isn't destructive, so `apply` doesn't ask for confirmation.

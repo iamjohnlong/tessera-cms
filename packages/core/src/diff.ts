@@ -1,5 +1,5 @@
 import { applyOpsUnchecked } from "./applyOps";
-import type { EnumerationPatch, FieldPatch, ModelPatch, SchemaOp } from "./ops";
+import type { EnumerationPatch, FieldPatch, GroupPatch, ModelPatch, SchemaOp } from "./ops";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 const ENUMERATION_PATCH_KEYS = ["apiId", "displayName", "values"] as const;
@@ -25,7 +25,9 @@ const FIELD_PATCH_KEYS = [
   "initialValue",
   "validations",
   "config",
+  "groupId",
 ] as const;
+const GROUP_PATCH_KEYS = ["apiId", "displayName", "kind", "description", "collapsed"] as const;
 
 /**
  * Ops that turn `from` into `to`. Models, fields and enumerations are matched by id, so an
@@ -64,6 +66,32 @@ export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[
     const current = () => state.models.find((model) => model.id === target.id) as ModelDef;
     const targetFields = new Map(target.fields.map((field) => [field.id, field]));
     const modelId = target.id;
+
+    // Groups first, so fields can move into new groups; deleting a group ungroups its fields.
+    for (const group of target.groups ?? []) {
+      const existing = current().groups?.find((candidate) => candidate.id === group.id);
+      if (!existing) {
+        emit({ op: "createGroup", modelId, group });
+        continue;
+      }
+      const patch = patchOf(existing, group, GROUP_PATCH_KEYS);
+      if (patch)
+        emit({ op: "updateGroup", modelId, groupId: group.id, patch: patch as GroupPatch });
+    }
+    for (const group of current().groups ?? []) {
+      if (!target.groups?.some((candidate) => candidate.id === group.id)) {
+        emit({ op: "deleteGroup", modelId, groupId: group.id });
+      }
+    }
+    const groupIds = (target.groups ?? []).map((group) => group.id);
+    if (
+      !isDeepEqual(
+        (current().groups ?? []).map((group) => group.id),
+        groupIds,
+      )
+    ) {
+      emit({ op: "reorderGroups", modelId, groupIds });
+    }
 
     // A field's type can't be patched: replace it.
     for (const field of current().fields) {

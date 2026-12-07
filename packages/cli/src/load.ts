@@ -9,6 +9,7 @@ const DSL_MODULE = `
 export const defineConfig = (config) => config;
 export const defineModel = (model) => model;
 export const defineField = (field) => field;
+export const defineGroup = (group) => group;
 export const defineEnumeration = (enumeration) => enumeration;
 `;
 

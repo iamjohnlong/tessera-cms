@@ -20,7 +20,8 @@
     "test": "turbo run test",
     "codegen": "turbo run codegen",
     "lint": "biome check .",
-    "ai:key": "pnpm --filter @tessera/backend ai:key"
+    "ai:key": "pnpm --filter @tessera/backend ai:key",
+    "deploy:cloud": "node scripts/deploy/deploy.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

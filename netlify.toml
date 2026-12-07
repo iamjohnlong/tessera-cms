@@ -1,0 +1,17 @@
+# The Studio as a static site on Netlify (docs/DEPLOY.md). `pnpm deploy:cloud --host netlify`
+# uploads a local build and uses only the redirect below; [build] is for Git-connected sites,
+# which need CONVEX_DEPLOY_KEY in the site's environment variables.
+[build]
+  command = "npm install --global pnpm@12.27.0 && pnpm install --frozen-lockfile && node scripts/deploy/deploy.mjs --build-only"
+  publish = "apps/studio/dist/client"
+
+[build.environment]
+  NODE_VERSION = "24"
+  PNPM_VERSION = "12.27.0"
+
+# Every route renders in the browser: serve the shell for paths that aren't files.
+# (Cache headers for /assets come from the _headers file the build writes.)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

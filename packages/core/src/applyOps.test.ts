@@ -206,6 +206,97 @@ describe("applyOps", () => {
       post?.fields.find((f) => f.id === "fld_post_slug")?.config?.slugSourceFieldId,
     ).toBeUndefined();
   });
+
+  describe("field groups", () => {
+    const seoTab = { id: "grp_seo", apiId: "seo", displayName: "SEO", kind: "tab" as const };
+    const details = {
+      id: "grp_details",
+      apiId: "details",
+      displayName: "Details",
+      kind: "section" as const,
+      collapsed: true,
+    };
+    const grouped = applyOps(blogSnapshot, [
+      { op: "createGroup", modelId: "mdl_post", group: seoTab },
+      { op: "createGroup", modelId: "mdl_post", group: details, position: 0 },
+      {
+        op: "updateField",
+        modelId: "mdl_post",
+        fieldId: "fld_post_seo",
+        patch: { groupId: "grp_seo" },
+      },
+      {
+        op: "updateField",
+        modelId: "mdl_post",
+        fieldId: "fld_post_rating",
+        patch: { groupId: "grp_details" },
+      },
+    ]);
+    const post = (snapshot: SchemaSnapshot) =>
+      snapshot.models.find((model) => model.id === "mdl_post") as ModelDef;
+
+    it("creates groups at their position and assigns fields to them", () => {
+      expect(post(grouped).groups?.map((group) => group.id)).toEqual(["grp_details", "grp_seo"]);
+      expect(post(grouped).fields.find((f) => f.id === "fld_post_seo")?.groupId).toBe("grp_seo");
+    });
+
+    it("ungroups the fields of a deleted group and drops an emptied group list", () => {
+      const once = applyOps(grouped, [
+        { op: "deleteGroup", modelId: "mdl_post", groupId: "grp_seo" },
+      ]);
+      expect(post(once).fields.find((f) => f.id === "fld_post_seo")).not.toHaveProperty("groupId");
+      const none = applyOps(once, [
+        { op: "deleteGroup", modelId: "mdl_post", groupId: "grp_details" },
+      ]);
+      expect(post(none)).toEqual(postModel);
+    });
+
+    it("rejects a field in a group that doesn't exist", () => {
+      const issues = issuesOf(blogSnapshot, [
+        {
+          op: "updateField",
+          modelId: "mdl_post",
+          fieldId: "fld_post_seo",
+          patch: { groupId: "grp_missing" },
+        },
+      ]);
+      expect(issues).toContainEqual(
+        expect.objectContaining({ message: 'Group "grp_missing" doesn\'t exist in "Post"' }),
+      );
+    });
+
+    it("rejects duplicate and invalid group apiIds", () => {
+      const issues = issuesOf(grouped, [
+        { op: "updateGroup", modelId: "mdl_post", groupId: "grp_details", patch: { apiId: "seo" } },
+        {
+          op: "createGroup",
+          modelId: "mdl_post",
+          group: { id: "grp_bad", apiId: "1bad", displayName: "Bad", kind: "section" },
+        },
+      ]);
+      expect(issues.map((issue) => issue.message)).toEqual(
+        expect.arrayContaining(['Duplicate group apiId "seo"', expect.stringContaining('"1bad"')]),
+      );
+    });
+
+    it("rejects reorderGroups that doesn't list every group", () => {
+      const issues = issuesOf(grouped, [
+        { op: "reorderGroups", modelId: "mdl_post", groupIds: ["grp_seo"] },
+      ]);
+      expect(issues[0]?.message).toBe(
+        'reorderGroups must list exactly the current group ids of "Post"',
+      );
+    });
+
+    it("treats group ops as non-destructive", () => {
+      const ops: SchemaOp[] = [
+        { op: "deleteGroup", modelId: "mdl_post", groupId: "grp_seo" },
+        { op: "updateGroup", modelId: "mdl_post", groupId: "grp_seo", patch: { kind: "section" } },
+        { op: "reorderGroups", modelId: "mdl_post", groupIds: ["grp_seo", "grp_details"] },
+      ];
+      expect(ops.some((op) => isDestructiveOp(op, grouped))).toBe(false);
+    });
+  });
 });
 
 describe("isDestructiveOp", () => {

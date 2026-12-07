@@ -38,6 +38,21 @@ export function describeOp(op: SchemaOp, before: SchemaSnapshot, after: SchemaSn
       return `- field ${modelName(op.modelId)}.${fieldOf(op.modelId, op.fieldId)?.apiId ?? op.fieldId} (deletes its values)`;
     case "reorderFields":
       return `~ fields of ${modelName(op.modelId)} reordered`;
+    case "createGroup":
+      return `+ ${op.group.kind} group ${modelName(op.modelId)}.${op.group.apiId}`;
+    case "updateGroup":
+    case "deleteGroup": {
+      const group = [...before.models, ...after.models]
+        .filter((m) => m.id === op.modelId)
+        .flatMap((m) => m.groups ?? [])
+        .find((g) => g.id === op.groupId);
+      const name = `${modelName(op.modelId)}.${group?.apiId ?? op.groupId}`;
+      return op.op === "updateGroup"
+        ? `~ group ${name}: ${changes(op.patch, group)}`
+        : `- group ${name} (ungroups its fields)`;
+    }
+    case "reorderGroups":
+      return `~ groups of ${modelName(op.modelId)} reordered`;
     case "createEnumeration":
       return `+ enumeration ${op.enumeration.apiId} (${op.enumeration.values.map((v) => v.apiId).join(", ")})`;
     case "updateEnumeration": {

@@ -2,6 +2,7 @@ import {
   type EnumerationDef,
   type FieldConfig,
   type FieldDef,
+  type FieldGroupKind,
   type FieldType,
   humanizeApiId,
   type ModelDef,
@@ -47,6 +48,22 @@ export interface FieldInput {
   slugSource?: string;
   /** Asset fields: MIME types an asset may have, like `image/*`. */
   mimeTypes?: string[];
+  /** The model's field group (tab or section) this field sits in, by apiId. */
+  group?: string;
+}
+
+/**
+ * A field group: editor layout only, the content APIs don't see it. Fields without a group
+ * render first, or in a leading "Content" tab when the model has tabs.
+ */
+export interface GroupInput {
+  id?: string;
+  apiId: string;
+  displayName?: string;
+  kind: FieldGroupKind;
+  description?: string;
+  /** Sections only: start collapsed in the editor. */
+  collapsed?: boolean;
 }
 
 export interface ModelInput {
@@ -59,6 +76,8 @@ export interface ModelInput {
   kind?: ModelKind;
   /** The field entries are titled by, by apiId. */
   titleField?: string;
+  /** Field groups in display order; fields name theirs with `group`. */
+  groups?: GroupInput[];
   fields: FieldInput[];
 }
 
@@ -84,6 +103,7 @@ export interface TesseraConfig {
 export const defineConfig = (config: TesseraConfig): TesseraConfig => config;
 export const defineModel = (model: ModelInput): ModelInput => model;
 export const defineField = (field: FieldInput): FieldInput => field;
+export const defineGroup = (group: GroupInput): GroupInput => group;
 export const defineEnumeration = (enumeration: EnumerationInput): EnumerationInput => enumeration;
 
 /** A config that names something the schema doesn't have, with where it's named. */
@@ -123,7 +143,10 @@ function idFor<T extends { id: string; apiId: string }>(
 export function resolveConfig(config: TesseraConfig, current: SchemaSnapshot): SchemaSnapshot {
   assertUnique(config.models, "models");
   assertUnique(config.enumerations ?? [], "enumerations");
-  for (const model of config.models) assertUnique(model.fields, `${model.apiId}.fields`);
+  for (const model of config.models) {
+    assertUnique(model.fields, `${model.apiId}.fields`);
+    assertUnique(model.groups ?? [], `${model.apiId}.groups`);
+  }
   for (const enumeration of config.enumerations ?? []) {
     assertUnique(
       enumeration.values.map((value) => (typeof value === "string" ? { apiId: value } : value)),
@@ -165,11 +188,25 @@ export function resolveConfig(config: TesseraConfig, current: SchemaSnapshot): S
   };
 
   const models: ModelDef[] = withIds.map(({ input, id }) => {
-    const live = current.models.find((model) => model.id === id)?.fields ?? [];
+    const liveModel = current.models.find((model) => model.id === id);
+    const live = liveModel?.fields ?? [];
     const inputs = input.fields.map((field) => ({ field, id: idFor(field, live, "fld") }));
+    const groups = (input.groups ?? []).map((group) => ({
+      id: idFor(group, liveModel?.groups ?? [], "grp"),
+      apiId: group.apiId,
+      displayName: group.displayName ?? humanizeApiId(group.apiId),
+      kind: group.kind,
+      ...(group.description !== undefined ? { description: group.description } : {}),
+      ...(group.collapsed !== undefined ? { collapsed: group.collapsed } : {}),
+    }));
     const fieldId = (apiId: string, path: string) => {
       const found = inputs.find((candidate) => candidate.field.apiId === apiId);
       if (!found) throw new ConfigError(path, `no field "${apiId}" in ${input.apiId}`);
+      return found.id;
+    };
+    const groupId = (apiId: string, path: string) => {
+      const found = groups.find((group) => group.apiId === apiId);
+      if (!found) throw new ConfigError(path, `no group "${apiId}" in ${input.apiId}`);
       return found.id;
     };
     const fields: FieldDef[] = inputs.map(({ field, id: fieldIdOf }) => {
@@ -199,6 +236,7 @@ export function resolveConfig(config: TesseraConfig, current: SchemaSnapshot): S
         ...(field.initialValue !== undefined ? { initialValue: field.initialValue } : {}),
         ...(field.validations ? { validations: field.validations } : {}),
         ...(Object.keys(config).length > 0 ? { config } : {}),
+        ...(field.group !== undefined ? { groupId: groupId(field.group, path) } : {}),
       };
     });
     return {
@@ -212,6 +250,7 @@ export function resolveConfig(config: TesseraConfig, current: SchemaSnapshot): S
       ...(input.titleField
         ? { titleFieldId: fieldId(input.titleField, `${input.apiId}.titleField`) }
         : {}),
+      ...(groups.length > 0 ? { groups } : {}),
     };
   });
 

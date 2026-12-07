@@ -2,6 +2,7 @@ import {
   assetKindV,
   enumerationValueV,
   fieldDefV,
+  fieldGroupDefV,
   focalPointV,
   modelKindV,
   schemaOpV,
@@ -111,6 +112,7 @@ export default defineSchema({
     kind: modelKindV,
     fields: v.array(fieldDefV),
     titleFieldId: v.optional(v.string()),
+    groups: v.optional(v.array(fieldGroupDefV)),
   })
     .index("by_env_modelId", ["environmentId", "modelId"])
     .index("by_env_apiId", ["environmentId", "apiId"]),

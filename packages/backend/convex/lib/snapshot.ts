@@ -9,7 +9,17 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fail } from "./errors";
 
 export function modelFromRow(row: Doc<"models">): ModelDef {
-  const { modelId, apiId, pluralApiId, displayName, description, kind, fields, titleFieldId } = row;
+  const {
+    modelId,
+    apiId,
+    pluralApiId,
+    displayName,
+    description,
+    kind,
+    fields,
+    titleFieldId,
+    groups,
+  } = row;
   return {
     id: modelId,
     apiId,
@@ -19,6 +29,7 @@ export function modelFromRow(row: Doc<"models">): ModelDef {
     fields,
     ...(description === undefined ? {} : { description }),
     ...(titleFieldId === undefined ? {} : { titleFieldId }),
+    ...(groups === undefined ? {} : { groups }),
   };
 }
 

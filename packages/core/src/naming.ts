@@ -9,10 +9,17 @@ function words(displayName: string): string[] {
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** A field apiId from a display name: "Published on" → "publishedOn". */
+/**
+ * A field apiId from a display name: "Published on" → "publishedOn". A leading acronym is
+ * lowercased whole ("SEO title" → "seoTitle", "iOS app" → "iosApp", "XMLParser" → "xmlParser");
+ * a word already in camelCase keeps its humps ("blogPost" → "blogPost").
+ */
 export function toFieldApiId(displayName: string): string {
   const [first = "", ...rest] = words(displayName);
-  return first.charAt(0).toLowerCase() + first.slice(1) + rest.map(capitalize).join("");
+  const head = /^[a-z]?[A-Z][A-Z0-9]*$/.test(first)
+    ? first.toLowerCase()
+    : first.replace(/^[A-Z]+(?=[A-Z][a-z])|^[A-Z]/, (leading) => leading.toLowerCase());
+  return head + rest.map(capitalize).join("");
 }
 
 /** A model apiId from a display name: "blog post" → "BlogPost". */

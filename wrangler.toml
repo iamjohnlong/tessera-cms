@@ -1,0 +1,9 @@
+# The Studio as a static site on Cloudflare Workers (static assets only, no Worker script);
+# see docs/DEPLOY.md. Build first: `pnpm deploy:cloud --host cloudflare` does both.
+name = "tessera-studio"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./apps/studio/dist/client"
+# Navigations to paths that aren't files get index.html (the shell); the client router takes over.
+not_found_handling = "single-page-application"

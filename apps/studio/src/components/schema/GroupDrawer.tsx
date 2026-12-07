@@ -1,0 +1,188 @@
+import {
+  type FieldGroupDef,
+  type FieldGroupKind,
+  type ModelDef,
+  newId,
+  toFieldApiId,
+} from "@tessera/core";
+import { Icon, SwitchField, TextField } from "@tessera/ui";
+import { createSignal, For, Show } from "solid-js";
+import { createForm } from "~/lib/form";
+import { useWorkspace } from "~/lib/workspace";
+import { GROUP_KIND_META } from "./labels";
+import { IssueList, useSchemaEdit } from "./schemaEdit";
+import { FormSection, SchemaDrawer } from "./schemaUi";
+
+interface GroupFormValues extends Record<string, unknown> {
+  displayName: string;
+  apiId: string;
+  kind: FieldGroupKind;
+  description: string;
+  collapsed: boolean;
+}
+
+const toFormValues = (group: FieldGroupDef | undefined): GroupFormValues => ({
+  displayName: group?.displayName ?? "",
+  apiId: group?.apiId ?? "",
+  kind: group?.kind ?? "section",
+  description: group?.description ?? "",
+  collapsed: group?.collapsed ?? false,
+});
+
+/**
+ * Adds a field group (a tab or a section of the entry editor) to `model`, or edits `group`.
+ * Groups are layout only: saving one never touches content.
+ */
+export function GroupDrawer(props: {
+  model: ModelDef;
+  group?: FieldGroupDef;
+  triggerRef?: (element: HTMLButtonElement) => void;
+}) {
+  const workspace = useWorkspace();
+  const edit = useSchemaEdit();
+  const [open, setOpen] = createSignal(false);
+  const [issues, setIssues] = createSignal<string[]>([]);
+  const [apiIdEdited, setApiIdEdited] = createSignal(false);
+
+  const form = createForm<GroupFormValues>({
+    defaultValues: toFormValues(props.group),
+    onSubmit: async (values) => {
+      const description = values.description.trim();
+      const group: FieldGroupDef = {
+        id: props.group?.id ?? newId("grp"),
+        apiId: values.apiId,
+        displayName: values.displayName.trim(),
+        kind: values.kind,
+        ...(description ? { description } : {}),
+        ...(values.kind === "section" && values.collapsed ? { collapsed: true } : {}),
+      };
+      const groups = props.model.groups ?? [];
+      const model: ModelDef = {
+        ...props.model,
+        groups: props.group
+          ? groups.map((existing) => (existing.id === group.id ? group : existing))
+          : [...groups, group],
+      };
+      const snapshot = workspace().snapshot;
+      const result = await edit(
+        `${props.group ? "Update" : "Add"} group ${props.model.apiId}.${group.apiId}`,
+        { ...snapshot, models: snapshot.models.map((m) => (m.id === model.id ? model : m)) },
+        `${props.group ? "Updated" : "Added"} ${group.displayName}`,
+      );
+      if (result === null) return;
+      setIssues(result);
+      if (result.length === 0) setOpen(false);
+    },
+  });
+
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      form.reset(toFormValues(props.group));
+      setIssues([]);
+      setApiIdEdited(props.group !== undefined);
+    }
+    setOpen(next);
+  };
+
+  const kind = () => form.values().kind;
+
+  return (
+    <SchemaDrawer
+      trigger={
+        props.group ? (
+          <Icon name="pencil" class="size-3.5" />
+        ) : (
+          <>
+            <Icon name="plus" class="size-3.5" />
+            Add group
+          </>
+        )
+      }
+      triggerLabel={props.group ? `Edit group ${props.group.apiId}` : undefined}
+      triggerVariant={props.group ? "ghost" : "outline"}
+      triggerSize="sm"
+      triggerIconOnly={props.group !== undefined}
+      triggerRef={props.triggerRef}
+      title={props.group ? `Edit ${props.group.displayName}` : "Add field group"}
+      description="Groups arrange fields in the entry editor as tabs or sections. They don't change the API."
+      icon={
+        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
+          <Icon name={GROUP_KIND_META[kind()].icon} class="size-[18px]" />
+        </span>
+      }
+      open={open()}
+      onOpenChange={onOpenChange}
+      onSubmit={() => void form.submit()}
+      submitLabel={props.group ? "Save group" : "Add group"}
+      submitting={form.isSubmitting()}
+    >
+      <FormSection title="Kind">
+        <fieldset class="grid grid-cols-2 gap-2">
+          <legend class="sr-only">Kind</legend>
+          <For each={["section", "tab"] as const}>
+            {(value) => (
+              <label class="flex cursor-pointer flex-col items-start gap-1.5 rounded-lg border border-line bg-surface p-3 shadow-xs transition-colors hover:border-zinc-300 has-checked:border-brand has-checked:bg-brand-soft has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-brand dark:hover:border-zinc-700">
+                <input
+                  type="radio"
+                  name="group-kind"
+                  value={value}
+                  class="sr-only"
+                  checked={kind() === value}
+                  onChange={() => form.setValue("kind", value)}
+                />
+                <Icon
+                  name={GROUP_KIND_META[value].icon}
+                  class={`size-4 ${kind() === value ? "text-brand" : "text-muted"}`}
+                />
+                <span class="text-[0.8125rem] font-medium">{GROUP_KIND_META[value].label}</span>
+                <span class="text-xs text-muted">{GROUP_KIND_META[value].description}</span>
+              </label>
+            )}
+          </For>
+        </fieldset>
+        <p class="text-xs text-muted">
+          Fields without a group come first; with tabs, they sit in a leading Content tab with the
+          sections. Inside components, tabs show as sections.
+        </p>
+      </FormSection>
+      <FormSection title="Basics">
+        <div class="grid grid-cols-2 gap-3">
+          <TextField
+            label="Display name"
+            value={form.values().displayName}
+            onValueChange={(value) => {
+              form.setValue("displayName", value);
+              if (!apiIdEdited()) form.setValue("apiId", toFieldApiId(value));
+            }}
+          />
+          <TextField
+            label="API ID"
+            description="Names the group in tessera.config.ts."
+            value={form.values().apiId}
+            onValueChange={(value) => {
+              setApiIdEdited(true);
+              form.setValue("apiId", value);
+            }}
+          />
+        </div>
+        <TextField
+          label="Description"
+          description="Shown to editors under the group's title."
+          value={form.values().description}
+          onValueChange={(value) => form.setValue("description", value)}
+        />
+        <Show when={kind() === "section"}>
+          <div class="rounded-lg border border-line px-3.5 py-3">
+            <SwitchField
+              label="Start collapsed"
+              description="Editors open it when they need it; it opens by itself on errors."
+              checked={form.values().collapsed}
+              onCheckedChange={(checked) => form.setValue("collapsed", checked)}
+            />
+          </div>
+        </Show>
+      </FormSection>
+      <IssueList issues={issues()} />
+    </SchemaDrawer>
+  );
+}

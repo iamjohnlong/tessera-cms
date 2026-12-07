@@ -24,9 +24,12 @@ import {
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
-import { TYPE_GROUPS, TYPE_LABELS, TYPE_META } from "./labels";
+import { GROUP_KIND_META, TYPE_GROUPS, TYPE_LABELS, TYPE_META } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
+
+/** The group select's value for a field without a group (group ids start with `grp_`). */
+const NO_GROUP = "none";
 
 interface FieldFormValues extends Record<string, unknown> {
   type: FieldType;
@@ -50,6 +53,7 @@ interface FieldFormValues extends Record<string, unknown> {
   min: number | null;
   max: number | null;
   pattern: string;
+  groupId: string;
 }
 
 /** File types an asset field can be limited to. */
@@ -92,6 +96,7 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     min: field?.validations?.min ?? null,
     max: field?.validations?.max ?? null,
     pattern: field?.validations?.pattern?.regex ?? "",
+    groupId: field?.groupId ?? NO_GROUP,
   };
 }
 
@@ -145,6 +150,7 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     ...(base && "initialValue" in base ? { initialValue: base.initialValue } : {}),
     ...(Object.keys(validations).length > 0 ? { validations } : {}),
     ...(Object.keys(config).length > 0 ? { config } : {}),
+    ...(values.groupId !== NO_GROUP ? { groupId: values.groupId } : {}),
   };
 }
 
@@ -351,6 +357,21 @@ export function FieldDrawer(props: {
             value={form.values().description}
             onValueChange={(value) => form.setValue("description", value)}
           />
+          <Show when={(props.model.groups ?? []).length > 0}>
+            <SelectField
+              label="Group"
+              description="Where the field appears in the entry editor."
+              options={[
+                { value: NO_GROUP, label: "No group" },
+                ...(props.model.groups ?? []).map((group) => ({
+                  value: group.id,
+                  label: `${group.displayName} (${GROUP_KIND_META[group.kind].label.toLowerCase()})`,
+                })),
+              ]}
+              value={form.values().groupId}
+              onValueChange={(value) => form.setValue("groupId", value ?? NO_GROUP)}
+            />
+          </Show>
         </FormSection>
         <Show when={CONFIGURABLE[type()]}>
           <FormSection title="Configuration">

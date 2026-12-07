@@ -55,6 +55,17 @@ cp docker/env.example .env   # set your URLs and ports
 
 TLS with Caddy, Postgres, upgrades and the deployment settings are in [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md); scheduled backups and restore in [docs/BACKUPS.md](docs/BACKUPS.md).
 
+## Deploying to Convex Cloud
+
+One command deploys the backend to Convex Cloud and the Studio, as a static site, to Vercel, Netlify or Cloudflare:
+
+```sh
+export CONVEX_DEPLOY_KEY='prod:…'   # Convex dashboard → production deployment → Settings → Deploy keys
+pnpm deploy:cloud --host vercel     # or netlify, cloudflare; --dry-run prints the commands
+```
+
+It checks the deploy key and the host login first, then prints the Studio URL and the deployment settings to set next (`SITE_URL`, AI and OAuth keys). Deploy buttons, Git-connected builds and a GitHub Actions workflow are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Documentation
 
 - [Feature catalog](docs/FEATURES.md)
@@ -67,6 +78,7 @@ TLS with Caddy, Postgres, upgrades and the deployment settings are in [docs/SELF
 - [MCP server](docs/MCP.md)
 - [AI: Copilot and AI Assist](docs/AI.md)
 - [Self-hosting](docs/SELF-HOSTING.md)
+- [Deploying to Convex Cloud](docs/DEPLOY.md)
 - [Backups and restore](docs/BACKUPS.md)
 
 ## License

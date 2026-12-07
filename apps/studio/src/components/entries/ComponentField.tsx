@@ -16,12 +16,13 @@ import {
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { countErrors, type FieldPanel, FieldSection, fieldPanels } from "./FieldGroups";
 import { FieldFooter, FieldHeading, FieldInput, FieldName } from "./FieldInput";
 import {
   type BlockValue,
@@ -314,27 +315,49 @@ export function ComponentField(props: {
                           </p>
                         }
                       >
-                        {(model) => (
-                          <For
-                            each={model().fields}
-                            fallback={
-                              <p class="m-0 text-sm text-muted">This component has no fields.</p>
-                            }
-                          >
-                            {(field) => (
-                              <FieldInput
-                                field={field}
-                                path={`${pathOf(index())}.${field.apiId}`}
-                                value={block().data[field.apiId]}
-                                onValueChange={(value) =>
-                                  updateField(block().key, field.apiId, value)
-                                }
-                                errors={props.errors}
-                                locale={props.locale}
-                              />
-                            )}
-                          </For>
-                        )}
+                        {(model) => {
+                          // Inside a block, every group is a section: tabs would nest.
+                          const panel = createMemo(
+                            () => fieldPanels(model(), true).panels[0] as FieldPanel,
+                          );
+                          const renderField = (field: FieldDef) => (
+                            <FieldInput
+                              field={field}
+                              path={`${pathOf(index())}.${field.apiId}`}
+                              value={block().data[field.apiId]}
+                              onValueChange={(value) =>
+                                updateField(block().key, field.apiId, value)
+                              }
+                              errors={props.errors}
+                              locale={props.locale}
+                            />
+                          );
+                          return (
+                            <Show
+                              when={model().fields.length > 0}
+                              fallback={
+                                <p class="m-0 text-sm text-muted">This component has no fields.</p>
+                              }
+                            >
+                              <For each={panel().fields}>{(field) => renderField(field)}</For>
+                              <For each={panel().sections}>
+                                {(section) => (
+                                  <FieldSection
+                                    group={section.group}
+                                    nested
+                                    errors={countErrors(
+                                      props.errors,
+                                      section.fields,
+                                      `${pathOf(index())}.`,
+                                    )}
+                                  >
+                                    <For each={section.fields}>{(field) => renderField(field)}</For>
+                                  </FieldSection>
+                                )}
+                              </For>
+                            </Show>
+                          );
+                        }}
                       </Show>
                     </div>
                   </Show>

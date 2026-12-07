@@ -117,4 +117,83 @@ describe("diffSchemas", () => {
     ]);
     expectRoundTrip(retyped, blogSnapshot);
   });
+
+  describe("field groups", () => {
+    const groupedPost = withPost((post) => ({
+      ...post,
+      groups: [
+        { id: "grp_seo", apiId: "seo", displayName: "SEO", kind: "tab" },
+        { id: "grp_details", apiId: "details", displayName: "Details", kind: "section" },
+      ],
+      fields: post.fields.map((f) =>
+        f.apiId === "seo"
+          ? { ...f, groupId: "grp_seo" }
+          : f.apiId === "rating" || f.apiId === "publishedOn"
+            ? { ...f, groupId: "grp_details" }
+            : f,
+      ),
+    }));
+    const post = (snapshot: SchemaSnapshot) =>
+      snapshot.models.find((model) => model.id === postModel.id) as ModelDef;
+
+    it("round-trips adding groups and removing them again", () => {
+      const ops = expectRoundTrip(blogSnapshot, groupedPost);
+      expect(ops.map((op) => op.op)).toEqual([
+        "createGroup",
+        "createGroup",
+        "updateField",
+        "updateField",
+        "updateField",
+      ]);
+      expect(expectRoundTrip(groupedPost, blogSnapshot).map((op) => op.op)).toEqual([
+        "deleteGroup",
+        "deleteGroup",
+      ]);
+    });
+
+    it("round-trips a new model with groups", () => {
+      expectRoundTrip(EMPTY_SNAPSHOT, groupedPost);
+    });
+
+    it("round-trips renamed, re-kinded, reordered and replaced groups", () => {
+      const reworked = {
+        ...groupedPost,
+        models: groupedPost.models.map((model) =>
+          model.id === postModel.id
+            ? {
+                ...model,
+                groups: [
+                  { id: "grp_meta", apiId: "meta", displayName: "Meta", kind: "tab" as const },
+                  {
+                    id: "grp_details",
+                    apiId: "facts",
+                    displayName: "Facts",
+                    kind: "tab" as const,
+                    description: "Numbers",
+                  },
+                ],
+                fields: model.fields.map((f) =>
+                  f.groupId === "grp_seo"
+                    ? { ...f, groupId: "grp_meta" }
+                    : f.apiId === "rating"
+                      ? { ...f, groupId: undefined }
+                      : f,
+                ),
+              }
+            : model,
+        ),
+      };
+      const ops = expectRoundTrip(groupedPost, reworked);
+      expect(ops.map((op) => op.op)).toEqual([
+        "createGroup",
+        "updateGroup",
+        "deleteGroup",
+        "reorderGroups",
+        "updateField",
+        "updateField",
+      ]);
+      expect(post(applyOps(groupedPost, ops)).groups).toEqual(post(reworked).groups);
+      expectRoundTrip(reworked, groupedPost);
+    });
+  });
 });

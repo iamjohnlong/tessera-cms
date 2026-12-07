@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/solid-router";
 import {
   type FieldDef,
+  type FieldGroupDef,
   type ModelDef,
   type ModelKind,
   newId,
@@ -14,7 +15,8 @@ import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { createDragReorder } from "./dragReorder";
 import { FieldDrawer } from "./FieldDrawer";
-import { KIND_LABELS, KIND_META, TYPE_LABELS } from "./labels";
+import { GroupDrawer } from "./GroupDrawer";
+import { GROUP_KIND_META, KIND_LABELS, KIND_META, TYPE_LABELS } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { CopyValue, FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
 
@@ -25,6 +27,9 @@ const SETTING_CLASS =
 /** The small up/down buttons next to a row's grip, shown on hover and focus. */
 const MOVE_CLASS =
   "flex h-3.5 w-5 items-center justify-center rounded text-muted hover:bg-zinc-200/70 hover:text-ink disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/10";
+
+/** The row above the ungrouped fields in the field list; group header rows are `@` + id. */
+const UNGROUPED = "@";
 
 export function ModelDetail(props: { model: ModelDef }) {
   const workspace = useWorkspace();
@@ -37,40 +42,98 @@ export function ModelDetail(props: { model: ModelDef }) {
     return { ...snapshot, models: snapshot.models.map((m) => (m.id === model.id ? model : m)) };
   };
 
-  // Field ids in the order just saved (or being saved), shown until the schema catches up.
-  const [pendingOrder, setPendingOrder] = createSignal<string[] | null>(null);
-  const fields = () => {
-    const ids = pendingOrder();
-    if (!ids) return props.model.fields;
-    const rank = Object.fromEntries(ids.map((id, index) => [id, index]));
-    return [...props.model.fields].sort(
-      (a, b) => (rank[a.id] ?? ids.length) - (rank[b.id] ?? ids.length),
+  const groups = () => props.model.groups ?? [];
+  // The rows just saved (or being saved), shown until the schema catches up.
+  const [pendingRows, setPendingRows] = createSignal<string[] | null>(null);
+  /**
+   * The list's rows in order: the ungrouped fields under `UNGROUPED`, then each group's header
+   * (`@` + its id) and its fields. A field's group is the header above it.
+   */
+  const rows = () => {
+    const pending = pendingRows();
+    if (pending) return pending;
+    const known = Object.fromEntries(groups().map((group) => [group.id, true]));
+    const idsOf = (inGroup: (field: FieldDef) => boolean) =>
+      props.model.fields.filter(inGroup).map((field) => field.id);
+    return [
+      UNGROUPED,
+      ...idsOf((field) => !field.groupId || !known[field.groupId]),
+      ...groups().flatMap((group) => [
+        `@${group.id}`,
+        ...idsOf((field) => field.groupId === group.id),
+      ]),
+    ];
+  };
+  const fieldsById = () => Object.fromEntries(props.model.fields.map((field) => [field.id, field]));
+
+  /**
+   * Saves the order and groups that `next` rows describe through the schema changeset path; the
+   * list shows them right away.
+   */
+  const reorder = (next: string[]) => {
+    const byId = fieldsById();
+    let groupId: string | undefined;
+    const fields: FieldDef[] = [];
+    for (const row of next) {
+      if (row.startsWith("@")) {
+        groupId = row.slice(1) || undefined;
+        continue;
+      }
+      const field = byId[row];
+      if (!field) continue;
+      const { groupId: _previous, ...rest } = field;
+      fields.push(groupId ? { ...rest, groupId } : rest);
+    }
+    setPendingRows(next);
+    void edit(
+      `Reorder fields of ${props.model.apiId}`,
+      withModel({ ...props.model, fields }),
+      "Fields reordered",
+    ).finally(() => setPendingRows(null));
+  };
+
+  /** Moves a row; past a group's header, a field joins that group (or the one above). */
+  const move = (from: number, to: number) => {
+    const next = [...rows()];
+    const [id] = next.splice(from, 1);
+    if (!id) return;
+    next.splice(to, 0, id);
+    reorder(next);
+  };
+
+  const drag = createDragReorder({ ids: rows, onReorder: reorder });
+
+  const moveGroup = (from: number, to: number) => {
+    const next = [...groups()];
+    const [group] = next.splice(from, 1);
+    if (!group) return;
+    next.splice(to, 0, group);
+    void edit(
+      `Reorder groups of ${props.model.apiId}`,
+      withModel({ ...props.model, groups: next }),
+      "Groups reordered",
     );
   };
 
-  /** Saves a field order through the schema changeset path; the list shows it right away. */
-  const reorder = (ids: string[]) => {
-    const byId = Object.fromEntries(props.model.fields.map((field) => [field.id, field]));
-    setPendingOrder(ids);
+  /** Removes a group; its fields stay, ungrouped. Content is untouched. */
+  const deleteGroup = (group: FieldGroupDef) => {
+    const { groups: current = [], ...rest } = props.model;
+    const remaining = current.filter((existing) => existing.id !== group.id);
+    const model: ModelDef = {
+      ...rest,
+      fields: rest.fields.map((field) => {
+        if (field.groupId !== group.id) return field;
+        const { groupId: _removed, ...ungrouped } = field;
+        return ungrouped;
+      }),
+      ...(remaining.length > 0 ? { groups: remaining } : {}),
+    };
     void edit(
-      `Reorder fields of ${props.model.apiId}`,
-      withModel({ ...props.model, fields: ids.flatMap((id) => byId[id] ?? []) }),
-      "Fields reordered",
-    ).finally(() => setPendingOrder(null));
+      `Delete group ${props.model.apiId}.${group.apiId}`,
+      withModel(model),
+      `Deleted ${group.displayName}`,
+    );
   };
-
-  const move = (from: number, to: number) => {
-    const ids = fields().map((field) => field.id);
-    const [id] = ids.splice(from, 1);
-    if (!id) return;
-    ids.splice(to, 0, id);
-    reorder(ids);
-  };
-
-  const drag = createDragReorder({
-    ids: () => fields().map((field) => field.id),
-    onReorder: reorder,
-  });
 
   const deleteField = (field: FieldDef) => {
     const { titleFieldId, ...rest } = props.model;
@@ -92,6 +155,101 @@ export function ModelDetail(props: { model: ModelDef }) {
       `Delete model ${props.model.apiId}`,
       { ...snapshot, models: snapshot.models.filter((m) => m.id !== props.model.id) },
       `Deleted ${props.model.displayName}`,
+    );
+  };
+
+  /** The rows as their fields and groups; the ungrouped rows' header stays `UNGROUPED`. */
+  const rowItems = () => {
+    const fields = fieldsById();
+    const groupRows = Object.fromEntries(groups().map((group) => [`@${group.id}`, group]));
+    return rows().map((id): FieldDef | FieldGroupDef | string => fields[id] ?? groupRows[id] ?? id);
+  };
+
+  /** Above the ungrouped fields, once the model has groups; dropping on it ungroups a field. */
+  const ungroupedHeader = () => (
+    <Show when={groups().length > 0}>
+      <li
+        class={`relative flex items-baseline gap-2 bg-canvas/60 px-3 py-1.5 text-xs ${drag.rowClass(UNGROUPED)}`}
+        {...(canEdit() ? drag.row(UNGROUPED) : {})}
+      >
+        <span class="font-medium text-ink">Ungrouped</span>
+        <span class="text-muted">
+          {groups().some((group) => group.kind === "tab")
+            ? "Shown in the Content tab, before the sections"
+            : "Shown first, above the sections"}
+        </span>
+      </li>
+    </Show>
+  );
+
+  /** A group's header row: its kind, names and actions; fields dropped on it join it. */
+  const groupHeader = (group: FieldGroupDef) => {
+    const position = () => groups().findIndex((candidate) => candidate.id === group.id);
+    const count = () => props.model.fields.filter((field) => field.groupId === group.id).length;
+    return (
+      <li
+        class={`group/row relative flex items-center gap-3 bg-canvas/60 py-2 pr-3 pl-3 ${drag.rowClass(`@${group.id}`)}`}
+        {...(canEdit() ? drag.row(`@${group.id}`) : {})}
+      >
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted shadow-xs">
+          <Icon name={GROUP_KIND_META[group.kind].icon} class="size-3.5" />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="truncate text-[0.8125rem] font-semibold">{group.displayName}</span>
+            <Badge tone={group.kind === "tab" ? "info" : "neutral"}>
+              {GROUP_KIND_META[group.kind].label}
+            </Badge>
+            <Show when={group.collapsed}>
+              <span class={SETTING_CLASS}>Collapsed</span>
+            </Show>
+          </div>
+          <span class="truncate font-mono text-xs text-muted">{group.apiId}</span>
+        </div>
+        <span class="hidden shrink-0 text-xs text-muted sm:inline">
+          {count() === 0
+            ? canEdit()
+              ? "Empty: drag fields here"
+              : "No fields"
+            : `${count()} ${count() === 1 ? "field" : "fields"}`}
+        </span>
+        <Show when={canEdit()}>
+          <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+            <div class="flex flex-col items-center justify-center">
+              <button
+                type="button"
+                class={MOVE_CLASS}
+                aria-label={`Move group ${group.apiId} up`}
+                title="Move group up"
+                disabled={position() <= 0}
+                onClick={() => moveGroup(position(), position() - 1)}
+              >
+                <Icon name="chevronDown" class="size-3 rotate-180" />
+              </button>
+              <button
+                type="button"
+                class={MOVE_CLASS}
+                aria-label={`Move group ${group.apiId} down`}
+                title="Move group down"
+                disabled={position() === groups().length - 1}
+                onClick={() => moveGroup(position(), position() + 1)}
+              >
+                <Icon name="chevronDown" class="size-3" />
+              </button>
+            </div>
+            <GroupDrawer model={props.model} group={group} />
+            <button
+              type="button"
+              aria-label={`Delete group ${group.apiId}`}
+              title="Delete group (its fields stay, ungrouped)"
+              class="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
+              onClick={() => deleteGroup(group)}
+            >
+              <Icon name="trash" class="size-3.5" />
+            </button>
+          </div>
+        </Show>
+      </li>
     );
   };
 
@@ -168,14 +326,17 @@ export function ModelDetail(props: { model: ModelDef }) {
         title="Fields"
         description={
           canEdit()
-            ? "The order here is the order editors see. Click a field to edit it."
+            ? groups().length > 0
+              ? "The order here is the order editors see. Drag a field into a group to move it."
+              : "The order here is the order editors see. Click a field to edit it."
             : "The order here is the order editors see."
         }
+        actions={canEdit() ? <GroupDrawer model={props.model} /> : undefined}
         flush
         id="model-fields"
       >
         <Show
-          when={props.model.fields.length > 0}
+          when={props.model.fields.length > 0 || groups().length > 0}
           fallback={
             <EmptyState
               icon="type"
@@ -190,8 +351,11 @@ export function ModelDetail(props: { model: ModelDef }) {
           }
         >
           <ul aria-label="Fields" class="divide-y divide-line">
-            <For each={fields()}>
-              {(field, index) => {
+            <For each={rowItems()}>
+              {(item, index) => {
+                if (typeof item === "string") return ungroupedHeader();
+                if (!("type" in item)) return groupHeader(item);
+                const field = item;
                 let editTrigger: HTMLButtonElement | undefined;
                 let row: HTMLLIElement | undefined;
                 return (
@@ -203,7 +367,13 @@ export function ModelDetail(props: { model: ModelDef }) {
                     class={`group/row relative flex items-center gap-3 py-2.5 pr-3 pl-1.5 transition-colors hover:bg-canvas/70 ${canEdit() ? "cursor-pointer" : ""} ${drag.rowClass(field.id)}`}
                     onClick={(event) => {
                       if (!(event.target instanceof Element)) return;
-                      if (event.target.closest("button, a, [role=menuitem], [data-drag-handle]"))
+                      // Popups render in place, so clicks inside the field's drawer (its labels,
+                      // a select's options) bubble up here too; only the row's own area opens it.
+                      if (
+                        event.target.closest(
+                          "button, a, [role=menuitem], [data-drag-handle], [role=dialog], [role=listbox]",
+                        )
+                      )
                         return;
                       editTrigger?.click();
                     }}
@@ -226,7 +396,7 @@ export function ModelDetail(props: { model: ModelDef }) {
                             class={MOVE_CLASS}
                             aria-label={`Move ${field.apiId} up`}
                             title="Move up"
-                            disabled={index() === 0}
+                            disabled={index() <= 1}
                             onClick={() => move(index(), index() - 1)}
                           >
                             <Icon name="chevronDown" class="size-3 rotate-180" />
@@ -236,7 +406,7 @@ export function ModelDetail(props: { model: ModelDef }) {
                             class={MOVE_CLASS}
                             aria-label={`Move ${field.apiId} down`}
                             title="Move down"
-                            disabled={index() === fields().length - 1}
+                            disabled={index() === rows().length - 1}
                             onClick={() => move(index(), index() + 1)}
                           >
                             <Icon name="chevronDown" class="size-3" />
@@ -352,6 +522,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
         displayName: values.displayName.trim(),
         kind: values.kind,
         fields: props.model?.fields ?? [],
+        ...(props.model?.groups ? { groups: props.model.groups } : {}),
         ...(description ? { description } : {}),
         ...(values.titleFieldId ? { titleFieldId: values.titleFieldId } : {}),
       };

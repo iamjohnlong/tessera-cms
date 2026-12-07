@@ -119,9 +119,22 @@ function describeSchema(snapshot: SchemaSnapshot) {
       kind: model.kind,
       ...(model.description ? { description: model.description } : {}),
       titleField: model.fields.find((field) => field.id === model.titleFieldId)?.apiId,
+      // Editor layout only: groups don't change what the content APIs read or write.
+      ...(model.groups
+        ? {
+            editorGroups: model.groups.map(({ apiId, displayName, kind }) => ({
+              apiId,
+              displayName,
+              kind,
+            })),
+          }
+        : {}),
       fields: model.fields.map((field) => ({
         apiId: field.apiId,
         type: field.type,
+        ...(field.groupId
+          ? { group: model.groups?.find((group) => group.id === field.groupId)?.apiId }
+          : {}),
         ...(field.description ? { description: field.description } : {}),
         ...(field.list ? { list: true } : {}),
         ...(field.required ? { required: true } : {}),
@@ -150,7 +163,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_schema",
     description:
-      "The environment's models and their fields: types, flags, enumeration values and what references point to. Model and field ids are in `ids` for propose_schema_change.",
+      "The environment's models and their fields: types, flags, enumeration values and what references point to. `editorGroups` are Studio tabs/sections (layout only). Model, field and group ids are in `ids` for propose_schema_change.",
     permission: "content:read",
     inputSchema: { type: "object", properties: {} },
     run: async (session) => ({
@@ -162,6 +175,9 @@ const TOOLS: Tool[] = [
           model: model.apiId,
           id: model.id,
           fields: Object.fromEntries(model.fields.map((field) => [field.apiId, field.id])),
+          ...(model.groups
+            ? { groups: Object.fromEntries(model.groups.map((group) => [group.apiId, group.id])) }
+            : {}),
         })),
       }),
     }),

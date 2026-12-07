@@ -51,6 +51,25 @@ export const fieldDefV = v.object({
   initialValue: v.optional(v.any()),
   validations: v.optional(validationsV),
   config: v.optional(fieldConfigV),
+  /** The id of the model's field group this field sits in; absent means ungrouped. */
+  groupId: v.optional(v.string()),
+});
+
+/**
+ * Editor layout only (Studio metadata, not part of the content APIs). A `tab` gets its own tab
+ * in the entry editor; a `section` is a titled, collapsible block. Ungrouped fields render first,
+ * or in a leading "Content" tab when the model has tabs.
+ */
+export const fieldGroupKindV = v.union(v.literal("tab"), v.literal("section"));
+
+export const fieldGroupDefV = v.object({
+  id: v.string(),
+  apiId: v.string(),
+  displayName: v.string(),
+  kind: fieldGroupKindV,
+  description: v.optional(v.string()),
+  /** Sections only: start collapsed in the editor. */
+  collapsed: v.optional(v.boolean()),
 });
 
 export const modelKindV = v.union(
@@ -68,6 +87,8 @@ export const modelDefV = v.object({
   kind: modelKindV,
   fields: v.array(fieldDefV),
   titleFieldId: v.optional(v.string()),
+  /** Ordered field groups; absent when the model has none (never an empty array). */
+  groups: v.optional(v.array(fieldGroupDefV)),
 });
 
 export const enumerationValueV = v.object({
@@ -92,6 +113,8 @@ export type Validations = Infer<typeof validationsV>;
 export type FieldConfig = Infer<typeof fieldConfigV>;
 export type Visibility = Infer<typeof visibilityV>;
 export type FieldDef = Infer<typeof fieldDefV>;
+export type FieldGroupKind = Infer<typeof fieldGroupKindV>;
+export type FieldGroupDef = Infer<typeof fieldGroupDefV>;
 export type ModelKind = Infer<typeof modelKindV>;
 export type ModelDef = Infer<typeof modelDefV>;
 export type EnumerationValue = Infer<typeof enumerationValueV>;

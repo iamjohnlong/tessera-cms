@@ -28,9 +28,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
-import { createEffect, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
@@ -39,6 +40,14 @@ import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
 import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
+import {
+  countErrors,
+  ErrorCount,
+  type FieldPanel,
+  FieldSection,
+  fieldPanels,
+  panelFields,
+} from "./FieldGroups";
 import { FieldInput } from "./FieldInput";
 import { type FormValues, toData, toFormValues } from "./formValues";
 import { CompareCell } from "./LocaleCompare";
@@ -96,6 +105,10 @@ const LAYOUTS = {
   page: { bar: "top-12", stickyTop: "6.5rem" },
   sheet: { bar: "top-0", stickyTop: "3.5rem" },
 };
+
+/** A tab of the field groups' tab bar: an underline in the brand colour when selected. */
+const FIELD_TAB_CLASS =
+  "-mb-px inline-flex shrink-0 items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 pb-2.5 text-[0.8125rem] font-medium whitespace-nowrap text-muted transition-colors hover:text-ink aria-selected:border-brand aria-selected:text-ink";
 
 /**
  * The form for one entry in one locale under a sticky bar: the live title, status and autosave
@@ -462,6 +475,131 @@ export function EntryEditor(props: {
     return typed === "Untitled" && !savedId() ? "New entry" : typed;
   };
 
+  // Tabs and sections from the model's field groups; a single panel when it has no tabs.
+  const fieldLayout = createMemo(() => fieldPanels(props.model));
+  const [activeTab, setActiveTab] = createSignal("content");
+  // The selected tab, or the first when the selected one is gone (e.g. its group was removed).
+  const shownTab = () => {
+    const panels = fieldLayout().panels;
+    return panels.some((panel) => panel.value === activeTab())
+      ? activeTab()
+      : (panels[0]?.value ?? "content");
+  };
+  // When errors appear and the open tab has none, show the first tab that does: publishing
+  // with a missing required field in another tab lands on it.
+  createEffect(
+    () => form.errors(),
+    (errors) => {
+      const { tabs, panels } = fieldLayout();
+      if (!tabs) return;
+      const open = panels.find((panel) => panel.value === shownTab());
+      if (open && countErrors(errors, panelFields(open)) > 0) return;
+      const failing = panels.find((panel) => countErrors(errors, panelFields(panel)) > 0);
+      if (failing) setActiveTab(failing.value);
+    },
+  );
+
+  /** One field: its input with presence, copy, translate and AI actions, and the compare cell. */
+  const renderField = (field: FieldDef) => (
+    // Beside each field while comparing: its value in the other locale.
+    <div class={compareLocale() ? "grid items-start gap-x-8 gap-y-2 lg:grid-cols-2" : "contents"}>
+      {/* Focus inside a field is shared with the others who have the entry open; hover
+                and focus reveal its actions. */}
+      <div
+        class="group/field min-w-0"
+        onFocusIn={() => setFocusField(field.apiId)}
+        onFocusOut={(event) => {
+          const next = event.relatedTarget;
+          if (!(next instanceof Node && event.currentTarget.contains(next))) {
+            setFocusField(null);
+          }
+        }}
+      >
+        <FieldInput
+          field={field}
+          path={field.apiId}
+          value={form.values()[field.apiId]}
+          onValueChange={(next) => form.setValue(field.apiId, next)}
+          errors={form.errors()}
+          locale={props.locale}
+          inherited={isInherited(field)}
+          addon={
+            <>
+              <Show when={savedId()}>
+                {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
+              </Show>
+              <Show when={fromDefault() && field.localized}>
+                <IconButton
+                  icon="copy"
+                  variant="ghost"
+                  size="sm"
+                  label={`Copy ${field.displayName} from ${languageOf(defaultLocale())}`}
+                  class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
+                  disabled={busy()}
+                  onClick={() => void copyFromDefault(field)}
+                />
+              </Show>
+              <Show when={toOthers() && field.localized}>
+                <IconButton
+                  icon="layers"
+                  variant="ghost"
+                  size="sm"
+                  label={`Copy ${field.displayName} to all locales`}
+                  class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
+                  disabled={busy()}
+                  onClick={() => openCopy([field], "overwrite")}
+                />
+              </Show>
+              <Show
+                when={
+                  (ASSISTED_TYPES[field.type] || (fromDefault() && isTranslatable(field))) &&
+                  canSave()
+                }
+              >
+                <AssistMenu
+                  model={props.model}
+                  field={field}
+                  value={form.values()[field.apiId]}
+                  values={() => form.values()}
+                  locale={props.locale}
+                  onUse={(value) => form.setValue(field.apiId, value)}
+                  translateFrom={languageOf(defaultLocale())}
+                  onTranslate={
+                    fromDefault() && isTranslatable(field)
+                      ? () => openTranslation([field.apiId])
+                      : undefined
+                  }
+                />
+              </Show>
+              {props.fieldAddon?.(field)}
+            </>
+          }
+        />
+      </div>
+      <Show when={compareLocale()}>
+        {(code) => (
+          <Show when={savedId()}>
+            {(entryId) => <CompareCell entryId={entryId()} field={field} locale={code()} />}
+          </Show>
+        )}
+      </Show>
+    </div>
+  );
+
+  /** A panel's fields, then its sections. */
+  const renderPanel = (panel: FieldPanel) => (
+    <>
+      <For each={panel.fields}>{(field) => renderField(field)}</For>
+      <For each={panel.sections}>
+        {(section) => (
+          <FieldSection group={section.group} errors={countErrors(form.errors(), section.fields)}>
+            <For each={section.fields}>{(field) => renderField(field)}</For>
+          </FieldSection>
+        )}
+      </For>
+    </>
+  );
+
   return (
     <div class="flex min-w-0 flex-1 flex-col" style={{ "--editor-sticky-top": layout().stickyTop }}>
       <div
@@ -774,107 +912,49 @@ export function EntryEditor(props: {
               </span>
             </div>
           </Show>
-          <For
-            each={props.model.fields}
+          <Show
+            when={props.model.fields.length > 0}
             fallback={
               <p class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-muted dark:border-zinc-700">
                 This model has no fields yet.
               </p>
             }
           >
-            {(field) => (
-              // Beside each field while comparing: its value in the other locale.
-              <div
-                class={
-                  compareLocale() ? "grid items-start gap-x-8 gap-y-2 lg:grid-cols-2" : "contents"
-                }
+            <Show
+              when={fieldLayout().tabs}
+              fallback={renderPanel(fieldLayout().panels[0] as FieldPanel)}
+            >
+              <Tabs<string>
+                value={shownTab()}
+                onValueChange={(value) => value && setActiveTab(value)}
+                class="flex flex-col"
               >
-                {/* Focus inside a field is shared with the others who have the entry open; hover
-                and focus reveal its actions. */}
-                <div
-                  class="group/field min-w-0"
-                  onFocusIn={() => setFocusField(field.apiId)}
-                  onFocusOut={(event) => {
-                    const next = event.relatedTarget;
-                    if (!(next instanceof Node && event.currentTarget.contains(next))) {
-                      setFocusField(null);
-                    }
-                  }}
+                <TabsList
+                  aria-label="Field groups"
+                  class="flex gap-5 overflow-x-auto border-b border-line"
                 >
-                  <FieldInput
-                    field={field}
-                    path={field.apiId}
-                    value={form.values()[field.apiId]}
-                    onValueChange={(next) => form.setValue(field.apiId, next)}
-                    errors={form.errors()}
-                    locale={props.locale}
-                    inherited={isInherited(field)}
-                    addon={
-                      <>
-                        <Show when={savedId()}>
-                          {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
-                        </Show>
-                        <Show when={fromDefault() && field.localized}>
-                          <IconButton
-                            icon="copy"
-                            variant="ghost"
-                            size="sm"
-                            label={`Copy ${field.displayName} from ${languageOf(defaultLocale())}`}
-                            class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
-                            disabled={busy()}
-                            onClick={() => void copyFromDefault(field)}
-                          />
-                        </Show>
-                        <Show when={toOthers() && field.localized}>
-                          <IconButton
-                            icon="layers"
-                            variant="ghost"
-                            size="sm"
-                            label={`Copy ${field.displayName} to all locales`}
-                            class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
-                            disabled={busy()}
-                            onClick={() => openCopy([field], "overwrite")}
-                          />
-                        </Show>
-                        <Show
-                          when={
-                            (ASSISTED_TYPES[field.type] ||
-                              (fromDefault() && isTranslatable(field))) &&
-                            canSave()
-                          }
-                        >
-                          <AssistMenu
-                            model={props.model}
-                            field={field}
-                            value={form.values()[field.apiId]}
-                            values={() => form.values()}
-                            locale={props.locale}
-                            onUse={(value) => form.setValue(field.apiId, value)}
-                            translateFrom={languageOf(defaultLocale())}
-                            onTranslate={
-                              fromDefault() && isTranslatable(field)
-                                ? () => openTranslation([field.apiId])
-                                : undefined
-                            }
-                          />
-                        </Show>
-                        {props.fieldAddon?.(field)}
-                      </>
-                    }
-                  />
-                </div>
-                <Show when={compareLocale()}>
-                  {(code) => (
-                    <Show when={savedId()}>
-                      {(entryId) => (
-                        <CompareCell entryId={entryId()} field={field} locale={code()} />
-                      )}
-                    </Show>
+                  <For each={fieldLayout().panels}>
+                    {(panel) => (
+                      <TabsTab value={panel.value} class={FIELD_TAB_CLASS}>
+                        {panel.label}
+                        <ErrorCount count={countErrors(form.errors(), panelFields(panel))} />
+                      </TabsTab>
+                    )}
+                  </For>
+                </TabsList>
+                <For each={fieldLayout().panels}>
+                  {(panel) => (
+                    <TabsPanel value={panel.value} keepMounted class="flex flex-col gap-6 pt-6">
+                      <Show when={panel.description}>
+                        <p class="-mt-2 text-[0.8125rem] text-muted">{panel.description}</p>
+                      </Show>
+                      {renderPanel(panel)}
+                    </TabsPanel>
                   )}
-                </Show>
-              </div>
-            )}
-          </For>
+                </For>
+              </Tabs>
+            </Show>
+          </Show>
         </form>
         <Show when={!compareLocale()}>{props.aside}</Show>
       </div>

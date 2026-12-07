@@ -5,7 +5,7 @@ import {
   pluralize,
   type SchemaSnapshot,
 } from "@tessera/core";
-import type { EnumerationInput, FieldInput, ModelInput, TesseraConfig } from "./config";
+import type { EnumerationInput, FieldInput, GroupInput, ModelInput, TesseraConfig } from "./config";
 
 /**
  * `tessera pull`: the config that describes a snapshot, as TypeScript. Defaults are left out
@@ -54,6 +54,22 @@ function toModelInput(model: ModelDef, snapshot: SchemaSnapshot): ModelInput {
     ...(model.description !== undefined ? { description: model.description } : {}),
     ...(model.kind !== "model" ? { kind: model.kind } : {}),
     ...(titleField ? { titleField: titleField.apiId } : {}),
+    ...(model.groups
+      ? {
+          groups: model.groups.map(
+            (group): GroupInput => ({
+              id: group.id,
+              apiId: group.apiId,
+              ...(group.displayName !== humanizeApiId(group.apiId)
+                ? { displayName: group.displayName }
+                : {}),
+              kind: group.kind,
+              ...(group.description !== undefined ? { description: group.description } : {}),
+              ...(group.collapsed !== undefined ? { collapsed: group.collapsed } : {}),
+            }),
+          ),
+        }
+      : {}),
     fields: model.fields.map((field) => toFieldInput(field, model, snapshot)),
   };
 }
@@ -64,6 +80,7 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
   const { config } = field;
   const enumeration = snapshot.enumerations.find((e) => e.id === config?.enumerationId);
   const slugSource = model.fields.find((f) => f.id === config?.slugSourceFieldId);
+  const group = model.groups?.find((candidate) => candidate.id === field.groupId);
   const flags = (["list", "required", "unique", "localized", "filterable", "searchable"] as const)
     .filter((flag) => field[flag])
     .map((flag) => [flag, true]);
@@ -84,6 +101,7 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     ...(enumeration ? { enumeration: enumeration.apiId } : {}),
     ...(slugSource ? { slugSource: slugSource.apiId } : {}),
     ...(config?.allowedMimeTypes ? { mimeTypes: config.allowedMimeTypes } : {}),
+    ...(group ? { group: group.apiId } : {}),
   };
 }
 

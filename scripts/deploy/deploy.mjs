@@ -1,0 +1,323 @@
+// One-command deploy to Convex Cloud, with the Studio as a static site on Vercel, Netlify or
+// Cloudflare (docs/DEPLOY.md). Node built-ins only; the provider CLIs run through `pnpm dlx`.
+//
+//   pnpm deploy:cloud --host vercel|netlify|cloudflare [--project <name>] [--dry-run]
+//   node scripts/deploy/deploy.mjs --build-only     # backend + Studio build, no upload (hosted CI)
+//
+// Needs CONVEX_DEPLOY_KEY (a production deploy key) and the provider's login or token.
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+const backendDir = fileURLToPath(new URL("../../packages/backend", import.meta.url));
+const clientDir = fileURLToPath(new URL("../../apps/studio/dist/client", import.meta.url));
+const vercelDir = fileURLToPath(new URL("../../apps/studio/dist/vercel", import.meta.url));
+
+// Provider CLIs, pinned. `pnpm dlx` rather than npx: npm refuses to run in this repo on any Node
+// other than the root package.json's devEngines version, while pnpm downloads that runtime.
+const VERCEL = ["dlx", "vercel@68.6.0"];
+const NETLIFY = ["--package=netlify-cli@27.23.0", "dlx", "netlify"];
+const WRANGLER = ["dlx", "wrangler@4.171.0"];
+
+// `cli` runs the provider's CLI; `whoami` exits non-zero when not logged in (with --json for
+// Netlify and Wrangler, whose plain output exits 0 either way).
+const HOSTS = {
+  vercel: { name: "Vercel", tokenVar: "VERCEL_TOKEN", cli: VERCEL, whoami: ["whoami"] },
+  netlify: {
+    name: "Netlify",
+    tokenVar: "NETLIFY_AUTH_TOKEN",
+    cli: NETLIFY,
+    whoami: ["status", "--json"],
+  },
+  cloudflare: {
+    name: "Cloudflare",
+    tokenVar: "CLOUDFLARE_API_TOKEN",
+    cli: WRANGLER,
+    whoami: ["whoami", "--json"],
+  },
+};
+
+const USAGE = `Usage: pnpm deploy:cloud --host vercel|netlify|cloudflare [options]
+
+Deploys the Convex backend with CONVEX_DEPLOY_KEY, builds the Studio as a static site for that
+deployment, and uploads it to the host.
+
+Options:
+  --host <host>      vercel, netlify or cloudflare
+  --project <name>   Vercel project / Netlify site / Cloudflare Worker name
+                     (default tessera-studio; Netlify needs it or NETLIFY_SITE_ID)
+  --dry-run          print the commands without running them
+  --build-only       deploy the backend and build the Studio, without uploading (for hosted CI)
+  -h, --help         show this help
+
+Environment:
+  CONVEX_DEPLOY_KEY                     production deploy key (Convex dashboard → Settings)
+  VERCEL_TOKEN                          or \`vercel login\`; VERCEL_ORG_ID + VERCEL_PROJECT_ID optional
+  NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID   or \`netlify login\` and --project
+  CLOUDFLARE_API_TOKEN                  or \`wrangler login\`; CLOUDFLARE_ACCOUNT_ID optional`;
+
+let args;
+try {
+  args = parseArgs({
+    options: {
+      host: { type: "string" },
+      project: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
+      "build-only": { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+    },
+  }).values;
+} catch (error) {
+  fail(`${error.message}\n\n${USAGE}`);
+}
+if (args.help) {
+  console.log(USAGE);
+  process.exit(0);
+}
+
+const dryRun = args["dry-run"];
+const buildOnly = args["build-only"];
+const hostKey = args.host;
+const host = HOSTS[hostKey];
+if (!buildOnly && !host) {
+  fail(
+    hostKey
+      ? `Unknown host "${hostKey}": use vercel, netlify or cloudflare.`
+      : `--host is required.\n\n${USAGE}`,
+  );
+}
+
+// ---- Preflight: everything that can be checked before anything is deployed ----
+const problems = [];
+const deployKey = process.env.CONVEX_DEPLOY_KEY;
+if (!deployKey) {
+  problems.push(
+    "CONVEX_DEPLOY_KEY is not set. In the Convex dashboard open your project's production deployment → Settings → Deploy keys, generate a key and `export CONVEX_DEPLOY_KEY=…`.",
+  );
+} else if (!buildOnly && deployKey.startsWith("preview:")) {
+  // Hosted CI (--build-only) may use a preview key: Convex names the preview after the branch.
+  problems.push(
+    "CONVEX_DEPLOY_KEY is a preview deploy key; deploy:cloud needs a production deploy key.",
+  );
+}
+if (host) {
+  if (hostKey === "netlify" && !process.env.NETLIFY_SITE_ID && !args.project) {
+    problems.push(
+      "Netlify needs a site: set NETLIFY_SITE_ID, or pass --project <name> (created when missing; names are global, so pick a unique one).",
+    );
+  }
+  if (!process.env[host.tokenVar]) {
+    if (dryRun) {
+      console.log(
+        `[dry-run] ${host.tokenVar} is not set; a real run checks the login with: pnpm ${shell([...host.cli, ...host.whoami])}`,
+      );
+    } else {
+      const login = spawnSync("pnpm", [...host.cli, ...host.whoami], {
+        cwd: repoRoot,
+        stdio: ["ignore", "ignore", "ignore"],
+        timeout: 180_000,
+      });
+      if (login.status !== 0) {
+        problems.push(
+          `Not logged in to ${host.name}: set ${host.tokenVar}, or log in with \`pnpm ${shell([...host.cli, "login"])}\`.`,
+        );
+      }
+    }
+  }
+}
+if (problems.length > 0) {
+  const list = problems.map((problem) => `  - ${problem}`).join("\n");
+  if (!dryRun) fail(`Can't deploy yet:\n${list}`);
+  console.log(`[dry-run] A real run would stop here:\n${list}\n`);
+}
+
+// ---- 1. Backend + Studio build: `convex deploy` runs the build with the deployment's URLs ----
+run(
+  "pnpm",
+  [
+    "exec",
+    "convex",
+    "deploy",
+    "--cmd",
+    "node ../../scripts/deploy/build-studio.mjs",
+    "--cmd-url-env-var-name",
+    "VITE_CONVEX_URL",
+  ],
+  { cwd: backendDir },
+);
+
+if (buildOnly) {
+  console.log(`\nBuilt the Studio in ${relative(repoRoot, clientDir)}.`);
+  process.exit(0);
+}
+
+// ---- 2. Upload the static Studio ----
+let output = "";
+if (hostKey === "vercel") {
+  // Vercel's Build Output API: deploy the files as they are, with the SPA rewrite in config.json.
+  step(
+    `stage ${relative(repoRoot, clientDir)} as ${relative(repoRoot, vercelDir)}/.vercel/output`,
+    () => {
+      rmSync(vercelDir, { recursive: true, force: true });
+      const staticDir = `${vercelDir}/.vercel/output/static`;
+      mkdirSync(staticDir, { recursive: true });
+      cpSync(clientDir, staticDir, {
+        recursive: true,
+        filter: (src) => basename(src) !== "_headers",
+      });
+      writeFileSync(
+        `${vercelDir}/.vercel/output/config.json`,
+        `${JSON.stringify(
+          {
+            version: 3,
+            routes: [
+              {
+                src: "^/assets/(.*)$",
+                headers: { "cache-control": "public, max-age=31536000, immutable" },
+                continue: true,
+              },
+              { handle: "filesystem" },
+              { src: "^/(.*)$", dest: "/index.html" },
+            ],
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    },
+  );
+  output = run(
+    "pnpm",
+    withToken([
+      ...VERCEL,
+      "deploy",
+      "--prebuilt",
+      "--prod",
+      "--yes",
+      ...(process.env.VERCEL_PROJECT_ID
+        ? []
+        : ["--project", args.project ?? "tessera-studio", "--create-if-missing"]),
+    ]),
+    { cwd: vercelDir, capture: true },
+  );
+} else if (hostKey === "netlify") {
+  // Run from the repo root so the CLI applies netlify.toml (the SPA rewrite). In a monorepo the
+  // CLI won't guess the app, hence `--filter`; `--dir` is absolute so it can't be read relative
+  // to the app's directory.
+  output = run(
+    "pnpm",
+    [
+      ...NETLIFY,
+      "deploy",
+      "--filter",
+      "@tessera/studio",
+      "--prod",
+      "--no-build",
+      "--dir",
+      clientDir,
+      "--json",
+      ...(process.env.NETLIFY_SITE_ID
+        ? ["--site", process.env.NETLIFY_SITE_ID]
+        : ["--site-name", args.project ?? "<site name>"]),
+    ],
+    { cwd: repoRoot, capture: true },
+  );
+} else {
+  output = run(
+    "pnpm",
+    [
+      ...WRANGLER,
+      "deploy",
+      "--config",
+      "wrangler.toml",
+      ...(args.project ? ["--name", args.project] : []),
+    ],
+    { cwd: repoRoot, capture: true },
+  );
+}
+
+// ---- 3. Where it is, and what's left ----
+const studioUrl = dryRun ? "<studio url>" : findStudioUrl(output);
+// A production deploy key reads `prod:<deployment name>|<secret>`.
+const deployment = /^prod:([a-z0-9-]+)\|/.exec(deployKey ?? "")?.[1];
+const siteUrl = `https://${deployment ?? "<deployment>"}.convex.site`;
+console.log(`
+Studio: ${studioUrl ?? "(see the output above)"}${hostKey === "vercel" ? "\n        (production domain: https://<project>.vercel.app, or yours, in the Vercel dashboard)" : ""}
+Convex: ${deployment ? `https://${deployment}.convex.cloud` : "(the deployment of CONVEX_DEPLOY_KEY)"}
+
+Next steps (in packages/backend, with CONVEX_DEPLOY_KEY still set):
+  1. Tell Convex Auth where the Studio lives (OAuth redirects, email links, passkeys):
+       pnpm exec convex env set SITE_URL ${studioUrl ?? "<studio url>"}
+     Use the Studio's final origin: a custom domain, if you add one, changes it.
+  2. Optional:
+       pnpm exec convex env set ANTHROPIC_API_KEY sk-ant-…   # Model Copilot, AI Assist
+       pnpm exec convex env set AUTH_GITHUB_ID …              # and AUTH_GITHUB_SECRET; Google, Discord, Apple alike
+       pnpm exec convex env set AUTH_RESEND_KEY …             # and AUTH_EMAIL_FROM: email sign-in links
+     OAuth callbacks: ${siteUrl}/oauth/<provider>/callback. OAuth credentials take effect on
+     the next push, so run this command again after setting them (docs/AUTH.md).
+  3. Open the Studio and sign up: the first account becomes the instance owner.`);
+
+// ---- helpers ----
+
+/** Adds `--token` for Vercel when VERCEL_TOKEN is set (the other CLIs read their token variable). */
+function withToken(argv) {
+  return argv[1]?.startsWith("vercel@") && process.env.VERCEL_TOKEN
+    ? [...argv, "--token", process.env.VERCEL_TOKEN]
+    : argv;
+}
+
+/** Quotes arguments for printing, and hides the Vercel token. */
+function shell(argv) {
+  return argv
+    .map((arg) => (arg === process.env.VERCEL_TOKEN ? "$VERCEL_TOKEN" : arg))
+    .map((arg) => (/^[\w@%+=:,./$-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`))
+    .join(" ");
+}
+
+/** Runs a command (or prints it in a dry run); with `capture`, echoes and returns its stdout. */
+function run(command, argv, { cwd, capture = false }) {
+  const where = relative(repoRoot, cwd) || ".";
+  console.log(
+    `\n$ ${where === "." ? "" : `(cd ${where} && `}${command} ${shell(argv)}${where === "." ? "" : ")"}`,
+  );
+  if (dryRun) return "";
+  const result = spawnSync(command, argv, {
+    cwd,
+    stdio: ["inherit", capture ? "pipe" : "inherit", "inherit"],
+    encoding: "utf8",
+  });
+  if (capture && result.stdout) process.stdout.write(result.stdout);
+  if (result.error) fail(`${command} failed to start: ${result.error.message}`);
+  if (result.status !== 0) fail(`\`${command} ${shell(argv)}\` exited with ${result.status}.`);
+  return result.stdout ?? "";
+}
+
+/** Runs a file-system step, or describes it in a dry run. */
+function step(description, action) {
+  console.log(`\n# ${description}`);
+  if (!dryRun) action();
+}
+
+/** The Studio's URL in the provider CLI's output. */
+function findStudioUrl(text) {
+  if (hostKey === "netlify") {
+    try {
+      const result = JSON.parse(text);
+      return result.url ?? result.deploy_url;
+    } catch {
+      // Not JSON (an older CLI): fall through to the URL scan.
+    }
+  }
+  const urls = text.match(/https:\/\/[^\s"'<>]+/g) ?? [];
+  if (hostKey === "cloudflare")
+    return urls.find((url) => url.includes(".workers.dev")) ?? urls.at(-1);
+  return urls.at(-1);
+}
+
+function fail(message) {
+  console.error(`deploy:cloud: ${message}`);
+  process.exit(1);
+}

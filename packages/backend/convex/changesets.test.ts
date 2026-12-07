@@ -193,4 +193,26 @@ describe("changesets", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await searchTextOf()).toContain("Quarterly report");
   });
+
+  it("stores field groups and ungroups fields when a group is deleted, without confirmation", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    const seo = { id: "grp_seo", apiId: "seo", displayName: "SEO", kind: "tab" as const };
+    await changeSchema(owner, environmentId, [
+      { op: "createGroup", modelId: postModel.id, group: seo },
+      { op: "updateField", modelId: postModel.id, fieldId: "fld_slug", patch: { groupId: seo.id } },
+    ]);
+    const grouped = await owner.query(api.models.getSnapshot, { environmentId });
+    const post = grouped.snapshot.models[0];
+    expect(post?.groups).toEqual([seo]);
+    expect(post?.fields.find((field) => field.id === "fld_slug")?.groupId).toBe(seo.id);
+
+    const result = await changeSchema(owner, environmentId, [
+      { op: "deleteGroup", modelId: postModel.id, groupId: seo.id },
+    ]);
+    expect(result).toEqual({ schemaVersion: 3 });
+    const { snapshot } = await owner.query(api.models.getSnapshot, { environmentId });
+    expect(snapshot.models).toEqual([postModel]);
+  });
 });

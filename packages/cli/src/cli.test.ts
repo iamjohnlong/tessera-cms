@@ -107,4 +107,61 @@ describe("schema as code", () => {
       ),
     ).toThrow('Post.category: no enumeration "Category" in the config');
   });
+
+  it("pulls, plans and applies field groups named by apiId", async () => {
+    const grouped = await load(`
+      import { defineConfig, defineField, defineGroup, defineModel } from "@tessera/cli";
+      export default defineConfig({
+        models: [
+          defineModel({
+            apiId: "Page",
+            groups: [
+              defineGroup({ apiId: "seo", displayName: "SEO", kind: "tab" }),
+              defineGroup({ apiId: "details", kind: "section", collapsed: true }),
+            ],
+            fields: [
+              defineField({ apiId: "title", type: "string" }),
+              defineField({ apiId: "metaTitle", type: "string", group: "seo" }),
+              defineField({ apiId: "rating", type: "int", group: "details" }),
+            ],
+          }),
+        ],
+      });
+    `);
+    const created = resolveConfig(grouped, EMPTY_SNAPSHOT);
+    const page = created.models[0];
+    expect(page?.groups).toEqual([
+      expect.objectContaining({ apiId: "seo", displayName: "SEO", kind: "tab" }),
+      expect.objectContaining({ apiId: "details", displayName: "Details", collapsed: true }),
+    ]);
+    expect(page?.fields.find((f) => f.apiId === "rating")?.groupId).toBe(page?.groups?.[1]?.id);
+
+    // Pulling writes the groups back, so the pulled config plans no changes.
+    const pulled = await load(printConfig(created));
+    expect(planSchema(created, resolveConfig(pulled, created)).ops).toEqual([]);
+
+    // Ungrouping a field and dropping a group in code are plain, non-destructive changes.
+    const edited = withoutIds(pulled);
+    const editedPage = edited.models[0];
+    if (!editedPage) throw new Error("no Page");
+    editedPage.groups = editedPage.groups?.filter((group) => group.apiId !== "details");
+    editedPage.fields = editedPage.fields.map(({ group, ...field }) =>
+      group === "details" ? field : { ...field, group },
+    );
+    const desired = resolveConfig(edited, created);
+    const plan = planSchema(created, desired);
+    expect(plan.ops.map((op) => describeOp(op, created, desired))).toEqual([
+      "- group Page.details (ungroups its fields)",
+    ]);
+    expect(plan.destructive).toEqual([]);
+  });
+
+  it("names a group a field refers to but the model doesn't have", () => {
+    expect(() =>
+      resolveConfig(
+        { models: [{ apiId: "Post", fields: [{ apiId: "title", type: "string", group: "seo" }] }] },
+        EMPTY_SNAPSHOT,
+      ),
+    ).toThrow('Post.title: no group "seo" in Post');
+  });
 });

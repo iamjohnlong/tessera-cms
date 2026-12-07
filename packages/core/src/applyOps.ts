@@ -7,7 +7,13 @@ import {
 } from "./fieldTypes";
 import { API_ID_PATTERN, RESERVED_FIELD_API_IDS, RESERVED_MODEL_API_IDS } from "./ids";
 import type { SchemaOp } from "./ops";
-import type { EnumerationDef, FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
+import type {
+  EnumerationDef,
+  FieldDef,
+  FieldGroupDef,
+  ModelDef,
+  SchemaSnapshot,
+} from "./schemaTypes";
 
 export const MAX_FIELDS_PER_MODEL = 500;
 export const MAX_FILTERABLE_FIELDS_PER_MODEL = 64;
@@ -167,6 +173,74 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
           );
         }
         model.fields = op.fieldIds.map((id) => byId.get(id) as FieldDef);
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "createGroup": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const groups = model.groups ?? [];
+        if (groups.some((group) => group.id === op.group.id)) {
+          return fail(
+            `models.${model.apiId}.groups.${op.group.apiId}`,
+            `Group id "${op.group.id}" already exists`,
+          );
+        }
+        const position = Math.min(Math.max(op.position ?? groups.length, 0), groups.length);
+        groups.splice(position, 0, structuredClone(op.group));
+        model.groups = groups;
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "updateGroup": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const group = model.groups?.find((candidate) => candidate.id === op.groupId);
+        if (!group) {
+          return fail(
+            `models.${model.apiId}.groups.${op.groupId}`,
+            `Group "${op.groupId}" not found`,
+          );
+        }
+        assignPatch(group, op.patch);
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "deleteGroup": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const groups = model.groups ?? [];
+        const index = groups.findIndex((candidate) => candidate.id === op.groupId);
+        if (index === -1) {
+          return fail(
+            `models.${model.apiId}.groups.${op.groupId}`,
+            `Group "${op.groupId}" not found`,
+          );
+        }
+        groups.splice(index, 1);
+        if (groups.length === 0) delete model.groups;
+        for (const field of model.fields) {
+          if (field.groupId === op.groupId) delete field.groupId;
+        }
+        touchedBy.set(model.id, opIndex);
+        return;
+      }
+      case "reorderGroups": {
+        const model = next.models.find((candidate) => candidate.id === op.modelId);
+        if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
+        const byId = new Map((model.groups ?? []).map((group) => [group.id, group]));
+        const listed = new Set(op.groupIds);
+        if (
+          listed.size !== op.groupIds.length ||
+          listed.size !== byId.size ||
+          op.groupIds.some((id) => !byId.has(id))
+        ) {
+          return fail(
+            `models.${model.apiId}.groups`,
+            `reorderGroups must list exactly the current group ids of "${model.apiId}"`,
+          );
+        }
+        if (byId.size > 0) model.groups = op.groupIds.map((id) => byId.get(id) as FieldGroupDef);
         touchedBy.set(model.id, opIndex);
         return;
       }
@@ -335,6 +409,17 @@ function checkModel(
   const fieldApiIds = new Set<string>();
   const fieldsById = new Map(model.fields.map((field) => [field.id, field]));
 
+  const groupIds = new Set<string>();
+  const groupApiIds = new Set<string>();
+  for (const group of model.groups ?? []) {
+    const path = `${modelPath}.groups.${group.apiId}`;
+    if (!API_ID_PATTERN.test(group.apiId)) push(path, invalidApiId(group.apiId));
+    if (groupApiIds.has(group.apiId)) push(path, `Duplicate group apiId "${group.apiId}"`);
+    if (groupIds.has(group.id)) push(path, `Duplicate group id "${group.id}"`);
+    groupApiIds.add(group.apiId);
+    groupIds.add(group.id);
+  }
+
   for (const field of model.fields) {
     const path = `${modelPath}.fields.${field.apiId}`;
     if (!API_ID_PATTERN.test(field.apiId)) push(path, invalidApiId(field.apiId));
@@ -345,6 +430,9 @@ function checkModel(
     if (fieldIds.has(field.id)) push(path, `Duplicate field id "${field.id}"`);
     fieldApiIds.add(field.apiId);
     fieldIds.add(field.id);
+    if (field.groupId !== undefined && !groupIds.has(field.groupId)) {
+      push(path, `Group "${field.groupId}" doesn't exist in "${model.apiId}"`);
+    }
 
     if (field.filterable && !INDEXABLE_TYPES[field.type]) {
       push(path, `Fields of type ${field.type} can't be filterable`);

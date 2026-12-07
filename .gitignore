@@ -10,3 +10,8 @@ dist
 .vinxi
 .turbo
 .DS_Store
+
+# Provider CLI state (pnpm deploy:cloud, docs/DEPLOY.md)
+.netlify
+.vercel
+.wrangler

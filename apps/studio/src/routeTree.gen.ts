@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SplatRouteImport } from './routes/$'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
@@ -24,6 +25,11 @@ import { Route as AuthedProjectsSlugSettingsRouteImport } from './routes/_authed
 import { Route as AuthedProjectsSlugContentModelApiIdIndexRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/index'
 import { Route as AuthedProjectsSlugContentModelApiIdEntryIdRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/$entryId'
 
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
   getParentRoute: () => rootRouteImport,
@@ -101,6 +107,7 @@ const AuthedProjectsSlugContentModelApiIdEntryIdRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/$': typeof SplatRoute
   '/': typeof AuthedIndexRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AuthedAccountRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
 export interface FileRoutesByTo {
+  '/$': typeof SplatRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AuthedAccountRoute
   '/': typeof AuthedIndexRoute
@@ -131,6 +139,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/$': typeof SplatRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authed/account': typeof AuthedAccountRoute
@@ -149,6 +158,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/$'
     | '/'
     | '/sign-in'
     | '/account'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/content/$modelApiId/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/$'
     | '/sign-in'
     | '/account'
     | '/'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/content/$modelApiId'
   id:
     | '__root__'
+    | '/$'
     | '/_authed'
     | '/sign-in'
     | '/_authed/account'
@@ -195,12 +207,20 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  SplatRoute: typeof SplatRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   SignInRoute: typeof SignInRoute
 }
 
 declare module '@tanstack/solid-router' {
   interface FileRoutesByPath {
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authed': {
       id: '/_authed'
       path: ''
@@ -347,6 +367,7 @@ const AuthedRouteWithChildren =
   AuthedRoute._addFileChildren(AuthedRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  SplatRoute: SplatRoute,
   AuthedRoute: AuthedRouteWithChildren,
   SignInRoute: SignInRoute,
 }

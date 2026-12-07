@@ -1,4 +1,4 @@
-import type { FieldType, ModelKind } from "@tessera/core";
+import type { FieldGroupKind, FieldType, ModelKind } from "@tessera/core";
 import type { IconName } from "@tessera/ui";
 
 export const KIND_LABELS: Record<ModelKind, string> = {
@@ -29,6 +29,23 @@ export const KIND_META: Record<
     group: "Singletons",
     description: "Exactly one entry, like site settings or the home page.",
     empty: "No singletons yet",
+  },
+};
+
+/** How each kind of field group reads in the builder and its kind picker. */
+export const GROUP_KIND_META: Record<
+  FieldGroupKind,
+  { label: string; icon: IconName; description: string }
+> = {
+  tab: {
+    label: "Tab",
+    icon: "columns",
+    description: "Its own tab above the fields.",
+  },
+  section: {
+    label: "Section",
+    icon: "list",
+    description: "A titled block that can be collapsed.",
   },
 };
 
