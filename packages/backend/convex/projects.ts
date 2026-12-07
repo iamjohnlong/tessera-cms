@@ -8,6 +8,7 @@ import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
+import { applyTemplate, requireTemplate } from "./lib/templates";
 
 export const PROJECT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 
@@ -87,10 +88,18 @@ export const workspace = query({
   },
 });
 
+/**
+ * Creates a project with its system roles and `main` environment. With `template`, the
+ * environment starts with that starter template's schema and, with `sampleContent`, its entries.
+ */
 export const create = mutation({
-  args: { name: v.string(), slug: v.string() },
+  args: {
+    name: v.string(),
+    slug: v.string(),
+    template: v.optional(v.object({ id: v.string(), sampleContent: v.boolean() })),
+  },
   returns: v.id("projects"),
-  handler: async (ctx, { name, slug }) => {
+  handler: async (ctx, { name, slug, template }) => {
     const userId = await requireUserId(ctx);
     const role = await getInstanceRole(ctx, userId);
     if (role !== "owner" && role !== "admin") {
@@ -109,6 +118,7 @@ export const create = mutation({
       .withIndex("by_slug", (q) => q.eq("slug", slug))
       .unique();
     if (taken) fail("CONFLICT", `The slug "${slug}" is already taken`);
+    const starter = template ? requireTemplate(template.id) : undefined;
 
     const projectId = await ctx.db.insert("projects", {
       slug,
@@ -131,7 +141,7 @@ export const create = mutation({
       userId,
       roleId: ownerRoleId as Id<"roles">,
     });
-    await ctx.db.insert("environments", {
+    const environmentId = await ctx.db.insert("environments", {
       projectId,
       apiId: "main",
       displayName: "Main",
@@ -152,6 +162,14 @@ export const create = mutation({
       targetId: projectId,
       details: { slug },
     });
+    if (starter) {
+      await applyTemplate(ctx, {
+        environmentId,
+        userId,
+        template: starter,
+        sampleContent: template?.sampleContent ?? false,
+      });
+    }
     return projectId;
   },
 });

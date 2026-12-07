@@ -12,6 +12,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { createDragReorder } from "./dragReorder";
 import { FieldDrawer } from "./FieldDrawer";
 import { KIND_LABELS, KIND_META, TYPE_LABELS } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
@@ -21,7 +22,7 @@ import { CopyValue, FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
 const SETTING_CLASS =
   "inline-flex items-center rounded px-1.5 py-px text-[11px] leading-4 font-medium text-zinc-600 bg-zinc-100 dark:bg-white/6 dark:text-zinc-400";
 
-/** The small up/down buttons that replace a row's grip on hover. */
+/** The small up/down buttons next to a row's grip, shown on hover and focus. */
 const MOVE_CLASS =
   "flex h-3.5 w-5 items-center justify-center rounded text-muted hover:bg-zinc-200/70 hover:text-ink disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/10";
 
@@ -36,17 +37,40 @@ export function ModelDetail(props: { model: ModelDef }) {
     return { ...snapshot, models: snapshot.models.map((m) => (m.id === model.id ? model : m)) };
   };
 
-  const move = (from: number, to: number) => {
-    const fields = [...props.model.fields];
-    const [field] = fields.splice(from, 1);
-    if (!field) return;
-    fields.splice(to, 0, field);
-    void edit(
-      `Reorder fields of ${props.model.apiId}`,
-      withModel({ ...props.model, fields }),
-      "Fields reordered",
+  // Field ids in the order just saved (or being saved), shown until the schema catches up.
+  const [pendingOrder, setPendingOrder] = createSignal<string[] | null>(null);
+  const fields = () => {
+    const ids = pendingOrder();
+    if (!ids) return props.model.fields;
+    const rank = Object.fromEntries(ids.map((id, index) => [id, index]));
+    return [...props.model.fields].sort(
+      (a, b) => (rank[a.id] ?? ids.length) - (rank[b.id] ?? ids.length),
     );
   };
+
+  /** Saves a field order through the schema changeset path; the list shows it right away. */
+  const reorder = (ids: string[]) => {
+    const byId = Object.fromEntries(props.model.fields.map((field) => [field.id, field]));
+    setPendingOrder(ids);
+    void edit(
+      `Reorder fields of ${props.model.apiId}`,
+      withModel({ ...props.model, fields: ids.flatMap((id) => byId[id] ?? []) }),
+      "Fields reordered",
+    ).finally(() => setPendingOrder(null));
+  };
+
+  const move = (from: number, to: number) => {
+    const ids = fields().map((field) => field.id);
+    const [id] = ids.splice(from, 1);
+    if (!id) return;
+    ids.splice(to, 0, id);
+    reorder(ids);
+  };
+
+  const drag = createDragReorder({
+    ids: () => fields().map((field) => field.id),
+    onReorder: reorder,
+  });
 
   const deleteField = (field: FieldDef) => {
     const { titleFieldId, ...rest } = props.model;
@@ -166,26 +190,37 @@ export function ModelDetail(props: { model: ModelDef }) {
           }
         >
           <ul aria-label="Fields" class="divide-y divide-line">
-            <For each={props.model.fields}>
+            <For each={fields()}>
               {(field, index) => {
                 let editTrigger: HTMLButtonElement | undefined;
+                let row: HTMLLIElement | undefined;
                 return (
                   // biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut to the row's edit button, which is the keyboard path
                   <li
-                    class={`group/row relative flex items-center gap-3 py-2.5 pr-3 pl-2 transition-colors hover:bg-canvas/70 ${canEdit() ? "cursor-pointer" : ""}`}
+                    ref={(element) => {
+                      row = element;
+                    }}
+                    class={`group/row relative flex items-center gap-3 py-2.5 pr-3 pl-1.5 transition-colors hover:bg-canvas/70 ${canEdit() ? "cursor-pointer" : ""} ${drag.rowClass(field.id)}`}
                     onClick={(event) => {
                       if (!(event.target instanceof Element)) return;
-                      if (event.target.closest("button, a, [role=menuitem]")) return;
+                      if (event.target.closest("button, a, [role=menuitem], [data-drag-handle]"))
+                        return;
                       editTrigger?.click();
                     }}
+                    {...(canEdit() ? drag.row(field.id) : {})}
                   >
-                    <div class="relative flex h-8 w-5 shrink-0 items-center justify-center">
-                      <Icon
-                        name="gripVertical"
-                        class={`size-3.5 text-zinc-300 dark:text-zinc-600 ${canEdit() ? "group-focus-within/row:opacity-0 group-hover/row:opacity-0" : ""}`}
-                      />
+                    <div class="flex h-8 shrink-0 items-center gap-0.5">
+                      <span
+                        aria-hidden="true"
+                        data-drag-handle
+                        title={canEdit() ? "Drag to reorder" : undefined}
+                        class={`flex h-8 w-4 items-center justify-center rounded text-zinc-300 dark:text-zinc-600 ${canEdit() ? "cursor-grab group-hover/row:text-zinc-500 active:cursor-grabbing dark:group-hover/row:text-zinc-400" : ""}`}
+                        {...(canEdit() ? drag.handle(field.id, () => row) : {})}
+                      >
+                        <Icon name="gripVertical" class="size-3.5" />
+                      </span>
                       <Show when={canEdit()}>
-                        <div class="absolute inset-0 flex flex-col items-center justify-center opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+                        <div class="flex flex-col items-center justify-center opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
                           <button
                             type="button"
                             class={MOVE_CLASS}
@@ -201,7 +236,7 @@ export function ModelDetail(props: { model: ModelDef }) {
                             class={MOVE_CLASS}
                             aria-label={`Move ${field.apiId} down`}
                             title="Move down"
-                            disabled={index() === props.model.fields.length - 1}
+                            disabled={index() === fields().length - 1}
                             onClick={() => move(index(), index() + 1)}
                           >
                             <Icon name="chevronDown" class="size-3" />

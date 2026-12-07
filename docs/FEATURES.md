@@ -239,8 +239,8 @@ All AI features use the user's own provider key via the Convex Agent component. 
 - **AI-01 (P1):** Model Copilot (see MOD-11). Its tools are:
   - `getSchema`, `proposeChangeset`, `explainChangeset`;
   - `generateSampleEntries`;
-  - `inferSchemaFromSample` (JSON, CSV, URL);
-  - `importFromExport` (Contentful, Sanity, Hygraph, Strapi).
+  - `inferSchemaFromSample` (JSON, CSV, URL: `inferSchemaFromUrl`);
+  - `importFromExport` (Contentful, Sanity, Hygraph, Strapi, Payload, WordPress).
     Its output is always a draft changeset. Origin: ST (AI modeling), N (changeset-native, multi-source import).
 - **AI-02 (P1):** AI Assist on fields: generate, rewrite, shorten, expand, fix grammar, SEO title and description, alt text. Per-field instructions. Origin: H, S, C.
 - **AI-03 (P2):** content agents: Translator (with glossary), SEO & GEO expert, Summarizer, Tagger, Link checker, Content health (decay, broken links, missing alt text).

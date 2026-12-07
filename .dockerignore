@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.output
+**/.turbo
+**/.tanstack
+**/.vinxi
+**/.env
+**/.env*.local
+**/.convex
+.agents
+.claude
+backups

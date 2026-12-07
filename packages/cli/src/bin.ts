@@ -9,6 +9,7 @@ import { printConfig } from "./codegen";
 import { ConfigError, resolveConfig } from "./config";
 import { loadConfig } from "./load";
 import { planSchema } from "./plan";
+import { runExport, runImport, TRANSFER_USAGE } from "./transfer";
 
 const USAGE = `Usage: tessera <command> [options]
 
@@ -16,6 +17,8 @@ Commands:
   pull     Write the environment's schema to the config file
   plan     Show what apply would change
   apply    Change the environment's schema to match the config file
+  export   Write the environment's schema and content as a bundle
+  import   Import a bundle, or another CMS's export, into the environment
 
 Options:
   --config <path>  The config file (default: tessera.config.ts)
@@ -24,9 +27,18 @@ Options:
                    that can change the schema
   --yes            Apply changes that delete or move content without asking
   --force          Let pull overwrite an existing config file
-  --help           Show this help`;
+  --help           Show this help
+
+${TRANSFER_USAGE}`;
 
 async function main(argv: string[]): Promise<number> {
+  if (argv[0] === "export" || argv[0] === "import") {
+    if (argv.includes("--help")) {
+      console.log(TRANSFER_USAGE);
+      return 0;
+    }
+    return argv[0] === "export" ? await runExport(argv.slice(1)) : await runImport(argv.slice(1));
+  }
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,

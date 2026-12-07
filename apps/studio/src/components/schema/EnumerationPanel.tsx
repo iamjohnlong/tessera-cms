@@ -6,6 +6,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { createDragReorder } from "./dragReorder";
 import { KIND_META } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { CopyValue, FormSection, SchemaDrawer } from "./schemaUi";
@@ -122,7 +123,12 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
                   <Link
                     to="/projects/$slug/schema"
                     params={{ slug: workspace().project.slug }}
-                    search={(prev) => ({ ...prev, model: use.model.id, enum: undefined })}
+                    search={(prev) => ({
+                      ...prev,
+                      model: use.model.id,
+                      enum: undefined,
+                      view: undefined,
+                    })}
                     class="flex items-center gap-3 px-5 py-2.5 text-sm transition-colors hover:bg-canvas/70"
                   >
                     <Icon name={KIND_META[use.model.kind].icon} class="size-4 text-muted" />
@@ -214,6 +220,17 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
       form.values().values.map((value, i) => (i === index ? row : value)),
     );
 
+  const drag = createDragReorder({
+    ids: () => form.values().values.map((value) => value.id),
+    onReorder: (ids) => {
+      const byId = Object.fromEntries(form.values().values.map((value) => [value.id, value]));
+      form.setValue(
+        "values",
+        ids.flatMap((id) => byId[id] ?? []),
+      );
+    },
+  });
+
   return (
     <SchemaDrawer
       trigger={
@@ -273,7 +290,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
           <legend class="sr-only">Values</legend>
           <div
             aria-hidden="true"
-            class="grid grid-cols-[1.25rem_1fr_1fr_1.75rem] gap-2 text-xs font-medium text-muted"
+            class="grid grid-cols-[2.25rem_1fr_1fr_1.75rem] gap-2 text-xs font-medium text-muted"
           >
             <span />
             <span>Display name</span>
@@ -281,46 +298,63 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
           </div>
           {/* Keyed by value id, so a row keeps its inputs (and focus) while its object is replaced. */}
           <For each={form.values().values} keyed={(value) => value.id}>
-            {(value, index) => (
-              <div class="grid grid-cols-[1.25rem_1fr_1fr_1.75rem] items-center gap-2">
-                <span class="text-right text-xs text-muted tabular-nums">{index() + 1}</span>
-                <Input
-                  aria-label={`Value ${index() + 1}`}
-                  placeholder="Display name"
-                  value={value().displayName}
-                  onValueChange={(displayName) =>
-                    setRow(index(), {
-                      ...value(),
-                      displayName,
-                      // The API ID follows the name until it's edited by hand.
-                      apiId:
-                        value().apiId === toModelApiId(value().displayName)
-                          ? toModelApiId(displayName)
-                          : value().apiId,
-                    })
-                  }
-                />
-                <Input
-                  aria-label={`Value ${index() + 1} API ID`}
-                  placeholder="API ID"
-                  class="font-mono"
-                  value={value().apiId}
-                  onValueChange={(apiId) => setRow(index(), { ...value(), apiId })}
-                />
-                <IconButton
-                  icon="x"
-                  label={`Remove value ${index() + 1}`}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    form.setValue(
-                      "values",
-                      form.values().values.filter((_, i) => i !== index()),
-                    )
-                  }
-                />
-              </div>
-            )}
+            {(value, index) => {
+              let row: HTMLDivElement | undefined;
+              return (
+                <div
+                  ref={(element) => {
+                    row = element;
+                  }}
+                  class={`relative grid grid-cols-[2.25rem_1fr_1fr_1.75rem] items-center gap-2 rounded-md ${drag.rowClass(value().id)}`}
+                  {...drag.row(value().id)}
+                >
+                  <span
+                    aria-hidden="true"
+                    title="Drag to reorder"
+                    class="flex h-8 cursor-grab items-center justify-end gap-1 text-xs text-muted tabular-nums active:cursor-grabbing"
+                    {...drag.handle(value().id, () => row)}
+                  >
+                    <Icon name="gripVertical" class="size-3.5 text-zinc-300 dark:text-zinc-600" />
+                    {index() + 1}
+                  </span>
+                  <Input
+                    aria-label={`Value ${index() + 1}`}
+                    placeholder="Display name"
+                    value={value().displayName}
+                    onValueChange={(displayName) =>
+                      setRow(index(), {
+                        ...value(),
+                        displayName,
+                        // The API ID follows the name until it's edited by hand.
+                        apiId:
+                          value().apiId === toModelApiId(value().displayName)
+                            ? toModelApiId(displayName)
+                            : value().apiId,
+                      })
+                    }
+                  />
+                  <Input
+                    aria-label={`Value ${index() + 1} API ID`}
+                    placeholder="API ID"
+                    class="font-mono"
+                    value={value().apiId}
+                    onValueChange={(apiId) => setRow(index(), { ...value(), apiId })}
+                  />
+                  <IconButton
+                    icon="x"
+                    label={`Remove value ${index() + 1}`}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      form.setValue(
+                        "values",
+                        form.values().values.filter((_, i) => i !== index()),
+                      )
+                    }
+                  />
+                </div>
+              );
+            }}
           </For>
           <div>
             <Button

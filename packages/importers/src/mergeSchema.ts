@@ -1,0 +1,145 @@
+import {
+  diffSchemas,
+  type EnumerationDef,
+  type FieldDef,
+  type ModelDef,
+  newId,
+  type SchemaOp,
+  type SchemaSnapshot,
+} from "@tessera/core";
+
+export interface SchemaMerge {
+  /** The live schema with everything the incoming one adds. */
+  desired: SchemaSnapshot;
+  /** The ops that turn the live schema into `desired`; they only ever add. */
+  ops: SchemaOp[];
+  /** Why the incoming schema can't be merged: same apiId, different type or kind. */
+  conflicts: string[];
+}
+
+/**
+ * Merges an incoming schema (a bundle's, or one mapped from another CMS) into the live one,
+ * matching models, fields, enumerations and values by apiId, since content is keyed by apiId.
+ * What's missing is added (keeping the incoming ids when they're free); what's there stays as it
+ * is. An element whose apiId matches but whose type, list-ness or kind differs is a conflict.
+ */
+export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): SchemaMerge {
+  const desired = structuredClone(live);
+  const conflicts: string[] = [];
+  const usedIds = new Set<string>([
+    ...live.models.flatMap((model) => [model.id, ...model.fields.map((field) => field.id)]),
+    ...live.enumerations.flatMap((enumeration) => [
+      enumeration.id,
+      ...enumeration.values.map((value) => value.id),
+    ]),
+  ]);
+  const freshId = (id: string, prefix: "mdl" | "fld" | "enm" | "val") => {
+    const result = usedIds.has(id) ? newId(prefix) : id;
+    usedIds.add(result);
+    return result;
+  };
+
+  // Incoming id → id in the merged schema.
+  const enumerationIds = new Map<string, string>();
+  for (const enumeration of incoming.enumerations) {
+    if (live.models.some((model) => model.apiId === enumeration.apiId)) {
+      conflicts.push(`"${enumeration.apiId}" is a model here, but an enumeration in the import`);
+      continue;
+    }
+    const existing = desired.enumerations.find(
+      (candidate) => candidate.apiId === enumeration.apiId,
+    );
+    if (!existing) {
+      const added: EnumerationDef = {
+        ...structuredClone(enumeration),
+        id: freshId(enumeration.id, "enm"),
+        values: enumeration.values.map((value) => ({ ...value, id: freshId(value.id, "val") })),
+      };
+      desired.enumerations.push(added);
+      enumerationIds.set(enumeration.id, added.id);
+      continue;
+    }
+    enumerationIds.set(enumeration.id, existing.id);
+    for (const value of enumeration.values) {
+      if (existing.values.some((candidate) => candidate.apiId === value.apiId)) continue;
+      existing.values.push({ ...value, id: freshId(value.id, "val") });
+    }
+  }
+
+  const modelIds = new Map<string, string>();
+  const matched = new Map<ModelDef, ModelDef>();
+  for (const model of incoming.models) {
+    if (live.enumerations.some((enumeration) => enumeration.apiId === model.apiId)) {
+      conflicts.push(`"${model.apiId}" is an enumeration here, but a model in the import`);
+      continue;
+    }
+    const existing = desired.models.find((candidate) => candidate.apiId === model.apiId);
+    if (existing && existing.kind !== model.kind) {
+      conflicts.push(
+        `"${model.apiId}" is a ${existing.kind} here, but a ${model.kind} in the import`,
+      );
+      continue;
+    }
+    modelIds.set(model.id, existing ? existing.id : freshId(model.id, "mdl"));
+    if (existing) matched.set(model, existing);
+  }
+
+  const mapConfig = (field: FieldDef, fieldIds: Map<string, string>): FieldDef => {
+    if (!field.config) return field;
+    const { allowedModelIds, allowedComponentIds, enumerationId, slugSourceFieldId } = field.config;
+    const mapModels = (ids: string[] | undefined) =>
+      ids?.flatMap((id) => {
+        const mapped = modelIds.get(id);
+        return mapped ? [mapped] : [];
+      });
+    const config = {
+      ...field.config,
+      ...(allowedModelIds ? { allowedModelIds: mapModels(allowedModelIds) } : {}),
+      ...(allowedComponentIds ? { allowedComponentIds: mapModels(allowedComponentIds) } : {}),
+      ...(enumerationId
+        ? { enumerationId: enumerationIds.get(enumerationId) ?? enumerationId }
+        : {}),
+      ...(slugSourceFieldId
+        ? { slugSourceFieldId: fieldIds.get(slugSourceFieldId) ?? slugSourceFieldId }
+        : {}),
+    };
+    return { ...field, config };
+  };
+
+  for (const model of incoming.models) {
+    const id = modelIds.get(model.id);
+    if (!id) continue;
+    const existing = matched.get(model);
+    const target: ModelDef = existing ?? {
+      ...structuredClone(model),
+      id,
+      fields: [],
+      titleFieldId: undefined,
+    };
+    const fieldIds = new Map<string, string>();
+    const added: FieldDef[] = [];
+    for (const field of model.fields) {
+      const current = target.fields.find((candidate) => candidate.apiId === field.apiId);
+      if (current) {
+        fieldIds.set(field.id, current.id);
+        if (current.type !== field.type || current.list !== field.list) {
+          conflicts.push(
+            `${model.apiId}.${field.apiId} is a ${current.list ? "list of " : ""}${current.type} here, but a ${field.list ? "list of " : ""}${field.type} in the import`,
+          );
+        }
+        continue;
+      }
+      const newField = { ...structuredClone(field), id: freshId(field.id, "fld") };
+      fieldIds.set(field.id, newField.id);
+      added.push(newField);
+    }
+    target.fields.push(...added.map((field) => mapConfig(field, fieldIds)));
+    if (!existing) {
+      const titleFieldId = model.titleFieldId ? fieldIds.get(model.titleFieldId) : undefined;
+      if (titleFieldId) target.titleFieldId = titleFieldId;
+      else delete target.titleFieldId;
+      desired.models.push(target);
+    }
+  }
+  return { desired, ops: conflicts.length > 0 ? [] : diffSchemas(live, desired), conflicts };
+}

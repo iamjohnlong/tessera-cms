@@ -1,4 +1,4 @@
-import { PERMISSIONS, type Permission } from "@tessera/core";
+import { PERMISSIONS, type Permission, SYSTEM_ROLES } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireUserId } from "./auth";
@@ -74,5 +74,14 @@ export async function permissionsOf(
     .unique();
   if (!member) return null;
   const role = await ctx.db.get(member.roleId);
-  return (role?.permissions ?? []) as Permission[];
+  return role ? rolePermissions(role) : [];
+}
+
+/**
+ * What a role grants. System roles can't be edited, so the code defines them: a project created
+ * before a permission existed still grants it to the roles that hold it today.
+ */
+export function rolePermissions(role: Doc<"roles">): readonly Permission[] {
+  const system = role.system ? SYSTEM_ROLES[role.key] : undefined;
+  return system ? system.permissions : (role.permissions as Permission[]);
 }

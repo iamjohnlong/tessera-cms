@@ -11,3 +11,8 @@ export async function requireUserId(ctx: QueryCtx | MutationCtx): Promise<string
   if (userId === null) fail("UNAUTHENTICATED", "Sign in to continue");
   return userId;
 }
+
+/** The caller's user id, or null when signed out (sign-in callbacks use it to link accounts). */
+export async function currentUserId(ctx: QueryCtx | MutationCtx): Promise<string | null> {
+  return await getAuthUserId(ctx);
+}

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "start": "node ../../docker/serve.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@tessera/backend": "workspace:*",
     "@tessera/convex-solid": "workspace:*",
     "@tessera/core": "workspace:*",
+    "@tessera/importers": "workspace:*",
     "@tessera/ui": "workspace:*",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-table": "catalog:",

@@ -2,7 +2,7 @@ import { useConvexAction } from "@tessera/convex-solid";
 import type { FieldDef, ModelDef } from "@tessera/core";
 import { Button, Icon } from "@tessera/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
-import { createSignal, For, Match, Switch } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -36,8 +36,10 @@ export const ASSISTED_TYPES: Partial<Record<FieldDef["type"], true>> = {
 };
 
 /**
- * AI Assist for one text field: pick what to do, read the suggestion, and use it or not. The
- * entry's other text fields are the model's context; nothing is saved until the person does.
+ * AI Assist for one field: pick what to do, read the suggestion, and use it or not. The entry's
+ * other text fields are the model's context; nothing is saved until the person does. Text
+ * fields get the writing actions; `onTranslate` adds "Translate from <language>", which the
+ * editor reviews field by field (rich text gets only that).
  */
 export function AssistMenu(props: {
   model: ModelDef;
@@ -47,6 +49,9 @@ export function AssistMenu(props: {
   values: () => Record<string, unknown>;
   locale: string;
   onUse: (value: string) => void;
+  /** The language translation starts from, e.g. "English", with `onTranslate`. */
+  translateFrom?: string | undefined;
+  onTranslate?: (() => void) | undefined;
 }) {
   const workspace = useWorkspace();
   const suggest = useConvexAction(api.assist.suggest);
@@ -59,10 +64,13 @@ export function AssistMenu(props: {
     setError(null);
   };
   const current = () => (typeof props.value === "string" ? props.value : "");
-  const actions = () => [
-    ...(current().trim() ? FILLED : [{ action: "write" as const, label: "Write it" }]),
-    ...ALWAYS,
-  ];
+  const actions = () =>
+    ASSISTED_TYPES[props.field.type]
+      ? [
+          ...(current().trim() ? FILLED : [{ action: "write" as const, label: "Write it" }]),
+          ...ALWAYS,
+        ]
+      : [];
 
   const run = async (action: AssistAction) => {
     backToMenu();
@@ -167,6 +175,26 @@ export function AssistMenu(props: {
           </Match>
           <Match when>
             <div class="flex flex-col">
+              <Show when={props.onTranslate}>
+                {(translate) => (
+                  <>
+                    <button
+                      type="button"
+                      class="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-canvas"
+                      onClick={() => {
+                        setOpen(false);
+                        translate()();
+                      }}
+                    >
+                      <Icon name="globe" class="size-3.5 text-muted" />
+                      Translate from {props.translateFrom}
+                    </button>
+                    <Show when={actions().length > 0}>
+                      <span aria-hidden="true" class="mx-2 my-1 h-px bg-line" />
+                    </Show>
+                  </>
+                )}
+              </Show>
               <For each={actions()}>
                 {(item) => (
                   <button

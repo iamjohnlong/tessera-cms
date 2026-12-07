@@ -23,6 +23,10 @@ catalog:
   "@types/node": 26.6.11
   convex-test: 0.0.76
   "@convex-dev/auth": 2.1.0
+  # Content API rate limits (per token, per IP for public requests)
+  "@convex-dev/rate-limiter": 0.4.3
+  # Sends Convex Auth's magic-link emails
+  "@convex-dev/resend": 0.2.10
   "@edge-runtime/vm": 5.0.0
   # Loads .wasm imports as WebAssembly.Module (Convex Auth's Argon2id) in tests; by the Convex Auth maintainers.
   vite-plugin-wasm-module: 0.0.0
@@ -63,6 +67,10 @@ catalog:
   # CLI: bundles the command, and loads tessera.config.ts
   esbuild: 0.27.0
 
+  # Import & export: bundle zips, and the HTML/XML of WordPress exports
+  fflate: 0.8.3
+  htmlparser2: 12.0.0
+
   # Studio code editor (GraphQL playground)
   codemirror: 6.0.2
   "@codemirror/autocomplete": 6.20.4
@@ -85,6 +93,9 @@ catalog:
   # Oracle testing (preview)
   "@tanstack/oracles": 0.0.1
   fast-check: 4.11.0
+
+  # Docs site (apps/docs): Markdown → HTML at build time
+  marked: 18.4.0
 
 minimumReleaseAgeExclude:
   - "@fontsource-variable/inter@5.3.1"

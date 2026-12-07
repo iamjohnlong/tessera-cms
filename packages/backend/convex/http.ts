@@ -6,6 +6,9 @@ import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { handleMcp } from "./lib/mcp";
+import type { PublicTarget } from "./lib/publicAccess";
+import { limitContentRequest, maxRequestBytes } from "./lib/rateLimits";
+import { registerTransferRoutes } from "./lib/transferHttp";
 
 const http = httpRouter();
 
@@ -13,7 +16,9 @@ const http = httpRouter();
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Headers":
+    "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment",
+  "Access-Control-Expose-Headers": "Retry-After",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -23,8 +28,36 @@ const json = (status: number, body: string) =>
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });
 
-const badRequest = (message: string) =>
-  json(400, JSON.stringify({ errors: [{ message, extensions: { code: "BAD_REQUEST" } }] }));
+const graphqlError = (status: number, code: string, message: string) =>
+  json(status, JSON.stringify({ errors: [{ message, extensions: { code } }] }));
+
+const badRequest = (message: string) => graphqlError(400, "BAD_REQUEST", message);
+
+/** 429 with `Retry-After`; `body` is the API's own error shape for code RATE_LIMITED. */
+function rateLimited(retryAfterMs: number, body: (message: string) => unknown) {
+  const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+  const message = `Too many requests: try again in ${seconds} seconds`;
+  return new Response(JSON.stringify(body(message)), {
+    status: 429,
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": "application/json",
+      "Retry-After": String(seconds),
+    },
+  });
+}
+
+/**
+ * The project (and environment) a request without a token reads: `?project=<slug>` and
+ * `&environment=<apiId>`, or the `X-Tessera-Project` / `X-Tessera-Environment` headers.
+ */
+function publicTarget(request: Request): PublicTarget | undefined {
+  const params = new URL(request.url).searchParams;
+  const project = params.get("project") ?? request.headers.get("X-Tessera-Project");
+  if (!project) return undefined;
+  const environment = params.get("environment") ?? request.headers.get("X-Tessera-Environment");
+  return environment ? { project, environment } : { project };
+}
 
 /** Whether the request's operation is a mutation; a document that doesn't parse runs as a query, which reports the syntax error. */
 function isMutation(query: string, operationName: string | undefined): boolean {
@@ -41,32 +74,42 @@ function isMutation(query: string, operationName: string | undefined): boolean {
  */
 const graphqlHandler = httpAction(async (ctx, request) => {
   const token = bearerToken(request);
-  if (!token) {
-    return json(
+  const target = token ? undefined : publicTarget(request);
+  if (!token && !target) {
+    return graphqlError(
       401,
-      JSON.stringify({
-        errors: [
-          {
-            message: "Send an API token as `Authorization: Bearer <token>`",
-            extensions: { code: "UNAUTHENTICATED" },
-          },
-        ],
-      }),
+      "UNAUTHENTICATED",
+      "Send an API token as `Authorization: Bearer <token>`",
     );
   }
+  const limited = await limitContentRequest(ctx, request, token);
+  if (limited) {
+    return rateLimited(limited.retryAfterMs, (message) => ({
+      errors: [{ message, extensions: { code: "RATE_LIMITED" } }],
+    }));
+  }
+  const maxBytes = maxRequestBytes();
+  const tooLarge = () =>
+    graphqlError(413, "REQUEST_TOO_LARGE", `A request can be at most ${maxBytes} bytes`);
 
   let query: unknown;
   let variables: unknown;
   let operationName: unknown;
   if (request.method === "GET") {
+    if (maxBytes > 0 && request.url.length > maxBytes) return tooLarge();
     const params = new URL(request.url).searchParams;
     query = params.get("query");
     variables = params.get("variables") ?? undefined;
     operationName = params.get("operationName") ?? undefined;
   } else {
+    if (maxBytes > 0 && Number(request.headers.get("Content-Length") ?? 0) > maxBytes) {
+      return tooLarge();
+    }
+    const text = await request.text();
+    if (maxBytes > 0 && new TextEncoder().encode(text).byteLength > maxBytes) return tooLarge();
     let body: unknown;
     try {
-      body = await request.json();
+      body = JSON.parse(text);
     } catch {
       return badRequest("The body must be JSON");
     }
@@ -79,18 +122,28 @@ const graphqlHandler = httpAction(async (ctx, request) => {
   if (typeof query !== "string" || !query.trim()) return badRequest("Send a GraphQL query");
 
   const args = {
-    token,
     query,
     ...(typeof variables === "string" ? { variables } : {}),
     ...(typeof operationName === "string" && operationName ? { operationName } : {}),
   };
   if (isMutation(query, args.operationName)) {
     if (request.method === "GET") return badRequest("Send mutations as POST requests");
-    const result = await ctx.runMutation(internal.graphql.executeMutation, args);
+    if (!token) {
+      return graphqlError(
+        401,
+        "UNAUTHENTICATED",
+        "Mutations need an API token: send it as `Authorization: Bearer <token>`",
+      );
+    }
+    const result = await ctx.runMutation(internal.graphql.executeMutation, { token, ...args });
+    return json(result.status, result.body);
+  }
+  if (target) {
+    const result = await ctx.runQuery(internal.graphql.executePublic, { target, ...args });
     return json(result.status, result.body);
   }
 
-  const result = await ctx.runQuery(internal.graphql.execute, args);
+  const result = await ctx.runQuery(internal.graphql.execute, { token, ...args });
   if (result.touchTokenId) {
     await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
   }
@@ -123,13 +176,24 @@ const restHandler = httpAction(async (ctx, request) => {
   const token = bearerToken(request);
   const restError = (status: number, code: string, message: string) =>
     json(status, JSON.stringify({ error: { code, message } }));
-  if (!token) {
+  // Without a token, only reads of a project's public models.
+  const target = token || request.method !== "GET" ? undefined : publicTarget(request);
+  if (!token && !target) {
     return restError(
       401,
       "UNAUTHENTICATED",
-      "Send an API token as `Authorization: Bearer <token>`",
+      request.method === "GET"
+        ? "Send an API token as `Authorization: Bearer <token>`"
+        : "Writes need an API token: send it as `Authorization: Bearer <token>`",
     );
   }
+  const limited = await limitContentRequest(ctx, request, token);
+  if (limited) {
+    return rateLimited(limited.retryAfterMs, (message) => ({
+      error: { code: "RATE_LIMITED", message },
+    }));
+  }
+  const caller = target ? { target } : { token };
   const url = new URL(request.url);
   const segments = url.pathname
     .slice(url.pathname.indexOf(REST_PREFIX) + REST_PREFIX.length)
@@ -142,7 +206,7 @@ const restHandler = httpAction(async (ctx, request) => {
   if (collection === "openapi.json" && segments.length === 1) {
     if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
     const result = await ctx.runQuery(internal.rest.openapi, {
-      token,
+      ...caller,
       baseUrl: `${url.origin}${REST_PREFIX.slice(0, -1)}`,
     });
     if (result.touchTokenId) {
@@ -158,9 +222,14 @@ const restHandler = httpAction(async (ctx, request) => {
     ...(id !== undefined && id !== "publish" && id !== "unpublish" ? { id } : {}),
     ...(action !== undefined ? { action } : {}),
   };
-  const params = Object.fromEntries(url.searchParams);
+  // `project` and `environment` name a public reader's target; they aren't read options.
+  const {
+    project: _project,
+    environment: _environment,
+    ...params
+  } = Object.fromEntries(url.searchParams);
   if (request.method === "GET") {
-    const result = await ctx.runQuery(internal.rest.read, { token, path, params });
+    const result = await ctx.runQuery(internal.rest.read, { ...caller, path, params });
     if (result.touchTokenId) {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
     }
@@ -250,6 +319,14 @@ http.route({
   handler: httpAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
+    const limited = await limitContentRequest(ctx, request, token);
+    if (limited) {
+      return rateLimited(limited.retryAfterMs, (message) => ({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32029, message, data: { code: "RATE_LIMITED" } },
+      }));
+    }
     let body: unknown;
     try {
       body = await request.json();
@@ -284,5 +361,8 @@ http.route({
   method: "OPTIONS",
   handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
 });
+
+/** Management API for `tessera export` and `tessera import`; see `lib/transferHttp.ts`. */
+registerTransferRoutes(http);
 
 export default http;

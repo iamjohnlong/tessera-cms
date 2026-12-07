@@ -29,6 +29,7 @@ import {
   RowMenu,
   RowsSkeleton,
   SettingsSection,
+  ViewOnlyBadge,
 } from "./parts";
 
 const PLACEHOLDER_HELP = `Use {apiId} for a field's value, plus ${Object.keys(PREVIEW_PLACEHOLDERS)
@@ -88,7 +89,7 @@ export function PreviewSection() {
       title="Previews"
       description="Where your site shows an entry. Editors see it next to the editor, with drafts."
       actions={
-        <Show when={canManage()}>
+        <Show when={canManage()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <PreviewUrlDrawer />
         </Show>
       }

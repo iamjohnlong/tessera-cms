@@ -21,6 +21,8 @@ const searchSchema = z.object({
   locale: z.string().optional(),
   /** Shows the frontend's preview in a sheet below the editor. */
   preview: z.boolean().optional(),
+  /** The locale shown beside the fields for side-by-side editing. */
+  compare: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/content/$modelApiId/$entryId")({
@@ -151,6 +153,10 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
           })
         }
         onLocaleChange={(locale) => void navigate({ search: (prev) => ({ ...prev, locale }) })}
+        compareLocale={search().compare}
+        onCompareChange={(compare) =>
+          void navigate({ search: (prev) => ({ ...prev, compare }), replace: true })
+        }
       />
     </div>
   );

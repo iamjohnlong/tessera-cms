@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { Icon, IconButton, Skeleton } from "@tessera/ui";
+import { Badge, Icon, IconButton, Skeleton } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -36,6 +36,18 @@ export function SettingsSection(props: {
       </header>
       {props.children}
     </section>
+  );
+}
+
+/** Marks a section the caller may see but not change; `permission` is what changing it needs. */
+export function ViewOnlyBadge(props: { permission: string }) {
+  return (
+    <span title={`Changing this needs the ${props.permission} permission`}>
+      <Badge>
+        <Icon name="eye" class="size-3" />
+        View only
+      </Badge>
+    </span>
   );
 }
 

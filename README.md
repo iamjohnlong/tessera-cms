@@ -6,6 +6,7 @@ Tessera is an open-source (MIT) headless CMS built on [Convex](https://convex.de
 
 ```
 apps/studio/            Editor app: TanStack Start + Solid 2, ui-sdk components, Tailwind v4
+apps/docs/              Documentation site: renders docs/*.md, with search and llms.txt
 packages/core/          Pure TypeScript: schema validators, changeset engine, entry validation, indexing
 packages/backend/       Convex schema and functions
 packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
@@ -13,6 +14,7 @@ packages/ui/            Tessera component kit on ui-sdk (@ui-sdk/solid)
 packages/client/        @tessera/client: GraphQL Content API client, live queries, rich text rendering
 packages/cli/           @tessera/cli: schema as code (pull, plan, apply tessera.config.ts)
 examples/starter/       TanStack Start (Solid) site reading the demo content live
+docker/                 Self-hosting: Dockerfile, production server, setup and backup scripts
 docs/                   Feature catalog, architecture, roadmap, competitive research
 ```
 
@@ -27,16 +29,31 @@ The workspace uses pnpm workspaces with a version catalog (`pnpm-workspace.yaml`
 
 ```sh
 pnpm install
-pnpm dev        # runs `convex dev` (backend) and `vite dev` (studio) together
+pnpm dev        # `convex dev` (backend), the Studio (:3000), the starter (:3001) and the docs site (:3002)
 ```
 
 Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
+
+The docs site alone: `pnpm --filter @tessera/docs dev`. `pnpm --filter @tessera/docs build` writes a static site to `apps/docs/dist` (each page as its own HTML file, plus `llms.txt`, `llms-full.txt` and every page's Markdown) for any static host; set `DOCS_BASE` to serve it under a path and `DOCS_SITE_URL` for absolute links in `llms.txt`.
+
+To run a production build of the Studio without Docker: `pnpm --filter @tessera/studio build`, then `pnpm --filter @tessera/studio start` (port `PORT`, default 3000).
 
 Unfinished Studio features sit behind flags, off by default. Turn one on with its variable in `apps/studio/.env.local` and restart `pnpm dev`:
 
 | Variable                            | Feature                                      |
 | ----------------------------------- | -------------------------------------------- |
 | `VITE_FLAG_TABLE_CELL_EDITING=true` | Edit field values in the entry table's cells |
+
+## Self-hosting
+
+Run Tessera on your own server with Docker Compose: the open-source Convex backend (SQLite by default, Postgres optional), its dashboard and the Studio.
+
+```sh
+cp docker/env.example .env   # set your URLs and ports
+./docker/setup.sh            # admin key, deploys the functions, builds and starts the Studio
+```
+
+TLS with Caddy, Postgres, upgrades and the deployment settings are in [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md); scheduled backups and restore in [docs/BACKUPS.md](docs/BACKUPS.md).
 
 ## Documentation
 
@@ -49,6 +66,8 @@ Unfinished Studio features sit behind flags, off by default. Turn one on with it
 - [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
 - [MCP server](docs/MCP.md)
 - [AI: Copilot and AI Assist](docs/AI.md)
+- [Self-hosting](docs/SELF-HOSTING.md)
+- [Backups and restore](docs/BACKUPS.md)
 
 ## License
 

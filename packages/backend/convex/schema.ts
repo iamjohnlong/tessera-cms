@@ -9,6 +9,7 @@ import {
 } from "@tessera/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { glossaryTermV } from "./lib/glossary";
 
 /**
  * One fixed schema for every project. User-defined models are data (`models`), and content
@@ -18,6 +19,22 @@ import { v } from "convex/values";
 export default defineSchema({
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
+
+  /**
+   * The sign-in methods a user has used (one row per method and provider account), written on
+   * every sign-in. Backs the Account page and email-based account linking (docs/AUTH.md).
+   * `email` is set only when the provider attested it as verified, lowercased.
+   */
+  authIdentities: defineTable({
+    userId: v.string(),
+    method: v.string(),
+    accountId: v.optional(v.string()),
+    email: v.optional(v.string()),
+    label: v.optional(v.string()),
+    lastSignInAt: v.number(),
+  })
+    .index("by_user_method", ["userId", "method"])
+    .index("by_email", ["email"]),
 
   instanceMembers: defineTable({
     userId: v.string(),
@@ -291,7 +308,23 @@ export default defineSchema({
     targetType: v.string(),
     targetId: v.string(),
     details: v.optional(v.any()),
-  }).index("by_project", ["projectId"]),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_action", ["projectId", "action"])
+    .index("by_project_actor", ["projectId", "actorId"])
+    .index("by_project_target", ["projectId", "targetType"]),
+
+  /**
+   * Public (tokenless) Content API access of an environment: the models anyone may read, and in
+   * which stages. One row per environment; no row means nothing is public.
+   */
+  publicAccess: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    /** By stable model id. */
+    models: v.array(v.object({ modelId: v.string(), stages: v.array(v.string()) })),
+    updatedBy: v.string(),
+  }).index("by_env", ["environmentId"]),
 
   /**
    * Content API tokens. Only a SHA-256 hash of the secret is stored; `prefix` (shown in the
@@ -422,6 +455,16 @@ export default defineSchema({
     createdBy: v.string(),
   }).index("by_env_component", ["environmentId", "componentId"]),
 
+  /** An environment's translation glossary and brand voice, used by AI translation. */
+  glossaries: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    voice: v.string(),
+    terms: v.array(glossaryTermV),
+    doNotTranslate: v.array(v.string()),
+    updatedBy: v.string(),
+  }).index("by_environment", ["environmentId"]),
+
   /** Saved entry table views of a model: columns, filters and sort, personal or shared. */
   contentViews: defineTable({
     projectId: v.id("projects"),
@@ -436,4 +479,18 @@ export default defineSchema({
     ownerId: v.string(),
     config: viewConfigV,
   }).index("by_env_model", ["environmentId", "modelId"]),
+
+  /**
+   * What imports made of a bundle's entries and assets: the source's id (within the bundle's
+   * `source`) and the row it became here, so importing the same bundle again resumes.
+   */
+  importMappings: defineTable({
+    environmentId: v.id("environments"),
+    source: v.string(),
+    kind: v.union(v.literal("entry"), v.literal("asset")),
+    sourceId: v.string(),
+    targetId: v.string(),
+    /** Entries: whether the second pass (links, publishing) is done. */
+    linked: v.optional(v.boolean()),
+  }).index("by_source", ["environmentId", "source", "kind", "sourceId"]),
 });

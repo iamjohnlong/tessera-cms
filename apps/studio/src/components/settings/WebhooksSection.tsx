@@ -42,6 +42,7 @@ import {
   RowMenu,
   RowsSkeleton,
   SettingsSection,
+  ViewOnlyBadge,
 } from "./parts";
 
 type Webhook = FunctionReturnType<typeof api.webhooks.list>[number];
@@ -84,6 +85,7 @@ export function WebhooksSection() {
   const remove = useConvexMutation(api.webhooks.remove);
   const confirm = createConfirm<Confirmation>();
   const [deliveriesOf, setDeliveriesOf] = createSignal<Webhook | null>(null);
+  const canWrite = () => workspace().permissions.includes("settings:write");
 
   const onDelete = async (webhook: Webhook) => {
     const confirmed = await confirm({
@@ -105,7 +107,11 @@ export function WebhooksSection() {
       id="webhooks"
       title="Webhooks"
       description="Signed POST requests to your services when content changes, retried when they fail."
-      actions={<WebhookDrawer />}
+      actions={
+        <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
+          <WebhookDrawer />
+        </Show>
+      }
     >
       <Card flush>
         <Loading fallback={<RowsSkeleton />}>
@@ -199,7 +205,9 @@ export function WebhooksSection() {
                               >
                                 Deliveries
                               </Button>
-                              <WebhookDrawer webhook={webhook} />
+                              <Show when={canWrite()}>
+                                <WebhookDrawer webhook={webhook} />
+                              </Show>
                             </div>
                             <RowMenu label={`Actions for webhook ${webhook.name}`}>
                               <MenuItem onSelect={() => setDeliveriesOf(webhook)}>
@@ -208,16 +216,18 @@ export function WebhooksSection() {
                                 </MenuItemIcon>
                                 View deliveries
                               </MenuItem>
-                              <MenuItem
-                                destructive
-                                aria-label={`Delete webhook ${webhook.name}`}
-                                onSelect={() => void onDelete(webhook)}
-                              >
-                                <MenuItemIcon>
-                                  <Icon name="trash" class="size-4" />
-                                </MenuItemIcon>
-                                Delete webhook
-                              </MenuItem>
+                              <Show when={canWrite()}>
+                                <MenuItem
+                                  destructive
+                                  aria-label={`Delete webhook ${webhook.name}`}
+                                  onSelect={() => void onDelete(webhook)}
+                                >
+                                  <MenuItemIcon>
+                                    <Icon name="trash" class="size-4" />
+                                  </MenuItemIcon>
+                                  Delete webhook
+                                </MenuItem>
+                              </Show>
                             </RowMenu>
                           </div>
                         </td>
@@ -430,6 +440,8 @@ function DeliveriesDrawer(props: { webhook: Webhook | null; onClose: () => void 
 }
 
 function DeliveriesBody(props: { webhook: Webhook }) {
+  const workspace = useWorkspace();
+  const canWrite = () => workspace().permissions.includes("settings:write");
   const sendTest = useConvexMutation(api.webhooks.sendTest);
   const redeliver = useConvexMutation(api.webhooks.redeliver);
   const deliveries = createPaginatedQuery(
@@ -459,14 +471,18 @@ function DeliveriesBody(props: { webhook: Webhook }) {
           <p class="m-0 truncate font-mono text-xs text-muted">{props.webhook.url}</p>
         </div>
         <div class="flex shrink-0 gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => run(() => sendTest({ webhookId: props.webhook._id }), "Test event sent")}
-          >
-            <Icon name="send" class="size-3.5" />
-            Send test
-          </Button>
+          <Show when={canWrite()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                run(() => sendTest({ webhookId: props.webhook._id }), "Test event sent")
+              }
+            >
+              <Icon name="send" class="size-3.5" />
+              Send test
+            </Button>
+          </Show>
           <DrawerClose data-size="sm">Close</DrawerClose>
         </div>
       </div>
@@ -530,20 +546,22 @@ function DeliveriesBody(props: { webhook: Webhook }) {
                             </pre>
                           </div>
                         </Show>
-                        <div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              run(
-                                () => redeliver({ deliveryId: delivery._id }),
-                                "Redelivery queued",
-                              )
-                            }
-                          >
-                            Redeliver
-                          </Button>
-                        </div>
+                        <Show when={canWrite()}>
+                          <div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                run(
+                                  () => redeliver({ deliveryId: delivery._id }),
+                                  "Redelivery queued",
+                                )
+                              }
+                            >
+                              Redeliver
+                            </Button>
+                          </div>
+                        </Show>
                       </div>
                     </details>
                   </li>

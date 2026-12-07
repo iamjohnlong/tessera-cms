@@ -1,0 +1,303 @@
+{
+  "/api/content-type-builder/content-types": {
+    "data": [
+      {
+        "uid": "plugin::users-permissions.user",
+        "plugin": "users-permissions",
+        "apiID": "user",
+        "schema": {
+          "kind": "collectionType",
+          "singularName": "user",
+          "pluralName": "users",
+          "displayName": "User",
+          "attributes": { "username": { "type": "string" } }
+        }
+      },
+      {
+        "uid": "api::article.article",
+        "apiID": "article",
+        "schema": {
+          "draftAndPublish": true,
+          "displayName": "Article",
+          "singularName": "article",
+          "pluralName": "articles",
+          "description": "Create your blog content",
+          "pluginOptions": { "i18n": { "localized": true } },
+          "kind": "collectionType",
+          "collectionName": "articles",
+          "options": { "draftAndPublish": true },
+          "attributes": {
+            "title": { "type": "string", "required": true, "maxLength": 80 },
+            "slug": {
+              "type": "uid",
+              "targetField": "title",
+              "pluginOptions": { "i18n": { "localized": false } }
+            },
+            "body": { "type": "blocks" },
+            "cover": {
+              "type": "media",
+              "multiple": false,
+              "required": false,
+              "allowedTypes": ["images"],
+              "pluginOptions": { "i18n": { "localized": false } }
+            },
+            "author": {
+              "type": "relation",
+              "relation": "manyToOne",
+              "target": "api::author.author",
+              "inversedBy": "articles"
+            },
+            "category": {
+              "type": "enumeration",
+              "enum": ["news", "how to"],
+              "pluginOptions": { "i18n": { "localized": false } }
+            },
+            "seo": { "type": "component", "repeatable": false, "component": "shared.seo" },
+            "blocks": { "type": "dynamiczone", "components": ["shared.quote", "shared.rich-text"] },
+            "views": {
+              "type": "integer",
+              "min": 0,
+              "pluginOptions": { "i18n": { "localized": false } }
+            },
+            "secret": { "type": "password" },
+            "createdBy": { "type": "relation", "relation": "oneToOne", "target": "admin::user" }
+          }
+        }
+      },
+      {
+        "uid": "api::author.author",
+        "apiID": "author",
+        "schema": {
+          "displayName": "Author",
+          "singularName": "author",
+          "pluralName": "authors",
+          "kind": "collectionType",
+          "options": { "draftAndPublish": false },
+          "attributes": {
+            "name": { "type": "string", "required": true },
+            "email": { "type": "email", "unique": true },
+            "articles": {
+              "type": "relation",
+              "relation": "oneToMany",
+              "target": "api::article.article",
+              "mappedBy": "author"
+            }
+          }
+        }
+      },
+      {
+        "uid": "api::global.global",
+        "apiID": "global",
+        "schema": {
+          "displayName": "Global",
+          "singularName": "global",
+          "pluralName": "globals",
+          "kind": "singleType",
+          "options": { "draftAndPublish": true },
+          "attributes": {
+            "siteName": { "type": "string", "required": true },
+            "favicon": { "type": "media", "multiple": false, "allowedTypes": ["images", "files"] }
+          }
+        }
+      }
+    ]
+  },
+  "/api/content-type-builder/components": {
+    "data": [
+      {
+        "uid": "shared.seo",
+        "category": "shared",
+        "apiId": "seo",
+        "schema": {
+          "displayName": "Seo",
+          "icon": "search",
+          "attributes": {
+            "metaTitle": { "type": "string", "required": true },
+            "metaDescription": { "type": "text" }
+          }
+        }
+      },
+      {
+        "uid": "shared.quote",
+        "category": "shared",
+        "apiId": "quote",
+        "schema": {
+          "displayName": "Quote",
+          "attributes": { "title": { "type": "string" }, "body": { "type": "text" } }
+        }
+      },
+      {
+        "uid": "shared.rich-text",
+        "category": "shared",
+        "apiId": "rich-text",
+        "schema": { "displayName": "Rich text", "attributes": { "body": { "type": "richtext" } } }
+      }
+    ]
+  },
+  "/api/i18n/locales": [
+    { "id": 1, "documentId": "loc1", "name": "English (en)", "code": "en", "isDefault": true },
+    { "id": 2, "documentId": "loc2", "name": "French (fr)", "code": "fr", "isDefault": false }
+  ],
+  "/api/articles?status=draft&locale=en&page=1": {
+    "data": [
+      {
+        "id": 11,
+        "documentId": "art1docid",
+        "title": "Getting started",
+        "slug": "getting-started",
+        "createdAt": "2026-02-01T10:00:00.000Z",
+        "updatedAt": "2026-02-04T10:00:00.000Z",
+        "publishedAt": null,
+        "locale": "en",
+        "body": [
+          { "type": "heading", "level": 2, "children": [{ "type": "text", "text": "Install" }] },
+          {
+            "type": "paragraph",
+            "children": [
+              { "type": "text", "text": "Run " },
+              { "type": "text", "text": "npm i", "code": true },
+              { "type": "text", "text": " and see " },
+              {
+                "type": "link",
+                "url": "https://docs.strapi.io",
+                "children": [{ "type": "text", "text": "the docs" }]
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "format": "ordered",
+            "children": [{ "type": "list-item", "children": [{ "type": "text", "text": "First" }] }]
+          },
+          {
+            "type": "image",
+            "image": { "url": "/uploads/x.png" },
+            "children": [{ "type": "text", "text": "" }]
+          }
+        ],
+        "cover": {
+          "id": 5,
+          "documentId": "med1",
+          "name": "cover.png",
+          "alternativeText": "A cover",
+          "caption": null,
+          "width": 1200,
+          "height": 630,
+          "hash": "cover_abc",
+          "ext": ".png",
+          "mime": "image/png",
+          "size": 51.2,
+          "url": "/uploads/cover_abc.png"
+        },
+        "author": { "id": 3, "documentId": "auth1docid", "name": "Kai" },
+        "category": "how to",
+        "seo": { "id": 9, "metaTitle": "Start here", "metaDescription": null },
+        "blocks": [
+          { "__component": "shared.quote", "id": 1, "title": "Tip", "body": "Read the docs." },
+          { "__component": "shared.rich-text", "id": 2, "body": "**Bold** move" }
+        ],
+        "views": "42"
+      },
+      {
+        "id": 12,
+        "documentId": "art2docid",
+        "title": "Draft only",
+        "slug": "Draft Only",
+        "createdAt": "2026-02-05T10:00:00.000Z",
+        "updatedAt": "2026-02-05T10:00:00.000Z",
+        "publishedAt": null,
+        "locale": "en",
+        "body": null,
+        "cover": null,
+        "author": null,
+        "category": null,
+        "seo": null,
+        "blocks": [],
+        "views": null
+      }
+    ],
+    "meta": { "pagination": { "page": 1, "pageSize": 100, "pageCount": 1, "total": 2 } }
+  },
+  "/api/articles?status=draft&locale=fr&page=1": {
+    "data": [
+      {
+        "id": 13,
+        "documentId": "art1docid",
+        "title": "Pour commencer",
+        "slug": "getting-started",
+        "locale": "fr",
+        "body": null,
+        "cover": {
+          "id": 5,
+          "documentId": "med1",
+          "name": "cover.png",
+          "mime": "image/png",
+          "url": "/uploads/cover_abc.png"
+        },
+        "author": { "id": 3, "documentId": "auth1docid" },
+        "category": "how to",
+        "seo": { "id": 10, "metaTitle": "Commencez ici" },
+        "blocks": [],
+        "views": 42
+      }
+    ],
+    "meta": { "pagination": { "page": 1, "pageSize": 100, "pageCount": 1, "total": 1 } }
+  },
+  "/api/articles?status=published&locale=en&page=1": {
+    "data": [
+      {
+        "id": 14,
+        "documentId": "art1docid",
+        "title": "Getting started (v1)",
+        "slug": "getting-started",
+        "locale": "en",
+        "publishedAt": "2026-02-02T10:00:00.000Z",
+        "body": null,
+        "cover": null,
+        "author": { "id": 3, "documentId": "auth1docid" },
+        "category": "news",
+        "seo": null,
+        "blocks": [],
+        "views": 7
+      }
+    ],
+    "meta": { "pagination": { "page": 1, "pageSize": 100, "pageCount": 1, "total": 1 } }
+  },
+  "/api/articles?status=published&locale=fr&page=1": {
+    "data": [],
+    "meta": { "pagination": { "page": 1, "pageSize": 100, "pageCount": 0, "total": 0 } }
+  },
+  "/api/authors?status=published&page=1": {
+    "data": [
+      {
+        "id": 3,
+        "documentId": "auth1docid",
+        "name": "Kai",
+        "email": "kai@example.com",
+        "articles": [
+          { "id": 11, "documentId": "art1docid" },
+          { "id": 12, "documentId": "art2docid" }
+        ]
+      }
+    ],
+    "meta": { "pagination": { "page": 1, "pageSize": 100, "pageCount": 1, "total": 1 } }
+  },
+  "/api/global?status=draft": {
+    "data": {
+      "id": 1,
+      "documentId": "glob1",
+      "siteName": "Strapi Blog (next)",
+      "favicon": {
+        "id": 6,
+        "documentId": "med2",
+        "name": "favicon.ico",
+        "mime": "image/x-icon",
+        "size": 1.1,
+        "url": "https://cdn.example.com/favicon.ico"
+      }
+    }
+  },
+  "/api/global?status=published": {
+    "data": { "id": 2, "documentId": "glob1", "siteName": "Strapi Blog", "favicon": null }
+  }
+}

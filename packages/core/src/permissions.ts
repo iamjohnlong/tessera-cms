@@ -2,7 +2,9 @@
 export const PERMISSIONS = [
   "project:admin",
   "members:manage",
+  "settings:read",
   "settings:write",
+  "audit:read",
   "schema:write",
   "content:read",
   "content:create",
@@ -23,9 +25,17 @@ export const PERMISSION_INFO: Record<Permission, { label: string; description: s
     label: "Manage members",
     description: "Invite people, change their roles, remove them, and edit custom roles.",
   },
+  "settings:read": {
+    label: "See settings",
+    description: "Locales, previews, roles, API tokens, webhooks and public API access, read-only.",
+  },
   "settings:write": {
     label: "Change settings",
-    description: "Locales, preview URLs, API tokens and webhooks.",
+    description: "Locales, preview URLs, API tokens, webhooks and public API access.",
+  },
+  "audit:read": {
+    label: "Read the audit log",
+    description: "Who changed what in the project, and export it.",
   },
   "schema:write": {
     label: "Change the schema",
@@ -48,10 +58,10 @@ export const SYSTEM_ROLES: Record<string, { name: string; permissions: readonly 
     name: "Developer",
     permissions: PERMISSIONS.filter((p) => p !== "project:admin" && p !== "members:manage"),
   },
-  editor: { name: "Editor", permissions: CONTENT_PERMISSIONS },
+  editor: { name: "Editor", permissions: [...CONTENT_PERMISSIONS, "settings:read"] },
   contributor: {
     name: "Contributor",
-    permissions: ["content:read", "content:create", "content:update"],
+    permissions: ["content:read", "content:create", "content:update", "settings:read"],
   },
   viewer: { name: "Viewer", permissions: ["content:read"] },
 };

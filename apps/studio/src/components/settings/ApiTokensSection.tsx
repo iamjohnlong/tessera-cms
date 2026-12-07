@@ -41,6 +41,7 @@ import {
   RowMenu,
   RowsSkeleton,
   SettingsSection,
+  ViewOnlyBadge,
 } from "./parts";
 
 /** Where the deployment serves HTTP actions; the GraphQL endpoint lives there. */
@@ -81,6 +82,7 @@ const EXPIRY_OPTIONS = [
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function ApiTokensSection() {
+  const workspace = useWorkspace();
   const [created, setCreated] = createSignal<string | null>(null);
 
   return (
@@ -94,7 +96,14 @@ export function ApiTokensSection() {
           <code class="font-mono text-xs text-ink">Authorization: Bearer …</code>.
         </>
       }
-      actions={<TokenDrawer onCreated={setCreated} />}
+      actions={
+        <Show
+          when={workspace().permissions.includes("settings:write")}
+          fallback={<ViewOnlyBadge permission="settings:write" />}
+        >
+          <TokenDrawer onCreated={setCreated} />
+        </Show>
+      }
     >
       <Show when={SITE_URL}>
         {(site) => (
@@ -279,20 +288,22 @@ function TokensTable() {
                     </Show>
                   </td>
                   <td class={`${tableClasses.cell} w-px`}>
-                    <div class="flex justify-end">
-                      <RowMenu label={`Actions for token ${token.name}`}>
-                        <MenuItem
-                          destructive
-                          aria-label={`Revoke token ${token.name}`}
-                          onSelect={() => void onRevoke(token._id, token.name)}
-                        >
-                          <MenuItemIcon>
-                            <Icon name="x" class="size-4" />
-                          </MenuItemIcon>
-                          Revoke token
-                        </MenuItem>
-                      </RowMenu>
-                    </div>
+                    <Show when={workspace().permissions.includes("settings:write")}>
+                      <div class="flex justify-end">
+                        <RowMenu label={`Actions for token ${token.name}`}>
+                          <MenuItem
+                            destructive
+                            aria-label={`Revoke token ${token.name}`}
+                            onSelect={() => void onRevoke(token._id, token.name)}
+                          >
+                            <MenuItemIcon>
+                              <Icon name="x" class="size-4" />
+                            </MenuItemIcon>
+                            Revoke token
+                          </MenuItem>
+                        </RowMenu>
+                      </div>
+                    </Show>
                   </td>
                 </tr>
               )}

@@ -368,6 +368,14 @@ export const purgeEnvironment = internalMutation({
       budget -= views.length;
     }
     if (budget > 0) {
+      const mappings = await ctx.db
+        .query("importMappings")
+        .withIndex("by_source", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of mappings) await ctx.db.delete(row._id);
+      budget -= mappings.length;
+    }
+    if (budget > 0) {
       // Files are deleted with their assets; a smaller share keeps the run within its limits.
       const limit = Math.min(budget, 100);
       const assets = await ctx.db
@@ -380,6 +388,16 @@ export const purgeEnvironment = internalMutation({
       }
       // A full batch may leave more behind: run again before deleting the environment.
       budget = assets.length === limit ? 0 : budget - assets.length;
+    }
+    if (budget > 0) {
+      const access = await ctx.db
+        .query("publicAccess")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .first();
+      if (access) {
+        await ctx.db.delete(access._id);
+        budget -= 1;
+      }
     }
     if (budget > 0) {
       // Each webhook's deliveries are deleted by a job of their own.

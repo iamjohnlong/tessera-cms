@@ -98,6 +98,7 @@ describe("members and roles", () => {
       name: "Team lead",
       permissions: [
         "members:manage",
+        "settings:read",
         "content:read",
         "content:create",
         "content:update",

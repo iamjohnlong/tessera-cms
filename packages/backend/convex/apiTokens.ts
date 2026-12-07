@@ -38,7 +38,7 @@ export const list = query({
   args: { projectId: v.id("projects") },
   returns: v.array(tokenV),
   handler: async (ctx, { projectId }) => {
-    await requirePermission(ctx, projectId, "settings:write");
+    await requirePermission(ctx, projectId, "settings:read");
     const tokens = await ctx.db
       .query("apiTokens")
       .withIndex("by_project", (q) => q.eq("projectId", projectId))

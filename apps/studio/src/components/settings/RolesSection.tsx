@@ -26,6 +26,7 @@ import {
   RowMenu,
   RowsSkeleton,
   SettingsSection,
+  ViewOnlyBadge,
 } from "./parts";
 
 interface Role {
@@ -38,12 +39,20 @@ interface Role {
 
 /** Roles and what they allow; members:manage holders create and edit custom roles. */
 export function RolesSection() {
+  const workspace = useWorkspace();
   return (
     <SettingsSection
       id="roles"
       title="Roles"
       description="System roles are fixed. Custom roles hold any permissions you have yourself, and changing one changes what its members can do at once."
-      actions={<RoleDrawer />}
+      actions={
+        <Show
+          when={workspace().permissions.includes("members:manage")}
+          fallback={<ViewOnlyBadge permission="members:manage" />}
+        >
+          <RoleDrawer />
+        </Show>
+      }
     >
       <Card flush>
         <Loading fallback={<RowsSkeleton rows={6} />}>
@@ -128,7 +137,11 @@ function RolesTable() {
                     </span>
                   </td>
                   <td class={`${tableClasses.cell} w-px`}>
-                    <Show when={!role().system && role().permissions.every(holds)}>
+                    <Show
+                      when={
+                        holds("members:manage") && !role().system && role().permissions.every(holds)
+                      }
+                    >
                       <div class="flex items-center justify-end gap-1">
                         <div class={REVEAL_ON_HOVER}>
                           <RoleDrawer role={role()} />

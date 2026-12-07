@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { type GraphQLSchema, graphql } from "graphql";
+import { type DocumentNode, type GraphQLSchema, getOperationAST, graphql, parse } from "graphql";
 import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -12,7 +12,9 @@ import {
 import { requirePermission } from "./lib/access";
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import { fail } from "./lib/errors";
-import { buildContentSchema, type GraphQLContext } from "./lib/graphqlSchema";
+import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graphqlSchema";
+import { type PublicModels, publicReader, publicStages, publicTargetV } from "./lib/publicAccess";
+import { maxQueryDepth } from "./lib/rateLimits";
 import { loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
@@ -53,15 +55,30 @@ const errorBody = (message: string, code: string) =>
 
 /**
  * Runs a request against an environment; `stages` are the stages the caller may read and
- * `defaultStage` the one read when a query doesn't name one.
+ * `defaultStage` the one read when a query doesn't name one. `publicModels` is set for a
+ * request without a token: it sees only those models, in their stages.
  */
 async function run(
   ctx: QueryCtx,
   environment: Doc<"environments">,
-  access: { stages: readonly string[]; defaultStage?: string },
+  access: { stages: readonly string[]; defaultStage?: string; publicModels?: PublicModels },
   request: GraphQLRequest,
   writer?: GraphQLContext["writer"],
 ): Promise<{ status: number; body: string }> {
+  let document: DocumentNode | undefined;
+  try {
+    document = parse(request.query);
+  } catch {
+    // graphql() below reports the syntax error.
+  }
+  const operation = document && getOperationAST(document, request.operationName);
+  const maxDepth = maxQueryDepth();
+  if (document && operation && maxDepth > 0 && queryDepth(document, operation) > maxDepth) {
+    return {
+      status: 400,
+      body: errorBody(`The query nests deeper than ${maxDepth} levels`, "QUERY_TOO_DEEP"),
+    };
+  }
   let variableValues: Record<string, unknown> | undefined;
   if (request.variables) {
     let parsed: unknown;
@@ -82,10 +99,11 @@ async function run(
     environment.defaultLocale,
     environment.locales,
     environment.stages.map((stage) => stage.apiId),
+    access.publicModels ?? null,
   ]);
   let schema = schemas.get(key);
   if (!schema) {
-    schema = buildContentSchema(environment, snapshot);
+    schema = buildContentSchema(environment, snapshot, access.publicModels);
     if (schemas.size >= SCHEMA_CACHE_SIZE) {
       const oldest = schemas.keys().next().value;
       if (oldest !== undefined) schemas.delete(oldest);
@@ -145,6 +163,30 @@ export const execute = internalQuery({
     if ("status" in auth) return { ...auth, touchTokenId: null };
     const result = await run(ctx, auth.environment, auth.token, request);
     return { ...result, touchTokenId: isLastUseStale(auth.token) ? auth.token._id : null };
+  },
+});
+
+/**
+ * One HTTP request without a token: read-only, limited to the environment's public models in
+ * their public stages. Answers 401 like any tokenless request when nothing there is public.
+ */
+export const executePublic = internalQuery({
+  args: { target: publicTargetV, ...requestArgs },
+  returns: v.object({ status: v.number(), body: v.string() }),
+  handler: async (ctx, { target, ...request }) => {
+    const reader = await publicReader(ctx, target);
+    if (!reader) {
+      return {
+        status: 401,
+        body: errorBody("Send an API token as `Authorization: Bearer <token>`", "UNAUTHENTICATED"),
+      };
+    }
+    return await run(
+      ctx,
+      reader.environment,
+      { stages: publicStages(reader.models), publicModels: reader.models },
+      request,
+    );
   },
 });
 

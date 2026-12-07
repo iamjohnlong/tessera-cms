@@ -2,7 +2,7 @@ import { PERMISSIONS, type Permission } from "@tessera/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
-import { requireAll, requirePermission } from "./lib/access";
+import { requireAll, requirePermission, rolePermissions } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 import { projectRoles } from "./lib/roles";
@@ -43,7 +43,7 @@ export const list = query({
         key: role.key,
         name: role.name,
         system: role.system,
-        permissions: role.permissions,
+        permissions: [...rolePermissions(role)],
         memberCount: counts.get(role._id) ?? 0,
       }));
   },

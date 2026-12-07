@@ -21,6 +21,7 @@ import {
   signImgproxyPath,
 } from "@tessera/core";
 import {
+  type DocumentNode,
   GraphQLBoolean,
   GraphQLEnumType,
   type GraphQLEnumValueConfigMap,
@@ -43,6 +44,8 @@ import {
   GraphQLString,
   GraphQLUnionType,
   Kind,
+  type OperationDefinitionNode,
+  type SelectionSetNode,
   valueFromASTUntyped,
 } from "graphql";
 import type { Doc } from "../_generated/dataModel";
@@ -59,6 +62,41 @@ import {
 } from "./contentQuery";
 import type { EntryView } from "./entryView";
 import { buildMutationFields } from "./graphqlMutations";
+import type { PublicModels } from "./publicAccess";
+
+/**
+ * How deeply an operation nests fields (`posts { author { name } }` is 3), following fragments.
+ * Introspection fields (`__schema`, `__type`) don't count: type references nest deeply by design.
+ */
+export function queryDepth(document: DocumentNode, operation: OperationDefinitionNode): number {
+  const fragments = new Map(
+    document.definitions.flatMap((definition) =>
+      definition.kind === Kind.FRAGMENT_DEFINITION
+        ? [[definition.name.value, definition] as const]
+        : [],
+    ),
+  );
+  const depthOf = (selectionSet: SelectionSetNode | undefined, seen: Set<string>): number => {
+    let depth = 0;
+    for (const selection of selectionSet?.selections ?? []) {
+      if (selection.kind === Kind.FIELD) {
+        if (selection.name.value.startsWith("__")) continue;
+        depth = Math.max(depth, 1 + depthOf(selection.selectionSet, seen));
+      } else if (selection.kind === Kind.INLINE_FRAGMENT) {
+        depth = Math.max(depth, depthOf(selection.selectionSet, seen));
+      } else {
+        const name = selection.name.value;
+        const fragment = fragments.get(name);
+        // A fragment spread inside itself is invalid; validation reports it.
+        if (fragment && !seen.has(name)) {
+          depth = Math.max(depth, depthOf(fragment.selectionSet, new Set([...seen, name])));
+        }
+      }
+    }
+    return depth;
+  };
+  return depthOf(operation.selectionSet, new Set());
+}
 
 /**
  * The GraphQL Content API of one environment, generated from its schema snapshot. Types use the
@@ -357,7 +395,15 @@ function toGraphQLError(error: unknown): GraphQLError {
 export function buildContentSchema(
   environment: Doc<"environments">,
   snapshot: SchemaSnapshot,
+  /**
+   * Set for a request without a token: only these models (and components) exist in the schema,
+   * each readable in its listed stages only, and there are no mutations or asset queries.
+   */
+  publicModels?: PublicModels,
 ): GraphQLSchema {
+  /** Whether a request may see an entry of `modelApiId` in `stage`; references to others are null. */
+  const readable = (modelApiId: string, stage: string) =>
+    !publicModels || (publicModels[modelApiId]?.includes(stage) ?? false);
   const stageEnum = new GraphQLEnumType({
     name: "Stage",
     values: Object.fromEntries(
@@ -420,7 +466,7 @@ export function buildContentSchema(
    * with `references`: the embedded entries, resolved in the stage and locales being read.
    */
   const richTextType = (owner: ModelDef, field: FieldDef) => {
-    const allowed = field.config?.allowedModelIds ?? [];
+    const allowed = (field.config?.allowedModelIds ?? []).filter((id) => objectTypes.has(id));
     if (allowed.length === 0) return RichTextType;
     const name = `${owner.apiId}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}RichText`;
     let type = richTextTypes.get(name);
@@ -437,7 +483,11 @@ export function buildContentSchema(
               const views = await Promise.all(
                 richTextEmbeds(value.document).map((id) => loadView(value.scope, id)),
               );
-              return views.flatMap((view) => (view ? [toSource(view, value.scope)] : []));
+              return views.flatMap((view) =>
+                view && readable(view.modelApiId, value.scope.stage)
+                  ? [toSource(view, value.scope)]
+                  : [],
+              );
             },
           },
         }),
@@ -479,7 +529,7 @@ export function buildContentSchema(
     if (field.type === "reference") {
       if (typeof item !== "string") return null;
       const view = await loadView(source.scope, item);
-      if (!view) return null;
+      if (!view || !readable(view.modelApiId, source.scope.stage)) return null;
       return {
         typeName: view.modelApiId,
         data: view.data,
@@ -537,6 +587,7 @@ export function buildContentSchema(
   };
 
   for (const model of snapshot.models) {
+    if (publicModels && model.kind !== "component" && !publicModels[model.apiId]) continue;
     objectTypes.set(
       model.id,
       new GraphQLObjectType<Source, GraphQLContext>({
@@ -566,7 +617,13 @@ export function buildContentSchema(
               resolve: (s) => viewOf(s).documentInStages,
             };
           }
-          for (const field of model.fields) fields[field.apiId] = userField(model, field);
+          for (const field of model.fields) {
+            // A reference only to models this request can't see isn't part of its schema.
+            const hidden =
+              field.type === "reference" &&
+              !(field.config?.allowedModelIds ?? []).some((id) => objectTypes.has(id));
+            if (!hidden) fields[field.apiId] = userField(model, field);
+          }
           return fields;
         },
       }),
@@ -589,11 +646,17 @@ export function buildContentSchema(
   const scopeOf = (
     context: GraphQLContext,
     args: { stage?: string | null; locales?: string[] | null },
+    model?: ModelDef,
   ): QueryScope => {
     const stage =
       args.stage ??
       context.defaultStage ??
       (context.environment.stages.some((s) => s.apiId === "PUBLISHED") ? "PUBLISHED" : "DRAFT");
+    if (model && !readable(model.apiId, stage)) {
+      throw new GraphQLError(`${model.apiId} isn't public in the ${stage} stage`, {
+        extensions: { code: "FORBIDDEN" },
+      });
+    }
     if (!context.stages.includes(stage)) {
       throw new GraphQLError(`This token can't read the ${stage} stage`, {
         extensions: { code: "FORBIDDEN" },
@@ -639,7 +702,7 @@ export function buildContentSchema(
         type,
         args: scopeArgs,
         resolve: async (_root, args, context) => {
-          const scope = scopeOf(context, args);
+          const scope = scopeOf(context, args, model);
           try {
             const [view] = await findEntries(scope, model, keys, { first: 1 });
             return view ? toSource(view, scope) : null;
@@ -654,7 +717,7 @@ export function buildContentSchema(
       type,
       args: { where: { type: new GraphQLNonNull(uniqueInput) }, ...scopeArgs },
       resolve: async (_root, args, context) => {
-        const scope = scopeOf(context, args);
+        const scope = scopeOf(context, args, model);
         const where: Where = args.where;
         if (Object.values(where).every((value) => value === undefined || value === null)) {
           throw new GraphQLError(`Give one unique field of ${model.apiId} in where`);
@@ -677,7 +740,7 @@ export function buildContentSchema(
         ...scopeArgs,
       },
       resolve: async (_root, args, context) => {
-        const scope = scopeOf(context, args);
+        const scope = scopeOf(context, args, model);
         try {
           const views = await findEntries(scope, model, keys, args);
           return views.map((view) => toSource(view, scope));
@@ -801,20 +864,29 @@ export function buildContentSchema(
     },
   };
 
-  const mutationFields = buildMutationFields({
-    environment,
-    snapshot,
-    objectTypes,
-    enumTypes,
-    scalars: SCALARS,
-    jsonScalar: JsonScalar,
-    filters: filtersByModel,
-    stageEnum,
-    localeEnum,
-    toSource,
-  });
+  const mutationFields = publicModels
+    ? {}
+    : buildMutationFields({
+        environment,
+        snapshot,
+        objectTypes,
+        enumTypes,
+        scalars: SCALARS,
+        jsonScalar: JsonScalar,
+        filters: filtersByModel,
+        stageEnum,
+        localeEnum,
+        toSource,
+      });
   return new GraphQLSchema({
-    query: new GraphQLObjectType({ name: "Query", fields: queryFields }),
+    query: new GraphQLObjectType({
+      name: "Query",
+      fields: publicModels
+        ? Object.fromEntries(
+            Object.entries(queryFields).filter(([name]) => name !== "asset" && name !== "assets"),
+          )
+        : queryFields,
+    }),
     ...(Object.keys(mutationFields).length > 0
       ? { mutation: new GraphQLObjectType({ name: "Mutation", fields: mutationFields }) }
       : {}),

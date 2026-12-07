@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import { type FieldDef, isSafeLinkHref, type ModelDef } from "@tessera/core";
+import { type FieldDef, isDeepEqual, isSafeLinkHref, type ModelDef } from "@tessera/core";
 import { Button, Icon, TextField } from "@tessera/ui";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
@@ -110,7 +110,8 @@ const Divider = () => <span aria-hidden="true" class="mx-1 h-4 w-px shrink-0 bg-
  * when the field allows it, embedded entries. A toolbar and a "/" menu insert blocks; Markdown
  * shortcuts (`## `, `- `, `**bold**`…) work as you type; pasted content keeps only what the
  * document format supports. The value is ProseMirror JSON, or null when the editor is empty.
- * `value` is read once, when the editor starts.
+ * `value` is read when the editor starts, and again when it's replaced from outside (copied
+ * from another locale or translated). `dir` sets the text direction of the content only.
  */
 export function RichTextEditor(props: {
   label: string;
@@ -124,6 +125,10 @@ export function RichTextEditor(props: {
   onValueChange: (value: JSONContent | null) => void;
   /** The field's actions, beside its label. */
   addon?: JSX.Element;
+  /** "rtl" for right-to-left locales; the toolbar stays left-to-right. */
+  dir?: "rtl" | undefined;
+  /** The value shown is the fallback locale's: this locale has none of its own. */
+  inherited?: boolean;
 }) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
@@ -298,6 +303,19 @@ export function RichTextEditor(props: {
     return () => instance.destroy();
   });
 
+  // A value replaced from outside (copied from another locale, or a translation) is loaded into
+  // the editor; the editor's own changes come back equal and are skipped.
+  createEffect(
+    () => props.value,
+    (value) => {
+      const current = editor();
+      if (!current || isDeepEqual(value, current.isEmpty ? null : current.getJSON())) return;
+      current.commands.setContent(typeof value === "object" && value !== null ? value : null, {
+        emitUpdate: false,
+      });
+    },
+  );
+
   // The "/" menu lives in the top layer, so sheets and their transforms can't clip or shift it.
   createEffect(slash, (state) => {
     if (!slashMenu) return;
@@ -341,6 +359,7 @@ export function RichTextEditor(props: {
       <FieldHeading
         field={props.field}
         locale={props.locale}
+        inherited={props.inherited}
         addon={props.addon}
         label={
           <span id={ids.label} class="text-sm font-medium">
@@ -580,6 +599,7 @@ export function RichTextEditor(props: {
           </Show>
         </div>
         <div
+          dir={props.dir}
           ref={(element) => {
             host = element;
           }}

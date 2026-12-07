@@ -143,7 +143,9 @@ export const list = query({
   returns: v.array(webhookV),
   handler: async (ctx, { environmentId }) => {
     const environment = await environmentOf(ctx, environmentId);
-    await requirePermission(ctx, environment.projectId, "settings:write");
+    const { permissions } = await requirePermission(ctx, environment.projectId, "settings:read");
+    // Only those who may change webhooks see their signing secrets.
+    const canWrite = permissions.includes("settings:write");
     const webhooks = await ctx.db
       .query("webhooks")
       .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
@@ -157,6 +159,7 @@ export const list = query({
           .first();
         return {
           ...webhook,
+          secret: canWrite ? webhook.secret : "",
           lastDelivery: last
             ? {
                 status: last.status,
@@ -288,7 +291,9 @@ export const deliveries = query({
   args: { webhookId: v.id("webhooks"), paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(deliveryV),
   handler: async (ctx, { webhookId, paginationOpts }) => {
-    await managedWebhook(ctx, webhookId);
+    const webhook = await ctx.db.get(webhookId);
+    if (!webhook) fail("NOT_FOUND", "Webhook not found");
+    await requirePermission(ctx, webhook.projectId, "settings:read");
     const result = await ctx.db
       .query("webhookDeliveries")
       .withIndex("by_webhook", (q) => q.eq("webhookId", webhookId))

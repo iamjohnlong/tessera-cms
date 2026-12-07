@@ -101,6 +101,7 @@ function AccountMenu() {
     <Menu
       onAction={(value) => {
         if (value === "projects") void navigate({ to: "/projects" });
+        if (value === "account") void navigate({ to: "/account" });
         if (value === "sign-out") void auth.signOut();
         const choice = THEMES.find((option) => `theme:${option.value}` === value);
         if (choice) {
@@ -125,6 +126,10 @@ function AccountMenu() {
           <MenuItem value="projects">
             <Icon name="layoutGrid" />
             All projects
+          </MenuItem>
+          <MenuItem value="account">
+            <Icon name="key" />
+            Account
           </MenuItem>
         </MenuGroup>
         <MenuSeparator />

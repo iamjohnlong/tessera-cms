@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web";
-import { useQuery } from "@tanstack/solid-query";
+import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { type FieldDef, isDeepEqual, type ModelDef } from "@tessera/core";
-import { Badge, Button, Icon, StatusBadge } from "@tessera/ui";
+import { Badge, Button, Icon, IconButton, StatusBadge } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -38,9 +38,14 @@ import { createForm } from "~/lib/form";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
+import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
 import { FieldInput } from "./FieldInput";
 import { type FormValues, toData, toFormValues } from "./formValues";
+import { CompareCell } from "./LocaleCompare";
+import { LocalePublishDialog, LocaleStatusFeed, type LocaleStatusRow } from "./LocalePublishing";
+import { isTranslatable } from "./locales";
 import { FieldPresence, PresenceAvatars, usePresence } from "./Presence";
+import { TranslationReview } from "./TranslationReview";
 
 export type EntryView = NonNullable<FunctionReturnType<typeof api.entries.get>>;
 
@@ -94,9 +99,12 @@ const LAYOUTS = {
 
 /**
  * The form for one entry in one locale under a sticky bar: the live title, status and autosave
- * state, then Publish and a menu with Save draft, Unpublish, Copy ID and Delete. A new entry
- * (`entry` null) is created on its first save. The page and the nested editor of a reference
- * both use it; they decide what happens after creating or deleting, and when the locale changes.
+ * state, then Publish (all locales, or chosen ones) and a menu with Save draft, Unpublish, Copy
+ * ID and Delete. In a locale other than the default, fields can be copied or AI-translated from
+ * the default locale, and the page can show another locale's values beside the fields. A new
+ * entry (`entry` null) is created on its first save. The page and the nested editor of a
+ * reference both use it; they decide what happens after creating or deleting, and when the
+ * locale changes.
  */
 export function EntryEditor(props: {
   model: ModelDef;
@@ -118,6 +126,10 @@ export function EntryEditor(props: {
   onCreated: (entryId: Id<"entries">) => void | Promise<void>;
   onDeleted: () => void | Promise<void>;
   onLocaleChange: (locale: string) => void;
+  /** The locale shown beside the fields for reference, when comparing. */
+  compareLocale?: string | undefined;
+  /** Turns comparing on (with a locale) or off; without it the editor doesn't offer comparing. */
+  onCompareChange?: (locale: string | undefined) => void;
 }) {
   const workspace = useWorkspace();
   const can = (permission: string) => workspace().permissions.some((held) => held === permission);
@@ -126,6 +138,7 @@ export function EntryEditor(props: {
   const create = useConvexMutation(api.entries.create);
   const update = useConvexMutation(api.entries.update);
   const publish = useConvexMutation(api.entries.publish);
+  const copyToLocales = useConvexMutation(api.localization.copyToLocales);
   const unpublish = useConvexMutation(api.entries.unpublish);
   const remove = useConvexMutation(api.entries.remove);
   const confirmDelete = createConfirm();
@@ -136,6 +149,48 @@ export function EntryEditor(props: {
   const [createdId, setCreatedId] = createSignal<Id<"entries"> | null>(null);
   let reported = false;
   const layout = () => LAYOUTS[props.layout ?? "page"];
+  const queryClient = useQueryClient();
+  const locales = () => workspace().environment.locales;
+  const defaultLocale = () => workspace().environment.defaultLocale;
+  const languageOf = (code: string) =>
+    locales().find((locale) => locale.code === code)?.displayName ?? code;
+  // Copying and translating start from the default locale's draft, so they're for the others.
+  const fromDefault = () => Boolean(savedId()) && canSave() && props.locale !== defaultLocale();
+  // Copying out to the other locales is done from the default locale's draft.
+  const toOthers = () =>
+    Boolean(savedId()) && canSave() && props.locale === defaultLocale() && locales().length > 1;
+  const [localeRows, setLocaleRows] = createSignal<LocaleStatusRow[]>([]);
+  /** The localized fields this locale has values of its own for; undefined until loaded. */
+  const translatedHere = () => localeRows().find((row) => row.locale === props.locale)?.translated;
+  /** Whether `field` shows a fallback locale's value, this locale having none of its own. */
+  const isInherited = (field: FieldDef) => {
+    const own = translatedHere();
+    const shown = props.entry?.data[field.apiId];
+    return (
+      field.localized &&
+      own !== undefined &&
+      !own.includes(field.apiId) &&
+      shown !== undefined &&
+      shown !== null &&
+      shown !== ""
+    );
+  };
+  const [localeMode, setLocaleMode] = createSignal<"publish" | "unpublish">("publish");
+  const [localeOpen, setLocaleOpen] = createSignal(false);
+  const [translateFields, setTranslateFields] = createSignal<string[]>([]);
+  const [translateOpen, setTranslateOpen] = createSignal(false);
+  const [copyFields, setCopyFields] = createSignal<FieldDef[]>([]);
+  const [copyMode, setCopyMode] = createSignal<CopyMode>("fill");
+  const [copyOpen, setCopyOpen] = createSignal(false);
+  // The other column of side-by-side editing: the chosen locale, or another one while the
+  // chosen one is being edited.
+  const compareLocale = () => {
+    const chosen = props.compareLocale;
+    if (!chosen) return undefined;
+    return chosen !== props.locale && locales().some((locale) => locale.code === chosen)
+      ? chosen
+      : locales().find((locale) => locale.code !== props.locale)?.code;
+  };
 
   const reportCreated = async () => {
     const entryId = createdId();
@@ -255,6 +310,66 @@ export function EntryEditor(props: {
     if (autosaving() && isDirty()) void save(true);
   });
 
+  /**
+   * Puts `data` (API values by field apiId) in the form. Each is saved even when it equals the
+   * value shown through a fallback locale, since it becomes this locale's own.
+   */
+  const applyValues = (data: Record<string, unknown>) => {
+    const values = toFormValues(props.model, workspace().snapshot, data);
+    for (const apiId of Object.keys(data)) form.setValue(apiId, values[apiId]);
+    savedData = Object.fromEntries(Object.entries(savedData).filter(([key]) => !(key in data)));
+    if (autosaving()) void autosave();
+  };
+
+  /** The default locale's draft, fresh from the server. */
+  const defaultDraft = async () => {
+    const entryId = savedId();
+    if (!entryId) return null;
+    return await queryClient.query({
+      ...convexQuery(api.entries.get, { entryId, stage: "DRAFT", locale: defaultLocale() }),
+      staleTime: 0,
+    });
+  };
+
+  const copyFromDefault = async (field: FieldDef) => {
+    const source = await defaultDraft();
+    applyValues({ [field.apiId]: source?.data[field.apiId] ?? null });
+    toast(`Copied ${field.displayName} from ${languageOf(defaultLocale())}`);
+  };
+
+  /** Copies the default locale's values into the localized fields this locale has none for. */
+  const fillFromDefault = async () => {
+    const own = translatedHere();
+    if (!own) return;
+    const source = await defaultDraft();
+    const current = toData(props.model, workspace().snapshot, form.values());
+    const data = Object.fromEntries(
+      props.model.fields.flatMap((field) => {
+        const value = source?.data[field.apiId];
+        // Fields typed into since the last save keep what was typed.
+        const untouched =
+          "data" in current && isDeepEqual(current.data[field.apiId], savedData[field.apiId]);
+        const filled =
+          value !== undefined &&
+          value !== null &&
+          value !== "" &&
+          !(Array.isArray(value) && value.length === 0);
+        return field.localized && !own.includes(field.apiId) && untouched && filled
+          ? [[field.apiId, value]]
+          : [];
+      }),
+    );
+    const count = Object.keys(data).length;
+    if (count === 0) {
+      toast(`Every field has a ${languageOf(props.locale)} value`);
+      return;
+    }
+    applyValues(data);
+    toast(
+      `Filled ${count === 1 ? "1 field" : `${count} fields`} from ${languageOf(defaultLocale())}`,
+    );
+  };
+
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -264,26 +379,65 @@ export function EntryEditor(props: {
     }
   };
 
-  const onPublish = () =>
+  /** Saves the draft, then publishes it: every locale, or only `chosen`. */
+  const onPublish = (chosen?: string[]) =>
     run(async () => {
       const entryId = await save();
       if (!entryId) return;
       try {
-        await publish({ entryId });
-        toast("Published");
+        await publish({ entryId, ...(chosen ? { locales: chosen } : {}) });
+        toast(chosen ? `Published ${chosen.map(languageOf).join(", ")}` : "Published");
         await reportCreated();
       } catch (error) {
         reportError(error);
       }
     });
 
-  const onUnpublish = () =>
+  /** Takes the entry out of PUBLISHED: entirely, or only `chosen`. */
+  const onUnpublish = (chosen?: string[]) =>
     run(async () => {
       const entry = props.entry;
       if (!entry) return;
       try {
-        await unpublish({ entryId: entry.id });
-        toast("Unpublished");
+        await unpublish({ entryId: entry.id, ...(chosen ? { locales: chosen } : {}) });
+        toast(chosen ? `Unpublished ${chosen.map(languageOf).join(", ")}` : "Unpublished");
+      } catch (error) {
+        reportError(error);
+      }
+    });
+
+  const openLocaleDialog = (mode: "publish" | "unpublish") => {
+    setLocaleMode(mode);
+    setLocaleOpen(true);
+  };
+  const openTranslation = (apiIds: string[]) => {
+    setTranslateFields(apiIds);
+    setTranslateOpen(true);
+  };
+  const openCopy = (fields: FieldDef[], mode: CopyMode) => {
+    setCopyFields(fields);
+    setCopyMode(mode);
+    setCopyOpen(true);
+  };
+
+  /** Saves the draft, then copies `copyFields` from it into `targets`. */
+  const onCopyToLocales = (mode: CopyMode, targets: string[]) =>
+    run(async () => {
+      const entryId = await save();
+      if (!entryId) return;
+      try {
+        const written = await copyToLocales({
+          entryId,
+          fieldApiIds: copyFields().map((field) => field.apiId),
+          mode,
+          locales: targets,
+        });
+        const changed = written.filter((row) => row.fields.length > 0);
+        toast(
+          changed.length > 0
+            ? `Copied to ${changed.map((row) => languageOf(row.locale)).join(", ")}`
+            : "Nothing to copy: the other locales keep their own values",
+        );
       } catch (error) {
         reportError(error);
       }
@@ -359,6 +513,24 @@ export function EntryEditor(props: {
               </span>
             )}
           </Show>
+          <Show when={Boolean(props.onCompareChange) && savedId() && locales().length > 1}>
+            <IconButton
+              icon="columns"
+              variant="ghost"
+              label="Compare locale"
+              aria-pressed={props.compareLocale ? "true" : "false"}
+              class={props.compareLocale ? "bg-brand-soft text-brand" : ""}
+              onClick={() =>
+                props.onCompareChange?.(
+                  props.compareLocale
+                    ? undefined
+                    : props.locale === defaultLocale()
+                      ? locales().find((locale) => locale.code !== props.locale)?.code
+                      : defaultLocale(),
+                )
+              }
+            />
+          </Show>
           {props.actions}
           {/* A new entry doesn't autosave: its first save is explicit. */}
           <Show when={!savedId() && canSave()}>
@@ -366,11 +538,46 @@ export function EntryEditor(props: {
               Save draft
             </Button>
           </Show>
-          {/* Publishing saves the draft first. */}
+          {/* Publishing saves the draft first; with several locales, some can be chosen. */}
           <Show when={canSave() && can("content:publish")}>
-            <Button variant="solid" disabled={busy()} onClick={() => void onPublish()}>
-              Publish
-            </Button>
+            <div class="flex items-center">
+              <Button
+                variant="solid"
+                class={savedId() && locales().length > 1 ? "rounded-r-none" : ""}
+                disabled={busy()}
+                onClick={() => void onPublish()}
+              >
+                Publish
+              </Button>
+              <Show when={savedId() && locales().length > 1}>
+                <Menu>
+                  <MenuTrigger
+                    data-variant="solid"
+                    data-icon-only=""
+                    aria-label="Publish options"
+                    title="Publish options"
+                    disabled={busy()}
+                    class="w-7 rounded-l-none border-l border-l-white/25"
+                  >
+                    <Icon name="chevronDown" />
+                  </MenuTrigger>
+                  <MenuContent align="end" class="min-w-56">
+                    <MenuItem onSelect={() => void onPublish()}>
+                      <MenuItemIcon>
+                        <Icon name="send" />
+                      </MenuItemIcon>
+                      Publish all locales
+                    </MenuItem>
+                    <MenuItem onSelect={() => openLocaleDialog("publish")}>
+                      <MenuItemIcon>
+                        <Icon name="globe" />
+                      </MenuItemIcon>
+                      Publish selected locales…
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              </Show>
+            </div>
           </Show>
           <Show when={savedId()}>
             {(entryId) => (
@@ -398,8 +605,57 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="eye" />
                       </MenuItemIcon>
-                      Unpublish
+                      {locales().length > 1 ? "Unpublish all locales" : "Unpublish"}
                     </MenuItem>
+                    <Show when={locales().length > 1}>
+                      <MenuItem disabled={busy()} onSelect={() => openLocaleDialog("unpublish")}>
+                        <MenuItemIcon>
+                          <Icon name="globe" />
+                        </MenuItemIcon>
+                        Unpublish selected locales…
+                      </MenuItem>
+                    </Show>
+                  </Show>
+                  <Show when={fromDefault()}>
+                    <MenuSeparator />
+                    <MenuItem
+                      disabled={busy() || !props.model.fields.some(isTranslatable)}
+                      onSelect={() =>
+                        openTranslation(
+                          props.model.fields.filter(isTranslatable).map((field) => field.apiId),
+                        )
+                      }
+                    >
+                      <MenuItemIcon>
+                        <Icon name="sparkles" />
+                      </MenuItemIcon>
+                      Translate entry
+                    </MenuItem>
+                    <MenuItem disabled={busy()} onSelect={() => void fillFromDefault()}>
+                      <MenuItemIcon>
+                        <Icon name="copy" />
+                      </MenuItemIcon>
+                      Fill empty fields from {languageOf(defaultLocale())}
+                    </MenuItem>
+                    <MenuSeparator />
+                  </Show>
+                  <Show when={toOthers() && props.model.fields.some((field) => field.localized)}>
+                    <MenuSeparator />
+                    <MenuItem
+                      disabled={busy()}
+                      onSelect={() =>
+                        openCopy(
+                          props.model.fields.filter((field) => field.localized),
+                          "fill",
+                        )
+                      }
+                    >
+                      <MenuItemIcon>
+                        <Icon name="globe" />
+                      </MenuItemIcon>
+                      Copy all fields to every locale…
+                    </MenuItem>
+                    <MenuSeparator />
                   </Show>
                   <MenuItem
                     onSelect={() =>
@@ -436,7 +692,7 @@ export function EntryEditor(props: {
       </div>
       <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 lg:flex-row lg:justify-center">
         <form
-          class="flex w-full max-w-[45rem] min-w-0 flex-1 flex-col gap-6"
+          class={`flex w-full min-w-0 flex-1 flex-col gap-6 ${compareLocale() ? "max-w-[88rem]" : "max-w-[45rem]"}`}
           aria-label={`${props.model.displayName} entry`}
           onSubmit={(event) => {
             event.preventDefault();
@@ -484,6 +740,33 @@ export function EntryEditor(props: {
                   </For>
                 </SelectContent>
               </Select>
+              <Show when={compareLocale()}>
+                {(code) => (
+                  <Select<string>
+                    value={code()}
+                    onValueChange={(locale) => {
+                      if (locale) props.onCompareChange?.(locale as string);
+                    }}
+                    itemToLabel={(value) => languageOf(String(value))}
+                  >
+                    <SelectTrigger
+                      aria-label="Compare with"
+                      class="h-8 w-auto min-w-40 justify-start gap-2 text-[0.8125rem]"
+                    >
+                      <Icon name="columns" class="size-3.5 text-muted" />
+                      <SelectValue />
+                      <Icon name="chevronsUpDown" class="ml-auto size-3.5 text-muted" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <For each={locales().filter((locale) => locale.code !== props.locale)}>
+                        {(locale) => (
+                          <SelectItem value={locale.code}>{locale.displayName}</SelectItem>
+                        )}
+                      </For>
+                    </SelectContent>
+                  </Select>
+                )}
+              </Show>
               <span class="flex items-center gap-1 text-xs text-muted">
                 Fields marked
                 <Icon name="globe" class="size-3" label="localized" />
@@ -500,50 +783,138 @@ export function EntryEditor(props: {
             }
           >
             {(field) => (
-              // Focus inside a field is shared with the others who have the entry open; hover
-              // and focus reveal its actions.
+              // Beside each field while comparing: its value in the other locale.
               <div
-                class="group/field"
-                onFocusIn={() => setFocusField(field.apiId)}
-                onFocusOut={(event) => {
-                  const next = event.relatedTarget;
-                  if (!(next instanceof Node && event.currentTarget.contains(next))) {
-                    setFocusField(null);
-                  }
-                }}
+                class={
+                  compareLocale() ? "grid items-start gap-x-8 gap-y-2 lg:grid-cols-2" : "contents"
+                }
               >
-                <FieldInput
-                  field={field}
-                  path={field.apiId}
-                  value={form.values()[field.apiId]}
-                  onValueChange={(next) => form.setValue(field.apiId, next)}
-                  errors={form.errors()}
-                  locale={props.locale}
-                  addon={
-                    <>
-                      <Show when={savedId()}>
-                        {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
-                      </Show>
-                      <Show when={ASSISTED_TYPES[field.type] && canSave()}>
-                        <AssistMenu
-                          model={props.model}
-                          field={field}
-                          value={form.values()[field.apiId]}
-                          values={() => form.values()}
-                          locale={props.locale}
-                          onUse={(value) => form.setValue(field.apiId, value)}
-                        />
-                      </Show>
-                      {props.fieldAddon?.(field)}
-                    </>
-                  }
-                />
+                {/* Focus inside a field is shared with the others who have the entry open; hover
+                and focus reveal its actions. */}
+                <div
+                  class="group/field min-w-0"
+                  onFocusIn={() => setFocusField(field.apiId)}
+                  onFocusOut={(event) => {
+                    const next = event.relatedTarget;
+                    if (!(next instanceof Node && event.currentTarget.contains(next))) {
+                      setFocusField(null);
+                    }
+                  }}
+                >
+                  <FieldInput
+                    field={field}
+                    path={field.apiId}
+                    value={form.values()[field.apiId]}
+                    onValueChange={(next) => form.setValue(field.apiId, next)}
+                    errors={form.errors()}
+                    locale={props.locale}
+                    inherited={isInherited(field)}
+                    addon={
+                      <>
+                        <Show when={savedId()}>
+                          {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
+                        </Show>
+                        <Show when={fromDefault() && field.localized}>
+                          <IconButton
+                            icon="copy"
+                            variant="ghost"
+                            size="sm"
+                            label={`Copy ${field.displayName} from ${languageOf(defaultLocale())}`}
+                            class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
+                            disabled={busy()}
+                            onClick={() => void copyFromDefault(field)}
+                          />
+                        </Show>
+                        <Show when={toOthers() && field.localized}>
+                          <IconButton
+                            icon="layers"
+                            variant="ghost"
+                            size="sm"
+                            label={`Copy ${field.displayName} to all locales`}
+                            class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
+                            disabled={busy()}
+                            onClick={() => openCopy([field], "overwrite")}
+                          />
+                        </Show>
+                        <Show
+                          when={
+                            (ASSISTED_TYPES[field.type] ||
+                              (fromDefault() && isTranslatable(field))) &&
+                            canSave()
+                          }
+                        >
+                          <AssistMenu
+                            model={props.model}
+                            field={field}
+                            value={form.values()[field.apiId]}
+                            values={() => form.values()}
+                            locale={props.locale}
+                            onUse={(value) => form.setValue(field.apiId, value)}
+                            translateFrom={languageOf(defaultLocale())}
+                            onTranslate={
+                              fromDefault() && isTranslatable(field)
+                                ? () => openTranslation([field.apiId])
+                                : undefined
+                            }
+                          />
+                        </Show>
+                        {props.fieldAddon?.(field)}
+                      </>
+                    }
+                  />
+                </div>
+                <Show when={compareLocale()}>
+                  {(code) => (
+                    <Show when={savedId()}>
+                      {(entryId) => (
+                        <CompareCell entryId={entryId()} field={field} locale={code()} />
+                      )}
+                    </Show>
+                  )}
+                </Show>
               </div>
             )}
           </For>
         </form>
-        {props.aside}
+        <Show when={!compareLocale()}>{props.aside}</Show>
       </div>
+      <Show when={savedId()}>
+        {(entryId) => (
+          <>
+            <Loading fallback={null}>
+              <LocaleStatusFeed entryId={entryId()} onChange={setLocaleRows} />
+            </Loading>
+            <LocalePublishDialog
+              entryId={entryId()}
+              mode={localeMode()}
+              locale={props.locale}
+              open={localeOpen()}
+              onOpenChange={setLocaleOpen}
+              onConfirm={(chosen) =>
+                localeMode() === "publish" ? onPublish(chosen) : onUnpublish(chosen)
+              }
+            />
+            <TranslationReview
+              entryId={entryId()}
+              model={props.model}
+              sourceLocale={defaultLocale()}
+              targetLocale={props.locale}
+              fieldApiIds={translateFields()}
+              open={translateOpen()}
+              onOpenChange={setTranslateOpen}
+              onApply={applyValues}
+            />
+            <CopyToLocalesDialog
+              entryId={entryId()}
+              fields={copyFields()}
+              mode={copyMode()}
+              open={copyOpen()}
+              onOpenChange={setCopyOpen}
+              onConfirm={onCopyToLocales}
+            />
+          </>
+        )}
+      </Show>
       <AlertDialog controller={confirmDelete.controller}>
         <AlertDialogBackdrop />
         <AlertDialogContent>

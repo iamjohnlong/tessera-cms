@@ -1,28 +1,22 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { slugify } from "@tessera/core";
+import { convexQuery } from "@tessera/convex-solid";
 import {
   Button,
   Card,
   EmptyState,
-  FormDrawer,
   Icon,
   Page,
   PageHeader,
   RelativeTime,
   Skeleton,
-  TextField,
 } from "@tessera/ui";
-import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
-import { z } from "zod";
+import { NewProjectDrawer } from "~/components/projects/NewProjectDrawer";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
 import { api } from "~/lib/convex";
-import { fieldErrorsOf, toAppError } from "~/lib/errors";
-import { createForm } from "~/lib/form";
 
 export const Route = createFileRoute("/_authed/projects/")({
   ssr: false,
@@ -238,73 +232,5 @@ function ProjectsSkeleton() {
         </For>
       </div>
     </div>
-  );
-}
-
-const newProjectSchema = z.object({
-  name: z.string().trim().min(1, "A project needs a name"),
-  slug: z
-    .string()
-    .regex(/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/, "Lowercase letters, digits and dashes"),
-});
-
-function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const createProject = useConvexMutation(api.projects.create);
-  const [slugEdited, setSlugEdited] = createSignal(false);
-
-  const form = createForm({
-    defaultValues: { name: "", slug: "" },
-    schema: newProjectSchema,
-    onSubmit: async (values) => {
-      try {
-        await createProject(values);
-        toast("Project created", { description: values.name });
-        props.onOpenChange(false);
-        form.reset();
-        setSlugEdited(false);
-      } catch (error) {
-        const appError = toAppError(error);
-        if (appError.code === "CONFLICT") form.setErrors({ slug: appError.message });
-        else form.setErrors(fieldErrorsOf(appError));
-        toast(appError.code === "FORBIDDEN" ? "Not allowed" : "Couldn't create the project", {
-          description: appError.message,
-        });
-      }
-    },
-  });
-
-  return (
-    <FormDrawer
-      trigger="New project"
-      title="New project"
-      description="A project holds its own schema, content, locales and members."
-      open={props.open}
-      onOpenChange={props.onOpenChange}
-      onSubmit={() => void form.submit()}
-      submitLabel="Create project"
-      submitting={form.isSubmitting()}
-    >
-      <TextField
-        label="Name"
-        name="name"
-        value={form.values().name}
-        onValueChange={(value) => {
-          form.setValue("name", value);
-          if (!slugEdited()) form.setValue("slug", slugify(value));
-        }}
-        error={form.errors().name}
-      />
-      <TextField
-        label="Slug"
-        name="slug"
-        description="Used in URLs and the API endpoint."
-        value={form.values().slug}
-        onValueChange={(value) => {
-          setSlugEdited(true);
-          form.setValue("slug", value);
-        }}
-        error={form.errors().slug}
-      />
-    </FormDrawer>
   );
 }

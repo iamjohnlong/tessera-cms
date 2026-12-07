@@ -25,7 +25,8 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(remote: Remote, path: string, init: RequestInit = {}): Promise<T> {
+/** Calls the management API as the token; answers that aren't 2xx throw an ApiError. */
+export async function call<T>(remote: Remote, path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(new URL(path, remote.url), {
     ...init,
     headers: {

@@ -1,0 +1,26 @@
+{
+  "name": "@tessera/importers",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tessera export bundles, and importers that turn other CMSs' exports into bundles.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tessera/core": "workspace:*",
+    "convex": "catalog:",
+    "convex-helpers": "catalog:",
+    "fflate": "catalog:",
+    "htmlparser2": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "vitest": "catalog:"
+  }
+}

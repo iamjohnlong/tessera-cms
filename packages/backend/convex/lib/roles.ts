@@ -1,7 +1,7 @@
 import { OWNER_ROLE, type Permission } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { requireAll } from "./access";
+import { requireAll, rolePermissions } from "./access";
 import { fail } from "./errors";
 
 export async function projectRoles(ctx: QueryCtx, projectId: Id<"projects">) {
@@ -20,7 +20,7 @@ export async function grantableRole(
 ): Promise<Doc<"roles">> {
   const role = await ctx.db.get(roleId);
   if (!role || role.projectId !== projectId) fail("NOT_FOUND", "Role not found");
-  requireAll(access, role.permissions, `give the ${role.name} role`);
+  requireAll(access, rolePermissions(role), `give the ${role.name} role`);
   return role;
 }
 

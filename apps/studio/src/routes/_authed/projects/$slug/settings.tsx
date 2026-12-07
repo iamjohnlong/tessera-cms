@@ -3,11 +3,14 @@ import { Badge, Icon, type IconName, Page, PageHeader } from "@tessera/ui";
 import { createEffect, For, Match, Switch } from "solid-js";
 import { z } from "zod";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
+import { AuditSection } from "~/components/settings/AuditSection";
 import { GeneralSection } from "~/components/settings/GeneralSection";
 import { LocalesSection } from "~/components/settings/LocalesSection";
 import { MembersSection } from "~/components/settings/MembersSection";
 import { PreviewSection } from "~/components/settings/PreviewSection";
+import { PublicApiSection } from "~/components/settings/PublicApiSection";
 import { RolesSection } from "~/components/settings/RolesSection";
+import { TransferSection } from "~/components/settings/TransferSection";
 import { WebhooksSection } from "~/components/settings/WebhooksSection";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -19,18 +22,24 @@ const SECTION_IDS = [
   "roles",
   "api-tokens",
   "webhooks",
+  "public-api",
+  "audit-log",
+  "import-export",
 ] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
 /** The settings sections in nav order; `permission` hides a section from those without it. */
 const SECTIONS: { id: SectionId; label: string; icon: IconName; permission?: string }[] = [
   { id: "general", label: "General", icon: "settings" },
-  { id: "locales", label: "Locales", icon: "globe" },
-  { id: "previews", label: "Previews", icon: "eye" },
+  { id: "locales", label: "Locales", icon: "globe", permission: "settings:read" },
+  { id: "previews", label: "Previews", icon: "eye", permission: "settings:read" },
   { id: "members", label: "Members", icon: "users" },
-  { id: "roles", label: "Roles", icon: "shield", permission: "members:manage" },
-  { id: "api-tokens", label: "API tokens", icon: "key", permission: "settings:write" },
-  { id: "webhooks", label: "Webhooks", icon: "zap", permission: "settings:write" },
+  { id: "roles", label: "Roles", icon: "shield", permission: "settings:read" },
+  { id: "api-tokens", label: "API tokens", icon: "key", permission: "settings:read" },
+  { id: "webhooks", label: "Webhooks", icon: "zap", permission: "settings:read" },
+  { id: "public-api", label: "Public API", icon: "link", permission: "settings:read" },
+  { id: "audit-log", label: "Audit log", icon: "history", permission: "audit:read" },
+  { id: "import-export", label: "Import & export", icon: "upload", permission: "content:read" },
 ];
 
 /** `section` picks the section shown; without it, a `#section` hash does (older links). */
@@ -136,6 +145,15 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "webhooks"}>
               <WebhooksSection />
+            </Match>
+            <Match when={active() === "public-api"}>
+              <PublicApiSection />
+            </Match>
+            <Match when={active() === "audit-log"}>
+              <AuditSection />
+            </Match>
+            <Match when={active() === "import-export"}>
+              <TransferSection />
             </Match>
           </Switch>
         </div>

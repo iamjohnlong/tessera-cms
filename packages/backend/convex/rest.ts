@@ -27,6 +27,12 @@ import {
   updateDraft,
 } from "./lib/entryWrites";
 import {
+  type PublicModels,
+  type PublicTarget,
+  publicReader,
+  publicTargetV,
+} from "./lib/publicAccess";
+import {
   collectionOf,
   entryJson,
   MAX_POPULATE,
@@ -66,9 +72,9 @@ const readResponseV = v.object({
   body: v.string(),
   touchTokenId: v.union(v.id("apiTokens"), v.null()),
 });
-const touching = (caller: Caller, response: Response) => ({
+const touching = (caller: Reader, response: Response) => ({
   ...response,
-  touchTokenId: isLastUseStale(caller.token) ? caller.token._id : null,
+  touchTokenId: caller.token && isLastUseStale(caller.token) ? caller.token._id : null,
 });
 
 class RestError extends Error {
@@ -121,12 +127,35 @@ interface Caller {
   environment: Doc<"environments">;
 }
 
+/** A read without a token: only the environment's public models, in their public stages. */
+interface PublicCaller {
+  token: null;
+  environment: Doc<"environments">;
+  publicModels: PublicModels;
+}
+
+type Reader = Caller | PublicCaller;
+
 async function authorize(ctx: QueryCtx, secret: string): Promise<Caller> {
   const token = await authenticateToken(ctx, secret);
   if (!token) throw new RestError("UNAUTHENTICATED", "Invalid or expired API token");
   const environment = await ctx.db.get(token.environmentId);
   if (!environment) throw new RestError("NOT_FOUND", "Environment not found");
   return { token, environment };
+}
+
+/** The caller of a read: its token's, or without one the public principal `target` names. */
+async function authorizeReader(
+  ctx: QueryCtx,
+  secret: string | undefined,
+  target: PublicTarget | undefined,
+): Promise<Reader> {
+  if (secret !== undefined) return await authorize(ctx, secret);
+  const reader = target ? await publicReader(ctx, target) : null;
+  if (!reader) {
+    throw new RestError("UNAUTHENTICATED", "Send an API token as `Authorization: Bearer <token>`");
+  }
+  return { token: null, environment: reader.environment, publicModels: reader.models };
 }
 
 function assertCan(caller: Caller, permission: Permission, stage: string) {
@@ -144,11 +173,11 @@ function assertCan(caller: Caller, permission: Permission, stage: string) {
 const paramsV = v.record(v.string(), v.string());
 
 /** The read options of a request: stage, locales, select and populate. */
-function readOptions(caller: Caller, params: Record<string, string>) {
+function readOptions(caller: Reader, params: Record<string, string>) {
   const { environment, token } = caller;
   const stage =
     params.stage ??
-    token.defaultStage ??
+    token?.defaultStage ??
     (environment.stages.some((s) => s.apiId === PUBLISHED) ? PUBLISHED : DRAFT);
   if (!environment.stages.some((s) => s.apiId === stage)) {
     throw new RestError("BAD_REQUEST", `Stage "${stage}" doesn't exist`);
@@ -209,7 +238,7 @@ const pathV = v.object({
 
 async function scopeOf(
   ctx: QueryCtx,
-  caller: Caller,
+  caller: Reader,
   stage: string,
   chain: string[],
 ): Promise<QueryScope> {
@@ -239,25 +268,49 @@ async function findEntry(scope: QueryScope, model: ModelDef, id: string | undefi
 }
 
 export const read = internalQuery({
-  args: { token: v.string(), path: pathV, params: paramsV },
+  args: {
+    token: v.optional(v.string()),
+    target: v.optional(publicTargetV),
+    path: pathV,
+    params: paramsV,
+  },
   returns: readResponseV,
-  handler: async (ctx, { token, path, params }) => {
-    let caller: Caller;
+  handler: async (ctx, { token, target, path, params }) => {
+    let caller: Reader;
     try {
-      caller = await authorize(ctx, token);
+      caller = await authorizeReader(ctx, token, target);
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
     }
     try {
       const options = readOptions(caller, params);
-      assertCan(caller, "content:read", options.stage);
+      if (caller.token) assertCan(caller, "content:read", options.stage);
       const scope = await scopeOf(ctx, caller, options.stage, options.chain);
       const model = modelOfCollection(scope.snapshot, path.collection);
-      if (!model) throw new RestError("NOT_FOUND", `No collection "${path.collection}"`);
+      const publicModels = caller.token ? undefined : caller.publicModels;
+      if (!model || (publicModels && !publicModels[model.apiId])) {
+        throw new RestError("NOT_FOUND", `No collection "${path.collection}"`);
+      }
+      if (publicModels && !publicModels[model.apiId]?.includes(options.stage)) {
+        throw new RestError(
+          "FORBIDDEN",
+          `${path.collection} isn't public in the ${options.stage} stage`,
+        );
+      }
+      const output = {
+        ...options,
+        // Without a token, references to models that aren't public in this stage stay ids.
+        ...(publicModels
+          ? {
+              readable: (modelApiId: string) =>
+                publicModels[modelApiId]?.includes(options.stage) ?? false,
+            }
+          : {}),
+      };
       if (path.action) throw new RestError("METHOD_NOT_ALLOWED", `Use POST for ${path.action}`);
       if (path.id !== undefined || model.kind === "singleton") {
         const view = await findEntry(scope, model, path.id);
-        return touching(caller, ok(200, { data: await entryJson(scope, view, options) }));
+        return touching(caller, ok(200, { data: await entryJson(scope, view, output) }));
       }
       const first = numberParam(params, "first");
       const skip = numberParam(params, "skip");
@@ -267,7 +320,7 @@ export const read = internalQuery({
         first: first ?? null,
         skip: skip ?? null,
       });
-      const data = await Promise.all(views.map((view) => entryJson(scope, view, options)));
+      const data = await Promise.all(views.map((view) => entryJson(scope, view, output)));
       return touching(caller, ok(200, { data, meta: { first: first ?? 25, skip: skip ?? 0 } }));
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
@@ -276,13 +329,19 @@ export const read = internalQuery({
 });
 
 export const openapi = internalQuery({
-  args: { token: v.string(), baseUrl: v.string() },
+  args: { token: v.optional(v.string()), target: v.optional(publicTargetV), baseUrl: v.string() },
   returns: readResponseV,
-  handler: async (ctx, { token, baseUrl }) => {
+  handler: async (ctx, { token, target, baseUrl }) => {
     try {
-      const caller = await authorize(ctx, token);
+      const caller = await authorizeReader(ctx, token, target);
       const snapshot = await loadSnapshot(ctx, caller.environment._id);
-      return touching(caller, ok(200, openApiDocument(caller.environment, snapshot, baseUrl)));
+      const document = openApiDocument(
+        caller.environment,
+        snapshot,
+        baseUrl,
+        caller.token ? undefined : caller.publicModels,
+      );
+      return touching(caller, ok(200, document));
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
     }

@@ -1,0 +1,125 @@
+# Authentication
+
+Tessera signs people in to the Studio with [Convex Auth](https://docs.convex.dev/auth/convex-auth) 2.x (`@convex-dev/auth` 2.1.0). In 2.x every sign-in method is a Convex component; Tessera mounts all of them in `packages/backend/convex/convex.config.ts` and wires them in `convex/auth.ts`.
+
+| Method                  | Needs                                                                                | Shown on the sign-in page                 |
+| ----------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
+| Username + password     | nothing                                                                              | always                                    |
+| Passkeys (WebAuthn)     | nothing (uses `SITE_URL`)                                                            | always, in browsers that support passkeys |
+| GitHub                  | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`                                               | when both are set                         |
+| Google                  | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                                               | when both are set                         |
+| Discord                 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET`                                             | when both are set                         |
+| Apple                   | `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY` | when all four are set                     |
+| Email link (magic link) | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | when both are set                         |
+
+The public query `auth.methods` reports which methods are configured; the sign-in page and the Account page read it, so a method without its variables never shows a button.
+
+## Deployment variables
+
+Set them on the Convex deployment (not in the Studio's environment):
+
+```sh
+cd packages/backend
+pnpm exec convex env set SITE_URL https://cms.example.com
+pnpm exec convex env set AUTH_GITHUB_ID <client id>
+pnpm exec convex env set AUTH_GITHUB_SECRET <client secret>
+```
+
+| Variable                                                                             | Meaning                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_URL`                                                                           | The Studio's origin, e.g. `https://cms.example.com`. Default `http://localhost:3000`. OAuth sign-ins may only return to this origin, email links land on `<SITE_URL>/sign-in`, and passkeys are bound to its host name. |
+| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`                                               | A GitHub OAuth app's client id and secret.                                                                                                                                                                              |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                                               | A Google OAuth client (type "Web application").                                                                                                                                                                         |
+| `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET`                                             | A Discord application's OAuth2 client id and secret.                                                                                                                                                                    |
+| `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY` | Sign in with Apple: the Services ID, your team id, the key id, and the key's `.p8` contents (PEM, with its line breaks).                                                                                                |
+| `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | A [Resend](https://resend.com) API key and the From address, e.g. `Tessera <auth@example.com>`, on a domain verified with Resend.                                                                                       |
+
+**Redeploy after changing an OAuth credential.** Each OAuth component declares its credentials as required component variables, and Convex can't bind a required component variable to an optional deployment variable. So that every provider stays optional, `convex.config.ts` reads the credentials when the deployment is pushed and binds their values (an unset one becomes empty). Changing a credential therefore takes effect on the next push: `pnpm exec convex deploy`, or any change while `convex dev` runs. The other variables (`SITE_URL`, the Resend ones, and what `auth.methods` reports) are read at run time.
+
+## Callback URLs
+
+OAuth providers send people back to the deployment's **HTTP actions URL** (the "site" URL, port 3211 for a local deployment, `https://<name>.convex.site` on Convex Cloud), not to the Studio. Each provider's component is mounted under its own prefix:
+
+| Provider | Callback URL to register                   |
+| -------- | ------------------------------------------ |
+| GitHub   | `<CONVEX_SITE_URL>/oauth/github/callback`  |
+| Google   | `<CONVEX_SITE_URL>/oauth/google/callback`  |
+| Discord  | `<CONVEX_SITE_URL>/oauth/discord/callback` |
+| Apple    | `<CONVEX_SITE_URL>/oauth/apple/callback`   |
+
+For local development that is e.g. `http://127.0.0.1:3211/oauth/github/callback`. The component exchanges the code, then redirects to the Studio page that started the sign-in with a one-time `convexAuthCode`; the Studio redeems it (with the PKCE state it kept in the tab) for a session.
+
+### GitHub
+
+1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.
+2. Homepage URL: your `SITE_URL`. Authorization callback URL: `<CONVEX_SITE_URL>/oauth/github/callback`.
+3. Set `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` (generate a client secret), then redeploy.
+
+Tessera asks for `read:user user:email`, and uses the primary verified email for account linking.
+
+### Google
+
+1. Google Cloud console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+2. Authorized redirect URI: `<CONVEX_SITE_URL>/oauth/google/callback`.
+3. Set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`, then redeploy.
+
+Scopes: `openid email profile`. The id_token is validated against Google's issuer.
+
+### Discord
+
+1. Discord Developer Portal → Applications → New Application → OAuth2.
+2. Add the redirect `<CONVEX_SITE_URL>/oauth/discord/callback`.
+3. Set `AUTH_DISCORD_ID` and `AUTH_DISCORD_SECRET`, then redeploy.
+
+### Apple
+
+1. Apple Developer → Certificates, Identifiers & Profiles: create a Services ID with "Sign in with Apple", and a key with "Sign in with Apple" enabled.
+2. Return URL: `<CONVEX_SITE_URL>/oauth/apple/callback`. Apple only accepts HTTPS return URLs on a real domain, so Apple can't be tested against a local `http://127.0.0.1` deployment.
+3. Set `AUTH_APPLE_ID` (the Services ID), `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID` and `AUTH_APPLE_PRIVATE_KEY`, then redeploy.
+
+Apple sends the person's name only on the first sign-in; their email may be a private relay address.
+
+### Email link (magic link)
+
+1. Create a Resend API key and verify the sending domain.
+2. Set `AUTH_RESEND_KEY` and `AUTH_EMAIL_FROM`.
+
+The sign-in page then offers "Email me a sign-in link". A link is valid for 10 minutes, works once, and only in the browser that asked for it (it holds a secret the link needs). Opening the link lands on `<SITE_URL>/sign-in`, which finishes the sign-in and continues where the person was going (e.g. an invitation). Sending is rate limited per address and per client. A new address gets a new account; one form serves both sign-up and sign-in.
+
+## Passkeys
+
+Passkeys need no external service. The relying party is the host of `SITE_URL` (`localhost` in development) and the accepted origin is `SITE_URL` itself, so passkeys made on one host don't work on another.
+
+- **Sign in:** "Sign in with a passkey" lets the browser offer any passkey for this site; the passkey identifies the account.
+- **Create an account:** on "Create account", type a username and choose "Create account with a passkey". The account has no password.
+- **Account page:** list, add and remove passkeys (up to 20). Adding or removing asks you to confirm: with your password when the account has one, otherwise with another of your passkeys. An account's last passkey can only be removed when it has a password.
+
+Passkeys use the same usernames as passwords, so an account with a password can add passkeys and sign in with either.
+
+## Accounts, linking and the first user
+
+Every method creates or finds an app user (`users` table). Tessera's user callbacks (`convex/users.ts`) decide when a new identity belongs to an existing user. Convex Auth 2.x doesn't link accounts by itself; each method creates a new user unless the app's `createUser` callback returns an existing one, which is what Tessera does in two cases:
+
+1. **Connect while signed in.** On the Account page, "Connect GitHub" (or another provider) or an email link sent from there links the new identity to the signed-in user. If that provider account or email address already belongs to another user, you are signed in as that user instead; nothing is merged.
+2. **Same verified email.** When an OAuth provider attests a _verified_ email (GitHub's verified primary email, Google/Apple/Discord `email_verified`) that matches the verified email of a user who already signed in with another provider or an email link, the identity is linked to that user. Unverified emails never link. Username + password and passkey sign-ups never link.
+
+Every sign-in is recorded in `authIdentities` (method, provider account, verified email, last use); the Account page lists them. Accounts that come from OAuth or an email link get a username derived from the profile (GitHub login, Discord username, name, or the email's local part, with `-2`, `-3`… on collisions), so they appear by name in member lists and can add passkeys once they have a password or passkey to confirm with.
+
+Membership doesn't depend on the method: after any sign-in the Studio calls `instance.ensureMember`, which makes the first user of the install its **owner** and everyone after a member.
+
+## Account page
+
+The Account page (account menu → Account, `/account`) shows the username and workspace role, the linked sign-in methods with their last use, buttons to connect the configured providers that aren't linked yet, the passkeys, a change-password form (for accounts with a password), and Sign out.
+
+## Methods not wired
+
+| Method in `@convex-dev/auth` 2.1.0                    | Why not                                                                                                                                                                                                        |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email + password (`methods/email-password`)           | Tessera's password method is username-based, and the email path is passwordless (email link). Mounting both would give an account two independent password stores and two recovery stories.                    |
+| Anonymous, TOTP, generic OAuth/OIDC (`methods/oauth`) | Not exported as public, stable methods in 2.1.0 (the generic OAuth setup is marked internal until its API is stable), so there's no supported way to wire them yet. Enterprise OIDC/SAML is planned as SEC-10. |
+
+## Self-hosting notes
+
+- Everything above works on the open-source Convex backend. Point `SITE_URL` at the Studio's public origin and register callbacks on the backend's public HTTP actions origin (`CONVEX_SITE_ORIGIN`). See [SELF-HOSTING.md](./SELF-HOSTING.md).
+- Access tokens are signed by the deployment itself (`convexAuthProvider()` in `convex/auth.config.ts`); there are no JWT keys to configure.
+- Set the OAuth variables before the first `convex deploy`, or deploy again after setting them.

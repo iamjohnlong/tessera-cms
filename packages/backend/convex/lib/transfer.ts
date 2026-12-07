@@ -1,0 +1,567 @@
+import { assetKind, type ModelDef, toApi } from "@tessera/core";
+import {
+  type BundleAsset,
+  type BundleEntry,
+  type BundleEnvironment,
+  collectLinks,
+  type DocumentData,
+  mapLinks,
+} from "@tessera/importers";
+import { ConvexError, v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { audit } from "./audit";
+import { NEUTRAL_LOCALE } from "./entryStore";
+import { createEntry, DRAFT, publishEntry, updateDraft } from "./entryWrites";
+import { fail } from "./errors";
+import { loadSnapshot } from "./snapshot";
+import { emitWebhookEvent } from "./webhooks";
+
+/**
+ * Export and import of environments as Tessera bundles (see `@tessera/importers` and
+ * docs/IMPORT-EXPORT.md). Export reads an environment page by page in the bundle's shapes.
+ * Import goes through the same paths as every other write: the schema through a changeset (the
+ * CLI applies it with the management API), entries through `entryWrites`, assets deduplicated by
+ * SHA-256 like uploads. Entries come in two passes, because they link to each other: `create`
+ * makes every entry's draft without its links, `link` sets references and embeds to the entries
+ * the first pass made and publishes what was published. `importMappings` remembers what each
+ * source id became, so an interrupted import resumes where it stopped.
+ */
+
+/** Entries per export page and import batch, well inside a transaction's limits. */
+export const MAX_EXPORT_PAGE = 100;
+export const MAX_IMPORT_BATCH = 50;
+
+export const bundleEntryV = v.object({
+  id: v.string(),
+  model: v.string(),
+  createdAt: v.optional(v.string()),
+  updatedAt: v.optional(v.string()),
+  documents: v.record(v.string(), v.record(v.string(), v.record(v.string(), v.any()))),
+});
+
+export const importAssetV = v.object({
+  id: v.string(),
+  fileName: v.string(),
+  alt: v.optional(v.record(v.string(), v.string())),
+  title: v.optional(v.record(v.string(), v.string())),
+  focalPoint: v.optional(v.object({ x: v.number(), y: v.number() })),
+});
+
+export const environmentSettingsV = v.object({
+  defaultLocale: v.string(),
+  locales: v.array(
+    v.object({ code: v.string(), displayName: v.string(), fallbacks: v.array(v.string()) }),
+  ),
+  stages: v.array(
+    v.object({ apiId: v.string(), displayName: v.string(), color: v.optional(v.string()) }),
+  ),
+});
+
+/** The environment as a bundle's `environment.json`. */
+export function bundleEnvironment(environment: Doc<"environments">): BundleEnvironment {
+  return {
+    defaultLocale: environment.defaultLocale,
+    locales: environment.locales.map(({ code, displayName, fallbacks }) => ({
+      code,
+      displayName,
+      fallbacks,
+    })),
+    stages: environment.stages.map(({ apiId, displayName, color }) => ({
+      apiId,
+      displayName,
+      color,
+    })),
+  };
+}
+
+/** One page of the environment's entries, with their documents in `stages`, by apiId. */
+export async function exportEntries(
+  ctx: QueryCtx,
+  args: {
+    environment: Doc<"environments">;
+    stages: readonly string[];
+    cursor: string | null;
+    numItems: number;
+  },
+): Promise<{ entries: BundleEntry[]; continueCursor: string; isDone: boolean }> {
+  const { environment, stages } = args;
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const page = await ctx.db
+    .query("entries")
+    .withIndex("by_env_model", (q) => q.eq("environmentId", environment._id))
+    .paginate({
+      cursor: args.cursor,
+      numItems: Math.min(Math.max(args.numItems, 1), MAX_EXPORT_PAGE),
+    });
+  const entries: BundleEntry[] = [];
+  for (const row of page.page) {
+    const model = snapshot.models.find((candidate) => candidate.id === row.modelId);
+    if (!model) continue;
+    const docs = await ctx.db
+      .query("entryDocuments")
+      .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", row._id))
+      .collect();
+    const documents: BundleEntry["documents"] = {};
+    for (const doc of docs) {
+      if (!stages.includes(doc.stage)) continue;
+      const stage = documents[doc.stage] ?? {};
+      documents[doc.stage] = stage;
+      stage[doc.locale] = toApi(model, snapshot, doc.data);
+    }
+    if (Object.keys(documents).length === 0) continue;
+    entries.push({
+      id: row._id,
+      model: model.apiId,
+      createdAt: new Date(row._creationTime).toISOString(),
+      updatedAt: new Date(row.updatedAt).toISOString(),
+      documents,
+    });
+  }
+  return { entries, continueCursor: page.continueCursor, isDone: page.isDone };
+}
+
+/** Hex from the base64 SHA-256 Convex storage keeps. */
+const hexOf = (base64: string) =>
+  Array.from(atob(base64), (char) => char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+
+/** One page of the environment's assets, each with a URL to download its file. */
+export async function exportAssets(
+  ctx: QueryCtx,
+  args: { environment: Doc<"environments">; cursor: string | null; numItems: number },
+): Promise<{
+  assets: (BundleAsset & { url: string })[];
+  continueCursor: string;
+  isDone: boolean;
+}> {
+  const page = await ctx.db
+    .query("assets")
+    .withIndex("by_env", (q) => q.eq("environmentId", args.environment._id))
+    .paginate({
+      cursor: args.cursor,
+      numItems: Math.min(Math.max(args.numItems, 1), MAX_EXPORT_PAGE),
+    });
+  const assets: (BundleAsset & { url: string })[] = [];
+  for (const asset of page.page) {
+    const url = await ctx.storage.getUrl(asset.storageId);
+    if (!url) continue;
+    assets.push({
+      id: asset._id,
+      fileName: asset.fileName,
+      mimeType: asset.mimeType,
+      size: asset.size,
+      sha256: hexOf(asset.sha256),
+      url,
+      ...(asset.width !== undefined ? { width: asset.width } : {}),
+      ...(asset.height !== undefined ? { height: asset.height } : {}),
+      ...(asset.focalPoint ? { focalPoint: asset.focalPoint } : {}),
+      alt: asset.alt,
+      title: asset.title,
+    });
+  }
+  return { assets, continueCursor: page.continueCursor, isDone: page.isDone };
+}
+
+type MappingKind = Doc<"importMappings">["kind"];
+
+async function findMapping(
+  ctx: QueryCtx,
+  environmentId: Id<"environments">,
+  source: string,
+  kind: MappingKind,
+  sourceId: string,
+) {
+  return await ctx.db
+    .query("importMappings")
+    .withIndex("by_source", (q) =>
+      q
+        .eq("environmentId", environmentId)
+        .eq("source", source)
+        .eq("kind", kind)
+        .eq("sourceId", sourceId),
+    )
+    .unique();
+}
+
+async function saveMapping(
+  ctx: MutationCtx,
+  row: Omit<Doc<"importMappings">, "_id" | "_creationTime">,
+): Promise<void> {
+  const existing = await findMapping(ctx, row.environmentId, row.source, row.kind, row.sourceId);
+  if (existing) await ctx.db.patch(existing._id, row);
+  else await ctx.db.insert("importMappings", row);
+}
+
+export interface ImportEntryResult {
+  id: string;
+  status: "created" | "linked" | "skipped" | "failed";
+  entryId?: string;
+  error?: string;
+}
+
+/** A failure's words, with the first validation issue's path when there is one. */
+function describeError(error: unknown): string {
+  if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null) {
+    const data: Record<string, unknown> = error.data;
+    const details = data.details;
+    const first =
+      typeof details === "object" &&
+      details !== null &&
+      "errors" in details &&
+      Array.isArray(details.errors)
+        ? details.errors[0]
+        : undefined;
+    const path =
+      typeof first === "object" && first !== null && "path" in first
+        ? `${String(first.path)}: `
+        : "";
+    return `${String(data.code)}: ${path}${String(data.message)}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Imports a batch of bundle entries, as `userId`, in one of the two passes. Each entry stands on
+ * its own: one that fails is reported and the rest go on. `locales` maps bundle locale codes to
+ * the environment's; documents in locales the environment doesn't have are left out.
+ */
+export async function importEntries(
+  ctx: MutationCtx,
+  args: {
+    environment: Doc<"environments">;
+    userId: string;
+    source: string;
+    pass: "create" | "link";
+    entries: BundleEntry[];
+    locales: Record<string, string>;
+  },
+): Promise<ImportEntryResult[]> {
+  const { environment, source, userId } = args;
+  if (args.entries.length > MAX_IMPORT_BATCH) {
+    fail("VALIDATION_FAILED", `Send at most ${MAX_IMPORT_BATCH} entries at once`);
+  }
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const configured = new Set(environment.locales.map((locale) => locale.code));
+  const cache = new Map<string, string | undefined>();
+  const mapped = async (kind: MappingKind, sourceId: string) => {
+    const key = `${kind}:${sourceId}`;
+    if (!cache.has(key)) {
+      const row = await findMapping(ctx, environment._id, source, kind, sourceId);
+      cache.set(key, row?.targetId);
+    }
+    return cache.get(key);
+  };
+  /** Looks up what the documents' links became, for `remap` to read synchronously. */
+  const resolveLinks = async (model: ModelDef, docs: DocumentData[]) => {
+    for (const data of docs) {
+      const links = collectLinks(model, snapshot, data);
+      for (const id of links.entries) await mapped("entry", id);
+      for (const id of links.assets) await mapped("asset", id);
+    }
+  };
+  const remap = (model: ModelDef, data: DocumentData, withEntries: boolean) =>
+    mapLinks(model, snapshot, data, {
+      entry: (id) => (withEntries ? cache.get(`entry:${id}`) : undefined),
+      asset: (id) => cache.get(`asset:${id}`),
+    });
+  /** The documents' locale codes in this environment, without the ones it doesn't have. */
+  const localeDocs = (documents: Record<string, DocumentData>) =>
+    Object.entries(documents).flatMap(([code, data]): [string, DocumentData][] => {
+      if (code === NEUTRAL_LOCALE) return [];
+      const locale = args.locales[code] ?? code;
+      return configured.has(locale) ? [[locale, data]] : [];
+    });
+
+  const results: ImportEntryResult[] = [];
+  for (const entry of args.entries) {
+    try {
+      const model = snapshot.models.find(
+        (candidate) => candidate.apiId === entry.model && candidate.kind !== "component",
+      );
+      if (!model) fail("NOT_FOUND", `There's no model "${entry.model}"`);
+      const existing = await findMapping(ctx, environment._id, source, "entry", entry.id);
+      const existingId = existing ? ctx.db.normalizeId("entries", existing.targetId) : null;
+      const target = existingId ? await ctx.db.get(existingId) : null;
+      const allDocs = Object.values(entry.documents).flatMap((documents) =>
+        Object.values(documents),
+      );
+      await resolveLinks(model, allDocs);
+
+      if (args.pass === "create") {
+        if (target) {
+          results.push({ id: entry.id, status: "skipped", entryId: target._id });
+          continue;
+        }
+        const draft = entry.documents[DRAFT] ?? Object.values(entry.documents)[0] ?? {};
+        const neutral = remap(model, draft[NEUTRAL_LOCALE] ?? {}, false);
+        const locales = localeDocs(draft);
+        const [primaryLocale, primaryData] = locales.find(
+          ([locale]) => locale === environment.defaultLocale,
+        ) ??
+          locales[0] ?? [environment.defaultLocale, {}];
+        const data = { ...neutral, ...remap(model, primaryData, false) };
+        let entryId: Id<"entries">;
+        const singleton =
+          model.kind === "singleton"
+            ? await ctx.db
+                .query("entries")
+                .withIndex("by_env_model", (q) =>
+                  q.eq("environmentId", environment._id).eq("modelId", model.id),
+                )
+                .first()
+            : null;
+        if (singleton) {
+          // A singleton's one entry takes the imported content.
+          await updateDraft(ctx, {
+            entry: singleton,
+            environment,
+            userId,
+            locale: primaryLocale,
+            data,
+          });
+          entryId = singleton._id;
+        } else {
+          entryId = await createEntry(ctx, {
+            environment,
+            userId,
+            modelApiId: model.apiId,
+            locale: primaryLocale,
+            data,
+          });
+        }
+        // Remembered right away, so a failure below still leaves the entry known.
+        const needsLink =
+          Object.keys(entry.documents).some((stage) => stage !== DRAFT) ||
+          allDocs.some((doc) => collectLinks(model, snapshot, doc).entries.length > 0);
+        await saveMapping(ctx, {
+          environmentId: environment._id,
+          source,
+          kind: "entry",
+          sourceId: entry.id,
+          targetId: entryId,
+          linked: !needsLink,
+        });
+        cache.set(`entry:${entry.id}`, entryId);
+        const created = await ctx.db.get(entryId);
+        if (!created) fail("NOT_FOUND", "The entry wasn't created");
+        for (const [locale, localized] of locales) {
+          if (locale === primaryLocale) continue;
+          await updateDraft(ctx, {
+            entry: created,
+            environment,
+            userId,
+            locale,
+            data: remap(model, localized, false),
+          });
+        }
+        results.push({ id: entry.id, status: "created", entryId });
+        continue;
+      }
+
+      // The link pass.
+      if (!existing || !target)
+        fail("NOT_FOUND", "The entry wasn't created yet: run the create pass first");
+      if (existing.linked) {
+        results.push({ id: entry.id, status: "skipped", entryId: target._id });
+        continue;
+      }
+      /**
+       * The document's data with every field it lacks set to null, so writing it over the draft
+       * (which merges) leaves exactly the bundle's content.
+       */
+      const complete = (data: DocumentData, localized: boolean) => {
+        const full = { ...data };
+        for (const field of model.fields) {
+          if (field.localized === localized && !(field.apiId in full)) full[field.apiId] = null;
+        }
+        return full;
+      };
+      const writeDraft = async (documents: Record<string, DocumentData>) => {
+        const neutral = complete(remap(model, documents[NEUTRAL_LOCALE] ?? {}, true), false);
+        const locales = localeDocs(documents);
+        const current = await ctx.db.get(target._id);
+        if (!current) fail("NOT_FOUND", "The entry was deleted during the import");
+        if (locales.length === 0) {
+          await updateDraft(ctx, {
+            entry: current,
+            environment,
+            userId,
+            locale: environment.defaultLocale,
+            data: neutral,
+          });
+        }
+        for (const [locale, localized] of locales) {
+          await updateDraft(ctx, {
+            entry: current,
+            environment,
+            userId,
+            locale,
+            data: { ...neutral, ...complete(remap(model, localized, true), true) },
+          });
+        }
+        // Without localized content, the default locale's document stands for the entry.
+        return locales.length > 0 ? locales.map(([locale]) => locale) : [environment.defaultLocale];
+      };
+      // Each stage's content is drafted and published in turn; the draft's own content last.
+      for (const [stage, documents] of Object.entries(entry.documents)) {
+        if (stage === DRAFT || !environment.stages.some((candidate) => candidate.apiId === stage))
+          continue;
+        const locales = await writeDraft(documents);
+        const current = await ctx.db.get(target._id);
+        if (!current) fail("NOT_FOUND", "The entry was deleted during the import");
+        await publishEntry(ctx, { entry: current, environment, userId, locales, toStage: stage });
+      }
+      const draft = entry.documents[DRAFT];
+      if (draft) await writeDraft(draft);
+      await ctx.db.patch(existing._id, { linked: true });
+      results.push({ id: entry.id, status: "linked", entryId: target._id });
+    } catch (error) {
+      results.push({ id: entry.id, status: "failed", error: describeError(error) });
+    }
+  }
+  return results;
+}
+
+/**
+ * Which of a bundle's assets the environment already has: imported before (by id), or the same
+ * file (by SHA-256, base64 as storage keeps it), which is then remembered as this asset.
+ * Returns the asset ids by bundle id; the rest need uploading.
+ */
+export async function lookupAssets(
+  ctx: MutationCtx,
+  args: {
+    environment: Doc<"environments">;
+    source: string;
+    assets: { id: string; sha256?: string | undefined }[];
+  },
+): Promise<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const asset of args.assets) {
+    const mapping = await findMapping(ctx, args.environment._id, args.source, "asset", asset.id);
+    const mappedId = mapping ? ctx.db.normalizeId("assets", mapping.targetId) : null;
+    if (mappedId && (await ctx.db.get(mappedId))) {
+      found[asset.id] = mappedId;
+      continue;
+    }
+    const sha256 = asset.sha256;
+    if (!sha256) continue;
+    const same = await ctx.db
+      .query("assets")
+      .withIndex("by_env_sha", (q) =>
+        q.eq("environmentId", args.environment._id).eq("sha256", sha256),
+      )
+      .first();
+    if (!same) continue;
+    await saveMapping(ctx, {
+      environmentId: args.environment._id,
+      source: args.source,
+      kind: "asset",
+      sourceId: asset.id,
+      targetId: same._id,
+    });
+    found[asset.id] = same._id;
+  }
+  return found;
+}
+
+const localeTexts = (texts: Record<string, string> | undefined, locales: Set<string>) =>
+  Object.fromEntries(
+    Object.entries(texts ?? {})
+      .filter(([locale, text]) => locales.has(locale) && text.trim())
+      .map(([locale, text]) => [locale, text.trim().slice(0, 1000)]),
+  );
+
+/**
+ * Adds an uploaded file to the library as a bundle's asset, or, when the environment already
+ * has the same file, remembers that one and drops the upload, as uploading does.
+ */
+export async function commitAsset(
+  ctx: MutationCtx,
+  args: {
+    environment: Doc<"environments">;
+    userId: string;
+    source: string;
+    asset: {
+      id: string;
+      fileName: string;
+      alt?: Record<string, string> | undefined;
+      title?: Record<string, string> | undefined;
+      focalPoint?: { x: number; y: number } | undefined;
+    };
+    storageId: Id<"_storage">;
+    maxBytes: number;
+  },
+): Promise<{ assetId: Id<"assets">; duplicate: boolean }> {
+  const { environment, asset, storageId } = args;
+  const file = await ctx.db.system.get("_storage", storageId);
+  if (!file) fail("NOT_FOUND", "The upload wasn't found; upload the file again");
+  if (file.size > args.maxBytes) {
+    await ctx.storage.delete(storageId);
+    fail("VALIDATION_FAILED", `Files can be up to ${args.maxBytes / 1024 / 1024} MB`);
+  }
+  const remember = (assetId: Id<"assets">) =>
+    saveMapping(ctx, {
+      environmentId: environment._id,
+      source: args.source,
+      kind: "asset",
+      sourceId: asset.id,
+      targetId: assetId,
+    });
+  const same = await ctx.db
+    .query("assets")
+    .withIndex("by_env_sha", (q) =>
+      q.eq("environmentId", environment._id).eq("sha256", file.sha256),
+    )
+    .first();
+  if (same) {
+    await ctx.storage.delete(storageId);
+    await remember(same._id);
+    return { assetId: same._id, duplicate: true };
+  }
+  const locales = new Set(environment.locales.map((locale) => locale.code));
+  const fileName = asset.fileName.trim().slice(0, 255) || "file";
+  const alt = localeTexts(asset.alt, locales);
+  const title = localeTexts(asset.title, locales);
+  const point = asset.focalPoint;
+  const mimeType =
+    (file.contentType ?? "application/octet-stream").split(";")[0]?.trim().toLowerCase() ||
+    "application/octet-stream";
+  const kind = assetKind(mimeType);
+  const assetId = await ctx.db.insert("assets", {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    storageId,
+    fileName,
+    mimeType,
+    kind,
+    size: file.size,
+    sha256: file.sha256,
+    ...(point && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1
+      ? { focalPoint: point }
+      : {}),
+    alt,
+    title,
+    searchText: [fileName, ...Object.values(title), ...Object.values(alt)].join("\n"),
+    createdBy: args.userId,
+    updatedAt: Date.now(),
+  });
+  await remember(assetId);
+  if (kind === "image") await ctx.scheduler.runAfter(0, internal.assets.analyze, { assetId });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId: args.userId,
+    action: "asset.create",
+    targetType: "asset",
+    targetId: assetId,
+    details: { fileName, mimeType, size: file.size, imported: true },
+  });
+  await emitWebhookEvent(ctx, {
+    environment,
+    event: "asset.create",
+    actorId: args.userId,
+    asset: { id: assetId, fileName, mimeType },
+  });
+  return { assetId, duplicate: false };
+}

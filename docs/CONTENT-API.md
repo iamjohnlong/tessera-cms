@@ -15,6 +15,33 @@ curl "$CONVEX_SITE_URL/graphql" \
   -d '{"query":"{ posts(first: 5, orderBy: publishedOn_DESC) { id title slug } }"}'
 ```
 
+## Public access without a token
+
+Under **Settings → Public API**, someone with _Change settings_ can make models of an environment readable by anyone, each in the stages chosen (usually PUBLISHED only). A request without a token names the project by its slug, and optionally the environment (the primary one otherwise), as URL parameters or headers:
+
+```bash
+curl "$CONVEX_SITE_URL/graphql?project=demo&environment=main" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ posts(first: 5) { title slug } }"}'
+curl "$CONVEX_SITE_URL/rest/v1/posts?project=demo"
+# or: -H "X-Tessera-Project: demo" -H "X-Tessera-Environment: main"
+```
+
+Such a request is read-only. Its GraphQL schema and OpenAPI document contain only the public models: other models, references to them, the asset library queries and mutations aren't there. A stage that isn't public for a model answers `FORBIDDEN`, a model that isn't public is unknown (REST: `NOT_FOUND`), REST `populate` leaves references to non-public entries as ids, and mutations or REST writes answer `UNAUTHENTICATED` (401). With nothing public, every tokenless request answers 401 as before. Changes are recorded in the audit log.
+
+## Limits
+
+Every GraphQL, REST and MCP request counts against a rate limit: its token's, or for public requests its client IP's (`CF-Connecting-IP`, `X-Real-IP`, or the last `X-Forwarded-For` entry, which the proxy in front of the deployment adds). Past the limit the API answers HTTP **429** with a `Retry-After` header (seconds) and the code `RATE_LIMITED`. GraphQL requests also have a size cap (HTTP 413, `REQUEST_TOO_LARGE`) and a nesting cap (HTTP 400, `QUERY_TOO_DEEP`; introspection fields don't count). Each limit is an environment variable of the Convex deployment (`npx convex env set NAME value`), read on every request:
+
+| Variable                    | Default  | Meaning                                                                                                         |
+| --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `TESSERA_RATE_LIMIT_TOKEN`  | `600`    | Requests per minute per API token (a token bucket: up to a minute's worth at once). `0` turns it off.           |
+| `TESSERA_RATE_LIMIT_PUBLIC` | `120`    | Requests per minute per client IP without a token. `0` turns it off.                                            |
+| `TESSERA_MAX_REQUEST_BYTES` | `100000` | The largest GraphQL request: the POST body, or the GET URL. `0` turns it off.                                   |
+| `TESSERA_GRAPHQL_MAX_DEPTH` | `10`     | How deeply a query may nest fields (`posts { author { name } }` is 3), through fragments too. `0` turns it off. |
+
+Sign-in attempts are limited per user by Convex Auth's password component (5 attempts, then one a minute); the Studio shows `RATE_LIMITED` with the wait.
+
 ## Queries
 
 For a model `Post` (plural `Posts`):
@@ -230,4 +257,4 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 
 ## Errors
 
-Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `QUERY_TOO_BROAD`, `BAD_REQUEST`, and the write errors listed under Mutations.
+Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `QUERY_TOO_BROAD`, `QUERY_TOO_DEEP` (400), `REQUEST_TOO_LARGE` (413), `RATE_LIMITED` (429, see Limits), `BAD_REQUEST`, and the write errors listed under Mutations.

@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The Studio's palette (packages/ui/src/styles.css), so the docs look like part of Tessera. */
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--docs-canvas);
+  --color-surface: var(--docs-surface);
+  --color-ink: var(--docs-ink);
+  --color-muted: var(--docs-muted);
+  --color-line: var(--docs-line);
+  --color-brand: var(--docs-brand);
+  --color-brand-soft: var(--docs-brand-soft);
+  --color-code: var(--docs-code);
+}
+
+:root {
+  color-scheme: light;
+  --docs-canvas: #f6f6f7;
+  --docs-surface: #ffffff;
+  --docs-ink: #18181b;
+  --docs-muted: #71717a;
+  --docs-line: #e7e7ea;
+  --docs-brand: #4f46e5;
+  --docs-brand-soft: #eef0ff;
+  --docs-code: #f4f4f5;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --docs-canvas: #0e0e10;
+  --docs-surface: #141416;
+  --docs-ink: #f4f4f5;
+  --docs-muted: #a1a1aa;
+  --docs-line: #27272b;
+  --docs-brand: #818cf8;
+  --docs-brand-soft: #1e1b4b;
+  --docs-code: #1f1f23;
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+body {
+  @apply bg-surface font-sans text-ink antialiased;
+}
+
+/* Rendered Markdown. */
+.doc {
+  @apply text-[0.9375rem] leading-7;
+}
+.doc > :first-child {
+  @apply mt-0;
+}
+.doc h1 {
+  @apply mt-0 mb-6 text-3xl font-semibold tracking-tight;
+}
+.doc h2 {
+  @apply mt-12 mb-4 border-b border-line pb-2 text-xl font-semibold tracking-tight;
+}
+.doc h3 {
+  @apply mt-8 mb-3 text-base font-semibold;
+}
+.doc h4 {
+  @apply mt-6 mb-2 text-sm font-semibold;
+}
+.doc a.anchor {
+  @apply ml-2 text-muted no-underline opacity-0 transition-opacity;
+}
+.doc :is(h1, h2, h3, h4):hover a.anchor,
+.doc a.anchor:focus-visible {
+  @apply opacity-100;
+}
+.doc p,
+.doc ul,
+.doc ol,
+.doc pre,
+.doc blockquote,
+.doc .table-wrap {
+  @apply my-4;
+}
+.doc ul {
+  @apply list-disc pl-6;
+}
+.doc ol {
+  @apply list-decimal pl-6;
+}
+.doc li {
+  @apply my-1;
+}
+.doc li > ul,
+.doc li > ol {
+  @apply my-1;
+}
+.doc a {
+  @apply text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand;
+}
+.doc strong {
+  @apply font-semibold;
+}
+.doc code {
+  @apply rounded bg-code px-1.5 py-0.5 font-mono text-[0.8125rem];
+}
+.doc pre {
+  @apply overflow-x-auto rounded-lg border border-line bg-code p-4 text-[0.8125rem] leading-6;
+}
+.doc pre code {
+  @apply bg-transparent p-0;
+}
+.doc blockquote {
+  @apply border-l-4 border-brand/40 pl-4 text-muted;
+}
+.doc hr {
+  @apply my-8 border-line;
+}
+.doc .table-wrap {
+  @apply overflow-x-auto rounded-lg border border-line;
+}
+.doc table {
+  @apply w-full border-collapse text-sm;
+}
+.doc th {
+  @apply border-b border-line bg-canvas px-3 py-2 text-left font-semibold;
+}
+.doc td {
+  @apply border-b border-line px-3 py-2 align-top;
+}
+.doc tr:last-child td {
+  @apply border-b-0;
+}
+.doc .repo-path {
+  @apply font-medium;
+}
+.doc img {
+  @apply max-w-full;
+}
+
+mark {
+  @apply rounded-sm bg-brand-soft text-inherit;
+}

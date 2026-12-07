@@ -28,6 +28,7 @@ import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { ComponentField } from "./ComponentField";
 import { widgetOf } from "./formValues";
+import { textDirection } from "./locales";
 import { ReferenceField } from "./ReferenceField";
 
 /** A field's name with its required marker, for the label element the widget renders. */
@@ -46,25 +47,39 @@ export function FieldName(props: { field: FieldDef }) {
 
 /**
  * A field's label row: `label` (the widget's label element), the locale it's edited in when the
- * field is localized, and `addon` on the right: the field's actions and who else is in it.
+ * field is localized (noting when the value shown is a fallback locale's), and `addon` on the
+ * right: the field's actions and who else is in it.
  */
 export function FieldHeading(props: {
   field: FieldDef;
   locale: string;
   label: JSX.Element;
   addon?: JSX.Element;
+  /** The locale has no value of its own: the one shown comes from a fallback locale. */
+  inherited?: boolean | undefined;
 }) {
   return (
     <div class="flex min-h-7 min-w-0 items-center gap-2">
       {props.label}
       <Show when={props.field.localized}>
         <span
-          class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-medium text-muted uppercase ring-1 ring-line ring-inset"
-          title="Localized: this field holds a value per locale"
+          class={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-medium text-muted uppercase ${
+            props.inherited
+              ? "border border-dashed border-zinc-300 dark:border-zinc-600"
+              : "ring-1 ring-line ring-inset"
+          }`}
+          title={
+            props.inherited
+              ? `No ${props.locale} value yet: showing its fallback locale's value`
+              : "Localized: this field holds a value per locale"
+          }
         >
           <Icon name="globe" class="size-3" />
           {props.locale}
         </span>
+        <Show when={props.inherited}>
+          <span class="shrink-0 text-xs text-muted">Fallback</span>
+        </Show>
       </Show>
       <div class="ml-auto flex shrink-0 items-center gap-0.5">{props.addon}</div>
     </div>
@@ -103,6 +118,8 @@ export function FieldInput(props: {
   errors: FormErrors;
   locale: string;
   addon?: JSX.Element;
+  /** The value shown is a fallback locale's: this locale has none of its own. */
+  inherited?: boolean | undefined;
 }) {
   const workspace = useWorkspace();
   const widget = () => widgetOf(props.field);
@@ -121,6 +138,9 @@ export function FieldInput(props: {
     error: error(),
     description: props.field.description,
   });
+  // A localized value is written in the locale's direction; shared values (slugs, URLs) and the
+  // labels around them stay left to right.
+  const dir = () => (props.field.localized ? textDirection(props.locale) : undefined);
 
   return (
     <Switch>
@@ -149,9 +169,11 @@ export function FieldInput(props: {
           {...common()}
           field={props.field}
           locale={props.locale}
+          inherited={props.inherited}
           value={props.value}
           onValueChange={props.onValueChange}
           addon={props.addon}
+          dir={dir()}
         />
       </Match>
       <Match when={widget() === "component"}>
@@ -175,6 +197,7 @@ export function FieldInput(props: {
             <FieldHeading
               field={props.field}
               locale={props.locale}
+              inherited={props.inherited}
               addon={props.addon}
               label={
                 <FieldLabel class="text-sm font-medium">
@@ -205,6 +228,7 @@ export function FieldInput(props: {
           <FieldHeading
             field={props.field}
             locale={props.locale}
+            inherited={props.inherited}
             addon={props.addon}
             label={
               <FieldLabel class="text-sm font-medium">
@@ -218,6 +242,7 @@ export function FieldInput(props: {
                 value={text() ?? ""}
                 onValueChange={(value) => props.onValueChange(value)}
                 required={props.field.required}
+                dir={dir()}
               />
             </Match>
             <Match when={widget() === "textarea"}>
@@ -226,6 +251,7 @@ export function FieldInput(props: {
                 onValueChange={(value) => props.onValueChange(value)}
                 rows={4}
                 required={props.field.required}
+                dir={dir()}
               />
             </Match>
             <Match when={widget() === "json"}>

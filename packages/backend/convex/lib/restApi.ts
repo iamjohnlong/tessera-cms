@@ -2,6 +2,7 @@ import { type FieldDef, isComponentValue, type ModelDef, type SchemaSnapshot } f
 import type { Doc } from "../_generated/dataModel";
 import { loadView, type QueryScope } from "./contentQuery";
 import type { EntryView } from "./entryView";
+import type { PublicModels } from "./publicAccess";
 
 /**
  * The REST Content API's shapes: how an entry is written out (with `select` and `populate`),
@@ -56,21 +57,27 @@ async function assetJson(scope: QueryScope, id: unknown) {
   };
 }
 
+/** Which models' entries a reader may see expanded; without it, every model's. */
+type Readable = ((modelApiId: string) => boolean) | undefined;
+
 /**
  * A field's value with references and assets expanded `depth` more levels: an id becomes the
- * entry (in the same stage and locales) or the asset, or null when it's missing there.
+ * entry (in the same stage and locales) or the asset, or null when it's missing there. A
+ * reference the reader may not see stays an id.
  */
 async function populateValue(
   scope: QueryScope,
   field: FieldDef,
   value: unknown,
   depth: number,
+  readable: Readable,
 ): Promise<unknown> {
   if (depth <= 0 || value === null || value === undefined) return value;
   const each = async (item: unknown): Promise<unknown> => {
     if (field.type === "reference") {
       const view = typeof item === "string" ? await loadView(scope, item) : null;
-      return view ? await entryJson(scope, view, { populate: depth - 1 }) : null;
+      if (view && readable && !readable(view.modelApiId)) return item;
+      return view ? await entryJson(scope, view, { populate: depth - 1, readable }) : null;
     }
     if (field.type === "asset") return await assetJson(scope, item);
     if (field.type === "component" && isComponentValue(item)) {
@@ -78,7 +85,7 @@ async function populateValue(
       return component
         ? {
             component: item.component,
-            data: await populateFields(scope, component, item.data, depth),
+            data: await populateFields(scope, component, item.data, depth, readable),
           }
         : item;
     }
@@ -98,12 +105,19 @@ async function populateFields(
   model: ModelDef,
   data: Record<string, unknown>,
   depth: number,
+  readable: Readable,
   select?: ReadonlySet<string>,
 ): Promise<Record<string, unknown>> {
   const fields: Record<string, unknown> = {};
   for (const field of model.fields) {
     if (select && !select.has(field.apiId)) continue;
-    fields[field.apiId] = await populateValue(scope, field, data[field.apiId] ?? null, depth);
+    fields[field.apiId] = await populateValue(
+      scope,
+      field,
+      data[field.apiId] ?? null,
+      depth,
+      readable,
+    );
   }
   return fields;
 }
@@ -112,7 +126,12 @@ async function populateFields(
 export async function entryJson(
   scope: QueryScope,
   view: EntryView,
-  options: { select?: ReadonlySet<string> | undefined; populate?: number },
+  options: {
+    select?: ReadonlySet<string> | undefined;
+    populate?: number;
+    /** Set for a request without a token: references to other models aren't expanded. */
+    readable?: Readable;
+  },
 ): Promise<EntryJson> {
   const model = scope.snapshot.models.find((candidate) => candidate.apiId === view.modelApiId);
   return {
@@ -126,7 +145,14 @@ export async function entryJson(
     localizations: view.localizations,
     documentInStages: view.documentInStages,
     fields: model
-      ? await populateFields(scope, model, view.data, options.populate ?? 0, options.select)
+      ? await populateFields(
+          scope,
+          model,
+          view.data,
+          options.populate ?? 0,
+          options.readable,
+          options.select,
+        )
       : view.data,
   };
 }
@@ -198,11 +224,15 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
   return field.list ? { type: "array", items: schema } : schema;
 }
 
-/** The OpenAPI document of an environment's REST API, generated from its schema. */
+/**
+ * The OpenAPI document of an environment's REST API, generated from its schema. With
+ * `publicModels` (a request without a token) it lists only those models, read-only.
+ */
 export function openApiDocument(
   environment: Doc<"environments">,
   snapshot: SchemaSnapshot,
   baseUrl: string,
+  publicModels?: PublicModels,
 ): Record<string, unknown> {
   const schemas: Record<string, Schema> = {
     Entry: {
@@ -262,6 +292,7 @@ export function openApiDocument(
 
   for (const model of snapshot.models) {
     if (model.kind === "component") continue;
+    if (publicModels && !publicModels[model.apiId]) continue;
     const name = model.apiId;
     schemas[`${name}Fields`] = {
       type: "object",
@@ -420,17 +451,35 @@ export function openApiDocument(
     };
   }
 
+  // Public readers can only read: keep each path's GET and drop paths without one.
+  const publicPaths = publicModels
+    ? Object.fromEntries(
+        Object.entries(paths).flatMap(([path, item]) => {
+          if (typeof item !== "object" || item === null || !("get" in item)) return [];
+          return [
+            [
+              path,
+              "parameters" in item
+                ? { parameters: item.parameters, get: item.get }
+                : { get: item.get },
+            ],
+          ];
+        }),
+      )
+    : undefined;
+
   return {
     openapi: "3.1.0",
     info: {
       title: `Tessera Content API (${environment.displayName})`,
       version: String(environment.schemaVersion),
-      description:
-        "Entries of this environment. Send an API token as `Authorization: Bearer <token>`.",
+      description: publicModels
+        ? `The public entries of this environment, readable without a token: send ?project=<slug>&environment=${environment.apiId} with each request. Send an API token as \`Authorization: Bearer <token>\` for everything else.`
+        : "Entries of this environment. Send an API token as `Authorization: Bearer <token>`.",
     },
     servers: [{ url: baseUrl }],
-    security: [{ bearer: [] }],
-    paths,
+    security: publicModels ? [] : [{ bearer: [] }],
+    paths: publicPaths ?? paths,
     components: {
       schemas,
       securitySchemes: { bearer: { type: "http", scheme: "bearer" } },

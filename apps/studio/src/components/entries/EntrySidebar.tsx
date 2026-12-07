@@ -10,6 +10,7 @@ import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { CommentsPanel, OpenCommentCount } from "./CommentsPanel";
 import type { EntryView } from "./EntryEditor";
+import { LocaleStatusList } from "./LocalePublishing";
 
 /** "*" is the backend's document for the fields that aren't localized. */
 const localeLabel = (locale: string) => (locale === "*" ? "Shared fields" : locale);
@@ -66,7 +67,6 @@ export function EntrySidebar(props: {
 
 /** The entry's status, times, locales and id. */
 function EntryDetails(props: { entry: EntryView }) {
-  const workspace = useWorkspace();
   return (
     <Card title="Details">
       <dl class="m-0 grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-[0.8125rem]">
@@ -88,22 +88,9 @@ function EntryDetails(props: { entry: EntryView }) {
             {(time) => <RelativeTime time={time()} />}
           </Show>
         </dd>
-        <dt class="text-muted">Locales</dt>
-        <dd class="m-0 flex flex-wrap gap-1">
-          <For each={workspace().environment.locales}>
-            {(locale) => (
-              <span
-                title={`${locale.displayName}${props.entry.localizations.includes(locale.code) ? "" : ": not translated"}`}
-                class={`rounded-md border px-1.5 py-px text-[11px] font-medium uppercase ${
-                  props.entry.localizations.includes(locale.code)
-                    ? "border-line bg-canvas text-ink"
-                    : "border-dashed border-line text-muted"
-                }`}
-              >
-                {locale.code}
-              </span>
-            )}
-          </For>
+        <dt class="self-start pt-0.5 text-muted">Locales</dt>
+        <dd class="m-0 min-w-0">
+          <LocaleStatusList entryId={props.entry.id} />
         </dd>
         <dt class="text-muted">ID</dt>
         <dd class="m-0 flex min-w-0 items-center gap-1">

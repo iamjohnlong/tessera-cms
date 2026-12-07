@@ -14,5 +14,6 @@ export * from "./permissions";
 export * from "./previewUrl";
 export * from "./richText";
 export * from "./schemaTypes";
+export * from "./templates";
 export * from "./validateEntry";
 export * from "./webhooks";

@@ -14,6 +14,7 @@
   "dependencies": {
     "@convex-dev/auth": "catalog:",
     "@tessera/core": "workspace:*",
+    "@tessera/importers": "workspace:*",
     "convex": "catalog:",
     "convex-helpers": "catalog:",
     "@convex-dev/agent": "catalog:",
@@ -21,7 +22,9 @@
     "@ai-sdk/anthropic": "catalog:",
     "@ai-sdk/provider": "catalog:",
     "@ai-sdk/provider-utils": "catalog:",
-    "graphql": "catalog:"
+    "graphql": "catalog:",
+    "@convex-dev/rate-limiter": "catalog:",
+    "@convex-dev/resend": "catalog:"
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",

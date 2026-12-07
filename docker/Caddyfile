@@ -1,0 +1,27 @@
+# TLS reverse proxy for the self-hosted stack (`docker compose --profile proxy up -d`).
+# Caddy gets and renews Let's Encrypt certificates for each domain; point their DNS here first.
+# See docs/SELF-HOSTING.md for the matching CONVEX_CLOUD_ORIGIN / CONVEX_SITE_ORIGIN / SITE_URL.
+
+# The Studio
+{$STUDIO_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy studio:3000
+}
+
+# Client API and WebSocket sync (CONVEX_CLOUD_ORIGIN)
+{$API_DOMAIN} {
+	reverse_proxy backend:3210
+}
+
+# HTTP actions: /graphql, /rest/v1, /management/v1, /mcp, sign-in callbacks (CONVEX_SITE_ORIGIN)
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy backend:3211
+}
+
+# The Convex dashboard (admin key login). Keep it private: drop this block, or restrict it, e.g.
+#   @outside not remote_ip 203.0.113.0/24
+#   respond @outside 403
+{$DASHBOARD_DOMAIN} {
+	reverse_proxy dashboard:6791
+}

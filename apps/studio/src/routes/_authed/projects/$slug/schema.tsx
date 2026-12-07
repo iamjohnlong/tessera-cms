@@ -1,18 +1,31 @@
-import { createFileRoute, Link } from "@tanstack/solid-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/solid-router";
 import type { ModelKind } from "@tessera/core";
 import { Card, EmptyState, Icon, type IconName, Page } from "@tessera/ui";
 import { Input } from "@ui-sdk/solid/input";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/solid/segmented-control";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { EnumerationDetail, EnumerationDrawer } from "~/components/schema/EnumerationPanel";
 import { KIND_META } from "~/components/schema/labels";
 import { ModelDetail, ModelDrawer } from "~/components/schema/ModelPanel";
 import { ProposedChanges } from "~/components/schema/ProposedChanges";
+import { SchemaGraph } from "~/components/schema/SchemaGraph";
 import { SchemaEditProvider } from "~/components/schema/schemaEdit";
 import { useWorkspace } from "~/lib/workspace";
 
-/** `model` or `enum` selects what the main panel shows; the first model by default. */
-const searchSchema = z.object({ model: z.string().optional(), enum: z.string().optional() });
+/**
+ * `model` or `enum` selects what the main panel shows; the first model by default. `view=graph`
+ * shows the relationship graph instead.
+ */
+const searchSchema = z.object({
+  model: z.string().optional(),
+  enum: z.string().optional(),
+  view: z.enum(["graph"]).optional(),
+});
 
 export const Route = createFileRoute("/_authed/projects/$slug/schema")({
   ssr: false,
@@ -43,6 +56,8 @@ function SchemaPage() {
   const workspace = useWorkspace();
   const params = Route.useParams();
   const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/projects/$slug/schema" });
+  const graph = () => search().view === "graph";
   const [query, setQuery] = createSignal("");
   const canEdit = () => workspace().permissions.includes("schema:write");
   const models = () => workspace().snapshot.models;
@@ -68,7 +83,28 @@ function SchemaPage() {
     <SchemaEditProvider>
       <div class="flex min-h-full flex-col md:flex-row">
         <aside class="flex w-full shrink-0 flex-col border-b border-line bg-canvas/50 md:sticky md:top-12 md:h-[calc(100svh-4rem-2px)] md:w-64 md:self-start md:border-r md:border-b-0 lg:w-72 dark:bg-white/[0.015]">
-          <div class="p-3 pb-2">
+          <div class="flex flex-col gap-2 p-3 pb-2">
+            <SegmentedControl<"list" | "graph">
+              aria-label="Schema view"
+              class="w-full"
+              value={graph() ? "graph" : "list"}
+              onValueChange={(value) => {
+                if (value)
+                  void navigate({
+                    search: (prev) => ({ ...prev, view: value === "graph" ? "graph" : undefined }),
+                  });
+              }}
+            >
+              <SegmentedControlIndicator />
+              <SegmentedControlItem value="list" class="h-[1.625rem] flex-1 gap-1.5 px-2.5">
+                <Icon name="list" class="size-3.5" />
+                Fields
+              </SegmentedControlItem>
+              <SegmentedControlItem value="graph" class="h-[1.625rem] flex-1 gap-1.5 px-2.5">
+                <Icon name="gitBranch" class="size-3.5" />
+                Graph
+              </SegmentedControlItem>
+            </SegmentedControl>
             <div class="relative">
               <Icon
                 name="search"
@@ -120,16 +156,23 @@ function SchemaPage() {
                               <Link
                                 to="/projects/$slug/schema"
                                 params={{ slug: params().slug }}
-                                search={(prev) => ({ ...prev, model: model.id, enum: undefined })}
+                                search={(prev) => ({
+                                  ...prev,
+                                  model: model.id,
+                                  enum: undefined,
+                                  view: undefined,
+                                })}
                                 class={ITEM_CLASS}
-                                aria-current={selectedModel()?.id === model.id ? "page" : undefined}
+                                aria-current={
+                                  !graph() && selectedModel()?.id === model.id ? "page" : undefined
+                                }
                                 title={`${model.displayName} · ${model.fields.length} fields`}
                               >
                                 <ItemContent
                                   icon={KIND_META[kind].icon}
                                   name={model.displayName}
                                   count={model.fields.length}
-                                  selected={selectedModel()?.id === model.id}
+                                  selected={!graph() && selectedModel()?.id === model.id}
                                 />
                               </Link>
                             </li>
@@ -168,10 +211,17 @@ function SchemaPage() {
                         <Link
                           to="/projects/$slug/schema"
                           params={{ slug: params().slug }}
-                          search={(prev) => ({ ...prev, enum: enumeration.id, model: undefined })}
+                          search={(prev) => ({
+                            ...prev,
+                            enum: enumeration.id,
+                            model: undefined,
+                            view: undefined,
+                          })}
                           class={ITEM_CLASS}
                           aria-current={
-                            selectedEnumeration()?.id === enumeration.id ? "page" : undefined
+                            !graph() && selectedEnumeration()?.id === enumeration.id
+                              ? "page"
+                              : undefined
                           }
                           title={`${enumeration.displayName} · ${enumeration.values.length} values`}
                         >
@@ -179,7 +229,7 @@ function SchemaPage() {
                             icon="list"
                             name={enumeration.displayName}
                             count={enumeration.values.length}
-                            selected={selectedEnumeration()?.id === enumeration.id}
+                            selected={!graph() && selectedEnumeration()?.id === enumeration.id}
                           />
                         </Link>
                       </li>
@@ -196,7 +246,7 @@ function SchemaPage() {
           </nav>
         </aside>
         <div class="min-w-0 flex-1">
-          <Page>
+          <Page width={graph() ? "full" : "default"}>
             <Show when={canEdit()}>
               <ProposedChanges />
             </Show>
@@ -212,6 +262,9 @@ function SchemaPage() {
                 </Card>
               }
             >
+              <Match when={graph()}>
+                <SchemaGraph selectedId={search().model ?? search().enum} />
+              </Match>
               <Match when={selectedEnumeration()}>
                 {(enumeration) => <EnumerationDetail enumeration={enumeration()} />}
               </Match>

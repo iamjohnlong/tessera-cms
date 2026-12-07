@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@tessera/core": "workspace:*",
+    "@tessera/importers": "workspace:*",
     "esbuild": "catalog:"
   },
   "devDependencies": {

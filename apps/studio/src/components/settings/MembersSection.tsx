@@ -43,6 +43,7 @@ import {
   RowMenu,
   RowsSkeleton,
   SettingsSection,
+  ViewOnlyBadge,
 } from "./parts";
 
 interface InviteLink {
@@ -74,7 +75,7 @@ export function MembersSection() {
       title="Members"
       description="People in this project. Their role decides what they can do in every environment."
       actions={
-        <Show when={canManage()}>
+        <Show when={canManage()} fallback={<ViewOnlyBadge permission="members:manage" />}>
           <InviteDrawer onCreated={setLink} />
         </Show>
       }

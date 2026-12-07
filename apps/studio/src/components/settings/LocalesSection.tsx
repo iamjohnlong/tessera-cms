@@ -1,17 +1,25 @@
-import { useConvexMutation } from "@tessera/convex-solid";
+import { useQuery } from "@tanstack/solid-query";
+import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { isDeepEqual } from "@tessera/core";
 import {
   Badge,
+  Button,
   Card,
   FormDrawer,
   Icon,
+  IconButton,
   MultiSelectField,
+  TextAreaField,
   TextField,
   tableClasses,
 } from "@tessera/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { Input } from "@ui-sdk/solid/input";
 import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
-import { createSignal, For, Show } from "solid-js";
+import type { FunctionReturnType } from "convex/server";
+import { createSignal, For, Loading, Show } from "solid-js";
+import { textDirection } from "~/components/entries/locales";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -23,7 +31,9 @@ import {
   Mono,
   REVEAL_ON_HOVER,
   RowMenu,
+  RowsSkeleton,
   SettingsSection,
+  ViewOnlyBadge,
 } from "./parts";
 
 type Locale = Workspace["environment"]["locales"][number];
@@ -85,7 +95,7 @@ export function LocalesSection() {
       title="Locales"
       description="Localized fields hold a value per locale. A missing value falls back through the locale's fallbacks, in order."
       actions={
-        <Show when={canEdit()}>
+        <Show when={canEdit()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <LocaleDrawer save={save} />
         </Show>
       }
@@ -117,6 +127,9 @@ export function LocalesSection() {
                           <span class="font-medium">{locale.displayName}</span>
                           <Show when={isDefault()}>
                             <Badge tone="info">Default</Badge>
+                          </Show>
+                          <Show when={textDirection(locale.code)}>
+                            <Badge>Right to left</Badge>
                           </Show>
                         </div>
                       </td>
@@ -185,6 +198,7 @@ export function LocalesSection() {
           </table>
         </div>
       </Card>
+      <GlossaryCard />
       <ConfirmDialog controller={confirm.controller} />
     </SettingsSection>
   );
@@ -285,5 +299,226 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
       />
       <FormError message={error()} />
     </FormDrawer>
+  );
+}
+
+type Glossary = FunctionReturnType<typeof api.localization.glossary>;
+
+/** The environment's glossary and brand voice, which AI translation follows. */
+function GlossaryCard() {
+  const workspace = useWorkspace();
+  const glossary = useQuery(() =>
+    convexQuery(api.localization.glossary, { environmentId: workspace().environment._id }),
+  );
+  return (
+    <Card
+      id="glossary"
+      title="Glossary & voice"
+      description="AI translation uses each term's approved translation, keeps the listed terms as written, and writes in the brand's voice."
+    >
+      <Loading fallback={<RowsSkeleton rows={3} />}>
+        <Show when={glossary.data}>{(saved) => <GlossaryForm saved={saved()} />}</Show>
+      </Loading>
+    </Card>
+  );
+}
+
+interface TermRow {
+  /** Tells rows apart while they're edited; not saved. */
+  key: number;
+  term: string;
+  translations: Record<string, string>;
+}
+
+/** Edits the glossary; `saved` is what the server holds, so the form knows when it differs. */
+function GlossaryForm(props: { saved: Glossary }) {
+  const workspace = useWorkspace();
+  const save = useConvexMutation(api.localization.saveGlossary);
+  const canEdit = () => workspace().permissions.includes("settings:write");
+  const environment = () => workspace().environment;
+  let nextKey = 0;
+  const [voice, setVoice] = createSignal(props.saved.voice);
+  const [rows, setRows] = createSignal<TermRow[]>(
+    props.saved.terms.map((term) => ({ key: nextKey++, ...term })),
+  );
+  const [keep, setKeep] = createSignal(props.saved.doNotTranslate.join("\n"));
+  const [saving, setSaving] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  // Terms are written in the default locale and translated into the others.
+  const targets = () =>
+    environment().locales.filter((locale) => locale.code !== environment().defaultLocale);
+  const sourceName = () =>
+    environment().locales.find((locale) => locale.code === environment().defaultLocale)
+      ?.displayName ?? environment().defaultLocale;
+
+  /** The form as the server stores it: trimmed, without empty terms and translations. */
+  const value = (): Glossary => ({
+    voice: voice().trim(),
+    terms: rows()
+      .filter((row) => row.term.trim())
+      .map((row) => ({
+        term: row.term.trim(),
+        translations: Object.fromEntries(
+          targets().flatMap((locale) => {
+            const text = row.translations[locale.code]?.trim();
+            return text ? [[locale.code, text]] : [];
+          }),
+        ),
+      })),
+    doNotTranslate: keep()
+      .split("\n")
+      .map((term) => term.trim())
+      .filter(Boolean),
+  });
+  const dirty = () => !isDeepEqual(value(), props.saved);
+  const update = (key: number, patch: Partial<TermRow>) =>
+    setRows(rows().map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
+  const submit = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await save({ environmentId: environment()._id, glossary: value() });
+      toast("Saved the glossary");
+    } catch (cause) {
+      setError(toAppError(cause).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      class="flex flex-col gap-6"
+      aria-label="Glossary and brand voice"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <TextAreaField
+        label="Brand voice"
+        description="How translations should sound: tone, formality, words to prefer or avoid."
+        rows={3}
+        disabled={!canEdit()}
+        value={voice()}
+        onValueChange={setVoice}
+      />
+      <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend class="mb-2 flex flex-col gap-0.5 p-0">
+          <span class="text-[0.8125rem] font-medium">Terms</span>
+          <span class="text-xs text-muted">
+            Written in {sourceName()}, with the translation to use in each locale. Leave a
+            translation empty to let the model choose.
+          </span>
+        </legend>
+        <div class={tableClasses.frame}>
+          <table class={tableClasses.table} aria-label="Glossary terms">
+            <thead class={tableClasses.head}>
+              <tr>
+                <th class={tableClasses.headCell}>{sourceName()}</th>
+                <For each={targets()}>
+                  {(locale) => <th class={tableClasses.headCell}>{locale.displayName}</th>}
+                </For>
+                <th class={`${tableClasses.headCell} w-px`}>
+                  <span class="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <For
+                each={rows()}
+                keyed={(row) => row.key}
+                fallback={
+                  <tr>
+                    <td
+                      colspan={targets().length + 2}
+                      class={`${tableClasses.cell} text-center text-[0.8125rem] text-muted`}
+                    >
+                      No terms yet.
+                    </td>
+                  </tr>
+                }
+              >
+                {(row) => (
+                  <tr class={tableClasses.row}>
+                    <td class={`${tableClasses.cell} py-1.5`}>
+                      <Input
+                        class="h-8 w-full text-[0.8125rem]"
+                        aria-label="Term"
+                        placeholder="Term"
+                        disabled={!canEdit()}
+                        value={row().term}
+                        onValueChange={(term) => update(row().key, { term })}
+                      />
+                    </td>
+                    <For each={targets()}>
+                      {(locale) => (
+                        <td class={`${tableClasses.cell} py-1.5`}>
+                          <Input
+                            class="h-8 w-full text-[0.8125rem]"
+                            aria-label={`${row().term || "Term"} in ${locale.displayName}`}
+                            dir={textDirection(locale.code)}
+                            disabled={!canEdit()}
+                            value={row().translations[locale.code] ?? ""}
+                            onValueChange={(text) =>
+                              update(row().key, {
+                                translations: { ...row().translations, [locale.code]: text },
+                              })
+                            }
+                          />
+                        </td>
+                      )}
+                    </For>
+                    <td class={`${tableClasses.cell} w-px py-1.5`}>
+                      <Show when={canEdit()}>
+                        <IconButton
+                          icon="x"
+                          variant="ghost"
+                          size="sm"
+                          label={`Remove ${row().term || "term"}`}
+                          onClick={() => setRows(rows().filter((other) => other.key !== row().key))}
+                        />
+                      </Show>
+                    </td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
+        <Show when={canEdit()}>
+          <div>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setRows([...rows(), { key: nextKey++, term: "", translations: {} }])}
+            >
+              <Icon name="plus" />
+              Add term
+            </Button>
+          </div>
+        </Show>
+      </fieldset>
+      <TextAreaField
+        label="Keep as written"
+        description="Product names and other terms that stay untranslated, one per line."
+        rows={3}
+        disabled={!canEdit()}
+        value={keep()}
+        onValueChange={setKeep}
+      />
+      <FormError message={error()} />
+      <Show when={canEdit()}>
+        <div class="flex items-center justify-end gap-3">
+          <Show when={dirty()}>
+            <span class="text-xs text-muted">Unsaved changes</span>
+          </Show>
+          <Button type="submit" disabled={saving() || !dirty()}>
+            Save glossary
+          </Button>
+        </div>
+      </Show>
+    </form>
   );
 }
