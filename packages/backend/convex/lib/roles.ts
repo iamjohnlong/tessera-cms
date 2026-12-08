@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { requireAll, rolePermissions } from "./access";
 import { fail } from "./errors";
+import { checkPublishStages, rolePublishStages } from "./stages";
 
 export async function projectRoles(ctx: QueryCtx, projectId: Id<"projects">) {
   return await ctx.db
@@ -21,6 +22,13 @@ export async function grantableRole(
   const role = await ctx.db.get(roleId);
   if (!role || role.projectId !== projectId) fail("NOT_FOUND", "Role not found");
   requireAll(access, rolePermissions(role), `give the ${role.name} role`);
+  // Nor more stages to publish to than the caller has (lib/stages.ts).
+  await checkPublishStages(ctx, {
+    projectId,
+    userId: access.userId,
+    permissions: rolePermissions(role),
+    publishStages: rolePublishStages(role),
+  });
   return role;
 }
 

@@ -19,7 +19,11 @@ export const list = query({
       )
       .order("desc")
       .take(50);
-    return rows.map((row) => row.entryId);
+    // Trashed entries don't show (lib/trash.ts); their stars come back with them.
+    const entries = await Promise.all(rows.map((row) => ctx.db.get(row.entryId)));
+    return rows
+      .filter((_, index) => entries[index]?.deletedAt === undefined)
+      .map((row) => row.entryId);
   },
 });
 

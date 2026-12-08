@@ -45,7 +45,9 @@ describe("draft history", () => {
     });
     expect(titles).toEqual(["Five", "Four", "Three"]);
 
+    // Deleting moves the entry to the trash; its history goes when it's purged.
     await owner.mutation(api.entries.remove, { entryId });
+    await owner.mutation(api.trash.purge, { entryId });
     const left = await t.run((ctx) => ctx.db.query("draftHistory").collect());
     expect(left).toEqual([]);
   });

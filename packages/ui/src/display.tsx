@@ -1,7 +1,14 @@
 import type { JSX } from "@solidjs/web";
 import { Button as BaseButton } from "@ui-sdk/solid/button";
-import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast";
-import { omit } from "solid-js";
+import {
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastRegion,
+  ToastTitle,
+} from "@ui-sdk/solid/toast";
+import { omit, Show } from "solid-js";
 
 type BaseButtonProps = Parameters<typeof BaseButton>[0];
 
@@ -65,10 +72,14 @@ export function ToastHost() {
   return (
     // Bottom left: right-side drawers keep their submit buttons bottom right.
     <ToastRegion class="fixed bottom-4 left-4 z-[60] flex w-80 flex-col gap-2">
-      {() => (
+      {(item) => (
         <Toast class="rounded-xl border border-line bg-surface p-3.5 pr-8 shadow-lg">
           <ToastTitle class="text-sm font-medium" />
           <ToastDescription class="text-xs text-muted" />
+          {/* An action such as Undo: a small outline button under the text. */}
+          <Show when={item.action}>
+            <ToastAction class="mt-2.5 inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink shadow-xs transition-colors hover:bg-canvas data-pending:opacity-60" />
+          </Show>
           <ToastClose aria-label="Dismiss" class="absolute top-2 right-2 text-muted" />
         </Toast>
       )}

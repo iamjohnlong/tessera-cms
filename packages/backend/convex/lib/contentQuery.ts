@@ -10,6 +10,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { describeEntry, type EntryView } from "./entryView";
+import { describeInRelease, type ReleasePerspective } from "./releasePerspective";
 
 /**
  * Reads entries for the content APIs: one stage, one locale chain, filters and ordering over any
@@ -39,6 +40,17 @@ export interface QueryScope {
   chain: string[];
   /** Entry views loaded during this request, shared by every resolver. */
   views: Map<string, Promise<EntryView | null>>;
+  /** Read the stage as it will be once this release runs (the release perspective). */
+  release?: ReleasePerspective | undefined;
+}
+
+/** The release's items still to run, by entry id; fails when the release doesn't exist. */
+async function releaseItems(release: ReleasePerspective) {
+  const items = await release.items;
+  if (!items) {
+    throw new ContentQueryError("BAD_REQUEST", `No release "${release.releaseId}" here`);
+  }
+  return items;
 }
 
 export type SystemField = "id" | "createdAt" | "updatedAt" | "publishedAt";
@@ -153,19 +165,23 @@ export interface FindArgs {
 type IndexValue = string | number | boolean | null;
 
 export function loadView(scope: QueryScope, id: string): Promise<EntryView | null> {
-  const key = `${id}|${scope.stage}|${scope.chain.join(",")}`;
+  const key = `${id}|${scope.stage}|${scope.chain.join(",")}|${scope.release?.releaseId ?? ""}`;
   let view = scope.views.get(key);
   if (!view) {
     view = (async () => {
       const entryId = scope.ctx.db.normalizeId("entries", id);
       const entry = entryId ? await scope.ctx.db.get(entryId) : null;
       if (!entry || entry.environmentId !== scope.environment._id) return null;
-      return await describeEntry(scope.ctx, {
+      const item = scope.release ? (await releaseItems(scope.release)).get(entry._id) : undefined;
+      const target = {
         entry,
         snapshot: scope.snapshot,
         stage: scope.stage,
         chain: scope.chain,
-      });
+      };
+      return item?.stage === scope.stage
+        ? await describeInRelease(scope.ctx, { ...target, item })
+        : await describeEntry(scope.ctx, target);
     })();
     scope.views.set(key, view);
   }
@@ -190,8 +206,15 @@ export async function findEntries(
   if (where) checkWhere(where, keys);
   const order = parseOrder(model, args.orderBy ?? "updatedAt_DESC");
 
+  // In a release perspective the release's entries join every list, so the general path runs.
+  const released = scope.release
+    ? [...(await releaseItems(scope.release)).values()]
+        .filter((item) => item.modelId === model.id && item.stage === scope.stage)
+        .map((item) => item.entryId)
+    : null;
+
   // Without filters, an order that an index already holds is read straight from the index.
-  if (!where && order.target === "updatedAt") {
+  if (!where && !released && order.target === "updatedAt") {
     const docs = await scope.ctx.db
       .query("entryDocuments")
       .withIndex("by_list", (q) =>
@@ -208,7 +231,7 @@ export async function findEntries(
       docs.slice(skip).map((doc) => doc.entryId),
     );
   }
-  if (!where && typeof order.target !== "string" && !order.target.localized) {
+  if (!where && !released && typeof order.target !== "string" && !order.target.localized) {
     const field = order.target;
     const ids: Id<"entries">[] = [];
     const seen = new Set<string>();
@@ -234,9 +257,9 @@ export async function findEntries(
 
   const candidates =
     (where ? await driverIds(scope, model, keys, where) : null) ?? (await scanIds(scope, model));
-  const views = (await loadViews(scope, candidates)).filter(
-    (view) => !where || matches(view, where, keys),
-  );
+  const views = (
+    await loadViews(scope, released ? [...new Set([...candidates, ...released])] : candidates)
+  ).filter((view) => !where || matches(view, where, keys));
   views.sort((a, b) => compareViews(a, b, order));
   return views.slice(skip, skip + first);
 }

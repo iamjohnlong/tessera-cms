@@ -98,7 +98,8 @@ export async function exportEntries(
   const entries: BundleEntry[] = [];
   for (const row of page.page) {
     const model = snapshot.models.find((candidate) => candidate.id === row.modelId);
-    if (!model) continue;
+    // Trashed entries aren't exported (lib/trash.ts).
+    if (!model || row.deletedAt !== undefined) continue;
     const docs = await ctx.db
       .query("entryDocuments")
       .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", row._id))
@@ -309,6 +310,8 @@ export async function importEntries(
                 .withIndex("by_env_model", (q) =>
                   q.eq("environmentId", environment._id).eq("modelId", model.id),
                 )
+                // A trashed singleton entry doesn't count (lib/trash.ts).
+                .filter((q) => q.eq(q.field("deletedAt"), undefined))
                 .first()
             : null;
         if (singleton) {

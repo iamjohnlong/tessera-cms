@@ -1,5 +1,5 @@
 import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera/core";
-import { schemaOpV } from "@tessera/core";
+import { DRAFT_STAGE, schemaOpV } from "@tessera/core";
 import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
@@ -28,6 +28,8 @@ interface Session {
   token: string;
   permissions: readonly string[];
   environment: string;
+  /** The stages the token may read and publish to. */
+  stages: readonly string[];
   snapshot: SchemaSnapshot;
 }
 
@@ -38,7 +40,7 @@ interface Tool {
   description: string;
   /** The permission a token needs for the tool to be listed and to run. */
   permission: string;
-  inputSchema: Json;
+  inputSchema: { type: "object"; properties: Record<string, Json>; required?: string[] };
   run: (session: Session, args: Json) => Promise<{ status: number; body: string }>;
 }
 
@@ -170,6 +172,7 @@ const TOOLS: Tool[] = [
       status: 200,
       body: JSON.stringify({
         environment: session.environment,
+        stages: session.stages,
         ...describeSchema(session.snapshot),
         ids: session.snapshot.models.map((model) => ({
           model: model.apiId,
@@ -197,7 +200,7 @@ const TOOLS: Tool[] = [
         skip: { type: "number" },
         stage: {
           type: "string",
-          description: "DRAFT or PUBLISHED; the token's default otherwise.",
+          description: "DRAFT, PUBLISHED or a custom stage; the token's default otherwise.",
         },
         locale: localeArg,
         select: { type: "array", items: { type: "string" }, description: "Fields to return." },
@@ -275,7 +278,8 @@ const TOOLS: Tool[] = [
   },
   {
     name: "publish_entry",
-    description: "Publishes an entry's draft, in every locale or the ones given.",
+    description:
+      "Publishes an entry's draft to PUBLISHED, or the stage `to` names, in every locale or the ones given.",
     permission: "content:publish",
     inputSchema: {
       type: "object",
@@ -283,6 +287,7 @@ const TOOLS: Tool[] = [
         model: modelArg,
         id: idArg,
         locales: { type: "array", items: { type: "string" } },
+        to: { type: "string", description: "The stage to publish to; PUBLISHED by default." },
       },
       required: ["model"],
     },
@@ -294,12 +299,14 @@ const TOOLS: Tool[] = [
         {},
         {
           ...(Array.isArray(args.locales) ? { locales: args.locales } : {}),
+          ...(text(args.to) ? { to: args.to } : {}),
         },
       ),
   },
   {
     name: "unpublish_entry",
-    description: "Takes an entry out of PUBLISHED, in every locale or the ones given.",
+    description:
+      "Takes an entry out of PUBLISHED, or the stage `from` names, in every locale or the ones given.",
     permission: "content:publish",
     inputSchema: {
       type: "object",
@@ -307,6 +314,7 @@ const TOOLS: Tool[] = [
         model: modelArg,
         id: idArg,
         locales: { type: "array", items: { type: "string" } },
+        from: { type: "string", description: "The stage to take it out of; PUBLISHED by default." },
       },
       required: ["model"],
     },
@@ -318,6 +326,7 @@ const TOOLS: Tool[] = [
         {},
         {
           ...(Array.isArray(args.locales) ? { locales: args.locales } : {}),
+          ...(text(args.from) ? { from: args.from } : {}),
         },
       ),
   },
@@ -395,9 +404,31 @@ async function handle(
     case "tools/list": {
       const session = await open();
       if ("status" in session) return failure(id, -32001, JSON.parse(session.body).error.message);
+      // Stage arguments list the environment's stages this token may use, custom ones included.
+      const published = session.stages.filter((stage) => stage !== DRAFT_STAGE);
+      const stageChoices: Record<string, readonly string[]> = {
+        stage: session.stages,
+        to: published,
+        from: published,
+      };
       return result(id, {
         tools: TOOLS.filter((tool) => session.permissions.includes(tool.permission)).map(
-          ({ name, description, inputSchema }) => ({ name, description, inputSchema }),
+          ({ name, description, inputSchema }) => {
+            const { properties } = inputSchema;
+            return {
+              name,
+              description,
+              inputSchema: {
+                ...inputSchema,
+                properties: Object.fromEntries(
+                  Object.entries(properties).map(([key, schema]) => {
+                    const choices = stageChoices[key];
+                    return [key, choices ? { ...schema, enum: choices } : schema];
+                  }),
+                ),
+              },
+            };
+          },
         ),
       });
     }

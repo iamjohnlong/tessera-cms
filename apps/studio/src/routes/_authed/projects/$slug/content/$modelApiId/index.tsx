@@ -34,11 +34,6 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { Input } from "@ui-sdk/solid/input";
 import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/solid/segmented-control";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -49,6 +44,9 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
+import { EntryTemplatesMenu } from "~/components/entries/EntryTemplatesMenu";
+import { ModelFreezeBanner } from "~/components/freeze/Freeze";
+import { StageSwitch } from "~/components/stages/StageSwitch";
 import { BulkActions } from "~/components/table/BulkActions";
 import { EntryTable, EntryTableSkeleton } from "~/components/table/EntryTable";
 import {
@@ -80,7 +78,8 @@ const configSchema = z.object({
 });
 
 const searchSchema = z.object({
-  stage: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
+  /** DRAFT, PUBLISHED or a custom stage's apiId. */
+  stage: z.string().default("DRAFT"),
   locale: z.string().optional(),
   /** Full-text search over the model's searchable fields; replaces the paginated list. */
   q: z.string().optional(),
@@ -261,21 +260,10 @@ function ModelEntries(props: { model: ModelDef }) {
         }
         actions={
           <>
-            <SegmentedControl<"DRAFT" | "PUBLISHED">
-              aria-label="Stage"
+            <StageSwitch
               value={search().stage}
-              onValueChange={(stage) => {
-                if (stage) void navigate({ search: (prev) => ({ ...prev, stage }) });
-              }}
-            >
-              <SegmentedControlIndicator />
-              <SegmentedControlItem value="DRAFT" class="h-[1.625rem] px-2.5">
-                Draft
-              </SegmentedControlItem>
-              <SegmentedControlItem value="PUBLISHED" class="h-[1.625rem] px-2.5">
-                Published
-              </SegmentedControlItem>
-            </SegmentedControl>
+              onChange={(stage) => void navigate({ search: (prev) => ({ ...prev, stage }) })}
+            />
             <Show when={workspace().environment.locales.length > 1}>
               <Select<string>
                 value={locale()}
@@ -299,10 +287,16 @@ function ModelEntries(props: { model: ModelDef }) {
                 </SelectContent>
               </Select>
             </Show>
-            <Show when={canCreate()}>{newEntryLink("solid")}</Show>
+            <Show when={canCreate()}>
+              {newEntryLink("solid")}
+              {/* Entry templates (components/entries/EntryTemplatesMenu.tsx). */}
+              <EntryTemplatesMenu model={props.model} locale={locale()} />
+            </Show>
           </>
         }
       />
+      {/* Content freeze: what's frozen for this model right now. */}
+      <ModelFreezeBanner modelId={props.model.id} />
 
       <Card flush>
         <div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-line px-4">

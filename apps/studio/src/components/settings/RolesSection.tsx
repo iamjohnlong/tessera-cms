@@ -14,6 +14,7 @@ import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { StageBadge, StageDot } from "~/components/stages/stageParts";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -34,6 +35,8 @@ interface Role {
   name: string;
   system: boolean;
   permissions: string[];
+  /** The stages a custom role may publish into; absent: every stage. */
+  publishStages?: string[];
   memberCount: number;
 }
 
@@ -128,6 +131,14 @@ function RolesTable() {
                       <span class="line-clamp-1 max-w-md text-xs text-muted" title={labels()}>
                         {labels()}
                       </span>
+                      <Show when={role().publishStages}>
+                        {(stages) => (
+                          <span class="inline-flex flex-wrap items-center gap-1 text-xs text-muted">
+                            Publishes only to
+                            <For each={stages()}>{(stage) => <StageBadge apiId={stage} />}</For>
+                          </span>
+                        )}
+                      </Show>
                     </div>
                   </td>
                   <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
@@ -175,6 +186,8 @@ function RolesTable() {
 interface RoleFormValues extends Record<string, unknown> {
   name: string;
   permissions: string[];
+  /** Stages: the stages it may publish to, or null for every stage. */
+  publishStages: string[] | null;
 }
 
 function RoleDrawer(props: { role?: Role }) {
@@ -186,18 +199,24 @@ function RoleDrawer(props: { role?: Role }) {
   const initial = (): RoleFormValues => ({
     name: props.role?.name ?? "",
     permissions: props.role ? [...props.role.permissions] : ["content:read"],
+    publishStages: props.role?.publishStages ? [...props.role.publishStages] : null,
   });
+  // Stages are matched by apiId in every environment; this one's offer the choices.
+  const publishableStages = () =>
+    workspace().environment.stages.filter((stage) => stage.apiId !== "DRAFT");
   const holds = (permission: string) => workspace().permissions.some((held) => held === permission);
 
   const form = createForm<RoleFormValues>({
     defaultValues: initial(),
     onSubmit: async (values) => {
+      const { publishStages, ...rest } = values;
+      const input = { ...rest, ...(publishStages ? { publishStages } : {}) };
       try {
         if (props.role) {
-          await update({ roleId: props.role._id, ...values });
+          await update({ roleId: props.role._id, ...input });
           toast("Role saved", { description: values.name });
         } else {
-          await create({ projectId: workspace().project._id, ...values });
+          await create({ projectId: workspace().project._id, ...input });
           toast("Role created", { description: values.name });
         }
         setOpen(false);
@@ -272,6 +291,60 @@ function RoleDrawer(props: { role?: Role }) {
           </For>
         </div>
       </fieldset>
+      <Show when={form.values().permissions.includes("content:publish")}>
+        <fieldset class="m-0 flex min-w-0 flex-col border-0 p-0">
+          <legend class="mb-2 p-0 text-[0.8125rem] font-medium">Publish to</legend>
+          <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
+            <div class="flex items-start gap-3 px-3 py-2.5">
+              <div class="pt-0.5">
+                <CheckboxControl
+                  label="Every stage"
+                  checked={form.values().publishStages === null}
+                  onCheckedChange={(checked) =>
+                    form.setValue(
+                      "publishStages",
+                      checked ? null : publishableStages().map((stage) => stage.apiId),
+                    )
+                  }
+                />
+              </div>
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-sm">Every stage</span>
+                <span class="text-xs text-muted">
+                  Untick to limit publishing and unpublishing to some stages, e.g. QA but not
+                  Published.
+                </span>
+              </div>
+            </div>
+            <Show when={form.values().publishStages}>
+              {(chosen) => (
+                <For each={publishableStages()}>
+                  {(stage) => (
+                    <div class="flex items-center gap-3 px-3 py-2.5 pl-10">
+                      <CheckboxControl
+                        label={`Publish to ${stage.displayName}`}
+                        checked={chosen().includes(stage.apiId)}
+                        onCheckedChange={(checked) => {
+                          const others = chosen().filter((apiId) => apiId !== stage.apiId);
+                          form.setValue(
+                            "publishStages",
+                            checked ? [...others, stage.apiId] : others,
+                          );
+                        }}
+                      />
+                      <span class="inline-flex items-center gap-2 text-sm">
+                        <StageDot color={stage.color} />
+                        {stage.displayName}
+                      </span>
+                      <span class="ml-auto font-mono text-xs text-muted">{stage.apiId}</span>
+                    </div>
+                  )}
+                </For>
+              )}
+            </Show>
+          </div>
+        </fieldset>
+      </Show>
       <FormError message={error()} />
     </FormDrawer>
   );

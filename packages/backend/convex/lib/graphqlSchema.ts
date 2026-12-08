@@ -63,6 +63,7 @@ import {
 import type { EntryView } from "./entryView";
 import { buildMutationFields } from "./graphqlMutations";
 import type { PublicModels } from "./publicAccess";
+import { releasePerspective } from "./releasePerspective";
 
 /**
  * How deeply an operation nests fields (`posts { author { name } }` is 3), following fragments.
@@ -614,7 +615,9 @@ export function buildContentSchema(
             };
             fields.documentInStages = {
               type: nonNull(new GraphQLList(nonNull(stageEnum))),
-              resolve: (s) => viewOf(s).documentInStages,
+              // A deleted stage's documents linger until its purge finishes; they're not in the enum.
+              resolve: (s) =>
+                viewOf(s).documentInStages.filter((stage) => stageEnum.getValue(stage)),
             };
           }
           for (const field of model.fields) {
@@ -641,11 +644,16 @@ export function buildContentSchema(
       description:
         "Locales to read, in fallback order. Defaults to the default locale and its fallbacks.",
     },
+    release: {
+      type: GraphQLID,
+      description:
+        "Read the stage as it will be once this release runs: its publishes read from DRAFT, its unpublishes are hidden. Needs a token that can read DRAFT.",
+    },
   };
 
   const scopeOf = (
     context: GraphQLContext,
-    args: { stage?: string | null; locales?: string[] | null },
+    args: { stage?: string | null; locales?: string[] | null; release?: string | null },
     model?: ModelDef,
   ): QueryScope => {
     const stage =
@@ -659,6 +667,12 @@ export function buildContentSchema(
     }
     if (!context.stages.includes(stage)) {
       throw new GraphQLError(`This token can't read the ${stage} stage`, {
+        extensions: { code: "FORBIDDEN" },
+      });
+    }
+    // A release perspective shows drafts, so it's for callers that may read them.
+    if (args.release && (publicModels || !context.stages.includes("DRAFT"))) {
+      throw new GraphQLError("Reading a release needs a token that can read the DRAFT stage", {
         extensions: { code: "FORBIDDEN" },
       });
     }
@@ -678,6 +692,16 @@ export function buildContentSchema(
       stage,
       chain,
       views: context.views,
+      ...(args.release
+        ? {
+            release: releasePerspective(
+              context.ctx,
+              context.environment,
+              args.release,
+              context.views,
+            ),
+          }
+        : {}),
     };
   };
 

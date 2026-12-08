@@ -46,14 +46,15 @@ Sign-in attempts are limited per user by Convex Auth's password component (5 att
 
 For a model `Post` (plural `Posts`):
 
-| Field                                                | Returns                                            |
-| ---------------------------------------------------- | -------------------------------------------------- |
-| `post(where: PostWhereUniqueInput!, stage, locales)` | One entry by `id` or by a unique field, or `null`. |
-| `posts(where, orderBy, first, skip, stage, locales)` | A page of entries.                                 |
+| Field                                                         | Returns                                            |
+| ------------------------------------------------------------- | -------------------------------------------------- |
+| `post(where: PostWhereUniqueInput!, stage, locales, release)` | One entry by `id` or by a unique field, or `null`. |
+| `posts(where, orderBy, first, skip, stage, locales, release)` | A page of entries.                                 |
 
-A singleton `Settings` gets one field, `settings(stage, locales)`.
+A singleton `Settings` gets one field, `settings(stage, locales, release)`.
 
-- **`stage`** defaults to the token's default stage: `DRAFT` for preview tokens, `PUBLISHED` otherwise. The token must be allowed to read the stage.
+- **`release`** reads the stage as it will be once that release runs (the [release perspective](./PUBLISHING.md#release-perspective)): its publishes read from the draft, its unpublishes are hidden. It needs a token that can read `DRAFT`.
+- **`stage`** defaults to the token's default stage: `DRAFT` for preview tokens, `PUBLISHED` otherwise. The token must be allowed to read the stage. The `Stage` enum lists every stage of the environment, custom stages like `QA` included (see [Stages](./PUBLISHING.md#stages)).
 - **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. It defaults to the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`).
 - **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000.
 - **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`.
@@ -130,23 +131,27 @@ Without these settings, and for SVGs and files that aren't images, `url` returns
 
 Tokens with write permissions (**Settings → API tokens**: create, update, delete, publish) can change content. Mutations go by `POST` only, write as the token (the audit log and webhooks show `token:<id>`), and validate exactly like the Studio. Every model gets:
 
-| Mutation                                                                       | Needs            | Returns                                    |
-| ------------------------------------------------------------------------------ | ---------------- | ------------------------------------------ |
-| `createPost(data, locale)`                                                     | create           | the new draft                              |
-| `updatePost(where, data, locale)`                                              | update           | the draft                                  |
-| `upsertPost(where, upsert: { create, update }, locale)`                        | create or update | the draft                                  |
-| `deletePost(where)`                                                            | delete           | the last draft                             |
-| `publishPost(where, locales, to)`                                              | publish          | the entry in `to` (`PUBLISHED` by default) |
-| `unpublishPost(where, locales, from)`                                          | publish          | the draft                                  |
-| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above         | `{ count, failed { id code message } }`    |
+| Mutation                                                                       | Needs            | Returns                                                                                    |
+| ------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------ |
+| `createPost(data, locale)`                                                     | create           | the new draft                                                                              |
+| `updatePost(where, data, locale)`                                              | update           | the draft                                                                                  |
+| `upsertPost(where, upsert: { create, update }, locale)`                        | create or update | the draft                                                                                  |
+| `deletePost(where)`                                                            | delete           | the last draft; the entry moves to the trash ([soft delete](./CONTENT-LIFECYCLE.md#trash)) |
+| `publishPost(where, locales, to)`                                              | publish          | the entry in `to` (`PUBLISHED` by default)                                                 |
+| `unpublishPost(where, locales, from)`                                          | publish          | the draft                                                                                  |
+| `schedulePublishPost(where, locales, to, at)`                                  | publish          | `{ id action stage locales runAt status }`                                                 |
+| `scheduleUnpublishPost(where, locales, from, at)`                              | publish          | `{ id action stage locales runAt status }`                                                 |
+| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above         | `{ count, failed { id code message } }`                                                    |
 
-Singletons have `upsert…`, `delete…`, `publish…` and `unpublish…` without `where`.
+Singletons have `upsert…`, `delete…`, `publish…`, `unpublish…`, `schedulePublish…` and `scheduleUnpublish…` without `where`.
 
+- **`at`** is when a scheduled publish or unpublish runs: an ISO-8601 date-time in UTC, in the future. It runs as the token, which must still exist and be allowed to publish then (see [Scheduling](./PUBLISHING.md#scheduling)).
 - **`where`** names one entry by `id` or a unique field, in the draft (or in `from` for unpublishing). Several drafts can share a unique value until they're published; then use `id`.
+- **`to` / `from`** take any stage but `DRAFT`, custom stages included; unique fields are checked in that stage. The token must be able to read it.
 - **`data`** holds field values by apiId. Fields left out keep their value; `null` clears one. Localized fields are written in `locale` (the default locale when left out). Reference and asset fields take ids; rich text, component, location and JSON fields take the same JSON the queries return, with components as `{ "component": "Hero", "data": { … } }`. A slug left empty is filled from its source field.
 - **Batches** change at most 50 entries that match `where` (`first` lowers that). Each entry succeeds or fails on its own, and a failed one is left unchanged.
 - **Reading the result** needs read access to the stage it comes from, so a writing token must be able to read drafts.
-- **Errors** carry the reason in `extensions.code`: `VALIDATION_FAILED` (with `details.errors`, one per field path), `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `NOT_FOUND`, `FORBIDDEN`.
+- **Errors** carry the reason in `extensions.code`: `VALIDATION_FAILED` (with `details.errors`, one per field path), `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `CONTENT_FROZEN` (a content freeze blocks the change; see [CONTENT-LIFECYCLE.md](./CONTENT-LIFECYCLE.md#content-freeze)), `NOT_FOUND`, `FORBIDDEN`.
 
 ```graphql
 mutation {
@@ -167,17 +172,17 @@ The playground runs mutations too, once per run, as you and with your permission
 
 The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_URL}/rest/v1`. Collections are named like the GraphQL list fields (`posts`); a singleton answers at its own name (`siteSettings`).
 
-| Request                                                            | Does                                                                                  |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `GET /posts`                                                       | lists entries: `where` (JSON with the GraphQL where keys), `orderBy`, `first`, `skip` |
-| `GET /posts/{id}`                                                  | reads one entry                                                                       |
-| `POST /posts`                                                      | creates a draft from the body's fields (201)                                          |
-| `PATCH /posts/{id}`                                                | changes the draft; fields left out keep their value                                   |
-| `DELETE /posts/{id}`                                               | deletes the entry (204)                                                               |
-| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }`               |
-| `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                |
-| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                 |
-| `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                 |
+| Request                                                            | Does                                                                                               |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `GET /posts`                                                       | lists entries: `where` (JSON with the GraphQL where keys), `orderBy`, `first`, `skip`              |
+| `GET /posts/{id}`                                                  | reads one entry                                                                                    |
+| `POST /posts`                                                      | creates a draft from the body's fields (201)                                                       |
+| `PATCH /posts/{id}`                                                | changes the draft; fields left out keep their value                                                |
+| `DELETE /posts/{id}`                                               | moves the entry to the trash (204); restorable for 30 days ([trash](./CONTENT-LIFECYCLE.md#trash)) |
+| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }` (any stage but `DRAFT`)    |
+| `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                             |
+| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                              |
+| `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                              |
 
 Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`). Writes take `locale` for localized fields. An entry looks like this:
 
@@ -198,7 +203,7 @@ Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma
 }
 ```
 
-Lists add `"meta": { "first": 25, "skip": 0 }`. Errors are `{ "error": { "code", "message", "details" } }` with the status of their code: 400 `BAD_REQUEST` and `QUERY_TOO_BROAD`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 409 `UNIQUE_VIOLATION` and `SINGLETON_EXISTS`, 422 `VALIDATION_FAILED`.
+Lists add `"meta": { "first": 25, "skip": 0 }`. Errors are `{ "error": { "code", "message", "details" } }` with the status of their code: 400 `BAD_REQUEST` and `QUERY_TOO_BROAD`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 409 `UNIQUE_VIOLATION` and `SINGLETON_EXISTS`, 422 `VALIDATION_FAILED`, 423 `CONTENT_FROZEN`.
 
 ```bash
 curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22%3A%22H%22%7D" \

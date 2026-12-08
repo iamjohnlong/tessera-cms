@@ -4,12 +4,14 @@ import { createEffect, For, Match, Switch } from "solid-js";
 import { z } from "zod";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { AuditSection } from "~/components/settings/AuditSection";
+import { FreezeSection } from "~/components/settings/FreezeSection";
 import { GeneralSection } from "~/components/settings/GeneralSection";
 import { LocalesSection } from "~/components/settings/LocalesSection";
 import { MembersSection } from "~/components/settings/MembersSection";
 import { PreviewSection } from "~/components/settings/PreviewSection";
 import { PublicApiSection } from "~/components/settings/PublicApiSection";
 import { RolesSection } from "~/components/settings/RolesSection";
+import { StagesSection } from "~/components/settings/StagesSection";
 import { TransferSection } from "~/components/settings/TransferSection";
 import { WebhooksSection } from "~/components/settings/WebhooksSection";
 import { useWorkspace } from "~/lib/workspace";
@@ -17,6 +19,8 @@ import { useWorkspace } from "~/lib/workspace";
 const SECTION_IDS = [
   "general",
   "locales",
+  "stages",
+  "content-freeze",
   "previews",
   "members",
   "roles",
@@ -32,6 +36,8 @@ type SectionId = (typeof SECTION_IDS)[number];
 const SECTIONS: { id: SectionId; label: string; icon: IconName; permission?: string }[] = [
   { id: "general", label: "General", icon: "settings" },
   { id: "locales", label: "Locales", icon: "globe", permission: "settings:read" },
+  { id: "stages", label: "Stages", icon: "layers", permission: "settings:read" },
+  { id: "content-freeze", label: "Content freeze", icon: "snowflake", permission: "settings:read" },
   { id: "previews", label: "Previews", icon: "eye", permission: "settings:read" },
   { id: "members", label: "Members", icon: "users" },
   { id: "roles", label: "Roles", icon: "shield", permission: "settings:read" },
@@ -131,6 +137,9 @@ function SettingsPage() {
             <Match when={active() === "locales"}>
               <LocalesSection />
             </Match>
+            <Match when={active() === "stages"}>
+              <StagesSection />
+            </Match>
             <Match when={active() === "previews"}>
               <PreviewSection />
             </Match>
@@ -154,6 +163,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "import-export"}>
               <TransferSection />
+            </Match>
+            <Match when={active() === "content-freeze"}>
+              <FreezeSection />
             </Match>
           </Switch>
         </div>

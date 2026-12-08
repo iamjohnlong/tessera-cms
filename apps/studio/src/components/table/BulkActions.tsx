@@ -28,6 +28,10 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, Match, Show, Switch } from "solid-js";
+import { BulkDuplicateButton } from "~/components/entries/BulkDuplicate";
+import { AddToReleaseButton } from "~/components/publishing/AddToReleaseDialog";
+import { BulkStageActions } from "~/components/stages/BulkStageActions";
+import { toastMovedToTrash } from "~/components/trash/trashToast";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -58,6 +62,7 @@ export function BulkActions(props: {
 }) {
   const workspace = useWorkspace();
   const bulk = useConvexMutation(api.entries.bulk);
+  const restoreTrashed = useConvexMutation(api.trash.restore);
   const confirmDelete = createConfirm<number>();
   const [busy, setBusy] = createSignal(false);
 
@@ -65,18 +70,22 @@ export function BulkActions(props: {
     setBusy(true);
     const ids = props.selectedIds;
     const failed: { entryId: Id<"entries">; message: string }[] = [];
-    let succeeded = 0;
+    const done: Id<"entries">[] = [];
     try {
       for (let start = 0; start < ids.length; start += CHUNK) {
         const result = await bulk({ entryIds: ids.slice(start, start + CHUNK), action });
-        succeeded += result.succeeded.length;
+        done.push(...result.succeeded);
         failed.push(...result.failed);
       }
       const [first] = failed;
-      toast(
-        `${DONE[action.type]} ${succeeded} ${succeeded === 1 ? "entry" : "entries"}${failed.length > 0 ? `, ${failed.length} failed` : ""}`,
-        first ? { description: first.message } : undefined,
-      );
+      const succeeded = done.length;
+      // Deleted entries are in the trash: the toast offers Undo (components/trash).
+      if (action.type === "delete" && failed.length === 0) toastMovedToTrash(done, restoreTrashed);
+      else
+        toast(
+          `${DONE[action.type]} ${succeeded} ${succeeded === 1 ? "entry" : "entries"}${failed.length > 0 ? `, ${failed.length} failed` : ""}`,
+          first ? { description: first.message } : undefined,
+        );
       props.onDone(failed.map((item) => item.entryId));
       return true;
     } catch (error) {
@@ -103,22 +112,10 @@ export function BulkActions(props: {
         </span>
         <span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line" />
         <Show when={workspace().permissions.includes("content:publish")}>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy()}
-            onClick={() => void run({ type: "publish" })}
-          >
-            Publish
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy()}
-            onClick={() => void run({ type: "unpublish" })}
-          >
-            Unpublish
-          </Button>
+          {/* Stages: Publish/Unpublish, with a stage menu when there are custom stages. */}
+          <BulkStageActions disabled={busy()} onRun={(action) => void run(action)} />
+          {/* Releases: add the selection to a release (components/publishing). */}
+          <AddToReleaseButton entryIds={props.selectedIds} disabled={busy()} />
         </Show>
         <Show when={workspace().permissions.includes("content:update")}>
           <SetFieldControl
@@ -128,6 +125,12 @@ export function BulkActions(props: {
             onSet={run}
           />
         </Show>
+        <BulkDuplicateButton
+          model={props.model}
+          selectedIds={props.selectedIds}
+          disabled={busy()}
+          onDone={props.onDone}
+        />
         <Show when={workspace().permissions.includes("content:delete")}>
           <Button
             variant="ghost"
@@ -162,7 +165,8 @@ export function BulkActions(props: {
                   Delete {state.payload} {state.payload === 1 ? "entry" : "entries"}?
                 </AlertDialogTitle>
                 <AlertDialogDescription class="text-sm text-muted">
-                  Their drafts, published versions and every locale are removed.
+                  They move to the trash with every locale, published or not, until restored or
+                  purged.
                 </AlertDialogDescription>
                 <div class="flex justify-end gap-2">
                   <AlertDialogClose>Cancel</AlertDialogClose>

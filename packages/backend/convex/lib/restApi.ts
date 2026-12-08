@@ -278,7 +278,10 @@ export function openApiDocument(
     schema,
   });
   const readParams = [
-    param("stage", "The stage to read; defaults to PUBLISHED, or DRAFT for preview tokens."),
+    param("stage", "The stage to read; defaults to PUBLISHED, or DRAFT for preview tokens.", {
+      type: "string",
+      enum: environment.stages.map((stage) => stage.apiId),
+    }),
     param("locale", "Locales to read, in fallback order, comma-separated."),
     param("select", "Fields to include, comma-separated apiIds."),
     param("populate", `Expand references and assets this many levels (0–${MAX_POPULATE}).`, {
@@ -314,7 +317,13 @@ export function openApiDocument(
         type: "object",
         properties: {
           locales: { type: "array", items: { type: "string" } },
-          [stageKey]: { type: "string" },
+          // Stages: any stage but DRAFT, custom ones included.
+          [stageKey]: {
+            type: "string",
+            enum: environment.stages
+              .map((stage) => stage.apiId)
+              .filter((stage) => stage !== "DRAFT"),
+          },
         },
       }),
     });

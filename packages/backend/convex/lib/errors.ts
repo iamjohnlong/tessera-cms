@@ -12,7 +12,8 @@ export type ErrorCode =
   | "UNIQUE_VIOLATION"
   | "SINGLETON_EXISTS"
   | "LOCALE_IN_USE"
-  | "DOCUMENT_TOO_LARGE";
+  | "DOCUMENT_TOO_LARGE"
+  | "CONTENT_FROZEN";
 
 export interface ErrorData {
   code: ErrorCode;

@@ -11,6 +11,13 @@ import {
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { glossaryTermV } from "./lib/glossary";
+import {
+  entryActionV,
+  releaseItemStatusV,
+  releaseStatusV,
+  runErrorV,
+  scheduleStatusV,
+} from "./lib/publishingSchema";
 
 /**
  * One fixed schema for every project. User-defined models are data (`models`), and content
@@ -55,6 +62,11 @@ export default defineSchema({
     name: v.string(),
     system: v.boolean(),
     permissions: v.array(v.string()),
+    /**
+     * Custom roles only: the stages (by apiId) the role may publish into and unpublish from.
+     * Absent means every stage. System roles always publish everywhere.
+     */
+    publishStages: v.optional(v.array(v.string())),
   }).index("by_project_key", ["projectId", "key"]),
 
   projectMembers: defineTable({
@@ -152,6 +164,9 @@ export default defineSchema({
     updatedAt: v.number(),
     revision: v.number(),
     firstPublishedAt: v.optional(v.number()),
+    /** Set while the entry is in the trash (its documents are in `trashedDocuments`). */
+    deletedAt: v.optional(v.number()),
+    deletedBy: v.optional(v.string()),
   }).index("by_env_model", ["environmentId", "modelId"]),
 
   /**
@@ -204,6 +219,49 @@ export default defineSchema({
   })
     .index("by_entry", ["entryId"])
     .index("by_entry_author", ["entryId", "createdBy"]),
+
+  /**
+   * Trash: one row per deleted entry, until it's restored or purged. Its documents are moved to
+   * `trashedDocuments`, so no read (lists, APIs, search, references) sees the entry meanwhile.
+   */
+  trash: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+    modelId: v.string(),
+    /** The title when deleted, for the trash list. */
+    title: v.union(v.string(), v.null()),
+    /** Stages the entry was in besides DRAFT, e.g. PUBLISHED. */
+    stages: v.array(v.string()),
+    deletedAt: v.number(),
+    deletedBy: v.string(),
+  })
+    .index("by_env_deletedAt", ["environmentId", "deletedAt"])
+    .index("by_deletedAt", ["deletedAt"])
+    .index("by_entry", ["entryId"]),
+
+  /** The documents of a trashed entry, as they were, to put back on restore. */
+  trashedDocuments: defineTable({
+    entryId: v.id("entries"),
+    stage: v.string(),
+    locale: v.string(),
+    data: v.record(v.string(), v.any()),
+    updatedAt: v.number(),
+    updatedBy: v.string(),
+    publishedAt: v.optional(v.number()),
+  }).index("by_entry", ["entryId"]),
+
+  /** Entry templates: saved values (API data, by apiId) to start new entries of a model from. */
+  entryTemplates: defineTable({
+    projectId: v.id("projects"),
+    modelApiId: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    /** The locale the values were saved in. */
+    locale: v.string(),
+    data: v.record(v.string(), v.any()),
+    createdBy: v.string(),
+  }).index("by_project_model", ["projectId", "modelApiId"]),
 
   /**
    * Who has an entry open: one row per editor session, refreshed while it stays open, with the
@@ -495,4 +553,117 @@ export default defineSchema({
     /** Entries: whether the second pass (links, publishing) is done. */
     linked: v.optional(v.boolean()),
   }).index("by_source", ["environmentId", "source", "kind", "sourceId"]),
+
+  /**
+   * Content freezes (ED-11): a window in which editing drafts, publishing or unpublishing is
+   * blocked for some models. Enforced in lib/entryWrites.ts through lib/freezes.ts.
+   */
+  contentFreezes: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    name: v.string(),
+    startsAt: v.number(),
+    /** Absent: until someone ends it. */
+    endsAt: v.optional(v.number()),
+    /** What's blocked: `FREEZE_ACTIONS` from `@tessera/core`. */
+    actions: v.array(v.string()),
+    /** Stable model ids; empty: every model. */
+    modelIds: v.array(v.string()),
+    /** Stages publishing and unpublishing are blocked for; empty: every stage. */
+    stages: v.array(v.string()),
+    /** Role keys that may override it, each time with a note that's audited. */
+    exemptRoleKeys: v.array(v.string()),
+    createdBy: v.string(),
+    updatedBy: v.string(),
+  }).index("by_env", ["environmentId"]),
+
+  /** An exempt member's override of a freeze, with their reason; it lapses at `expiresAt`. */
+  freezeOverrides: defineTable({
+    freezeId: v.id("contentFreezes"),
+    userId: v.string(),
+    note: v.string(),
+    expiresAt: v.number(),
+  }).index("by_freeze_user", ["freezeId", "userId"]),
+
+  /**
+   * A publish or unpublish of one entry at a set time (PUB-04), run by a scheduled function as
+   * `createdBy`; see convex/scheduling.ts.
+   */
+  scheduledActions: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+    action: entryActionV,
+    /** The stage published to, or unpublished from. */
+    stage: v.string(),
+    /** Only these locales; every locale when absent. */
+    locales: v.optional(v.array(v.string())),
+    runAt: v.number(),
+    /** The IANA time zone the time was entered in, to show it back the same way. */
+    timezone: v.optional(v.string()),
+    status: scheduleStatusV,
+    error: v.optional(runErrorV),
+    createdBy: v.string(),
+    jobId: v.optional(v.id("_scheduled_functions")),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_env_status_runAt", ["environmentId", "status", "runAt"])
+    .index("by_env_runAt", ["environmentId", "runAt"])
+    .index("by_entry_status", ["entryId", "status"]),
+
+  /**
+   * A named group of publishes and unpublishes that run together (PUB-05): in one transaction
+   * when they fit, else in batches when `allowBatched`. See convex/releases.ts.
+   */
+  releases: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    name: v.string(),
+    description: v.optional(v.string()),
+    status: releaseStatusV,
+    /** When it's scheduled to run, or when it ran; absent while it's open. */
+    runAt: v.optional(v.number()),
+    timezone: v.optional(v.string()),
+    /** May run in several transactions (not atomically) when it's too big for one. */
+    allowBatched: v.boolean(),
+    createdBy: v.string(),
+    updatedAt: v.number(),
+    /** Who scheduled or started the run: the items run as them. */
+    runBy: v.optional(v.string()),
+    jobId: v.optional(v.id("_scheduled_functions")),
+    /** How the last run went: atomically or in batches. */
+    mode: v.optional(v.union(v.literal("atomic"), v.literal("batched"))),
+    startedAt: v.optional(v.number()),
+    finishedAt: v.optional(v.number()),
+    /** Why an atomic run applied nothing, or why a run couldn't start. */
+    error: v.optional(runErrorV),
+    /** When the items were last checked (each item's `problem` is from then). */
+    checkedAt: v.optional(v.number()),
+    /** The last check's estimate of the run's size: whether it fits one transaction. */
+    estimate: v.optional(v.object({ writes: v.number(), atomic: v.boolean() })),
+    /** What changed the release on its own, e.g. an entry deleted for good leaving it. */
+    notes: v.optional(v.array(v.object({ at: v.number(), message: v.string() }))),
+  })
+    .index("by_env_status_runAt", ["environmentId", "status", "runAt"])
+    .index("by_env_runAt", ["environmentId", "runAt"]),
+
+  /** One action of a release; an entry appears at most once per release. */
+  releaseItems: defineTable({
+    releaseId: v.id("releases"),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+    /** The entry's model, so the release perspective can list a model's items. */
+    modelId: v.string(),
+    action: entryActionV,
+    stage: v.string(),
+    locales: v.optional(v.array(v.string())),
+    status: releaseItemStatusV,
+    /** Why it failed in the last run. */
+    error: v.optional(runErrorV),
+    /** What the last check found wrong; absent when it passed or wasn't checked. */
+    problem: v.optional(runErrorV),
+  })
+    .index("by_release", ["releaseId"])
+    .index("by_release_status", ["releaseId", "status"])
+    .index("by_entry", ["entryId"]),
 });

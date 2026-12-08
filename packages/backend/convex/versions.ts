@@ -1,0 +1,90 @@
+import { toApi } from "@tessera/core";
+import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import { requirePermission } from "./lib/access";
+import { audit } from "./lib/audit";
+import { assertLocale, modelById, updateDraft } from "./lib/entryWrites";
+import { fail } from "./lib/errors";
+import { loadSnapshot } from "./lib/snapshot";
+import { loadVersionData, versionRefV } from "./lib/versions";
+
+async function load(ctx: QueryCtx | MutationCtx, entryId: Id<"entries">) {
+  const entry = await ctx.db.get(entryId);
+  if (!entry) fail("NOT_FOUND", "Entry not found");
+  const environment = await ctx.db.get(entry.environmentId);
+  if (!environment) fail("NOT_FOUND", "Environment not found");
+  return { entry, environment };
+}
+
+/**
+ * What one version of an entry held in `locale` (its neutral fields and that locale's own),
+ * by field apiId; null when there's no such version. The Studio diffs two of these.
+ */
+export const data = query({
+  args: { entryId: v.id("entries"), locale: v.string(), ref: versionRefV },
+  returns: v.union(v.record(v.string(), v.any()), v.null()),
+  handler: async (ctx, args) => {
+    const { entry, environment } = await load(ctx, args.entryId);
+    await requirePermission(ctx, environment.projectId, "content:read");
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const model = modelById(snapshot, entry.modelId);
+    const stored = await loadVersionData(ctx, { entry, model, locale: args.locale, ref: args.ref });
+    return stored ? toApi(model, snapshot, stored) : null;
+  },
+});
+
+/**
+ * Restores a version into the DRAFT in `locale`: every field (fields the version didn't have
+ * are cleared), or only `fields` (apiIds). It's saved like an edit, so validation and the draft
+ * history apply; publishing stays a separate step. Returns the restored values by apiId.
+ */
+export const restore = mutation({
+  args: {
+    entryId: v.id("entries"),
+    locale: v.string(),
+    ref: versionRefV,
+    fields: v.optional(v.array(v.string())),
+  },
+  returns: v.record(v.string(), v.any()),
+  handler: async (ctx, args) => {
+    const { entry, environment } = await load(ctx, args.entryId);
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:update");
+    if (args.ref.kind === "draft") fail("VALIDATION_FAILED", "The draft is already current");
+    assertLocale(environment, args.locale);
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const model = modelById(snapshot, entry.modelId);
+    const stored = await loadVersionData(ctx, { entry, model, locale: args.locale, ref: args.ref });
+    if (!stored) fail("NOT_FOUND", "That version doesn't exist");
+    const version = toApi(model, snapshot, stored);
+    const { fields } = args;
+    for (const apiId of fields ?? []) {
+      if (!model.fields.some((field) => field.apiId === apiId)) {
+        fail("VALIDATION_FAILED", `"${apiId}" isn't a field of ${model.displayName}`);
+      }
+    }
+    const restored = Object.fromEntries(
+      model.fields
+        .filter((field) => !fields || fields.includes(field.apiId))
+        .map((field) => [field.apiId, version[field.apiId] ?? null]),
+    );
+    await updateDraft(ctx, { entry, environment, userId, locale: args.locale, data: restored });
+    await audit(ctx, {
+      projectId: entry.projectId,
+      environmentId: entry.environmentId,
+      actorId: userId,
+      action: "entry.restoreVersion",
+      targetType: "entry",
+      targetId: entry._id,
+      details: {
+        locale: args.locale,
+        version:
+          args.ref.kind === "revision"
+            ? `${args.ref.stage} revision ${args.ref.revision}`
+            : "draft snapshot",
+        ...(fields ? { fields } : {}),
+      },
+    });
+    return restored;
+  },
+});

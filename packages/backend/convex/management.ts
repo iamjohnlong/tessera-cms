@@ -11,6 +11,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { authenticateToken } from "./lib/apiTokens";
 import { applyChangeset, proposeChangeset } from "./lib/changesets";
+import { runErrorOf, startRelease } from "./lib/publishing";
 import { loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
@@ -155,6 +156,8 @@ export const context = internalQuery({
     v.object({
       permissions: v.array(v.string()),
       environment: v.string(),
+      /** The environment's stages the token may read and publish to (MCP stage choices). */
+      stages: v.array(v.string()),
       snapshot: schemaSnapshotV,
     }),
   ),
@@ -164,6 +167,9 @@ export const context = internalQuery({
     return {
       permissions: auth.token.permissions,
       environment: auth.environment.apiId,
+      stages: auth.environment.stages
+        .map((stage) => stage.apiId)
+        .filter((stage) => auth.token.stages.includes(stage)),
       snapshot: await loadSnapshot(ctx, auth.environment._id),
     };
   },
@@ -208,5 +214,103 @@ export const proposeSchema = internalMutation({
       changesetId,
       destructive: ops.some((op) => isDestructiveOp(op, snapshot)),
     });
+  },
+});
+
+/**
+ * Releases and scheduled actions for the management API (`GET /management/v1/releases`,
+ * `GET /management/v1/schedules`, `POST /management/v1/releases/run`); see docs/PUBLISHING.md.
+ * Reading needs content:read, running a release content:publish; a release runs as the token.
+ */
+export const releases = internalQuery({
+  args: { token: v.string() },
+  returns: responseV,
+  handler: async (ctx, { token: secret }) => {
+    const auth = await caller(ctx, secret);
+    if ("status" in auth) return auth;
+    if (!auth.token.permissions.includes("content:read")) {
+      return error("FORBIDDEN", "This token can't read content");
+    }
+    const rows = await ctx.db
+      .query("releases")
+      .withIndex("by_env_runAt", (q) => q.eq("environmentId", auth.environment._id))
+      .take(200);
+    const releases = await Promise.all(
+      rows.map(async (release) => ({
+        id: release._id,
+        name: release.name,
+        status: release.status,
+        runAt: release.runAt === undefined ? null : new Date(release.runAt).toISOString(),
+        allowBatched: release.allowBatched,
+        error: release.error ?? null,
+        items: (
+          await ctx.db
+            .query("releaseItems")
+            .withIndex("by_release", (q) => q.eq("releaseId", release._id))
+            .collect()
+        ).map((item) => ({
+          entryId: item.entryId,
+          action: item.action,
+          stage: item.stage,
+          locales: item.locales ?? null,
+          status: item.status,
+          error: item.error ?? null,
+        })),
+      })),
+    );
+    return json(200, { releases });
+  },
+});
+
+export const schedules = internalQuery({
+  args: { token: v.string() },
+  returns: responseV,
+  handler: async (ctx, { token: secret }) => {
+    const auth = await caller(ctx, secret);
+    if ("status" in auth) return auth;
+    if (!auth.token.permissions.includes("content:read")) {
+      return error("FORBIDDEN", "This token can't read content");
+    }
+    const rows = await ctx.db
+      .query("scheduledActions")
+      .withIndex("by_env_status_runAt", (q) =>
+        q.eq("environmentId", auth.environment._id).eq("status", "pending"),
+      )
+      .take(200);
+    return json(200, {
+      schedules: rows.map((schedule) => ({
+        id: schedule._id,
+        entryId: schedule.entryId,
+        action: schedule.action,
+        stage: schedule.stage,
+        locales: schedule.locales ?? null,
+        runAt: new Date(schedule.runAt).toISOString(),
+        status: schedule.status,
+      })),
+    });
+  },
+});
+
+export const runRelease = internalMutation({
+  args: { token: v.string(), releaseId: v.string() },
+  returns: responseV,
+  handler: async (ctx, args) => {
+    const auth = await caller(ctx, args.token);
+    if ("status" in auth) return auth;
+    if (!auth.token.permissions.includes("content:publish")) {
+      return error("FORBIDDEN", "This token can't publish: give it content:publish");
+    }
+    const releaseId = ctx.db.normalizeId("releases", args.releaseId);
+    const release = releaseId ? await ctx.db.get(releaseId) : null;
+    if (!release || release.environmentId !== auth.environment._id) {
+      return error("NOT_FOUND", "Release not found");
+    }
+    try {
+      await startRelease(ctx, release, `${TOKEN_ACTOR}${auth.token._id}`);
+    } catch (cause) {
+      const failure = runErrorOf(cause);
+      return error(failure.code, failure.message);
+    }
+    return json(202, { id: release._id, status: "running" });
   },
 });

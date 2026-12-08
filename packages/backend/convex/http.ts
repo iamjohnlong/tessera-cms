@@ -312,6 +312,58 @@ http.route({
   }),
 });
 
+/** Management API for releases and scheduled actions; see `management.ts`. */
+http.route({
+  path: "/management/v1/releases",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runQuery(internal.management.releases, { token });
+    return json(result.status, result.body);
+  }),
+});
+http.route({
+  path: "/management/v1/schedules",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runQuery(internal.management.schedules, { token });
+    return json(result.status, result.body);
+  }),
+});
+http.route({
+  path: "/management/v1/releases/run",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      body = undefined;
+    }
+    if (
+      typeof body !== "object" ||
+      body === null ||
+      !("releaseId" in body) ||
+      typeof body.releaseId !== "string"
+    ) {
+      return json(
+        400,
+        JSON.stringify({ error: { code: "BAD_REQUEST", message: "Send { releaseId }" } }),
+      );
+    }
+    const result = await ctx.runMutation(internal.management.runRelease, {
+      token,
+      releaseId: body.releaseId,
+    });
+    return json(result.status, result.body);
+  }),
+});
+
 /** MCP server for AI clients; see `lib/mcp.ts`. Only POST: there's no server-sent stream. */
 http.route({
   path: "/mcp",

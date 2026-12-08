@@ -1,0 +1,210 @@
+import { useConvexMutation } from "@tessera/convex-solid";
+import { Button, DateTimeField, MultiSelectField, SelectField } from "@tessera/ui";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@ui-sdk/solid/dialog";
+import { toast } from "@ui-sdk/solid/toast";
+import { createSignal, For, Show } from "solid-js";
+import { api, type Id } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
+import { useWorkspace } from "~/lib/workspace";
+import { formatWhen, localTimeZone, zoneLabel } from "./shared";
+
+const HOUR = 60 * 60 * 1000;
+
+/** Quick picks for the time, computed in the person's own time zone. */
+const PRESETS: { label: string; at: () => Date }[] = [
+  { label: "In 1 hour", at: () => new Date(Math.ceil((Date.now() + HOUR) / 300_000) * 300_000) },
+  {
+    label: "Tomorrow, 9:00",
+    at: () => {
+      const date = new Date();
+      date.setDate(date.getDate() + 1);
+      date.setHours(9, 0, 0, 0);
+      return date;
+    },
+  },
+  {
+    label: "Next Monday, 9:00",
+    at: () => {
+      const date = new Date();
+      date.setDate(date.getDate() + ((8 - date.getDay()) % 7 || 7));
+      date.setHours(9, 0, 0, 0);
+      return date;
+    },
+  },
+];
+
+/**
+ * Schedules a publish or unpublish of one entry, or moves (`reschedule`) one already planned.
+ * The time is entered in the person's time zone and saved in UTC.
+ */
+export function ScheduleDialog(props: {
+  entryId: Id<"entries">;
+  action: "publish" | "unpublish";
+  reschedule?: { scheduleId: Id<"scheduledActions">; runAt: number } | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+      <DialogBackdrop />
+      <DialogContent class="w-full max-w-md gap-0 p-0">
+        <Show when={props.open}>
+          <ScheduleForm {...props} />
+        </Show>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The dialog's form; created when it opens, so it starts from the defaults each time. */
+function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
+  const workspace = useWorkspace();
+  const schedule = useConvexMutation(api.scheduling.schedule);
+  const reschedule = useConvexMutation(api.scheduling.reschedule);
+  const stages = () => workspace().environment.stages.filter((stage) => stage.apiId !== "DRAFT");
+  const locales = () => workspace().environment.locales;
+  const [action, setAction] = createSignal<"publish" | "unpublish">(props.action);
+  const [stage, setStage] = createSignal(
+    stages().some((candidate) => candidate.apiId === "PUBLISHED")
+      ? "PUBLISHED"
+      : (stages()[0]?.apiId ?? "PUBLISHED"),
+  );
+  const [chosenLocales, setChosenLocales] = createSignal<string[]>([]);
+  const [when, setWhen] = createSignal<string | null>(
+    new Date(
+      props.reschedule?.runAt ?? PRESETS[0]?.at().getTime() ?? Date.now() + HOUR,
+    ).toISOString(),
+  );
+  const [error, setError] = createSignal<string | undefined>();
+  const [busy, setBusy] = createSignal(false);
+  const verb = () => (action() === "publish" ? "publish" : "unpublish");
+
+  const submit = async () => {
+    const value = when();
+    const runAt = value ? Date.parse(value) : Number.NaN;
+    if (Number.isNaN(runAt)) {
+      setError("Choose a date and time");
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (props.reschedule) {
+        await reschedule({
+          scheduleId: props.reschedule.scheduleId,
+          runAt,
+          timezone: localTimeZone,
+        });
+      } else {
+        await schedule({
+          entryId: props.entryId,
+          action: action(),
+          stage: stage(),
+          ...(chosenLocales().length > 0 ? { locales: chosenLocales() } : {}),
+          runAt,
+          timezone: localTimeZone,
+        });
+      }
+      toast(props.reschedule ? "Rescheduled" : `Scheduled to ${verb()}`, {
+        description: formatWhen(runAt),
+      });
+      props.onOpenChange(false);
+    } catch (caught) {
+      setError(toAppError(caught).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      class="flex flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
+        <DialogTitle class="text-base font-semibold">
+          {props.reschedule ? "Reschedule" : `Schedule ${verb()}`}
+        </DialogTitle>
+        <DialogDescription class="text-[0.8125rem] text-muted">
+          It runs as you, and only if you may still publish then. Validation runs at that time too.
+        </DialogDescription>
+      </header>
+      <div class="flex flex-col gap-4 border-y border-line px-5 py-4">
+        <Show when={!props.reschedule}>
+          <div class="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Action"
+              options={[
+                { value: "publish", label: "Publish" },
+                { value: "unpublish", label: "Unpublish" },
+              ]}
+              value={action()}
+              onValueChange={(value) =>
+                value && setAction(value === "unpublish" ? "unpublish" : "publish")
+              }
+            />
+            <SelectField
+              label={action() === "publish" ? "To stage" : "From stage"}
+              options={stages().map((candidate) => ({
+                value: candidate.apiId,
+                label: candidate.displayName,
+              }))}
+              value={stage()}
+              onValueChange={(value) => value && setStage(value)}
+            />
+          </div>
+        </Show>
+        <div class="flex flex-col gap-2">
+          <DateTimeField
+            label="Date and time"
+            description={`In your time zone, ${zoneLabel()}. Saved in UTC.`}
+            value={when()}
+            onValueChange={setWhen}
+            error={error()}
+            required
+          />
+          <div class="flex flex-wrap gap-1.5">
+            <For each={PRESETS}>
+              {(preset) => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  class="text-xs"
+                  onClick={() => setWhen(preset.at().toISOString())}
+                >
+                  {preset.label}
+                </Button>
+              )}
+            </For>
+          </div>
+        </div>
+        <Show when={!props.reschedule && locales().length > 1}>
+          <MultiSelectField
+            label="Locales"
+            description={`Leave empty to ${verb()} every locale.`}
+            placeholder="All locales"
+            options={locales().map((locale) => ({ value: locale.code, label: locale.displayName }))}
+            value={chosenLocales()}
+            onValueChange={setChosenLocales}
+          />
+        </Show>
+      </div>
+      <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
+        <DialogClose>Cancel</DialogClose>
+        <Button type="submit" variant="solid" disabled={busy()}>
+          {props.reschedule ? "Reschedule" : `Schedule ${verb()}`}
+        </Button>
+      </footer>
+    </form>
+  );
+}

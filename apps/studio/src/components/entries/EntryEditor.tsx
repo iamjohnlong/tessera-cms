@@ -32,7 +32,13 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import { createFreezeGuard } from "~/components/freeze/Freeze";
+import { EntryPublishingDialogs } from "~/components/publishing/EntryPublishing";
+import { openEntryPublishing } from "~/components/publishing/shared";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
+import { StageMenuItems, usePublishableStages } from "~/components/stages/EntryStages";
+import { CustomStageBadges } from "~/components/stages/stageParts";
+import { toastMovedToTrash } from "~/components/trash/trashToast";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -40,6 +46,7 @@ import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
 import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
+import { type EntryCopyDialog, EntryCopyDialogs, EntryCopyMenuItems } from "./EntryCopyActions";
 import {
   countErrors,
   ErrorCount,
@@ -54,6 +61,7 @@ import { CompareCell } from "./LocaleCompare";
 import { LocalePublishDialog, LocaleStatusFeed, type LocaleStatusRow } from "./LocalePublishing";
 import { isTranslatable } from "./locales";
 import { FieldPresence, PresenceAvatars, usePresence } from "./Presence";
+import { restoredValues } from "./restoredValues";
 import { TranslationReview } from "./TranslationReview";
 
 export type EntryView = NonNullable<FunctionReturnType<typeof api.entries.get>>;
@@ -146,14 +154,18 @@ export function EntryEditor(props: {
 }) {
   const workspace = useWorkspace();
   const can = (permission: string) => workspace().permissions.some((held) => held === permission);
+  // Content freeze: banners, frozen controls disabled, and overrides for exempt roles.
+  const freeze = createFreezeGuard(() => props.model.id);
   // A new entry is created on its first save; an existing one is updated.
-  const canSave = () => can(props.entry || createdId() ? "content:update" : "content:create");
-  const create = useConvexMutation(api.entries.create);
-  const update = useConvexMutation(api.entries.update);
-  const publish = useConvexMutation(api.entries.publish);
+  const mayEdit = () => can(props.entry || createdId() ? "content:update" : "content:create");
+  const canSave = () => mayEdit() && !freeze.locked("edit");
+  const create = freeze.guard(useConvexMutation(api.entries.create));
+  const update = freeze.guard(useConvexMutation(api.entries.update));
+  const publish = freeze.guard(useConvexMutation(api.entries.publish));
   const copyToLocales = useConvexMutation(api.localization.copyToLocales);
-  const unpublish = useConvexMutation(api.entries.unpublish);
-  const remove = useConvexMutation(api.entries.remove);
+  const unpublish = freeze.guard(useConvexMutation(api.entries.unpublish));
+  const remove = freeze.guard(useConvexMutation(api.entries.remove));
+  const restoreTrashed = useConvexMutation(api.trash.restore);
   const confirmDelete = createConfirm();
   const [busy, setBusy] = createSignal(false);
   // A new entry is created on its first save, but `onCreated` runs only once the whole action
@@ -195,6 +207,8 @@ export function EntryEditor(props: {
   const [copyFields, setCopyFields] = createSignal<FieldDef[]>([]);
   const [copyMode, setCopyMode] = createSignal<CopyMode>("fill");
   const [copyOpen, setCopyOpen] = createSignal(false);
+  // Duplicate / Copy to / Save as template (EntryCopyActions.tsx).
+  const [copyDialog, setCopyDialog] = createSignal<EntryCopyDialog | null>(null);
   // The other column of side-by-side editing: the chosen locale, or another one while the
   // chosen one is being edited.
   const compareLocale = () => {
@@ -222,6 +236,33 @@ export function EntryEditor(props: {
   });
 
   const isPublished = () => props.entry?.documentInStages.includes("PUBLISHED") ?? false;
+  // Stages: where this person may publish. Until that's known, assume Published (the usual case).
+  const publishStages = usePublishableStages();
+  const canPublishLive = () => publishStages()?.some((s) => s.apiId === "PUBLISHED") ?? true;
+  /** The Publish button's stage when it can't be Published: the first stage allowed. */
+  const buttonStage = () => (canPublishLive() ? undefined : publishStages()?.[0]);
+  /** Custom stages for the Publish menu, without the button's own. */
+  const menuStages = () =>
+    (publishStages() ?? []).filter(
+      (stage) => stage.apiId !== "PUBLISHED" && stage.apiId !== buttonStage()?.apiId,
+    );
+  // Publish's split menu: choosing locales (for Published), or publishing to a custom stage.
+  const publishMenu = () =>
+    Boolean(savedId()) && ((locales().length > 1 && canPublishLive()) || menuStages().length > 0);
+  // Content freeze: why the split menu, or deleting, is frozen for the caller (lib/freezes.ts).
+  const publishMenuFrozen = () =>
+    (!(locales().length > 1 && canPublishLive()) ||
+      Boolean(freeze.locked("publish", "PUBLISHED"))) &&
+    menuStages().every((stage) => freeze.locked("publish", stage.apiId))
+      ? (freeze.reason("publish", "PUBLISHED") ??
+        freeze.reason("publish", menuStages()[0]?.apiId ?? "PUBLISHED"))
+      : undefined;
+  const deleteFrozen = () =>
+    freeze.reason("edit") ??
+    props.entry?.documentInStages
+      .filter((stage) => stage !== "DRAFT")
+      .map((stage) => freeze.reason("unpublish", stage))
+      .find(Boolean);
 
   /** Shows a failed save on its fields; a toast too, unless it was an autosave. */
   const reportError = (error: unknown, quiet = false) => {
@@ -232,7 +273,9 @@ export function EntryEditor(props: {
     toast(
       appError.code === "VALIDATION_FAILED" || appError.code === "UNIQUE_VIOLATION"
         ? "Fix the highlighted fields"
-        : "Something went wrong",
+        : appError.code === "CONTENT_FROZEN"
+          ? "Content is frozen"
+          : "Something went wrong",
       { description: appError.message },
     );
   };
@@ -323,6 +366,20 @@ export function EntryEditor(props: {
     if (autosaving() && isDirty()) void save(true);
   });
 
+  // Values restored from an earlier version (VersionCompare.tsx) were saved by the server; show
+  // them, and count them as saved. Only restores made while this editor is open apply.
+  const openedAt = Date.now();
+  createEffect(
+    () => restoredValues(),
+    (restored) => {
+      if (!restored || restored.at < openedAt) return;
+      if (restored.entryId !== savedId() || restored.locale !== props.locale) return;
+      const values = toFormValues(props.model, workspace().snapshot, restored.data);
+      for (const apiId of Object.keys(restored.data)) form.setValue(apiId, values[apiId]);
+      savedData = { ...savedData, ...restored.data };
+    },
+  );
+
   /**
    * Puts `data` (API values by field apiId) in the form. Each is saved even when it equals the
    * value shown through a fallback locale, since it becomes this locale's own.
@@ -392,14 +449,25 @@ export function EntryEditor(props: {
     }
   };
 
-  /** Saves the draft, then publishes it: every locale, or only `chosen`. */
-  const onPublish = (chosen?: string[]) =>
+  /** Saves the draft, then publishes it: every locale, or only `chosen`; to `toStage` if given. */
+  const onPublish = (chosen?: string[], toStage?: string) =>
     run(async () => {
       const entryId = await save();
       if (!entryId) return;
       try {
-        await publish({ entryId, ...(chosen ? { locales: chosen } : {}) });
-        toast(chosen ? `Published ${chosen.map(languageOf).join(", ")}` : "Published");
+        await publish({
+          entryId,
+          ...(chosen ? { locales: chosen } : {}),
+          ...(toStage ? { toStage } : {}),
+        });
+        const stage = workspace().environment.stages.find((s) => s.apiId === toStage);
+        toast(
+          stage
+            ? `Published to ${stage.displayName}`
+            : chosen
+              ? `Published ${chosen.map(languageOf).join(", ")}`
+              : "Published",
+        );
         await reportCreated();
       } catch (error) {
         reportError(error);
@@ -462,7 +530,8 @@ export function EntryEditor(props: {
       if (!entryId || !(await confirmDelete())) return;
       try {
         await remove({ entryId });
-        toast("Entry deleted");
+        // Deleting moves the entry to the trash; the toast offers Undo (components/trash).
+        toastMovedToTrash([entryId], restoreTrashed);
         await props.onDeleted();
       } catch (error) {
         reportError(error);
@@ -617,6 +686,10 @@ export function EntryEditor(props: {
                   : undefined
               }
             />
+            {/* Stages: the custom stages the entry is in. */}
+            <span class="hidden items-center gap-1 sm:flex">
+              <CustomStageBadges stages={props.entry?.documentInStages ?? []} />
+            </span>
           </Show>
           <Show when={autosaving()}>
             <span
@@ -677,41 +750,78 @@ export function EntryEditor(props: {
             </Button>
           </Show>
           {/* Publishing saves the draft first; with several locales, some can be chosen. */}
-          <Show when={canSave() && can("content:publish")}>
-            <div class="flex items-center">
+          <Show when={mayEdit() && can("content:publish") && (canPublishLive() || buttonStage())}>
+            <div
+              class="flex items-center"
+              title={freeze.reason("publish", buttonStage()?.apiId ?? "PUBLISHED")}
+            >
               <Button
                 variant="solid"
-                class={savedId() && locales().length > 1 ? "rounded-r-none" : ""}
-                disabled={busy()}
-                onClick={() => void onPublish()}
+                class={publishMenu() ? "rounded-r-none" : ""}
+                disabled={
+                  busy() || Boolean(freeze.locked("publish", buttonStage()?.apiId ?? "PUBLISHED"))
+                }
+                onClick={() => void onPublish(undefined, buttonStage()?.apiId)}
               >
-                Publish
+                {buttonStage() ? `Publish to ${buttonStage()?.displayName}` : "Publish"}
               </Button>
-              <Show when={savedId() && locales().length > 1}>
+              <Show when={publishMenu()}>
                 <Menu>
                   <MenuTrigger
                     data-variant="solid"
                     data-icon-only=""
                     aria-label="Publish options"
-                    title="Publish options"
-                    disabled={busy()}
+                    title={publishMenuFrozen() ?? "Publish options"}
+                    disabled={busy() || Boolean(publishMenuFrozen())}
                     class="w-7 rounded-l-none border-l border-l-white/25"
                   >
                     <Icon name="chevronDown" />
                   </MenuTrigger>
                   <MenuContent align="end" class="min-w-56">
-                    <MenuItem onSelect={() => void onPublish()}>
-                      <MenuItemIcon>
-                        <Icon name="send" />
-                      </MenuItemIcon>
-                      Publish all locales
-                    </MenuItem>
-                    <MenuItem onSelect={() => openLocaleDialog("publish")}>
-                      <MenuItemIcon>
-                        <Icon name="globe" />
-                      </MenuItemIcon>
-                      Publish selected locales…
-                    </MenuItem>
+                    <Show when={locales().length > 1 && canPublishLive()}>
+                      <MenuItem
+                        disabled={Boolean(freeze.locked("publish", "PUBLISHED"))}
+                        title={freeze.reason("publish", "PUBLISHED")}
+                        onSelect={() => void onPublish()}
+                      >
+                        <MenuItemIcon>
+                          <Icon name="send" />
+                        </MenuItemIcon>
+                        Publish all locales
+                      </MenuItem>
+                      <MenuItem
+                        disabled={Boolean(freeze.locked("publish", "PUBLISHED"))}
+                        title={freeze.reason("publish", "PUBLISHED")}
+                        onSelect={() => openLocaleDialog("publish")}
+                      >
+                        <MenuItemIcon>
+                          <Icon name="globe" />
+                        </MenuItemIcon>
+                        Publish selected locales…
+                      </MenuItem>
+                    </Show>
+                    {/* Stages: one item per custom stage the person may publish to. */}
+                    <StageMenuItems
+                      stages={menuStages().filter(
+                        (stage) => !freeze.locked("publish", stage.apiId),
+                      )}
+                      verb="Publish to"
+                      separator={locales().length > 1 && canPublishLive()}
+                      disabled={busy()}
+                      onSelect={(stage) => void onPublish(undefined, stage)}
+                    />
+                    {/* Content freeze: stages publishing to is frozen for, listed but disabled. */}
+                    <StageMenuItems
+                      stages={menuStages().filter((stage) => freeze.locked("publish", stage.apiId))}
+                      verb="Publish to"
+                      separator={
+                        locales().length > 1 &&
+                        canPublishLive() &&
+                        menuStages().every((stage) => freeze.locked("publish", stage.apiId))
+                      }
+                      disabled
+                      onSelect={() => {}}
+                    />
                   </MenuContent>
                 </Menu>
               </Show>
@@ -738,21 +848,70 @@ export function EntryEditor(props: {
                       <MenuShortcut>⌘S</MenuShortcut>
                     </MenuItem>
                   </Show>
-                  <Show when={isPublished() && can("content:publish")}>
-                    <MenuItem disabled={busy()} onSelect={() => void onUnpublish()}>
+                  <Show when={isPublished() && can("content:publish") && canPublishLive()}>
+                    <MenuItem
+                      disabled={busy() || Boolean(freeze.locked("unpublish", "PUBLISHED"))}
+                      title={freeze.reason("unpublish", "PUBLISHED")}
+                      onSelect={() => void onUnpublish()}
+                    >
                       <MenuItemIcon>
                         <Icon name="eye" />
                       </MenuItemIcon>
                       {locales().length > 1 ? "Unpublish all locales" : "Unpublish"}
                     </MenuItem>
                     <Show when={locales().length > 1}>
-                      <MenuItem disabled={busy()} onSelect={() => openLocaleDialog("unpublish")}>
+                      <MenuItem
+                        disabled={busy() || Boolean(freeze.locked("unpublish", "PUBLISHED"))}
+                        onSelect={() => openLocaleDialog("unpublish")}
+                      >
                         <MenuItemIcon>
                           <Icon name="globe" />
                         </MenuItemIcon>
                         Unpublish selected locales…
                       </MenuItem>
                     </Show>
+                  </Show>
+                  {/* Scheduling and releases (components/publishing). */}
+                  <Show when={can("content:publish")}>
+                    <MenuSeparator />
+                    <MenuItem
+                      onSelect={() =>
+                        openEntryPublishing({
+                          entryId: entryId(),
+                          kind: "schedule",
+                          action: "publish",
+                        })
+                      }
+                    >
+                      <MenuItemIcon>
+                        <Icon name="clock" />
+                      </MenuItemIcon>
+                      Schedule publish…
+                    </MenuItem>
+                    <Show when={isPublished()}>
+                      <MenuItem
+                        onSelect={() =>
+                          openEntryPublishing({
+                            entryId: entryId(),
+                            kind: "schedule",
+                            action: "unpublish",
+                          })
+                        }
+                      >
+                        <MenuItemIcon>
+                          <Icon name="clock" />
+                        </MenuItemIcon>
+                        Schedule unpublish…
+                      </MenuItem>
+                    </Show>
+                    <MenuItem
+                      onSelect={() => openEntryPublishing({ entryId: entryId(), kind: "release" })}
+                    >
+                      <MenuItemIcon>
+                        <Icon name="layers" />
+                      </MenuItemIcon>
+                      Add to release…
+                    </MenuItem>
                   </Show>
                   <Show when={fromDefault()}>
                     <MenuSeparator />
@@ -795,6 +954,12 @@ export function EntryEditor(props: {
                     </MenuItem>
                     <MenuSeparator />
                   </Show>
+                  <EntryCopyMenuItems
+                    entryId={entryId()}
+                    model={props.model}
+                    disabled={busy()}
+                    onOpenDialog={setCopyDialog}
+                  />
                   <MenuItem
                     onSelect={() =>
                       void navigator.clipboard
@@ -811,8 +976,9 @@ export function EntryEditor(props: {
                     <MenuSeparator />
                     <MenuItem
                       class="text-red-600 dark:text-red-400"
-                      disabled={busy()}
-                      data-agent-confirm="Deletes this entry, its published versions and every locale"
+                      disabled={busy() || Boolean(deleteFrozen())}
+                      title={deleteFrozen()}
+                      data-agent-confirm="Moves this entry, with its published versions and every locale, to the trash"
                       onSelect={() => void onDelete()}
                     >
                       <MenuItemIcon>
@@ -826,6 +992,9 @@ export function EntryEditor(props: {
             )}
           </Show>
           {props.end}
+          <Show when={savedId()}>
+            {(entryId) => <EntryPublishingDialogs entryId={entryId()} />}
+          </Show>
         </div>
       </div>
       <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 lg:flex-row lg:justify-center">
@@ -843,6 +1012,7 @@ export function EntryEditor(props: {
             if (canSave() && !busy()) void run(() => form.submit());
           }}
         >
+          <freeze.View />
           <Show when={workspace().environment.locales.length > 1}>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <Select<string>
@@ -992,6 +1162,14 @@ export function EntryEditor(props: {
               onOpenChange={setCopyOpen}
               onConfirm={onCopyToLocales}
             />
+            <EntryCopyDialogs
+              entryId={entryId()}
+              model={props.model}
+              locale={props.locale}
+              title={title()}
+              dialog={copyDialog()}
+              onClose={() => setCopyDialog(null)}
+            />
           </>
         )}
       </Show>
@@ -1001,8 +1179,8 @@ export function EntryEditor(props: {
           <div class="flex flex-col gap-4">
             <AlertDialogTitle class="text-base font-semibold">Delete this entry?</AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
-              “{title()}”, its drafts, published versions and every locale are removed. This can't
-              be undone.
+              “{title()}” and every locale move to the trash, published or not. Restore it from the
+              trash until it's purged.
             </AlertDialogDescription>
             <div class="flex justify-end gap-2">
               <AlertDialogClose>Cancel</AlertDialogClose>

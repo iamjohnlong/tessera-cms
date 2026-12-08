@@ -6,6 +6,7 @@ import { requireAll, requirePermission, rolePermissions } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 import { projectRoles } from "./lib/roles";
+import { checkPublishStages, rolePublishStages } from "./lib/stages";
 
 /**
  * Project roles: six system roles every project starts with, plus custom roles holding any set
@@ -18,6 +19,8 @@ const roleV = v.object({
   name: v.string(),
   system: v.boolean(),
   permissions: v.array(v.string()),
+  /** The stages a custom role may publish into; absent: every stage. */
+  publishStages: v.optional(v.array(v.string())),
   memberCount: v.number(),
 });
 
@@ -38,14 +41,18 @@ export const list = query({
     for (const member of members) counts.set(member.roleId, (counts.get(member.roleId) ?? 0) + 1);
     return roles
       .sort((a, b) => Number(b.system) - Number(a.system) || a._creationTime - b._creationTime)
-      .map((role) => ({
-        _id: role._id,
-        key: role.key,
-        name: role.name,
-        system: role.system,
-        permissions: [...rolePermissions(role)],
-        memberCount: counts.get(role._id) ?? 0,
-      }));
+      .map((role) => {
+        const publishStages = rolePublishStages(role);
+        return {
+          _id: role._id,
+          key: role.key,
+          name: role.name,
+          system: role.system,
+          permissions: [...rolePermissions(role)],
+          ...(publishStages ? { publishStages } : {}),
+          memberCount: counts.get(role._id) ?? 0,
+        };
+      });
   },
 });
 
@@ -79,17 +86,29 @@ async function checkRole(
 }
 
 export const create = mutation({
-  args: { projectId: v.id("projects"), name: v.string(), permissions: v.array(v.string()) },
+  args: {
+    projectId: v.id("projects"),
+    name: v.string(),
+    permissions: v.array(v.string()),
+    publishStages: v.optional(v.array(v.string())),
+  },
   returns: v.id("roles"),
-  handler: async (ctx, { projectId, ...input }) => {
+  handler: async (ctx, { projectId, publishStages, ...input }) => {
     const access = await requirePermission(ctx, projectId, "members:manage");
     const role = await checkRole(ctx, projectId, input);
     requireAll(access, role.permissions, "create this role");
+    const stages = await checkPublishStages(ctx, {
+      projectId,
+      userId: access.userId,
+      permissions: role.permissions,
+      publishStages,
+    });
     const roleId = await ctx.db.insert("roles", {
       projectId,
       key: `custom-${crypto.randomUUID()}`,
       system: false,
       ...role,
+      ...(stages ? { publishStages: stages } : {}),
     });
     await audit(ctx, {
       projectId,
@@ -97,7 +116,7 @@ export const create = mutation({
       action: "role.create",
       targetType: "role",
       targetId: roleId,
-      details: role,
+      details: { ...role, ...(stages ? { publishStages: stages } : {}) },
     });
     return roleId;
   },
@@ -115,20 +134,39 @@ async function customRole(ctx: MutationCtx, roleId: Id<"roles">) {
 }
 
 export const update = mutation({
-  args: { roleId: v.id("roles"), name: v.string(), permissions: v.array(v.string()) },
+  args: {
+    roleId: v.id("roles"),
+    name: v.string(),
+    permissions: v.array(v.string()),
+    publishStages: v.optional(v.array(v.string())),
+  },
   returns: v.null(),
-  handler: async (ctx, { roleId, ...input }) => {
+  handler: async (ctx, { roleId, publishStages, ...input }) => {
     const { role, access } = await customRole(ctx, roleId);
     const next = await checkRole(ctx, role.projectId, input, roleId);
     requireAll(access, next.permissions, `give ${role.name} these permissions`);
-    await ctx.db.patch(roleId, next);
+    const stages = await checkPublishStages(ctx, {
+      projectId: role.projectId,
+      userId: access.userId,
+      permissions: next.permissions,
+      publishStages,
+    });
+    // Patching with an undefined limit removes it: the role publishes everywhere.
+    await ctx.db.patch(roleId, { ...next, publishStages: stages });
     await audit(ctx, {
       projectId: role.projectId,
       actorId: access.userId,
       action: "role.update",
       targetType: "role",
       targetId: roleId,
-      details: { before: { name: role.name, permissions: role.permissions }, after: next },
+      details: {
+        before: {
+          name: role.name,
+          permissions: role.permissions,
+          ...(role.publishStages ? { publishStages: role.publishStages } : {}),
+        },
+        after: { ...next, ...(stages ? { publishStages: stages } : {}) },
+      },
     });
     return null;
   },

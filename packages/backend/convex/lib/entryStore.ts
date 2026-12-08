@@ -283,5 +283,17 @@ export async function deleteEntryEverywhere(
   for (const row of [...history, ...favorites, ...comments, ...notifications, ...presence]) {
     await ctx.db.delete(row._id);
   }
+  // A trashed entry's moved-out documents and its trash row (lib/trash.ts).
+  const [trashed, trashRows] = await Promise.all([
+    ctx.db
+      .query("trashedDocuments")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .collect(),
+    ctx.db
+      .query("trash")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .collect(),
+  ]);
+  for (const row of [...trashed, ...trashRows]) await ctx.db.delete(row._id);
   await ctx.db.delete(entryId);
 }

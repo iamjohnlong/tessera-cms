@@ -5,12 +5,15 @@ import { Avatar, Badge, Card, IconButton, RelativeTime, Skeleton, StatusBadge } 
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { EntryScheduleCard } from "~/components/publishing/EntryPublishing";
+import { EntryStageRows } from "~/components/stages/EntryStages";
 import { api, type Id } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { CommentsPanel, OpenCommentCount } from "./CommentsPanel";
 import type { EntryView } from "./EntryEditor";
 import { LocaleStatusList } from "./LocalePublishing";
+import { VersionCompare } from "./VersionCompare";
 
 /** "*" is the backend's document for the fields that aren't localized. */
 const localeLabel = (locale: string) => (locale === "*" ? "Shared fields" : locale);
@@ -36,6 +39,8 @@ export function EntrySidebar(props: {
       aria-label="Details, comments and history"
     >
       <EntryDetails entry={props.entry} />
+      {/* Pending scheduled publishes and releases (components/publishing). */}
+      <EntryScheduleCard entryId={props.entry.id} />
       <Tabs<"comments" | "history">
         value={props.panel}
         onValueChange={(value) => value && props.onPanelChange(value)}
@@ -57,7 +62,8 @@ export function EntrySidebar(props: {
             onFieldChange={props.onFieldChange}
           />
         </TabsPanel>
-        <TabsPanel value="history" class="pt-4">
+        <TabsPanel value="history" class="flex flex-col gap-5 pt-4">
+          <VersionCompare entry={props.entry} model={props.model} />
           <EntryHistory entryId={props.entry.id} />
         </TabsPanel>
       </Tabs>
@@ -88,6 +94,8 @@ function EntryDetails(props: { entry: EntryView }) {
             {(time) => <RelativeTime time={time()} />}
           </Show>
         </dd>
+        {/* Stages: presence in each custom stage (components/stages). */}
+        <EntryStageRows entryId={props.entry.id} documentInStages={props.entry.documentInStages} />
         <dt class="self-start pt-0.5 text-muted">Locales</dt>
         <dd class="m-0 min-w-0">
           <LocaleStatusList entryId={props.entry.id} />

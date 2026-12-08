@@ -213,6 +213,12 @@ export const remove = mutation({
     for (const row of [...members, ...roles, ...tokens, ...invitations]) {
       await ctx.db.delete(row._id);
     }
+    // Entry templates (convex/entryTemplates.ts) belong to the project.
+    const templates = await ctx.db
+      .query("entryTemplates")
+      .withIndex("by_project_model", (q) => q.eq("projectId", projectId))
+      .take(1000);
+    for (const template of templates) await ctx.db.delete(template._id);
     await ctx.db.delete(projectId);
     for (const environment of environments) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, {

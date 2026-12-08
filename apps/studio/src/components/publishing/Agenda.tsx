@@ -1,0 +1,271 @@
+import type { JSX } from "@solidjs/web";
+import { useQuery } from "@tanstack/solid-query";
+import { Link } from "@tanstack/solid-router";
+import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { Card, EmptyState, Icon, RelativeTime, Skeleton } from "@tessera/ui";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuItemIcon,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
+import { api } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
+import { useWorkspace } from "~/lib/workspace";
+import { ScheduleDialog } from "./ScheduleDialog";
+import {
+  type AgendaItem,
+  describeAction,
+  formatWhen,
+  ReleaseStatusBadge,
+  ScheduleStatusBadge,
+} from "./shared";
+
+/**
+ * Scheduled actions and releases as rows: what runs, when, and how it went, linking to the
+ * entry or release. With `actions`, pending ones can be rescheduled or cancelled from a ⋯ menu.
+ */
+export function AgendaList(props: {
+  items: AgendaItem[];
+  actions?: boolean;
+  /** Shown when there are no items. */
+  empty: JSX.Element;
+}) {
+  const workspace = useWorkspace();
+  const cancelSchedule = useConvexMutation(api.scheduling.cancel);
+  const unscheduleRelease = useConvexMutation(api.releases.unschedule);
+  const [moving, setMoving] = createSignal<Extract<AgendaItem, { kind: "schedule" }> | null>(null);
+  const canPublish = () => workspace().permissions.includes("content:publish");
+  const stageName = (apiId: string) =>
+    workspace().environment.stages.find((stage) => stage.apiId === apiId)?.displayName ?? apiId;
+  const attempt = async (run: () => Promise<unknown>, done: string) => {
+    try {
+      await run();
+      toast(done);
+    } catch (caught) {
+      toast("Something went wrong", { description: toAppError(caught).message });
+    }
+  };
+  const linkClass =
+    "truncate text-sm font-medium rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset";
+
+  return (
+    <>
+      <ul class="m-0 flex list-none flex-col divide-y divide-line p-0">
+        <For each={props.items} fallback={<li>{props.empty}</li>}>
+          {(item) => (
+            <li class="group/row relative flex items-center gap-3 px-5 py-3 transition-colors hover:bg-canvas/70">
+              <span
+                class={`flex size-8 shrink-0 items-center justify-center rounded-lg border border-line ${
+                  item.kind === "release" ? "bg-canvas text-muted" : "bg-brand-soft text-brand"
+                }`}
+              >
+                <Icon name={item.kind === "release" ? "layers" : "clock"} class="size-4" />
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col">
+                <Switch>
+                  <Match when={item.kind === "release" && item}>
+                    {(release) => (
+                      <>
+                        <Link
+                          to="/projects/$slug/releases/$releaseId"
+                          params={{ slug: workspace().project.slug, releaseId: release().id }}
+                          search={{ env: workspace().environment.apiId }}
+                          class={linkClass}
+                        >
+                          {release().name}
+                        </Link>
+                        <span class="truncate text-xs text-muted">
+                          Release · {release().itemCount}{" "}
+                          {release().itemCount === 1 ? "entry" : "entries"}
+                        </span>
+                      </>
+                    )}
+                  </Match>
+                  <Match when={item.kind === "schedule" && item}>
+                    {(schedule) => (
+                      <>
+                        <Show
+                          when={schedule().entry}
+                          fallback={<span class="text-sm text-muted italic">Deleted entry</span>}
+                        >
+                          {(entry) => (
+                            <Link
+                              to="/projects/$slug/content/$modelApiId/$entryId"
+                              params={{
+                                slug: workspace().project.slug,
+                                modelApiId: entry().modelApiId,
+                                entryId: entry().id,
+                              }}
+                              search={{ env: workspace().environment.apiId }}
+                              class={`${linkClass} ${entry().title ? "" : "text-muted italic"}`}
+                            >
+                              {entry().title ?? "Untitled"}
+                            </Link>
+                          )}
+                        </Show>
+                        <span class="truncate text-xs text-muted">
+                          {describeAction(schedule(), stageName)}
+                          {schedule().entry ? ` · ${schedule().entry?.modelName}` : ""}
+                          {schedule().createdBy ? ` · by ${schedule().createdBy}` : ""}
+                        </span>
+                      </>
+                    )}
+                  </Match>
+                </Switch>
+                <Show when={item.error}>
+                  {(error) => (
+                    <span class="mt-0.5 line-clamp-2 text-xs text-red-600 dark:text-red-400">
+                      {error().message}
+                    </span>
+                  )}
+                </Show>
+              </div>
+              <span class="hidden shrink-0 flex-col items-end text-xs sm:flex">
+                <span class="text-ink tabular-nums">{formatWhen(item.runAt)}</span>
+                <RelativeTime time={item.runAt} class="text-muted" />
+              </span>
+              <span class="flex w-24 shrink-0 justify-end">
+                {item.kind === "release" ? (
+                  <ReleaseStatusBadge status={item.status} />
+                ) : (
+                  <ScheduleStatusBadge status={item.status} />
+                )}
+              </span>
+              <Show when={props.actions && canPublish()}>
+                <span class="relative z-10 flex w-7 shrink-0 justify-end">
+                  <Show
+                    when={
+                      (item.kind === "schedule" && item.status === "pending") ||
+                      (item.kind === "release" && item.status === "scheduled")
+                    }
+                  >
+                    <Menu>
+                      <MenuTrigger
+                        data-variant="ghost"
+                        data-icon-only=""
+                        data-size="sm"
+                        aria-label="Scheduled item options"
+                        title="Options"
+                      >
+                        <Icon name="ellipsis" />
+                      </MenuTrigger>
+                      <MenuContent align="end" class="min-w-44">
+                        <Show when={item.kind === "schedule" && item}>
+                          {(schedule) => (
+                            <>
+                              <MenuItem onSelect={() => setMoving(schedule())}>
+                                <MenuItemIcon>
+                                  <Icon name="calendar" />
+                                </MenuItemIcon>
+                                Reschedule…
+                              </MenuItem>
+                              <MenuSeparator />
+                              <MenuItem
+                                class="text-red-600 dark:text-red-400"
+                                data-agent-confirm="Cancels this scheduled action"
+                                onSelect={() =>
+                                  void attempt(
+                                    () => cancelSchedule({ scheduleId: schedule().id }),
+                                    "Schedule cancelled",
+                                  )
+                                }
+                              >
+                                <MenuItemIcon>
+                                  <Icon name="x" />
+                                </MenuItemIcon>
+                                Cancel schedule
+                              </MenuItem>
+                            </>
+                          )}
+                        </Show>
+                        <Show when={item.kind === "release" && item}>
+                          {(release) => (
+                            <MenuItem
+                              class="text-red-600 dark:text-red-400"
+                              data-agent-confirm="Takes this release off the schedule; it stays open"
+                              onSelect={() =>
+                                void attempt(
+                                  () => unscheduleRelease({ releaseId: release().id }),
+                                  "Release unscheduled",
+                                )
+                              }
+                            >
+                              <MenuItemIcon>
+                                <Icon name="x" />
+                              </MenuItemIcon>
+                              Cancel schedule
+                            </MenuItem>
+                          )}
+                        </Show>
+                      </MenuContent>
+                    </Menu>
+                  </Show>
+                </span>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={moving()}>
+        {(schedule) => (
+          <ScheduleDialog
+            entryId={schedule().entryId}
+            action={schedule().action}
+            reschedule={{ scheduleId: schedule().id, runAt: schedule().runAt }}
+            open
+            onOpenChange={(open) => {
+              if (!open) setMoving(null);
+            }}
+          />
+        )}
+      </Show>
+    </>
+  );
+}
+
+/** The dashboard's "Scheduled" card: the next five scheduled actions and releases. */
+export function UpcomingCard() {
+  const workspace = useWorkspace();
+  const upcoming = useQuery(() =>
+    convexQuery(api.scheduling.agenda, {
+      environmentId: workspace().environment._id,
+      filter: "pending",
+      limit: 5,
+    }),
+  );
+  return (
+    <Card
+      title="Scheduled"
+      description="What goes live (or offline) next."
+      flush
+      actions={
+        <Link
+          to="/projects/$slug/scheduled"
+          params={{ slug: workspace().project.slug }}
+          search={{ env: workspace().environment.apiId }}
+          class="text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
+        >
+          View all
+        </Link>
+      }
+    >
+      <Loading fallback={<Skeleton class="m-4 h-24" />}>
+        <AgendaList
+          items={upcoming.data}
+          empty={
+            <EmptyState
+              icon="calendar"
+              title="Nothing scheduled"
+              description="Schedule a publish from an entry's ⋯ menu, or schedule a release."
+            />
+          }
+        />
+      </Loading>
+    </Card>
+  );
+}

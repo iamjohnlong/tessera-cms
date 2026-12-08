@@ -75,10 +75,11 @@ describe("comments", () => {
     expect(await owner.query(api.notifications.list, {})).toEqual([]);
   });
 
-  it("go with their entry", async () => {
+  it("go with their entry once it's purged from the trash", async () => {
     const { t, owner, entryId } = await setup();
     await owner.mutation(api.comments.add, { entryId, body: "@editor look" });
     await owner.mutation(api.entries.remove, { entryId });
+    await owner.mutation(api.trash.purge, { entryId });
     const left = await t.run(async (ctx) => [
       ...(await ctx.db.query("comments").collect()),
       ...(await ctx.db.query("notifications").collect()),

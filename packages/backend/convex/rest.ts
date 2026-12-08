@@ -62,6 +62,7 @@ const STATUS: Record<string, number> = {
   SINGLETON_EXISTS: 409,
   VALIDATION_FAILED: 422,
   DOCUMENT_TOO_LARGE: 422,
+  CONTENT_FROZEN: 423,
 };
 
 const responseV = v.object({ status: v.number(), body: v.string() });

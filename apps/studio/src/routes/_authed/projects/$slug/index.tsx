@@ -25,6 +25,7 @@ import {
 } from "@ui-sdk/solid/menu";
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show } from "solid-js";
+import { UpcomingCard } from "~/components/publishing/Agenda";
 import { api } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
@@ -89,6 +90,8 @@ function ProjectHome() {
         <div class="grid gap-6 lg:grid-cols-3">
           <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
             <RecentlyEdited overview={overview.data} />
+            {/* The next scheduled publishes and releases (components/publishing). */}
+            <UpcomingCard />
           </div>
           <div class="flex min-w-0 flex-col gap-6">
             <GettingStarted overview={overview.data} />

@@ -10,6 +10,7 @@ import {
 import { CheckboxControl, RelativeTime, StatusBadge } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { CustomStageBadges } from "~/components/stages/stageParts";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { entryStatus } from "~/lib/status";
@@ -132,10 +133,13 @@ export function SystemCell(props: { column: SystemColumn; row: Row }) {
       }
     >
       <Match when={props.column === "stages"}>
-        <StatusBadge
-          status={entryStatus(props.row)}
-          title={`In ${props.row.documentInStages.map((stage) => stage.toLowerCase()).join(" and ")}`}
-        />
+        <span class="inline-flex items-center gap-1">
+          <StatusBadge
+            status={entryStatus(props.row)}
+            title={`In ${props.row.documentInStages.map((stage) => stage.toLowerCase()).join(" and ")}`}
+          />
+          <CustomStageBadges stages={props.row.documentInStages} />
+        </span>
       </Match>
     </Switch>
   );

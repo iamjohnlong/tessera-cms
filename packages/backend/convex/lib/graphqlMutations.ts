@@ -30,6 +30,7 @@ import {
   updateDraft,
 } from "./entryWrites";
 import type { GraphQLContext, Source } from "./graphqlSchema";
+import { scheduleEntryAction } from "./publishing";
 
 /**
  * The GraphQL Content API's mutations, per model: create, update, upsert, delete, publish and
@@ -204,6 +205,8 @@ export function buildMutationFields(
         .withIndex("by_env_model", (q) =>
           q.eq("environmentId", environment._id).eq("modelId", model.id),
         )
+        // A trashed singleton entry doesn't count (lib/trash.ts).
+        .filter((q) => q.eq(q.field("deletedAt"), undefined))
         .first();
       entryId = entry?._id;
     } else {
@@ -257,6 +260,48 @@ export function buildMutationFields(
   const localesArg = {
     type: new GraphQLList(new GraphQLNonNull(deps.localeEnum)),
     description: "Defaults to every locale the draft has.",
+  };
+  /** What schedulePublish / scheduleUnpublish return: the planned action (lib/publishing.ts). */
+  const ScheduledAction = new GraphQLObjectType({
+    name: "ScheduledAction",
+    description: "A publish or unpublish planned for a time; it runs as whoever scheduled it.",
+    fields: {
+      id: { type: new GraphQLNonNull(GraphQLID) },
+      action: { type: new GraphQLNonNull(GraphQLString) },
+      stage: { type: new GraphQLNonNull(GraphQLString) },
+      locales: { type: new GraphQLList(new GraphQLNonNull(GraphQLString)) },
+      runAt: { type: new GraphQLNonNull(GraphQLString), description: "ISO-8601, UTC." },
+      status: { type: new GraphQLNonNull(GraphQLString) },
+    },
+  });
+  const atArg = {
+    type: new GraphQLNonNull(deps.scalars.datetime ?? GraphQLString),
+    description: "When to run it: an ISO-8601 date-time in UTC (ending in Z), in the future.",
+  };
+  /** Plans `action` of the entry at `at`, as the caller; returns the plan. */
+  const scheduleAction = async (
+    context: GraphQLContext,
+    entry: Doc<"entries">,
+    plan: { action: "publish" | "unpublish"; stage: string; locales: string[] | undefined },
+    at: string,
+  ) => {
+    const writer = writerOf(context, "content:publish", DRAFT);
+    const runAt = Date.parse(at);
+    const scheduleId = await write(() =>
+      scheduleEntryAction(writer.ctx, {
+        ...plan,
+        entryId: entry._id,
+        environment,
+        actorId: writer.actorId,
+        runAt,
+      }),
+    );
+    return {
+      id: scheduleId,
+      ...plan,
+      runAt: new Date(runAt).toISOString(),
+      status: "pending",
+    };
   };
 
   for (const model of snapshot.models) {
@@ -420,6 +465,34 @@ export function buildMutationFields(
           }),
         );
         return await payload(context, model, entry._id, DRAFT, environment.defaultLocale);
+      },
+    };
+    fields[`schedulePublish${model.apiId}`] = {
+      type: new GraphQLNonNull(ScheduledAction),
+      description: `Publishes a ${model.apiId} entry's draft to \`to\` (PUBLISHED by default) at \`at\`, as the caller; their permission is checked when it runs.`,
+      args: { ...whereArg, locales: localesArg, to: { type: deps.stageEnum }, at: atArg },
+      resolve: async (_root, args, context) => {
+        const entry = await findOne(context, model, args.where, DRAFT);
+        const plan = {
+          action: "publish" as const,
+          stage: args.to ?? PUBLISHED,
+          locales: args.locales ?? undefined,
+        };
+        return await scheduleAction(context, entry, plan, args.at);
+      },
+    };
+    fields[`scheduleUnpublish${model.apiId}`] = {
+      type: new GraphQLNonNull(ScheduledAction),
+      description: `Removes a ${model.apiId} entry from \`from\` (PUBLISHED by default), or only some locales of it, at \`at\`.`,
+      args: { ...whereArg, locales: localesArg, from: { type: deps.stageEnum }, at: atArg },
+      resolve: async (_root, args, context) => {
+        const entry = await findOne(context, model, args.where, DRAFT);
+        const plan = {
+          action: "unpublish" as const,
+          stage: args.from ?? PUBLISHED,
+          locales: args.locales ?? undefined,
+        };
+        return await scheduleAction(context, entry, plan, args.at);
       },
     };
     if (singleton) continue;

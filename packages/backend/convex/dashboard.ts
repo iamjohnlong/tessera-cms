@@ -231,6 +231,8 @@ export const projectCards = query({
               ctx.db
                 .query("entries")
                 .withIndex("by_env_model", (q) => q.eq("environmentId", primary._id))
+                // Trashed entries don't count (lib/trash.ts).
+                .filter((q) => q.eq(q.field("deletedAt"), undefined))
                 .take(COUNT_CAP),
             ])
           : [[], []];

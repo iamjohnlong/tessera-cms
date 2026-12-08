@@ -187,6 +187,59 @@ export function ProjectNavigation() {
           )}
         </For>
       </SidebarGroup>
+      <SidebarGroup label="Publishing">
+        {/* Scheduled publishing and releases (components/publishing). */}
+        <SidebarItem
+          label="Scheduled"
+          icon={<Icon name="calendar" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/scheduled"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+        <SidebarItem
+          label="Releases"
+          icon={<Icon name="layers" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/releases"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+      </SidebarGroup>
+      <SidebarGroup label="Tools">
+        <SidebarItem
+          label="Find & replace"
+          icon={<Icon name="search" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/find-replace"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+        <SidebarItem
+          label="Trash"
+          icon={<Icon name="trash" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/trash"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+      </SidebarGroup>
       <SidebarGroup label="Build">
         <SidebarItem
           label="Schema"
@@ -236,6 +289,11 @@ const PAGE_LABELS: Record<string, string> = {
   "/_authed/projects/$slug/playground": "API playground",
   "/_authed/projects/$slug/settings": "Settings",
   "/_authed/projects/$slug/assets": "Assets",
+  "/_authed/projects/$slug/find-replace": "Find & replace",
+  "/_authed/projects/$slug/trash": "Trash",
+  "/_authed/projects/$slug/scheduled": "Scheduled",
+  "/_authed/projects/$slug/releases/": "Releases",
+  "/_authed/projects/$slug/releases/$releaseId": "Release",
 };
 const CRUMB_LINK = "truncate transition-colors hover:text-ink";
 

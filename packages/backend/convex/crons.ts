@@ -12,5 +12,11 @@ crons.interval(
   internal.webhooks.purgeOldDeliveries,
   {},
 );
+crons.interval(
+  "purge entries past the trash's restore window",
+  { hours: 1 },
+  internal.trash.purgeExpired,
+  {},
+);
 
 export default crons;

@@ -18,14 +18,16 @@ import { audit } from "./audit";
 import {
   assertUnique,
   deleteDocument,
-  deleteEntryEverywhere,
   getDocument,
   NEUTRAL_LOCALE,
   writeDocument,
 } from "./entryStore";
 import { describeEntry, localeChain } from "./entryView";
 import { fail, failValidation } from "./errors";
+import { assertWritable } from "./freezes";
 import { getModelByApiId, loadSnapshot } from "./snapshot";
+import { assertCanPublishToStage } from "./stages";
+import { assertNotTrashed, moveToTrash } from "./trash";
 import { emitWebhookEvent } from "./webhooks";
 
 /**
@@ -105,7 +107,13 @@ async function checkReferences(
     for (const [index, id] of ids.entries()) {
       const entryId = ctx.db.normalizeId("entries", id);
       const target = entryId ? await ctx.db.get(entryId) : null;
-      if (!target || target.environmentId !== environmentId || !allowed.includes(target.modelId)) {
+      // Trash: a trashed entry counts as missing (lib/trash.ts).
+      if (
+        !target ||
+        target.deletedAt !== undefined ||
+        target.environmentId !== environmentId ||
+        !allowed.includes(target.modelId)
+      ) {
         errors.push({
           path: field.list && field.type === "reference" ? `${field.apiId}[${index}]` : field.apiId,
           code: "type",
@@ -190,12 +198,16 @@ export async function createEntry(
   if (model.kind === "component") {
     fail("VALIDATION_FAILED", `"${model.apiId}" is a component; it has no entries of its own`);
   }
+  // Content freeze: creating an entry edits drafts of its model (lib/freezes.ts).
+  await assertWritable(ctx, { environment, modelId: model.id, action: "edit", userId });
   if (model.kind === "singleton") {
     const existing = await ctx.db
       .query("entries")
       .withIndex("by_env_model", (q) =>
         q.eq("environmentId", environment._id).eq("modelId", model.id),
       )
+      // Trash: a trashed singleton entry doesn't count (lib/trash.ts).
+      .filter((q) => q.eq(q.field("deletedAt"), undefined))
       .first();
     if (existing)
       fail("SINGLETON_EXISTS", `"${model.apiId}" already has its entry`, {
@@ -303,6 +315,15 @@ export async function updateDraft(
   args: EntryAction & { locale: string; data: Record<string, unknown> },
 ): Promise<void> {
   const { entry, environment, userId } = args;
+  assertNotTrashed(entry); // Trash (lib/trash.ts)
+  // Content freeze: editing drafts of the model may be frozen (lib/freezes.ts).
+  await assertWritable(ctx, {
+    environment,
+    modelId: entry.modelId,
+    action: "edit",
+    userId,
+    entryId: entry._id,
+  });
   assertLocale(environment, args.locale);
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
@@ -346,10 +367,22 @@ export async function publishEntry(
   args: EntryAction & { locales?: string[] | undefined; toStage?: string | undefined },
 ): Promise<number> {
   const { entry, environment, userId } = args;
+  assertNotTrashed(entry); // Trash (lib/trash.ts)
   const toStage = args.toStage ?? PUBLISHED;
   if (toStage === DRAFT || !environment.stages.some((stage) => stage.apiId === toStage)) {
     fail("VALIDATION_FAILED", `Can't publish to stage "${toStage}"`);
   }
+  // Stages: the caller's role may be limited to some stages (lib/stages.ts).
+  await assertCanPublishToStage(ctx, { projectId: entry.projectId, userId, stage: toStage });
+  // Content freeze: publishing to this stage may be frozen (lib/freezes.ts).
+  await assertWritable(ctx, {
+    environment,
+    modelId: entry.modelId,
+    action: "publish",
+    stage: toStage,
+    userId,
+    entryId: entry._id,
+  });
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
   const draftDocs = await ctx.db
@@ -428,8 +461,23 @@ export async function unpublishEntry(
   args: EntryAction & { fromStage?: string | undefined; locales?: string[] | undefined },
 ): Promise<void> {
   const { entry, environment, userId } = args;
+  assertNotTrashed(entry); // Trash (lib/trash.ts)
   const fromStage = args.fromStage ?? PUBLISHED;
   if (fromStage === DRAFT) fail("VALIDATION_FAILED", "Delete the entry to remove its draft");
+  // Stages: the stage must exist, and the caller's role may be limited to some (lib/stages.ts).
+  if (!environment.stages.some((stage) => stage.apiId === fromStage)) {
+    fail("VALIDATION_FAILED", `Can't unpublish from stage "${fromStage}"`);
+  }
+  await assertCanPublishToStage(ctx, { projectId: entry.projectId, userId, stage: fromStage });
+  // Content freeze: unpublishing from this stage may be frozen (lib/freezes.ts).
+  await assertWritable(ctx, {
+    environment,
+    modelId: entry.modelId,
+    action: "unpublish",
+    stage: fromStage,
+    userId,
+    entryId: entry._id,
+  });
   const docs = await ctx.db
     .query("entryDocuments")
     .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", fromStage))
@@ -465,7 +513,16 @@ export async function unpublishEntry(
 
 export async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<void> {
   const { entry, environment, userId } = args;
-  await deleteEntryEverywhere(ctx, entry._id);
+  // Content freeze: deleting edits the draft and unpublishes every stage (lib/freezes.ts).
+  await assertWritable(ctx, {
+    environment,
+    modelId: entry.modelId,
+    action: "delete",
+    userId,
+    entryId: entry._id,
+  });
+  // Trash: deleting moves the entry to the trash; it's purged later (lib/trash.ts).
+  await moveToTrash(ctx, args);
   await audit(ctx, {
     projectId: entry.projectId,
     environmentId: entry.environmentId,

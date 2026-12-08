@@ -133,6 +133,128 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
         ? `made ${d.after.length} model${d.after.length === 1 ? "" : "s"} public`
         : "turned public API access off",
   },
+  // Stages (convex/stages.ts)
+  "stage.create": { label: "Stage added", describe: (d) => `added the stage${quoted(d.stage)}` },
+  "stage.update": {
+    label: "Stage changed",
+    describe: (d) => `changed the stage${quoted(d.stage)}`,
+  },
+  "stage.reorder": { label: "Stages reordered", describe: () => "reordered the stages" },
+  "stage.delete": {
+    label: "Stage deleted",
+    describe: (d) =>
+      `deleted the stage${quoted(d.stage)}${typeof d.entries === "number" && d.entries > 0 ? `, taking ${d.entries} ${d.entries === 1 ? "entry" : "entries"} out of it` : ""}`,
+  },
+  // Versions, trash, duplicate, copy and templates
+  "entry.restoreVersion": {
+    label: "Version restored",
+    describe: (d) =>
+      `restored ${Array.isArray(d.fields) ? `${d.fields.length} field${d.fields.length === 1 ? "" : "s"} of ` : ""}an entry from its ${text(d.version) || "history"}${d.locale ? ` (${text(d.locale)})` : ""}`,
+  },
+  "entry.restore": {
+    label: "Entry restored",
+    describe: (d) =>
+      `restored an entry from the trash${Array.isArray(d.stages) && d.stages.length > 0 ? ` into ${d.stages.join(", ")}` : ""}`,
+  },
+  "entry.purge": {
+    label: "Entry deleted for good",
+    describe: () => "deleted an entry from the trash for good",
+  },
+  "entry.duplicate": { label: "Entry duplicated", describe: () => "duplicated an entry" },
+  "entry.copy": {
+    label: "Entry copied",
+    describe: () => "copied an entry from another environment",
+  },
+  "template.create": {
+    label: "Entry template created",
+    describe: (d) => `saved the ${text(d.model) || "entry"} template${quoted(d.name)}`,
+  },
+  "template.delete": {
+    label: "Entry template deleted",
+    describe: (d) => `deleted the ${text(d.model) || "entry"} template${quoted(d.name)}`,
+  },
+  // Scheduling and releases
+  "schedule.create": {
+    label: "Publish scheduled",
+    describe: (d) =>
+      `scheduled an entry to ${text(d.action) || "publish"}${typeof d.runAt === "number" ? ` on ${new Date(d.runAt).toLocaleString()}` : ""}`,
+  },
+  "schedule.update": {
+    label: "Schedule moved",
+    describe: (d) =>
+      `moved a scheduled ${text(d.action) || "publish"}${typeof d.runAt === "number" ? ` to ${new Date(d.runAt).toLocaleString()}` : ""}`,
+  },
+  "schedule.cancel": {
+    label: "Schedule cancelled",
+    describe: (d) => `cancelled a scheduled ${text(d.action) || "publish"}`,
+  },
+  "schedule.fail": {
+    label: "Scheduled action failed",
+    describe: (d) =>
+      `couldn't ${text(d.action) || "publish"} an entry as scheduled${d.message ? `: ${text(d.message)}` : ""}`,
+  },
+  "release.create": {
+    label: "Release created",
+    describe: (d) => `created the release${quoted(d.name)}`,
+  },
+  "release.update": {
+    label: "Release changed",
+    describe: (d) => `changed the release${quoted(d.name)}`,
+  },
+  "release.delete": {
+    label: "Release deleted",
+    describe: (d) => `deleted the release${quoted(d.name)}`,
+  },
+  "release.merge": {
+    label: "Releases merged",
+    describe: (d) =>
+      `merged${quoted(d.from)} into${quoted(d.into)}${typeof d.moved === "number" ? ` (${d.moved} ${d.moved === 1 ? "entry" : "entries"} moved)` : ""}`,
+  },
+  "release.schedule": {
+    label: "Release scheduled",
+    describe: (d) =>
+      typeof d.runAt === "number"
+        ? `scheduled the release${quoted(d.name)} for ${new Date(d.runAt).toLocaleString()}`
+        : `unscheduled the release${quoted(d.name)}`,
+  },
+  "release.run": { label: "Release run", describe: (d) => `ran the release${quoted(d.name)}` },
+  "release.item.remove": {
+    label: "Release entry removed",
+    describe: (d) =>
+      `removed a deleted entry from the release${quoted(d.name)}${d.reason ? ` (${text(d.reason)})` : ""}`,
+  },
+  // Content freeze and find & replace
+  "freeze.create": {
+    label: "Content freeze created",
+    describe: (d) => `created the content freeze${quoted(d.name)}`,
+  },
+  "freeze.update": {
+    label: "Content freeze changed",
+    describe: (d) => `changed the content freeze${quoted(d.name)}`,
+  },
+  "freeze.end": {
+    label: "Content freeze ended",
+    describe: (d) => `ended the content freeze${quoted(d.name)}`,
+  },
+  "freeze.delete": {
+    label: "Content freeze deleted",
+    describe: (d) => `deleted the content freeze${quoted(d.name)}`,
+  },
+  "freeze.override": {
+    label: "Freeze override granted",
+    describe: (d) =>
+      `allowed changes during the content freeze${quoted(d.name)}${d.note ? `: ${text(d.note)}` : ""}`,
+  },
+  "freeze.bypass": {
+    label: "Freeze bypassed",
+    describe: (d) =>
+      `made a ${text(d.action) || "change"}${d.stage ? ` to ${text(d.stage)}` : ""} during the content freeze${quoted(d.name)}`,
+  },
+  "content.replace": {
+    label: "Find & replace",
+    describe: (d) =>
+      `replaced${quoted(d.find)} with${quoted(d.replace) || " nothing"}${typeof d.replaced === "number" ? ` (${d.replaced} match${d.replaced === 1 ? "" : "es"}${Array.isArray(d.entries) ? ` in ${d.entries.length} ${d.entries.length === 1 ? "entry" : "entries"}` : ""})` : ""}`,
+  },
 };
 
 /** The target types audit entries use, with the label the Studio shows. */
@@ -149,6 +271,9 @@ const TARGET_TYPES: Record<string, string> = {
   asset: "Asset",
   webhook: "Webhook",
   componentPreset: "Block preset",
+  release: "Release",
+  freeze: "Content freeze",
+  entryTemplate: "Entry template",
 };
 
 const RANGES = [
