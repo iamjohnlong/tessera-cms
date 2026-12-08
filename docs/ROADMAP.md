@@ -45,6 +45,8 @@ Everything below is built, except email notifications (COL-05 email), which are 
 
 ## P2 — Hygraph parity (and past it)
 
+In progress. Done: the publishing line below (PUB-02, 04, 05, 07; ED-08..12; the dashboard so far covers entries, recent edits and scheduled items).
+
 - **Modeling:** taxonomies, hierarchies, conditional fields, schema import, schema lint (MOD-07, 12, 14, 16, 17). Remote fields and external references (FT-18, FT-21).
 - **Publishing:** custom stages, scheduling, releases, scheduled view, version diff/restore, trash, Content Freeze, find/replace, dashboard (PUB-02, 04, 05, 07; ED-08..13).
 - **Workflows & governance:** workflows (WF-01, 02), Brand Kit (WF-06), content and field-level permissions, SSO/SCIM, RLS (SEC-03, 04, 10, 13).
