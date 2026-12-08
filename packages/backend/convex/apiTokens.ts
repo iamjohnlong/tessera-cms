@@ -10,6 +10,7 @@ import {
   TOKEN_PREFIX,
 } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
+import { assertNotBroader, roleRestrictions } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 
 /**
@@ -32,6 +33,8 @@ const tokenV = v.object({
   stages: v.array(v.string()),
   expiresAt: v.optional(v.number()),
   lastUsedAt: v.optional(v.number()),
+  /** The custom role whose content rules and field access the token follows. */
+  roleId: v.optional(v.id("roles")),
 });
 
 export const list = query({
@@ -60,6 +63,8 @@ export const create = mutation({
     permissions: v.array(v.string()),
     stages: v.array(v.string()),
     expiresAt: v.optional(v.number()),
+    /** A custom role whose content rules and field access the token follows. */
+    roleId: v.optional(v.id("roles")),
   },
   returns: v.object({ tokenId: v.id("apiTokens"), token: v.string() }),
   handler: async (ctx, args) => {
@@ -87,6 +92,28 @@ export const create = mutation({
     if (args.expiresAt !== undefined && args.expiresAt <= Date.now()) {
       fail("VALIDATION_FAILED", "The expiry must be in the future");
     }
+    // Content permissions (lib/contentRules.ts): a token can follow a custom role's rules and
+    // field access; it can't have permissions that role lacks, nor go beyond the creator's.
+    const role = args.roleId ? await ctx.db.get(args.roleId) : null;
+    if (args.roleId && (!role || role.projectId !== environment.projectId)) {
+      fail("NOT_FOUND", "Role not found");
+    }
+    if (role) {
+      if (role.system) fail("VALIDATION_FAILED", "A token can follow a custom role only");
+      const beyond = args.permissions.filter(
+        (permission) => !role.permissions.includes(permission),
+      );
+      if (beyond.length > 0) {
+        fail("VALIDATION_FAILED", `${role.name} doesn't allow ${beyond.join(", ")}`);
+      }
+    }
+    await assertNotBroader(ctx, {
+      projectId: environment.projectId,
+      userId: access.userId,
+      permissions: args.permissions,
+      restrictions: role ? roleRestrictions(role) : null,
+      what: role ? "create this token" : "create a token without a role",
+    });
 
     const token = generateSecret(TOKEN_PREFIX);
     const tokenId = await ctx.db.insert("apiTokens", {
@@ -98,6 +125,7 @@ export const create = mutation({
       permissions: [...new Set(args.permissions)],
       stages: [...new Set(args.stages)],
       ...(args.expiresAt !== undefined ? { expiresAt: args.expiresAt } : {}),
+      ...(role ? { roleId: role._id } : {}),
       createdBy: access.userId,
     });
     await audit(ctx, {
@@ -107,7 +135,12 @@ export const create = mutation({
       action: "token.create",
       targetType: "apiToken",
       targetId: tokenId,
-      details: { name, permissions: args.permissions, stages: args.stages },
+      details: {
+        name,
+        permissions: args.permissions,
+        stages: args.stages,
+        ...(role ? { role: role.name } : {}),
+      },
     });
     return { tokenId, token };
   },

@@ -11,12 +11,11 @@ import { loadSnapshot } from "./lib/snapshot";
 
 /**
  * Localization support: an entry's publish status per locale, copying values from the default
- * locale into the others, and the environment's glossary and brand voice that AI translation
- * follows (edited in Settings → Locales).
+ * locale into the others, and the environment's glossary that AI translation follows (edited in
+ * Settings → Locales). The voice it writes in is the brand kit's (convex/brandKit.ts).
  */
 
 const MAX_TERMS = 1000;
-const MAX_VOICE_LENGTH = 4000;
 
 /** A stored value that counts as no value: absent, null, "" or an empty list. */
 const isEmptyValue = (value: unknown) =>
@@ -153,7 +152,7 @@ export const copyToLocales = mutation({
   },
 });
 
-/** The environment's glossary and brand voice; empty until someone saves one. */
+/** The environment's translation glossary; empty until someone saves one. */
 export const glossary = query({
   args: { environmentId: v.id("environments") },
   returns: glossaryV,
@@ -166,7 +165,7 @@ export const glossary = query({
       .withIndex("by_environment", (q) => q.eq("environmentId", environmentId))
       .unique();
     if (!row) return EMPTY_GLOSSARY;
-    return { voice: row.voice, terms: row.terms, doNotTranslate: row.doNotTranslate };
+    return { terms: row.terms, doNotTranslate: row.doNotTranslate };
   },
 });
 
@@ -181,10 +180,6 @@ export const saveGlossary = mutation({
     const environment = await ctx.db.get(args.environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
     const { userId } = await requirePermission(ctx, environment.projectId, "settings:write");
-    const voice = args.glossary.voice.trim();
-    if (voice.length > MAX_VOICE_LENGTH) {
-      fail("VALIDATION_FAILED", `Keep the brand voice under ${MAX_VOICE_LENGTH} characters`);
-    }
     const locales: Partial<Record<string, true>> = Object.fromEntries(
       environment.locales.map((locale) => [locale.code, true]),
     );
@@ -222,7 +217,7 @@ export const saveGlossary = mutation({
       .query("glossaries")
       .withIndex("by_environment", (q) => q.eq("environmentId", environment._id))
       .unique();
-    const value = { voice, terms, doNotTranslate, updatedBy: userId };
+    const value = { terms, doNotTranslate, updatedBy: userId };
     if (row) await ctx.db.patch(row._id, value);
     else {
       await ctx.db.insert("glossaries", {

@@ -12,6 +12,7 @@ import {
 import { requirePermission } from "./lib/access";
 import { generateSecret, hashToken, TOKEN_LOOKUP_LENGTH, TOKEN_PREFIX } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
+import { restrictingRoleId } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
 
@@ -162,6 +163,8 @@ async function insertPreviewToken(
   },
 ) {
   const token = generateSecret(TOKEN_PREFIX);
+  // Content permissions: a restricted member's previews read what they can (lib/contentRules.ts).
+  const roleId = await restrictingRoleId(ctx, environment.projectId, fields.userId);
   const tokenId = await ctx.db.insert("apiTokens", {
     projectId: environment.projectId,
     environmentId: environment._id,
@@ -174,6 +177,7 @@ async function insertPreviewToken(
     expiresAt: fields.expiresAt,
     createdBy: fields.userId,
     kind: fields.kind,
+    ...(roleId ? { roleId } : {}),
   });
   return { tokenId, token };
 }

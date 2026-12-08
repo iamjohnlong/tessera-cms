@@ -16,6 +16,7 @@ import {
   type Where,
   whereKeys,
 } from "./lib/contentQuery";
+import { contentGuard } from "./lib/contentRules";
 import { localeChain } from "./lib/entryView";
 import {
   createEntry,
@@ -41,6 +42,7 @@ import {
 } from "./lib/restApi";
 import { loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
+import { moveEntryToStep } from "./lib/workflowMoves";
 
 /**
  * The REST Content API: `/rest/v1/<collection>` for a model's entries (`posts`, `posts/<id>`,
@@ -63,6 +65,8 @@ const STATUS: Record<string, number> = {
   VALIDATION_FAILED: 422,
   DOCUMENT_TOO_LARGE: 422,
   CONTENT_FROZEN: 423,
+  WORKFLOW_LOCKED: 423,
+  WORKFLOW_REQUIRED: 409,
 };
 
 const responseV = v.object({ status: v.number(), body: v.string() });
@@ -243,13 +247,24 @@ async function scopeOf(
   stage: string,
   chain: string[],
 ): Promise<QueryScope> {
+  const snapshot = await loadSnapshot(ctx, caller.environment._id);
   return {
     ctx,
-    snapshot: await loadSnapshot(ctx, caller.environment._id),
+    snapshot,
     environment: caller.environment,
     stage,
     chain,
     views: new Map(),
+    // Content permissions of the token (lib/contentRules.ts); public reads have none.
+    ...(caller.token
+      ? {
+          guard: await contentGuard(ctx, {
+            environment: caller.environment,
+            principal: { kind: "token", tokenId: caller.token._id },
+            snapshot,
+          }),
+        }
+      : {}),
   };
 }
 
@@ -430,6 +445,25 @@ export const write = internalMutation({
         const entry = await existing(from);
         await unpublishEntry(ctx, { ...target, entry, fromStage: from, locales });
         return await result(200, entry._id, DRAFT);
+      }
+      // Review workflows: POST /<id>/transition { step, comment? } (lib/workflowMoves.ts).
+      if (path.action === "transition") {
+        if (method !== "POST" || !hasId)
+          throw new RestError("METHOD_NOT_ALLOWED", "POST to /<id>/transition");
+        const options = bodyObject(body);
+        if (typeof options.step !== "string") {
+          throw new RestError("BAD_REQUEST", "Send { step, comment? } with the step's API ID");
+        }
+        assertCan(caller, "content:update", DRAFT);
+        const entry = await existing(DRAFT);
+        const moved = await moveEntryToStep(ctx, {
+          entry,
+          environment,
+          actorId: userId,
+          step: options.step,
+          comment: typeof options.comment === "string" ? options.comment : undefined,
+        });
+        return ok(200, { data: moved });
       }
       if (path.action !== undefined) throw new RestError("NOT_FOUND", `No action "${path.action}"`);
 

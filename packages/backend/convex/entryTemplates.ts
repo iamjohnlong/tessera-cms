@@ -4,6 +4,7 @@ import { components } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
+import { actorGuard, writableData } from "./lib/contentRules";
 import { mapEntryData } from "./lib/entryCopy";
 import { getDocument, NEUTRAL_LOCALE } from "./lib/entryStore";
 import { assertLocale, createEntry, DRAFT, modelById } from "./lib/entryWrites";
@@ -99,6 +100,13 @@ export const save = mutation({
     const neutral = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
     const own = await getDocument(ctx, entry._id, DRAFT, args.locale);
     const data = toApi(model, snapshot, { ...neutral?.data, ...own?.data });
+    // Content permissions: a template holds only what the member can read (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    const target = { modelId: model.id, locale: args.locale, stage: DRAFT, data };
+    if (!guard.allows("read", target)) fail("NOT_FOUND", "Entry not found");
+    for (const [apiId, level] of Object.entries(guard.fields(model.id))) {
+      if (level === "hidden") delete data[apiId];
+    }
     for (const field of model.fields) {
       if (field.type === "slug" || (field.unique && UNIQUE_CAPABLE_TYPES[field.type])) {
         delete data[field.apiId];
@@ -169,12 +177,14 @@ export const createEntryFrom = mutation({
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = getModelByApiId(snapshot, template.modelApiId);
     const notes = new Set<string>();
-    const data = await mapEntryData(ctx, {
+    const mapped = await mapEntryData(ctx, {
       source: { snapshot, environmentId: null, model },
       target: { snapshot, environment, model },
       data: template.data,
       notes,
     });
+    // Content permissions: hidden and read-only fields start at their initial values.
+    const data = await writableData(ctx, { environment, userId, model, data: mapped });
     const entryId = await createEntry(ctx, {
       environment,
       userId,

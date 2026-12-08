@@ -10,10 +10,12 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import { actorGuard } from "./lib/contentRules";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
+import { currentStep, workflowOfModel } from "./lib/workflows";
 
 const MAX_PAGE_SIZE = 100;
 /** With filters, a page reads this many entries per row asked for, and returns the matches. */
@@ -39,9 +41,18 @@ export const rows = query({
   handler: async (ctx, args) => {
     const environment = await ctx.db.get(args.environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = getModelByApiId(snapshot, args.modelApiId);
+    // Content permissions: hidden fields can't be filtered or sorted on, and rows the caller
+    // can't read are left out like filtered ones (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    const limited = guard.fields(model.id);
+    const hidden = model.fields.filter((field) => limited[field.apiId] === "hidden");
+    const used = [args.sort.field, ...args.filters.map((filter) => filter.field)];
+    if (used.some((fieldId) => hidden.some((field) => field.id === fieldId))) {
+      fail("VALIDATION_FAILED", "You can't sort or filter on a field that's hidden for you");
+    }
     const problems = viewConfigProblems(model, {
       columns: [],
       filters: args.filters,
@@ -98,12 +109,18 @@ export const rows = query({
     }
 
     const chain = localeChain(environment, args.locale);
+    // Review workflows: each row's step, for the Step column and filter (lib/workflows.ts).
+    const workflow = await workflowOfModel(ctx, environment._id, model.id);
     const views = await Promise.all(
       result.page.map(async (entryId) => {
         const entry = await ctx.db.get(entryId);
-        return entry
+        const view = entry
           ? await describeEntry(ctx, { entry, snapshot, stage: args.stage, chain })
           : null;
+        const shown = view && guard.view(view);
+        return shown && entry && workflow
+          ? { ...shown, workflowStep: currentStep(workflow, entry).id }
+          : shown;
       }),
     );
     return {

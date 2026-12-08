@@ -29,6 +29,7 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "./parts";
+import { RoleAccessDrawer, RoleAccessSummary } from "./RoleAccess";
 
 interface Role {
   _id: Id<"roles">;
@@ -139,6 +140,8 @@ function RolesTable() {
                           </span>
                         )}
                       </Show>
+                      {/* Content permissions: content rules and field access (RoleAccess.tsx). */}
+                      <RoleAccessSummary role={role()} />
                     </div>
                   </td>
                   <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
@@ -154,8 +157,9 @@ function RolesTable() {
                       }
                     >
                       <div class="flex items-center justify-end gap-1">
-                        <div class={REVEAL_ON_HOVER}>
+                        <div class={`flex items-center gap-1 ${REVEAL_ON_HOVER}`}>
                           <RoleDrawer role={role()} />
+                          <RoleAccessDrawer role={role()} />
                         </div>
                         <RowMenu label={`Actions for role ${role().name}`}>
                           <MenuItem

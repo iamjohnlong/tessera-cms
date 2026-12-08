@@ -189,8 +189,11 @@ const serverTools = {
   }),
 };
 
-/** The agent for one turn: the server's tools plus the page tools the Studio declared. */
-function copilotAgent(pageTools: Doc<"copilotThreads">["pageTools"]) {
+/**
+ * The agent for one turn: the server's tools plus the page tools the Studio declared. `brand` is
+ * the brand kit as instructions, for the content the Copilot writes into entries' fields.
+ */
+function copilotAgent(pageTools: Doc<"copilotThreads">["pageTools"], brand = "") {
   const page: ToolSet = Object.fromEntries(
     pageTools.map(({ name, description, inputSchema }) => [
       name,
@@ -201,7 +204,9 @@ function copilotAgent(pageTools: Doc<"copilotThreads">["pageTools"]) {
   return new Agent<CopilotCtx>(components.agent, {
     name: "Copilot",
     languageModel: aiModel("copilot"),
-    instructions: INSTRUCTIONS,
+    instructions: brand
+      ? `${INSTRUCTIONS}\n\nWhen you write content into an entry's fields:\n${brand}`
+      : INSTRUCTIONS,
     tools: { ...serverTools, ...page },
     stopWhen: stepCountIs(12),
   });
@@ -379,7 +384,11 @@ export const respond = internalAction({
     if (!row?.promptMessageId) return null;
     const pageNames = new Set(row.pageTools.map((pageTool) => pageTool.name));
     try {
-      const result = await copilotAgent(row.pageTools).generateText(
+      // Brand kit (convex/brandKit.ts): what the Copilot writes into entries follows it.
+      const brand = await ctx.runQuery(internal.brandKit.instructionsFor, {
+        environmentId: row.environmentId,
+      });
+      const result = await copilotAgent(row.pageTools, brand).generateText(
         { ...ctx, environmentId: row.environmentId },
         { threadId: row.threadId, userId: row.userId },
         { promptMessageId: row.promptMessageId },

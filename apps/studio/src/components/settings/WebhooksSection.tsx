@@ -53,6 +53,7 @@ const EVENT_LABELS: Record<WebhookEvent, string> = {
   "entry.publish": "Entry published",
   "entry.unpublish": "Entry unpublished",
   "entry.delete": "Entry deleted",
+  "entry.transition": "Entry moved to a workflow step",
   "asset.create": "Asset uploaded",
   "asset.delete": "Asset deleted",
 };

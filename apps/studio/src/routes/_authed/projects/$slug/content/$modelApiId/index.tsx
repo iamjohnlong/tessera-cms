@@ -44,6 +44,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
+import { useVisibleModel } from "~/components/entries/contentAccess";
 import { EntryTemplatesMenu } from "~/components/entries/EntryTemplatesMenu";
 import { ModelFreezeBanner } from "~/components/freeze/Freeze";
 import { StageSwitch } from "~/components/stages/StageSwitch";
@@ -100,8 +101,10 @@ const PAGE_SIZE = 25;
 function EntriesPage() {
   const workspace = useWorkspace();
   const params = Route.useParams();
-  const model = () =>
-    workspace().snapshot.models.find((candidate) => candidate.apiId === params().modelApiId);
+  // Content permissions: fields hidden from the member have no column, filter or sort.
+  const model = useVisibleModel(() =>
+    workspace().snapshot.models.find((candidate) => candidate.apiId === params().modelApiId),
+  );
   return (
     <Show
       when={model()}

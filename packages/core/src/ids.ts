@@ -1,6 +1,7 @@
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-export type IdPrefix = "mdl" | "fld" | "enm" | "val" | "grp";
+/** `wfs`: a review workflow's step (the backend's workflows). */
+export type IdPrefix = "mdl" | "fld" | "enm" | "val" | "grp" | "wfs";
 
 /** Stable id for a schema element: `${prefix}_` plus 12 chars of [a-z0-9]. */
 export function newId(prefix: IdPrefix): string {

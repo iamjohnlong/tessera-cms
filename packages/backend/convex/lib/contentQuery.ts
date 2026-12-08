@@ -8,6 +8,7 @@ import {
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import type { ContentGuard } from "./contentRules";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { describeEntry, type EntryView } from "./entryView";
 import { describeInRelease, type ReleasePerspective } from "./releasePerspective";
@@ -42,6 +43,12 @@ export interface QueryScope {
   views: Map<string, Promise<EntryView | null>>;
   /** Read the stage as it will be once this release runs (the release perspective). */
   release?: ReleasePerspective | undefined;
+  /**
+   * Content permissions of the caller (lib/contentRules.ts): entries it can't read are left
+   * out, so a page can hold fewer entries than asked for while more remain; hidden fields are
+   * left out of the data and can't be filtered or ordered on.
+   */
+  guard?: ContentGuard | undefined;
 }
 
 /** The release's items still to run, by entry id; fails when the release doesn't exist. */
@@ -179,9 +186,11 @@ export function loadView(scope: QueryScope, id: string): Promise<EntryView | nul
         stage: scope.stage,
         chain: scope.chain,
       };
-      return item?.stage === scope.stage
-        ? await describeInRelease(scope.ctx, { ...target, item })
-        : await describeEntry(scope.ctx, target);
+      const view =
+        item?.stage === scope.stage
+          ? await describeInRelease(scope.ctx, { ...target, item })
+          : await describeEntry(scope.ctx, target);
+      return view && scope.guard ? scope.guard.view(view) : view;
     })();
     scope.views.set(key, view);
   }
@@ -203,8 +212,20 @@ export async function findEntries(
     throw new ContentQueryError("QUERY_TOO_BROAD", `skip + first can't exceed ${CANDIDATE_LIMIT}`);
   }
   const where = args.where && Object.keys(args.where).length > 0 ? args.where : null;
-  if (where) checkWhere(where, keys);
+  // Content permissions: hidden fields aren't filters (lib/contentRules.ts).
+  const limited = scope.guard?.fields(model.id) ?? {};
+  const visibleKeys = Object.values(limited).includes("hidden")
+    ? new Map(
+        [...keys].filter(
+          ([, key]) => key.target.kind !== "field" || limited[key.target.field.apiId] !== "hidden",
+        ),
+      )
+    : keys;
+  if (where) checkWhere(where, visibleKeys);
   const order = parseOrder(model, args.orderBy ?? "updatedAt_DESC");
+  if (typeof order.target !== "string" && limited[order.target.apiId] === "hidden") {
+    throw new ContentQueryError("BAD_REQUEST", `Can't order by "${order.target.apiId}"`);
+  }
 
   // In a release perspective the release's entries join every list, so the general path runs.
   const released = scope.release

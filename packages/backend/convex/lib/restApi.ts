@@ -111,6 +111,8 @@ async function populateFields(
   const fields: Record<string, unknown> = {};
   for (const field of model.fields) {
     if (select && !select.has(field.apiId)) continue;
+    // Content permissions: hidden fields aren't in the output at all (lib/contentRules.ts).
+    if (scope.guard?.fields(model.id)[field.apiId] === "hidden") continue;
     fields[field.apiId] = await populateValue(
       scope,
       field,
@@ -327,6 +329,42 @@ export function openApiDocument(
         },
       }),
     });
+    // Review workflows (docs/WORKFLOWS.md): moves the entry to a step of its model's workflow.
+    const transition = {
+      tags: tag,
+      operationId: `moveTo${name}Step`,
+      summary: `Move a ${name} to a workflow step`,
+      requestBody: {
+        required: true,
+        content: json({
+          type: "object",
+          required: ["step"],
+          properties: {
+            step: { type: "string", description: "The step's API ID, e.g. IN_REVIEW." },
+            comment: { type: "string" },
+          },
+        }),
+      },
+      responses: {
+        200: {
+          description: "The move: the step API IDs and the stages it published to",
+          content: json({
+            type: "object",
+            properties: {
+              data: {
+                type: "object",
+                properties: {
+                  from: { type: "string" },
+                  to: { type: "string" },
+                  publishedTo: { type: "array", items: { type: "string" } },
+                },
+              },
+            },
+          }),
+        },
+        ...errors,
+      },
+    };
 
     if (model.kind === "singleton") {
       paths[base] = {
@@ -370,6 +408,7 @@ export function openApiDocument(
           responses: { 200: { description: "The draft", content: one }, ...errors },
         },
       };
+      paths[`${base}/transition`] = { post: transition };
       continue;
     }
     const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
@@ -458,6 +497,7 @@ export function openApiDocument(
         responses: { 200: { description: "The draft", content: one }, ...errors },
       },
     };
+    paths[`${base}/{id}/transition`] = { parameters: [idParam], post: transition };
   }
 
   // Public readers can only read: keep each path's GET and drop paths without one.

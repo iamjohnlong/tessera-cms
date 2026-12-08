@@ -5,6 +5,8 @@ import { internal } from "./_generated/api";
 import { action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { aiModel, withModel } from "./lib/ai";
+import { brandInstructionsFor } from "./lib/brandKit";
+import { actorGuard } from "./lib/contentRules";
 import { describeEntry } from "./lib/entryView";
 import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
@@ -13,8 +15,9 @@ import { loadSnapshot } from "./lib/snapshot";
 
 /**
  * AI translation (L10N-05): suggestions for an entry's localized text fields in another locale,
- * following the environment's glossary and brand voice. Nothing is saved: the Studio shows
- * source and suggestion per field and applies the ones the person accepts.
+ * following the environment's glossary and its brand kit for the target locale. Nothing is
+ * saved: the Studio shows source and suggestion per field and applies the ones the person
+ * accepts.
  */
 
 /** Field types translation writes; rich text is translated text node by text node. */
@@ -43,14 +46,16 @@ const sourceV = v.object({
     }),
   ),
   glossary: glossaryV,
+  /** The brand kit as instructions for the target locale (lib/brandKit.ts). */
+  brand: v.string(),
 });
 
 /** What `sourceFor` returns; spelled out, since this file's action calls it. */
 type TranslationSource = Infer<typeof sourceV>;
 
 /**
- * The draft's values in `sourceLocale` for the fields to translate, with both languages and the
- * glossary, when the caller may write entries (actions pass their identity on).
+ * The draft's values in `sourceLocale` for the fields to translate, with both languages, the
+ * glossary and the brand kit, when the caller may write entries (actions pass their identity on).
  */
 export const sourceFor = internalQuery({
   args: {
@@ -65,7 +70,7 @@ export const sourceFor = internalQuery({
     if (!entry) fail("NOT_FOUND", "Entry not found");
     const environment = await ctx.db.get(entry.environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
-    await requirePermission(ctx, environment.projectId, "content:update");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:update");
     const languageOf = (code: string) => {
       const locale = environment.locales.find((candidate) => candidate.code === code);
       if (!locale) fail("VALIDATION_FAILED", `"${code}" isn't a locale here`);
@@ -80,15 +85,20 @@ export const sourceFor = internalQuery({
     const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
     if (!model) fail("NOT_FOUND", "The entry's model no longer exists");
     // Only the source locale's own values: a fallback would be another language.
-    const view = await describeEntry(ctx, {
+    const described = await describeEntry(ctx, {
       entry,
       snapshot,
       stage: DRAFT,
       chain: [args.sourceLocale],
     });
+    // Content permissions: only what the member can read is translated (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    const view = described && guard.view(described);
     if (!view) fail("NOT_FOUND", "The entry has no draft");
     const fields = args.fieldApiIds.map((apiId) => {
-      const field = model.fields.find((candidate) => candidate.apiId === apiId);
+      const field = model.fields.find(
+        (candidate) => candidate.apiId === apiId && guard.fields(model.id)[apiId] !== "hidden",
+      );
       if (!field) fail("NOT_FOUND", `${model.displayName} has no field "${apiId}"`);
       if (!field.localized) {
         fail(
@@ -117,9 +127,8 @@ export const sourceFor = internalQuery({
       sourceLanguage,
       targetLanguage,
       fields,
-      glossary: row
-        ? { voice: row.voice, terms: row.terms, doNotTranslate: row.doNotTranslate }
-        : EMPTY_GLOSSARY,
+      glossary: row ? { terms: row.terms, doNotTranslate: row.doNotTranslate } : EMPTY_GLOSSARY,
+      brand: await brandInstructionsFor(ctx, environment, args.targetLocale),
     };
   },
 });
@@ -265,7 +274,7 @@ export const fields = action({
         instructions: [
           `You translate the content of a ${source.model} in a CMS from ${source.sourceLanguage} into ${source.targetLanguage}.`,
           "Translate the meaning so it reads as if written in the target language, not word for word. Keep numbers, URLs, code and placeholders like {name} as they are.",
-          source.glossary.voice ? `Write in the brand's voice:\n${source.glossary.voice}` : "",
+          source.brand,
           terms.length > 0
             ? `Use these approved translations of glossary terms:\n${terms.join("\n")}`
             : "",

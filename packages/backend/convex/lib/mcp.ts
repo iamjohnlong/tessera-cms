@@ -331,6 +331,33 @@ const TOOLS: Tool[] = [
       ),
   },
   {
+    name: "move_entry_step",
+    description:
+      "Moves an entry to a step of its model's review workflow (by the step's API ID, e.g. IN_REVIEW), with an optional comment. Steps that publish publish the draft in the same move; it fails if the move isn't allowed or the draft can't be published.",
+    permission: "content:update",
+    inputSchema: {
+      type: "object",
+      properties: {
+        model: modelArg,
+        id: idArg,
+        step: { type: "string", description: "The target step's API ID." },
+        comment: { type: "string", description: "Why, shown in the entry's workflow history." },
+      },
+      required: ["model", "step"],
+    },
+    run: async (session, args) =>
+      write(
+        session,
+        "POST",
+        entryPath(session, args, "transition"),
+        {},
+        {
+          step: text(args.step) ?? "",
+          ...(text(args.comment) ? { comment: args.comment } : {}),
+        },
+      ),
+  },
+  {
     name: "delete_entry",
     description: "Deletes an entry with its drafts, published versions and every locale.",
     permission: "content:delete",

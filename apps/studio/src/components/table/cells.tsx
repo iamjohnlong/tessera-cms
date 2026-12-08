@@ -11,6 +11,7 @@ import { CheckboxControl, RelativeTime, StatusBadge } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { CustomStageBadges } from "~/components/stages/stageParts";
+import { StepCell } from "~/components/workflows/workflowParts";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { entryStatus } from "~/lib/status";
@@ -21,6 +22,7 @@ export const SYSTEM_LABELS: Record<SystemColumn, string> = {
   createdAt: "Created",
   publishedAt: "Published",
   stages: "Status",
+  workflowStep: "Step",
 };
 
 export interface Row {
@@ -29,6 +31,8 @@ export interface Row {
   updatedAt: number;
   publishedAt: number | null;
   documentInStages: string[];
+  /** Review workflows: the step the entry is in (convex/contentTable.ts). */
+  workflowStep?: string | null;
   data: Record<string, unknown>;
 }
 
@@ -120,7 +124,7 @@ export function useEnumLabels() {
 export function SystemCell(props: { column: SystemColumn; row: Row }) {
   const time = () => {
     const column = props.column;
-    return column === "stages" ? null : props.row[column];
+    return column === "stages" || column === "workflowStep" ? null : props.row[column];
   };
   return (
     <Switch
@@ -140,6 +144,9 @@ export function SystemCell(props: { column: SystemColumn; row: Row }) {
           />
           <CustomStageBadges stages={props.row.documentInStages} />
         </span>
+      </Match>
+      <Match when={props.column === "workflowStep"}>
+        <StepCell stepId={props.row.workflowStep} />
       </Match>
     </Switch>
   );

@@ -2,6 +2,7 @@ import { OWNER_ROLE, type Permission } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { requireAll, rolePermissions } from "./access";
+import { assertNotBroader, roleRestrictions } from "./contentRules";
 import { fail } from "./errors";
 import { checkPublishStages, rolePublishStages } from "./stages";
 
@@ -28,6 +29,14 @@ export async function grantableRole(
     userId: access.userId,
     permissions: rolePermissions(role),
     publishStages: rolePublishStages(role),
+  });
+  // Nor broader content rules or field access than the caller's (lib/contentRules.ts).
+  await assertNotBroader(ctx, {
+    projectId,
+    userId: access.userId,
+    permissions: rolePermissions(role),
+    restrictions: roleRestrictions(role),
+    what: `give the ${role.name} role`,
   });
   return role;
 }

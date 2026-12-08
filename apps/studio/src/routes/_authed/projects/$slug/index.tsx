@@ -26,6 +26,7 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show } from "solid-js";
 import { UpcomingCard } from "~/components/publishing/Agenda";
+import { WaitingCard } from "~/components/workflows/WaitingCard";
 import { api } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
@@ -89,6 +90,8 @@ function ProjectHome() {
         <StatGrid overview={overview.data} />
         <div class="grid gap-6 lg:grid-cols-3">
           <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+            {/* Review workflows: entries waiting for this person (components/workflows). */}
+            <WaitingCard />
             <RecentlyEdited overview={overview.data} />
             {/* The next scheduled publishes and releases (components/publishing). */}
             <UpcomingCard />

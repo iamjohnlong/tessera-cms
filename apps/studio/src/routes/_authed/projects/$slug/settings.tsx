@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/solid-router";
 import { Badge, Icon, type IconName, Page, PageHeader } from "@tessera/ui";
-import { createEffect, For, Match, Switch } from "solid-js";
+import { createEffect, For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { AuditSection } from "~/components/settings/AuditSection";
+import { BrandKitSection } from "~/components/settings/BrandKitSection";
 import { FreezeSection } from "~/components/settings/FreezeSection";
 import { GeneralSection } from "~/components/settings/GeneralSection";
 import { LocalesSection } from "~/components/settings/LocalesSection";
@@ -14,13 +15,16 @@ import { RolesSection } from "~/components/settings/RolesSection";
 import { StagesSection } from "~/components/settings/StagesSection";
 import { TransferSection } from "~/components/settings/TransferSection";
 import { WebhooksSection } from "~/components/settings/WebhooksSection";
+import { WorkflowsSection } from "~/components/settings/WorkflowsSection";
 import { useWorkspace } from "~/lib/workspace";
 
 const SECTION_IDS = [
   "general",
   "locales",
+  "brand-kit",
   "stages",
   "content-freeze",
+  "workflows",
   "previews",
   "members",
   "roles",
@@ -33,19 +37,75 @@ const SECTION_IDS = [
 type SectionId = (typeof SECTION_IDS)[number];
 
 /** The settings sections in nav order; `permission` hides a section from those without it. */
-const SECTIONS: { id: SectionId; label: string; icon: IconName; permission?: string }[] = [
-  { id: "general", label: "General", icon: "settings" },
-  { id: "locales", label: "Locales", icon: "globe", permission: "settings:read" },
-  { id: "stages", label: "Stages", icon: "layers", permission: "settings:read" },
-  { id: "content-freeze", label: "Content freeze", icon: "snowflake", permission: "settings:read" },
-  { id: "previews", label: "Previews", icon: "eye", permission: "settings:read" },
-  { id: "members", label: "Members", icon: "users" },
-  { id: "roles", label: "Roles", icon: "shield", permission: "settings:read" },
-  { id: "api-tokens", label: "API tokens", icon: "key", permission: "settings:read" },
-  { id: "webhooks", label: "Webhooks", icon: "zap", permission: "settings:read" },
-  { id: "public-api", label: "Public API", icon: "link", permission: "settings:read" },
-  { id: "audit-log", label: "Audit log", icon: "history", permission: "audit:read" },
-  { id: "import-export", label: "Import & export", icon: "upload", permission: "content:read" },
+const SECTIONS: {
+  id: SectionId;
+  label: string;
+  icon: IconName;
+  group: string;
+  permission?: string;
+}[] = [
+  { id: "general", label: "General", icon: "settings", group: "Project" },
+  { id: "locales", label: "Locales", icon: "globe", group: "Project", permission: "settings:read" },
+  { id: "stages", label: "Stages", icon: "layers", group: "Project", permission: "settings:read" },
+  {
+    id: "brand-kit",
+    label: "Brand kit",
+    icon: "type",
+    group: "Content",
+    permission: "settings:read",
+  },
+  {
+    id: "workflows",
+    label: "Workflows",
+    icon: "gitBranch",
+    group: "Content",
+    permission: "settings:read",
+  },
+  {
+    id: "content-freeze",
+    label: "Content freeze",
+    icon: "snowflake",
+    group: "Content",
+    permission: "settings:read",
+  },
+  { id: "previews", label: "Previews", icon: "eye", group: "Content", permission: "settings:read" },
+  { id: "members", label: "Members", icon: "users", group: "Access" },
+  { id: "roles", label: "Roles", icon: "shield", group: "Access", permission: "settings:read" },
+  {
+    id: "api-tokens",
+    label: "API tokens",
+    icon: "key",
+    group: "Access",
+    permission: "settings:read",
+  },
+  {
+    id: "public-api",
+    label: "Public API",
+    icon: "link",
+    group: "Access",
+    permission: "settings:read",
+  },
+  {
+    id: "webhooks",
+    label: "Webhooks",
+    icon: "zap",
+    group: "Integrations",
+    permission: "settings:read",
+  },
+  {
+    id: "import-export",
+    label: "Import & export",
+    icon: "upload",
+    group: "Integrations",
+    permission: "content:read",
+  },
+  {
+    id: "audit-log",
+    label: "Audit log",
+    icon: "history",
+    group: "Monitoring",
+    permission: "audit:read",
+  },
 ];
 
 /** `section` picks the section shown; without it, a `#section` hash does (older links). */
@@ -109,22 +169,33 @@ function SettingsPage() {
             class="flex gap-5 overflow-x-auto [scrollbar-width:none] md:flex-col md:gap-0.5 md:overflow-visible"
           >
             <For each={sections()}>
-              {(section) => (
-                <li class="shrink-0">
-                  <Link
-                    to="/projects/$slug/settings"
-                    params={{ slug: params().slug }}
-                    search={(prev) => ({ ...prev, section: section.id })}
-                    class={NAV_ITEM_CLASS}
-                    aria-current={active() === section.id ? "page" : undefined}
-                  >
-                    <Icon
-                      name={section.icon}
-                      class="size-4 shrink-0 group-aria-[current=page]/nav:text-brand"
-                    />
-                    {section.label}
-                  </Link>
-                </li>
+              {(section, index) => (
+                <>
+                  {/* A heading where the group changes; the small-screen tab row stays flat. */}
+                  <Show when={sections()[index() - 1]?.group !== section.group}>
+                    <li
+                      aria-hidden="true"
+                      class="hidden px-2.5 pt-4 pb-1 text-[11px] font-medium tracking-wide text-muted/80 uppercase first:pt-0 md:block"
+                    >
+                      {section.group}
+                    </li>
+                  </Show>
+                  <li class="shrink-0">
+                    <Link
+                      to="/projects/$slug/settings"
+                      params={{ slug: params().slug }}
+                      search={(prev) => ({ ...prev, section: section.id })}
+                      class={NAV_ITEM_CLASS}
+                      aria-current={active() === section.id ? "page" : undefined}
+                    >
+                      <Icon
+                        name={section.icon}
+                        class="size-4 shrink-0 group-aria-[current=page]/nav:text-brand"
+                      />
+                      {section.label}
+                    </Link>
+                  </li>
+                </>
               )}
             </For>
           </ul>
@@ -136,6 +207,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "locales"}>
               <LocalesSection />
+            </Match>
+            <Match when={active() === "brand-kit"}>
+              <BrandKitSection />
             </Match>
             <Match when={active() === "stages"}>
               <StagesSection />
@@ -166,6 +240,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "content-freeze"}>
               <FreezeSection />
+            </Match>
+            <Match when={active() === "workflows"}>
+              <WorkflowsSection />
             </Match>
           </Switch>
         </div>

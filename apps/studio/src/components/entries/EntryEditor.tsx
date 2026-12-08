@@ -32,6 +32,12 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import {
+  BrandKitFeed,
+  createEntryBrand,
+  EntryBrandContext,
+  FieldBrandIssues,
+} from "~/components/brand/EntryBrand";
 import { createFreezeGuard } from "~/components/freeze/Freeze";
 import { EntryPublishingDialogs } from "~/components/publishing/EntryPublishing";
 import { openEntryPublishing } from "~/components/publishing/shared";
@@ -39,6 +45,7 @@ import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { StageMenuItems, usePublishableStages } from "~/components/stages/EntryStages";
 import { CustomStageBadges } from "~/components/stages/stageParts";
 import { toastMovedToTrash } from "~/components/trash/trashToast";
+import { createEntryWorkflow } from "~/components/workflows/EntryWorkflow";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -46,6 +53,7 @@ import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
 import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
+import { LockedFields, useContentAccess } from "./contentAccess";
 import { type EntryCopyDialog, EntryCopyDialogs, EntryCopyMenuItems } from "./EntryCopyActions";
 import {
   countErrors,
@@ -153,12 +161,23 @@ export function EntryEditor(props: {
   onCompareChange?: (locale: string | undefined) => void;
 }) {
   const workspace = useWorkspace();
+  // Content permissions: hidden and read-only fields, and what the rules allow (contentAccess.ts).
+  const access = useContentAccess(
+    () => props.model,
+    () => props.entry?.id ?? null,
+    () => props.locale,
+  );
   const can = (permission: string) => workspace().permissions.some((held) => held === permission);
   // Content freeze: banners, frozen controls disabled, and overrides for exempt roles.
   const freeze = createFreezeGuard(() => props.model.id);
   // A new entry is created on its first save; an existing one is updated.
-  const mayEdit = () => can(props.entry || createdId() ? "content:update" : "content:create");
-  const canSave = () => mayEdit() && !freeze.locked("edit");
+  const mayEdit = () =>
+    can(props.entry || createdId() ? "content:update" : "content:create") && access.canUpdate();
+  const canSave = () => mayEdit() && !freeze.locked("edit") && !workflow.locked();
+  /** Fields that can't be edited: a workflow step locks them, the rules deny editing this
+   * locale, or the field is read-only for the member (contentAccess.ts). */
+  const fieldLocked = (apiId: string) =>
+    workflow.locked() || !access.canUpdate() || access.field(apiId) === "readOnly";
   const create = freeze.guard(useConvexMutation(api.entries.create));
   const update = freeze.guard(useConvexMutation(api.entries.update));
   const publish = freeze.guard(useConvexMutation(api.entries.publish));
@@ -234,10 +253,17 @@ export function EntryEditor(props: {
       await reportCreated();
     },
   });
+  // Brand kit: the form's text checked live against the kit (components/brand).
+  const brand = createEntryBrand({
+    model: () => props.model,
+    values: () => form.values(),
+    locale: () => props.locale,
+    setValue: (apiId, value) => form.setValue(apiId, value),
+  });
 
   const isPublished = () => props.entry?.documentInStages.includes("PUBLISHED") ?? false;
   // Stages: where this person may publish. Until that's known, assume Published (the usual case).
-  const publishStages = usePublishableStages();
+  const publishStages = access.publishable(usePublishableStages());
   const canPublishLive = () => publishStages()?.some((s) => s.apiId === "PUBLISHED") ?? true;
   /** The Publish button's stage when it can't be Published: the first stage allowed. */
   const buttonStage = () => (canPublishLive() ? undefined : publishStages()?.[0]);
@@ -275,7 +301,9 @@ export function EntryEditor(props: {
         ? "Fix the highlighted fields"
         : appError.code === "CONTENT_FROZEN"
           ? "Content is frozen"
-          : "Something went wrong",
+          : appError.code === "WORKFLOW_LOCKED" || appError.code === "WORKFLOW_REQUIRED"
+            ? "The workflow doesn't allow this"
+            : "Something went wrong",
       { description: appError.message },
     );
   };
@@ -343,6 +371,8 @@ export function EntryEditor(props: {
   // A new entry waits for its first explicit save, so typing doesn't create entries.
   const savedId = () => props.entry?.id ?? createdId();
   const setFocusField = usePresence(savedId);
+  // Review workflows: the step pill, moves in place of Publish, and locked steps.
+  const workflow = createEntryWorkflow(() => props.model.id, savedId);
   const autosaving = () => Boolean(props.entry || createdId()) && canSave();
   const autosave = async () => {
     if (busy()) return;
@@ -574,8 +604,12 @@ export function EntryEditor(props: {
     <div class={compareLocale() ? "grid items-start gap-x-8 gap-y-2 lg:grid-cols-2" : "contents"}>
       {/* Focus inside a field is shared with the others who have the entry open; hover
                 and focus reveal its actions. */}
-      <div
-        class="group/field min-w-0"
+      {/* Review workflows: a locked step disables the field's controls. */}
+      {/* Content permissions: a read-only field, or a locale the rules don't let the member
+                edit, disables the field's controls too. */}
+      <fieldset
+        disabled={fieldLocked(field.apiId)}
+        class="group/field m-0 min-w-0 border-0 p-0"
         onFocusIn={() => setFocusField(field.apiId)}
         onFocusOut={(event) => {
           const next = event.relatedTarget;
@@ -644,7 +678,8 @@ export function EntryEditor(props: {
             </>
           }
         />
-      </div>
+        <FieldBrandIssues field={field} />
+      </fieldset>
       <Show when={compareLocale()}>
         {(code) => (
           <Show when={savedId()}>
@@ -657,16 +692,23 @@ export function EntryEditor(props: {
 
   /** A panel's fields, then its sections. */
   const renderPanel = (panel: FieldPanel) => (
-    <>
-      <For each={panel.fields}>{(field) => renderField(field)}</For>
-      <For each={panel.sections}>
-        {(section) => (
-          <FieldSection group={section.group} errors={countErrors(form.errors(), section.fields)}>
-            <For each={section.fields}>{(field) => renderField(field)}</For>
-          </FieldSection>
-        )}
-      </For>
-    </>
+    <EntryBrandContext value={brand}>
+      <LockedFields value={fieldLocked}>
+        {/* Content permissions: hidden fields aren't shown at all. */}
+        <For each={panel.fields.filter((field) => access.field(field.apiId) !== "hidden")}>
+          {(field) => renderField(field)}
+        </For>
+        <For each={panel.sections}>
+          {(section) => (
+            <FieldSection group={section.group} errors={countErrors(form.errors(), section.fields)}>
+              <For each={section.fields.filter((field) => access.field(field.apiId) !== "hidden")}>
+                {(field) => renderField(field)}
+              </For>
+            </FieldSection>
+          )}
+        </For>
+      </LockedFields>
+    </EntryBrandContext>
   );
 
   return (
@@ -691,6 +733,12 @@ export function EntryEditor(props: {
               <CustomStageBadges stages={props.entry?.documentInStages ?? []} />
             </span>
           </Show>
+          {/* Review workflows: the entry's step (the first step for a new entry). */}
+          <Show when={workflow.applies()}>
+            <span class="hidden sm:flex">
+              <workflow.Pill />
+            </span>
+          </Show>
           <Show when={autosaving()}>
             <span
               role="status"
@@ -709,6 +757,12 @@ export function EntryEditor(props: {
           </Show>
           <Show when={!canSave()}>
             <Badge>Read-only</Badge>
+            {/* Content permissions: why the rules keep this locale read-only. */}
+            <Show when={!access.canUpdate()}>
+              <span class="hidden truncate text-xs text-muted sm:inline">
+                You can't edit {languageOf(props.locale)} content of this entry
+              </span>
+            </Show>
           </Show>
         </div>
         <div class="flex shrink-0 items-center gap-1.5">
@@ -750,7 +804,14 @@ export function EntryEditor(props: {
             </Button>
           </Show>
           {/* Publishing saves the draft first; with several locales, some can be chosen. */}
-          <Show when={mayEdit() && can("content:publish") && (canPublishLive() || buttonStage())}>
+          <Show
+            when={
+              mayEdit() &&
+              can("content:publish") &&
+              (canPublishLive() || buttonStage()) &&
+              !workflow.applies()
+            }
+          >
             <div
               class="flex items-center"
               title={freeze.reason("publish", buttonStage()?.apiId ?? "PUBLISHED")}
@@ -827,6 +888,17 @@ export function EntryEditor(props: {
               </Show>
             </div>
           </Show>
+          {/* Review workflows: under a workflow, entries move through steps instead. */}
+          <Show when={workflow.applies() && savedId()}>
+            <workflow.Actions
+              busy={busy()}
+              run={run}
+              save={() => save()}
+              onError={(error) => reportError(error)}
+              onPublish={() => void onPublish()}
+              dirty={isDirty()}
+            />
+          </Show>
           <Show when={savedId()}>
             {(entryId) => (
               <Menu>
@@ -848,7 +920,14 @@ export function EntryEditor(props: {
                       <MenuShortcut>⌘S</MenuShortcut>
                     </MenuItem>
                   </Show>
-                  <Show when={isPublished() && can("content:publish") && canPublishLive()}>
+                  <Show
+                    when={
+                      isPublished() &&
+                      can("content:publish") &&
+                      canPublishLive() &&
+                      access.canUnpublish("PUBLISHED")
+                    }
+                  >
                     <MenuItem
                       disabled={busy() || Boolean(freeze.locked("unpublish", "PUBLISHED"))}
                       title={freeze.reason("unpublish", "PUBLISHED")}
@@ -872,7 +951,7 @@ export function EntryEditor(props: {
                     </Show>
                   </Show>
                   {/* Scheduling and releases (components/publishing). */}
-                  <Show when={can("content:publish")}>
+                  <Show when={can("content:publish") && workflow.mayPublish()}>
                     <MenuSeparator />
                     <MenuItem
                       onSelect={() =>
@@ -972,7 +1051,7 @@ export function EntryEditor(props: {
                     </MenuItemIcon>
                     Copy ID
                   </MenuItem>
-                  <Show when={can("content:delete")}>
+                  <Show when={can("content:delete") && access.canDelete()}>
                     <MenuSeparator />
                     <MenuItem
                       class="text-red-600 dark:text-red-400"
@@ -1013,6 +1092,7 @@ export function EntryEditor(props: {
           }}
         >
           <freeze.View />
+          <workflow.Banner />
           <Show when={workspace().environment.locales.length > 1}>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <Select<string>
@@ -1126,7 +1206,9 @@ export function EntryEditor(props: {
             </Show>
           </Show>
         </form>
-        <Show when={!compareLocale()}>{props.aside}</Show>
+        <Show when={!compareLocale()}>
+          <EntryBrandContext value={brand}>{props.aside}</EntryBrandContext>
+        </Show>
       </div>
       <Show when={savedId()}>
         {(entryId) => (
@@ -1173,6 +1255,9 @@ export function EntryEditor(props: {
           </>
         )}
       </Show>
+      <Loading fallback={null}>
+        <BrandKitFeed brand={brand} />
+      </Loading>
       <AlertDialog controller={confirmDelete.controller}>
         <AlertDialogBackdrop />
         <AlertDialogContent>

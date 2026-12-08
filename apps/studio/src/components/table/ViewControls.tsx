@@ -27,6 +27,7 @@ import {
 } from "@ui-sdk/solid/select";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Show } from "solid-js";
+import { useModelWorkflow } from "~/components/workflows/workflowParts";
 import type { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { SYSTEM_LABELS, useEnumLabels } from "./cells";
@@ -142,7 +143,12 @@ export function ColumnsControl(props: {
   columns: string[];
   onChange: (columns: string[]) => void;
 }) {
-  const all = () => [...props.model.fields.map((field) => field.id), ...SYSTEM_COLUMNS];
+  // Review workflows: the Step column is for models that follow a workflow.
+  const workflow = useModelWorkflow(() => props.model.id);
+  const all = () => [
+    ...props.model.fields.map((field) => field.id),
+    ...SYSTEM_COLUMNS.filter((column) => column !== "workflowStep" || workflow()),
+  ];
   const hidden = () => all().filter((key) => !props.columns.includes(key));
   const move = (index: number, by: number) => {
     const next = [...props.columns];
@@ -296,6 +302,7 @@ export function FiltersControl(props: {
   onApply: (filters: TableFilter[]) => void;
 }) {
   const [draft, setDraft] = createSignal<TableFilter[]>([]);
+  const workflow = useModelWorkflow(() => props.model.id);
   const [open, setOpen] = createSignal(false);
   const keys = () => [
     ...props.model.fields
@@ -305,6 +312,8 @@ export function FiltersControl(props: {
     "createdAt",
     "publishedAt",
     "stages",
+    // Review workflows: filter by step.
+    ...(workflow() ? ["workflowStep"] : []),
   ];
   const opsOf = (key: string) => {
     const column = columnOf(props.model, key);
@@ -438,6 +447,7 @@ function FilterValue(props: {
   const workspace = useWorkspace();
   const enums = useEnumLabels();
   const column = () => columnOf(props.model, props.filter.field);
+  const workflow = useModelWorkflow(() => props.model.id);
   const text = () =>
     props.filter.value === null || props.filter.value === undefined
       ? ""
@@ -447,6 +457,7 @@ function FilterValue(props: {
   const kind = () => {
     const current = column();
     if (current === "stages") return "stage";
+    if (current === "workflowStep") return "step";
     if (typeof current === "string") return "date";
     if (!current) return "text";
     if (current.type === "boolean") return "boolean";
@@ -457,6 +468,8 @@ function FilterValue(props: {
   };
   const options = () => {
     const current = column();
+    if (kind() === "step")
+      return (workflow()?.steps ?? []).map((step) => ({ value: step.id, label: step.name }));
     if (kind() === "stage")
       return workspace().environment.stages.map((stage) => ({
         value: stage.apiId,

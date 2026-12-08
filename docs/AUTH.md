@@ -11,6 +11,9 @@ Tessera signs people in to the Studio with [Convex Auth](https://docs.convex.dev
 | Discord                 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET`                                             | when both are set                         |
 | Apple                   | `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY` | when all four are set                     |
 | Email link (magic link) | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | when both are set                         |
+| Enterprise SSO (OIDC)   | a connection on the Organization page; `TESSERA_ENCRYPTION_KEY` for its secret       | "Sign in with SSO", when it is enabled    |
+
+Enterprise SSO (OIDC, SAML through a bridge) and SCIM provisioning are set up per install on the Organization page; see [SSO.md](./SSO.md).
 
 The public query `auth.methods` reports which methods are configured; the sign-in page and the Account page read it, so a method without its variables never shows a button.
 
@@ -33,6 +36,7 @@ pnpm exec convex env set AUTH_GITHUB_SECRET <client secret>
 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET`                                             | A Discord application's OAuth2 client id and secret.                                                                                                                                                                    |
 | `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY` | Sign in with Apple: the Services ID, your team id, the key id, and the key's `.p8` contents (PEM, with its line breaks).                                                                                                |
 | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | A [Resend](https://resend.com) API key and the From address, e.g. `Tessera <auth@example.com>`, on a domain verified with Resend.                                                                                       |
+| `TESSERA_ENCRYPTION_KEY`                                                             | At least 32 random characters. Seals the SSO client secret the Studio stores ([SSO.md](./SSO.md#secrets)); keep it, or re-enter the secret after changing it.                                                           |
 
 **Redeploy after changing an OAuth credential.** Each OAuth component declares its credentials as required component variables, and Convex can't bind a required component variable to an optional deployment variable. So that every provider stays optional, `convex.config.ts` reads the credentials when the deployment is pushed and binds their values (an unset one becomes empty). Changing a credential therefore takes effect on the next push: `pnpm exec convex deploy`, or any change while `convex dev` runs. The other variables (`SITE_URL`, the Resend ones, and what `auth.methods` reports) are read at run time.
 
@@ -105,7 +109,9 @@ Every method creates or finds an app user (`users` table). Tessera's user callba
 
 Every sign-in is recorded in `authIdentities` (method, provider account, verified email, last use); the Account page lists them. Accounts that come from OAuth or an email link get a username derived from the profile (GitHub login, Discord username, name, or the email's local part, with `-2`, `-3`… on collisions), so they appear by name in member lists and can add passkeys once they have a password or passkey to confirm with.
 
-Membership doesn't depend on the method: after any sign-in the Studio calls `instance.ensureMember`, which makes the first user of the install its **owner** and everyone after a member.
+Membership doesn't depend on the method: after any sign-in the Studio calls `instance.ensureMember`, which makes the first user of the install its **owner** and everyone after a member. Enterprise SSO creates the membership itself, with the connection's default role (the first user is still the owner), and links a first SSO sign-in by verified email the same way, including to people SCIM provisioned ([SSO.md](./SSO.md)).
+
+**Deactivated users** (by SCIM or on the Organization page) can't sign in with any method: `users.onSignIn` refuses them, and their sessions are revoked when they are deactivated.
 
 ## Account page
 
@@ -113,10 +119,10 @@ The Account page (account menu → Account, `/account`) shows the username and w
 
 ## Methods not wired
 
-| Method in `@convex-dev/auth` 2.1.0                    | Why not                                                                                                                                                                                                        |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Email + password (`methods/email-password`)           | Tessera's password method is username-based, and the email path is passwordless (email link). Mounting both would give an account two independent password stores and two recovery stories.                    |
-| Anonymous, TOTP, generic OAuth/OIDC (`methods/oauth`) | Not exported as public, stable methods in 2.1.0 (the generic OAuth setup is marked internal until its API is stable), so there's no supported way to wire them yet. Enterprise OIDC/SAML is planned as SEC-10. |
+| Method in `@convex-dev/auth` 2.1.0                    | Why not                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Email + password (`methods/email-password`)           | Tessera's password method is username-based, and the email path is passwordless (email link). Mounting both would give an account two independent password stores and two recovery stories.                                                                                    |
+| Anonymous, TOTP, generic OAuth/OIDC (`methods/oauth`) | Not exported as public, stable methods in 2.1.0 (the generic OAuth setup is marked internal until its API is stable), so there's no supported way to wire them yet. Enterprise OIDC is Tessera's own relying party on Convex Auth's session core instead ([SSO.md](./SSO.md)). |
 
 ## Self-hosting notes
 

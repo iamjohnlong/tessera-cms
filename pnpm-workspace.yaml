@@ -57,6 +57,9 @@ catalog:
   # Content API
   graphql: 17.1.0
 
+  # Enterprise SSO: OIDC id_token validation against the issuer's JWKS (6.3.1 is under a day old)
+  jose: 6.3.0
+
   # AI: Model Copilot and AI Assist (the user's Anthropic key)
   "@convex-dev/agent": 0.7.11
   ai: 7.1.1

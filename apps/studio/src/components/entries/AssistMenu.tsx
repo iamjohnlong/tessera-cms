@@ -3,6 +3,7 @@ import type { FieldDef, ModelDef } from "@tessera/core";
 import { Button, Icon } from "@tessera/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { SuggestionBrandIssues } from "~/components/brand/EntryBrand";
 import { SpinnerIcon } from "~/components/Spinner";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -94,6 +95,8 @@ export function AssistMenu(props: {
         language:
           workspace().environment.locales.find((locale) => locale.code === props.locale)
             ?.displayName ?? props.locale,
+        // Brand kit: the locale's overrides apply.
+        locale: props.locale,
       });
       setSuggestion(text);
     } catch (cause) {
@@ -155,6 +158,8 @@ export function AssistMenu(props: {
                 <p class="m-0 max-h-60 overflow-y-auto rounded-md bg-canvas p-2.5 text-sm whitespace-pre-wrap ring-1 ring-line ring-inset">
                   {text()}
                 </p>
+                {/* Brand kit: what the suggestion doesn't follow (components/brand). */}
+                <SuggestionBrandIssues text={text()} markdown={props.field.type === "markdown"} />
                 <div class="flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={backToMenu}>
                     Back

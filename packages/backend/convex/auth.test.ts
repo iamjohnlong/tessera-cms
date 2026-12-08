@@ -36,6 +36,7 @@ describe("auth.methods", () => {
       google: false,
       discord: false,
       apple: false,
+      sso: false,
     });
     vi.stubEnv("AUTH_GITHUB_ID", "id");
     vi.stubEnv("AUTH_GITHUB_SECRET", "secret");

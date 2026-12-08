@@ -1,4 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
+import { EMPTY_BRAND_KIT } from "@tessera/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -76,12 +77,29 @@ async function setup() {
   await owner.mutation(api.localization.saveGlossary, {
     environmentId,
     glossary: {
-      voice: "Friendly and direct; use the informal du.",
       terms: [
         { term: "headless CMS", translations: { de: "Headless-CMS" } },
         { term: "Unused term", translations: { de: "Nie" } },
       ],
       doNotTranslate: ["Tessera"],
+    },
+  });
+  // The voice comes from the brand kit, with German's override.
+  await owner.mutation(api.brandKit.save, {
+    environmentId,
+    kit: {
+      ...EMPTY_BRAND_KIT,
+      voice: "Friendly and direct.",
+      locales: [
+        {
+          locale: "de",
+          voice: "Use the informal du.",
+          bannedTerms: [{ term: "Kunde", replacement: "Mitglied" }],
+          preferredTerms: [],
+          rules: [],
+          checks: {},
+        },
+      ],
     },
   });
   const entryId = await owner.mutation(api.entries.create, {
@@ -113,7 +131,8 @@ describe("AI translation", () => {
     expect(asked).toContain("from English into German");
     expect(asked).toContain('\\"headless CMS\\" → \\"Headless-CMS\\"');
     expect(asked).toContain("Tessera");
-    expect(asked).toContain("use the informal du");
+    expect(asked).toContain("Friendly and direct.\\nUse the informal du.");
+    expect(asked).toContain('\\"Kunde\\": write \\"Mitglied\\" instead');
     expect(asked).toContain("The article.");
     // Terms the text doesn't use, and code, aren't sent.
     expect(asked).not.toContain("Unused term");
@@ -193,7 +212,7 @@ describe("glossary", () => {
     ) =>
       client.mutation(api.localization.saveGlossary, {
         environmentId,
-        glossary: { voice: " Calm. ", terms, doNotTranslate: ["Tessera", "tessera", " "] },
+        glossary: { terms, doNotTranslate: ["Tessera", "tessera", " "] },
       });
     expect(await errorCode(save(editor, []))).toBe("FORBIDDEN");
     expect(
@@ -211,7 +230,6 @@ describe("glossary", () => {
     await save(owner, [{ term: " Entry ", translations: { de: " Eintrag ", en: "" } }]);
     // Editors read it: translation uses it on their behalf.
     expect(await editor.query(api.localization.glossary, { environmentId })).toEqual({
-      voice: "Calm.",
       terms: [{ term: "Entry", translations: { de: "Eintrag" } }],
       doNotTranslate: ["Tessera"],
     });

@@ -143,7 +143,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **SEC-07 (P1):** granular management permissions, e.g. "can see project settings". Origin: H.
 - **SEC-08 (P0→P1):** audit log of every schema, content, permission and token action. Unlimited retention, filterable, CSV/JSONL export (Hygraph: Enterprise only, 90 days). Origin: H, ST, N.
 - **SEC-09 (P1):** sign-in with Convex Auth: password, magic link, OAuth (GitHub, Google, Apple, Discord), passkeys. Origin: N.
-- **SEC-10 (P2):** enterprise SSO. OIDC goes through Convex Auth's custom OAuth/OIDC provider. SAML uses a self-hosted SAML-to-OIDC bridge (e.g. Ory Polis / SAML Jackson). SCIM user provisioning through an HTTP endpoint. Origin: H, C.
+- **SEC-10 (P2):** enterprise SSO. OIDC (authorization code + PKCE, id_token checked against the issuer's JWKS) with just-in-time provisioning and optional per-domain enforcement; sessions come from Convex Auth's core. SAML uses a self-hosted SAML-to-OIDC bridge (e.g. Ory Polis / SAML Jackson). SCIM 2.0 user and group provisioning, with groups mapped to project roles. See [SSO.md](./SSO.md). Origin: H, C.
 - **SEC-11 (P1):** member invitations by email, with role and project assignment. Origin: H.
 - **SEC-12 (P1):** rate limiting per token and IP via the Convex Rate Limiter component. Query complexity budget. Origin: H, D.
 - **SEC-13 (P2):** row-level security wrappers on every Convex function (convex-helpers RLS) as defense in depth. Origin: N.

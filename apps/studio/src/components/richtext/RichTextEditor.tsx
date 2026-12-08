@@ -8,12 +8,15 @@ import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
-import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show, untrack, useContext } from "solid-js";
+import { useEntryBrand } from "~/components/brand/EntryBrand";
+import { LockedFields } from "~/components/entries/contentAccess";
 import { EntryDrawer } from "~/components/entries/EntryDrawer";
 import { EntryPicker } from "~/components/entries/EntryPicker";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
+import { BrandLint, refreshBrandLint } from "./brandLint";
 import { Embed, type SlashItem, type SlashMenuState, slashCommands } from "./extensions";
 
 const TOOL_CLASS =
@@ -132,6 +135,8 @@ export function RichTextEditor(props: {
 }) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
+  // Brand kit lint markers, inside the entry editor (components/brand).
+  const brand = useEntryBrand();
   const [editor, setEditor] = createSignal<Editor>();
   // Bumped on every transaction, so toolbar state re-reads the editor.
   const [revision, setRevision] = createSignal(0);
@@ -284,6 +289,7 @@ export function RichTextEditor(props: {
           },
         }),
         slashCommands({ items: slashItems, onChange: setSlash }),
+        ...(brand ? [BrandLint.configure({ linter: brand.linter, path: props.name })] : []),
       ],
       content: typeof initial === "object" && initial !== null ? initial : undefined,
       editorProps: {
@@ -302,6 +308,21 @@ export function RichTextEditor(props: {
     setEditor(instance);
     return () => instance.destroy();
   });
+
+  // Content permissions and workflow locks: a locked field's text can't be edited
+  // (entries/contentAccess.ts).
+  const locked = useContext(LockedFields);
+  createEffect(
+    () => [editor(), locked?.(props.field.apiId) ?? false] as const,
+    ([current, isLocked]) => current?.setEditable(!isLocked),
+  );
+
+  createEffect(
+    () => [editor(), brand?.linter()] as const,
+    ([current]) => {
+      if (current) refreshBrandLint(current);
+    },
+  );
 
   // A value replaced from outside (copied from another locale, or a translation) is loaded into
   // the editor; the editor's own changes come back equal and are skipped.

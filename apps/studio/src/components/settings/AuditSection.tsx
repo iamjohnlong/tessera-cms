@@ -126,6 +126,7 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     describe: (d) => `deleted the block preset${quoted(d.name)}`,
   },
   "glossary.update": { label: "Glossary changed", describe: () => "changed the glossary" },
+  "brandKit.update": { label: "Brand kit changed", describe: () => "changed the brand kit" },
   "publicAccess.update": {
     label: "Public API changed",
     describe: (d) =>
@@ -255,6 +256,24 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     describe: (d) =>
       `replaced${quoted(d.find)} with${quoted(d.replace) || " nothing"}${typeof d.replaced === "number" ? ` (${d.replaced} match${d.replaced === 1 ? "" : "es"}${Array.isArray(d.entries) ? ` in ${d.entries.length} ${d.entries.length === 1 ? "entry" : "entries"}` : ""})` : ""}`,
   },
+  // Review workflows (convex/workflows.ts)
+  "workflow.create": {
+    label: "Workflow created",
+    describe: (d) => `created the workflow${quoted(d.name)}`,
+  },
+  "workflow.update": {
+    label: "Workflow changed",
+    describe: (d) => `changed the workflow${quoted(d.name)}`,
+  },
+  "workflow.delete": {
+    label: "Workflow deleted",
+    describe: (d) => `deleted the workflow${quoted(d.name)}`,
+  },
+  "entry.transition": {
+    label: "Entry moved",
+    describe: (d) =>
+      `moved an entry${d.from ? ` from${quoted(d.from)}` : ""} to${quoted(d.to)}${d.comment ? `: ${text(d.comment)}` : ""}`,
+  },
 };
 
 /** The target types audit entries use, with the label the Studio shows. */
@@ -274,6 +293,7 @@ const TARGET_TYPES: Record<string, string> = {
   release: "Release",
   freeze: "Content freeze",
   entryTemplate: "Entry template",
+  workflow: "Workflow",
 };
 
 const RANGES = [
@@ -434,7 +454,8 @@ export function AuditSection() {
   );
 }
 
-function FilterSelect(props: {
+/** A compact filter dropdown for a log toolbar (also used by the Organization page's Activity). */
+export function FilterSelect(props: {
   label: string;
   icon: "zap" | "users" | "box" | "calendar";
   value: string;

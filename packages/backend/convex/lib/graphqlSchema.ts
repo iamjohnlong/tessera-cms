@@ -60,10 +60,12 @@ import {
   type Where,
   whereKeys,
 } from "./contentQuery";
+import type { ContentGuard } from "./contentRules";
 import type { EntryView } from "./entryView";
 import { buildMutationFields } from "./graphqlMutations";
 import type { PublicModels } from "./publicAccess";
 import { releasePerspective } from "./releasePerspective";
+import { currentStep, workflowOfModel } from "./workflows";
 
 /**
  * How deeply an operation nests fields (`posts { author { name } }` is 3), following fragments.
@@ -116,6 +118,8 @@ export interface GraphQLContext {
   /** The stage read when a query doesn't name one (preview tokens: DRAFT). */
   defaultStage?: string;
   views: QueryScope["views"];
+  /** The caller's content permissions (lib/contentRules.ts); absent for public reads. */
+  guard?: ContentGuard;
 }
 
 /** What a model or component type resolves its fields from. */
@@ -586,6 +590,17 @@ export function buildContentSchema(
     if (!source.view) throw new GraphQLError("Not an entry");
     return source.view;
   };
+  // Review workflows (docs/WORKFLOWS.md): an entry's step, for API tokens (not public reads).
+  const WorkflowStepType = new GraphQLObjectType({
+    name: "WorkflowStep",
+    description: "The step of its model's review workflow an entry is in.",
+    fields: {
+      apiId: { type: nonNull(GraphQLString) },
+      name: { type: nonNull(GraphQLString) },
+      color: { type: nonNull(GraphQLString) },
+      workflow: { type: nonNull(GraphQLString), description: "The workflow's name." },
+    },
+  });
 
   for (const model of snapshot.models) {
     if (publicModels && model.kind !== "component" && !publicModels[model.apiId]) continue;
@@ -619,6 +634,23 @@ export function buildContentSchema(
               resolve: (s) =>
                 viewOf(s).documentInStages.filter((stage) => stageEnum.getValue(stage)),
             };
+            if (!publicModels) {
+              fields.workflowStep = {
+                type: WorkflowStepType,
+                description: "The workflow step the entry is in; null when its model has none.",
+                resolve: async (s, _args, context) => {
+                  const workflow = await workflowOfModel(
+                    context.ctx,
+                    context.environment._id,
+                    model.id,
+                  );
+                  const entry = workflow ? await context.ctx.db.get(viewOf(s).id) : null;
+                  if (!workflow || !entry) return null;
+                  const step = currentStep(workflow, entry);
+                  return { ...step, workflow: workflow.name };
+                },
+              };
+            }
           }
           for (const field of model.fields) {
             // A reference only to models this request can't see isn't part of its schema.
@@ -692,6 +724,7 @@ export function buildContentSchema(
       stage,
       chain,
       views: context.views,
+      guard: context.guard,
       ...(args.release
         ? {
             release: releasePerspective(

@@ -10,7 +10,14 @@ import { isMissingValue } from "./validateEntry";
  * survive apiId renames, or name one of the entries' own properties below.
  */
 
-export const SYSTEM_COLUMNS = ["updatedAt", "createdAt", "publishedAt", "stages"] as const;
+/** `workflowStep`: the entry's step in its model's review workflow, by step id. */
+export const SYSTEM_COLUMNS = [
+  "updatedAt",
+  "createdAt",
+  "publishedAt",
+  "stages",
+  "workflowStep",
+] as const;
 export type SystemColumn = (typeof SYSTEM_COLUMNS)[number];
 
 export const FILTER_OPS = [
@@ -104,7 +111,11 @@ const LIST_MATCH_TYPES: Partial<Record<FieldType, true>> = {
 /** The filters a field (or system column) supports. Lists check whether they hold a value. */
 export function filterOpsFor(field: FieldDef | SystemColumn): FilterOp[] {
   if (typeof field === "string") {
-    return field === "stages" ? ["contains", "notContains"] : ["eq", "lt", "gt"];
+    return field === "stages"
+      ? ["contains", "notContains"]
+      : field === "workflowStep"
+        ? ["eq", "neq"]
+        : ["eq", "lt", "gt"];
   }
   if (field.list && LIST_MATCH_TYPES[field.type]) {
     return ["contains", "notContains", "empty", "notEmpty"];
@@ -126,6 +137,8 @@ export interface TableRow {
   updatedAt: number;
   publishedAt: number | null;
   documentInStages: string[];
+  /** The id of the workflow step the entry is in; absent when its model has no workflow. */
+  workflowStep?: string | null;
 }
 
 const lower = (value: unknown) => (typeof value === "string" ? value.toLowerCase() : "");
@@ -159,6 +172,11 @@ export function matchesFilter(model: ModelDef, row: TableRow, filter: TableFilte
     if (filter.field === "stages") {
       const has = row.documentInStages.includes(String(target));
       return op === "notContains" ? !has : has;
+    }
+    if (filter.field === "workflowStep") {
+      if (target === null || target === "") return true;
+      const same = (row.workflowStep ?? null) === target;
+      return op === "neq" ? !same : same;
     }
     return compareDay(op, dayOf(row[filter.field]), target);
   }

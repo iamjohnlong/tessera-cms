@@ -54,13 +54,14 @@ With an Anthropic key set up (see [AI](AI.md)), Tessera translates localized tex
 
 ### Glossary and brand voice
 
-**Settings → Locales → Glossary & voice** holds, per environment:
+**Settings → Locales → Glossary** holds, per environment:
 
-- **Brand voice**: how translations should sound (tone, formality, words to prefer or avoid).
 - **Terms**: terms written in the default locale, each with the translation to use in each other locale. An empty translation leaves the choice to the model.
 - **Keep as written**: product names and other terms that stay untranslated, one per line.
 
-Each request sends the voice, plus the terms and kept terms that appear in the text being translated. Editing the glossary needs `settings:write`; everyone who can read content can see it.
+Each request sends the terms and kept terms that appear in the text being translated. Editing the glossary needs `settings:write`; everyone who can read content can see it.
+
+The voice translations are written in comes from the [brand kit](./BRAND-KIT.md) (**Settings → Brand kit**), with the target locale's override applied: its voice, banned and preferred terms, and style rules. The brand voice used to live in the glossary; it moved to the brand kit, so there is one voice for every AI feature.
 
 ## Right-to-left locales
 

@@ -9,7 +9,7 @@ export const list = query({
   returns: v.array(
     v.object({
       _id: v.id("notifications"),
-      kind: v.union(v.literal("mention"), v.literal("reply")),
+      kind: v.union(v.literal("mention"), v.literal("reply"), v.literal("workflow")),
       actor: v.union(v.string(), v.null()),
       projectSlug: v.string(),
       environmentApiId: v.string(),
@@ -34,7 +34,7 @@ export const list = query({
     const items = await Promise.all(
       rows.map(async (row) => {
         const [comment, entry, project] = await Promise.all([
-          ctx.db.get(row.commentId),
+          row.commentId ? ctx.db.get(row.commentId) : null,
           ctx.db.get(row.entryId),
           ctx.db.get(row.projectId),
         ]);
@@ -45,7 +45,9 @@ export const list = query({
             q.eq("projectId", row.projectId).eq("userId", userId),
           )
           .unique();
-        if (!comment || !entry || !project || !member) return null;
+        // Mentions and replies show their comment; workflow moves carry their own message.
+        const body = comment?.body ?? row.message;
+        if (body === undefined || !entry || !project || !member) return null;
         const [environment, model] = await Promise.all([
           ctx.db.get(entry.environmentId),
           ctx.db
@@ -64,7 +66,7 @@ export const list = query({
           environmentApiId: environment.apiId,
           modelApiId: model.apiId,
           entryId: row.entryId,
-          excerpt: comment.body.length > 140 ? `${comment.body.slice(0, 140)}…` : comment.body,
+          excerpt: body.length > 140 ? `${body.slice(0, 140)}…` : body,
           createdAt: row._creationTime,
           read: row.readAt !== undefined,
         };

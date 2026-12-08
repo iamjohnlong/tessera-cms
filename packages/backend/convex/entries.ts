@@ -1,10 +1,17 @@
-import type { ModelDef, SchemaSnapshot } from "@tessera/core";
+import {
+  buildSearchText,
+  type ModelDef,
+  type SchemaSnapshot,
+  toApi,
+  toStored,
+} from "@tessera/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import { actorGuard, type ContentGuard } from "./lib/contentRules";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { describeEntry, type EntryView, localeChain } from "./lib/entryView";
 import {
@@ -73,14 +80,17 @@ export const get = query({
     const entry = await ctx.db.get(args.entryId);
     if (!entry) return null;
     const environment = await loadEnvironment(ctx, entry.environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
-    return await describeEntry(ctx, {
+    const view = await describeEntry(ctx, {
       entry,
       snapshot,
       stage: args.stage,
       chain: localeChain(environment, args.locale),
     });
+    // Content permissions: unreadable entries are null, hidden fields left out (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    return view && guard.view(view);
   },
 });
 
@@ -112,9 +122,12 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     const environment = await loadEnvironment(ctx, args.environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = getModelByApiId(snapshot, args.modelApiId);
+    // Content permissions: pages leave out what the caller can't read, so they can come back
+    // short while more remain (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
     const paginationOpts = {
       ...args.paginationOpts,
       numItems: Math.min(args.paginationOpts.numItems, MAX_PAGE_SIZE),
@@ -122,12 +135,13 @@ export const list = query({
     const describe = async (entryId: Id<"entries">) => {
       const entry = await ctx.db.get(entryId);
       if (!entry) return null;
-      return await describeEntry(ctx, {
+      const view = await describeEntry(ctx, {
         entry,
         snapshot,
         stage: args.stage,
         chain: localeChain(environment, args.locale),
       });
+      return view && guard.view(view);
     };
 
     if (!args.where) {
@@ -148,7 +162,7 @@ export const list = query({
 
     const { where } = args;
     const field = model.fields.find((candidate) => candidate.apiId === where.field);
-    if (!field?.filterable) {
+    if (!field?.filterable || guard.fields(model.id)[field.apiId] === "hidden") {
       fail("VALIDATION_FAILED", `"${where.field}" is not a filterable field of "${model.apiId}"`, {
         errors: [
           {
@@ -346,14 +360,16 @@ export const versions = query({
     }),
   ),
   handler: async (ctx, { entryId }) => {
-    const { environment } = await loadEntry(ctx, entryId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { entry, environment } = await loadEntry(ctx, entryId);
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const rows = await ctx.db
       .query("entryVersions")
       .withIndex("by_entry_revision", (q) => q.eq("entryId", entryId))
       .order("desc")
       .take(100);
-    return rows.map((row) => ({
+    // Content permissions: only versions the role may read (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId);
+    return readableVersions(guard, entry, rows).map((row) => ({
       revision: row.revision,
       stage: row.stage,
       locale: row.locale,
@@ -377,13 +393,16 @@ export const draftHistory = query({
     }),
   ),
   handler: async (ctx, { entryId }) => {
-    const { environment } = await loadEntry(ctx, entryId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { entry, environment } = await loadEntry(ctx, entryId);
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const rows = await ctx.db
       .query("draftHistory")
       .withIndex("by_entry", (q) => q.eq("entryId", entryId))
       .order("desc")
       .take(50);
+    // Content permissions: only snapshots the role may read (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId);
+    const readable = readableVersions(guard, entry, rows);
     const names = new Map<string, string | null>();
     for (const row of rows) {
       if (names.has(row.createdBy) || row.createdBy.startsWith(TOKEN_ACTOR)) continue;
@@ -392,7 +411,7 @@ export const draftHistory = query({
         await ctx.runQuery(components.authUsername.public.getUsername, { userId: row.createdBy }),
       );
     }
-    return rows.map((row) => ({
+    return readable.map((row) => ({
       _id: row._id,
       locale: row.locale,
       author: names.get(row.createdBy) ?? null,
@@ -414,9 +433,10 @@ export const search = query({
   },
   handler: async (ctx, args): Promise<EntryView[]> => {
     const environment = await loadEnvironment(ctx, args.environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = getModelByApiId(snapshot, args.modelApiId);
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
     // Localized text lives in the locale document and neutral text in "*": search both.
     const hits = await Promise.all(
       [args.locale, NEUTRAL_LOCALE].map((locale) =>
@@ -447,9 +467,70 @@ export const search = query({
           : null;
       }),
     );
-    return views.filter((view) => view !== null);
+    // Content permissions: unreadable entries are left out, and so are hits that only a hidden
+    // field's text matched (lib/contentRules.ts).
+    return visibleHits(guard, model, snapshot, args.text, views);
   },
 });
+
+/**
+ * Search hits as `guard` lets the caller see them. When the model has hidden searchable fields,
+ * a hit counts only when every word searched for is in the fields the caller can see.
+ */
+function visibleHits(
+  guard: ContentGuard,
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  text: string,
+  views: (EntryView | null)[],
+): EntryView[] {
+  const limited = guard.fields(model.id);
+  const hiddenText = model.fields.some(
+    (field) => field.searchable && limited[field.apiId] === "hidden",
+  );
+  const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return views.flatMap((view) => {
+    const visible = view && guard.view(view);
+    if (!visible) return [];
+    if (!hiddenText) return [visible];
+    const searchText = buildSearchText(model, toStored(model, snapshot, visible.data));
+    const haystack = searchText.toLocaleLowerCase();
+    return words.every((word) => haystack.includes(word)) ? [visible] : [];
+  });
+}
+
+/**
+ * Which of an entry's published versions or draft snapshots `guard` lets the caller read
+ * (`readVersions`), each judged on its own locale's content; a row of the neutral document
+ * goes with its revision's readable locales.
+ */
+function readableVersions<
+  Row extends { revision?: number; stage?: string; locale: string; data: Record<string, unknown> },
+>(guard: ContentGuard, entry: Doc<"entries">, rows: Row[]): Row[] {
+  if (!guard.restricted) return rows;
+  const { snapshot } = guard;
+  const model = snapshot?.models.find((candidate) => candidate.id === entry.modelId);
+  if (!model || !snapshot) return [];
+  const revisionOf = (row: Row) => `${row.stage}|${row.revision}`;
+  const neutral = new Map(
+    rows.filter((row) => row.locale === NEUTRAL_LOCALE).map((row) => [revisionOf(row), row.data]),
+  );
+  const readable = rows.filter(
+    (row) =>
+      row.locale !== NEUTRAL_LOCALE &&
+      guard.allows("readVersions", {
+        modelId: model.id,
+        locale: row.locale,
+        stage: row.stage ?? DRAFT,
+        data: toApi(model, snapshot, { ...neutral.get(revisionOf(row)), ...row.data }),
+      }),
+  );
+  const revisions = new Set(readable.map(revisionOf));
+  return rows.filter(
+    (row) =>
+      readable.includes(row) || (row.locale === NEUTRAL_LOCALE && revisions.has(revisionOf(row))),
+  );
+}
 
 /** What pickers and reference fields show for an entry: its title, model and stages. */
 const summaryV = v.object({
@@ -473,6 +554,7 @@ async function summarize(
   environment: Doc<"environments">,
   snapshot: SchemaSnapshot,
   entryIds: readonly string[],
+  guard: ContentGuard,
   locale: string,
 ) {
   const chain = localeChain(environment, locale);
@@ -481,7 +563,8 @@ async function summarize(
       const entryId = ctx.db.normalizeId("entries", id);
       const entry = entryId ? await ctx.db.get(entryId) : null;
       if (!entry || entry.environmentId !== environment._id) return null;
-      const view = await describeEntry(ctx, { entry, snapshot, stage: DRAFT, chain });
+      const described = await describeEntry(ctx, { entry, snapshot, stage: DRAFT, chain });
+      const view = described && guard.view(described);
       if (!view) return null;
       const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
       return {
@@ -505,12 +588,13 @@ export const summaries = query({
   returns: v.array(v.union(summaryV, v.null())),
   handler: async (ctx, args) => {
     const environment = await loadEnvironment(ctx, args.environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     if (args.entryIds.length > MAX_PAGE_SIZE) {
       fail("VALIDATION_FAILED", `Ask for at most ${MAX_PAGE_SIZE} entries at once`);
     }
     const snapshot = await loadSnapshot(ctx, environment._id);
-    return await summarize(ctx, environment, snapshot, args.entryIds, args.locale);
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    return await summarize(ctx, environment, snapshot, args.entryIds, guard, args.locale);
   },
 });
 
@@ -533,8 +617,9 @@ export const pick = query({
   returns: v.array(summaryV),
   handler: async (ctx, args) => {
     const environment = await loadEnvironment(ctx, args.environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
     const models = snapshot.models.filter(
       (model) => args.modelIds.includes(model.id) && model.kind !== "component",
     );
@@ -563,7 +648,8 @@ export const pick = query({
       }
       const needle = text.toLocaleLowerCase();
       const titleField = model.fields.find((field) => field.id === model.titleFieldId);
-      if (titleField) {
+      // Content permissions: a hidden title isn't searched (lib/contentRules.ts).
+      if (titleField && guard.fields(model.id)[titleField.apiId] !== "hidden") {
         const docs = await recentDocs(
           model.id,
           titleField.localized ? args.locale : NEUTRAL_LOCALE,
@@ -593,7 +679,7 @@ export const pick = query({
       .sort((a, b) => b[1] - a[1])
       .slice(0, PICK_LIMIT)
       .map(([entryId]) => entryId);
-    const results = await summarize(ctx, environment, snapshot, entryIds, args.locale);
+    const results = await summarize(ctx, environment, snapshot, entryIds, guard, args.locale);
     return results.filter((summary) => summary !== null);
   },
 });

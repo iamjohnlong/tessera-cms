@@ -5,7 +5,7 @@ Every environment serves its content over GraphQL. The schema is generated from 
 ## Endpoint and tokens
 
 - **Endpoint:** `POST {CONVEX_SITE_URL}/graphql` (the Studio shows the full URL under **Settings → API tokens**). `GET` with `query`, `variables` and `operationName` URL parameters works too.
-- **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately.
+- **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately. A token can also follow a custom role's [content rules and field access](./PERMISSIONS.md): entries it can't read are left out of results (so a page can come back short), and hidden fields are `null` in GraphQL and absent from REST.
 - **CORS:** any origin may call the API; it never uses cookies.
 
 ```bash

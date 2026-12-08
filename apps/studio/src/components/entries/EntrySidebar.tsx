@@ -5,6 +5,7 @@ import { Avatar, Badge, Card, IconButton, RelativeTime, Skeleton, StatusBadge } 
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { BrandCard } from "~/components/brand/EntryBrand";
 import { EntryScheduleCard } from "~/components/publishing/EntryPublishing";
 import { EntryStageRows } from "~/components/stages/EntryStages";
 import { api, type Id } from "~/lib/convex";
@@ -41,6 +42,8 @@ export function EntrySidebar(props: {
       <EntryDetails entry={props.entry} />
       {/* Pending scheduled publishes and releases (components/publishing). */}
       <EntryScheduleCard entryId={props.entry.id} />
+      {/* Brand kit issues, quick fixes and "Check with AI" (components/brand). */}
+      <BrandCard />
       <Tabs<"comments" | "history">
         value={props.panel}
         onValueChange={(value) => value && props.onPanelChange(value)}

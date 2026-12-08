@@ -1,6 +1,9 @@
 import {
   assetKindV,
+  brandKitV,
+  contentRuleV,
   enumerationValueV,
+  fieldAccessV,
   fieldDefV,
   fieldGroupDefV,
   focalPointV,
@@ -18,6 +21,8 @@ import {
   runErrorV,
   scheduleStatusV,
 } from "./lib/publishingSchema";
+import { ssoTables } from "./lib/ssoSchema";
+import { workflowStepV } from "./lib/workflowsSchema";
 
 /**
  * One fixed schema for every project. User-defined models are data (`models`), and content
@@ -25,6 +30,9 @@ import {
  * so `fieldIndex` gives filtering and sorting on any filterable field.
  */
 export default defineSchema({
+  /** Enterprise SSO and SCIM (lib/ssoSchema.ts). */
+  ...ssoTables,
+
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
 
@@ -47,6 +55,8 @@ export default defineSchema({
   instanceMembers: defineTable({
     userId: v.string(),
     role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")),
+    /** Deactivated (SCIM or the Organization page): can't sign in, holds no project roles. */
+    deactivatedAt: v.optional(v.number()),
   }).index("by_user", ["userId"]),
 
   projects: defineTable({
@@ -67,6 +77,10 @@ export default defineSchema({
      * Absent means every stage. System roles always publish everywhere.
      */
     publishStages: v.optional(v.array(v.string())),
+    /** Custom roles only: content rules narrowing `content:*` (SEC-03; lib/contentRules.ts). */
+    contentRules: v.optional(v.array(contentRuleV)),
+    /** Custom roles only: hidden and read-only fields (SEC-04; lib/contentRules.ts). */
+    fieldAccess: v.optional(v.array(fieldAccessV)),
   }).index("by_project_key", ["projectId", "key"]),
 
   projectMembers: defineTable({
@@ -167,7 +181,11 @@ export default defineSchema({
     /** Set while the entry is in the trash (its documents are in `trashedDocuments`). */
     deletedAt: v.optional(v.number()),
     deletedBy: v.optional(v.string()),
-  }).index("by_env_model", ["environmentId", "modelId"]),
+    /** Review workflows: the entry's current step (lib/workflows.ts); absent: the first step. */
+    workflowStepId: v.optional(v.string()),
+  })
+    .index("by_env_model", ["environmentId", "modelId"])
+    .index("by_env_workflowStep", ["environmentId", "workflowStepId"]),
 
   /**
    * One document per (entry, stage, locale). Locale `"*"` holds the non-localized fields; an
@@ -293,13 +311,17 @@ export default defineSchema({
     .index("by_entry", ["entryId"])
     .index("by_parent", ["parentId"]),
 
-  /** In-app notifications: someone mentioned you, or replied in a thread you're in. */
+  /**
+   * In-app notifications: someone mentioned you, or replied in a thread you're in, or moved an
+   * entry into a workflow step you act on (`workflow`, with `message` instead of a comment).
+   */
   notifications: defineTable({
     userId: v.string(),
     projectId: v.id("projects"),
-    kind: v.union(v.literal("mention"), v.literal("reply")),
+    kind: v.union(v.literal("mention"), v.literal("reply"), v.literal("workflow")),
     entryId: v.id("entries"),
-    commentId: v.id("comments"),
+    commentId: v.optional(v.id("comments")),
+    message: v.optional(v.string()),
     actorId: v.string(),
     readAt: v.optional(v.number()),
   })
@@ -409,6 +431,11 @@ export default defineSchema({
     kind: v.optional(v.union(v.literal("studioPreview"), v.literal("previewLink"))),
     /** The stage GraphQL reads when a query doesn't pass `stage`; PUBLISHED when absent. */
     defaultStage: v.optional(v.string()),
+    /**
+     * A custom role whose content rules and field access the token follows (lib/contentRules.ts);
+     * absent: none. Its `permissions` stay the token's own.
+     */
+    roleId: v.optional(v.id("roles")),
   })
     .index("by_prefix", ["prefix"])
     .index("by_project", ["projectId"])
@@ -515,13 +542,20 @@ export default defineSchema({
     createdBy: v.string(),
   }).index("by_env_component", ["environmentId", "componentId"]),
 
-  /** An environment's translation glossary and brand voice, used by AI translation. */
+  /** An environment's translation glossary, used by AI translation. */
   glossaries: defineTable({
     projectId: v.id("projects"),
     environmentId: v.id("environments"),
-    voice: v.string(),
     terms: v.array(glossaryTermV),
     doNotTranslate: v.array(v.string()),
+    updatedBy: v.string(),
+  }).index("by_environment", ["environmentId"]),
+
+  /** An environment's brand kit (WF-06): voice, terms and style checks (lib/brandKit.ts). */
+  brandKits: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    ...brandKitV.fields,
     updatedBy: v.string(),
   }).index("by_environment", ["environmentId"]),
 
@@ -666,4 +700,38 @@ export default defineSchema({
     .index("by_release", ["releaseId"])
     .index("by_release_status", ["releaseId", "status"])
     .index("by_entry", ["entryId"]),
+
+  /**
+   * Review workflows (WF-01): ordered steps that entries of some models move through, each
+   * saying who may move entries into it, whether they're editable there, and which stages
+   * moving in publishes to. One workflow per model. Enforced in lib/workflows.ts.
+   */
+  workflows: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    name: v.string(),
+    /** Stable model ids; a model is in at most one workflow. */
+    modelIds: v.array(v.string()),
+    steps: v.array(workflowStepV),
+    /** Role keys that may move entries to any step, and publish outside the workflow. */
+    overrideRoleKeys: v.array(v.string()),
+    createdBy: v.string(),
+    updatedBy: v.string(),
+  }).index("by_env", ["environmentId"]),
+
+  /** Every move of an entry between workflow steps: who, from, to, when and why. */
+  entryTransitions: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+    workflowId: v.id("workflows"),
+    fromStepId: v.string(),
+    fromName: v.string(),
+    toStepId: v.string(),
+    toName: v.string(),
+    actorId: v.string(),
+    comment: v.optional(v.string()),
+    /** The stages moving in published to. */
+    publishedTo: v.array(v.string()),
+  }).index("by_entry", ["entryId"]),
 });

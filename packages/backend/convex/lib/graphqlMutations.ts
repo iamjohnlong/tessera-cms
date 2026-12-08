@@ -31,6 +31,7 @@ import {
 } from "./entryWrites";
 import type { GraphQLContext, Source } from "./graphqlSchema";
 import { scheduleEntryAction } from "./publishing";
+import { moveEntryToStep } from "./workflowMoves";
 
 /**
  * The GraphQL Content API's mutations, per model: create, update, upsert, delete, publish and
@@ -170,6 +171,7 @@ export function buildMutationFields(
     stage,
     chain: localeChain(environment, locale),
     views: context.views,
+    guard: context.guard, // Content permissions (lib/contentRules.ts)
   });
 
   /** The entry a mutation returns, read fresh in `stage` after the write. */
@@ -462,6 +464,30 @@ export function buildMutationFields(
             userId: writer.actorId,
             fromStage: from,
             locales: args.locales ?? undefined,
+          }),
+        );
+        return await payload(context, model, entry._id, DRAFT, environment.defaultLocale);
+      },
+    };
+    // Review workflows (lib/workflowMoves.ts): returns the entry's draft after the move.
+    fields[`moveTo${model.apiId}Step`] = {
+      type,
+      description: `Moves a ${model.apiId} entry to a step of its workflow by the step's API ID (e.g. IN_REVIEW); a step that publishes publishes the draft in the same move. Returns its draft.`,
+      args: {
+        ...whereArg,
+        step: { type: new GraphQLNonNull(GraphQLString) },
+        comment: { type: GraphQLString },
+      },
+      resolve: async (_root, args, context) => {
+        const writer = writerOf(context, "content:update", DRAFT);
+        const entry = await findOne(context, model, args.where, DRAFT);
+        await write(() =>
+          moveEntryToStep(writer.ctx, {
+            entry,
+            environment,
+            actorId: writer.actorId,
+            step: args.step,
+            comment: args.comment ?? undefined,
           }),
         );
         return await payload(context, model, entry._id, DRAFT, environment.defaultLocale);

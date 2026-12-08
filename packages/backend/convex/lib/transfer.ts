@@ -12,6 +12,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { audit } from "./audit";
+import type { ContentGuard } from "./contentRules";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { createEntry, DRAFT, publishEntry, updateDraft } from "./entryWrites";
 import { fail } from "./errors";
@@ -82,11 +83,13 @@ export async function exportEntries(
   args: {
     environment: Doc<"environments">;
     stages: readonly string[];
+    /** The exporter's content permissions (lib/contentRules.ts). */
+    guard: ContentGuard;
     cursor: string | null;
     numItems: number;
   },
 ): Promise<{ entries: BundleEntry[]; continueCursor: string; isDone: boolean }> {
-  const { environment, stages } = args;
+  const { environment, stages, guard } = args;
   const snapshot = await loadSnapshot(ctx, environment._id);
   const page = await ctx.db
     .query("entries")
@@ -105,11 +108,29 @@ export async function exportEntries(
       .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", row._id))
       .collect();
     const documents: BundleEntry["documents"] = {};
-    for (const doc of docs) {
-      if (!stages.includes(doc.stage)) continue;
-      const stage = documents[doc.stage] ?? {};
-      documents[doc.stage] = stage;
-      stage[doc.locale] = toApi(model, snapshot, doc.data);
+    for (const stageName of stages) {
+      const stageDocs = docs.filter((doc) => doc.stage === stageName);
+      const neutral = stageDocs.find((doc) => doc.locale === NEUTRAL_LOCALE);
+      if (!neutral) continue;
+      // Content permissions: only locales the exporter reads, without hidden fields.
+      const readable = guard.restricted
+        ? stageDocs.filter(
+            (doc) =>
+              doc.locale !== NEUTRAL_LOCALE &&
+              guard.allows("read", {
+                modelId: model.id,
+                locale: doc.locale,
+                stage: stageName,
+                data: toApi(model, snapshot, { ...neutral.data, ...doc.data }),
+              }),
+          )
+        : stageDocs;
+      if (readable.length === 0) continue;
+      const stage: Record<string, DocumentData> = {};
+      for (const doc of guard.restricted ? [neutral, ...readable] : stageDocs) {
+        stage[doc.locale] = guard.strip(model.id, toApi(model, snapshot, doc.data));
+      }
+      documents[stageName] = stage;
     }
     if (Object.keys(documents).length === 0) continue;
     entries.push({

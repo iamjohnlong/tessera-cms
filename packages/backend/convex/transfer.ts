@@ -6,6 +6,7 @@ import { internalMutation, internalQuery, type QueryCtx, query } from "./_genera
 import { MAX_ASSET_BYTES } from "./assets";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
+import { contentGuard } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
 import {
@@ -77,9 +78,12 @@ export const exportEntriesPage = query({
   args: { environmentId: v.id("environments"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { environmentId, paginationOpts }) => {
     const environment = await memberEnvironment(ctx, environmentId);
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     return await exportEntries(ctx, {
       environment,
       stages: environment.stages.map((stage) => stage.apiId),
+      // Content permissions: what the member can't read stays out (lib/contentRules.ts).
+      guard: await contentGuard(ctx, { environment, principal: { kind: "user", userId } }),
       cursor: paginationOpts.cursor,
       numItems: paginationOpts.numItems,
     });
@@ -125,7 +129,11 @@ export const tokenExportEntries = internalQuery({
   args: { token: v.string(), ...pageV },
   handler: async (ctx, args) => {
     const { token, environment } = await tokenAccess(ctx, args.token, ["content:read"]);
-    return await exportEntries(ctx, { environment, stages: token.stages, ...args });
+    const guard = await contentGuard(ctx, {
+      environment,
+      principal: { kind: "token", tokenId: token._id },
+    });
+    return await exportEntries(ctx, { environment, stages: token.stages, guard, ...args });
   },
 });
 

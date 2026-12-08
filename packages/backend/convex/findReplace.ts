@@ -13,6 +13,7 @@ import { ConvexError, type Infer, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
+import { actorGuard, allowedLocales } from "./lib/contentRules";
 import { getDocument, NEUTRAL_LOCALE } from "./lib/entryStore";
 import { DRAFT, modelById, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
@@ -119,8 +120,15 @@ export const scan = query({
     const matcher = compile(args.query);
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = getModelByApiId(snapshot, args.modelApiId);
+    // Content permissions: hidden fields aren't searched, and only locales the role reads
+    // (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    const limited = guard.fields(model.id);
     const fields = model.fields.filter(
-      (field) => args.fieldApiIds.includes(field.apiId) && canFindIn(field),
+      (field) =>
+        args.fieldApiIds.includes(field.apiId) &&
+        canFindIn(field) &&
+        limited[field.apiId] !== "hidden",
     );
     const locales = args.locales.filter((code) =>
       environment.locales.some((locale) => locale.code === code),
@@ -152,6 +160,11 @@ export const scan = query({
     const limit = Math.min(args.limit, MAX_MATCHES);
     const matches: Infer<typeof matchV>[] = [];
     for (const neutral of page.page) {
+      const entry = guard.restricted ? await ctx.db.get(neutral.entryId) : null;
+      const readable = entry
+        ? await allowedLocales(ctx, guard, { entry, action: "read", stage: DRAFT })
+        : null;
+      if (readable?.length === 0) continue;
       const localeDocs = new Map(
         await Promise.all(
           [...new Set([...locales, environment.defaultLocale])].map(
@@ -164,10 +177,17 @@ export const scan = query({
           localeDocs.get(environment.defaultLocale)?.data[titleField.id] ??
           locales.map((code) => localeDocs.get(code)?.data[titleField.id]).find(Boolean))
         : undefined;
-      const title = typeof titleValue === "string" && titleValue.length > 0 ? titleValue : null;
+      const title =
+        typeof titleValue === "string" &&
+        titleValue.length > 0 &&
+        !(titleField && limited[titleField.apiId] === "hidden")
+          ? titleValue
+          : null;
       for (const field of fields) {
         const sources = field.localized
-          ? locales.map((code) => ({ locale: code, data: localeDocs.get(code)?.data }))
+          ? locales
+              .filter((code) => !readable || readable.includes(code))
+              .map((code) => ({ locale: code, data: localeDocs.get(code)?.data }))
           : [{ locale: null, data: neutral.data }];
         for (const source of sources) {
           if (matches.length >= limit || !source.data) continue;

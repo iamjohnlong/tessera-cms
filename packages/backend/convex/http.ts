@@ -8,6 +8,8 @@ import { httpAction } from "./_generated/server";
 import { handleMcp } from "./lib/mcp";
 import type { PublicTarget } from "./lib/publicAccess";
 import { limitContentRequest, maxRequestBytes } from "./lib/rateLimits";
+import { registerScimRoutes } from "./lib/scimHttp";
+import { registerSsoRoutes } from "./lib/ssoHttp";
 import { registerTransferRoutes } from "./lib/transferHttp";
 
 const http = httpRouter();
@@ -215,11 +217,12 @@ const restHandler = httpAction(async (ctx, request) => {
     return json(result.status, result.body);
   }
 
-  // A singleton's actions come straight after it: `/siteSettings/publish`.
+  // A singleton's actions come straight after it: `/siteSettings/publish`, `/siteSettings/transition`.
+  const singletonAction = id === "publish" || id === "unpublish" || id === "transition";
   const path = {
     collection,
-    ...(id === "publish" || id === "unpublish" ? { action: id } : {}),
-    ...(id !== undefined && id !== "publish" && id !== "unpublish" ? { id } : {}),
+    ...(singletonAction ? { action: id } : {}),
+    ...(id !== undefined && !singletonAction ? { id } : {}),
     ...(action !== undefined ? { action } : {}),
   };
   // `project` and `environment` name a public reader's target; they aren't read options.
@@ -416,5 +419,9 @@ http.route({
 
 /** Management API for `tessera export` and `tessera import`; see `lib/transferHttp.ts`. */
 registerTransferRoutes(http);
+
+/** Enterprise SSO's OIDC callback and SCIM 2.0 provisioning; see docs/SSO.md. */
+registerSsoRoutes(http);
+registerScimRoutes(http);
 
 export default http;

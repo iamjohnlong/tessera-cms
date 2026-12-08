@@ -38,7 +38,13 @@ export function NotificationsMenu() {
   );
 }
 
-const ACTIONS = { mention: "mentioned you", reply: "replied to your comment" } as const;
+const ACTIONS = {
+  mention: "mentioned you",
+  reply: "replied to your comment",
+  // Review workflows: an entry moved into a step you act on next.
+  workflow: "moved an entry for you to act on",
+} as const;
+const KIND_ICONS = { mention: "hash", reply: "messageSquare", workflow: "gitBranch" } as const;
 
 function NotificationList(props: { onDone: () => void }) {
   const navigate = useNavigate();
@@ -90,7 +96,7 @@ function NotificationList(props: { onDone: () => void }) {
           <EmptyState
             icon="inbox"
             title="You're all caught up"
-            description="Mentions and replies on entries show up here."
+            description="Mentions, replies and entries waiting for you in a workflow show up here."
           />
         }
       >
@@ -120,10 +126,7 @@ function NotificationList(props: { onDone: () => void }) {
                   <span class="relative mt-0.5">
                     <Avatar name={item().actor ?? "Someone"} size="md" />
                     <span class="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-surface text-muted ring-1 ring-line">
-                      <Icon
-                        name={item().kind === "mention" ? "hash" : "messageSquare"}
-                        class="size-2.5"
-                      />
+                      <Icon name={KIND_ICONS[item().kind]} class="size-2.5" />
                     </span>
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col gap-1">

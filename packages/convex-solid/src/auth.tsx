@@ -90,12 +90,14 @@ export interface ConvexAuth {
   /**
    * Starts an OAuth sign-in: Convex Auth mints the state, this tab keeps it, and the result is
    * the provider URL to open. The provider returns to `redirectTo` (an allowed origin).
-   * Called while signed in, the provider account is linked to the signed-in user.
+   * Called while signed in, the provider account is linked to the signed-in user. `args` are
+   * extra arguments of `start` (enterprise SSO's takes the email it routes by).
    */
   startOAuth: (
     start: OAuthStartRef,
     complete: OAuthCompleteRef,
     redirectTo: string,
+    args?: Record<string, string>,
   ) => Promise<URL>;
   /** Emails a sign-in link and keeps its browser secret: the link works only in this browser. */
   sendEmailLink: (
@@ -216,8 +218,8 @@ function createConvexAuth(client: ConvexClient, url: string, api: ConvexAuthApi)
     isAuthenticated,
     signIn,
     signOut: () => authClient.signOut(),
-    startOAuth: async (start, complete, redirectTo) => {
-      const { redirect, state } = await client.mutation(start, { redirectTo });
+    startOAuth: async (start, complete, redirectTo, args) => {
+      const { redirect, state } = await client.mutation(start, { ...args, redirectTo });
       sessionStorage.setItem(
         OAUTH_FLOW_KEY,
         JSON.stringify({ state, complete: getFunctionName(complete) }),

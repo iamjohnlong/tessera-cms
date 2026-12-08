@@ -80,6 +80,7 @@ Convex functions read their configuration from the deployment's environment vari
 | `SITE_URL`                                                                             | The Studio's public URL: OAuth redirects, magic-link pages, passkeys                                 |
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` (and the Google, Discord and Apple equivalents) | OAuth sign-in                                                                                        |
 | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                   | Magic-link email sign-in                                                                             |
+| `TESSERA_ENCRYPTION_KEY`                                                               | Seals secrets the Studio stores, like the SSO client secret ([SSO.md](SSO.md#secrets)); keep it      |
 
 To set anything else, or to look: `docker compose run --rm deploy env set NAME value`, `docker compose run --rm deploy env list` (any arguments after `deploy` go to the Convex CLI).
 
@@ -96,6 +97,8 @@ Tessera uses Convex Auth 2.x. Username and password sign-in needs **no configura
 Password hashing (Argon2id) runs inside the sign-up and sign-in mutations, which Convex limits to 1 second. On a heavily loaded machine a sign-up can fail with "Function execution timed out (maximum duration: 1s)"; trying again once the load drops works.
 
 The other sign-in methods (magic links, GitHub, Google, Discord, Apple, passkeys; see [Sign-in methods](AUTH.md)) are switched on by their variables in the table above; each shows on the sign-in page only when its variables are set. OAuth credentials are bound into the Convex Auth components when the code is pushed, so set them before `deploy` (or deploy again after changing them). Register the callback URL `<CONVEX_SITE_ORIGIN>/oauth/<provider>/callback` with the provider; Apple requires HTTPS. Passkeys need no variables beyond `SITE_URL`.
+
+**Enterprise SSO and SCIM** ([SSO.md](SSO.md)) are configured in the Studio (account menu → Organization), not with variables, except `TESSERA_ENCRYPTION_KEY`. The OIDC redirect URI is `<CONVEX_SITE_ORIGIN>/sso/oidc/callback` and the SCIM base URL `<CONVEX_SITE_ORIGIN>/scim/v2`. For SAML identity providers, the `saml-bridge` profile runs Ory Polis as a SAML-to-OIDC bridge (its variables are in `docker/env.example`): `docker compose --profile saml-bridge up -d`.
 
 ## Production: TLS with Caddy
 

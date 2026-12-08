@@ -1,9 +1,10 @@
-import { PERMISSIONS, type Permission } from "@tessera/core";
+import { contentRuleV, fieldAccessV, PERMISSIONS, type Permission } from "@tessera/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { requireAll, requirePermission, rolePermissions } from "./lib/access";
 import { audit } from "./lib/audit";
+import { assertNotBroader, checkRoleAccess, roleRestrictions } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { projectRoles } from "./lib/roles";
 import { checkPublishStages, rolePublishStages } from "./lib/stages";
@@ -21,6 +22,9 @@ const roleV = v.object({
   permissions: v.array(v.string()),
   /** The stages a custom role may publish into; absent: every stage. */
   publishStages: v.optional(v.array(v.string())),
+  /** A custom role's content rules and field access (lib/contentRules.ts). */
+  contentRules: v.optional(v.array(contentRuleV)),
+  fieldAccess: v.optional(v.array(fieldAccessV)),
   memberCount: v.number(),
 });
 
@@ -50,6 +54,8 @@ export const list = query({
           system: role.system,
           permissions: [...rolePermissions(role)],
           ...(publishStages ? { publishStages } : {}),
+          ...(!role.system && role.contentRules ? { contentRules: role.contentRules } : {}),
+          ...(!role.system && role.fieldAccess ? { fieldAccess: role.fieldAccess } : {}),
           memberCount: counts.get(role._id) ?? 0,
         };
       });
@@ -91,9 +97,11 @@ export const create = mutation({
     name: v.string(),
     permissions: v.array(v.string()),
     publishStages: v.optional(v.array(v.string())),
+    contentRules: v.optional(v.array(contentRuleV)),
+    fieldAccess: v.optional(v.array(fieldAccessV)),
   },
   returns: v.id("roles"),
-  handler: async (ctx, { projectId, publishStages, ...input }) => {
+  handler: async (ctx, { projectId, publishStages, contentRules, fieldAccess, ...input }) => {
     const access = await requirePermission(ctx, projectId, "members:manage");
     const role = await checkRole(ctx, projectId, input);
     requireAll(access, role.permissions, "create this role");
@@ -103,12 +111,22 @@ export const create = mutation({
       permissions: role.permissions,
       publishStages,
     });
+    // Content rules and field access: checked, and no broader than the caller's own.
+    const limits = await checkRoleAccess(ctx, projectId, { contentRules, fieldAccess });
+    await assertNotBroader(ctx, {
+      projectId,
+      userId: access.userId,
+      permissions: role.permissions,
+      restrictions: roleRestrictions({ system: false, ...limits }),
+      what: "create this role",
+    });
     const roleId = await ctx.db.insert("roles", {
       projectId,
       key: `custom-${crypto.randomUUID()}`,
       system: false,
       ...role,
       ...(stages ? { publishStages: stages } : {}),
+      ...limits,
     });
     await audit(ctx, {
       projectId,
@@ -116,7 +134,7 @@ export const create = mutation({
       action: "role.create",
       targetType: "role",
       targetId: roleId,
-      details: { ...role, ...(stages ? { publishStages: stages } : {}) },
+      details: { ...role, ...(stages ? { publishStages: stages } : {}), ...limits },
     });
     return roleId;
   },
@@ -130,6 +148,13 @@ async function customRole(ctx: MutationCtx, roleId: Id<"roles">) {
   if (role.system) fail("FORBIDDEN", `${role.name} is a system role; it can't change`);
   // Changing a role changes what its members can do, so it needs the caller's permissions too.
   requireAll(access, role.permissions, `change ${role.name}`);
+  await assertNotBroader(ctx, {
+    projectId: role.projectId,
+    userId: access.userId,
+    permissions: role.permissions,
+    restrictions: roleRestrictions(role),
+    what: `change ${role.name}`,
+  });
   return { role, access };
 }
 
@@ -139,9 +164,12 @@ export const update = mutation({
     name: v.string(),
     permissions: v.array(v.string()),
     publishStages: v.optional(v.array(v.string())),
+    /** Absent: kept as they are; [] removes them. */
+    contentRules: v.optional(v.array(contentRuleV)),
+    fieldAccess: v.optional(v.array(fieldAccessV)),
   },
   returns: v.null(),
-  handler: async (ctx, { roleId, publishStages, ...input }) => {
+  handler: async (ctx, { roleId, publishStages, contentRules, fieldAccess, ...input }) => {
     const { role, access } = await customRole(ctx, roleId);
     const next = await checkRole(ctx, role.projectId, input, roleId);
     requireAll(access, next.permissions, `give ${role.name} these permissions`);
@@ -151,8 +179,24 @@ export const update = mutation({
       permissions: next.permissions,
       publishStages,
     });
+    const limits = await checkRoleAccess(ctx, role.projectId, {
+      contentRules: contentRules ?? role.contentRules,
+      fieldAccess: fieldAccess ?? role.fieldAccess,
+    });
+    await assertNotBroader(ctx, {
+      projectId: role.projectId,
+      userId: access.userId,
+      permissions: next.permissions,
+      restrictions: roleRestrictions({ system: false, ...limits }),
+      what: `give ${role.name} this access`,
+    });
     // Patching with an undefined limit removes it: the role publishes everywhere.
-    await ctx.db.patch(roleId, { ...next, publishStages: stages });
+    await ctx.db.patch(roleId, {
+      ...next,
+      publishStages: stages,
+      contentRules: limits.contentRules,
+      fieldAccess: limits.fieldAccess,
+    });
     await audit(ctx, {
       projectId: role.projectId,
       actorId: access.userId,
@@ -164,8 +208,10 @@ export const update = mutation({
           name: role.name,
           permissions: role.permissions,
           ...(role.publishStages ? { publishStages: role.publishStages } : {}),
+          ...(role.contentRules ? { contentRules: role.contentRules } : {}),
+          ...(role.fieldAccess ? { fieldAccess: role.fieldAccess } : {}),
         },
-        after: { ...next, ...(stages ? { publishStages: stages } : {}) },
+        after: { ...next, ...(stages ? { publishStages: stages } : {}), ...limits },
       },
     });
     return null;
@@ -177,7 +223,7 @@ export const remove = mutation({
   returns: v.null(),
   handler: async (ctx, { roleId }) => {
     const { role, access } = await customRole(ctx, roleId);
-    const [members, invitations] = await Promise.all([
+    const [members, invitations, tokens] = await Promise.all([
       ctx.db
         .query("projectMembers")
         .withIndex("by_project_user", (q) => q.eq("projectId", role.projectId))
@@ -186,13 +232,20 @@ export const remove = mutation({
         .query("invitations")
         .withIndex("by_project", (q) => q.eq("projectId", role.projectId))
         .take(1000),
+      ctx.db
+        .query("apiTokens")
+        .withIndex("by_project", (q) => q.eq("projectId", role.projectId))
+        .take(1000),
     ]);
     const holders = members.filter((member) => member.roleId === roleId).length;
     const pending = invitations.filter((invitation) => invitation.roleId === roleId).length;
-    if (holders > 0 || pending > 0) {
+    // API tokens that follow the role's content rules (lib/contentRules.ts); preview tokens
+    // expire on their own, and without their role they read nothing.
+    const following = tokens.filter((token) => token.roleId === roleId && !token.kind).length;
+    if (holders > 0 || pending > 0 || following > 0) {
       fail(
         "CONFLICT",
-        `${role.name} is in use by ${holders} member(s) and ${pending} invitation(s): give them another role first`,
+        `${role.name} is in use by ${holders} member(s), ${pending} invitation(s) and ${following} API token(s): move them to another role first`,
       );
     }
     await ctx.db.delete(roleId);

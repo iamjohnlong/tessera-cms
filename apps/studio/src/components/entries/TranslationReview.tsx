@@ -52,8 +52,8 @@ export function TranslationReview(props: {
               Translate from {languageOf(props.sourceLocale)} into {languageOf(props.targetLocale)}
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
-              Suggestions follow the glossary and brand voice in Settings → Locales. Accept the ones
-              to use; nothing changes until you apply them.
+              Suggestions follow the glossary (Settings → Locales) and the brand kit (Settings →
+              Brand kit). Accept the ones to use; nothing changes until you apply them.
             </DialogDescription>
           </header>
           <ReviewBody {...props} languageOf={languageOf} />

@@ -10,6 +10,7 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import { setupSso } from "./lib/sso";
 
 /**
  * Sign-in methods (docs/AUTH.md). Username + password and passkeys are always on; OAuth
@@ -81,6 +82,9 @@ export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicL
   url: new URL("/sign-in", SITE_URL).toString(),
 }).attachUserCallbacks(callbacks);
 
+/** Enterprise SSO (OIDC), configured on the Organization page; see docs/SSO.md and lib/sso.ts. */
+export const { completeSignInWithSso } = setupSso(auth).attachUserCallbacks(callbacks);
+
 const methodsV = v.object({
   password: v.boolean(),
   passkey: v.boolean(),
@@ -89,14 +93,17 @@ const methodsV = v.object({
   google: v.boolean(),
   discord: v.boolean(),
   apple: v.boolean(),
+  /** An enabled SSO connection exists; the sign-in page then asks for the email (`sso.lookup`). */
+  sso: v.boolean(),
 });
 
 /** Which sign-in methods the deployment has configured. Public: the sign-in page reads it. */
 export const methods = query({
   args: {},
   returns: methodsV,
-  handler: async () => {
+  handler: async (ctx) => {
     const env = process.env;
+    const connections = await ctx.db.query("ssoConnections").take(20);
     return {
       password: true,
       passkey: true,
@@ -110,6 +117,7 @@ export const methods = query({
           env.AUTH_APPLE_KEY_ID &&
           env.AUTH_APPLE_PRIVATE_KEY,
       ),
+      sso: connections.some((connection) => connection.enabled),
     };
   },
 });

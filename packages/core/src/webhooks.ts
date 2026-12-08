@@ -10,6 +10,7 @@ export const WEBHOOK_EVENTS = [
   "entry.publish",
   "entry.unpublish",
   "entry.delete",
+  "entry.transition",
   "asset.create",
   "asset.delete",
 ] as const;

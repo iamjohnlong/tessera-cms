@@ -3,6 +3,7 @@ import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import { assertEntryAccess, contentGuard } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { usernamesOf } from "./lib/users";
 
@@ -15,11 +16,24 @@ import { usernamesOf } from "./lib/users";
 const MAX_BODY = 5000;
 const MENTION = /(^|[^\w@])@([A-Za-z0-9_.-]{3,64})/g;
 
-async function entryFor(ctx: QueryCtx, entryId: Id<"entries">) {
+async function entryFor(
+  ctx: QueryCtx,
+  entryId: Id<"entries">,
+  check: { action: "read" | "comment"; field?: string | undefined } = { action: "read" },
+) {
   const entry = await ctx.db.get(entryId);
   if (!entry) fail("NOT_FOUND", "Entry not found");
   const access = await requirePermission(ctx, entry.projectId, "content:read");
-  return { entry, access };
+  // Content permissions: the role must read (or comment on) the entry in one of its locales,
+  // and see the field a comment is on (lib/contentRules.ts).
+  const environment = await ctx.db.get(entry.environmentId);
+  if (!environment) fail("NOT_FOUND", "Entry not found");
+  const guard = await contentGuard(ctx, {
+    environment,
+    principal: { kind: "user", userId: access.userId },
+  });
+  await assertEntryAccess(ctx, guard, { entry, ...check });
+  return { entry, access, guard };
 }
 
 /** Members of the project that `@names` in `body` name, by user id. */
@@ -49,7 +63,7 @@ export const add = mutation({
   },
   returns: v.id("comments"),
   handler: async (ctx, { entryId, field, parentId, ...args }) => {
-    const { entry, access } = await entryFor(ctx, entryId);
+    const { entry, access, guard } = await entryFor(ctx, entryId, { action: "comment", field });
     const body = args.body.trim();
     if (!body) fail("VALIDATION_FAILED", "Write something first");
     if (body.length > MAX_BODY)
@@ -57,7 +71,8 @@ export const add = mutation({
     let parent: Doc<"comments"> | null = null;
     if (parentId) {
       parent = await ctx.db.get(parentId);
-      if (!parent || parent.entryId !== entryId || parent.parentId) {
+      const hidden = parent?.field && guard.fields(entry.modelId)[parent.field] === "hidden";
+      if (!parent || parent.entryId !== entryId || parent.parentId || hidden) {
         fail("NOT_FOUND", "That thread doesn't exist on this entry");
       }
     }
@@ -167,7 +182,9 @@ export const list = query({
     }),
   ),
   handler: async (ctx, { entryId }) => {
-    await entryFor(ctx, entryId);
+    const { entry, guard } = await entryFor(ctx, entryId);
+    // Threads on fields hidden from the caller are left out.
+    const limited = guard.fields(entry.modelId);
     const all = await ctx.db
       .query("comments")
       .withIndex("by_entry", (q) => q.eq("entryId", entryId))
@@ -184,7 +201,9 @@ export const list = query({
       createdAt: comment._creationTime,
     });
     return all
-      .filter((comment) => !comment.parentId)
+      .filter(
+        (comment) => !comment.parentId && !(comment.field && limited[comment.field] === "hidden"),
+      )
       .map((thread) => ({
         ...view(thread),
         field: thread.field ?? null,

@@ -14,6 +14,7 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
+import { Route as AuthedOrganizationRouteImport } from './routes/_authed/organization'
 import { Route as AuthedInviteSecretRouteImport } from './routes/_authed/invite.$secret'
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
 import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
@@ -52,6 +53,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
 const AuthedAccountRoute = AuthedAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedOrganizationRoute = AuthedOrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedInviteSecretRoute = AuthedInviteSecretRouteImport.update({
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AuthedAccountRoute
+  '/organization': typeof AuthedOrganizationRoute
   '/invite/$secret': typeof AuthedInviteSecretRoute
   '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AuthedAccountRoute
+  '/organization': typeof AuthedOrganizationRoute
   '/': typeof AuthedIndexRoute
   '/invite/$secret': typeof AuthedInviteSecretRoute
   '/projects': typeof AuthedProjectsIndexRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_authed/account': typeof AuthedAccountRoute
+  '/_authed/organization': typeof AuthedOrganizationRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/invite/$secret': typeof AuthedInviteSecretRoute
   '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/'
     | '/sign-in'
     | '/account'
+    | '/organization'
     | '/invite/$secret'
     | '/projects/$slug'
     | '/projects/'
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/sign-in'
     | '/account'
+    | '/organization'
     | '/'
     | '/invite/$secret'
     | '/projects'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/sign-in'
     | '/_authed/account'
+    | '/_authed/organization'
     | '/_authed/'
     | '/_authed/invite/$secret'
     | '/_authed/projects/$slug'
@@ -311,6 +323,13 @@ declare module '@tanstack/solid-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthedAccountRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/organization': {
+      id: '/_authed/organization'
+      path: '/organization'
+      fullPath: '/organization'
+      preLoaderRoute: typeof AuthedOrganizationRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/invite/$secret': {
@@ -459,6 +478,7 @@ const AuthedProjectsSlugRouteWithChildren =
 
 interface AuthedRouteChildren {
   AuthedAccountRoute: typeof AuthedAccountRoute
+  AuthedOrganizationRoute: typeof AuthedOrganizationRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedInviteSecretRoute: typeof AuthedInviteSecretRoute
   AuthedProjectsSlugRoute: typeof AuthedProjectsSlugRouteWithChildren
@@ -467,6 +487,7 @@ interface AuthedRouteChildren {
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAccountRoute: AuthedAccountRoute,
+  AuthedOrganizationRoute: AuthedOrganizationRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedInviteSecretRoute: AuthedInviteSecretRoute,
   AuthedProjectsSlugRoute: AuthedProjectsSlugRouteWithChildren,

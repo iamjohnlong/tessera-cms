@@ -12,6 +12,7 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
+import { writableData } from "./contentRules";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { createEntry, DRAFT, type EntryAction, modelById, updateDraft } from "./entryWrites";
 import { fail } from "./errors";
@@ -146,16 +147,20 @@ export async function duplicateEntry(ctx: MutationCtx, args: EntryAction): Promi
     configured.find((doc) => doc.locale === environment.defaultLocale) ?? configured[0];
   const primaryLocale = primary?.locale ?? environment.defaultLocale;
   const scope = { environment, model };
+  // Content permissions: hidden and read-only fields start at their initial values.
+  const writable = (data: ApiData) => writableData(ctx, { environment, userId, model, data });
   // Every locale's values are worked out before anything is written.
   const others = await Promise.all(
     configured
       .filter((doc) => doc !== primary)
       .map(async (doc) => ({
         locale: doc.locale,
-        data: await forDuplicate(
-          ctx,
-          { ...scope, locale: doc.locale },
-          toApi(model, snapshot, doc.data),
+        data: await writable(
+          await forDuplicate(
+            ctx,
+            { ...scope, locale: doc.locale },
+            toApi(model, snapshot, doc.data),
+          ),
         ),
       })),
   );
@@ -164,10 +169,12 @@ export async function duplicateEntry(ctx: MutationCtx, args: EntryAction): Promi
     userId,
     modelApiId: model.apiId,
     locale: primaryLocale,
-    data: await forDuplicate(
-      ctx,
-      { ...scope, locale: primaryLocale },
-      toApi(model, snapshot, { ...draft.neutral, ...primary?.data }),
+    data: await writable(
+      await forDuplicate(
+        ctx,
+        { ...scope, locale: primaryLocale },
+        toApi(model, snapshot, { ...draft.neutral, ...primary?.data }),
+      ),
     ),
   });
   await addLocales(ctx, { environment, userId, entryId: newId, locales: others });
@@ -416,12 +423,18 @@ export async function copyEntryTo(
   if (primary && primaryLocale !== primary.locale) {
     notes.add(`Copied the "${primary.locale}" content as "${primaryLocale}"`);
   }
-  const map = (data: ApiData) =>
-    mapEntryData(ctx, {
-      source: { snapshot: sourceSnapshot, environmentId: environment._id, model: sourceModel },
-      target: { snapshot: targetSnapshot, environment: target, model: targetModel },
-      data,
-      notes,
+  // Content permissions: hidden and read-only fields start at their initial values.
+  const map = async (data: ApiData) =>
+    writableData(ctx, {
+      environment: target,
+      userId,
+      model: targetModel,
+      data: await mapEntryData(ctx, {
+        source: { snapshot: sourceSnapshot, environmentId: environment._id, model: sourceModel },
+        target: { snapshot: targetSnapshot, environment: target, model: targetModel },
+        data,
+        notes,
+      }),
     });
 
   const entryId = await createEntry(ctx, {

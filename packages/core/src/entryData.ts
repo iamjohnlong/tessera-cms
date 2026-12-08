@@ -34,7 +34,9 @@ export type EntryIssueCode =
   | "maxItems"
   | "enumValue"
   | "unknownField"
-  | "componentType";
+  | "componentType"
+  // Brand kit: a banned term, when the kit blocks publishing on them (brandLint.ts).
+  | "bannedTerm";
 
 /** Converts API data to stored data. Unknown keys are dropped; validate before converting. */
 export function toStored(model: ModelDef, snapshot: SchemaSnapshot, apiData: ApiData): StoredData {

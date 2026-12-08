@@ -15,6 +15,8 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
+import { assertNoBannedTerms } from "./brandKit";
+import { assertCanActOnEntry, assertCanEdit } from "./contentRules";
 import {
   assertUnique,
   deleteDocument,
@@ -29,6 +31,7 @@ import { getModelByApiId, loadSnapshot } from "./snapshot";
 import { assertCanPublishToStage } from "./stages";
 import { assertNotTrashed, moveToTrash } from "./trash";
 import { emitWebhookEvent } from "./webhooks";
+import { assertEditable, assertPublishAllowed } from "./workflows";
 
 /**
  * Every write to an entry: create, update the draft, publish, unpublish, delete. Each one
@@ -227,6 +230,18 @@ export async function createEntry(
   if (!result.ok) failValidation(result.errors);
   const referenceErrors = await checkReferences(ctx, model, environment._id, apiData);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
+  // Content permissions: the role's rules and field access (lib/contentRules.ts).
+  await assertCanEdit(ctx, {
+    environment,
+    userId,
+    snapshot,
+    model,
+    action: "create",
+    locale,
+    current: null,
+    after: apiData,
+    input: args.data,
+  });
 
   const now = Date.now();
   const entryId = await ctx.db.insert("entries", {
@@ -324,6 +339,8 @@ export async function updateDraft(
     userId,
     entryId: entry._id,
   });
+  // Review workflows: a step can lock drafts (lib/workflows.ts).
+  await assertEditable(ctx, { entry, environment });
   assertLocale(environment, args.locale);
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
@@ -337,6 +354,19 @@ export async function updateDraft(
   if (!result.ok) failValidation(result.errors);
   const referenceErrors = await checkReferences(ctx, model, environment._id, args.data);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
+  // Content permissions: the role's rules and field access (lib/contentRules.ts).
+  await assertCanEdit(ctx, {
+    environment,
+    userId,
+    snapshot,
+    model,
+    action: "update",
+    locale: args.locale,
+    current,
+    before: localeDoc ? current : undefined,
+    after: apiData,
+    input: args.data,
+  });
 
   const now = Date.now();
   const stored = toStored(model, snapshot, apiData);
@@ -383,6 +413,8 @@ export async function publishEntry(
     userId,
     entryId: entry._id,
   });
+  // Review workflows: under a workflow, publishing happens through its steps (lib/workflows.ts).
+  await assertPublishAllowed(ctx, { entry, environment, userId, toStage });
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
   const draftDocs = await ctx.db
@@ -398,11 +430,21 @@ export async function publishEntry(
     if (!doc) fail("VALIDATION_FAILED", `The draft has no "${locale}" content`);
     return doc;
   });
+  // Content permissions: the role's rules, per published locale (lib/contentRules.ts).
+  await assertCanActOnEntry(ctx, { ...args, action: "publish", stage: toStage, locales });
 
   for (const doc of selected) {
     const apiData = toApi(model, snapshot, { ...neutral.data, ...doc.data });
     const result = validateEntryData(model, snapshot, apiData, { mode: "publish" });
     if (!result.ok) failValidation(result.errors, { locale: doc.locale });
+    // Brand kit: banned terms block publishing when the kit says so (lib/brandKit.ts).
+    await assertNoBannedTerms(ctx, {
+      environmentId: environment._id,
+      model,
+      snapshot,
+      locale: doc.locale,
+      data: apiData,
+    });
   }
   const unique = { model, environmentId: environment._id, stage: toStage, entryId: entry._id };
   await assertUnique(ctx, { ...unique, locale: NEUTRAL_LOCALE, data: neutral.data });
@@ -478,6 +520,8 @@ export async function unpublishEntry(
     userId,
     entryId: entry._id,
   });
+  // Content permissions: the role's rules, per unpublished locale (lib/contentRules.ts).
+  await assertCanActOnEntry(ctx, { ...args, action: "unpublish", stage: fromStage });
   const docs = await ctx.db
     .query("entryDocuments")
     .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", fromStage))
@@ -513,6 +557,8 @@ export async function unpublishEntry(
 
 export async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<void> {
   const { entry, environment, userId } = args;
+  // Content permissions: the role's rules, in every locale (lib/contentRules.ts).
+  await assertCanActOnEntry(ctx, { entry, environment, userId, action: "delete" });
   // Content freeze: deleting edits the draft and unpublishes every stage (lib/freezes.ts).
   await assertWritable(ctx, {
     environment,

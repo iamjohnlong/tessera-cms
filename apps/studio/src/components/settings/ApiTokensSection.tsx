@@ -43,6 +43,7 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "./parts";
+import { TokenRoleField } from "./RoleAccess";
 
 /** Where the deployment serves HTTP actions; the GraphQL endpoint lives there. */
 const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
@@ -321,9 +322,17 @@ interface TokenFormValues extends Record<string, unknown> {
   access: string;
   writes: string[];
   expiry: string;
+  /** Content permissions: the custom role whose rules the token follows, or "" for none. */
+  roleId: Id<"roles"> | "";
 }
 
-const EMPTY_TOKEN: TokenFormValues = { name: "", access: "published", writes: [], expiry: "never" };
+const EMPTY_TOKEN: TokenFormValues = {
+  name: "",
+  access: "published",
+  writes: [],
+  expiry: "never",
+  roleId: "",
+};
 
 function TokenDrawer(props: { onCreated: (token: string) => void }) {
   const workspace = useWorkspace();
@@ -351,6 +360,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
           ...(values.expiry === "never"
             ? {}
             : { expiresAt: Date.now() + Number(values.expiry) * DAY_MS }),
+          ...(values.roleId ? { roleId: values.roleId } : {}),
         });
         setOpen(false);
         props.onCreated(token);
@@ -406,6 +416,11 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
           options={WRITE_OPTIONS}
           value={form.values().writes}
           onValueChange={(value) => form.setValue("writes", value)}
+        />
+        {/* Content permissions: a custom role's content rules and field access (RoleAccess.tsx). */}
+        <TokenRoleField
+          value={form.values().roleId}
+          onValueChange={(value) => form.setValue("roleId", value)}
         />
       </FormGroup>
       <FormError message={error()} />

@@ -22,6 +22,7 @@ import {
   OAUTH_PROVIDERS,
   type OAuthProvider,
 } from "~/components/auth/providers";
+import { SsoSignIn } from "~/components/auth/SsoSignIn";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -332,6 +333,9 @@ function OtherMethods(props: {
             )}
           </For>
         </div>
+      </Show>
+      <Show when={methods.data.sso}>
+        <SsoSignIn disabled={props.disabled} onError={props.onError} />
       </Show>
       <Show when={methods.data.emailLink}>
         <Show

@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { getInstanceRole, requirePermission } from "./lib/access";
 import { requireUserId } from "./lib/auth";
+import { actorGuard, allowedLocales } from "./lib/contentRules";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { DRAFT, PUBLISHED } from "./lib/entryWrites";
@@ -62,15 +63,21 @@ export const overview = query({
   handler: async (ctx, { environmentId }) => {
     const environment = await ctx.db.get(environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
-    const { permissions } = await requirePermission(ctx, environment.projectId, "content:read");
+    const { permissions, userId } = await requirePermission(
+      ctx,
+      environment.projectId,
+      "content:read",
+    );
     const snapshot = await loadSnapshot(ctx, environmentId);
+    // Content permissions: recent edits the caller can't read are left out (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
     const contentModels = snapshot.models.filter((model) => model.kind !== "component");
 
     const latest: { doc: Doc<"entryDocuments">; model: ModelDef }[] = [];
     const models = await Promise.all(
       contentModels.map(async (model) => {
         // The neutral ("*") documents, most recently edited first.
-        const [drafts = [], published = []] = await Promise.all(
+        const [listed = [], published = []] = await Promise.all(
           [DRAFT, PUBLISHED].map((stage) =>
             ctx.db
               .query("entryDocuments")
@@ -85,6 +92,22 @@ export const overview = query({
               .take(COUNT_CAP),
           ),
         );
+        // Content permissions: only entries the person reads in some locale of their draft
+        // count, among the latest COUNT_CAP (lib/contentRules.ts).
+        const readable = guard.limitsRead
+          ? await Promise.all(
+              listed.map((doc) =>
+                allowedLocales(ctx, guard, {
+                  entry: { _id: doc.entryId, modelId: model.id },
+                  action: "read",
+                  stage: DRAFT,
+                }),
+              ),
+            )
+          : null;
+        const drafts = readable
+          ? listed.filter((_doc, index) => (readable[index]?.length ?? 0) > 0)
+          : listed;
         const publishedAt = new Map(published.map((doc) => [doc.entryId, doc.publishedAt ?? 0]));
         let changed = 0;
         let draft = 0;
@@ -112,7 +135,10 @@ export const overview = query({
       Promise.all(
         top.map(async ({ doc }) => {
           const entry = await ctx.db.get(doc.entryId);
-          return entry ? await describeEntry(ctx, { entry, snapshot, stage: DRAFT, chain }) : null;
+          const view = entry
+            ? await describeEntry(ctx, { entry, snapshot, stage: DRAFT, chain })
+            : null;
+          return view && guard.view(view);
         }),
       ),
       usernamesOf(

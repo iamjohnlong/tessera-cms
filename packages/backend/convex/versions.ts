@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
+import { actorGuard } from "./lib/contentRules";
 import { assertLocale, modelById, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
@@ -26,11 +27,18 @@ export const data = query({
   returns: v.union(v.record(v.string(), v.any()), v.null()),
   handler: async (ctx, args) => {
     const { entry, environment } = await load(ctx, args.entryId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = modelById(snapshot, entry.modelId);
     const stored = await loadVersionData(ctx, { entry, model, locale: args.locale, ref: args.ref });
-    return stored ? toApi(model, snapshot, stored) : null;
+    if (!stored) return null;
+    // Content permissions: the role must read versions in this locale and stage; hidden fields
+    // are left out (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    const data = toApi(model, snapshot, stored);
+    const stage = args.ref.kind === "revision" ? args.ref.stage : "DRAFT";
+    const target = { modelId: model.id, locale: args.locale, stage, data };
+    return guard.allows("readVersions", target) ? guard.strip(model.id, data) : null;
   },
 });
 
@@ -57,6 +65,13 @@ export const restore = mutation({
     const stored = await loadVersionData(ctx, { entry, model, locale: args.locale, ref: args.ref });
     if (!stored) fail("NOT_FOUND", "That version doesn't exist");
     const version = toApi(model, snapshot, stored);
+    // Content permissions: restoring reads the version, and a whole-entry restore leaves the
+    // fields the role can't change as they are (lib/contentRules.ts).
+    const guard = await actorGuard(ctx, environment, userId, snapshot);
+    const stage = args.ref.kind === "revision" ? args.ref.stage : "DRAFT";
+    const target = { modelId: model.id, locale: args.locale, stage, data: version };
+    if (!guard.allows("readVersions", target)) fail("NOT_FOUND", "That version doesn't exist");
+    const limited = guard.fields(model.id);
     const { fields } = args;
     for (const apiId of fields ?? []) {
       if (!model.fields.some((field) => field.apiId === apiId)) {
@@ -65,7 +80,7 @@ export const restore = mutation({
     }
     const restored = Object.fromEntries(
       model.fields
-        .filter((field) => !fields || fields.includes(field.apiId))
+        .filter((field) => (fields ? fields.includes(field.apiId) : !limited[field.apiId]))
         .map((field) => [field.apiId, version[field.apiId] ?? null]),
     );
     await updateDraft(ctx, { entry, environment, userId, locale: args.locale, data: restored });

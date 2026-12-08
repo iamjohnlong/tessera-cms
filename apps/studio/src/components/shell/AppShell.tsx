@@ -102,6 +102,7 @@ function AccountMenu() {
       onAction={(value) => {
         if (value === "projects") void navigate({ to: "/projects" });
         if (value === "account") void navigate({ to: "/account" });
+        if (value === "organization") void navigate({ to: "/organization" });
         if (value === "sign-out") void auth.signOut();
         const choice = THEMES.find((option) => `theme:${option.value}` === value);
         if (choice) {
@@ -131,6 +132,12 @@ function AccountMenu() {
             <Icon name="key" />
             Account
           </MenuItem>
+          <Show when={me.data.role === "owner" || me.data.role === "admin"}>
+            <MenuItem value="organization">
+              <Icon name="users" />
+              Organization
+            </MenuItem>
+          </Show>
         </MenuGroup>
         <MenuSeparator />
         <MenuGroup>

@@ -23,6 +23,7 @@
     "@ai-sdk/provider": "catalog:",
     "@ai-sdk/provider-utils": "catalog:",
     "graphql": "catalog:",
+    "jose": "catalog:",
     "@convex-dev/rate-limiter": "catalog:",
     "@convex-dev/resend": "catalog:"
   },

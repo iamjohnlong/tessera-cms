@@ -83,6 +83,7 @@ export const METHOD_LABELS: Record<string, string> = {
   google: "Google",
   discord: "Discord",
   apple: "Apple",
+  sso: "Single sign-on",
 };
 
 /** Messages for the `userError` codes of every sign-in method. */
@@ -125,6 +126,19 @@ export function describeAuthError(error: { error: string } & Record<string, unkn
       return "You've reached the limit of 20 passkeys.";
     case "PROTOCOL_ERROR":
       return "The passkey couldn't be verified. Try again.";
+    // Enterprise SSO (convex/lib/ssoHttp.ts, lib/sso.ts)
+    case "INVALID_ID_TOKEN":
+    case "TOKEN_EXCHANGE_FAILED":
+    case "SSO_FAILED":
+      return "Your identity provider's response couldn't be verified. Try again, or ask your administrator to test the SSO connection.";
+    case "EMAIL_NOT_VERIFIED":
+      return "Your identity provider didn't confirm your email address.";
+    case "DOMAIN_NOT_ALLOWED":
+      return "That email domain isn't allowed to sign in with this SSO connection.";
+    case "ACCOUNT_DEACTIVATED":
+      return "This account is deactivated. Ask an administrator to reactivate it.";
+    case "SSO_NOT_CONFIGURED":
+      return "Single sign-on is no longer set up. Sign in another way.";
     default:
       return "Something went wrong. Please try again.";
   }

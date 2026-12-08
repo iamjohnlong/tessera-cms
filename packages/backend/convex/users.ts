@@ -7,6 +7,7 @@ import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { currentUserId } from "./lib/auth";
+import { assertSignInAllowed, ssoProfileV } from "./lib/sso";
 
 /** Every sign-in method of convex/auth.ts, as Convex Auth passes it to the user callbacks. */
 const methodV = v.union(
@@ -17,6 +18,7 @@ const methodV = v.union(
   v.object({ name: v.literal("google"), profile: vGoogleProfile }),
   v.object({ name: v.literal("discord"), profile: vDiscordProfile }),
   v.object({ name: v.literal("apple"), profile: vAppleProfile }),
+  v.object({ name: v.literal("sso"), profile: ssoProfileV }),
 );
 type SignInMethod = Infer<typeof methodV>;
 
@@ -67,6 +69,8 @@ export const onSignIn = internalMutation({
   args: { method: methodV, userId: v.id("users") },
   returns: v.null(),
   handler: async (ctx, { method, userId }) => {
+    // Deactivated users, and SSO-only domains (docs/SSO.md), can't sign in.
+    await assertSignInAllowed(ctx, userId, method.name, verifiedEmail(method));
     const username = await ctx.runQuery(components.authUsername.public.getUsername, { userId });
     const existing = await ctx.db
       .query("authIdentities")
@@ -130,6 +134,8 @@ function profileLabel(method: SignInMethod): string | undefined {
     case "google":
     case "apple":
       return method.profile.email ?? method.profile.name;
+    case "sso":
+      return method.profile.email;
     default:
       return undefined;
   }
@@ -144,6 +150,8 @@ function profileUsername(method: SignInMethod): string | undefined {
     case "google":
     case "apple":
       return method.profile.name?.replace(/\s+/g, ".");
+    case "sso":
+      return method.profile.username?.split("@")[0];
     default:
       return undefined;
   }

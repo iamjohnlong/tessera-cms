@@ -22,6 +22,14 @@ export interface WebhookEventInput {
     locales?: string[];
   };
   asset?: { id: Id<"assets">; fileName: string; mimeType: string };
+  /** `entry.transition` (lib/workflows.ts): the workflow and the steps the entry moved between. */
+  transition?: {
+    workflow: { id: Id<"workflows">; name: string };
+    from: { apiId: string; name: string };
+    to: { apiId: string; name: string };
+    comment: string | null;
+    publishedTo: string[];
+  };
   /** The entry's data in the event's stage, loaded only when a webhook wants it. */
   loadData?: () => Promise<unknown>;
 }
@@ -92,6 +100,7 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
         }
       : {}),
     ...(input.asset ? { asset: input.asset } : {}),
+    ...(input.transition ? { transition: input.transition } : {}),
   };
   const plain = JSON.stringify(base);
   let withData: string | undefined;

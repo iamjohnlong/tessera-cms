@@ -41,6 +41,8 @@ export type AuditAction =
   | "preset.create"
   | "preset.delete"
   | "glossary.update"
+  // Brand kit (convex/brandKit.ts)
+  | "brandKit.update"
   | "publicAccess.update"
   // Stages (convex/stages.ts)
   | "stage.create"
@@ -66,7 +68,12 @@ export type AuditAction =
   | "freeze.delete"
   | "freeze.override"
   | "freeze.bypass"
-  | "content.replace";
+  | "content.replace"
+  // Review workflows (convex/workflows.ts, lib/workflows.ts)
+  | "workflow.create"
+  | "workflow.update"
+  | "workflow.delete"
+  | "entry.transition";
 
 export async function audit(
   ctx: MutationCtx,

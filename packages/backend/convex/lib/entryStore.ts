@@ -283,6 +283,12 @@ export async function deleteEntryEverywhere(
   for (const row of [...history, ...favorites, ...comments, ...notifications, ...presence]) {
     await ctx.db.delete(row._id);
   }
+  // Review workflows: the entry's moves between steps (lib/workflowMoves.ts).
+  const transitions = await ctx.db
+    .query("entryTransitions")
+    .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+    .collect();
+  for (const transition of transitions) await ctx.db.delete(transition._id);
   // A trashed entry's moved-out documents and its trash row (lib/trash.ts).
   const [trashed, trashRows] = await Promise.all([
     ctx.db

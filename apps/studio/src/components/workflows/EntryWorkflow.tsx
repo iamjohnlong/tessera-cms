@@ -1,0 +1,377 @@
+import { useQuery } from "@tanstack/solid-query";
+import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { Avatar, Button, Icon, RelativeTime, TextAreaField } from "@tessera/ui";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@ui-sdk/solid/dialog";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuItemIcon,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
+import { toast } from "@ui-sdk/solid/toast";
+import { type Accessor, createSignal, For, Show } from "solid-js";
+import { api, type Id } from "~/lib/convex";
+import { useWorkspace } from "~/lib/workspace";
+import { StepPill, useModelWorkflow, type WorkflowStep } from "./workflowParts";
+
+/**
+ * An entry's review workflow in its editor (WF-01): the step pill (with the workflow and the
+ * entry's moves), "Move to <next step>" in place of Publish, "Send back", any step for override
+ * roles, an optional comment on each move, and a banner while the step locks the draft.
+ */
+
+type MoveKind = "next" | "return" | "override";
+interface PendingMove {
+  step: WorkflowStep;
+  kind: MoveKind;
+}
+
+export function createEntryWorkflow(
+  modelId: Accessor<string>,
+  entryId: Accessor<Id<"entries"> | null>,
+) {
+  const workspace = useWorkspace();
+  const workflow = useModelWorkflow(modelId);
+  const stateQuery = useQuery(() => {
+    const id = entryId();
+    return convexQuery(api.workflows.entryState, id && workflow() ? { entryId: id } : "skip");
+  });
+  const state = () => (stateQuery.isSuccess ? stateQuery.data : undefined);
+  const applies = () => Boolean(workflow());
+  /** The entry's step: its recorded one, or the first step (new entries, while loading). */
+  const current = (): WorkflowStep | undefined => {
+    const loaded = state();
+    return loaded
+      ? loaded.steps.find((step) => step.id === loaded.currentStepId)
+      : workflow()?.steps[0];
+  };
+  const locked = () => applies() && current()?.editable === false;
+  const stepOf = (id: string) => state()?.steps.find((step) => step.id === id);
+  const moves = () =>
+    (state()?.moves ?? []).flatMap((move) => {
+      const step = stepOf(move.stepId);
+      return step ? [{ step, kind: move.kind }] : [];
+    });
+  const stageName = (apiId: string) =>
+    workspace().environment.stages.find((stage) => stage.apiId === apiId)?.displayName ?? apiId;
+  /**
+   * Whether publishing to `stage` outside the workflow is allowed (lib/workflows.ts): without a
+   * workflow, for override roles, or while the entry is in a step that publishes there.
+   */
+  const mayPublish = (stage = "PUBLISHED") =>
+    !applies() ||
+    (workflow()?.canOverride ?? false) ||
+    (current()?.publishStages.includes(stage) ?? false);
+
+  /** The step pill; it opens the workflow's steps and the entry's moves. */
+  function Pill() {
+    return (
+      <Show when={current()}>
+        {(step) => (
+          <Popover>
+            <PopoverTrigger
+              class="rounded-full border-0 bg-transparent p-0 outline-offset-2"
+              aria-label={`Workflow step: ${step().name}. Show the workflow`}
+            >
+              <StepPill name={step().name} color={step().color} icon="gitBranch" />
+            </PopoverTrigger>
+            <PopoverContent align="start" class="flex w-80 flex-col gap-0 overflow-hidden p-0">
+              <div class="flex flex-col gap-0.5 border-b border-line px-4 py-3">
+                <PopoverTitle class="text-sm font-semibold">{workflow()?.name}</PopoverTitle>
+                <span class="text-xs text-muted">
+                  {step().editable ? "Editable in this step" : "Locked in this step"}
+                  {step().publishStages.length > 0
+                    ? ` · Published to ${step().publishStages.map(stageName).join(", ")} on entry`
+                    : ""}
+                </span>
+              </div>
+              <ol class="m-0 flex list-none flex-col gap-1 px-4 py-3" aria-label="Steps">
+                <For each={workflow()?.steps ?? []}>
+                  {(candidate, index) => (
+                    <li
+                      class={`flex items-center gap-2.5 text-[0.8125rem] ${candidate.id === step().id ? "font-medium text-ink" : "text-muted"}`}
+                      aria-current={candidate.id === step().id ? "step" : undefined}
+                    >
+                      <span
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ring-1 ring-line"
+                        style={
+                          candidate.id === step().id
+                            ? { "background-color": candidate.color, color: "white" }
+                            : {}
+                        }
+                      >
+                        {index() + 1}
+                      </span>
+                      {candidate.name}
+                      <Show when={candidate.publishStages.length > 0}>
+                        <Icon name="send" class="size-3 text-muted" label="Publishes" />
+                      </Show>
+                    </li>
+                  )}
+                </For>
+              </ol>
+              <div class="flex max-h-64 flex-col gap-3 overflow-y-auto border-t border-line px-4 py-3">
+                <span class="text-xs font-medium text-muted">History</span>
+                <Show
+                  when={(state()?.history.length ?? 0) > 0}
+                  fallback={<span class="text-xs text-muted">Not moved yet.</span>}
+                >
+                  <ul class="m-0 flex list-none flex-col gap-3 p-0" aria-label="Workflow history">
+                    <For each={state()?.history ?? []}>
+                      {(move) => (
+                        <li class="flex gap-2.5">
+                          <Avatar
+                            name={move.byToken ? "API" : (move.actor ?? "Someone")}
+                            size="xs"
+                          />
+                          <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-xs">
+                            <span>
+                              <span class="font-medium text-ink">
+                                {move.byToken ? "An API token" : (move.actor ?? "Someone")}
+                              </span>{" "}
+                              <span class="text-muted">moved it</span> {move.from}{" "}
+                              <span class="text-muted">→</span> {move.to}
+                            </span>
+                            <Show when={move.comment}>
+                              <span class="border-l-2 border-line pl-2 text-muted">
+                                {move.comment}
+                              </span>
+                            </Show>
+                            <RelativeTime time={move.at} class="text-[11px] text-muted" />
+                          </span>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
+      </Show>
+    );
+  }
+
+  /** The banner while the entry's step locks its draft. */
+  function Banner() {
+    const back = () => moves().find((move) => move.kind === "return");
+    return (
+      <Show when={entryId() && locked() ? current() : undefined}>
+        {(step) => (
+          <div
+            role="status"
+            class="flex items-start gap-2.5 rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-[0.8125rem] leading-5"
+          >
+            <Icon name="shield" class="mt-0.5 size-4 shrink-0 text-muted" />
+            <span class="min-w-0">
+              <span class="font-medium">
+                This entry is in {step().name}, where it can't be edited.
+              </span>{" "}
+              <span class="text-muted">
+                {back()
+                  ? `Send it back to ${back()?.step.name} to make changes.`
+                  : "Fields are read-only until it moves to a step that allows editing."}
+              </span>
+            </span>
+          </div>
+        )}
+      </Show>
+    );
+  }
+
+  /**
+   * The editor bar's workflow actions, in place of Publish: "Move to <next>" (or "Send back"),
+   * with a menu for the other moves. `save` saves the draft first; `run` marks the editor busy.
+   */
+  function Actions(props: {
+    busy: boolean;
+    run: (action: () => Promise<void>) => Promise<void>;
+    save: () => Promise<Id<"entries"> | null>;
+    onError: (error: unknown) => void;
+    /** Publishing outside the workflow, for override roles. */
+    onPublish: () => void;
+    /** Whether the form holds unsaved changes (saved before moving). */
+    dirty: boolean;
+  }) {
+    const move = useConvexMutation(api.workflows.move);
+    const [pending, setPending] = createSignal<PendingMove | null>(null);
+    const [comment, setComment] = createSignal("");
+    const next = () => moves().find((candidate) => candidate.kind === "next");
+    const back = () => moves().find((candidate) => candidate.kind === "return");
+    const primary = () => next() ?? back();
+    const others = () => moves().filter((candidate) => candidate.step.id !== primary()?.step.id);
+    const label = (candidate: PendingMove) =>
+      `${candidate.kind === "return" ? "Send back to" : "Move to"} ${candidate.step.name}`;
+    const ask = (candidate: PendingMove) => {
+      setComment("");
+      setPending(candidate);
+    };
+    const confirm = (candidate: PendingMove) =>
+      props.run(async () => {
+        const entryIdNow = await props.save();
+        if (!entryIdNow) return;
+        try {
+          const result = await move({
+            entryId: entryIdNow,
+            step: candidate.step.id,
+            ...(comment().trim() ? { comment: comment().trim() } : {}),
+          });
+          setPending(null);
+          toast(`Moved to ${candidate.step.name}`, {
+            description:
+              result.publishedTo.length > 0
+                ? `Published to ${result.publishedTo.map(stageName).join(", ")}`
+                : undefined,
+          });
+        } catch (error) {
+          setPending(null);
+          props.onError(error);
+        }
+      });
+
+    return (
+      <Show when={primary() || others().length > 0 || workflow()?.canOverride}>
+        <div class="flex items-center">
+          <Show when={primary()}>
+            {(candidate) => (
+              <Button
+                variant={candidate().kind === "return" ? undefined : "solid"}
+                class={others().length > 0 || workflow()?.canOverride ? "rounded-r-none" : ""}
+                disabled={props.busy}
+                title={
+                  candidate().step.publishStages.length > 0
+                    ? `Publishes to ${candidate().step.publishStages.map(stageName).join(", ")}`
+                    : undefined
+                }
+                onClick={() => ask(candidate())}
+              >
+                {label(candidate())}
+              </Button>
+            )}
+          </Show>
+          <Show when={others().length > 0 || workflow()?.canOverride}>
+            <Menu>
+              <MenuTrigger
+                data-variant={primary()?.kind === "next" ? "solid" : undefined}
+                data-icon-only={primary() ? "" : undefined}
+                aria-label="Workflow actions"
+                title="Workflow actions"
+                disabled={props.busy}
+                class={
+                  primary()
+                    ? `w-7 rounded-l-none ${primary()?.kind === "next" ? "border-l border-l-white/25" : "-ml-px"}`
+                    : ""
+                }
+              >
+                <Show when={!primary()}>Move to…</Show>
+                <Icon name="chevronDown" />
+              </MenuTrigger>
+              <MenuContent align="end" class="min-w-56">
+                <For each={others()}>
+                  {(candidate) => (
+                    <MenuItem onSelect={() => ask(candidate)}>
+                      <MenuItemIcon>
+                        <Icon
+                          name="arrowRight"
+                          class={candidate.kind === "return" ? "size-4 rotate-180" : "size-4"}
+                        />
+                      </MenuItemIcon>
+                      {label(candidate)}
+                    </MenuItem>
+                  )}
+                </For>
+                <Show when={workflow()?.canOverride}>
+                  <Show when={others().length > 0}>
+                    <MenuSeparator />
+                  </Show>
+                  <MenuItem onSelect={() => props.onPublish()}>
+                    <MenuItemIcon>
+                      <Icon name="send" />
+                    </MenuItemIcon>
+                    Publish outside the workflow
+                  </MenuItem>
+                </Show>
+              </MenuContent>
+            </Menu>
+          </Show>
+          <Dialog
+            open={pending() !== null}
+            onOpenChange={(open) => {
+              if (!open) setPending(null);
+            }}
+          >
+            <DialogBackdrop />
+            <DialogContent class="w-full max-w-md gap-0 p-0">
+              <Show when={pending()}>
+                {(candidate) => (
+                  <form
+                    class="flex flex-col"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void confirm(candidate());
+                    }}
+                  >
+                    <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
+                      <DialogTitle class="flex items-center gap-2 text-base font-semibold">
+                        {label(candidate())}
+                      </DialogTitle>
+                      <DialogDescription class="text-[0.8125rem] text-muted">
+                        {[
+                          // A locked step can't hold unsaved changes.
+                          props.dirty && !locked() ? "Unsaved changes are saved first." : "",
+                          candidate().step.publishStages.length > 0
+                            ? `The draft is published to ${candidate().step.publishStages.map(stageName).join(", ")}; if it can't be, the entry stays in ${current()?.name}.`
+                            : "",
+                          candidate().step.editable ? "" : "Its draft is locked there.",
+                        ]
+                          .filter(Boolean)
+                          .join(" ") || "Add a comment to say why, if you like."}
+                      </DialogDescription>
+                    </header>
+                    <div class="flex flex-col gap-2 px-5 pb-4">
+                      <div class="flex items-center gap-2 text-xs text-muted">
+                        <Show when={current()}>
+                          {(from) => <StepPill name={from().name} color={from().color} />}
+                        </Show>
+                        <Icon name="arrowRight" class="size-3.5" />
+                        <StepPill name={candidate().step.name} color={candidate().step.color} />
+                      </div>
+                      <TextAreaField
+                        label="Comment (optional)"
+                        rows={3}
+                        value={comment()}
+                        onValueChange={setComment}
+                      />
+                    </div>
+                    <footer class="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+                      <DialogClose>Cancel</DialogClose>
+                      <Button
+                        type="submit"
+                        variant={candidate().kind === "return" ? undefined : "solid"}
+                        disabled={props.busy}
+                      >
+                        {label(candidate())}
+                      </Button>
+                    </footer>
+                  </form>
+                )}
+              </Show>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </Show>
+    );
+  }
+
+  return { applies, locked, mayPublish, Pill, Banner, Actions };
+}

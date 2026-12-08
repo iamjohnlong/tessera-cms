@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
+import { Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { isDeepEqual } from "@tessera/core";
 import {
@@ -304,7 +305,7 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
 
 type Glossary = FunctionReturnType<typeof api.localization.glossary>;
 
-/** The environment's glossary and brand voice, which AI translation follows. */
+/** The environment's glossary, which AI translation follows along with the brand kit. */
 function GlossaryCard() {
   const workspace = useWorkspace();
   const glossary = useQuery(() =>
@@ -313,8 +314,22 @@ function GlossaryCard() {
   return (
     <Card
       id="glossary"
-      title="Glossary & voice"
-      description="AI translation uses each term's approved translation, keeps the listed terms as written, and writes in the brand's voice."
+      title="Glossary"
+      description={
+        <>
+          AI translation uses each term's approved translation and keeps the listed terms as
+          written. It writes in the voice of the{" "}
+          <Link
+            to="/projects/$slug/settings"
+            params={{ slug: workspace().project.slug }}
+            search={{ section: "brand-kit" }}
+            class="link"
+          >
+            brand kit
+          </Link>
+          .
+        </>
+      }
     >
       <Loading fallback={<RowsSkeleton rows={3} />}>
         <Show when={glossary.data}>{(saved) => <GlossaryForm saved={saved()} />}</Show>
@@ -337,7 +352,6 @@ function GlossaryForm(props: { saved: Glossary }) {
   const canEdit = () => workspace().permissions.includes("settings:write");
   const environment = () => workspace().environment;
   let nextKey = 0;
-  const [voice, setVoice] = createSignal(props.saved.voice);
   const [rows, setRows] = createSignal<TermRow[]>(
     props.saved.terms.map((term) => ({ key: nextKey++, ...term })),
   );
@@ -353,7 +367,6 @@ function GlossaryForm(props: { saved: Glossary }) {
 
   /** The form as the server stores it: trimmed, without empty terms and translations. */
   const value = (): Glossary => ({
-    voice: voice().trim(),
     terms: rows()
       .filter((row) => row.term.trim())
       .map((row) => ({
@@ -390,20 +403,12 @@ function GlossaryForm(props: { saved: Glossary }) {
   return (
     <form
       class="flex flex-col gap-6"
-      aria-label="Glossary and brand voice"
+      aria-label="Glossary"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <TextAreaField
-        label="Brand voice"
-        description="How translations should sound: tone, formality, words to prefer or avoid."
-        rows={3}
-        disabled={!canEdit()}
-        value={voice()}
-        onValueChange={setVoice}
-      />
       <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend class="mb-2 flex flex-col gap-0.5 p-0">
           <span class="text-[0.8125rem] font-medium">Terms</span>

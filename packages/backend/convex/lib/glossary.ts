@@ -1,8 +1,9 @@
 import { type Infer, v } from "convex/values";
 
 /**
- * An environment's translation glossary: terms with their approved translation per locale,
- * terms that stay as written in every language, and the brand voice AI translation writes in.
+ * An environment's translation glossary: terms with their approved translation per locale, and
+ * terms that stay as written in every language. The voice translation writes in is the brand
+ * kit's (lib/brandKit.ts).
  */
 export const glossaryTermV = v.object({
   term: v.string(),
@@ -11,7 +12,6 @@ export const glossaryTermV = v.object({
 });
 
 export const glossaryV = v.object({
-  voice: v.string(),
   terms: v.array(glossaryTermV),
   /** Product names and other terms kept as written in every locale. */
   doNotTranslate: v.array(v.string()),
@@ -19,4 +19,4 @@ export const glossaryV = v.object({
 
 export type Glossary = Infer<typeof glossaryV>;
 
-export const EMPTY_GLOSSARY: Glossary = { voice: "", terms: [], doNotTranslate: [] };
+export const EMPTY_GLOSSARY: Glossary = { terms: [], doNotTranslate: [] };

@@ -13,7 +13,9 @@ export type ErrorCode =
   | "SINGLETON_EXISTS"
   | "LOCALE_IN_USE"
   | "DOCUMENT_TOO_LARGE"
-  | "CONTENT_FROZEN";
+  | "CONTENT_FROZEN"
+  | "WORKFLOW_LOCKED"
+  | "WORKFLOW_REQUIRED";
 
 export interface ErrorData {
   code: ErrorCode;

@@ -11,6 +11,7 @@ import {
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
+import { contentGuard, type Principal } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graphqlSchema";
 import { type PublicModels, publicReader, publicStages, publicTargetV } from "./lib/publicAccess";
@@ -61,7 +62,13 @@ const errorBody = (message: string, code: string) =>
 async function run(
   ctx: QueryCtx,
   environment: Doc<"environments">,
-  access: { stages: readonly string[]; defaultStage?: string; publicModels?: PublicModels },
+  access: {
+    stages: readonly string[];
+    defaultStage?: string;
+    publicModels?: PublicModels;
+    /** Whose content permissions apply (lib/contentRules.ts); absent for public reads. */
+    principal?: Principal;
+  },
   request: GraphQLRequest,
   writer?: GraphQLContext["writer"],
 ): Promise<{ status: number; body: string }> {
@@ -93,6 +100,9 @@ async function run(
     variableValues = parsed === null ? undefined : Object.fromEntries(Object.entries(parsed));
   }
   const snapshot = await loadSnapshot(ctx, environment._id);
+  const guard = access.principal
+    ? await contentGuard(ctx, { environment, principal: access.principal, snapshot })
+    : undefined;
   const key = JSON.stringify([
     environment._id,
     environment.schemaVersion,
@@ -123,6 +133,7 @@ async function run(
       ...(access.defaultStage ? { defaultStage: access.defaultStage } : {}),
       ...(writer ? { writer } : {}),
       views: new Map(),
+      ...(guard ? { guard } : {}),
     } satisfies GraphQLContext,
   });
   return {
@@ -161,7 +172,7 @@ export const execute = internalQuery({
   handler: async (ctx, { token: secret, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return { ...auth, touchTokenId: null };
-    const result = await run(ctx, auth.environment, auth.token, request);
+    const result = await run(ctx, auth.environment, tokenAccess(auth.token), request);
     return { ...result, touchTokenId: isLastUseStale(auth.token) ? auth.token._id : null };
   },
 });
@@ -202,11 +213,18 @@ export const executeMutation = internalMutation({
     return await run(
       ctx,
       environment,
-      token,
+      tokenAccess(token),
       request,
       writerOf(ctx, `${TOKEN_ACTOR}${token._id}`, token.permissions),
     );
   },
+});
+
+/** What a token reads: its stages, its default stage, under its content permissions. */
+const tokenAccess = (token: Doc<"apiTokens">) => ({
+  stages: token.stages,
+  ...(token.defaultStage ? { defaultStage: token.defaultStage } : {}),
+  principal: { kind: "token", tokenId: token._id } as const,
 });
 
 const writerOf = (ctx: MutationCtx, actorId: string, permissions: readonly string[]) => ({
@@ -222,7 +240,7 @@ export const live = query({
   handler: async (ctx, { token: secret, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return auth.body;
-    return (await run(ctx, auth.environment, auth.token, request)).body;
+    return (await run(ctx, auth.environment, tokenAccess(auth.token), request)).body;
   },
 });
 
@@ -233,9 +251,10 @@ export const studio = query({
   handler: async (ctx, { environmentId, ...request }) => {
     const environment = await ctx.db.get(environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const stages = environment.stages.map((stage) => stage.apiId);
-    return (await run(ctx, environment, { stages }, request)).body;
+    const principal = { kind: "user", userId } as const;
+    return (await run(ctx, environment, { stages, principal }, request)).body;
   },
 });
 
@@ -249,6 +268,7 @@ export const studioMutate = mutation({
     const access = await requirePermission(ctx, environment.projectId, "content:read");
     const stages = environment.stages.map((stage) => stage.apiId);
     const writer = writerOf(ctx, access.userId, access.permissions);
-    return (await run(ctx, environment, { stages }, request, writer)).body;
+    const principal = { kind: "user", userId: access.userId } as const;
+    return (await run(ctx, environment, { stages, principal }, request, writer)).body;
   },
 });
