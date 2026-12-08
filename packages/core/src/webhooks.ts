@@ -13,6 +13,8 @@ export const WEBHOOK_EVENTS = [
   "entry.transition",
   "asset.create",
   "asset.delete",
+  /** An environment alias was promoted or rolled back to another environment (ENV-02). */
+  "environment.promote",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

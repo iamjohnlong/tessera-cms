@@ -256,6 +256,12 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     describe: (d) =>
       `replaced${quoted(d.find)} with${quoted(d.replace) || " nothing"}${typeof d.replaced === "number" ? ` (${d.replaced} match${d.replaced === 1 ? "" : "es"}${Array.isArray(d.entries) ? ` in ${d.entries.length} ${d.entries.length === 1 ? "entry" : "entries"}` : ""})` : ""}`,
   },
+  // Content migrations (convex/migrations.ts)
+  "migration.apply": {
+    label: "Migration run",
+    describe: (d) =>
+      `ran the migration${quoted(d.name)}${typeof d.changed === "number" ? `: ${d.changed} changed, ${typeof d.created === "number" ? d.created : 0} created${typeof d.failed === "number" && d.failed > 0 ? `, ${d.failed} failed` : ""}` : ""}`,
+  },
   // Review workflows (convex/workflows.ts)
   "workflow.create": {
     label: "Workflow created",
@@ -273,6 +279,20 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     label: "Entry moved",
     describe: (d) =>
       `moved an entry${d.from ? ` from${quoted(d.from)}` : ""} to${quoted(d.to)}${d.comment ? `: ${text(d.comment)}` : ""}`,
+  },
+  // Persisted queries (convex/persistedQueries.ts)
+  "persistedQuery.register": {
+    label: "Persisted queries registered",
+    describe: (d) =>
+      `registered ${Number(d.created ?? 0)} persisted ${d.created === 1 ? "query" : "queries"}${Number(d.pruned ?? 0) > 0 ? ` and deleted ${Number(d.pruned)}` : ""}`,
+  },
+  "persistedQuery.delete": {
+    label: "Persisted query deleted",
+    describe: (d) => `deleted the persisted query${quoted(d.name)}`,
+  },
+  "persistedQuery.lockdown": {
+    label: "Persisted query lockdown changed",
+    describe: (d) => (d.enabled ? "allowed only persisted queries" : "allowed any query again"),
   },
 };
 
@@ -294,6 +314,7 @@ const TARGET_TYPES: Record<string, string> = {
   freeze: "Content freeze",
   entryTemplate: "Entry template",
   workflow: "Workflow",
+  migration: "Migration",
 };
 
 const RANGES = [

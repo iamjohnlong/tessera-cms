@@ -27,6 +27,7 @@ import {
   unpublishEntry,
   updateDraft,
 } from "./lib/entryWrites";
+import { tokenEnvironment } from "./lib/environments";
 import {
   type PublicModels,
   type PublicTarget,
@@ -144,7 +145,7 @@ type Reader = Caller | PublicCaller;
 async function authorize(ctx: QueryCtx, secret: string): Promise<Caller> {
   const token = await authenticateToken(ctx, secret);
   if (!token) throw new RestError("UNAUTHENTICATED", "Invalid or expired API token");
-  const environment = await ctx.db.get(token.environmentId);
+  const environment = await tokenEnvironment(ctx, token);
   if (!environment) throw new RestError("NOT_FOUND", "Environment not found");
   return { token, environment };
 }

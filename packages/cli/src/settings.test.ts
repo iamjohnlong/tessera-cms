@@ -1,0 +1,282 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { blogSnapshot } from "../../core/src/__fixtures__/blog";
+import type { RemoteSettings } from "./api";
+import { printConfig } from "./codegen";
+import { ConfigError, type TesseraConfig } from "./config";
+import { loadConfig } from "./load";
+import { planSettings, settingsToConfig, sha256Hex } from "./settings";
+
+const folders: string[] = [];
+afterEach(async () => {
+  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true })));
+});
+
+async function load(source: string): Promise<TesseraConfig> {
+  const folder = await mkdtemp(join(tmpdir(), "tessera-settings-"));
+  folders.push(folder);
+  const path = join(folder, "tessera.config.ts");
+  await writeFile(path, source);
+  return await loadConfig(path);
+}
+
+const REVIEWER = "custom-11111111-2222-4333-8444-555555555555";
+
+/** A live environment with something in every section. */
+const live: RemoteSettings = {
+  project: "demo",
+  environment: "main",
+  hashes: {
+    locales: "h-locales",
+    stages: "h-stages",
+    roles: "h-roles",
+    webhooks: "h-webhooks",
+    workflows: "h-workflows",
+    previewUrls: "h-preview",
+  },
+  settings: {
+    locales: {
+      defaultLocale: "en",
+      locales: [
+        { code: "en", displayName: "English", fallbacks: [] },
+        { code: "de", displayName: "German", fallbacks: ["en"] },
+      ],
+    },
+    stages: [
+      { apiId: "DRAFT", displayName: "Draft", color: "#64748b", system: true },
+      { apiId: "PUBLISHED", displayName: "Published", color: "#16a34a", system: true },
+      { apiId: "IN_REVIEW", displayName: "In review", color: "#d97706", system: false },
+    ],
+    roles: [
+      {
+        key: REVIEWER,
+        name: "Reviewer",
+        permissions: ["content:read", "content:update", "content:publish"],
+        publishStages: ["IN_REVIEW"],
+        contentRules: [
+          {
+            actions: ["update"],
+            modelIds: ["mdl_post"],
+            locales: ["de"],
+            where: [{ fieldId: "fld_post_category", op: "eq", value: "news" }],
+          },
+        ],
+        fieldAccess: [{ modelId: "mdl_post", fieldId: "fld_post_rating", access: "readOnly" }],
+      },
+    ],
+    webhooks: [
+      {
+        id: "wh_1",
+        name: "Deploy",
+        url: "https://example.com/deploy",
+        enabled: true,
+        events: ["entry.publish", "entry.unpublish"],
+        modelIds: ["mdl_post"],
+        stages: ["PUBLISHED"],
+        includePayload: false,
+        secretSha256: sha256Hex("live-secret-value-123"),
+      },
+    ],
+    workflows: [
+      {
+        id: "wf_1",
+        name: "Editorial",
+        modelIds: ["mdl_post"],
+        overrideRoleKeys: ["owner"],
+        steps: [
+          {
+            id: "wfs_aaaaaaaaaaaa",
+            apiId: "DRAFT",
+            name: "Draft",
+            color: "#64748b",
+            roleKeys: [],
+            tokenIds: [],
+            editable: true,
+            publishStages: [],
+          },
+          {
+            id: "wfs_bbbbbbbbbbbb",
+            apiId: "APPROVED",
+            name: "Approved",
+            color: "#16a34a",
+            roleKeys: [REVIEWER],
+            tokenIds: ["tok_ci"],
+            editable: false,
+            returnToStepId: "wfs_aaaaaaaaaaaa",
+            publishStages: ["PUBLISHED"],
+          },
+        ],
+      },
+    ],
+    previewUrls: [
+      { id: "pv_1", modelId: "mdl_post", name: "Site", template: "https://site.test/{slug}" },
+    ],
+  },
+  systemRoles: ["owner", "admin", "developer", "editor", "contributor", "viewer"],
+  tokens: [{ id: "tok_ci", name: "CI" }],
+};
+
+const plan = (config: TesseraConfig, requireSecrets = false, env = {}) =>
+  planSettings({ config, remote: live, snapshot: blogSnapshot, env, requireSecrets });
+
+describe("settings as code", () => {
+  it("pulls settings that plan no changes, naming everything by apiId", async () => {
+    const source = printConfig(blogSnapshot, settingsToConfig(live, blogSnapshot));
+    expect(source).toContain('models: ["Post"]');
+    expect(source).toContain('where: [{ field: "category", op: "eq", value: "news" }]');
+    expect(source).toContain('returnTo: "DRAFT"');
+    const config = await load(source);
+    expect(plan(config)).toMatchObject({ changes: [], lines: [], notes: [] });
+  });
+
+  it("adds a stage, keeps undeclared ones, and deletes them only when the section is pruned", async () => {
+    const pulled = await load(printConfig(blogSnapshot, settingsToConfig(live, blogSnapshot)));
+    const added = plan({
+      ...pulled,
+      stages: [...(pulled.stages ?? []), { apiId: "QA", color: "#2563EB" }],
+    });
+    expect(added.lines).toEqual(['+ stage QA "Qa" #2563eb']);
+    expect(added.changes).toEqual([
+      { section: "stages", action: "create", apiId: "QA", displayName: "Qa", color: "#2563eb" },
+    ]);
+    expect(added.base).toEqual({ stages: "h-stages" });
+    expect(added.destructive).toEqual([]);
+
+    // Only DRAFT and PUBLISHED declared: IN_REVIEW stays, unless stages are pruned.
+    const subset = { stages: pulled.stages?.filter((stage) => stage.apiId !== "IN_REVIEW") };
+    expect(plan(subset).changes).toEqual([]);
+    const pruned = plan({ ...subset, prune: { stages: true } });
+    expect(pruned.changes).toEqual([{ section: "stages", action: "remove", apiId: "IN_REVIEW" }]);
+    expect(pruned.destructive).toEqual(["- stage IN_REVIEW (takes its entries out of it)"]);
+  });
+
+  it("orders stages as declared, keeping undeclared ones in place", () => {
+    const result = plan({
+      stages: [
+        { apiId: "DRAFT", color: "#64748b" },
+        { apiId: "IN_REVIEW", color: "#d97706" },
+        { apiId: "PUBLISHED", color: "#16a34a" },
+      ],
+    });
+    expect(result.changes).toEqual([
+      { section: "stages", action: "reorder", apiIds: ["DRAFT", "IN_REVIEW", "PUBLISHED"] },
+    ]);
+    expect(() =>
+      plan({
+        stages: [
+          { apiId: "PUBLISHED", color: "#16a34a" },
+          { apiId: "DRAFT", color: "#64748b" },
+        ],
+      }),
+    ).toThrow("DRAFT must stay the first stage");
+  });
+
+  it("creates a role and lets a workflow name it before it exists", () => {
+    const result = plan({
+      roles: [{ name: "Legal", permissions: ["content:read", "content:update"] }],
+      workflows: [
+        {
+          name: "Legal review",
+          models: ["Author"],
+          overrideRoles: ["Legal", "owner"],
+          steps: [
+            { apiId: "DRAFT", color: "#64748b" },
+            {
+              apiId: "LEGAL",
+              color: "#dc2626",
+              roles: ["Legal"],
+              editable: false,
+              returnTo: "DRAFT",
+            },
+          ],
+        },
+      ],
+    });
+    const role = result.changes.find((change) => change.section === "roles");
+    const workflow = result.changes.find((change) => change.section === "workflows");
+    if (role?.action !== "create" || workflow?.action !== "create") throw new Error("missing");
+    expect(role.key).toMatch(/^custom-[0-9a-f-]{36}$/);
+    expect(workflow.overrideRoleKeys).toEqual([role.key, "owner"]);
+    expect(workflow.modelIds).toEqual(["mdl_author"]);
+    const [draft, legal] = workflow.steps;
+    expect(legal).toMatchObject({ roleKeys: [role.key], returnToStepId: draft?.id });
+    // Changes run creates first, in dependency order.
+    expect(result.changes.map((change) => change.section)).toEqual(["roles", "workflows"]);
+  });
+
+  it("reads webhook secrets from env vars and never writes them into the config", async () => {
+    const source = printConfig(blogSnapshot, settingsToConfig(live, blogSnapshot));
+    expect(source).not.toContain("secret");
+    const config: TesseraConfig = {
+      webhooks: [
+        {
+          id: "wh_1",
+          name: "Deploy",
+          url: "https://example.com/deploy",
+          events: ["entry.publish", "entry.unpublish"],
+          models: ["Post"],
+          stages: ["PUBLISHED"],
+          secretEnv: "DEPLOY_SECRET",
+        },
+      ],
+    };
+    // Unset: plan notes it, apply refuses.
+    expect(plan(config).notes).toEqual([
+      `webhook "Deploy": $DEPLOY_SECRET isn't set; its secret wasn't checked`,
+    ]);
+    expect(() => plan(config, true)).toThrow(ConfigError);
+    // The same secret: nothing to do. Another: the update sends it.
+    expect(plan(config, true, { DEPLOY_SECRET: "live-secret-value-123" }).changes).toEqual([]);
+    const rotated = plan(config, true, { DEPLOY_SECRET: "a-new-secret-value-456" });
+    expect(rotated.lines).toEqual([`~ webhook "Deploy": secret (from $DEPLOY_SECRET)`]);
+    expect(rotated.changes).toEqual([
+      expect.objectContaining({ action: "update", id: "wh_1", secret: "a-new-secret-value-456" }),
+    ]);
+  });
+
+  it("refers to models, fields, roles and tokens that must exist", () => {
+    expect(() =>
+      plan({ previewUrls: [{ model: "Page", name: "Site", template: "https://x.test" }] }),
+    ).toThrow('previewUrls.Page.Site: no model "Page"');
+    expect(() =>
+      plan({
+        roles: [
+          {
+            name: "R",
+            permissions: ["content:read"],
+            fieldAccess: [{ model: "Post", field: "nope", access: "hidden" }],
+          },
+        ],
+      }),
+    ).toThrow('no field "nope" in Post');
+    expect(() =>
+      plan({
+        workflows: [
+          {
+            name: "W",
+            models: ["Post"],
+            steps: [{ apiId: "DRAFT", color: "#64748b", tokens: ["Missing"] }],
+          },
+        ],
+      }),
+    ).toThrow('no API token "Missing"');
+  });
+
+  it("keeps undeclared locales unless pruned, and plans the default locale", () => {
+    const result = plan({
+      locales: { default: "de", locales: [{ code: "de", displayName: "German", fallbacks: [] }] },
+    });
+    expect(result.lines).toEqual([
+      "~ default locale: en → de",
+      "~ locale de: fallbacks",
+      "~ locale order: de, en",
+    ]);
+    const pruned = plan({
+      locales: { default: "en", locales: [{ code: "en", displayName: "English" }] },
+      prune: { locales: true },
+    });
+    expect(pruned.destructive).toEqual(["- locale de (refused while it has content)"]);
+  });
+});

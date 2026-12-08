@@ -17,6 +17,10 @@ const STATUS: Record<string, number> = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  // Config as code and migrations (lib/configHttp.ts), which share these helpers.
+  STALE_CHANGESET: 409,
+  CONFIRMATION_REQUIRED: 409,
+  LOCALE_IN_USE: 409,
   VALIDATION_FAILED: 422,
 };
 
@@ -29,7 +33,7 @@ const json = (status: number, body: unknown) =>
 class BadRequest extends Error {}
 
 /** The body, checked against `validator`. */
-async function bodyOf<T>(
+export async function bodyOf<T>(
   request: Request,
   validator: Validator<T, "required", string>,
   shape: string,
@@ -44,9 +48,10 @@ async function bodyOf<T>(
   return body;
 }
 
-type Run = (ctx: ActionCtx, token: string, request: Request) => Promise<unknown>;
+export type Run = (ctx: ActionCtx, token: string, request: Request) => Promise<unknown>;
 
-function handler(run: Run) {
+/** A management route: the bearer token, the `run` result as JSON, errors as `{ error }`. */
+export function handler(run: Run) {
   return httpAction(async (ctx, request) => {
     const authorization = request.headers.get("Authorization") ?? "";
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";

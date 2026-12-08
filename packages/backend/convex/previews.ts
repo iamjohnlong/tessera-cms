@@ -77,6 +77,32 @@ async function checkUrl(
   return { name, template };
 }
 
+/** Adds a model's preview URL as `actorId`, who may change settings. */
+export async function createPreviewUrl(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  args: { modelId: string; name: string; template: string },
+): Promise<Id<"previewUrls">> {
+  const checked = await checkUrl(ctx, environment._id, args.modelId, args);
+  const previewUrlId = await ctx.db.insert("previewUrls", {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    modelId: args.modelId,
+    ...checked,
+  });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "previewUrl.create",
+    targetType: "previewUrl",
+    targetId: previewUrlId,
+    details: { modelId: args.modelId, ...checked },
+  });
+  return previewUrlId;
+}
+
 export const createUrl = mutation({
   args: {
     environmentId: v.id("environments"),
@@ -85,50 +111,61 @@ export const createUrl = mutation({
     template: v.string(),
   },
   returns: v.id("previewUrls"),
-  handler: async (ctx, args) => {
-    const environment = await environmentOf(ctx, args.environmentId);
+  handler: async (ctx, { environmentId, ...args }) => {
+    const environment = await environmentOf(ctx, environmentId);
     const { userId } = await requirePermission(ctx, environment.projectId, "settings:write");
-    const checked = await checkUrl(ctx, environment._id, args.modelId, args);
-    const previewUrlId = await ctx.db.insert("previewUrls", {
-      projectId: environment.projectId,
-      environmentId: environment._id,
-      modelId: args.modelId,
-      ...checked,
-    });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId: environment._id,
-      actorId: userId,
-      action: "previewUrl.create",
-      targetType: "previewUrl",
-      targetId: previewUrlId,
-      details: { modelId: args.modelId, ...checked },
-    });
-    return previewUrlId;
+    return await createPreviewUrl(ctx, environment, userId, args);
   },
 });
+
+/** Renames a preview URL or changes its template, as `actorId`. */
+export async function updatePreviewUrl(
+  ctx: MutationCtx,
+  row: Doc<"previewUrls">,
+  actorId: string,
+  args: { name: string; template: string },
+): Promise<void> {
+  const checked = await checkUrl(ctx, row.environmentId, row.modelId, args);
+  await ctx.db.patch(row._id, checked);
+  await audit(ctx, {
+    projectId: row.projectId,
+    environmentId: row.environmentId,
+    actorId,
+    action: "previewUrl.update",
+    targetType: "previewUrl",
+    targetId: row._id,
+    details: checked,
+  });
+}
 
 export const updateUrl = mutation({
   args: { previewUrlId: v.id("previewUrls"), name: v.string(), template: v.string() },
   returns: v.null(),
-  handler: async (ctx, args) => {
-    const row = await ctx.db.get(args.previewUrlId);
+  handler: async (ctx, { previewUrlId, ...args }) => {
+    const row = await ctx.db.get(previewUrlId);
     if (!row) fail("NOT_FOUND", "Preview URL not found");
     const { userId } = await requirePermission(ctx, row.projectId, "settings:write");
-    const checked = await checkUrl(ctx, row.environmentId, row.modelId, args);
-    await ctx.db.patch(row._id, checked);
-    await audit(ctx, {
-      projectId: row.projectId,
-      environmentId: row.environmentId,
-      actorId: userId,
-      action: "previewUrl.update",
-      targetType: "previewUrl",
-      targetId: row._id,
-      details: checked,
-    });
+    await updatePreviewUrl(ctx, row, userId, args);
     return null;
   },
 });
+
+export async function removePreviewUrl(
+  ctx: MutationCtx,
+  row: Doc<"previewUrls">,
+  actorId: string,
+): Promise<void> {
+  await ctx.db.delete(row._id);
+  await audit(ctx, {
+    projectId: row.projectId,
+    environmentId: row.environmentId,
+    actorId,
+    action: "previewUrl.remove",
+    targetType: "previewUrl",
+    targetId: row._id,
+    details: { name: row.name },
+  });
+}
 
 export const removeUrl = mutation({
   args: { previewUrlId: v.id("previewUrls") },
@@ -137,16 +174,7 @@ export const removeUrl = mutation({
     const row = await ctx.db.get(previewUrlId);
     if (!row) fail("NOT_FOUND", "Preview URL not found");
     const { userId } = await requirePermission(ctx, row.projectId, "settings:write");
-    await ctx.db.delete(row._id);
-    await audit(ctx, {
-      projectId: row.projectId,
-      environmentId: row.environmentId,
-      actorId: userId,
-      action: "previewUrl.remove",
-      targetType: "previewUrl",
-      targetId: row._id,
-      details: { name: row.name },
-    });
+    await removePreviewUrl(ctx, row, userId);
     return null;
   },
 });

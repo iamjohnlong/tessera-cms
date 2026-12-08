@@ -54,4 +54,8 @@ export const RESERVED_MODEL_API_IDS: readonly string[] = [
   "ImageFit",
   "ImageFormat",
   "AssetKind",
+  // The change feed: its types, and `Changes` as a plural would shadow the `changes` query.
+  "ContentChange",
+  "ContentChangePage",
+  "Changes",
 ];

@@ -5,7 +5,7 @@ import { describeOp, EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
-import { ConfigError, resolveConfig, type TesseraConfig } from "./config";
+import { ConfigError, resolveConfig, type SchemaConfig, type TesseraConfig } from "./config";
 import { loadConfig } from "./load";
 import { planSchema } from "./plan";
 
@@ -14,8 +14,11 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true })));
 });
 
+/** A config that describes a schema. */
+type SchemaFile = TesseraConfig & SchemaConfig;
+
 /** Writes `source` as a config file in a fresh folder and loads it the way the CLI does. */
-async function load(source: string): Promise<TesseraConfig> {
+async function loadAny(source: string): Promise<TesseraConfig> {
   const folder = await mkdtemp(join(tmpdir(), "tessera-cli-"));
   folders.push(folder);
   const path = join(folder, "tessera.config.ts");
@@ -23,8 +26,15 @@ async function load(source: string): Promise<TesseraConfig> {
   return await loadConfig(path);
 }
 
+async function load(source: string): Promise<SchemaFile> {
+  const config = await loadAny(source);
+  const { models } = config;
+  if (!models) throw new Error("the config has no models");
+  return { ...config, models };
+}
+
 /** The config with every id removed, as someone might write it by hand. */
-function withoutIds(config: TesseraConfig): TesseraConfig {
+function withoutIds<T extends TesseraConfig>(config: T): T {
   return JSON.parse(JSON.stringify(config, (key, value) => (key === "id" ? undefined : value)));
 }
 
@@ -70,7 +80,7 @@ describe("schema as code", () => {
     // Post references Author, so dropping Author alone is an invalid config.
     expect(() => resolveConfig(config, blogSnapshot)).toThrow(ConfigError);
 
-    const kept: TesseraConfig = await load(printConfig(blogSnapshot));
+    const kept: SchemaFile = await load(printConfig(blogSnapshot));
     const keptPost = kept.models.find((model) => model.apiId === "Post");
     if (!keptPost) throw new Error("no Post");
     keptPost.fields = keptPost.fields.filter((field) => field.apiId !== "rating");

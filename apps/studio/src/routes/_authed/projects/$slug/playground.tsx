@@ -25,6 +25,7 @@ import {
   printSchema,
 } from "graphql";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
+import { AgentEndpointsMenu } from "~/components/AgentEndpointsMenu";
 import { CodeEditor } from "~/components/CodeEditor";
 import { SpinnerIcon } from "~/components/Spinner";
 import { api } from "~/lib/convex";
@@ -200,6 +201,8 @@ function PlaygroundPage() {
                 }{" "}
                 types
               </span>
+              {/* API-12: copyable SDL, OpenAPI, llms.txt and change feed URLs. */}
+              <AgentEndpointsMenu />
             </PanelHeader>
             <CodeEditor
               label="Schema"

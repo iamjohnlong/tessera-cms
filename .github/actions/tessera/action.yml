@@ -1,0 +1,122 @@
+name: Tessera
+description: >-
+  Schema and settings as code, and content migrations, for a Tessera environment: plan on pull
+  requests (posted as one PR comment, kept up to date), apply and migrate on merge.
+author: Tessera contributors
+
+inputs:
+  command:
+    description: "plan, apply or migrate."
+    required: true
+  url:
+    description: The deployment's HTTP actions URL (TESSERA_URL).
+    required: true
+  token:
+    description: >-
+      An API token for the environment (TESSERA_TOKEN). plan needs settings:read when the config
+      declares settings; apply needs schema:write, settings:write and, for roles, members:manage;
+      migrate needs content:read and content:update.
+    required: true
+  working-directory:
+    description: The folder holding the config and the migrations.
+    required: false
+    default: "."
+  config:
+    description: The config file, relative to working-directory.
+    required: false
+    default: tessera.config.ts
+  migrations:
+    description: "migrate: the migration files or folder, relative to working-directory."
+    required: false
+    default: migrations
+  cli:
+    description: How to run the Tessera CLI in working-directory.
+    required: false
+    default: npx --no-install tessera
+  comment:
+    description: "plan on a pull request: post the plan as a PR comment (true or false)."
+    required: false
+    default: "true"
+  github-token:
+    description: The token that posts the PR comment; it needs pull-requests write.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: The CLI's exit code.
+    value: ${{ steps.run.outputs.exit-code }}
+  output-file:
+    description: A file holding what the CLI printed.
+    value: ${{ steps.run.outputs.output-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      name: tessera ${{ inputs.command }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TESSERA_URL: ${{ inputs.url }}
+        TESSERA_TOKEN: ${{ inputs.token }}
+        TESSERA_COMMAND: ${{ inputs.command }}
+        TESSERA_CLI: ${{ inputs.cli }}
+        TESSERA_CONFIG: ${{ inputs.config }}
+        TESSERA_MIGRATIONS: ${{ inputs.migrations }}
+      run: |
+        set -uo pipefail
+        output="$RUNNER_TEMP/tessera-$TESSERA_COMMAND.txt"
+        case "$TESSERA_COMMAND" in
+          plan) args=(plan --config "$TESSERA_CONFIG") ;;
+          # Nobody can type a confirmation in CI: merging the reviewed plan is the confirmation.
+          apply) args=(apply --config "$TESSERA_CONFIG" --yes) ;;
+          migrate)
+            if [ ! -e "$TESSERA_MIGRATIONS" ]; then
+              echo "No migrations at $TESSERA_MIGRATIONS; nothing to run." | tee "$output"
+              echo "exit-code=0" >> "$GITHUB_OUTPUT"
+              echo "output-file=$output" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            args=(migrate "$TESSERA_MIGRATIONS") ;;
+          *) echo "::error::command must be plan, apply or migrate, not \"$TESSERA_COMMAND\""; exit 2 ;;
+        esac
+        # The CLI command is an input like "npx --no-install tessera": split on spaces on purpose.
+        # shellcheck disable=SC2086
+        $TESSERA_CLI "${args[@]}" 2>&1 | tee "$output"
+        code=${PIPESTATUS[0]}
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "output-file=$output" >> "$GITHUB_OUTPUT"
+
+    - name: Comment the plan on the pull request
+      if: >-
+        inputs.command == 'plan' && inputs.comment == 'true' &&
+        (github.event_name == 'pull_request' || github.event_name == 'pull_request_target')
+      uses: actions/github-script@v7
+      env:
+        PLAN_FILE: ${{ steps.run.outputs.output-file }}
+        PLAN_EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+        PLAN_CONFIG: ${{ inputs.working-directory }}/${{ inputs.config }}
+        COMMENT_SCRIPT: ${{ github.action_path }}/plan-comment.cjs
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const fs = require("node:fs");
+          const postPlanComment = require(process.env.COMMENT_SCRIPT);
+          await postPlanComment({
+            github,
+            context,
+            output: fs.readFileSync(process.env.PLAN_FILE, "utf8"),
+            exitCode: Number(process.env.PLAN_EXIT_CODE),
+            config: process.env.PLAN_CONFIG,
+          });
+
+    - name: Fail when the CLI failed
+      if: steps.run.outputs.exit-code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.exit-code }}
+        COMMAND: ${{ inputs.command }}
+      run: |
+        echo "::error::tessera $COMMAND failed (exit code $CODE)"
+        exit "$CODE"

@@ -1,0 +1,385 @@
+import { type SchemaSnapshot, toApi, toStored } from "@tessera/core";
+import { collectLinks, mapLinks } from "@tessera/importers";
+import type { WithoutSystemFields } from "convex/server";
+import { internal } from "../_generated/api";
+import type { Doc, Id, TableNames } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { audit } from "./audit";
+import { writeDocument } from "./entryStore";
+import { assertNameFree } from "./environments";
+import { fail } from "./errors";
+import { loadSnapshot } from "./snapshot";
+
+/**
+ * Environment clones (ENV-01; docs/ENVIRONMENTS.md). `startClone` makes the new environment
+ * with the source's schema and settings in one transaction. Content follows in batches
+ * (convex/environmentClones.ts `step`): assets (sharing the source's files), then every entry
+ * row, then each entry's documents in every stage (and, optionally, its versions) with
+ * references, embeds and asset links pointing at the clone's own entries and assets. What each
+ * source id became is kept in `importMappings` (source `clone:<cloneId>`), so every batch is
+ * idempotent and a failed clone resumes where it stopped. Entries in the trash aren't copied.
+ */
+
+/** Rows per batch: assets and entry rows are cheap; documents carry index and reference rows. */
+const ASSET_BATCH = 100;
+const ENTRY_BATCH = 100;
+const DOCUMENT_BATCH = 20;
+/** Settings tables are small; more rows than this aren't copied. */
+const SETTINGS_LIMIT = 500;
+
+type Mapped = "entry" | "asset";
+
+/** What a clone's source ids became; `load` an id before `get` reads it. */
+interface CloneMappings {
+  load(kind: Mapped, id: string): Promise<string | null>;
+  /** Only after `load`: undefined drops the link. */
+  get(kind: Mapped, id: string): string | undefined;
+  save(kind: Mapped, sourceId: string, targetId: string): Promise<void>;
+}
+
+/** Inserts copies of `rows` into the target environment. */
+async function insertCopies<T extends TableNames>(
+  ctx: MutationCtx,
+  table: T,
+  rows: Doc<T>[],
+  environmentId: Id<"environments">,
+): Promise<void> {
+  for (const { _id, _creationTime, ...row } of rows) {
+    // A row of `table` with another environment is still a row of `table`.
+    const copy = { ...row, environmentId } as unknown as WithoutSystemFields<Doc<T>>;
+    await ctx.db.insert(table, copy);
+  }
+}
+
+export interface CloneOptions {
+  source: Doc<"environments">;
+  apiId: string;
+  displayName: string;
+  includeContent: boolean;
+  includeVersions: boolean;
+  includeFreezes: boolean;
+  userId: string;
+}
+
+/**
+ * Creates the environment `apiId` as a copy of `source`'s schema and settings (locales, stages,
+ * glossary, brand kit, public access, workflows, preview URLs, shared views and optionally
+ * content freezes), and starts copying its content when `includeContent`.
+ */
+export async function startClone(
+  ctx: MutationCtx,
+  options: CloneOptions,
+): Promise<{ environmentId: Id<"environments">; cloneId: Id<"environmentClones"> }> {
+  const { source, userId } = options;
+  const projectId = source.projectId;
+  await assertNameFree(ctx, projectId, options.apiId);
+  const displayName = options.displayName.trim() || options.apiId;
+  if (displayName.length > 64) fail("VALIDATION_FAILED", "Names can be up to 64 characters");
+
+  const environmentId = await ctx.db.insert("environments", {
+    projectId,
+    apiId: options.apiId,
+    displayName,
+    isPrimary: false,
+    schemaVersion: source.schemaVersion,
+    defaultLocale: source.defaultLocale,
+    locales: source.locales,
+    stages: source.stages,
+  });
+
+  const [models, enumerations] = await Promise.all([
+    ctx.db
+      .query("models")
+      .withIndex("by_env_modelId", (q) => q.eq("environmentId", source._id))
+      .take(SETTINGS_LIMIT),
+    ctx.db
+      .query("enumerations")
+      .withIndex("by_env_enumId", (q) => q.eq("environmentId", source._id))
+      .take(SETTINGS_LIMIT),
+  ]);
+  await insertCopies(ctx, "models", models, environmentId);
+  await insertCopies(ctx, "enumerations", enumerations, environmentId);
+  const [glossaries, brandKits, publicAccess, workflows, previewUrls, views, freezes] =
+    await Promise.all([
+      ctx.db
+        .query("glossaries")
+        .withIndex("by_environment", (q) => q.eq("environmentId", source._id))
+        .take(1),
+      ctx.db
+        .query("brandKits")
+        .withIndex("by_environment", (q) => q.eq("environmentId", source._id))
+        .take(1),
+      ctx.db
+        .query("publicAccess")
+        .withIndex("by_env", (q) => q.eq("environmentId", source._id))
+        .take(1),
+      ctx.db
+        .query("workflows")
+        .withIndex("by_env", (q) => q.eq("environmentId", source._id))
+        .take(SETTINGS_LIMIT),
+      ctx.db
+        .query("previewUrls")
+        .withIndex("by_env_model", (q) => q.eq("environmentId", source._id))
+        .take(SETTINGS_LIMIT),
+      ctx.db
+        .query("contentViews")
+        .withIndex("by_env_model", (q) => q.eq("environmentId", source._id))
+        .take(SETTINGS_LIMIT),
+      options.includeFreezes
+        ? ctx.db
+            .query("contentFreezes")
+            .withIndex("by_env", (q) => q.eq("environmentId", source._id))
+            .take(SETTINGS_LIMIT)
+        : Promise.resolve([]),
+    ]);
+  await insertCopies(ctx, "glossaries", glossaries, environmentId);
+  await insertCopies(ctx, "brandKits", brandKits, environmentId);
+  await insertCopies(ctx, "publicAccess", publicAccess, environmentId);
+  await insertCopies(ctx, "workflows", workflows, environmentId);
+  await insertCopies(ctx, "previewUrls", previewUrls, environmentId);
+  // Personal views stay with their owner's environment; shared ones are part of the setup.
+  await insertCopies(
+    ctx,
+    "contentViews",
+    views.filter((view) => view.shared),
+    environmentId,
+  );
+  await insertCopies(ctx, "contentFreezes", freezes, environmentId);
+
+  const now = Date.now();
+  const cloneId = await ctx.db.insert("environmentClones", {
+    projectId,
+    sourceEnvironmentId: source._id,
+    targetEnvironmentId: environmentId,
+    includeContent: options.includeContent,
+    includeVersions: options.includeContent && options.includeVersions,
+    status: options.includeContent ? "running" : "done",
+    phase: options.includeContent ? "assets" : "done",
+    cursor: null,
+    copied: { assets: 0, entries: 0, documents: 0, versions: 0 },
+    createdBy: userId,
+    updatedAt: now,
+    ...(options.includeContent ? {} : { finishedAt: now }),
+  });
+  if (options.includeContent) {
+    await ctx.scheduler.runAfter(0, internal.environmentClones.step, { cloneId });
+  }
+  await audit(ctx, {
+    projectId,
+    environmentId,
+    actorId: userId,
+    action: "environment.clone",
+    targetType: "environment",
+    targetId: environmentId,
+    details: {
+      apiId: options.apiId,
+      from: source.apiId,
+      content: options.includeContent,
+      versions: options.includeContent && options.includeVersions,
+    },
+  });
+  return { environmentId, cloneId };
+}
+
+/** What a source id became in the clone, cached for one batch. */
+function mappings(ctx: MutationCtx, clone: Doc<"environmentClones">): CloneMappings {
+  const source = `clone:${clone._id}`;
+  const cache = new Map<string, string | null>();
+  const key = (kind: Mapped, id: string) => `${kind}:${id}`;
+  return {
+    async load(kind: Mapped, id: string): Promise<string | null> {
+      const cached = cache.get(key(kind, id));
+      if (cached !== undefined) return cached;
+      const row = await ctx.db
+        .query("importMappings")
+        .withIndex("by_source", (q) =>
+          q
+            .eq("environmentId", clone.targetEnvironmentId)
+            .eq("source", source)
+            .eq("kind", kind)
+            .eq("sourceId", id),
+        )
+        .unique();
+      cache.set(key(kind, id), row?.targetId ?? null);
+      return row?.targetId ?? null;
+    },
+    /** Only after `load`: undefined drops the link. */
+    get(kind: Mapped, id: string): string | undefined {
+      return cache.get(key(kind, id)) ?? undefined;
+    },
+    async save(kind: Mapped, sourceId: string, targetId: string): Promise<void> {
+      await ctx.db.insert("importMappings", {
+        environmentId: clone.targetEnvironmentId,
+        source,
+        kind,
+        sourceId,
+        targetId,
+      });
+      cache.set(key(kind, sourceId), targetId);
+    },
+  };
+}
+
+/** Stored data with its links mapped to the clone's entries and assets (loaded beforehand). */
+async function mapStored(
+  snapshot: SchemaSnapshot,
+  modelId: string,
+  data: Doc<"entryDocuments">["data"],
+  map: CloneMappings,
+): Promise<Doc<"entryDocuments">["data"]> {
+  const model = snapshot.models.find((candidate) => candidate.id === modelId);
+  if (!model) return data;
+  const api = toApi(model, snapshot, data);
+  const links = collectLinks(model, snapshot, api);
+  for (const id of links.entries) await map.load("entry", id);
+  for (const id of links.assets) await map.load("asset", id);
+  if (links.entries.length === 0 && links.assets.length === 0) return data;
+  const mapped = mapLinks(model, snapshot, api, {
+    entry: (id) => map.get("entry", id),
+    asset: (id) => map.get("asset", id),
+  });
+  return toStored(model, snapshot, mapped);
+}
+
+export type ClonePatch = Partial<
+  Pick<Doc<"environmentClones">, "phase" | "cursor" | "copied" | "status" | "finishedAt">
+>;
+
+/** Copies one batch of the clone's current phase; returns how the clone moves on. */
+export async function cloneBatch(
+  ctx: MutationCtx,
+  clone: Doc<"environmentClones">,
+): Promise<ClonePatch> {
+  const map = mappings(ctx, clone);
+  const copied = { ...clone.copied };
+  const target = clone.targetEnvironmentId;
+
+  if (clone.phase === "assets") {
+    const page = await ctx.db
+      .query("assets")
+      .withIndex("by_env", (q) => q.eq("environmentId", clone.sourceEnvironmentId))
+      .paginate({ cursor: clone.cursor, numItems: ASSET_BATCH });
+    for (const { _id, _creationTime, ...asset } of page.page) {
+      if (await map.load("asset", _id)) continue;
+      const assetId = await ctx.db.insert("assets", { ...asset, environmentId: target });
+      await map.save("asset", _id, assetId);
+      copied.assets += 1;
+    }
+    return page.isDone
+      ? { phase: "entries", cursor: null, copied }
+      : { cursor: page.continueCursor, copied };
+  }
+
+  if (clone.phase === "entries") {
+    const page = await ctx.db
+      .query("entries")
+      .withIndex("by_env_model", (q) => q.eq("environmentId", clone.sourceEnvironmentId))
+      .paginate({ cursor: clone.cursor, numItems: ENTRY_BATCH });
+    for (const entry of page.page) {
+      if (entry.deletedAt !== undefined || (await map.load("entry", entry._id))) continue;
+      const entryId = await ctx.db.insert("entries", {
+        projectId: entry.projectId,
+        environmentId: target,
+        modelId: entry.modelId,
+        createdBy: entry.createdBy,
+        updatedBy: entry.updatedBy,
+        updatedAt: entry.updatedAt,
+        revision: entry.revision,
+        ...(entry.firstPublishedAt !== undefined
+          ? { firstPublishedAt: entry.firstPublishedAt }
+          : {}),
+        ...(entry.workflowStepId !== undefined ? { workflowStepId: entry.workflowStepId } : {}),
+      });
+      await map.save("entry", entry._id, entryId);
+      copied.entries += 1;
+    }
+    return page.isDone
+      ? { phase: "documents", cursor: null, copied }
+      : { cursor: page.continueCursor, copied };
+  }
+
+  if (clone.phase === "documents") {
+    const snapshot = await loadSnapshot(ctx, target);
+    const page = await ctx.db
+      .query("entries")
+      .withIndex("by_env_model", (q) => q.eq("environmentId", clone.sourceEnvironmentId))
+      .paginate({ cursor: clone.cursor, numItems: DOCUMENT_BATCH });
+    for (const source of page.page) {
+      const targetId = source.deletedAt === undefined ? await map.load("entry", source._id) : null;
+      const entry = targetId ? await ctx.db.get(targetId as Id<"entries">) : null;
+      if (!entry) continue;
+      const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+      if (!model) continue;
+      const docs = await ctx.db
+        .query("entryDocuments")
+        .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", source._id))
+        .collect();
+      for (const doc of docs) {
+        await writeDocument(ctx, {
+          entry,
+          stage: doc.stage,
+          locale: doc.locale,
+          data: await mapStored(snapshot, entry.modelId, doc.data, map),
+          model,
+          userId: doc.updatedBy,
+          now: doc.updatedAt,
+          ...(doc.publishedAt !== undefined ? { publishedAt: doc.publishedAt } : {}),
+        });
+        copied.documents += 1;
+      }
+      if (clone.includeVersions) {
+        const [versions, existing] = await Promise.all([
+          ctx.db
+            .query("entryVersions")
+            .withIndex("by_entry_revision", (q) => q.eq("entryId", source._id))
+            .collect(),
+          ctx.db
+            .query("entryVersions")
+            .withIndex("by_entry_revision", (q) => q.eq("entryId", entry._id))
+            .collect(),
+        ]);
+        const have = new Set(existing.map((row) => `${row.revision}/${row.stage}/${row.locale}`));
+        for (const version of versions) {
+          if (have.has(`${version.revision}/${version.stage}/${version.locale}`)) continue;
+          await ctx.db.insert("entryVersions", {
+            projectId: version.projectId,
+            environmentId: target,
+            entryId: entry._id,
+            revision: version.revision,
+            stage: version.stage,
+            locale: version.locale,
+            data: await mapStored(snapshot, entry.modelId, version.data, map),
+            createdBy: version.createdBy,
+          });
+          copied.versions += 1;
+        }
+      }
+    }
+    if (!page.isDone) return { cursor: page.continueCursor, copied };
+
+    // Block presets come last: their images and links point at the clone's assets and entries.
+    const presets = await ctx.db
+      .query("componentPresets")
+      .withIndex("by_env_component", (q) => q.eq("environmentId", clone.sourceEnvironmentId))
+      .take(SETTINGS_LIMIT);
+    const existing = await ctx.db
+      .query("componentPresets")
+      .withIndex("by_env_component", (q) => q.eq("environmentId", target))
+      .take(SETTINGS_LIMIT);
+    for (const { _id, _creationTime, imageAssetId, ...preset } of presets) {
+      if (
+        existing.some((row) => row.componentId === preset.componentId && row.name === preset.name)
+      )
+        continue;
+      const image = imageAssetId ? await map.load("asset", imageAssetId) : null;
+      await ctx.db.insert("componentPresets", {
+        ...preset,
+        environmentId: target,
+        data: await mapStored(snapshot, preset.componentId, preset.data, map),
+        ...(image ? { imageAssetId: image as Id<"assets"> } : {}),
+      });
+    }
+    return { phase: "done", cursor: null, copied, status: "done", finishedAt: Date.now() };
+  }
+  return { status: "done", finishedAt: Date.now() };
+}

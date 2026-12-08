@@ -20,7 +20,12 @@ import { useWorkspace } from "~/lib/workspace";
 
 type Changeset = FunctionReturnType<typeof api.changesets.list>[number];
 
-const SOURCE_LABELS = { agent: "an agent", code: "code", ui: "the Studio" } as const;
+const SOURCE_LABELS = {
+  agent: "an agent",
+  code: "code",
+  ui: "the Studio",
+  environment: "another environment",
+} as const;
 
 /** The schema after `changeset`, or null when it no longer applies to the current schema. */
 function afterOf(snapshot: SchemaSnapshot, changeset: Changeset): SchemaSnapshot | null {

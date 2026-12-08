@@ -12,8 +12,10 @@ import {
 import { requirePermission } from "./lib/access";
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import { contentGuard, type Principal } from "./lib/contentRules";
+import { tokenEnvironment as environmentOfToken } from "./lib/environments";
 import { fail } from "./lib/errors";
 import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graphqlSchema";
+import { lockdownRefusal } from "./lib/persistedQueries";
 import { type PublicModels, publicReader, publicStages, publicTargetV } from "./lib/publicAccess";
 import { maxQueryDepth } from "./lib/rateLimits";
 import { loadSnapshot } from "./lib/snapshot";
@@ -72,6 +74,12 @@ async function run(
   request: GraphQLRequest,
   writer?: GraphQLContext["writer"],
 ): Promise<{ status: number; body: string }> {
+  // Persisted queries: under lockdown, tokens and public reads run only registered queries;
+  // the Studio's playground (a member) is exempt (lib/persistedQueries.ts).
+  if (access.principal?.kind !== "user") {
+    const refusal = await lockdownRefusal(ctx, environment._id, request.query);
+    if (refusal) return refusal;
+  }
   let document: DocumentNode | undefined;
   try {
     document = parse(request.query);
@@ -156,7 +164,7 @@ async function tokenEnvironment(
   if (!token.permissions.includes("content:read")) {
     return { status: 403, body: errorBody("This token can't read content", "FORBIDDEN") };
   }
-  const environment = await ctx.db.get(token.environmentId);
+  const environment = await environmentOfToken(ctx, token);
   if (!environment) return { status: 404, body: errorBody("Environment not found", "NOT_FOUND") };
   return { token, environment };
 }

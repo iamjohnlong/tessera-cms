@@ -223,7 +223,7 @@ export interface ImportEntryResult {
 }
 
 /** A failure's words, with the first validation issue's path when there is one. */
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null) {
     const data: Record<string, unknown> = error.data;
     const details = data.details;

@@ -22,6 +22,8 @@ export interface WebhookEventInput {
     locales?: string[];
   };
   asset?: { id: Id<"assets">; fileName: string; mimeType: string };
+  /** `environment.promote` (convex/environments.ts): the alias and where it pointed before. */
+  alias?: { name: string; from: string | null; to: string; rollback: boolean };
   /** `entry.transition` (lib/workflows.ts): the workflow and the steps the entry moved between. */
   transition?: {
     workflow: { id: Id<"workflows">; name: string };
@@ -101,6 +103,7 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
       : {}),
     ...(input.asset ? { asset: input.asset } : {}),
     ...(input.transition ? { transition: input.transition } : {}),
+    ...(input.alias ? { alias: input.alias } : {}),
   };
   const plain = JSON.stringify(base);
   let withData: string | undefined;

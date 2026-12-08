@@ -12,6 +12,10 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { For, Loading, Show } from "solid-js";
+import {
+  ENVIRONMENT_ITEM_PREFIX,
+  EnvironmentMenuGroup,
+} from "~/components/environments/EnvironmentMenuGroup";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { Monogram } from "./AppShell";
@@ -79,6 +83,13 @@ export function ProjectSwitcher() {
     <Menu
       onAction={(value) => {
         if (value === "__all") void navigate({ to: "/projects" });
+        // Environments (components/environments): switching sets ?env= on the project's home.
+        else if (String(value).startsWith(ENVIRONMENT_ITEM_PREFIX))
+          void navigate({
+            to: "/projects/$slug",
+            params: { slug: workspace().project.slug },
+            search: { env: String(value).slice(ENVIRONMENT_ITEM_PREFIX.length) },
+          });
         else
           void navigate({
             to: "/projects/$slug",
@@ -115,6 +126,8 @@ export function ProjectSwitcher() {
             </For>
           </Loading>
         </MenuGroup>
+        <MenuSeparator />
+        <EnvironmentMenuGroup />
         <MenuSeparator />
         <MenuItem value="__all">
           <Icon name="layoutGrid" />

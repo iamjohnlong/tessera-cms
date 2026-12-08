@@ -13,7 +13,9 @@ import {
 } from "@tessera/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { apiExtrasTables } from "./lib/apiExtrasSchema";
 import { glossaryTermV } from "./lib/glossary";
+import { migrationTables } from "./lib/migrationsSchema";
 import {
   entryActionV,
   releaseItemStatusV,
@@ -32,6 +34,10 @@ import { workflowStepV } from "./lib/workflowsSchema";
 export default defineSchema({
   /** Enterprise SSO and SCIM (lib/ssoSchema.ts). */
   ...ssoTables,
+  /** The change feed and persisted queries (lib/apiExtrasSchema.ts). */
+  ...apiExtrasTables,
+  /** Content migrations run by `tessera migrate` (lib/migrationsSchema.ts). */
+  ...migrationTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -126,6 +132,67 @@ export default defineSchema({
     ),
   }).index("by_project_apiId", ["projectId", "apiId"]),
 
+  /**
+   * Environment aliases (ENV-02): a name API clients address (e.g. `production`) that points at
+   * one environment. Promote re-points it; `previousEnvironmentId` is what Roll back returns to.
+   * Names never collide with an environment apiId of the project (lib/environments.ts).
+   */
+  environmentAliases: defineTable({
+    projectId: v.id("projects"),
+    name: v.string(),
+    environmentId: v.id("environments"),
+    previousEnvironmentId: v.optional(v.id("environments")),
+    updatedBy: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_project_name", ["projectId", "name"])
+    .index("by_environment", ["environmentId"])
+    .index("by_previous", ["previousEnvironmentId"]),
+
+  /** Every time an alias was created or re-pointed, newest last; environment apiIds as they were. */
+  environmentAliasEvents: defineTable({
+    projectId: v.id("projects"),
+    alias: v.string(),
+    action: v.union(v.literal("create"), v.literal("promote"), v.literal("rollback")),
+    from: v.optional(v.object({ environmentId: v.id("environments"), apiId: v.string() })),
+    to: v.object({ environmentId: v.id("environments"), apiId: v.string() }),
+    actorId: v.string(),
+  }).index("by_project_alias", ["projectId", "alias"]),
+
+  /**
+   * A clone of an environment (ENV-01) into a new one, run in batches by convex/environmentClones.ts:
+   * the schema and settings at once, then (with content) assets, entries, then their documents.
+   * `cursor` is where the current phase stopped, so a failed clone resumes there.
+   */
+  environmentClones: defineTable({
+    projectId: v.id("projects"),
+    sourceEnvironmentId: v.id("environments"),
+    targetEnvironmentId: v.id("environments"),
+    includeContent: v.boolean(),
+    includeVersions: v.boolean(),
+    status: v.union(v.literal("running"), v.literal("done"), v.literal("failed")),
+    phase: v.union(
+      v.literal("assets"),
+      v.literal("entries"),
+      v.literal("documents"),
+      v.literal("done"),
+    ),
+    cursor: v.union(v.string(), v.null()),
+    copied: v.object({
+      assets: v.number(),
+      entries: v.number(),
+      documents: v.number(),
+      versions: v.number(),
+    }),
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_target", ["targetEnvironmentId"])
+    .index("by_source", ["sourceEnvironmentId"]),
+
   models: defineTable({
     projectId: v.id("projects"),
     environmentId: v.id("environments"),
@@ -159,7 +226,13 @@ export default defineSchema({
     projectId: v.id("projects"),
     environmentId: v.id("environments"),
     title: v.string(),
-    source: v.union(v.literal("ui"), v.literal("code"), v.literal("agent")),
+    source: v.union(
+      v.literal("ui"),
+      v.literal("code"),
+      v.literal("agent"),
+      /** Proposed from another environment's schema (ENV-03, convex/environments.ts). */
+      v.literal("environment"),
+    ),
     status: v.union(v.literal("draft"), v.literal("applied"), v.literal("discarded")),
     ops: v.array(schemaOpV),
     baseSchemaVersion: v.number(),
@@ -436,10 +509,16 @@ export default defineSchema({
      * absent: none. Its `permissions` stay the token's own.
      */
     roleId: v.optional(v.id("roles")),
+    /**
+     * Alias-scoped tokens (ENV-02) follow an environment alias: they read whatever environment
+     * it points to. `environmentId` mirrors the alias's target, re-pointed in the same mutation.
+     */
+    alias: v.optional(v.string()),
   })
     .index("by_prefix", ["prefix"])
     .index("by_project", ["projectId"])
-    .index("by_kind_expiry", ["kind", "expiresAt"]),
+    .index("by_kind_expiry", ["kind", "expiresAt"])
+    .index("by_project_alias", ["projectId", "alias"]),
 
   /** Where a frontend shows a model's entries; see `@tessera/core` previewUrl. */
   previewUrls: defineTable({
@@ -480,6 +559,8 @@ export default defineSchema({
     .index("by_env", ["environmentId"])
     .index("by_env_kind", ["environmentId", "kind"])
     .index("by_env_sha", ["environmentId", "sha256"])
+    /** Cloned environments share files; a file is deleted with the last asset using it. */
+    .index("by_storage", ["storageId"])
     .searchIndex("search_text", {
       searchField: "searchText",
       filterFields: ["environmentId", "kind"],

@@ -1,45 +1,99 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { describeOp, SchemaError } from "@tessera/core";
-import { ApiError, applyPlan, fetchSchema, type Remote } from "./api";
+import { describeOp, SchemaError, type SchemaSnapshot } from "@tessera/core";
+import {
+  ApiError,
+  applyPlan,
+  applySettings,
+  fetchSchema,
+  fetchSettings,
+  type Remote,
+  type RemoteSettings,
+} from "./api";
 import { printConfig } from "./codegen";
-import { ConfigError, resolveConfig } from "./config";
-import { loadConfig } from "./load";
+import { ConfigError, resolveConfig, type TesseraConfig } from "./config";
+import { ENV_USAGE, runEnv, runQueries } from "./environments";
+import { loadConfig, loadMigration } from "./load";
+import { httpMigrationApi, runMigration } from "./migrate";
 import { planSchema } from "./plan";
-import { runExport, runImport, TRANSFER_USAGE } from "./transfer";
+import { planSettings, settingsToConfig } from "./settings";
+import { remoteOf, runExport, runImport, TRANSFER_USAGE } from "./transfer";
 
 const USAGE = `Usage: tessera <command> [options]
 
 Commands:
-  pull     Write the environment's schema to the config file
+  pull     Write the environment's schema and settings to the config file
   plan     Show what apply would change
-  apply    Change the environment's schema to match the config file
+  apply    Change the environment's schema and settings to match the config file
+  migrate  Run content migration scripts (see below)
+  env      Environments and aliases: list, clone, promote, rollback, diff (see below)
+  queries  Persisted queries: push, list (see below)
   export   Write the environment's schema and content as a bundle
   import   Import a bundle, or another CMS's export, into the environment
 
 Options:
   --config <path>  The config file (default: tessera.config.ts)
   --url <url>      The deployment's HTTP actions URL (default: $TESSERA_URL)
-  --token <token>  An API token for the environment (default: $TESSERA_TOKEN); apply needs one
-                   that can change the schema
+  --token <token>  An API token for the environment (default: $TESSERA_TOKEN). Reading settings
+                   needs settings:read; apply needs schema:write for the schema, settings:write
+                   for settings and members:manage for roles
   --yes            Apply changes that delete or move content without asking
   --force          Let pull overwrite an existing config file
   --help           Show this help
 
+Migrations:
+  tessera migrate <file.ts|dir>... [--dry-run] [--force] [--republish] [--batch <n>]
+      Runs each migration (a directory: its .ts and .js files in name order) once per
+      environment: an applied one is skipped unless --force, an interrupted one resumes.
+      --dry-run prints every change and writes nothing. --republish publishes changed entries
+      again where they were published with nothing else unpublished. The token needs
+      content:read and content:update (content:create, content:publish for those helpers).
+  tessera migrate --status
+      The migrations run in the environment.
+
+${ENV_USAGE}
+
 ${TRANSFER_USAGE}`;
 
-async function main(argv: string[]): Promise<number> {
-  if (argv[0] === "export" || argv[0] === "import") {
-    if (argv.includes("--help")) {
-      console.log(TRANSFER_USAGE);
-      return 0;
-    }
-    return argv[0] === "export" ? await runExport(argv.slice(1)) : await runImport(argv.slice(1));
+const SETTINGS_KEYS = [
+  "locales",
+  "stages",
+  "roles",
+  "webhooks",
+  "workflows",
+  "previewUrls",
+] as const;
+
+/** Asks to type the environment's name; false when nobody can answer or it's wrong. */
+async function confirm(environment: string): Promise<boolean> {
+  if (!process.stdin.isTTY) {
+    console.error("Refusing to delete or move content without --yes.");
+    return false;
   }
-  const { values, positionals } = parseArgs({
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await prompt.question(`Type "${environment}" to apply anyway: `);
+  prompt.close();
+  if (answer.trim() === environment) return true;
+  console.error("Not applied.");
+  return false;
+}
+
+/** The environment's settings, or null when the token can't read them. */
+async function settingsOrNull(remote: Remote): Promise<RemoteSettings | null> {
+  try {
+    return await fetchSettings(remote);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "FORBIDDEN") return null;
+    throw error;
+  }
+}
+
+async function configCommand(command: "pull" | "plan" | "apply", argv: string[]) {
+  const { values } = parseArgs({
     args: argv,
     allowPositionals: true,
     options: {
@@ -48,27 +102,9 @@ async function main(argv: string[]): Promise<number> {
       token: { type: "string" },
       yes: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
-      help: { type: "boolean", default: false },
     },
   });
-  const [command] = positionals;
-  if (values.help || !command) {
-    console.log(USAGE);
-    return values.help ? 0 : 1;
-  }
-  if (command !== "pull" && command !== "plan" && command !== "apply") {
-    console.error(`Unknown command "${command}".\n\n${USAGE}`);
-    return 1;
-  }
-  const url = values.url ?? process.env.TESSERA_URL;
-  const token = values.token ?? process.env.TESSERA_TOKEN;
-  if (!url || !token) {
-    console.error(
-      "Set the deployment URL and a token: --url and --token, or TESSERA_URL and TESSERA_TOKEN.",
-    );
-    return 1;
-  }
-  const remote: Remote = { url, token };
+  const remote = remoteOf(values);
   const configPath = resolve(values.config);
   const live = await fetchSchema(remote);
   const where = `${live.project ?? "project"}/${live.environment}`;
@@ -78,54 +114,198 @@ async function main(argv: string[]): Promise<number> {
       console.error(`${values.config} exists; pass --force to overwrite it.`);
       return 1;
     }
-    await writeFile(configPath, printConfig(live.snapshot));
-    console.log(
-      `Wrote the schema of ${where} (version ${live.schemaVersion}) to ${values.config}.`,
+    const settings = await settingsOrNull(remote);
+    await writeFile(
+      configPath,
+      printConfig(live.snapshot, settings ? settingsToConfig(settings, live.snapshot) : {}),
     );
+    console.log(
+      `Wrote the schema${settings ? " and settings" : ""} of ${where} (schema version ${live.schemaVersion}) to ${values.config}.`,
+    );
+    if (!settings)
+      console.log("The token can't read settings (settings:read), so they're left out.");
     return 0;
   }
 
-  const desired = resolveConfig(await loadConfig(configPath), live.snapshot);
-  const plan = planSchema(live.snapshot, desired);
-  if (plan.ops.length === 0) {
+  const config: TesseraConfig = await loadConfig(configPath);
+  let desired: SchemaSnapshot = live.snapshot;
+  let schemaPlan = planSchema(live.snapshot, live.snapshot);
+  if (config.models) {
+    desired = resolveConfig(
+      { models: config.models, enumerations: config.enumerations },
+      live.snapshot,
+    );
+    schemaPlan = planSchema(live.snapshot, desired);
+  } else if (config.enumerations) {
+    throw new ConfigError("enumerations", "declare `models` too: the schema is managed as a whole");
+  }
+  const managesSettings = SETTINGS_KEYS.some((key) => config[key] !== undefined);
+  let settingsRemote: RemoteSettings | null = null;
+  if (managesSettings) {
+    settingsRemote = await settingsOrNull(remote);
+    if (!settingsRemote) {
+      console.error(
+        `${values.config} declares settings, but the token can't read them: give it settings:read (settings:write to apply).`,
+      );
+      return 1;
+    }
+  }
+  const settingsPlan = settingsRemote
+    ? planSettings({
+        config,
+        remote: settingsRemote,
+        snapshot: desired,
+        env: process.env,
+        requireSecrets: command === "apply",
+      })
+    : null;
+
+  const settingsLines = settingsPlan?.lines ?? [];
+  for (const note of settingsPlan?.notes ?? []) console.log(`Note: ${note}`);
+  if (schemaPlan.ops.length === 0 && settingsLines.length === 0) {
     console.log(`${where} already matches ${values.config}.`);
     return 0;
   }
-  console.log(`Changes to ${where} (schema version ${live.schemaVersion}):`);
-  for (const op of plan.ops) console.log(`  ${describeOp(op, live.snapshot, desired)}`);
-  if (plan.destructive.length > 0) {
-    console.log(`\n${plan.destructive.length} change(s) delete or move content.`);
+  console.log(`Changes to ${where}:`);
+  if (schemaPlan.ops.length > 0) {
+    console.log(`Schema (version ${live.schemaVersion}):`);
+    for (const op of schemaPlan.ops) console.log(`  ${describeOp(op, live.snapshot, desired)}`);
   }
+  if (settingsLines.length > 0) {
+    console.log("Settings:");
+    for (const line of settingsLines) console.log(`  ${line}`);
+  }
+  const destructive = schemaPlan.destructive.length + (settingsPlan?.destructive.length ?? 0);
+  if (destructive > 0) console.log(`\n${destructive} change(s) delete or move content.`);
   if (command === "plan") return 0;
 
-  if (plan.destructive.length > 0 && !values.yes) {
-    if (!process.stdin.isTTY) {
-      console.error("Refusing to delete or move content without --yes.");
-      return 1;
-    }
-    const prompt = createInterface({ input: process.stdin, output: process.stdout });
-    const answer = await prompt.question(`Type "${live.environment}" to apply anyway: `);
-    prompt.close();
-    if (answer.trim() !== live.environment) {
-      console.error("Not applied.");
-      return 1;
-    }
+  if (destructive > 0 && !values.yes && !(await confirm(live.environment))) return 1;
+  if (schemaPlan.ops.length > 0) {
+    const result = await applyPlan(remote, {
+      baseSchemaVersion: live.schemaVersion,
+      ops: schemaPlan.ops,
+      title: `Schema as code: ${schemaPlan.ops.length} change(s) from ${values.config}`,
+      confirmDestructive: schemaPlan.destructive.length > 0,
+    });
+    console.log(`Applied the schema: ${where} is at schema version ${result.schemaVersion}.`);
   }
-  const result = await applyPlan(remote, {
-    baseSchemaVersion: live.schemaVersion,
-    ops: plan.ops,
-    title: `Schema as code: ${plan.ops.length} change(s) from ${values.config}`,
-    confirmDestructive: plan.destructive.length > 0,
-  });
-  console.log(`Applied: ${where} is at schema version ${result.schemaVersion}.`);
+  if (settingsPlan && settingsPlan.changes.length > 0) {
+    await applySettings(remote, {
+      base: settingsPlan.base,
+      changes: settingsPlan.changes,
+      confirm: settingsPlan.destructive.length > 0,
+    });
+    console.log(`Applied ${settingsPlan.lines.length} settings change(s).`);
+  }
   return 0;
+}
+
+/** The migration files among `paths`: directories expanded to their .ts and .js files. */
+async function migrationFiles(paths: string[]): Promise<string[]> {
+  const files: string[] = [];
+  for (const path of paths) {
+    if ((await stat(path)).isDirectory()) {
+      const names = (await readdir(path))
+        .filter((name) => /\.(ts|js|mjs)$/.test(name) && !name.endsWith(".d.ts"))
+        .sort();
+      files.push(...names.map((name) => join(path, name)));
+    } else files.push(path);
+  }
+  return files;
+}
+
+async function migrateCommand(argv: string[]) {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      url: { type: "string" },
+      token: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
+      force: { type: "boolean", default: false },
+      republish: { type: "boolean" },
+      batch: { type: "string", default: "25" },
+      status: { type: "boolean", default: false },
+    },
+  });
+  const api = httpMigrationApi(remoteOf(values));
+  if (values.status) {
+    const { migrations } = await api.runs();
+    for (const run of migrations) {
+      const { seen, changed, failed } = run.counts;
+      console.log(
+        `${run.status.padEnd(9)} ${run.name}  ${run.appliedAt ?? run.startedAt}  ${seen} seen, ${changed} changed, ${failed} failed`,
+      );
+    }
+    if (migrations.length === 0) console.log("No migrations have run in this environment.");
+    return 0;
+  }
+  const files = await migrationFiles(positionals);
+  if (files.length === 0) {
+    console.error("Name the migration files to run (or a directory of them).");
+    return 1;
+  }
+  let failed = 0;
+  for (const file of files) {
+    const migration = await loadMigration(resolve(file));
+    const result = await runMigration(api, migration, {
+      name: migration.name ?? basename(file, extname(file)),
+      checksum: createHash("sha256")
+        .update(await readFile(file))
+        .digest("hex"),
+      dryRun: values["dry-run"],
+      force: values.force,
+      republish: values.republish,
+      batchSize: Number(values.batch) || 25,
+      print: (line) => console.log(line),
+    });
+    failed += result.counts.failed;
+  }
+  return failed > 0 ? 1 : 0;
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (!command || command === "--help" || command === "help") {
+    console.log(USAGE);
+    return command ? 0 : 1;
+  }
+  if (argv.includes("--help")) {
+    console.log(
+      command === "export" || command === "import"
+        ? TRANSFER_USAGE
+        : command === "env" || command === "queries"
+          ? ENV_USAGE
+          : USAGE,
+    );
+    return 0;
+  }
+  switch (command) {
+    case "export":
+      return await runExport(rest);
+    case "import":
+      return await runImport(rest);
+    case "pull":
+    case "plan":
+    case "apply":
+      return await configCommand(command, rest);
+    case "migrate":
+      return await migrateCommand(rest);
+    case "env":
+      return await runEnv(rest);
+    case "queries":
+      return await runQueries(rest);
+    default:
+      console.error(`Unknown command "${command}".\n\n${USAGE}`);
+      return 1;
+  }
 }
 
 /** What went wrong, in a line or two: the API's or the config's words, not a stack trace. */
 function explain(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "STALE_CHANGESET") {
-      return "The schema changed while planning. Run the command again.";
+      return "The schema or settings changed while planning. Run the command again.";
     }
     const issues = Array.isArray(error.details)
       ? `\n${error.details.map((issue) => `  ${JSON.stringify(issue)}`).join("\n")}`

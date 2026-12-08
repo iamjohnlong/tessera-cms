@@ -128,143 +128,182 @@ function findStage(environment: Doc<"environments">, apiId: string): Stage {
   return stage;
 }
 
+/**
+ * The stage changes, for a caller already allowed to change settings: the Studio's mutations
+ * below, and the management API (config as code) acting as a token. `actorId` is audited.
+ */
+
 /** Adds a custom stage after the others. */
-export const create = mutation({
-  args: {
-    environmentId: v.id("environments"),
-    apiId: v.string(),
-    displayName: v.string(),
-    color: v.string(),
-  },
-  returns: v.null(),
-  handler: async (ctx, { environmentId, apiId, ...look }) => {
-    const { environment, userId } = await editable(ctx, environmentId);
-    if (!STAGE_API_ID_PATTERN.test(apiId)) {
-      fail(
-        "VALIDATION_FAILED",
-        "The API ID must be upper case: a letter, then letters, digits or underscores (at most 32)",
-        { field: "apiId" },
-      );
-    }
-    if (environment.stages.some((stage) => stage.apiId === apiId)) {
-      fail("CONFLICT", `A stage "${apiId}" already exists`, { field: "apiId" });
-    }
-    const stage: Stage = { apiId, ...checkLook(look), system: false };
-    await ctx.db.patch(environmentId, { stages: [...environment.stages, stage] });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId,
-      actorId: userId,
-      action: "stage.create",
-      targetType: "environment",
-      targetId: environmentId,
-      details: { stage: apiId, displayName: stage.displayName, color: stage.color },
-    });
-    return null;
-  },
-});
+export async function createStage(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  { apiId, ...look }: { apiId: string; displayName: string; color: string },
+): Promise<void> {
+  if (!STAGE_API_ID_PATTERN.test(apiId)) {
+    fail(
+      "VALIDATION_FAILED",
+      "The API ID must be upper case: a letter, then letters, digits or underscores (at most 32)",
+      { field: "apiId" },
+    );
+  }
+  if (environment.stages.some((stage) => stage.apiId === apiId)) {
+    fail("CONFLICT", `A stage "${apiId}" already exists`, { field: "apiId" });
+  }
+  const stage: Stage = { apiId, ...checkLook(look), system: false };
+  await ctx.db.patch(environment._id, { stages: [...environment.stages, stage] });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "stage.create",
+    targetType: "environment",
+    targetId: environment._id,
+    details: { stage: apiId, displayName: stage.displayName, color: stage.color },
+  });
+}
 
 /** Renames or recolors a stage; system stages too. */
-export const update = mutation({
-  args: {
-    environmentId: v.id("environments"),
-    apiId: v.string(),
-    displayName: v.string(),
-    color: v.string(),
-  },
-  returns: v.null(),
-  handler: async (ctx, { environmentId, apiId, ...look }) => {
-    const { environment, userId } = await editable(ctx, environmentId);
-    const before = findStage(environment, apiId);
-    const next = checkLook(look);
-    await ctx.db.patch(environmentId, {
-      stages: environment.stages.map((stage) =>
-        stage.apiId === apiId ? { ...stage, ...next } : stage,
-      ),
-    });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId,
-      actorId: userId,
-      action: "stage.update",
-      targetType: "environment",
-      targetId: environmentId,
-      details: {
-        stage: apiId,
-        before: { displayName: before.displayName, color: before.color },
-        after: next,
-      },
-    });
-    return null;
-  },
-});
+export async function updateStage(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  { apiId, ...look }: { apiId: string; displayName: string; color: string },
+): Promise<void> {
+  const before = findStage(environment, apiId);
+  const next = checkLook(look);
+  await ctx.db.patch(environment._id, {
+    stages: environment.stages.map((stage) =>
+      stage.apiId === apiId ? { ...stage, ...next } : stage,
+    ),
+  });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "stage.update",
+    targetType: "environment",
+    targetId: environment._id,
+    details: {
+      stage: apiId,
+      before: { displayName: before.displayName, color: before.color },
+      after: next,
+    },
+  });
+}
 
 /** Puts the stages in the order of `apiIds`, which lists every stage; DRAFT stays first. */
-export const reorder = mutation({
-  args: { environmentId: v.id("environments"), apiIds: v.array(v.string()) },
-  returns: v.null(),
-  handler: async (ctx, { environmentId, apiIds }) => {
-    const { environment, userId } = await editable(ctx, environmentId);
-    const stages = apiIds.map((apiId) => findStage(environment, apiId));
-    if (new Set(apiIds).size !== apiIds.length || stages.length !== environment.stages.length) {
-      fail("VALIDATION_FAILED", "List every stage exactly once");
-    }
-    if (apiIds[0] !== DRAFT_STAGE) fail("VALIDATION_FAILED", "DRAFT stays the first stage");
-    await ctx.db.patch(environmentId, { stages });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId,
-      actorId: userId,
-      action: "stage.reorder",
-      targetType: "environment",
-      targetId: environmentId,
-      details: { order: apiIds },
-    });
-    return null;
-  },
-});
+export async function reorderStages(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  apiIds: string[],
+): Promise<void> {
+  const stages = apiIds.map((apiId) => findStage(environment, apiId));
+  if (new Set(apiIds).size !== apiIds.length || stages.length !== environment.stages.length) {
+    fail("VALIDATION_FAILED", "List every stage exactly once");
+  }
+  if (apiIds[0] !== DRAFT_STAGE) fail("VALIDATION_FAILED", "DRAFT stays the first stage");
+  await ctx.db.patch(environment._id, { stages });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "stage.reorder",
+    targetType: "environment",
+    targetId: environment._id,
+    details: { order: apiIds },
+  });
+}
 
 /**
  * Deletes a custom stage. When entries are still in it, `confirm` must be true: they're taken
  * out of the stage in the background, a batch at a time. Versions published to it stay in the
  * entries' history.
  */
+export async function removeStage(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  { apiId, confirm }: { apiId: string; confirm: boolean },
+): Promise<void> {
+  const environmentId = environment._id;
+  const stage = findStage(environment, apiId);
+  if (stage.system) fail("VALIDATION_FAILED", `${stage.displayName} is a system stage`);
+  const modelIds = (await loadSnapshot(ctx, environmentId)).models.map((model) => model.id);
+  const entries = await countEntries(ctx, environmentId, modelIds, apiId, COUNT_LIMIT + 1);
+  if (entries > 0 && !confirm) {
+    fail(
+      "CONFIRMATION_REQUIRED",
+      `${entries > COUNT_LIMIT ? `More than ${COUNT_LIMIT}` : entries} entr${entries === 1 ? "y is" : "ies are"} still in ${stage.displayName}; confirm to take them out of it`,
+      { entries },
+    );
+  }
+  await ctx.db.patch(environmentId, {
+    stages: environment.stages.filter((candidate) => candidate.apiId !== apiId),
+  });
+  // Counting stops early and documents of any locale can be left, so every model is purged.
+  if (modelIds.length > 0) {
+    await ctx.scheduler.runAfter(0, internal.stages.purge, {
+      environmentId,
+      stage: apiId,
+      modelIds,
+    });
+  }
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId,
+    actorId,
+    action: "stage.delete",
+    targetType: "environment",
+    targetId: environmentId,
+    details: { stage: apiId, displayName: stage.displayName, entries },
+  });
+}
+
+const stageArgs = {
+  environmentId: v.id("environments"),
+  apiId: v.string(),
+  displayName: v.string(),
+  color: v.string(),
+};
+
+export const create = mutation({
+  args: stageArgs,
+  returns: v.null(),
+  handler: async (ctx, { environmentId, ...input }) => {
+    const { environment, userId } = await editable(ctx, environmentId);
+    await createStage(ctx, environment, userId, input);
+    return null;
+  },
+});
+
+export const update = mutation({
+  args: stageArgs,
+  returns: v.null(),
+  handler: async (ctx, { environmentId, ...input }) => {
+    const { environment, userId } = await editable(ctx, environmentId);
+    await updateStage(ctx, environment, userId, input);
+    return null;
+  },
+});
+
+export const reorder = mutation({
+  args: { environmentId: v.id("environments"), apiIds: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { environmentId, apiIds }) => {
+    const { environment, userId } = await editable(ctx, environmentId);
+    await reorderStages(ctx, environment, userId, apiIds);
+    return null;
+  },
+});
+
 export const remove = mutation({
   args: { environmentId: v.id("environments"), apiId: v.string(), confirm: v.boolean() },
   returns: v.null(),
-  handler: async (ctx, { environmentId, apiId, confirm }) => {
+  handler: async (ctx, { environmentId, ...input }) => {
     const { environment, userId } = await editable(ctx, environmentId);
-    const stage = findStage(environment, apiId);
-    if (stage.system) fail("VALIDATION_FAILED", `${stage.displayName} is a system stage`);
-    const modelIds = (await loadSnapshot(ctx, environmentId)).models.map((model) => model.id);
-    const entries = await countEntries(ctx, environmentId, modelIds, apiId, COUNT_LIMIT + 1);
-    if (entries > 0 && !confirm) {
-      fail(
-        "CONFIRMATION_REQUIRED",
-        `${entries > COUNT_LIMIT ? `More than ${COUNT_LIMIT}` : entries} entr${entries === 1 ? "y is" : "ies are"} still in ${stage.displayName}; confirm to take them out of it`,
-        { entries },
-      );
-    }
-    await ctx.db.patch(environmentId, {
-      stages: environment.stages.filter((candidate) => candidate.apiId !== apiId),
-    });
-    // Counting stops early and documents of any locale can be left, so every model is purged.
-    if (modelIds.length > 0) {
-      await ctx.scheduler.runAfter(0, internal.stages.purge, {
-        environmentId,
-        stage: apiId,
-        modelIds,
-      });
-    }
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId,
-      actorId: userId,
-      action: "stage.delete",
-      targetType: "environment",
-      targetId: environmentId,
-      details: { stage: apiId, displayName: stage.displayName, entries },
-    });
+    await removeStage(ctx, environment, userId, input);
     return null;
   },
 });

@@ -1,0 +1,37 @@
+import { useQuery } from "@tanstack/solid-query";
+import { convexQuery } from "@tessera/convex-solid";
+import { SelectField } from "@tessera/ui";
+import { Loading } from "solid-js";
+import { api } from "~/lib/convex";
+import { useWorkspace } from "~/lib/workspace";
+
+/**
+ * Which environment a new API token reads: this one, or an alias it follows through promotions
+ * (ENV-02). The value is the alias name, or "" for this environment.
+ */
+export function TokenAliasField(props: { value: string; onValueChange: (value: string) => void }) {
+  const workspace = useWorkspace();
+  const overview = useQuery(() =>
+    convexQuery(api.environments.overview, { projectId: workspace().project._id }),
+  );
+  return (
+    <Loading>
+      <SelectField
+        label="Environment"
+        description="A token that follows an alias reads whatever environment the alias points at, also after a promotion or roll back."
+        options={[
+          {
+            value: "",
+            label: `${workspace().environment.displayName} (${workspace().environment.apiId})`,
+          },
+          ...(overview.data?.aliases ?? []).map((alias) => ({
+            value: alias.name,
+            label: `Follow the alias ${alias.name} (now ${alias.environment})`,
+          })),
+        ]}
+        value={props.value}
+        onValueChange={(value) => props.onValueChange(value ?? "")}
+      />
+    </Loading>
+  );
+}

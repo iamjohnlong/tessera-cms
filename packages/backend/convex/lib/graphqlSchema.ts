@@ -50,11 +50,14 @@ import {
 } from "graphql";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { changesQueryField } from "./changesGraphql";
 import {
   ContentQueryError,
+  FILTER_DESCRIPTIONS,
   type FilterKey,
-  type FilterOp,
   findEntries,
+  LENGTH_OPS,
+  LIST_OPS,
   loadView,
   type QueryScope,
   type Where,
@@ -379,15 +382,6 @@ const SCALARS: Partial<Record<FieldType, GraphQLScalarType>> = {
   date: DateScalar,
   datetime: DateTimeScalar,
   json: JsonScalar,
-};
-
-/** Where keys that take a list of values. */
-const LIST_OPS: Partial<Record<FilterOp, true>> = {
-  in: true,
-  not_in: true,
-  contains_some: true,
-  contains_all: true,
-  contains_none: true,
 };
 
 function toGraphQLError(error: unknown): GraphQLError {
@@ -745,6 +739,84 @@ export function buildContentSchema(
     view,
   });
 
+  const list = (type: GraphQLNullableInputType) => new GraphQLList(new GraphQLNonNull(type));
+  /** Where inputs of components, by name, shared by every field that filters on them. */
+  const componentWhereInputs = new Map<string, GraphQLInputObjectType>();
+
+  /** A where input: an input field per key, and AND, OR and NOT lists of itself. */
+  const whereInputOf = (name: string, owner: string, keys: ReadonlyMap<string, FilterKey>) => {
+    const input: GraphQLInputObjectType = new GraphQLInputObjectType({
+      name,
+      fields: () => {
+        const fields: GraphQLInputFieldConfigMap = {};
+        for (const [key, filter] of keys) {
+          const type = keyType(owner, filter);
+          const description = FILTER_DESCRIPTIONS[filter.op];
+          if (type) fields[key] = { type, ...(description ? { description } : {}) };
+        }
+        return {
+          ...fields,
+          AND: { type: list(input) },
+          OR: { type: list(input) },
+          NOT: { type: list(input) },
+        };
+      },
+    });
+    return input;
+  };
+
+  /** The input type of one where key of `owner` (a model or component apiId). */
+  const keyType = (owner: string, key: FilterKey): GraphQLNullableInputType | undefined => {
+    if (key.op === "search") return GraphQLString;
+    if ("components" in key) return componentInput(owner, key.target.field, key.components);
+    if (LENGTH_OPS[key.op]) return GraphQLInt;
+    const { target } = key;
+    let type: GraphQLNullableInputType | undefined;
+    if (target.kind === "system") type = target.name === "id" ? GraphQLID : DateTimeScalar;
+    else if (target.field.type === "enum") {
+      type = enumTypes.get(target.field.config?.enumerationId ?? "");
+    } else {
+      // Rich text filters match its plain text.
+      type = target.field.type === "richText" ? GraphQLString : SCALARS[target.field.type];
+    }
+    return type && LIST_OPS[key.op] ? list(type) : type;
+  };
+
+  /**
+   * A component filter's input: the component's where input (`SeoWhereInput`), or for a field
+   * that allows several components one input field per component, each taking its where input
+   * (`PageBlocksComponentWhereInput`).
+   */
+  const componentInput = (
+    owner: string,
+    field: FieldDef,
+    components: ReadonlyMap<string, ReadonlyMap<string, FilterKey>>,
+  ): GraphQLInputObjectType => {
+    const inputs = [...components].map(([apiId, keys]) => {
+      const name = `${apiId}WhereInput`;
+      let input = componentWhereInputs.get(name);
+      if (!input) {
+        input = whereInputOf(name, apiId, keys);
+        componentWhereInputs.set(name, input);
+      }
+      return [apiId, input] as const;
+    });
+    const [only] = inputs;
+    if (only && inputs.length === 1) return only[1];
+    const name = `${owner}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}ComponentWhereInput`;
+    let input = componentWhereInputs.get(name);
+    if (!input) {
+      input = new GraphQLInputObjectType({
+        name,
+        description:
+          "Names the components to match, each with its filter; naming none matches any component.",
+        fields: Object.fromEntries(inputs.map(([apiId, type]) => [apiId, { type }])),
+      });
+      componentWhereInputs.set(name, input);
+    }
+    return input;
+  };
+
   const queryFields: GraphQLFieldConfigMap<unknown, GraphQLContext> = {};
   const filtersByModel = new Map<string, ReturnType<typeof filterTypes>>();
   for (const model of snapshot.models) {
@@ -791,7 +863,10 @@ export function buildContentSchema(
       type: nonNull(new GraphQLList(nonNull(type))),
       args: {
         where: { type: whereInput },
-        orderBy: { type: orderByEnum, description: "Defaults to updatedAt_DESC." },
+        orderBy: {
+          type: orderByEnum,
+          description: "Defaults to updatedAt_DESC; with _search, the best matches first.",
+        },
         first: { type: GraphQLInt, description: "Page size: 25 by default, at most 100." },
         skip: { type: GraphQLInt },
         ...scopeArgs,
@@ -811,43 +886,23 @@ export function buildContentSchema(
   /** Where, unique-where and order-by inputs of a model, plus how each where key filters. */
   function filterTypes(model: ModelDef) {
     const keys = whereKeys(model, snapshot);
-    const whereFields: GraphQLInputFieldConfigMap = {};
     const uniqueFields: GraphQLInputFieldConfigMap = { id: { type: GraphQLID } };
     const orderValues: GraphQLEnumValueConfigMap = {};
-    const list = (type: GraphQLNullableInputType) => new GraphQLList(new GraphQLNonNull(type));
-    const baseType = (target: FilterKey["target"]) => {
-      if (target.kind === "system") return target.name === "id" ? GraphQLID : DateTimeScalar;
-      const { field } = target;
-      return field.type === "enum"
-        ? enumTypes.get(field.config?.enumerationId ?? "")
-        : SCALARS[field.type];
-    };
-
-    for (const [name, key] of keys) {
-      const type = baseType(key.target);
-      if (type) whereFields[name] = { type: LIST_OPS[key.op] ? list(type) : type };
-    }
     for (const name of ["createdAt", "updatedAt", "publishedAt"]) {
       orderValues[`${name}_ASC`] = { value: `${name}_ASC` };
       orderValues[`${name}_DESC`] = { value: `${name}_DESC` };
     }
     for (const field of model.fields) {
-      if (!keys.has(field.apiId)) continue;
-      const type = baseType({ kind: "field", field });
+      // Filterable fields have an equality key, and they're the ones to order by.
+      const key = keys.get(field.apiId);
+      if (key?.op !== "eq") continue;
+      const type = keyType(model.apiId, key);
       if (field.unique && type) uniqueFields[field.apiId] = { type };
       orderValues[`${field.apiId}_ASC`] = { value: `${field.apiId}_ASC` };
       orderValues[`${field.apiId}_DESC`] = { value: `${field.apiId}_DESC` };
     }
 
-    const whereInput: GraphQLInputObjectType = new GraphQLInputObjectType({
-      name: `${model.apiId}WhereInput`,
-      fields: () => ({
-        ...whereFields,
-        AND: { type: list(whereInput) },
-        OR: { type: list(whereInput) },
-        NOT: { type: list(whereInput) },
-      }),
-    });
+    const whereInput = whereInputOf(`${model.apiId}WhereInput`, model.apiId, keys);
     const uniqueInput = new GraphQLInputObjectType({
       name: `${model.apiId}WhereUniqueInput`,
       fields: uniqueFields,
@@ -920,6 +975,8 @@ export function buildContentSchema(
       return rows.slice(skip).map((asset) => ({ asset, scope }));
     },
   };
+  // The change feed (lib/changesGraphql.ts): for tokens and members, not public reads.
+  if (!publicModels) queryFields.changes = changesQueryField;
 
   const mutationFields = publicModels
     ? {}

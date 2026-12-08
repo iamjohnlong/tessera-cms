@@ -175,52 +175,108 @@ export const list = query({
   },
 });
 
+export interface WebhookSettings {
+  name: string;
+  url: string;
+  enabled: boolean;
+  events: string[];
+  modelIds: string[];
+  stages: string[];
+  includePayload: boolean;
+}
+
+/** A signing secret given by its owner (config as code reads it from an env var), checked. */
+function checkSecret(secret: string): string {
+  if (secret.length < 16 || secret.length > 256 || /\s/.test(secret)) {
+    fail("VALIDATION_FAILED", "A webhook secret is 16–256 characters without spaces", {
+      field: "secret",
+    });
+  }
+  return secret;
+}
+
+/**
+ * Adds a webhook as `actorId`, who may change settings. Its secret is new, unless one is given
+ * (config as code).
+ */
+export async function createWebhook(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  args: WebhookSettings,
+  secret?: string,
+): Promise<Id<"webhooks">> {
+  const checked = await checkSettings(ctx, environment, args);
+  const webhookId = await ctx.db.insert("webhooks", {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    ...args,
+    ...checked,
+    events: [...new Set(args.events)],
+    secret: secret === undefined ? newSecret() : checkSecret(secret),
+    createdBy: actorId,
+  });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "webhook.create",
+    targetType: "webhook",
+    targetId: webhookId,
+    details: { name: checked.name, url: checked.url, events: args.events },
+  });
+  return webhookId;
+}
+
 export const create = mutation({
   args: { environmentId: v.id("environments"), ...webhookArgs },
   returns: v.id("webhooks"),
   handler: async (ctx, { environmentId, ...args }) => {
     const environment = await environmentOf(ctx, environmentId);
     const { userId } = await requirePermission(ctx, environment.projectId, "settings:write");
-    const checked = await checkSettings(ctx, environment, args);
-    const webhookId = await ctx.db.insert("webhooks", {
-      projectId: environment.projectId,
-      environmentId,
-      ...args,
-      ...checked,
-      events: [...new Set(args.events)],
-      secret: newSecret(),
-      createdBy: userId,
-    });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId,
-      actorId: userId,
-      action: "webhook.create",
-      targetType: "webhook",
-      targetId: webhookId,
-      details: { name: checked.name, url: checked.url, events: args.events },
-    });
-    return webhookId;
+    return await createWebhook(ctx, environment, userId, args);
   },
 });
+
+/** Replaces a webhook's settings as `actorId`; `secret`, when given, replaces its secret too. */
+export async function updateWebhook(
+  ctx: MutationCtx,
+  webhook: Doc<"webhooks">,
+  actorId: string,
+  args: WebhookSettings,
+  secret?: string,
+): Promise<void> {
+  const environment = await environmentOf(ctx, webhook.environmentId);
+  const checked = await checkSettings(ctx, environment, args);
+  await ctx.db.patch(webhook._id, {
+    ...args,
+    ...checked,
+    events: [...new Set(args.events)],
+    ...(secret === undefined ? {} : { secret: checkSecret(secret) }),
+  });
+  await audit(ctx, {
+    projectId: webhook.projectId,
+    environmentId: webhook.environmentId,
+    actorId,
+    action: "webhook.update",
+    targetType: "webhook",
+    targetId: webhook._id,
+    details: {
+      name: checked.name,
+      url: checked.url,
+      events: args.events,
+      enabled: args.enabled,
+      ...(secret === undefined ? {} : { replacedSecret: true }),
+    },
+  });
+}
 
 export const update = mutation({
   args: { webhookId: v.id("webhooks"), ...webhookArgs },
   returns: v.null(),
   handler: async (ctx, { webhookId, ...args }) => {
     const { webhook, userId } = await managedWebhook(ctx, webhookId);
-    const environment = await environmentOf(ctx, webhook.environmentId);
-    const checked = await checkSettings(ctx, environment, args);
-    await ctx.db.patch(webhookId, { ...args, ...checked, events: [...new Set(args.events)] });
-    await audit(ctx, {
-      projectId: webhook.projectId,
-      environmentId: webhook.environmentId,
-      actorId: userId,
-      action: "webhook.update",
-      targetType: "webhook",
-      targetId: webhookId,
-      details: { name: checked.name, url: checked.url, events: args.events, enabled: args.enabled },
-    });
+    await updateWebhook(ctx, webhook, userId, args);
     return null;
   },
 });
@@ -246,22 +302,31 @@ export const rotateSecret = mutation({
   },
 });
 
+/** Deletes a webhook as `actorId`; its delivery log goes in the background. */
+export async function removeWebhook(
+  ctx: MutationCtx,
+  webhook: Doc<"webhooks">,
+  actorId: string,
+): Promise<void> {
+  await ctx.db.delete(webhook._id);
+  await ctx.scheduler.runAfter(0, internal.webhooks.purgeDeliveries, { webhookId: webhook._id });
+  await audit(ctx, {
+    projectId: webhook.projectId,
+    environmentId: webhook.environmentId,
+    actorId,
+    action: "webhook.delete",
+    targetType: "webhook",
+    targetId: webhook._id,
+    details: { name: webhook.name },
+  });
+}
+
 export const remove = mutation({
   args: { webhookId: v.id("webhooks") },
   returns: v.null(),
   handler: async (ctx, { webhookId }) => {
     const { webhook, userId } = await managedWebhook(ctx, webhookId);
-    await ctx.db.delete(webhookId);
-    await ctx.scheduler.runAfter(0, internal.webhooks.purgeDeliveries, { webhookId });
-    await audit(ctx, {
-      projectId: webhook.projectId,
-      environmentId: webhook.environmentId,
-      actorId: userId,
-      action: "webhook.delete",
-      targetType: "webhook",
-      targetId: webhookId,
-      details: { name: webhook.name },
-    });
+    await removeWebhook(ctx, webhook, userId);
     return null;
   },
 });

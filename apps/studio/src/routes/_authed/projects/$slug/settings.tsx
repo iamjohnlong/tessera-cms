@@ -9,6 +9,7 @@ import { FreezeSection } from "~/components/settings/FreezeSection";
 import { GeneralSection } from "~/components/settings/GeneralSection";
 import { LocalesSection } from "~/components/settings/LocalesSection";
 import { MembersSection } from "~/components/settings/MembersSection";
+import { PersistedQueriesSection } from "~/components/settings/PersistedQueriesSection";
 import { PreviewSection } from "~/components/settings/PreviewSection";
 import { PublicApiSection } from "~/components/settings/PublicApiSection";
 import { RolesSection } from "~/components/settings/RolesSection";
@@ -31,6 +32,7 @@ const SECTION_IDS = [
   "api-tokens",
   "webhooks",
   "public-api",
+  "persisted-queries",
   "audit-log",
   "import-export",
 ] as const;
@@ -82,6 +84,13 @@ const SECTIONS: {
     id: "public-api",
     label: "Public API",
     icon: "link",
+    group: "Access",
+    permission: "settings:read",
+  },
+  {
+    id: "persisted-queries",
+    label: "Persisted queries",
+    icon: "braces",
     group: "Access",
     permission: "settings:read",
   },
@@ -231,6 +240,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "public-api"}>
               <PublicApiSection />
+            </Match>
+            <Match when={active() === "persisted-queries"}>
+              <PersistedQueriesSection />
             </Match>
             <Match when={active() === "audit-log"}>
               <AuditSection />

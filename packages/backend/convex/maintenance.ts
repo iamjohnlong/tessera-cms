@@ -12,6 +12,7 @@ import {
   reindexDocument,
   replaceDocumentData,
 } from "./lib/entryStore";
+import { deleteFileIfUnused } from "./lib/environments";
 import { loadModel } from "./lib/snapshot";
 
 /**
@@ -384,7 +385,7 @@ export const purgeEnvironment = internalMutation({
         .take(limit);
       for (const asset of assets) {
         await ctx.db.delete(asset._id);
-        await ctx.storage.delete(asset.storageId);
+        await deleteFileIfUnused(ctx, asset.storageId);
       }
       // A full batch may leave more behind: run again before deleting the environment.
       budget = assets.length === limit ? 0 : budget - assets.length;
@@ -413,8 +414,109 @@ export const purgeEnvironment = internalMutation({
       }
       budget -= webhooks.length;
     }
+    // Settings, publishing and workflow rows of the environment (ENV-01 environment deletion).
+    if (budget > 0) {
+      const glossaries = await ctx.db
+        .query("glossaries")
+        .withIndex("by_environment", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      const kits = await ctx.db
+        .query("brandKits")
+        .withIndex("by_environment", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      const workflows = await ctx.db
+        .query("workflows")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of [...glossaries, ...kits, ...workflows]) await ctx.db.delete(row._id);
+      budget -= glossaries.length + kits.length + workflows.length;
+    }
+    if (budget > 0) {
+      const freezes = await ctx.db
+        .query("contentFreezes")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(Math.min(budget, 100));
+      for (const freeze of freezes) {
+        const overrides = await ctx.db
+          .query("freezeOverrides")
+          .withIndex("by_freeze_user", (q) => q.eq("freezeId", freeze._id))
+          .take(100);
+        for (const override of overrides) await ctx.db.delete(override._id);
+        await ctx.db.delete(freeze._id);
+      }
+      budget -= freezes.length;
+    }
+    if (budget > 0) {
+      const schedules = await ctx.db
+        .query("scheduledActions")
+        .withIndex("by_env_runAt", (q) => q.eq("environmentId", environmentId))
+        .take(Math.min(budget, 100));
+      const releases = await ctx.db
+        .query("releases")
+        .withIndex("by_env_runAt", (q) => q.eq("environmentId", environmentId))
+        .take(Math.min(budget, 20));
+      // A pending run must not start against the deleted environment.
+      for (const row of [...schedules, ...releases]) {
+        const job = row.jobId ? await ctx.db.system.get(row.jobId) : null;
+        if (job && job.state.kind === "pending") await ctx.scheduler.cancel(job._id);
+      }
+      for (const release of releases) {
+        const items = await ctx.db
+          .query("releaseItems")
+          .withIndex("by_release", (q) => q.eq("releaseId", release._id))
+          .take(1000);
+        for (const item of items) await ctx.db.delete(item._id);
+      }
+      for (const row of [...schedules, ...releases]) await ctx.db.delete(row._id);
+      budget -= schedules.length + releases.length;
+    }
+    if (budget > 0) {
+      const clones = [
+        ...(await ctx.db
+          .query("environmentClones")
+          .withIndex("by_target", (q) => q.eq("targetEnvironmentId", environmentId))
+          .take(budget)),
+        ...(await ctx.db
+          .query("environmentClones")
+          .withIndex("by_source", (q) => q.eq("sourceEnvironmentId", environmentId))
+          .take(budget)),
+      ];
+      for (const row of clones) await ctx.db.delete(row._id);
+      // Aliases never point at a deleted environment, but may still roll back to it.
+      const aliases = await ctx.db
+        .query("environmentAliases")
+        .withIndex("by_previous", (q) => q.eq("previousEnvironmentId", environmentId))
+        .take(budget);
+      for (const alias of aliases) {
+        await ctx.db.patch(alias._id, { previousEnvironmentId: undefined });
+      }
+      budget -= clones.length + aliases.length;
+    }
+    if (budget > 0) {
+      // The change feed and persisted queries (lib/apiExtrasSchema.ts).
+      const changes = await ctx.db
+        .query("contentChanges")
+        .withIndex("by_env_sequence", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      const feeds = await ctx.db
+        .query("changeFeeds")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      const queries = await ctx.db
+        .query("persistedQueries")
+        .withIndex("by_env_hash", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      const lockdowns = await ctx.db
+        .query("persistedQueryLockdowns")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of [...changes, ...feeds, ...queries, ...lockdowns]) {
+        await ctx.db.delete(row._id);
+      }
+      budget -= changes.length + feeds.length + queries.length + lockdowns.length;
+    }
 
-    if (budget === 0) {
+    if (budget <= 0) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, { environmentId });
     } else if (await ctx.db.get(environmentId)) {
       await ctx.db.delete(environmentId);

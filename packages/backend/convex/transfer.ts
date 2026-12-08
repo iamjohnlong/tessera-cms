@@ -7,6 +7,7 @@ import { MAX_ASSET_BYTES } from "./assets";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
 import { contentGuard } from "./lib/contentRules";
+import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
 import {
@@ -107,7 +108,7 @@ export const exportAssetsPage = query({
 async function tokenAccess(ctx: QueryCtx, secret: string, needs: readonly string[]) {
   const token = await authenticateToken(ctx, secret);
   if (!token) fail("UNAUTHENTICATED", "Invalid or expired API token");
-  const environment = await ctx.db.get(token.environmentId);
+  const environment = await tokenEnvironment(ctx, token);
   if (!environment) fail("NOT_FOUND", "Environment not found");
   const missing = needs.filter((permission) => !token.permissions.includes(permission));
   if (missing.length > 0) {

@@ -37,7 +37,7 @@ const workflowFieldsV = v.object({
   overrideRoleKeys: v.array(v.string()),
   steps: v.array(workflowStepV),
 });
-type WorkflowFields = Infer<typeof workflowFieldsV>;
+export type WorkflowFields = Infer<typeof workflowFieldsV>;
 
 const workflowV = v.object({
   _id: v.id("workflows"),
@@ -238,6 +238,33 @@ export const list = query({
   },
 });
 
+/** Adds a workflow as `actorId`, who may change settings. */
+export async function createWorkflow(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  fields: WorkflowFields,
+): Promise<Id<"workflows">> {
+  const values = await checkFields(ctx, environment, fields, null);
+  const workflowId = await ctx.db.insert("workflows", {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    ...values,
+    createdBy: actorId,
+    updatedBy: actorId,
+  });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "workflow.create",
+    targetType: "workflow",
+    targetId: workflowId,
+    details: { name: values.name, steps: values.steps.map((step) => step.name) },
+  });
+  return workflowId;
+}
+
 export const create = mutation({
   args: {
     environmentId: v.id("environments"),
@@ -251,75 +278,73 @@ export const create = mutation({
   handler: async (ctx, { environmentId, steps, ...fields }) => {
     const environment = await loadEnvironment(ctx, environmentId);
     const { userId } = await requirePermission(ctx, environment.projectId, "settings:write");
-    const values = await checkFields(
-      ctx,
-      environment,
-      { ...fields, steps: steps ?? defaultSteps(environment) },
-      null,
-    );
-    const workflowId = await ctx.db.insert("workflows", {
-      projectId: environment.projectId,
-      environmentId,
-      ...values,
-      createdBy: userId,
-      updatedBy: userId,
+    return await createWorkflow(ctx, environment, userId, {
+      ...fields,
+      steps: steps ?? defaultSteps(environment),
     });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId,
-      actorId: userId,
-      action: "workflow.create",
-      targetType: "workflow",
-      targetId: workflowId,
-      details: { name: values.name, steps: values.steps.map((step) => step.name) },
-    });
-    return workflowId;
   },
 });
 
 /**
- * Replaces a workflow's settings. Entries in a step that's removed go back to the first step;
- * models taken out of it are no longer under a workflow.
+ * Replaces a workflow's settings as `actorId`. Entries in a step that's removed go back to the
+ * first step; models taken out of it are no longer under a workflow.
  */
+export async function updateWorkflow(
+  ctx: MutationCtx,
+  workflow: Doc<"workflows">,
+  actorId: string,
+  fields: WorkflowFields,
+): Promise<void> {
+  const environment = await loadEnvironment(ctx, workflow.environmentId);
+  const values = await checkFields(ctx, environment, fields, workflow._id);
+  await ctx.db.patch(workflow._id, { ...values, updatedBy: actorId });
+  await audit(ctx, {
+    projectId: workflow.projectId,
+    environmentId: workflow.environmentId,
+    actorId,
+    action: "workflow.update",
+    targetType: "workflow",
+    targetId: workflow._id,
+    details: { name: values.name, steps: values.steps.map((step) => step.name) },
+  });
+}
+
 export const update = mutation({
   args: { workflowId: v.id("workflows"), ...workflowFieldsV.fields },
   returns: v.null(),
   handler: async (ctx, { workflowId, ...fields }) => {
     const workflow = await loadWorkflow(ctx, workflowId);
-    const environment = await loadEnvironment(ctx, workflow.environmentId);
-    const { userId } = await requirePermission(ctx, environment.projectId, "settings:write");
-    const values = await checkFields(ctx, environment, fields, workflowId);
-    await ctx.db.patch(workflowId, { ...values, updatedBy: userId });
-    await audit(ctx, {
-      projectId: workflow.projectId,
-      environmentId: workflow.environmentId,
-      actorId: userId,
-      action: "workflow.update",
-      targetType: "workflow",
-      targetId: workflowId,
-      details: { name: values.name, steps: values.steps.map((step) => step.name) },
-    });
+    const { userId } = await requirePermission(ctx, workflow.projectId, "settings:write");
+    await updateWorkflow(ctx, workflow, userId, fields);
     return null;
   },
 });
 
 /** Deletes a workflow: its models publish directly again. Past moves stay in entries' history. */
+export async function removeWorkflow(
+  ctx: MutationCtx,
+  workflow: Doc<"workflows">,
+  actorId: string,
+): Promise<void> {
+  await ctx.db.delete(workflow._id);
+  await audit(ctx, {
+    projectId: workflow.projectId,
+    environmentId: workflow.environmentId,
+    actorId,
+    action: "workflow.delete",
+    targetType: "workflow",
+    targetId: workflow._id,
+    details: { name: workflow.name },
+  });
+}
+
 export const remove = mutation({
   args: { workflowId: v.id("workflows") },
   returns: v.null(),
   handler: async (ctx, { workflowId }) => {
     const workflow = await loadWorkflow(ctx, workflowId);
     const { userId } = await requirePermission(ctx, workflow.projectId, "settings:write");
-    await ctx.db.delete(workflowId);
-    await audit(ctx, {
-      projectId: workflow.projectId,
-      environmentId: workflow.environmentId,
-      actorId: userId,
-      action: "workflow.delete",
-      targetType: "workflow",
-      targetId: workflowId,
-      details: { name: workflow.name },
-    });
+    await removeWorkflow(ctx, workflow, userId);
     return null;
   },
 });

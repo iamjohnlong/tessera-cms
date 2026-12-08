@@ -16,6 +16,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
 import { assertNoBannedTerms } from "./brandKit";
+import { recordEntryChange } from "./changes";
 import { assertCanActOnEntry, assertCanEdit } from "./contentRules";
 import {
   assertUnique,
@@ -149,6 +150,8 @@ async function emitEntryEvent(
   },
 ) {
   const { environment, snapshot, entry, stage } = args;
+  // Change feed: every write is also a numbered change of the environment (lib/changes.ts).
+  await recordEntryChange(ctx, args);
   // The default locale's view, unless the event concerns only other locales.
   const locale =
     !args.locales || args.locales.includes(environment.defaultLocale)

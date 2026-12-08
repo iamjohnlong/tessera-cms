@@ -18,5 +18,11 @@ crons.interval(
   internal.trash.purgeExpired,
   {},
 );
+crons.interval(
+  "purge change feed entries past retention",
+  { hours: 1 },
+  internal.changes.purgeExpired,
+  {},
+);
 
 export default crons;

@@ -219,6 +219,22 @@ export const remove = mutation({
       .withIndex("by_project_model", (q) => q.eq("projectId", projectId))
       .take(1000);
     for (const template of templates) await ctx.db.delete(template._id);
+    // Environment aliases, their history and clone jobs (convex/environments.ts).
+    const [aliases, aliasEvents, clones] = await Promise.all([
+      ctx.db
+        .query("environmentAliases")
+        .withIndex("by_project_name", (q) => q.eq("projectId", projectId))
+        .take(100),
+      ctx.db
+        .query("environmentAliasEvents")
+        .withIndex("by_project_alias", (q) => q.eq("projectId", projectId))
+        .take(1000),
+      ctx.db
+        .query("environmentClones")
+        .withIndex("by_project", (q) => q.eq("projectId", projectId))
+        .take(1000),
+    ]);
+    for (const row of [...aliases, ...aliasEvents, ...clones]) await ctx.db.delete(row._id);
     await ctx.db.delete(projectId);
     for (const environment of environments) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, {

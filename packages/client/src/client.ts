@@ -8,6 +8,13 @@ const live = makeFunctionReference<
   string
 >("graphql:live");
 
+/** The `changes:feed` query: one page of the change feed, as JSON text. */
+const feed = makeFunctionReference<
+  "query",
+  { token: string; since?: string; limit?: number },
+  string
+>("changes:feed");
+
 export type Variables = Record<string, unknown>;
 
 export interface GraphQLErrorShape {
@@ -42,6 +49,86 @@ export function parseResponse<TData>(body: string): TData {
   return result.data;
 }
 
+/** One change of the environment's content; see docs/CONTENT-API.md#change-feed. */
+export interface ContentChange {
+  /** Store it, and pass it as `since` to read on after this change. */
+  cursor: string;
+  type: "entry" | "asset";
+  action: "create" | "update" | "publish" | "unpublish" | "delete" | "restore" | "purge";
+  /** The entry's or asset's id. */
+  id: string;
+  /** The entry's model apiId; null for assets. */
+  model: string | null;
+  stages: string[];
+  /** The locales it touched; null when all of them. */
+  locales: string[] | null;
+  /** ISO 8601. */
+  at: string;
+}
+
+export interface ChangePage {
+  data: ContentChange[];
+  /** Where to read on from, also past changes the token can't see. */
+  cursor: string;
+  hasMore: boolean;
+}
+
+export interface ChangesOptions {
+  /** A cursor from an earlier change; without it, the feed starts at the oldest change kept. */
+  since?: string;
+  /** Changes per request: 100 by default, at most 500. */
+  limit?: number;
+  /** Keep waiting for new changes once caught up, until `signal` aborts. */
+  follow?: boolean;
+  /** How long to wait between requests once caught up, with `follow`: 5 seconds by default. */
+  pollIntervalMs?: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * The change feed, change by change, fetching pages with `fetchPage` (the client's `changes()`
+ * uses the deployment's `changes:feed` query). Ends once caught up, unless `follow` is set.
+ */
+export async function* iterateChanges(
+  fetchPage: (since: string | undefined, limit: number | undefined) => Promise<ChangePage>,
+  options: ChangesOptions = {},
+): AsyncGenerator<ContentChange, void, undefined> {
+  let since = options.since;
+  while (!options.signal?.aborted) {
+    const page = await fetchPage(since, options.limit);
+    yield* page.data;
+    since = page.cursor;
+    if (page.hasMore) continue;
+    if (!options.follow || options.signal?.aborted) return;
+    const signal = options.signal;
+    // Promise.withResolvers isn't in the ES2023 lib this package targets.
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, options.pollIntervalMs ?? 5000);
+      signal?.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  }
+}
+
+/** Turns a `changes:feed` body into a page, or a TesseraError (e.g. CURSOR_EXPIRED). */
+export function parseChangePage(body: string): ChangePage {
+  const result: Partial<ChangePage> & { error?: { code: string; message: string } } =
+    JSON.parse(body);
+  if (result.error) {
+    throw new TesseraError(
+      [{ message: result.error.message, extensions: { code: result.error.code } }],
+      null,
+    );
+  }
+  return { data: result.data ?? [], cursor: result.cursor ?? "", hasMore: result.hasMore ?? false };
+}
+
 export interface TesseraClientOptions {
   /** The deployment URL, e.g. `https://happy-otter-123.convex.cloud`. */
   url: string;
@@ -67,6 +154,12 @@ export interface TesseraClient {
     onData: (data: TData) => void,
     onError?: (error: TesseraError) => void,
   ): Subscription;
+  /**
+   * The change feed (created, updated, published, unpublished, deleted entries and assets) in
+   * commit order, as an async iterator: `for await (const change of client.changes({ since }))`.
+   * Store the last `change.cursor` to resume; rejects with CURSOR_EXPIRED past the retention.
+   */
+  changes(options?: ChangesOptions): AsyncGenerator<ContentChange, void, undefined>;
   /** Closes the WebSocket, if `subscribe` opened one. */
   close(): Promise<void>;
 }
@@ -100,6 +193,18 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
       );
       return { unsubscribe };
     },
+    changes: (changesOptions) =>
+      iterateChanges(
+        async (since, limit) =>
+          parseChangePage(
+            await http.query(feed, {
+              token: options.token,
+              ...(since === undefined ? {} : { since }),
+              ...(limit === undefined ? {} : { limit }),
+            }),
+          ),
+        changesOptions,
+      ),
     close: async () => {
       await socket?.close();
       socket = undefined;

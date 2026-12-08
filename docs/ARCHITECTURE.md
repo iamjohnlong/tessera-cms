@@ -64,15 +64,16 @@ stateDiagram-v2
 
 ## Query engine (P1/P2)
 
-- The planner picks one **driver** predicate served by an index:
-  1. Equality on a unique field.
-  2. Otherwise equality on the most selective filterable field.
-  3. Otherwise the `orderBy` field's range.
-  4. Otherwise `by_list` (updatedAt).
-- The remaining predicates are verified by loading documents, bounded by `maximumRowsRead`. A page may come back short with `hasNextPage: true`.
-- `OR` uses convex-helpers `mergedStream`. Reference filters go through `entryReferences`.
+- The planner (`lib/contentQuery.ts`) picks one top-level **driver** predicate served by an index:
+  1. `id` / `id_in`.
+  2. Equality on a unique field.
+  3. `_search`, through the `search_text` search index of every document the entry's searchable text lives in; without `orderBy`, results keep its relevance order.
+  4. Otherwise equality, `_in`, list containment or a range on a filterable field (`fieldIndex`).
+  5. Otherwise `by_list` (updatedAt).
+- The remaining predicates are verified on the loaded entries: text and case-insensitive text, rich-text plain text, list lengths, component subfields and block lists, and anything under `OR`/`NOT`. At most 1,000 candidates are verified.
+- Planned: `OR` driven by convex-helpers `mergedStream`; reference filters through `entryReferences`.
 - Totals and offset (`skip`) pagination use the Aggregate component with the namespace `${environmentId}:${modelId}:${stage}:${locale}`.
-- A query that no index can serve is rejected with `QUERY_NOT_INDEXED`, naming the field to mark as filterable. This is never a silent full scan.
+- A query that would verify more than 1,000 candidates is rejected with `QUERY_TOO_BROAD`, naming the kind of filter to add. This is never a silent full scan or a partial result.
 - Per-request complexity budget, derived from Convex per-transaction limits:
   - at most 16 MiB read;
   - at most 32,000 documents scanned;
@@ -145,7 +146,7 @@ stateDiagram-v2
 | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | 1 MiB document                                     | ≤ ~900 KB per entry per locale; `DOCUMENT_TOO_LARGE`                                 |
 | 32 indexes/table, deploy-time only                 | Generic `fieldIndex` table; ≤64 filterable fields per model                          |
-| 32k docs scanned, 16 MiB read, 1 s per transaction | Query planner + complexity budget; `QUERY_NOT_INDEXED`                               |
+| 32k docs scanned, 16 MiB read, 1 s per transaction | Query planner + complexity budget; `QUERY_TOO_BROAD`                                 |
 | 16k docs / 16 MiB written per transaction          | Atomic releases ≈500 entries; batched maintenance (200/run)                          |
 | No array indexes                                   | One `fieldIndex` row per list element; `entryReferences` edges                       |
 | Text search: 1 field, eq filters, Latin tokenizer  | `searchText` concat per document; external search adapters for CJK, facets and typos |

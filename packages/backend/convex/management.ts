@@ -11,6 +11,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { authenticateToken } from "./lib/apiTokens";
 import { applyChangeset, proposeChangeset } from "./lib/changesets";
+import { tokenEnvironment } from "./lib/environments";
 import { runErrorOf, startRelease } from "./lib/publishing";
 import { loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
@@ -49,7 +50,7 @@ async function caller(
   const token = await authenticateToken(ctx, secret);
   if (!token) return error("UNAUTHENTICATED", "Invalid or expired API token");
   const [environment, project] = await Promise.all([
-    ctx.db.get(token.environmentId),
+    tokenEnvironment(ctx, token),
     ctx.db.get(token.projectId),
   ]);
   if (!environment || !project) return error("NOT_FOUND", "Environment not found");

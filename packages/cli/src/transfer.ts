@@ -63,7 +63,8 @@ Import options:
 
 const encoder = new TextEncoder();
 
-function remoteOf(values: { url?: string | undefined; token?: string | undefined }): Remote {
+/** The deployment and token: `--url`/`--token`, else $TESSERA_URL/$TESSERA_TOKEN. */
+export function remoteOf(values: { url?: string | undefined; token?: string | undefined }): Remote {
   const url = values.url ?? process.env.TESSERA_URL;
   const token = values.token ?? process.env.TESSERA_TOKEN;
   if (!url || !token) {

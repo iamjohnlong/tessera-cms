@@ -5,7 +5,10 @@ import { validate } from "convex-helpers/validators";
 import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
+import { registerConfigRoutes } from "./lib/configHttp";
+import { registerEnvironmentRoutes } from "./lib/environmentsHttp";
 import { handleMcp } from "./lib/mcp";
+import { HASH_PATTERN, sha256Hex } from "./lib/persistedQueries";
 import type { PublicTarget } from "./lib/publicAccess";
 import { limitContentRequest, maxRequestBytes } from "./lib/rateLimits";
 import { registerScimRoutes } from "./lib/scimHttp";
@@ -71,6 +74,32 @@ function isMutation(query: string, operationName: string | undefined): boolean {
 }
 
 /**
+ * The persisted query a request names: `id`, or Apollo's `extensions.persistedQuery.sha256Hash`
+ * (`extensions` is JSON text in a GET's URL, an object in a POST's body), lowercased.
+ */
+function persistedHash(id: unknown, extensions: unknown): string | undefined {
+  if (typeof id === "string" && id) return id.toLowerCase();
+  let parsed = extensions;
+  if (typeof extensions === "string") {
+    try {
+      parsed = JSON.parse(extensions);
+    } catch {
+      return undefined;
+    }
+  }
+  if (typeof parsed !== "object" || parsed === null || !("persistedQuery" in parsed)) {
+    return undefined;
+  }
+  const persisted = parsed.persistedQuery;
+  return typeof persisted === "object" &&
+    persisted !== null &&
+    "sha256Hash" in persisted &&
+    typeof persisted.sha256Hash === "string"
+    ? persisted.sha256Hash.toLowerCase()
+    : undefined;
+}
+
+/**
  * GraphQL Content API. `Authorization: Bearer <token>` picks the project and environment.
  * POST takes `{query, variables, operationName}`; GET takes the same as URL parameters.
  */
@@ -97,12 +126,17 @@ const graphqlHandler = httpAction(async (ctx, request) => {
   let query: unknown;
   let variables: unknown;
   let operationName: unknown;
+  // Persisted queries: `id`, or Apollo's `extensions.persistedQuery.sha256Hash`.
+  let persistedId: unknown;
+  let extensions: unknown;
   if (request.method === "GET") {
     if (maxBytes > 0 && request.url.length > maxBytes) return tooLarge();
     const params = new URL(request.url).searchParams;
     query = params.get("query");
     variables = params.get("variables") ?? undefined;
     operationName = params.get("operationName") ?? undefined;
+    persistedId = params.get("id") ?? undefined;
+    extensions = params.get("extensions") ?? undefined;
   } else {
     if (maxBytes > 0 && Number(request.headers.get("Content-Length") ?? 0) > maxBytes) {
       return tooLarge();
@@ -120,6 +154,38 @@ const graphqlHandler = httpAction(async (ctx, request) => {
     variables =
       "variables" in body && body.variables != null ? JSON.stringify(body.variables) : undefined;
     operationName = "operationName" in body ? body.operationName : undefined;
+    persistedId = "id" in body ? body.id : undefined;
+    extensions = "extensions" in body ? body.extensions : undefined;
+  }
+  // Persisted queries (lib/persistedQueries.ts): the id names a registered query; sent along
+  // with the query, it must be that query's SHA-256.
+  const hash = persistedHash(persistedId, extensions);
+  if (hash !== undefined) {
+    if (!HASH_PATTERN.test(hash)) {
+      return badRequest("A persisted query's id is its SHA-256, as 64 hex characters");
+    }
+    if (typeof query === "string" && query) {
+      if ((await sha256Hex(query)) !== hash) {
+        return graphqlError(
+          400,
+          "PERSISTED_QUERY_HASH_MISMATCH",
+          "The query's SHA-256 doesn't match the id sent with it",
+        );
+      }
+    } else {
+      const found = await ctx.runQuery(
+        internal.persistedQueries.lookup,
+        token ? { token, hash } : { target, hash },
+      );
+      if (found.kind === "unauthenticated") {
+        return graphqlError(401, "UNAUTHENTICATED", "Invalid or expired API token");
+      }
+      if (found.kind === "missing") {
+        // Apollo's clients resend the full query on this message.
+        return graphqlError(404, "PERSISTED_QUERY_NOT_FOUND", "PersistedQueryNotFound");
+      }
+      query = found.query;
+    }
   }
   if (typeof query !== "string" || !query.trim()) return badRequest("Send a GraphQL query");
 
@@ -210,6 +276,29 @@ const restHandler = httpAction(async (ctx, request) => {
     const result = await ctx.runQuery(internal.rest.openapi, {
       ...caller,
       baseUrl: `${url.origin}${REST_PREFIX.slice(0, -1)}`,
+    });
+    if (result.touchTokenId) {
+      await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
+    }
+    return json(result.status, result.body);
+  }
+
+  // The change feed (lib/changes.ts): tokens only.
+  if (collection === "changes" && segments.length === 1) {
+    if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
+    if (!token) {
+      return restError(
+        401,
+        "UNAUTHENTICATED",
+        "Send an API token as `Authorization: Bearer <token>`",
+      );
+    }
+    const since = url.searchParams.get("since");
+    const limit = url.searchParams.get("limit");
+    const result = await ctx.runQuery(internal.changes.read, {
+      token,
+      ...(since ? { since } : {}),
+      ...(limit ? { limit: Number(limit) } : {}),
     });
     if (result.touchTokenId) {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
@@ -417,8 +506,81 @@ http.route({
   handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
 });
 
+/**
+ * Agent-facing API descriptions (convex/apiDocs.ts): the GraphQL schema as SDL and an
+ * `llms.txt` guide, both as the caller (a token, or a project's public models) sees them.
+ */
+const apiDocsHandler = (kind: "sdl" | "llms") =>
+  httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    const target = token ? undefined : publicTarget(request);
+    const limited = await limitContentRequest(ctx, request, token);
+    if (limited) {
+      return rateLimited(limited.retryAfterMs, (message) => ({
+        error: { code: "RATE_LIMITED", message },
+      }));
+    }
+    const caller = token ? { token } : target ? { target } : {};
+    const result =
+      kind === "sdl"
+        ? await ctx.runQuery(internal.apiDocs.sdl, caller)
+        : await ctx.runQuery(internal.apiDocs.llms, {
+            ...caller,
+            baseUrl: new URL(request.url).origin,
+          });
+    return new Response(result.body, {
+      status: result.status,
+      headers: { ...CORS_HEADERS, "Content-Type": result.contentType },
+    });
+  });
+for (const [path, kind] of [
+  ["/graphql/schema.graphql", "sdl"],
+  ["/llms.txt", "llms"],
+] as const) {
+  http.route({ path, method: "GET", handler: apiDocsHandler(kind) });
+  http.route({
+    path,
+    method: "OPTIONS",
+    handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
+  });
+}
+
+/**
+ * Management API for persisted queries (`tessera queries push`): list them, or register
+ * `{ queries: [{ query, name?, hash? }], prune? }`. See `convex/persistedQueries.ts`.
+ */
+http.route({
+  path: "/management/v1/persisted-queries",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runQuery(internal.persistedQueries.managementList, { token });
+    return json(result.status, result.body);
+  }),
+});
+http.route({
+  path: "/management/v1/persisted-queries",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runMutation(internal.persistedQueries.managementPush, {
+      token,
+      body: await request.text(),
+    });
+    return json(result.status, result.body);
+  }),
+});
+
 /** Management API for `tessera export` and `tessera import`; see `lib/transferHttp.ts`. */
 registerTransferRoutes(http);
+
+/** Management API for config as code and `tessera migrate`; see `lib/configHttp.ts`. */
+registerConfigRoutes(http);
+
+/** Management API for environments, aliases and schema diffs; see `lib/environmentsHttp.ts`. */
+registerEnvironmentRoutes(http);
 
 /** Enterprise SSO's OIDC callback and SCIM 2.0 provisioning; see docs/SSO.md. */
 registerSsoRoutes(http);

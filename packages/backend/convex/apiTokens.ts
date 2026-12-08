@@ -11,15 +11,21 @@ import {
 } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { assertNotBroader, roleRestrictions } from "./lib/contentRules";
+import { findAlias } from "./lib/environments";
 import { fail } from "./lib/errors";
 
 /**
- * Tokens act on content and, for schema-as-code (the CLI), on the schema; members, settings and
- * the project itself need a signed-in member.
+ * Tokens act on content and, for the CLI, on the schema, settings (config as code) and custom
+ * roles (members:manage); members themselves, the audit log and the project need a signed-in
+ * member.
  */
 const TOKEN_PERMISSIONS: Partial<Record<string, Permission>> = Object.fromEntries(
   PERMISSIONS.filter(
-    (permission) => permission.startsWith("content:") || permission === "schema:write",
+    (permission) =>
+      permission.startsWith("content:") ||
+      permission.startsWith("settings:") ||
+      permission === "schema:write" ||
+      permission === "members:manage",
   ).map((p) => [p, p]),
 );
 
@@ -35,6 +41,8 @@ const tokenV = v.object({
   lastUsedAt: v.optional(v.number()),
   /** The custom role whose content rules and field access the token follows. */
   roleId: v.optional(v.id("roles")),
+  /** The environment alias the token follows (ENV-02); it reads whatever the alias points at. */
+  alias: v.optional(v.string()),
 });
 
 export const list = query({
@@ -65,10 +73,21 @@ export const create = mutation({
     expiresAt: v.optional(v.number()),
     /** A custom role whose content rules and field access the token follows. */
     roleId: v.optional(v.id("roles")),
+    /**
+     * An environment alias of the project (e.g. `production`) for the token to follow: it reads
+     * whatever environment the alias points at, also after a promotion. `environmentId` is
+     * then ignored.
+     */
+    alias: v.optional(v.string()),
   },
   returns: v.object({ tokenId: v.id("apiTokens"), token: v.string() }),
   handler: async (ctx, args) => {
-    const environment = await ctx.db.get(args.environmentId);
+    const named = await ctx.db.get(args.environmentId);
+    if (!named) fail("NOT_FOUND", "Environment not found");
+    const alias =
+      args.alias === undefined ? null : await findAlias(ctx, named.projectId, args.alias);
+    if (args.alias !== undefined && !alias) fail("NOT_FOUND", `Alias "${args.alias}" not found`);
+    const environment = alias ? await ctx.db.get(alias.environmentId) : named;
     if (!environment) fail("NOT_FOUND", "Environment not found");
     const access = await requirePermission(ctx, environment.projectId, "settings:write");
     const name = args.name.trim();
@@ -126,6 +145,7 @@ export const create = mutation({
       stages: [...new Set(args.stages)],
       ...(args.expiresAt !== undefined ? { expiresAt: args.expiresAt } : {}),
       ...(role ? { roleId: role._id } : {}),
+      ...(alias ? { alias: alias.name } : {}),
       createdBy: access.userId,
     });
     await audit(ctx, {
@@ -140,6 +160,7 @@ export const create = mutation({
         permissions: args.permissions,
         stages: args.stages,
         ...(role ? { role: role.name } : {}),
+        ...(alias ? { alias: alias.name } : {}),
       },
     });
     return { tokenId, token };

@@ -1,9 +1,14 @@
 import {
+  type ApiData,
+  buildSearchText,
   type FieldDef,
   type FieldType,
   INDEXABLE_TYPES,
+  isComponentValue,
   isDeepEqual,
   type ModelDef,
+  parseRichText,
+  richTextToPlainText,
   type SchemaSnapshot,
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -14,15 +19,20 @@ import { describeEntry, type EntryView } from "./entryView";
 import { describeInRelease, type ReleasePerspective } from "./releasePerspective";
 
 /**
- * Reads entries for the content APIs: one stage, one locale chain, filters and ordering over any
- * filterable field. Filters are served from `fieldIndex` where one predicate can drive the
- * lookup; the rest are checked on the loaded entries. Requests that would scan more than
- * CANDIDATE_LIMIT documents fail with QUERY_TOO_BROAD instead of running slowly.
+ * Reads entries for the content APIs: one stage, one locale chain, filters and ordering. One
+ * top-level predicate drives the lookup when an index can answer it: `id`, `_search` (the
+ * search index), or an equality, list or range filter on a filterable field (`fieldIndex`).
+ * Every candidate is then checked against the whole filter, which is how the filters no index
+ * holds work: text (case-insensitive too), rich text, list length and component filters.
+ * Requests that would check more than CANDIDATE_LIMIT entries fail with QUERY_TOO_BROAD
+ * instead of running slowly or answering with part of the result.
  */
 
 export const CANDIDATE_LIMIT = 1000;
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
+/** The most words `_search` takes: the search index's limit. */
+export const MAX_SEARCH_WORDS = 16;
 
 export class ContentQueryError extends Error {
   constructor(
@@ -62,7 +72,8 @@ async function releaseItems(release: ReleasePerspective) {
 
 export type SystemField = "id" | "createdAt" | "updatedAt" | "publishedAt";
 
-export type FilterOp =
+/** Filters that compare one value: a field's, or for list filters the list. */
+export type ValueOp =
   | "eq"
   | "not"
   | "in"
@@ -77,19 +88,75 @@ export type FilterOp =
   | "not_starts_with"
   | "ends_with"
   | "not_ends_with"
+  | "contains_i"
+  | "not_contains_i"
+  | "starts_with_i"
+  | "ends_with_i"
   | "contains_some"
   | "contains_all"
-  | "contains_none";
+  | "contains_none"
+  | "length"
+  | "length_gt"
+  | "length_lt";
+
+/** Filters on component fields: `seo: { … }` for one component, `blocks_some: { … }` for lists. */
+export type ComponentOp = "component" | "some" | "every" | "none";
+
+export type FilterOp = ValueOp | ComponentOp | "search";
+
+type FieldTarget = { kind: "field"; field: FieldDef };
 
 /** What one key of a where input filters on, e.g. `title_starts_with`. */
-export interface FilterKey {
-  target: { kind: "field"; field: FieldDef } | { kind: "system"; name: SystemField };
-  op: FilterOp;
-}
+export type FilterKey =
+  | { target: FieldTarget | { kind: "system"; name: SystemField }; op: ValueOp }
+  /** `_search`: full-text search over the model's searchable fields. */
+  | { target: { kind: "search"; model: ModelDef }; op: "search" }
+  | {
+      target: FieldTarget;
+      op: ComponentOp;
+      /**
+       * The where keys of each component the field allows, by apiId. With several, the filter
+       * names the component it matches: `{ Hero: { heading_contains: "x" } }`.
+       */
+      components: ReadonlyMap<string, ReadonlyMap<string, FilterKey>>;
+    };
 
 export type Where = { [key: string]: unknown };
 
-/** Filters each filterable type offers, besides `<field>` itself (equality). */
+/** Keys that take a list of values. */
+export const LIST_OPS: Partial<Record<FilterOp, true>> = {
+  in: true,
+  not_in: true,
+  contains_some: true,
+  contains_all: true,
+  contains_none: true,
+};
+
+/** Keys that take a number of items. */
+export const LENGTH_OPS: Partial<Record<FilterOp, true>> = {
+  length: true,
+  length_gt: true,
+  length_lt: true,
+};
+
+/** What the filters beyond the comparisons do, for the API schemas. */
+export const FILTER_DESCRIPTIONS: Partial<Record<FilterOp, string>> = {
+  search:
+    "Full-text search over the searchable fields: entries holding every word (the last may be the start of a word), ignoring case. Without orderBy the best matches come first.",
+  contains_i: "Contains the text, ignoring case.",
+  not_contains_i: "Doesn't contain the text, ignoring case.",
+  starts_with_i: "Starts with the text, ignoring case.",
+  ends_with_i: "Ends with the text, ignoring case.",
+  length: "Holds exactly this many items (an empty field holds 0).",
+  length_gt: "Holds more than this many items.",
+  length_lt: "Holds fewer than this many items.",
+  component: "The component matches the filter; null: the field is empty.",
+  some: "At least one component matches the filter.",
+  every: "Every component matches the filter (true when there are none).",
+  none: "No component matches the filter.",
+};
+
+/** Types with range filters, besides equality. */
 const COMPARABLE: Partial<Record<FieldType, true>> = {
   string: true,
   slug: true,
@@ -100,12 +167,62 @@ const COMPARABLE: Partial<Record<FieldType, true>> = {
   date: true,
   datetime: true,
 };
+/** Types with text filters: `_contains`, `_starts_with`, `_ends_with`, their negations and `_i` forms. */
 const TEXTUAL: Partial<Record<FieldType, true>> = {
   string: true,
+  text: true,
+  markdown: true,
   slug: true,
   email: true,
   url: true,
 };
+/** Types whose lists have `_contains_some`, `_contains_all` and `_contains_none`. */
+const LISTABLE: Partial<Record<FieldType, true>> = {
+  ...TEXTUAL,
+  int: true,
+  float: true,
+  boolean: true,
+  date: true,
+  datetime: true,
+  enum: true,
+  color: true,
+};
+
+const RANGE_OPS = ["lt", "lte", "gt", "gte"] as const;
+const TEXT_OPS = [
+  "contains",
+  "not_contains",
+  "starts_with",
+  "not_starts_with",
+  "ends_with",
+  "not_ends_with",
+  "contains_i",
+  "not_contains_i",
+  "starts_with_i",
+  "ends_with_i",
+] as const;
+
+/** The value filters a field offers; `compared` adds equality, `_in` and range filters. */
+function valueOps(field: FieldDef, compared: boolean): readonly ValueOp[] {
+  if (field.list) {
+    return [
+      ...(LISTABLE[field.type]
+        ? (["contains_some", "contains_all", "contains_none"] as const)
+        : []),
+      "length",
+      "length_gt",
+      "length_lt",
+    ];
+  }
+  // Rich text filters match its plain text.
+  if (field.type === "richText")
+    return ["contains", "not_contains", "contains_i", "not_contains_i"];
+  return [
+    ...(compared ? (["eq", "not", "in", "not_in"] as const) : []),
+    ...(compared && COMPARABLE[field.type] ? RANGE_OPS : []),
+    ...(TEXTUAL[field.type] ? TEXT_OPS : []),
+  ];
+}
 
 /**
  * The where keys a model offers, by name (`title_starts_with`), and what each filters: the
@@ -116,12 +233,29 @@ export function whereKeys(model: ModelDef, snapshot: SchemaSnapshot): Map<string
   keys.set("id", { target: { kind: "system", name: "id" }, op: "eq" });
   keys.set("id_in", { target: { kind: "system", name: "id" }, op: "in" });
   for (const name of ["createdAt", "updatedAt", "publishedAt"] as const) {
-    for (const op of ["lt", "lte", "gt", "gte"] as const) {
+    for (const op of RANGE_OPS) {
       keys.set(`${name}_${op}`, { target: { kind: "system", name }, op });
     }
   }
+  if (model.fields.some((field) => field.searchable)) {
+    keys.set("_search", { target: { kind: "search", model }, op: "search" });
+  }
+  addFieldKeys(keys, model, snapshot, new Map());
+  return keys;
+}
+
+/**
+ * Adds the keys of `model`'s fields. Equality and range filters need a filterable field, except
+ * inside components: their fields are never indexed, and every one is compared on the loaded
+ * entry. `components` holds the keys of the components built so far, by model id.
+ */
+function addFieldKeys(
+  keys: Map<string, FilterKey>,
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  components: Map<string, Map<string, FilterKey>>,
+) {
   for (const field of model.fields) {
-    if (!field.filterable || !INDEXABLE_TYPES[field.type]) continue;
     if (
       field.type === "enum" &&
       !snapshot.enumerations.some((enumeration) => enumeration.id === field.config?.enumerationId)
@@ -129,41 +263,43 @@ export function whereKeys(model: ModelDef, snapshot: SchemaSnapshot): Map<string
       continue;
     }
     const target = { kind: "field", field } as const;
-    const ops: [string, FilterOp][] = field.list
-      ? [
-          ["_contains_some", "contains_some"],
-          ["_contains_all", "contains_all"],
-          ["_contains_none", "contains_none"],
-        ]
-      : [
-          ["", "eq"],
-          ["_not", "not"],
-          ["_in", "in"],
-          ["_not_in", "not_in"],
-          ...(COMPARABLE[field.type]
-            ? (["lt", "lte", "gt", "gte"] as const).map((op): [string, FilterOp] => [`_${op}`, op])
-            : []),
-          ...(TEXTUAL[field.type]
-            ? (
-                [
-                  "contains",
-                  "not_contains",
-                  "starts_with",
-                  "not_starts_with",
-                  "ends_with",
-                  "not_ends_with",
-                ] as const
-              ).map((op): [string, FilterOp] => [`_${op}`, op])
-            : []),
-        ];
-    for (const [suffix, op] of ops) keys.set(`${field.apiId}${suffix}`, { target, op });
+    const fieldKeys: FilterKey[] = [];
+    if (field.type === "component") {
+      const allowed = new Map<string, ReadonlyMap<string, FilterKey>>();
+      for (const id of field.config?.allowedComponentIds ?? []) {
+        const component = snapshot.models.find(
+          (candidate) => candidate.id === id && candidate.kind === "component",
+        );
+        if (!component) continue;
+        let componentKeys = components.get(component.id);
+        if (!componentKeys) {
+          // Registered before it's filled, so a component inside itself can't recurse forever.
+          componentKeys = new Map();
+          components.set(component.id, componentKeys);
+          addFieldKeys(componentKeys, component, snapshot, components);
+        }
+        allowed.set(component.apiId, componentKeys);
+      }
+      if (allowed.size === 0) continue;
+      for (const op of field.list
+        ? (["some", "every", "none"] as const)
+        : (["component"] as const)) {
+        fieldKeys.push({ target, op, components: allowed });
+      }
+    }
+    const compared =
+      INDEXABLE_TYPES[field.type] === true && (model.kind === "component" || field.filterable);
+    for (const op of valueOps(field, compared)) fieldKeys.push({ target, op });
+    for (const key of fieldKeys) {
+      const bare = key.op === "eq" || key.op === "component";
+      keys.set(bare ? field.apiId : `${field.apiId}_${key.op}`, key);
+    }
   }
-  return keys;
 }
 
 export interface FindArgs {
   where?: Where | null;
-  /** `<field>_ASC` or `<field>_DESC`; defaults to `updatedAt_DESC`. */
+  /** `<field>_ASC` or `<field>_DESC`; defaults to `updatedAt_DESC`, or with `_search` relevance. */
   orderBy?: string | null;
   first?: number | null;
   skip?: number | null;
@@ -276,12 +412,13 @@ export async function findEntries(
     return await loadViews(scope, ids.slice(skip));
   }
 
-  const candidates =
-    (where ? await driverIds(scope, model, keys, where) : null) ?? (await scanIds(scope, model));
+  const driver = where ? await driverIds(scope, model, keys, where) : null;
+  const candidates = driver?.ids ?? (await scanIds(scope, model));
   const views = (
     await loadViews(scope, released ? [...new Set([...candidates, ...released])] : candidates)
-  ).filter((view) => !where || matches(view, where, keys));
-  views.sort((a, b) => compareViews(a, b, order));
+  ).filter((view) => !where || matches(view.data, where, keys, view));
+  // `_search` without an orderBy keeps the search index's relevance order.
+  if (!driver?.ranked || args.orderBy) views.sort((a, b) => compareViews(a, b, order));
   return views.slice(skip, skip + first);
 }
 
@@ -304,7 +441,7 @@ async function scanIds(scope: QueryScope, model: ModelDef): Promise<string[]> {
   if (docs.length > CANDIDATE_LIMIT) {
     throw new ContentQueryError(
       "QUERY_TOO_BROAD",
-      `More than ${CANDIDATE_LIMIT} ${model.pluralApiId} to check: filter on a filterable field`,
+      `More than ${CANDIDATE_LIMIT} ${model.pluralApiId} to check: add a filter an index answers (equality, _in, range or list filter on a filterable field, or _search)`,
     );
   }
   return docs.map((doc) => doc.entryId);
@@ -320,31 +457,47 @@ const DRIVER_RANK: Partial<Record<FilterOp, number>> = {
   lt: 3,
   lte: 3,
 };
+/** `_search` drives ahead of every index filter but equality on a unique field. */
+const SEARCH_RANK = 0.5;
 
 /**
  * Candidate ids from the most selective top-level predicate an index can answer, or null when
- * none can. Every candidate is re-checked against the whole filter afterwards.
+ * none can; `ranked` when they come from the search index, best match first. Every candidate
+ * is re-checked against the whole filter afterwards.
  */
 async function driverIds(
   scope: QueryScope,
   model: ModelDef,
   keys: ReadonlyMap<string, FilterKey>,
   where: Where,
-): Promise<string[] | null> {
+): Promise<{ ids: string[]; ranked: boolean } | null> {
   let best: { key: FilterKey; value: unknown; rank: number } | null = null;
+  let search: string[] = [];
   for (const [name, value] of Object.entries(where)) {
     const key = keys.get(name);
     if (!key || value === undefined) continue;
-    if (key.target.kind === "system") {
-      if (key.target.name === "id" && (key.op === "eq" || key.op === "in")) {
-        return (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
+    const { target } = key;
+    if (target.kind === "system") {
+      if (target.name === "id" && (key.op === "eq" || key.op === "in")) {
+        const ids = (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
+        return { ids, ranked: false };
       }
       continue;
     }
+    if (target.kind === "search") {
+      if (typeof value === "string") search = searchWords(value);
+      continue;
+    }
+    // Only filterable fields have index rows; other filters are checked on the loaded entries.
     const base = DRIVER_RANK[key.op];
-    if (base === undefined) continue;
-    const rank = key.op === "eq" && key.target.field.unique ? 0 : base;
+    if (base === undefined || !target.field.filterable || !INDEXABLE_TYPES[target.field.type]) {
+      continue;
+    }
+    const rank = key.op === "eq" && target.field.unique ? 0 : base;
     if (!best || rank < best.rank) best = { key, value, rank };
+  }
+  if (search.length > 0 && (!best || best.rank > SEARCH_RANK)) {
+    return { ids: await searchIds(scope, model, search), ranked: true };
   }
   if (best?.key.target.kind !== "field") return null;
   const { field } = best.key.target;
@@ -400,7 +553,70 @@ async function driverIds(
       }
     }
   }
-  return [...ids];
+  return { ids: [...ids], ranked: false };
+}
+
+/**
+ * Entries whose searchable text has any of `words`, best match first. The search index holds
+ * each document's text: localized fields' in the locale documents of the chain, the others' in
+ * the neutral one. An entry ranks by its best-ranked document.
+ */
+async function searchIds(scope: QueryScope, model: ModelDef, words: string[]): Promise<string[]> {
+  const searchable = model.fields.filter((field) => field.searchable);
+  const locales = [
+    ...(searchable.some((field) => field.localized) ? scope.chain : []),
+    ...(searchable.some((field) => !field.localized) ? [NEUTRAL_LOCALE] : []),
+  ];
+  const ranks = new Map<string, number>();
+  for (const locale of locales) {
+    const docs = await scope.ctx.db
+      .query("entryDocuments")
+      .withSearchIndex("search_text", (q) =>
+        q
+          .search("searchText", words.join(" "))
+          .eq("environmentId", scope.environment._id)
+          .eq("modelId", model.id)
+          .eq("stage", scope.stage)
+          .eq("locale", locale),
+      )
+      .take(CANDIDATE_LIMIT + 1);
+    docs.forEach((doc, rank) => {
+      const known = ranks.get(doc.entryId);
+      if (known === undefined || rank < known) ranks.set(doc.entryId, rank);
+    });
+    if (docs.length > CANDIDATE_LIMIT || ranks.size > CANDIDATE_LIMIT) {
+      throw new ContentQueryError(
+        "QUERY_TOO_BROAD",
+        `More than ${CANDIDATE_LIMIT} ${model.pluralApiId} have a word of _search: search for fewer, rarer words`,
+      );
+    }
+  }
+  return [...ranks].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+}
+
+/** Words as the search index splits text: at whitespace and punctuation, lowercased, ≤32 chars. */
+function searchWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "")
+    .map((word) => word.slice(0, 32));
+}
+
+/** Whether the searchable fields of `data` hold every word of `text`, the last as a word's start. */
+function matchesSearch(model: ModelDef, data: ApiData, text: string): boolean {
+  const words = searchWords(text);
+  if (words.length === 0) return true;
+  // Searchable values (text and rich text) read the same at the API as stored, keyed by id.
+  const stored: Record<string, unknown> = {};
+  for (const field of model.fields) {
+    if (field.searchable && field.apiId in data) stored[field.id] = data[field.apiId];
+  }
+  const found = new Set(searchWords(buildSearchText(model, stored)));
+  const last = words.length - 1;
+  return words.every((word, index) =>
+    index < last ? found.has(word) : [...found].some((candidate) => candidate.startsWith(word)),
+  );
 }
 
 /** Enum filters name values by apiId; the index holds the stable value id. */
@@ -427,30 +643,72 @@ function systemValue(view: EntryView, name: SystemField): string | null {
   }
 }
 
-/** Rejects a filter with keys the model doesn't offer, even when there is nothing to match. */
+const isWhere = (value: unknown): value is Where =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `value` as a nested filter, or BAD_REQUEST naming the key that was given it. */
+function whereOf(value: unknown, name: string): Where {
+  if (!isWhere(value)) throw new ContentQueryError("BAD_REQUEST", `${name} takes filters`);
+  return value;
+}
+
+/**
+ * Rejects a filter with keys the model doesn't offer, or values they can't take, even when
+ * there is nothing to match.
+ */
 function checkWhere(where: Where, keys: ReadonlyMap<string, FilterKey>) {
   for (const [name, value] of Object.entries(where)) {
     if (name === "AND" || name === "OR" || name === "NOT") {
       for (const item of Array.isArray(value) ? value : [value]) {
-        if (typeof item !== "object" || item === null || Array.isArray(item)) {
-          throw new ContentQueryError("BAD_REQUEST", `${name} takes filters`);
-        }
-        checkWhere(Object.fromEntries(Object.entries(item)), keys);
+        checkWhere(whereOf(item, name), keys);
       }
-    } else if (!keys.has(name)) {
-      throw new ContentQueryError("BAD_REQUEST", `Unknown filter "${name}"`);
+      continue;
+    }
+    const key = keys.get(name);
+    if (!key) throw new ContentQueryError("BAD_REQUEST", `Unknown filter "${name}"`);
+    if (value === undefined || value === null) continue;
+    if ("components" in key) {
+      const filter = whereOf(value, name);
+      if (key.components.size === 1) {
+        for (const componentKeys of key.components.values()) checkWhere(filter, componentKeys);
+        continue;
+      }
+      for (const [component, nested] of Object.entries(filter)) {
+        const componentKeys = key.components.get(component);
+        if (!componentKeys) {
+          throw new ContentQueryError("BAD_REQUEST", `${name} has no component "${component}"`);
+        }
+        if (nested !== undefined && nested !== null) {
+          checkWhere(whereOf(nested, `${name}.${component}`), componentKeys);
+        }
+      }
+    } else if (key.op === "search") {
+      if (typeof value !== "string")
+        throw new ContentQueryError("BAD_REQUEST", `${name} takes text`);
+      if (searchWords(value).length > MAX_SEARCH_WORDS) {
+        throw new ContentQueryError(
+          "BAD_REQUEST",
+          `${name} takes at most ${MAX_SEARCH_WORDS} words`,
+        );
+      }
+    } else if (LENGTH_OPS[key.op] && !Number.isInteger(value)) {
+      throw new ContentQueryError("BAD_REQUEST", `${name} takes a whole number`);
     }
   }
 }
 
-function matches(view: EntryView, where: Where, keys: ReadonlyMap<string, FilterKey>): boolean {
+/** Whether `data`, an entry's or a component's, matches `where`; system keys read `view`. */
+function matches(
+  data: ApiData,
+  where: Where,
+  keys: ReadonlyMap<string, FilterKey>,
+  view: EntryView | null,
+): boolean {
   for (const [name, expected] of Object.entries(where)) {
     if (expected === undefined) continue;
     if (name === "AND" || name === "OR" || name === "NOT") {
-      const nested = (Array.isArray(expected) ? expected : [expected]).filter(
-        (item): item is Where => typeof item === "object" && item !== null,
-      );
-      const results = nested.map((item) => matches(view, item, keys));
+      const nested = (Array.isArray(expected) ? expected : [expected]).filter(isWhere);
+      const results = nested.map((item) => matches(data, item, keys, view));
       if (name === "AND" && !results.every(Boolean)) return false;
       if (name === "OR" && !results.some(Boolean)) return false;
       if (name === "NOT" && results.some(Boolean)) return false;
@@ -458,13 +716,65 @@ function matches(view: EntryView, where: Where, keys: ReadonlyMap<string, Filter
     }
     const key = keys.get(name);
     if (!key) throw new ContentQueryError("BAD_REQUEST", `Unknown filter "${name}"`);
-    const actual =
-      key.target.kind === "system"
-        ? systemValue(view, key.target.name)
-        : (view.data[key.target.field.apiId] ?? null);
-    if (!test(key.op, actual, expected)) return false;
+    if (!satisfies(key, data, expected, view)) return false;
   }
   return true;
+}
+
+function satisfies(
+  key: FilterKey,
+  data: ApiData,
+  expected: unknown,
+  view: EntryView | null,
+): boolean {
+  if (key.op === "search") {
+    return typeof expected !== "string" || matchesSearch(key.target.model, data, expected);
+  }
+  if ("components" in key) {
+    const { components } = key;
+    const actual = data[key.target.field.apiId] ?? null;
+    if (key.op === "component") {
+      return expected === null
+        ? actual === null
+        : isWhere(expected) && matchesComponent(actual, expected, components);
+    }
+    // A null filter filters nothing.
+    if (!isWhere(expected)) return true;
+    const filter: Where = expected;
+    const items = Array.isArray(actual) ? actual : [];
+    const hit = (item: unknown) => matchesComponent(item, filter, components);
+    if (key.op === "some") return items.some(hit);
+    if (key.op === "every") return items.every(hit);
+    return !items.some(hit);
+  }
+  const { target, op } = key;
+  if (target.kind === "system") {
+    return view !== null && test(op, systemValue(view, target.name), expected);
+  }
+  const actual = data[target.field.apiId] ?? null;
+  if (target.field.type !== "richText") return test(op, actual, expected);
+  const parsed = parseRichText(actual, { embeds: true });
+  return test(op, "document" in parsed ? richTextToPlainText(parsed.document) : null, expected);
+}
+
+/**
+ * Whether a component value is one `components` holds and matches `filter`. With several
+ * components the filter names the ones it matches, each with its own filter; naming none
+ * matches any component.
+ */
+function matchesComponent(
+  item: unknown,
+  filter: Where,
+  components: ReadonlyMap<string, ReadonlyMap<string, FilterKey>>,
+): boolean {
+  if (!isComponentValue(item)) return false;
+  const keys = components.get(item.component);
+  if (!keys) return false;
+  if (components.size === 1) return matches(item.data, filter, keys, null);
+  const named = Object.values(filter).some((nested) => nested !== undefined && nested !== null);
+  if (!named) return true;
+  const nested = filter[item.component];
+  return isWhere(nested) && matches(item.data, nested, keys, null);
 }
 
 function compare(a: unknown, b: unknown): number {
@@ -473,10 +783,11 @@ function compare(a: unknown, b: unknown): number {
   return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 
-function test(op: FilterOp, actual: unknown, expected: unknown): boolean {
+function test(op: ValueOp, actual: unknown, expected: unknown): boolean {
   const list = Array.isArray(expected) ? expected : [expected];
   const text = typeof actual === "string" ? actual : null;
   const needle = typeof expected === "string" ? expected : "";
+  const length = Array.isArray(actual) ? actual.length : 0;
   switch (op) {
     case "eq":
       return isDeepEqual(actual, expected);
@@ -506,12 +817,27 @@ function test(op: FilterOp, actual: unknown, expected: unknown): boolean {
       return text?.endsWith(needle) === true;
     case "not_ends_with":
       return text?.endsWith(needle) !== true;
+    case "contains_i":
+      return text?.toLowerCase().includes(needle.toLowerCase()) === true;
+    case "not_contains_i":
+      return text?.toLowerCase().includes(needle.toLowerCase()) !== true;
+    case "starts_with_i":
+      return text?.toLowerCase().startsWith(needle.toLowerCase()) === true;
+    case "ends_with_i":
+      return text?.toLowerCase().endsWith(needle.toLowerCase()) === true;
     case "contains_some":
       return Array.isArray(actual) && list.some((item) => actual.includes(item));
     case "contains_all":
       return Array.isArray(actual) && list.every((item) => actual.includes(item));
     case "contains_none":
       return !Array.isArray(actual) || !list.some((item) => actual.includes(item));
+    // A null count filters nothing.
+    case "length":
+      return expected === null || length === expected;
+    case "length_gt":
+      return expected === null || (typeof expected === "number" && length > expected);
+    case "length_lt":
+      return expected === null || (typeof expected === "number" && length < expected);
   }
 }
 

@@ -6,6 +6,7 @@ Every environment serves its content over GraphQL. The schema is generated from 
 
 - **Endpoint:** `POST {CONVEX_SITE_URL}/graphql` (the Studio shows the full URL under **Settings → API tokens**). `GET` with `query`, `variables` and `operationName` URL parameters works too.
 - **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately. A token can also follow a custom role's [content rules and field access](./PERMISSIONS.md): entries it can't read are left out of results (so a page can come back short), and hidden fields are `null` in GraphQL and absent from REST.
+- **Aliases:** a token can follow an environment alias such as `production` instead of one environment; it then reads whatever environment the alias points at, also after a promotion or roll back. See [Environments](./ENVIRONMENTS.md#aliases-and-promotion).
 - **CORS:** any origin may call the API; it never uses cookies.
 
 ```bash
@@ -17,7 +18,7 @@ curl "$CONVEX_SITE_URL/graphql" \
 
 ## Public access without a token
 
-Under **Settings → Public API**, someone with _Change settings_ can make models of an environment readable by anyone, each in the stages chosen (usually PUBLISHED only). A request without a token names the project by its slug, and optionally the environment (the primary one otherwise), as URL parameters or headers:
+Under **Settings → Public API**, someone with _Change settings_ can make models of an environment readable by anyone, each in the stages chosen (usually PUBLISHED only). A request without a token names the project by its slug, and optionally the environment by API ID or [alias](./ENVIRONMENTS.md#aliases-and-promotion) (the primary one otherwise), as URL parameters or headers:
 
 ```bash
 curl "$CONVEX_SITE_URL/graphql?project=demo&environment=main" \
@@ -57,7 +58,7 @@ A singleton `Settings` gets one field, `settings(stage, locales, release)`.
 - **`stage`** defaults to the token's default stage: `DRAFT` for preview tokens, `PUBLISHED` otherwise. The token must be allowed to read the stage. The `Stage` enum lists every stage of the environment, custom stages like `QA` included (see [Stages](./PUBLISHING.md#stages)).
 - **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. It defaults to the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`).
 - **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000.
-- **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`.
+- **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`, or with a [`_search`](#filters) filter the best matches first.
 
 Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`, `localizations` and `documentInStages`, plus its fields:
 
@@ -212,16 +213,61 @@ curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22
 
 ## Filters
 
-`where` accepts, for every **filterable** field:
+`where` (the GraphQL argument, or the REST parameter as JSON) takes keys built from field apiIds, e.g. `title_contains_i`. Keys combine with AND; `AND`, `OR` and `NOT` take lists of nested filters. The GraphQL schema lists a model's keys as `<Model>WhereInput`, the OpenAPI document as `<Model>Where`.
 
-- `field`, `field_not`, `field_in`, `field_not_in`
-- `field_lt`, `_lte`, `_gt`, `_gte` for numbers, dates and strings
-- `field_contains`, `_starts_with`, `_ends_with` and their `_not_` forms for strings
-- `field_contains_some`, `_contains_all`, `_contains_none` for list fields
+| Keys                                                                                                  | On                                                                                | Match                                                                                  |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `id`, `id_in`                                                                                         | every entry                                                                       | the entry with that id, or one of the ids                                              |
+| `createdAt_lt`, `_lte`, `_gt`, `_gte`; the same for `updatedAt` and `publishedAt`                     | every entry                                                                       | a date-time range                                                                      |
+| `field`, `field_not`, `field_in`, `field_not_in`                                                      | filterable fields                                                                 | equal, not equal, one of, none of                                                      |
+| `field_lt`, `_lte`, `_gt`, `_gte`                                                                     | filterable strings, numbers, dates and date-times                                 | a range                                                                                |
+| `field_contains`, `_starts_with`, `_ends_with`, `_not_contains`, `_not_starts_with`, `_not_ends_with` | String, Text, Markdown, Slug, Email and URL fields                                | text, case-sensitive                                                                   |
+| `field_contains_i`, `_not_contains_i`, `_starts_with_i`, `_ends_with_i`                               | the same                                                                          | text, ignoring case                                                                    |
+| `field_contains`, `_not_contains`, `_contains_i`, `_not_contains_i`                                   | Rich text fields                                                                  | its plain text (what `text` returns), so `"Hello world"` matches across bold and links |
+| `field_contains_some`, `_contains_all`, `_contains_none`                                              | lists of text, numbers, booleans, dates, date-times, enumeration values or colors | the list holds one of, all of, or none of the values                                   |
+| `field_length`, `_length_gt`, `_length_lt`                                                            | every list field                                                                  | how many items it holds (an empty field holds 0)                                       |
+| `field: { … }`                                                                                        | a component field                                                                 | its component matches the nested filter; `field: null` matches an empty field          |
+| `field_some`, `_every`, `_none: { … }`                                                                | a list of components (blocks)                                                     | at least one, every (also true for none), or no component matches                      |
+| `_search`                                                                                             | models with searchable fields                                                     | full-text search, see below                                                            |
 
-plus `id`, `id_in`, `createdAt_*`/`updatedAt_*`/`publishedAt_*` ranges, and `AND`, `OR`, `NOT` lists of nested filters.
+```graphql
+{
+  posts(where: { title_contains_i: "launch", tags_contains_some: ["news"], tags_length_lt: 4 }) {
+    title
+  }
+  seo: pages(where: { seo: { metaTitle_starts_with_i: "tessera", noIndex: false } }) {
+    title
+  }
+  heroes: pages(where: { blocks_some: { Hero: { heading_contains_i: "spring" } } }) {
+    title
+  }
+  found: posts(where: { _search: "rocket launch", publishedOn_gte: "2026-01-01" }) {
+    title
+  }
+  prose: posts(where: { content_contains_i: "convex" }) {
+    title
+  }
+}
+```
 
-Mark a field **Filterable** in the schema to filter or order by it. One equality, list or range filter on a filterable field is answered from an index; the others are checked on the matching entries. A request that would need to check more than 1,000 entries fails with `QUERY_TOO_BROAD`: add a filter on a filterable field.
+```bash
+curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKEN" \
+  --data-urlencode 'where={"_search":"spring","blocks_some":{"Hero":{"heading_contains_i":"sale"}}}'
+```
+
+**Component filters.** A component field that allows one component takes that component's filter (`<Component>WhereInput` in GraphQL, `<Component>Where` in OpenAPI). Every field of the component can be compared, with equality, `_in` and ranges too, whether or not it's marked filterable, and components nest. A field that allows several components (modular blocks) names the ones to match, each with its own filter: `{ Hero: { heading: "Hi" }, Quote: {} }` matches a Hero with that heading or any Quote, and `{}` matches any component (`<Model><Field>ComponentWhereInput` in GraphQL).
+
+**Full-text search.** `_search: "rocket launch"` matches entries whose searchable fields (String, Text, Markdown, Slug and Rich text fields marked **Searchable** in the schema) hold every word, ignoring case and punctuation. Each word must be a whole word, except the last, which may be the start of one (`laun` finds "launch"), as you type. Localized fields are searched in the locales being read. It takes at most 16 words. A role's hidden fields (see [field access](./PERMISSIONS.md)) aren't searched.
+
+- Without `orderBy`, the best matches come first: the search index ranks by how many of the words a field holds, how often, and how short it is. With `orderBy`, that order applies.
+- `_search` combines with every other filter: the search finds the candidates and the other filters are checked on them. Only `id`, `id_in` and equality on a unique field narrow a query more; with one of those, `_search` is checked on the entries they name, and results take the default order (`updatedAt_DESC`). Inside `OR` and `NOT`, `_search` is checked on the entries the rest of the filter selects.
+
+**How filters run, and their limits.** One top-level filter that an index answers picks the candidates: `id`/`id_in`, equality on a unique field, `_search`, then equality, `_in`, `_contains_some`, `_contains_all` or a range on a **filterable** field. Every other filter is checked on the candidates once they're loaded. Text, case-insensitive, rich text, length and component filters never use an index, even on filterable fields. Without an index filter, every entry of the model in the stage is a candidate.
+
+- A request that would check more than 1,000 entries fails with `QUERY_TOO_BROAD` (HTTP 400 over REST) instead of answering with part of the result. So does an index filter matching more than 1,000 entries, or a `_search` whose words appear in more than 1,000 (the search index finds entries holding any of the words; fewer, rarer words find fewer). Add an equality, list or range filter on a filterable field, or a `_search`.
+- Equality, `_in`, range filters and `orderBy` need a **filterable** field: String, Slug, Email, URL, numbers, booleans, dates, date-times and enumerations can be marked filterable (Schema → field).
+- A role's hidden fields can't be filtered on (`BAD_REQUEST`), and entries the role can't read match nothing.
+- Not available yet: `_descendants_of` (taxonomies and hierarchies don't exist yet), `_similar` (semantic search arrives with AI search) and filters through references.
 
 ## JavaScript client and live queries
 
@@ -245,6 +291,80 @@ Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors`
 
 [`examples/starter`](../examples/starter) is a TanStack Start site built this way.
 
+## Change feed
+
+Every content change of an environment is recorded in order: entries created, their drafts updated, published, unpublished, deleted (moved to the trash), restored and purged, and assets uploaded, changed and deleted. A static build, search indexer or warehouse reads what changed since its last run instead of everything.
+
+```bash
+curl "$CONVEX_SITE_URL/rest/v1/changes?limit=100" -H "Authorization: Bearer $TESSERA_TOKEN"
+# then, with the cursor it returned:
+curl "$CONVEX_SITE_URL/rest/v1/changes?since=$CURSOR" -H "Authorization: Bearer $TESSERA_TOKEN"
+```
+
+```json
+{
+  "data": [
+    {
+      "cursor": "jx78…300.42",
+      "type": "entry",
+      "action": "publish",
+      "id": "j97e…",
+      "model": "Post",
+      "stages": ["PUBLISHED"],
+      "locales": ["en"],
+      "at": "2026-12-08T10:15:00.000Z"
+    }
+  ],
+  "cursor": "jx78…300.42",
+  "hasMore": false
+}
+```
+
+- **Changes, not content.** Each change names the entry (or asset), its model, the stages and locales it touched (`locales: null` means all of them) and when it happened. Read the entries themselves with GraphQL or REST; an entry that's gone answers `null` or 404.
+- **Paging.** `limit` is 100 by default and at most 500. Pass the response's `cursor` as `since` next time; without `since`, the feed starts at the oldest change kept. `hasMore` says more changes are waiting already. Store the cursor after you've handled a page, and a crash only repeats work.
+- **What a token sees.** Only changes in the stages it reads: a PUBLISHED-only token sees publishes, unpublishes and deletes of published entries, not draft edits. A token following a custom role's [content rules](./PERMISSIONS.md) doesn't see entries the rules hide, judged on the entry's content in that stage (for an unpublish or delete, on what's left: the trashed copy or the draft; for a purge, only rules without conditions). Left-out changes still move the cursor, so a page can come back short, even empty, with `hasMore: true`. Requests without a token can't read the feed.
+- **Ordering.** Changes are numbered per environment in the order their writes committed, with no gaps: every change takes the next number from one counter row in the same transaction as the write. Convex runs writes serializably, so two writes that take a number at once conflict and one of them retries; a reader at number N has therefore seen every change before N. The cost is that content writes in one environment serialize on that row, so an environment's write throughput is bounded by how fast single-row commits go (hundreds per second), however many writers there are.
+- **Retention.** Changes are kept for 30 days (the `TESSERA_CHANGES_RETENTION_DAYS` deployment variable changes it) and purged hourly. A cursor older than that answers `CURSOR_EXPIRED` (HTTP 410): sync everything again, then read on from the cursor of a request without `since`. A cursor is tied to its environment, so after an alias is promoted to another environment an alias-scoped token's old cursor answers `CURSOR_EXPIRED` too.
+- **GraphQL** has the same feed as `changes(since: String, first: Int)`, returning `{ changes { cursor type action id model stages locales at } cursor hasMore }` (tokens and the playground; not public requests). As a live query it updates when changes arrive.
+- **JavaScript:** `@tessera/client` reads it as an async iterator.
+
+```ts
+for await (const change of tessera.changes({ since: savedCursor })) {
+  await reindex(change);
+  savedCursor = change.cursor;
+}
+// Keep listening: tessera.changes({ since, follow: true, pollIntervalMs: 5000, signal })
+```
+
+Schema changes aren't in the feed, and neither is content that a schema change deletes (a deleted model or field); copying an environment doesn't fill the copy's feed.
+
+## Persisted queries
+
+Register the queries a frontend sends, and it can send just their id: the SHA-256 of the query's exact text, as 64 lowercase hex characters. URLs stay short and cacheable, and with **lockdown** nothing else runs.
+
+- **Register** them under **Settings → Persisted queries** (_Change settings_), with `tessera queries push ./queries/*.graphql`, or with the management API: `POST /management/v1/persisted-queries` with `{ "queries": [{ "query": "…", "name"?: "…", "hash"?: "…" }], "prune"?: true }` and a token with _Change settings_. A `hash` that doesn't match its query answers `HASH_MISMATCH`; registering a query again only renames it; `prune` deletes the environment's other queries. `GET /management/v1/persisted-queries` lists them.
+- **Run** one with `GET /graphql?id=<sha256>&variables=…` (or `id` in a POST body), or Apollo's persisted-query extension: `extensions: { persistedQuery: { version: 1, sha256Hash } }`, as JSON in a GET's `extensions` parameter or in a POST body. An id nobody registered answers `PERSISTED_QUERY_NOT_FOUND` (HTTP 404, message `PersistedQueryNotFound`, which Apollo's link answers by resending the full query). Sent along with a query, the id must be that query's hash, else `PERSISTED_QUERY_HASH_MISMATCH` (400).
+- **Lockdown** (a switch per environment, under Settings → Persisted queries) lets API tokens and public requests run only registered queries, queries and mutations alike: sent by id, or as the exact registered text. Anything else answers `PERSISTED_QUERY_REQUIRED` (HTTP 403). The Studio's playground isn't affected, and neither are the REST API, the MCP server and the change feed. Turning it on or off is recorded in the audit log.
+
+```bash
+curl "$CONVEX_SITE_URL/graphql?id=42d021f1…397a" -H "Authorization: Bearer $TESSERA_TOKEN"
+```
+
+## Schema downloads and llms.txt
+
+For tools and AI agents, each environment describes its own API, as the caller sees it: with a token, its environment and stages (fields its role hides are left out of `llms.txt`); without one, `?project=<slug>&environment=<apiId>` and only the [public](#public-access-without-a-token) models.
+
+- `GET /graphql/schema.graphql`: the GraphQL schema as SDL, the same schema introspection returns.
+- `GET /rest/v1/openapi.json`: the REST API's OpenAPI 3.1 document.
+- `GET /llms.txt`: a Markdown guide for language models: how to authenticate, the endpoints, stages and locales, every model with its fields and types, an example GraphQL query and REST call per model, enumerations and error codes.
+
+```bash
+curl "$CONVEX_SITE_URL/llms.txt" -H "Authorization: Bearer $TESSERA_TOKEN"
+curl "$CONVEX_SITE_URL/graphql/schema.graphql?project=demo&environment=main"
+```
+
+The playground's **Schema** panel has an **Endpoints** menu that copies these URLs.
+
 ## Previews
 
 **Settings → Previews** holds, per model, the URLs where a site shows an entry, e.g. `https://example.com/blog/{slug}?locale={locale}&preview={token}`. A placeholder is the apiId of one of the model's single text, number, date, boolean or enumeration fields, or one of `{id}`, `{locale}`, `{stage}`, `{token}`, `{model}` and `{environment}`. Values are URL-encoded.
@@ -262,4 +382,4 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 
 ## Errors
 
-Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `QUERY_TOO_BROAD`, `QUERY_TOO_DEEP` (400), `REQUEST_TOO_LARGE` (413), `RATE_LIMITED` (429, see Limits), `BAD_REQUEST`, and the write errors listed under Mutations.
+Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `QUERY_TOO_BROAD`, `QUERY_TOO_DEEP` (400), `REQUEST_TOO_LARGE` (413), `RATE_LIMITED` (429, see Limits), `BAD_REQUEST`, the persisted query codes `PERSISTED_QUERY_NOT_FOUND` (404), `PERSISTED_QUERY_HASH_MISMATCH` (400) and `PERSISTED_QUERY_REQUIRED` (403, lockdown), `CURSOR_EXPIRED` (410, the change feed), and the write errors listed under Mutations.

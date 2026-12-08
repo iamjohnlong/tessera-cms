@@ -188,7 +188,7 @@ const TOOLS: Tool[] = [
   {
     name: "find_entries",
     description:
-      'Lists entries of a model. `where` takes the GraphQL API\'s filter keys, e.g. {"title_contains": "launch"} or {"rating_gte": 4}; only filterable fields can be filtered and sorted.',
+      'Lists entries of a model. `where` takes the GraphQL API\'s filter keys, e.g. {"title_contains_i": "launch"}, {"rating_gte": 4} or {"_search": "launch party"}; equality, range filters and orderBy need filterable fields.',
     permission: "content:read",
     inputSchema: {
       type: "object",

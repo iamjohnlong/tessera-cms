@@ -1,6 +1,7 @@
 import { type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { findEnvironment } from "./environments";
 
 /** The models a request without a token may read, by apiId, with the stages it may read them in. */
 export type PublicModels = Readonly<Record<string, readonly string[]>>;
@@ -26,17 +27,15 @@ export async function publicReader(
     .withIndex("by_slug", (q) => q.eq("slug", target.project))
     .unique();
   if (!project) return null;
-  const environments = ctx.db
-    .query("environments")
-    .withIndex("by_project_apiId", (q) =>
-      target.environment === undefined
-        ? q.eq("projectId", project._id)
-        : q.eq("projectId", project._id).eq("apiId", target.environment),
-    );
   const environment =
     target.environment === undefined
-      ? (await environments.take(100)).find((candidate) => candidate.isPrimary)
-      : await environments.unique();
+      ? (
+          await ctx.db
+            .query("environments")
+            .withIndex("by_project_apiId", (q) => q.eq("projectId", project._id))
+            .take(100)
+        ).find((candidate) => candidate.isPrimary)
+      : await findEnvironment(ctx, project._id, target.environment);
   if (!environment) return null;
   const row = await ctx.db
     .query("publicAccess")

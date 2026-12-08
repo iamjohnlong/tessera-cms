@@ -1,5 +1,8 @@
 import {
+  type ConditionOp,
+  type ContentAction,
   type EnumerationDef,
+  type FieldAccessLevel,
   type FieldConfig,
   type FieldDef,
   type FieldGroupKind,
@@ -8,10 +11,12 @@ import {
   type ModelDef,
   type ModelKind,
   newId,
+  type Permission,
   pluralize,
   type SchemaSnapshot,
   type Validations,
   type Visibility,
+  type WebhookEvent,
 } from "@tessera/core";
 
 /**
@@ -95,10 +100,153 @@ export interface EnumerationInput {
   values: (string | EnumerationValueInput)[];
 }
 
-export interface TesseraConfig {
-  models: ModelInput[];
-  enumerations?: EnumerationInput[];
+/** A locale; `displayName` defaults to the code, `fallbacks` to none. */
+export interface LocaleInput {
+  code: string;
+  displayName?: string;
+  /** Locale codes to read a missing localized value from, in order. */
+  fallbacks?: string[];
 }
+
+export interface LocalesInput {
+  /** The default locale's code; it must be listed. */
+  default: string;
+  locales: LocaleInput[];
+}
+
+/** A stage; DRAFT and PUBLISHED can be listed to rename, recolor or place them. */
+export interface StageInput {
+  apiId: string;
+  displayName?: string;
+  /** `#rrggbb`. */
+  color: string;
+}
+
+/** A content rule of a custom role (see docs/PERMISSIONS.md), naming models and fields by apiId. */
+export interface ContentRuleInput {
+  actions: ContentAction[];
+  /** Absent: every model. A rule with `where` names exactly one. */
+  models?: string[];
+  locales?: string[];
+  stages?: string[];
+  environments?: string[];
+  where?: { field: string; op: ConditionOp; value: unknown }[];
+}
+
+export interface FieldAccessInput {
+  model: string;
+  field: string;
+  access: FieldAccessLevel;
+}
+
+/**
+ * A custom role (roles are project-wide). `key` is written by `pull`; without one, a role is
+ * matched by name. A token can only give a role permissions, stages and access it has itself.
+ */
+export interface RoleInput {
+  key?: string;
+  name: string;
+  /** Must include content:read. */
+  permissions: Permission[];
+  /** The stages the role may publish to; absent: every stage. */
+  publishStages?: string[];
+  contentRules?: ContentRuleInput[];
+  fieldAccess?: FieldAccessInput[];
+}
+
+/** A webhook; matched to the live one by `id` (written by `pull`), else by name. */
+export interface WebhookInput {
+  id?: string;
+  name: string;
+  url: string;
+  /** Default true. */
+  enabled?: boolean;
+  events: WebhookEvent[];
+  /** Entry events only for these models, by apiId; absent: every model. */
+  models?: string[];
+  /** Entry events only for these stages; absent: every stage. */
+  stages?: string[];
+  /** Whether entry events carry the entry's data; default false. */
+  includePayload?: boolean;
+  /**
+   * The environment variable holding the signing secret (never the secret itself). Absent: the
+   * server makes one, which you copy from the Studio.
+   */
+  secretEnv?: string;
+}
+
+export interface WorkflowStepInput {
+  id?: string;
+  /** Upper case, like a stage: `IN_REVIEW`. */
+  apiId: string;
+  name?: string;
+  color: string;
+  /** Who may move entries into this step: system role keys or custom role names. */
+  roles?: string[];
+  /** API tokens (by name) that may move entries into this step. */
+  tokens?: string[];
+  /** Whether entries in this step can be edited; default true. */
+  editable?: boolean;
+  /** The step "Send back" returns to, by apiId. */
+  returnTo?: string;
+  /** Moving into this step publishes to these stages. */
+  publishStages?: string[];
+}
+
+/** A review workflow; matched by `id` (written by `pull`), else by name. */
+export interface WorkflowInput {
+  id?: string;
+  name: string;
+  /** The models it governs, by apiId. */
+  models: string[];
+  /** Roles that may move entries to any step: system role keys or custom role names. */
+  overrideRoles?: string[];
+  steps: WorkflowStepInput[];
+}
+
+/** Where a frontend previews a model's entries; matched by `id`, else by model and name. */
+export interface PreviewUrlInput {
+  id?: string;
+  model: string;
+  name: string;
+  template: string;
+}
+
+/** Settings sections a config can prune: delete what's live but not declared. */
+export type PrunableSection =
+  | "locales"
+  | "stages"
+  | "roles"
+  | "webhooks"
+  | "workflows"
+  | "previewUrls";
+
+/**
+ * The whole config. Every section is optional: one that's left out isn't managed by code, and
+ * `apply` leaves it alone. A declared section adds and changes what it lists but keeps what it
+ * doesn't, unless `prune` names the section.
+ */
+export interface TesseraConfig {
+  models?: ModelInput[];
+  enumerations?: EnumerationInput[];
+  locales?: LocalesInput;
+  stages?: StageInput[];
+  roles?: RoleInput[];
+  webhooks?: WebhookInput[];
+  workflows?: WorkflowInput[];
+  previewUrls?: PreviewUrlInput[];
+  /** Delete live items these sections don't declare. */
+  prune?: Partial<Record<PrunableSection, boolean>>;
+}
+
+/** The part of a config that describes the schema. */
+export interface SchemaConfig {
+  models: ModelInput[];
+  enumerations?: EnumerationInput[] | undefined;
+}
+
+/** The settings sections of a config, as `pull` writes them. */
+export type SettingsConfig = Omit<TesseraConfig, "models" | "enumerations" | "prune">;
 
 export const defineConfig = (config: TesseraConfig): TesseraConfig => config;
 export const defineModel = (model: ModelInput): ModelInput => model;
@@ -140,7 +288,7 @@ function idFor<T extends { id: string; apiId: string }>(
  * The snapshot a config describes. `current` (the live schema) supplies the ids of elements the
  * config names without one; references by apiId become ids.
  */
-export function resolveConfig(config: TesseraConfig, current: SchemaSnapshot): SchemaSnapshot {
+export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): SchemaSnapshot {
   assertUnique(config.models, "models");
   assertUnique(config.enumerations ?? [], "enumerations");
   for (const model of config.models) {

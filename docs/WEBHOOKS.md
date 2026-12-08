@@ -4,16 +4,17 @@ Webhooks send an HTTP `POST` to your service when content changes, for example t
 
 ## Events
 
-| Event             | When                                                           |
-| ----------------- | -------------------------------------------------------------- |
-| `entry.create`    | An entry is created                                            |
-| `entry.update`    | An entry's draft is saved                                      |
-| `entry.publish`   | An entry (or some of its locales) is published to a stage      |
-| `entry.unpublish` | An entry (or some of its locales) is removed from a stage      |
-| `entry.delete`    | An entry is deleted                                            |
-| `asset.create`    | A file is uploaded or imported (not when it was already there) |
-| `asset.delete`    | An asset is deleted                                            |
-| `webhook.test`    | **Send test** in the webhook's deliveries                      |
+| Event                 | When                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entry.create`        | An entry is created                                                                                                                                                |
+| `entry.update`        | An entry's draft is saved                                                                                                                                          |
+| `entry.publish`       | An entry (or some of its locales) is published to a stage                                                                                                          |
+| `entry.unpublish`     | An entry (or some of its locales) is removed from a stage                                                                                                          |
+| `entry.delete`        | An entry is deleted                                                                                                                                                |
+| `asset.create`        | A file is uploaded or imported (not when it was already there)                                                                                                     |
+| `asset.delete`        | An asset is deleted                                                                                                                                                |
+| `environment.promote` | An [alias](./ENVIRONMENTS.md#aliases-and-promotion) was promoted or rolled back to or from this environment; the payload has `alias: { name, from, to, rollback }` |
+| `webhook.test`        | **Send test** in the webhook's deliveries                                                                                                                          |
 
 A webhook can be limited to some **models** and some **stages**. Model and stage filters only apply to entry events; deletes match every stage.
 

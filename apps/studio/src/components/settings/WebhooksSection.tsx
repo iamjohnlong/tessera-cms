@@ -56,6 +56,7 @@ const EVENT_LABELS: Record<WebhookEvent, string> = {
   "entry.transition": "Entry moved to a workflow step",
   "asset.create": "Asset uploaded",
   "asset.delete": "Asset deleted",
+  "environment.promote": "Environment alias promoted or rolled back",
 };
 
 const STATUSES: Record<

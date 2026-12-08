@@ -1,0 +1,65 @@
+# Example: copy to .github/workflows/tessera.yml in the repository that holds tessera.config.ts
+# and migrations/, copy Tessera's .github/actions/tessera folder next to it, and add the secrets
+# TESSERA_URL and TESSERA_TOKEN (Settings → Secrets and variables → Actions). The repository
+# needs @tessera/cli as a dev dependency (the action runs `npx --no-install tessera`).
+# See docs/MIGRATIONS.md.
+#
+# Pull requests that touch the config or the migrations get the plan as a comment (one comment,
+# updated on every push). Merging to main applies the config and runs the new migrations.
+name: Tessera
+
+on:
+  pull_request:
+    paths: [tessera.config.ts, migrations/**]
+  push:
+    branches: [main]
+    paths: [tessera.config.ts, migrations/**]
+
+# One deploy at a time: a second merge waits for the first apply.
+concurrency:
+  group: tessera-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: ./.github/actions/tessera
+        with:
+          command: plan
+          url: ${{ secrets.TESSERA_URL }}
+          token: ${{ secrets.TESSERA_TOKEN }}
+
+  apply:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Optional: an environment with required reviewers gates production changes.
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: ./.github/actions/tessera
+        with:
+          command: apply
+          url: ${{ secrets.TESSERA_URL }}
+          token: ${{ secrets.TESSERA_TOKEN }}
+      # Migrations run once per environment: applied ones are skipped, interrupted ones resume.
+      - uses: ./.github/actions/tessera
+        with:
+          command: migrate
+          url: ${{ secrets.TESSERA_URL }}
+          token: ${{ secrets.TESSERA_TOKEN }}

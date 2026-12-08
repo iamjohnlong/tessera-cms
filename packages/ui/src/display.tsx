@@ -15,6 +15,11 @@ type BaseButtonProps = Parameters<typeof BaseButton>[0];
 /**
  * ui-sdk's Button with Tessera's variants: `solid` (primary), `destructive`, `ghost` (no
  * border until hovered), or outline; `size="sm"` for dense rows and toolbars.
+ *
+ * Don't put `aria-label` on a button that also has visible text: ui-sdk squares any labelled
+ * button whose only element is an icon (text nodes don't count), and the visible text already
+ * names it. For extra context, add visually hidden text (`<span class="sr-only">`) instead;
+ * for icon-only buttons use `IconButton`.
  */
 export function Button(
   props: BaseButtonProps & {

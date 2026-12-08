@@ -2,13 +2,13 @@
   "name": "@tessera/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "Schema as code for Tessera: pull, plan and apply tessera.config.ts.",
+  "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export.",
   "type": "module",
   "bin": {
     "tessera": "./dist/tessera.js"
   },
   "exports": {
-    ".": "./src/config.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "build": "node build.mjs",

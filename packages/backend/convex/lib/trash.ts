@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
+import { recordPurge, recordRestore } from "./changes";
 import {
   assertUnique,
   deleteDocument,
@@ -288,6 +289,8 @@ export async function restoreFromTrash(
     targetId: entry._id,
     details: { stages, ...(droppedLocales.length > 0 ? { droppedLocales } : {}) },
   });
+  // Change feed (lib/changes.ts).
+  await recordRestore(ctx, { entry, model, stages });
   // To the APIs' consumers a restore is the entry appearing again in each stage.
   for (const stage of stages) {
     await emitWebhookEvent(ctx, {
@@ -309,6 +312,8 @@ export async function purgeTrashed(
   if (!entry || entry.deletedAt === undefined) fail("NOT_FOUND", "The entry isn't in the trash");
   // Scheduling and releases let go of it (lib/publishing.ts).
   await forgetPurgedEntry(ctx, entry, args.userId);
+  // Change feed (lib/changes.ts): recorded while the trash row still says which stages it left.
+  await recordPurge(ctx, entry);
   await deleteEntryEverywhere(ctx, entry._id);
   await audit(ctx, {
     projectId: args.projectId,

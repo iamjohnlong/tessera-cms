@@ -1,6 +1,14 @@
 import { type FieldDef, isComponentValue, type ModelDef, type SchemaSnapshot } from "@tessera/core";
 import type { Doc } from "../_generated/dataModel";
-import { loadView, type QueryScope } from "./contentQuery";
+import {
+  FILTER_DESCRIPTIONS,
+  type FilterKey,
+  LENGTH_OPS,
+  LIST_OPS,
+  loadView,
+  type QueryScope,
+  whereKeys,
+} from "./contentQuery";
 import type { EntryView } from "./entryView";
 import type { PublicModels } from "./publicAccess";
 
@@ -293,6 +301,61 @@ export function openApiDocument(
     }),
   ];
   const json = (schema: Schema) => ({ "application/json": { schema } });
+
+  /**
+   * The JSON Schema of a where filter, registered as `name` together with those of the
+   * components it filters on (`<Component>Where`); returns a reference to it.
+   */
+  const whereSchema = (name: string, owner: string, keys: ReadonlyMap<string, FilterKey>) => {
+    if (!schemas[name]) {
+      const properties: Record<string, Schema> = {};
+      // Registered before it's filled: filters nest in AND, OR, NOT and component filters.
+      schemas[name] = { type: "object", properties, additionalProperties: false };
+      for (const [key, filter] of keys) {
+        const schema = keySchema(owner, filter);
+        const description = FILTER_DESCRIPTIONS[filter.op];
+        properties[key] = description ? { ...schema, description } : schema;
+      }
+      for (const logical of ["AND", "OR", "NOT"]) {
+        properties[logical] = { type: "array", items: ref(name) };
+      }
+    }
+    return ref(name);
+  };
+
+  /** The JSON Schema of the value one where key of `owner` (a model or component) takes. */
+  const keySchema = (owner: string, key: FilterKey): Schema => {
+    if (key.op === "search") return { type: "string" };
+    if ("components" in key) {
+      const refs = [...key.components].map(
+        ([apiId, keys]) => [apiId, whereSchema(`${apiId}Where`, apiId, keys)] as const,
+      );
+      const [only] = refs;
+      if (only && refs.length === 1) return only[1];
+      const field = key.target.field.apiId;
+      const name = `${owner}${field.charAt(0).toUpperCase()}${field.slice(1)}ComponentWhere`;
+      schemas[name] ??= {
+        type: "object",
+        description:
+          "Names the components to match, each with its filter; naming none matches any component.",
+        properties: Object.fromEntries(refs),
+        additionalProperties: false,
+      };
+      return ref(name);
+    }
+    if (LENGTH_OPS[key.op]) return { type: "integer", minimum: 0 };
+    const { target } = key;
+    let item: Schema;
+    if (target.kind === "system") {
+      item = target.name === "id" ? { type: "string" } : { type: "string", format: "date-time" };
+    } else if (target.field.type === "richText") {
+      // Rich text filters match its plain text.
+      item = { type: "string" };
+    } else {
+      item = fieldSchema({ ...target.field, list: false, description: undefined }, snapshot);
+    }
+    return LIST_OPS[key.op] ? { type: "array", items: item } : item;
+  };
   const paths: Record<string, unknown> = {};
 
   for (const model of snapshot.models) {
@@ -419,11 +482,17 @@ export function openApiDocument(
         summary: `List ${model.pluralApiId}`,
         parameters: [
           ...readParams,
+          {
+            name: "where",
+            in: "query",
+            description:
+              'A filter as JSON, with the GraphQL API\'s where keys, e.g. {"title_starts_with":"A"}.',
+            content: json(whereSchema(`${name}Where`, name, whereKeys(model, snapshot))),
+          },
           param(
-            "where",
-            'A filter as JSON, with the GraphQL API\'s where keys, e.g. {"title_starts_with":"A"}.',
+            "orderBy",
+            "`<field>_ASC` or `<field>_DESC`; defaults to updatedAt_DESC, or with _search the best matches first.",
           ),
-          param("orderBy", "`<field>_ASC` or `<field>_DESC`; defaults to updatedAt_DESC."),
           param("first", "Page size: 25 by default, at most 100.", { type: "integer" }),
           param("skip", "Entries to skip; skip + first is at most 1,000.", { type: "integer" }),
         ],

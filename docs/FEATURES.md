@@ -177,7 +177,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - An OpenAPI 3.1 spec is generated per environment.
   - Origin: PL, ST, D, N.
 - **API-06 (P1):** live content SDK `@tessera/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
-- **API-07 (P2):** Sync/CDC feed: `changesSince(cursor)`, ordered by commit timestamp, for static builds, search indexers and data warehouses. Origin: C (Sync API).
+- **API-07 (P2):** Sync/CDC feed: `GET /rest/v1/changes?since=<cursor>` (and GraphQL `changes`), in commit order, for static builds, search indexers and data warehouses. Origin: C (Sync API).
 - **API-08 (P1):** Management API: GraphQL and REST over changesets, plus an SDK, covering schema, locales, stages, roles, webhooks and tokens. Origin: H.
 - **API-09 (P1):** TypeScript typegen (`tessera typegen`) from the schema and from GraphQL operations. Origin: S, PR, PL.
 - **API-10 (P2):** persisted/trusted queries (hash → query) for smaller GET URLs and lockdown mode. Origin: N.
@@ -298,7 +298,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 
 ## 18. Environments, migrations & schema-as-code
 
-- **ENV-01 (P2):** environments: clone schema and content from any environment (a background Workflow job copies in batches) and get a per-environment endpoint. Origin: H, C, DA.
+- **ENV-01 (P2):** environments: clone schema and content from any environment (a background job copies in batches) and get a per-environment endpoint. Origin: H, C, DA. See [ENVIRONMENTS.md](./ENVIRONMENTS.md).
 - **ENV-02 (P2):** promotion via **atomic alias swap**: the `master`/`production` alias points to an environment id, and switching it rolls back instantly. Origin: C, DA, N (better than Hygraph's rename).
 - **ENV-03 (P2):** schema diff between environments, output as a changeset. Origin: DA (auto-generated migrations), N.
 - **ENV-04 (P1):** schema-as-code: `tessera.config.ts` with `defineModel`/`defineField`. CLI commands:

@@ -26,6 +26,7 @@ import {
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { TokenAliasField } from "~/components/environments/TokenAliasField";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -64,13 +65,17 @@ const WRITE_OPTIONS = (
     ["content:delete", "Delete"],
     ["content:publish", "Publish"],
     ["schema:write", "Schema"],
+    ["settings:write", "Settings"],
+    ["members:manage", "Roles"],
   ] as const
 ).map(([permission, short]) => ({
   value: permission,
   label:
-    permission === "schema:write"
-      ? `${PERMISSION_INFO[permission].label} (for the CLI)`
-      : PERMISSION_INFO[permission].label,
+    permission === "members:manage"
+      ? "Edit custom roles (for the CLI)"
+      : permission === "schema:write" || permission === "settings:write"
+        ? `${PERMISSION_INFO[permission].label} (for the CLI)`
+        : PERMISSION_INFO[permission].label,
   short,
 }));
 const EXPIRY_OPTIONS = [
@@ -237,7 +242,14 @@ function TokensTable() {
             <For each={environmentTokens()}>
               {(token) => (
                 <tr class={tableClasses.row}>
-                  <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>{token.name}</td>
+                  <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>
+                    <span class="inline-flex items-center gap-2">
+                      {token.name}
+                      <Show when={token.alias}>
+                        {(alias) => <Badge tone="info">Follows {alias()}</Badge>}
+                      </Show>
+                    </span>
+                  </td>
                   <td class={`${tableClasses.cell} whitespace-nowrap`}>
                     <span class="inline-flex items-center gap-0.5">
                       <Mono>{token.prefix}••••••••</Mono>
@@ -324,6 +336,8 @@ interface TokenFormValues extends Record<string, unknown> {
   expiry: string;
   /** Content permissions: the custom role whose rules the token follows, or "" for none. */
   roleId: Id<"roles"> | "";
+  /** An environment alias the token follows (components/environments), or "" for this one. */
+  alias: string;
 }
 
 const EMPTY_TOKEN: TokenFormValues = {
@@ -332,6 +346,7 @@ const EMPTY_TOKEN: TokenFormValues = {
   writes: [],
   expiry: "never",
   roleId: "",
+  alias: "",
 };
 
 function TokenDrawer(props: { onCreated: (token: string) => void }) {
@@ -361,6 +376,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
             ? {}
             : { expiresAt: Date.now() + Number(values.expiry) * DAY_MS }),
           ...(values.roleId ? { roleId: values.roleId } : {}),
+          ...(values.alias ? { alias: values.alias } : {}),
         });
         setOpen(false);
         props.onCreated(token);
@@ -395,6 +411,10 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
           value={form.values().name}
           onValueChange={(value) => form.setValue("name", value)}
         />
+        <TokenAliasField
+          value={form.values().alias}
+          onValueChange={(value) => form.setValue("alias", value)}
+        />
         <SelectField
           label="Expires"
           options={EXPIRY_OPTIONS}
@@ -411,7 +431,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         />
         <MultiSelectField
           label="Can write"
-          description="Content writes let the token run mutations; schema changes let the CLI apply tessera.config.ts. Leave empty for a read-only token."
+          description="Content writes let the token run mutations; schema, settings and role changes let the CLI apply tessera.config.ts. Leave empty for a read-only token."
           placeholder="Nothing (read-only)"
           options={WRITE_OPTIONS}
           value={form.values().writes}

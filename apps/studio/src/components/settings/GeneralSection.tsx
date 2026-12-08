@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/solid-query";
-import { Link, useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Card, TextField, tableClasses } from "@tessera/ui";
+import { useNavigate } from "@tanstack/solid-router";
+import { useConvexMutation } from "@tessera/convex-solid";
+import { Card, TextField } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -12,11 +11,13 @@ import {
   AlertDialogTrigger,
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
-import { createSignal, For, Loading, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
+import { AliasesCard } from "~/components/environments/AliasesCard";
+import { EnvironmentsCard } from "~/components/environments/EnvironmentsCard";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
-import { CopyButton, DetailRow, Mono, RowsSkeleton, SettingsSection } from "./parts";
+import { CopyButton, DetailRow, Mono, SettingsSection } from "./parts";
 
 /** The project's identity, its environments, and deleting it. */
 export function GeneralSection() {
@@ -51,95 +52,13 @@ export function GeneralSection() {
           </DetailRow>
         </dl>
       </Card>
-      <Card
-        title="Environments"
-        description="Each environment has its own schema, content, locales and API tokens."
-        flush
-      >
-        <Loading fallback={<RowsSkeleton rows={1} />}>
-          <EnvironmentsTable />
-        </Loading>
-      </Card>
+      {/* Environments, clones, aliases and schema comparison (components/environments). */}
+      <EnvironmentsCard />
+      <AliasesCard />
       <Show when={workspace().permissions.includes("project:admin")}>
         <DangerZone />
       </Show>
     </SettingsSection>
-  );
-}
-
-function EnvironmentsTable() {
-  const workspace = useWorkspace();
-  const environments = useQuery(() =>
-    convexQuery(api.environments.listByProject, { projectId: workspace().project._id }),
-  );
-  return (
-    <div class="overflow-x-auto">
-      <table class={tableClasses.table} aria-label="Environments">
-        <thead class={tableClasses.head}>
-          <tr>
-            <th class={tableClasses.headCell}>Environment</th>
-            <th class={tableClasses.headCell}>API ID</th>
-            <th class={tableClasses.headCell}>Locales</th>
-            <th class={tableClasses.headCell}>Stages</th>
-            <th class={tableClasses.headCell}>Schema</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={environments.data} keyed={(environment) => environment._id}>
-            {(environment) => (
-              <tr class={tableClasses.row}>
-                <td class={tableClasses.cell}>
-                  <div class="flex items-center gap-2">
-                    <Link
-                      to="/projects/$slug/settings"
-                      params={{ slug: workspace().project.slug }}
-                      search={{ env: environment().apiId, section: "general" }}
-                      class="font-medium hover:text-brand"
-                    >
-                      {environment().displayName}
-                    </Link>
-                    <Show when={environment().isPrimary}>
-                      <Badge tone="info">Primary</Badge>
-                    </Show>
-                    <Show when={environment()._id === workspace().environment._id}>
-                      <Badge tone="success">Current</Badge>
-                    </Show>
-                  </div>
-                </td>
-                <td class={tableClasses.cell}>
-                  <Mono>{environment().apiId}</Mono>
-                </td>
-                <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
-                  {environment()
-                    .locales.map((locale) => locale.code)
-                    .join(", ")}
-                  <span class="text-xs"> · default {environment().defaultLocale}</span>
-                </td>
-                <td class={tableClasses.cell}>
-                  <div class="flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem]">
-                    <For each={environment().stages}>
-                      {(stage) => (
-                        <span class="inline-flex items-center gap-1.5">
-                          <span
-                            aria-hidden="true"
-                            class="size-2 rounded-full"
-                            style={{ background: stage.color }}
-                          />
-                          {stage.displayName}
-                        </span>
-                      )}
-                    </For>
-                  </div>
-                </td>
-                <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
-                  Version {environment().schemaVersion}
-                </td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
-    </div>
   );
 }
 

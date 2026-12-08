@@ -613,7 +613,8 @@ export async function checkRoleAccess(
 
 /**
  * Fails when holders of a role (or a token) with `permissions` and these rules and field access
- * could do more than `userId` can: nobody hands out access they don't have themselves.
+ * could do more than `userId` (a member, or `token:<id>` for an API token) can: nobody hands
+ * out access they don't have themselves.
  */
 export async function assertNotBroader(
   ctx: QueryCtx,
@@ -625,7 +626,7 @@ export async function assertNotBroader(
     what: string;
   },
 ): Promise<void> {
-  const own = await restrictionsOf(ctx, args.projectId, { kind: "user", userId: args.userId });
+  const own = await restrictionsOf(ctx, args.projectId, principalOf(args.userId));
   const problems = broaderThan(args.restrictions, own, args.permissions);
   if (problems.length > 0) {
     fail(

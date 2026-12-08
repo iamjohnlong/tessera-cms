@@ -15,6 +15,8 @@ import {
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
+import { recordAssetChange } from "./lib/changes";
+import { deleteFileIfUnused } from "./lib/environments";
 import { fail } from "./lib/errors";
 import { emitWebhookEvent } from "./lib/webhooks";
 
@@ -166,6 +168,8 @@ export const create = mutation({
       actorId: userId,
       asset: { id: assetId, fileName, mimeType },
     });
+    // Change feed (lib/changes.ts).
+    await recordAssetChange(ctx, { environmentId: environment._id, assetId, action: "create" });
     return { assetId, duplicate: false };
   },
 });
@@ -385,6 +389,12 @@ export const update = mutation({
         title: patch.title ?? asset.title,
       }),
     });
+    // Change feed (lib/changes.ts).
+    await recordAssetChange(ctx, {
+      environmentId: asset.environmentId,
+      assetId: asset._id,
+      action: "update",
+    });
     return null;
   },
 });
@@ -397,7 +407,7 @@ export const remove = mutation({
     const asset = await assetOf(ctx, assetId);
     const { userId } = await requirePermission(ctx, asset.projectId, "content:delete");
     await ctx.db.delete(asset._id);
-    await ctx.storage.delete(asset.storageId);
+    await deleteFileIfUnused(ctx, asset.storageId);
     await audit(ctx, {
       projectId: asset.projectId,
       environmentId: asset.environmentId,
@@ -412,6 +422,12 @@ export const remove = mutation({
       event: "asset.delete",
       actorId: userId,
       asset: { id: asset._id, fileName: asset.fileName, mimeType: asset.mimeType },
+    });
+    // Change feed (lib/changes.ts).
+    await recordAssetChange(ctx, {
+      environmentId: asset.environmentId,
+      assetId: asset._id,
+      action: "delete",
     });
     return null;
   },

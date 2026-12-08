@@ -73,7 +73,22 @@ export type AuditAction =
   | "workflow.create"
   | "workflow.update"
   | "workflow.delete"
-  | "entry.transition";
+  | "entry.transition"
+  // Environments and aliases (convex/environments.ts)
+  | "environment.create"
+  | "environment.clone"
+  | "environment.update"
+  | "environment.delete"
+  | "alias.create"
+  | "alias.promote"
+  | "alias.rollback"
+  | "alias.delete"
+  // Content migrations (convex/migrations.ts)
+  | "migration.apply"
+  // Persisted queries (convex/persistedQueries.ts)
+  | "persistedQuery.register"
+  | "persistedQuery.delete"
+  | "persistedQuery.lockdown";
 
 export async function audit(
   ctx: MutationCtx,

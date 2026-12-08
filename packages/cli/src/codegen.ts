@@ -5,22 +5,30 @@ import {
   pluralize,
   type SchemaSnapshot,
 } from "@tessera/core";
-import type { EnumerationInput, FieldInput, GroupInput, ModelInput, TesseraConfig } from "./config";
+import type {
+  EnumerationInput,
+  FieldInput,
+  GroupInput,
+  ModelInput,
+  SettingsConfig,
+  TesseraConfig,
+} from "./config";
 
 /**
- * `tessera pull`: the config that describes a snapshot, as TypeScript. Defaults are left out
- * (see `resolveConfig`), ids are kept so renames in code stay renames, and references name
- * models, fields and enumerations by apiId.
+ * `tessera pull`: the config that describes a snapshot, and the environment's settings when the
+ * token may read them, as TypeScript. Defaults are left out (see `resolveConfig`), ids are kept
+ * so renames in code stay renames, and references name models, fields and enumerations by apiId.
  */
-export function printConfig(snapshot: SchemaSnapshot): string {
+export function printConfig(snapshot: SchemaSnapshot, settings: SettingsConfig = {}): string {
   const config: TesseraConfig = {
     ...(snapshot.enumerations.length > 0
       ? { enumerations: snapshot.enumerations.map(toEnumerationInput) }
       : {}),
     models: snapshot.models.map((model) => toModelInput(model, snapshot)),
+    ...settings,
   };
   return [
-    "// Schema as code: `tessera plan` shows what `tessera apply` would change.",
+    "// Schema and settings as code: `tessera plan` shows what `tessera apply` would change.",
     'import { defineConfig } from "@tessera/cli";',
     "",
     `export default defineConfig(${printValue(config, 0)});`,
