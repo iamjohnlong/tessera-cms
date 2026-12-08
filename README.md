@@ -7,6 +7,7 @@ Tessera is an open-source (MIT) headless CMS built on [Convex](https://convex.de
 ```
 apps/studio/            Editor app: TanStack Start + Solid 2, ui-sdk components, Tailwind v4
 apps/docs/              Documentation site: renders docs/*.md, with search and llms.txt
+apps/site/              Marketing site: one static page (Vite + Tailwind)
 packages/core/          Pure TypeScript: schema validators, changeset engine, entry validation, indexing
 packages/backend/       Convex schema and functions
 packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
@@ -29,7 +30,7 @@ The workspace uses pnpm workspaces with a version catalog (`pnpm-workspace.yaml`
 
 ```sh
 pnpm install
-pnpm dev        # `convex dev` (backend), the Studio (:3000), the starter (:3001) and the docs site (:3002)
+pnpm dev        # `convex dev` (backend), the Studio (:3000), the starter (:3001), the docs site (:3002) and the marketing site (:3003)
 ```
 
 Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
@@ -37,6 +38,8 @@ Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
 The docs site alone: `pnpm --filter @tessera/docs dev`. `pnpm --filter @tessera/docs build` writes a static site to `apps/docs/dist` (each page as its own HTML file, plus `llms.txt`, `llms-full.txt` and every page's Markdown) for any static host; set `DOCS_BASE` to serve it under a path and `DOCS_SITE_URL` for absolute links in `llms.txt`.
 
 To run a production build of the Studio without Docker: `pnpm --filter @tessera/studio build`, then `pnpm --filter @tessera/studio start` (port `PORT`, default 3000).
+
+The marketing site alone: `pnpm --filter @tessera/site dev`. `pnpm --filter @tessera/site build` writes a static page to `apps/site/dist`. Its links come from `SITE_URL` (its own origin, for the canonical URL and social image), `SITE_REPO_URL` and `SITE_DOCS_URL`; the defaults are placeholders. The Studio screenshots are in `apps/site/public/screens`, and `public/og.png` is the social preview image.
 
 Unfinished Studio features sit behind flags, off by default. Turn one on with its variable in `apps/studio/.env.local` and restart `pnpm dev`:
 

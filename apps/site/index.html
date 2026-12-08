@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tessera: the open-source headless CMS, with nothing held back</title>
+    <meta
+      name="description"
+      content="Tessera is an MIT-licensed, GraphQL-native headless CMS on Convex. Model content visually, in code or with an AI copilot, edit together in real time, and self-host every feature for free."
+    />
+    <link rel="canonical" href="{{SITE_URL}}/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{{SITE_URL}}/" />
+    <meta property="og:title" content="Tessera: the open-source headless CMS, with nothing held back" />
+    <meta
+      property="og:description"
+      content="GraphQL-native, real-time, AI-assisted and MIT-licensed. Every feature, self-hosted, for free."
+    />
+    <meta property="og:image" content="{{SITE_URL}}/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#4f46e5" />
+    <script>
+      try {
+        const theme = localStorage.getItem("tessera:theme") || "system";
+        const dark =
+          theme === "dark" ||
+          (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch {}
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow"
+      >Skip to content</a
+    >
+
+    <!-- Navigation -->
+    <header class="sticky top-0 z-40 border-b border-line/70 bg-surface/80 backdrop-blur-md">
+      <nav aria-label="Main" class="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
+        <a href="/" class="flex items-center gap-2.5 font-semibold tracking-tight">
+          <img src="/favicon.svg" alt="" class="size-7" />
+          Tessera
+        </a>
+        <ul class="ml-4 hidden items-center gap-1 text-sm text-muted md:flex">
+          <li><a href="#features" class="rounded-md px-3 py-2 transition-colors hover:text-ink">Features</a></li>
+          <li><a href="#compare" class="rounded-md px-3 py-2 transition-colors hover:text-ink">Compare</a></li>
+          <li><a href="#self-host" class="rounded-md px-3 py-2 transition-colors hover:text-ink">Self-host</a></li>
+          <li><a href="#faq" class="rounded-md px-3 py-2 transition-colors hover:text-ink">FAQ</a></li>
+          <li><a href="{{DOCS_URL}}/" class="rounded-md px-3 py-2 transition-colors hover:text-ink">Docs</a></li>
+        </ul>
+        <div class="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            data-theme-toggle
+            aria-label="Switch between light and dark"
+            class="flex size-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink"
+          >
+            <svg viewBox="0 0 24 24" class="size-[18px] dark:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+            <svg viewBox="0 0 24 24" class="hidden size-[18px] dark:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+          </button>
+          <a
+            href="{{REPO_URL}}"
+            class="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-medium transition-colors hover:bg-canvas sm:flex"
+          >
+            <svg viewBox="0 0 24 24" class="size-4" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" /></svg>
+            GitHub
+          </a>
+          <a
+            href="{{DOCS_URL}}/self-hosting"
+            class="hidden rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 sm:block"
+            >Get started</a
+          >
+          <button
+            type="button"
+            data-menu-toggle
+            aria-expanded="false"
+            aria-controls="mobile-menu"
+            aria-label="Menu"
+            class="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink md:hidden"
+          >
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+        </div>
+      </nav>
+      <ul id="mobile-menu" hidden class="border-t border-line px-5 py-3 text-sm md:hidden">
+        <li><a href="#features" class="block py-2">Features</a></li>
+        <li><a href="#compare" class="block py-2">Compare</a></li>
+        <li><a href="#self-host" class="block py-2">Self-host</a></li>
+        <li><a href="#faq" class="block py-2">FAQ</a></li>
+        <li><a href="{{DOCS_URL}}/" class="block py-2">Docs</a></li>
+        <li><a href="{{REPO_URL}}" class="block py-2">GitHub</a></li>
+      </ul>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="relative overflow-hidden">
+        <div aria-hidden="true" class="glow pointer-events-none absolute inset-0"></div>
+        <div aria-hidden="true" class="grid-bg pointer-events-none absolute inset-0"></div>
+        <div class="relative mx-auto max-w-6xl px-5 pt-20 pb-16 text-center sm:px-8 sm:pt-28">
+          <a
+            href="#compare"
+            class="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 text-xs font-medium text-muted shadow-xs backdrop-blur transition-colors hover:text-ink"
+          >
+            <span class="rounded-full bg-indigo-600 px-1.5 py-px text-[10px] font-semibold tracking-wide text-white uppercase">MIT</span>
+            The open-source alternative to Hygraph
+            <span aria-hidden="true">→</span>
+          </a>
+          <h1 class="mx-auto mt-6 max-w-4xl text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-6xl">
+            The headless CMS with
+            <span class="bg-linear-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">nothing held back</span>
+          </h1>
+          <p class="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-muted">
+            Tessera is a GraphQL-native content platform built on Convex. Model content visually, in code or by asking the
+            Copilot, edit together in real time, and ship through GraphQL, REST or live subscriptions. Every feature is
+            free, open source and yours to host.
+          </p>
+          <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="{{DOCS_URL}}/self-hosting"
+              class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-colors hover:bg-indigo-500"
+              >Self-host it in minutes</a
+            >
+            <a
+              href="{{REPO_URL}}"
+              class="flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold shadow-xs transition-colors hover:bg-canvas"
+            >
+              <svg viewBox="0 0 24 24" class="size-4" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" /></svg>
+              Star on GitHub
+            </a>
+          </div>
+          <div class="mx-auto mt-8 flex max-w-3xl items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pr-2.5 pl-4 text-left shadow-sm">
+            <span class="code min-w-0 flex-1 whitespace-pre-wrap"><span class="c">$</span> git clone {{REPO_URL}} &amp;&amp; cd tessera &amp;&amp; ./docker/setup.sh</span>
+            <button
+              type="button"
+              data-copy="git clone {{REPO_URL}} && cd tessera && ./docker/setup.sh"
+              class="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800"
+            >
+              <span data-copy-label>Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="relative mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+          <figure class="overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-2xl shadow-indigo-950/10 ring-1 ring-black/5 dark:shadow-black/50 dark:ring-white/5">
+            <img src="/screens/editor-light.webp" width="1440" height="900" alt="The Tessera Studio's entry editor: fields for a blog post with a rich text body, a details card showing status and locales, and comments." class="shot-light w-full rounded-xl" fetchpriority="high" />
+            <img src="/screens/editor-dark.webp" width="1440" height="900" alt="The Tessera Studio's entry editor in dark mode." class="shot-dark w-full rounded-xl" fetchpriority="high" />
+          </figure>
+          <p class="mt-6 text-center text-sm text-muted">
+            Built on <span class="font-medium text-ink">Convex</span> · <span class="font-medium text-ink">TanStack Start</span> ·
+            <span class="font-medium text-ink">SolidJS</span> · <span class="font-medium text-ink">GraphQL</span> ·
+            <span class="font-medium text-ink">TypeScript</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Feature grid -->
+      <section id="features" class="border-t border-line bg-canvas py-24">
+        <div class="mx-auto max-w-6xl px-5 sm:px-8">
+          <div class="max-w-2xl">
+            <p class="text-sm font-semibold text-brand">Everything included</p>
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              The features other CMSs sell as enterprise add-ons, in the free core
+            </h2>
+            <p class="mt-4 text-lg text-muted">
+              No seat counts, no locale fees, no feature gates. If Tessera can do it, your install can do it.
+            </p>
+          </div>
+          <ul class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg></span>
+              <h3 class="mt-5 font-semibold">Visual schema builder</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Models, reusable components, modular blocks and enumerations. Drag fields into place, group them into tabs, and see every relationship on a graph.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></svg></span>
+              <h3 class="mt-5 font-semibold">Schema as code</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Keep <code class="font-mono text-[0.8125rem]">tessera.config.ts</code> in git. <code class="font-mono text-[0.8125rem]">pull</code>, <code class="font-mono text-[0.8125rem]">plan</code>, <code class="font-mono text-[0.8125rem]">apply</code>: stale plans are refused, deletes need confirmation, renames keep content.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" /></svg></span>
+              <h3 class="mt-5 font-semibold">AI that asks first</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">The Copilot designs schemas from a sentence, a JSON sample or another CMS's export, and works on the page you have open. Schema changes wait for your review.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg></span>
+              <h3 class="mt-5 font-semibold">Real-time collaboration</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">See who's editing, comment on an entry or a single field with @mentions, get notified live. Drafts save themselves and keep a history.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" /></svg></span>
+              <h3 class="mt-5 font-semibold">Unlimited locales</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Field-level localization with fallback chains, publishing per locale, side-by-side compare, AI translation with your glossary and voice, and right-to-left editing.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg></span>
+              <h3 class="mt-5 font-semibold">GraphQL, REST and live</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">A generated GraphQL API with mutations, REST with an OpenAPI spec, live subscriptions over WebSockets, and an MCP server for AI agents.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-500/10 dark:text-cyan-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" /><circle cx="12" cy="12" r="3" /></svg></span>
+              <h3 class="mt-5 font-semibold">Drafts and previews</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Edit drafts, publish when ready, keep every published version. Preview drafts on your own site, and share expiring preview links.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/10 dark:text-fuchsia-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" /></svg></span>
+              <h3 class="mt-5 font-semibold">Assets</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Drop or paste files, duplicates are stored once. Focal points, image transforms in the API, blur placeholders, and AI-written alt text.</p>
+            </li>
+            <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <span class="flex size-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-500/15 dark:text-zinc-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></svg></span>
+              <h3 class="mt-5 font-semibold">Security built in</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Custom roles, a full audit log with export, passkeys and OAuth sign-in, scoped API tokens, rate limits and opt-in public access per model.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Three ways to model -->
+      <section class="py-24">
+        <div class="mx-auto max-w-6xl px-5 sm:px-8">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-sm font-semibold text-brand">Content modeling</p>
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three ways to model. One source of truth.</h2>
+            <p class="mt-4 text-lg text-muted">
+              Click, code or ask: every schema change becomes a reviewable plan that is checked against the live schema
+              before it applies. Fields have stable ids, so renaming one never touches content.
+            </p>
+          </div>
+          <div role="tablist" aria-label="Ways to model content" class="mx-auto mt-10 flex w-fit gap-1 rounded-xl border border-line bg-canvas p-1">
+            <button type="button" role="tab" id="tab-ui" aria-controls="panel-ui" aria-selected="true" class="rounded-lg px-4 py-2 text-sm font-medium text-muted transition-colors aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-xs">In the Studio</button>
+            <button type="button" role="tab" id="tab-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" class="rounded-lg px-4 py-2 text-sm font-medium text-muted transition-colors aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-xs">In code</button>
+            <button type="button" role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="false" tabindex="-1" class="rounded-lg px-4 py-2 text-sm font-medium text-muted transition-colors aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-xs">With the Copilot</button>
+          </div>
+          <div class="mt-8">
+            <div id="panel-ui" role="tabpanel" aria-labelledby="tab-ui" data-tab-panel>
+              <figure class="overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-xl shadow-indigo-950/5 dark:shadow-black/40">
+                <img src="/screens/schema-light.webp" width="1440" height="900" loading="lazy" alt="The schema builder: models, components and enumerations on the left, and the Post model's fields with their types and settings." class="shot-light w-full rounded-xl" />
+                <img src="/screens/schema-dark.webp" width="1440" height="900" loading="lazy" alt="The schema builder in dark mode." class="shot-dark w-full rounded-xl" />
+              </figure>
+            </div>
+            <div id="panel-code" role="tabpanel" aria-labelledby="tab-code" data-tab-panel hidden>
+              <div class="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+                <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
+                  <div class="flex items-center gap-2 border-b border-zinc-800 px-4 py-3 text-xs text-zinc-400">
+                    <span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span>
+                    <span class="ml-2 font-mono">tessera.config.ts</span>
+                  </div>
+<pre class="code overflow-x-auto p-5"><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@tessera/cli"</span>;
+
+<span class="k">export default</span> <span class="f">defineConfig</span>({
+  <span class="p">enumerations</span>: [{ <span class="p">apiId</span>: <span class="s">"Category"</span>, <span class="p">values</span>: [<span class="s">"News"</span>, <span class="s">"Guides"</span>] }],
+  <span class="p">models</span>: [
+    {
+      <span class="p">apiId</span>: <span class="s">"Post"</span>,
+      <span class="p">titleField</span>: <span class="s">"title"</span>,
+      <span class="p">fields</span>: [
+        { <span class="p">apiId</span>: <span class="s">"title"</span>, <span class="p">type</span>: <span class="s">"string"</span>, <span class="p">localized</span>: <span class="k">true</span> },
+        { <span class="p">apiId</span>: <span class="s">"slug"</span>, <span class="p">type</span>: <span class="s">"slug"</span>, <span class="p">unique</span>: <span class="k">true</span>, <span class="p">slugSource</span>: <span class="s">"title"</span> },
+        { <span class="p">apiId</span>: <span class="s">"category"</span>, <span class="p">type</span>: <span class="s">"enum"</span>, <span class="p">enumeration</span>: <span class="s">"Category"</span> },
+        { <span class="p">apiId</span>: <span class="s">"author"</span>, <span class="p">type</span>: <span class="s">"reference"</span>, <span class="p">models</span>: [<span class="s">"Author"</span>] },
+      ],
+    },
+  ],
+});</pre>
+                </div>
+                <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
+                  <div class="flex items-center gap-2 border-b border-zinc-800 px-4 py-3 text-xs text-zinc-400"><span class="font-mono">Terminal</span></div>
+<pre class="code overflow-x-auto p-5"><span class="c">$</span> npx tessera plan
+Changes to blog/main (schema version 41):
+  <span class="s">+ field Post.category (enum)</span>
+  <span class="f">~ field Post.title: localized false → true</span>
+
+<span class="c">$</span> npx tessera apply
+Applied: blog/main is at schema version 42.</pre>
+                </div>
+              </div>
+            </div>
+            <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" data-tab-panel hidden>
+              <figure class="overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-xl shadow-indigo-950/5 dark:shadow-black/40">
+                <img src="/screens/copilot-light.webp" width="1440" height="900" loading="lazy" alt="The Copilot panel beside an entry: asked to add a subtitle field, it read the schema and proposed a change for review." class="shot-light w-full rounded-xl" />
+                <img src="/screens/copilot-dark.webp" width="1440" height="900" loading="lazy" alt="The Copilot panel in dark mode." class="shot-dark w-full rounded-xl" />
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- APIs -->
+      <section class="border-y border-line bg-canvas py-24">
+        <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 xl:grid-cols-2">
+          <div>
+            <p class="text-sm font-semibold text-brand">Delivery</p>
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">APIs that update themselves</h2>
+            <p class="mt-4 text-lg text-muted">
+              Tessera runs on Convex, a reactive database. Subscribe to any query and your site receives the new result
+              the moment an editor publishes: no polling, no cache to purge, no webhook relay.
+            </p>
+            <ul class="mt-8 space-y-3 text-sm">
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">GraphQL</span> <span class="text-muted">generated from your schema, with filters, sorting, locales with fallbacks and mutations.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">REST</span> <span class="text-muted">with a generated OpenAPI 3.1 document for every environment.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Live client</span> <span class="text-muted">for TypeScript: one call for a result, one for a subscription.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Webhooks and MCP</span> <span class="text-muted">for everything else: signed webhooks with retries, and an MCP server for AI agents.</span></span></li>
+            </ul>
+          </div>
+          <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
+            <div class="flex items-center gap-2 border-b border-zinc-800 px-4 py-3 text-xs text-zinc-400">
+              <span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span>
+              <span class="ml-2 font-mono">posts.ts</span>
+            </div>
+<pre class="code overflow-x-auto p-5"><span class="k">import</span> { createClient } <span class="k">from</span> <span class="s">"@tessera/client"</span>;
+
+<span class="k">const</span> tessera = <span class="f">createClient</span>({
+  <span class="p">url</span>: process.env.<span class="p">TESSERA_URL</span>,
+  <span class="p">token</span>: process.env.<span class="p">TESSERA_TOKEN</span>,
+});
+
+<span class="c">// Runs now, and again whenever a post is published.</span>
+tessera.<span class="f">subscribe</span>(
+  <span class="s">`{ posts(first: 5, orderBy: publishedOn_DESC) {
+      title slug excerpt
+  } }`</span>,
+  <span class="k">undefined</span>,
+  (data) =&gt; <span class="f">render</span>(data.posts),
+);</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editor + graph -->
+      <section class="py-24">
+        <div class="mx-auto max-w-6xl space-y-24 px-5 sm:px-8">
+          <div class="grid items-center gap-12 lg:grid-cols-[1fr_1.4fr]">
+            <div>
+              <p class="text-sm font-semibold text-brand">Editing</p>
+              <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance">An editor your content team will actually like</h2>
+              <p class="mt-4 text-muted">
+                A form built from your schema, with rich text, references, reusable blocks and assets. Status is always one
+                glance away, and nothing gets lost: drafts save themselves and every publish keeps a version.
+              </p>
+              <ul class="mt-6 space-y-2 text-sm text-muted">
+                <li>⌘K to jump anywhere, star the entries you use most</li>
+                <li>Saved views with filters, columns and bulk actions</li>
+                <li>AI Assist on any text field: shorten, expand, fix, SEO titles</li>
+              </ul>
+            </div>
+            <figure class="overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-xl shadow-indigo-950/5 dark:shadow-black/40">
+              <img src="/screens/list-light.webp" width="1440" height="900" loading="lazy" alt="The content list: posts with thumbnails, a single status per entry and when they were last updated." class="shot-light w-full rounded-xl" />
+              <img src="/screens/list-dark.webp" width="1440" height="900" loading="lazy" alt="The content list in dark mode." class="shot-dark w-full rounded-xl" />
+            </figure>
+          </div>
+          <div class="grid items-center gap-12 lg:grid-cols-[1.4fr_1fr]">
+            <figure class="order-last overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-xl shadow-indigo-950/5 lg:order-first dark:shadow-black/40">
+              <img src="/screens/graph-light.webp" width="1440" height="900" loading="lazy" alt="The schema graph: models, components and enumerations as nodes, with references, component embeds and enumeration use as labelled edges." class="shot-light w-full rounded-xl" />
+              <img src="/screens/graph-dark.webp" width="1440" height="900" loading="lazy" alt="The schema graph in dark mode." class="shot-dark w-full rounded-xl" />
+            </figure>
+            <div>
+              <p class="text-sm font-semibold text-brand">Overview</p>
+              <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance">See how your content connects</h2>
+              <p class="mt-4 text-muted">
+                The relationship graph draws every model, component and enumeration and the fields that tie them together.
+                Click a node to open it. Start from a template for a blog, docs, a marketing site, a catalog or a
+                multi-brand setup, with sample content to explore.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Comparison -->
+      <section id="compare" class="border-t border-line bg-canvas py-24">
+        <div class="mx-auto max-w-5xl px-5 sm:px-8">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-sm font-semibold text-brand">Compare</p>
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Tessera and Hygraph, side by side</h2>
+            <p class="mt-4 text-lg text-muted">Hygraph's limits depend on the plan you pay for. Tessera has one plan, and it has everything.</p>
+          </div>
+          <div class="mt-12 overflow-x-auto rounded-2xl border border-line bg-surface shadow-xs">
+            <table class="w-full min-w-[40rem] text-left text-sm">
+              <caption class="sr-only">Tessera compared with Hygraph</caption>
+              <thead class="border-b border-line bg-canvas/60 text-xs text-muted">
+                <tr>
+                  <th scope="col" class="px-5 py-3 font-medium"></th>
+                  <th scope="col" class="px-5 py-3 font-semibold text-ink">
+                    <span class="flex items-center gap-2"><img src="/favicon.svg" alt="" class="size-4" />Tessera</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3 font-medium">Hygraph <span class="font-normal">(Hobby / Growth / Enterprise)</span></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">License</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">MIT, open source</td><td class="px-5 py-3.5 text-muted">Proprietary</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Self-hosting</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Docker Compose or Convex Cloud</td><td class="px-5 py-3.5 text-muted">Not available</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Price of every feature</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">$0, you pay for hosting</td><td class="px-5 py-3.5 text-muted">Enterprise contract</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Locales</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">2 / 3 / 80, then $150 a month each</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Models / components</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">20 / 40 / 500 and 10 / 20 / 150</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Version history</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Kept forever</td><td class="px-5 py-3.5 text-muted">0 / 14 / 365 days</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Webhooks / API tokens</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">5–100 / 3–30</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Custom roles</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Included</td><td class="px-5 py-3.5 text-muted">Enterprise only</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Audit log</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Included, kept forever, exportable</td><td class="px-5 py-3.5 text-muted">Enterprise only, 90 days</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Scheduling, releases, workflows, SSO</th><td class="px-5 py-3.5 text-muted">On the roadmap, free when they land</td><td class="px-5 py-3.5 text-muted">Enterprise only</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-4 text-center text-xs text-muted">
+            Hygraph figures are the Hobby, Growth and Enterprise plan limits published on hygraph.com/pricing, checked in December 2026.
+          </p>
+        </div>
+      </section>
+
+      <!-- Migrate -->
+      <section class="py-24">
+        <div class="mx-auto max-w-6xl px-5 sm:px-8">
+          <div class="grid items-center gap-10 rounded-3xl border border-line bg-linear-to-br from-indigo-50 via-surface to-violet-50 p-8 sm:p-12 xl:grid-cols-[1fr_1.35fr] dark:from-indigo-500/10 dark:via-surface dark:to-violet-500/10">
+            <div>
+              <p class="text-sm font-semibold text-brand">Migration</p>
+              <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance">Bring your content with you</h2>
+              <p class="mt-4 text-muted">
+                Importers turn another CMS's export into a Tessera bundle: the schema as a plan you review, then entries,
+                references and assets. Runs resume where they stopped, so a big import is safe to restart.
+              </p>
+              <ul class="mt-6 flex flex-wrap gap-2 text-sm">
+                <li class="rounded-full border border-line bg-surface px-3 py-1 font-medium">Contentful</li>
+                <li class="rounded-full border border-line bg-surface px-3 py-1 font-medium">Sanity</li>
+                <li class="rounded-full border border-line bg-surface px-3 py-1 font-medium">Hygraph</li>
+                <li class="rounded-full border border-line bg-surface px-3 py-1 font-medium">Strapi</li>
+                <li class="rounded-full border border-line bg-surface px-3 py-1 font-medium">Payload</li>
+                <li class="rounded-full border border-line bg-surface px-3 py-1 font-medium">WordPress</li>
+              </ul>
+            </div>
+            <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
+<pre class="code overflow-x-auto p-5 text-[0.75rem]"><span class="c">$</span> npx tessera import \
+    --from contentful ./export.json \
+    --project blog --dry-run
+Converted the contentful export: 6 models, 1204 entries, 388 assets.
+Import of contentful bundle into blog/main:
+  Schema changes (schema version 0):
+    <span class="s">+ model Article (9 fields)</span>
+    <span class="s">+ enumeration Topic (news, guides, releases)</span>
+    <span class="c">…</span>
+Every entry is valid. Nothing was changed (dry run).</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Self-host -->
+      <section id="self-host" class="border-t border-line bg-canvas py-24">
+        <div class="mx-auto max-w-6xl px-5 sm:px-8">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-sm font-semibold text-brand">Run it anywhere</p>
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your server, or the cloud. Your data either way.</h2>
+          </div>
+          <ul class="mt-14 grid gap-4 xl:grid-cols-3">
+            <li class="flex flex-col rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <h3 class="font-semibold">Docker Compose</h3>
+              <p class="mt-2 text-sm text-muted">The open-source Convex backend, its dashboard and the Studio on one machine. SQLite by default, Postgres when you want it, scheduled backups and TLS included.</p>
+              <pre class="code mt-5 overflow-x-auto rounded-xl bg-zinc-950 p-4"><span class="c">$</span> ./docker/setup.sh</pre>
+              <a href="{{DOCS_URL}}/self-hosting" class="mt-auto pt-5 text-sm font-medium text-brand">Self-hosting guide →</a>
+            </li>
+            <li class="flex flex-col rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <h3 class="font-semibold">Convex Cloud + your host</h3>
+              <p class="mt-2 text-sm text-muted">One command deploys the backend to Convex Cloud and the Studio as a static site on Vercel, Netlify or Cloudflare.</p>
+              <pre class="code mt-5 overflow-x-auto rounded-xl bg-zinc-950 p-4"><span class="c">$</span> pnpm deploy:cloud --host vercel</pre>
+              <a href="{{DOCS_URL}}/deploy" class="mt-auto pt-5 text-sm font-medium text-brand">Deployment guide →</a>
+            </li>
+            <li class="flex flex-col rounded-2xl border border-line bg-surface p-6 shadow-xs">
+              <h3 class="font-semibold">On your laptop</h3>
+              <p class="mt-2 text-sm text-muted">Clone, install and run. The backend, Studio, docs and a starter site start together, with a local database and no accounts needed.</p>
+              <pre class="code mt-5 overflow-x-auto rounded-xl bg-zinc-950 p-4"><span class="c">$</span> pnpm install &amp;&amp; pnpm dev</pre>
+              <a href="{{REPO_URL}}#readme" class="mt-auto pt-5 text-sm font-medium text-brand">Read the README →</a>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Pricing -->
+      <section class="py-24">
+        <div class="mx-auto max-w-3xl px-5 text-center sm:px-8">
+          <p class="text-sm font-semibold text-brand">Pricing</p>
+          <h2 class="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">Free. All of it.</h2>
+          <p class="mx-auto mt-5 max-w-xl text-lg text-muted">
+            Tessera is MIT-licensed. There is no paid tier, no seat limit and no locale fee. You pay only for the
+            servers you run it on, and AI features use your own Anthropic key.
+          </p>
+          <ul class="mx-auto mt-10 grid max-w-2xl gap-x-8 gap-y-3 text-left text-sm sm:grid-cols-2">
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Unlimited projects, models, locales and users</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Custom roles and a full audit log</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Copilot, AI Assist and translation</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>GraphQL, REST, live client and MCP</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Version history kept forever</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Import, export and backups</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="border-t border-line bg-canvas py-24">
+        <div class="mx-auto max-w-3xl px-5 sm:px-8">
+          <h2 class="text-center text-3xl font-semibold tracking-tight">Questions</h2>
+          <div class="mt-10 divide-y divide-line rounded-2xl border border-line bg-surface">
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Is Tessera ready for production?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Tessera is young. Its first full release covers modeling, editing, collaboration, localization, the content APIs, AI and self-hosting. Scheduling, releases, workflows and SSO come next. Try it on a real project, and keep backups, which are one command.</p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">What is Convex, and do I need an account?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Convex is an open-source reactive database with server functions; it is what makes every Tessera API live. You don't need an account: the Docker setup runs the open-source Convex backend on your own machine. Convex Cloud is an option if you'd rather not run servers.</p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Does the AI change my content on its own?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
+              <p class="mt-3 text-sm leading-relaxed text-muted">No. Schema changes from the Copilot are proposals that wait for review. On the page, it asks before pressing anything. Translations and AI Assist suggestions are reviewed field by field before they're applied.</p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Which frontend frameworks does it work with?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Any of them. Use GraphQL or REST from any language, or the TypeScript client for live updates. The repository includes a TanStack Start starter site with drafts and previews wired up.</p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Can I move from Contentful, Sanity or Hygraph?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Yes. The CLI imports from Contentful, Sanity, Hygraph, Strapi, Payload and WordPress, mapping their schema and rich text, and the Copilot can propose models from a pasted export.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final CTA -->
+      <section class="relative overflow-hidden py-24">
+        <div aria-hidden="true" class="glow pointer-events-none absolute inset-0 rotate-180"></div>
+        <div class="relative mx-auto max-w-3xl px-5 text-center sm:px-8">
+          <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Own your content platform</h2>
+          <p class="mt-4 text-lg text-muted">From clone to your first published entry in minutes.</p>
+          <div class="mt-8 flex flex-wrap justify-center gap-3">
+            <a href="{{DOCS_URL}}/self-hosting" class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-colors hover:bg-indigo-500">Get started</a>
+            <a href="{{DOCS_URL}}/" class="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold shadow-xs transition-colors hover:bg-canvas">Read the docs</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-10 text-sm text-muted sm:px-8">
+        <div class="flex items-center gap-2.5">
+          <img src="/favicon.svg" alt="" class="size-6" />
+          <span><span class="font-medium text-ink">Tessera</span> · MIT License</span>
+        </div>
+        <nav aria-label="Footer">
+          <ul class="flex flex-wrap gap-x-6 gap-y-2">
+            <li><a href="{{DOCS_URL}}/" class="hover:text-ink">Docs</a></li>
+            <li><a href="{{DOCS_URL}}/roadmap" class="hover:text-ink">Roadmap</a></li>
+            <li><a href="{{REPO_URL}}" class="hover:text-ink">GitHub</a></li>
+            <li><a href="{{DOCS_URL}}/llms.txt" class="hover:text-ink">llms.txt</a></li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
