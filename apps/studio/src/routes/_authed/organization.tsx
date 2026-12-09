@@ -7,6 +7,7 @@ import { ActivitySection } from "~/components/organization/ActivitySection";
 import { InstanceMembersSection } from "~/components/organization/InstanceMembersSection";
 import { ScimSection } from "~/components/organization/ScimSection";
 import { SingleSignOnSection } from "~/components/organization/SingleSignOnSection";
+import { ThemeSection } from "~/components/organization/ThemeSection";
 import { RowsSkeleton } from "~/components/settings/parts";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
@@ -58,6 +59,7 @@ function OrganizationSections() {
         <SingleSignOnSection />
         <ScimSection />
         <InstanceMembersSection />
+        <ThemeSection />
         <ActivitySection />
       </div>
     </Show>

@@ -1,4 +1,12 @@
-import { SIGNATURE_HEADER, signWebhook, WEBHOOK_EVENTS } from "@tessera/core";
+import {
+  checkWebhookTemplate,
+  SIGNATURE_HEADER,
+  signWebhook,
+  WEBHOOK_BODY_MAX_LENGTH,
+  WEBHOOK_EVENTS,
+  WEBHOOK_PRESETS,
+  WEBHOOK_SOURCES,
+} from "@tessera/core";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -14,8 +22,12 @@ import {
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
+import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
-import { queueDelivery } from "./lib/webhooks";
+import { logEvent } from "./lib/log";
+import { canSealSecrets, openSecret, sealSecret } from "./lib/secrets";
+import { loadSnapshot } from "./lib/snapshot";
+import { eventLinks, logTemplateFailure, queueDelivery, webhookBody } from "./lib/webhooks";
 
 /**
  * Webhooks: an environment's subscriptions to content events, and their deliveries. Each
@@ -40,12 +52,32 @@ const webhookArgs = {
   modelIds: v.array(v.string()),
   stages: v.array(v.string()),
   includePayload: v.boolean(),
+  /** Absent: unchanged (config as code doesn't manage them); empty: every source. */
+  sources: v.optional(v.array(v.string())),
+  /** Absent: unchanged; null: the standard payload. */
+  template: v.optional(v.union(v.string(), v.null())),
+  preset: v.optional(v.union(v.string(), v.null())),
+  /** Absent: unchanged. A header without a value keeps its stored value. */
+  headers: v.optional(v.array(v.object({ name: v.string(), value: v.optional(v.string()) }))),
 };
 
 const webhookV = v.object({
   _id: v.id("webhooks"),
   _creationTime: v.number(),
-  ...webhookArgs,
+  name: v.string(),
+  url: v.string(),
+  enabled: v.boolean(),
+  events: v.array(v.string()),
+  modelIds: v.array(v.string()),
+  stages: v.array(v.string()),
+  includePayload: v.boolean(),
+  sources: v.array(v.string()),
+  template: v.union(v.string(), v.null()),
+  preset: v.union(v.string(), v.null()),
+  /** Header names only: values are sealed and never read back. */
+  headers: v.array(v.object({ name: v.string() })),
+  /** Set for `tessera listen` sessions, which the CLI forwards (webhookListeners.ts). */
+  listener: v.union(v.object({ expiresAt: v.number() }), v.null()),
   secret: v.string(),
   lastDelivery: v.union(
     v.object({
@@ -56,6 +88,20 @@ const webhookV = v.object({
     v.null(),
   ),
 });
+
+/** Sealing purpose of custom header values (lib/secrets.ts). */
+const HEADER_PURPOSE = "webhook-header";
+const MAX_HEADERS = 10;
+const MAX_HEADER_VALUE = 2048;
+/** Headers Tessera sets itself; custom headers can't replace them. */
+const RESERVED_HEADERS = [
+  "content-type",
+  "content-length",
+  "host",
+  "user-agent",
+  "connection",
+  "transfer-encoding",
+];
 
 const deliveryV = v.object({
   _id: v.id("webhookDeliveries"),
@@ -98,7 +144,16 @@ async function managedWebhook(ctx: QueryCtx, webhookId: Id<"webhooks">) {
 async function checkSettings(
   ctx: QueryCtx,
   environment: Doc<"environments">,
-  args: { name: string; url: string; events: string[]; modelIds: string[]; stages: string[] },
+  args: {
+    name: string;
+    url: string;
+    events: string[];
+    modelIds: string[];
+    stages: string[];
+    sources?: string[];
+    template?: string | null;
+    preset?: string | null;
+  },
 ) {
   const name = args.name.trim();
   if (!name || name.length > 100) {
@@ -135,7 +190,83 @@ async function checkSettings(
       fail("VALIDATION_FAILED", `Stage "${stage}" doesn't exist`, { field: "stages" });
     }
   }
+  for (const source of args.sources ?? []) {
+    if (!WEBHOOK_SOURCES.some((known) => known === source)) {
+      fail("VALIDATION_FAILED", `"${source}" isn't a source`, { field: "sources" });
+    }
+  }
+  if (typeof args.template === "string") {
+    const problem = checkWebhookTemplate(args.template);
+    if (problem) fail("VALIDATION_FAILED", problem, { field: "template" });
+  }
+  if (typeof args.preset === "string" && !Object.hasOwn(WEBHOOK_PRESETS, args.preset)) {
+    fail("VALIDATION_FAILED", `"${args.preset}" isn't a preset`, { field: "preset" });
+  }
   return { name, url: url.toString() };
+}
+
+/**
+ * Checks custom headers and seals their values. A header given without a value keeps the
+ * value stored under its name in `existing`.
+ */
+async function sealHeaders(
+  input: { name: string; value?: string }[],
+  existing: { name: string; value: string }[] | undefined,
+): Promise<{ name: string; value: string }[]> {
+  if (input.length > MAX_HEADERS) {
+    fail("VALIDATION_FAILED", `Add at most ${MAX_HEADERS} headers`, { field: "headers" });
+  }
+  const sealed: { name: string; value: string }[] = [];
+  for (const header of input) {
+    const name = header.name.trim();
+    const lower = name.toLowerCase();
+    if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(name)) {
+      fail("VALIDATION_FAILED", `"${name}" isn't a header name`, { field: "headers" });
+    }
+    if (RESERVED_HEADERS.includes(lower) || lower.startsWith("tessera-")) {
+      fail("VALIDATION_FAILED", `Tessera sets ${name} itself`, { field: "headers" });
+    }
+    if (sealed.some((other) => other.name.toLowerCase() === lower)) {
+      fail("VALIDATION_FAILED", `${name} is there twice`, { field: "headers" });
+    }
+    if (header.value === undefined) {
+      const kept = existing?.find((other) => other.name.toLowerCase() === lower);
+      if (!kept) fail("VALIDATION_FAILED", `Enter a value for ${name}`, { field: "headers" });
+      sealed.push({ name, value: kept.value });
+      continue;
+    }
+    if (header.value.length > MAX_HEADER_VALUE || /[\r\n]/.test(header.value)) {
+      fail(
+        "VALIDATION_FAILED",
+        `${name}'s value must be one line of up to ${MAX_HEADER_VALUE} characters`,
+        { field: "headers" },
+      );
+    }
+    if (!canSealSecrets()) {
+      fail(
+        "VALIDATION_FAILED",
+        "Header values are stored encrypted: set the TESSERA_ENCRYPTION_KEY deployment variable first",
+        { field: "headers" },
+      );
+    }
+    sealed.push({ name, value: await sealSecret(header.value, HEADER_PURPOSE) });
+  }
+  return sealed;
+}
+
+/**
+ * The new fields' stored values from settings: only those given, so callers that don't manage
+ * them (config as code) leave them alone.
+ */
+async function extraFields(args: WebhookSettings, existing?: Doc<"webhooks">) {
+  return {
+    ...(args.sources === undefined ? {} : { sources: [...new Set(args.sources)] }),
+    ...(args.template === undefined ? {} : { template: args.template ?? undefined }),
+    ...(args.preset === undefined ? {} : { preset: args.preset ?? undefined }),
+    ...(args.headers === undefined
+      ? {}
+      : { headers: await sealHeaders(args.headers, existing?.headers) }),
+  };
 }
 
 export const list = query({
@@ -151,14 +282,27 @@ export const list = query({
       .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
       .take(100);
     return await Promise.all(
-      webhooks.map(async ({ projectId: _p, environmentId: _e, createdBy: _c, ...webhook }) => {
+      webhooks.map(async (webhook) => {
         const last = await ctx.db
           .query("webhookDeliveries")
           .withIndex("by_webhook", (q) => q.eq("webhookId", webhook._id))
           .order("desc")
           .first();
         return {
-          ...webhook,
+          _id: webhook._id,
+          _creationTime: webhook._creationTime,
+          name: webhook.name,
+          url: webhook.url,
+          enabled: webhook.enabled,
+          events: webhook.events,
+          modelIds: webhook.modelIds,
+          stages: webhook.stages,
+          includePayload: webhook.includePayload,
+          sources: webhook.sources ?? [],
+          template: webhook.template ?? null,
+          preset: webhook.preset ?? null,
+          headers: (webhook.headers ?? []).map(({ name }) => ({ name })),
+          listener: webhook.listener ? { expiresAt: webhook.listener.expiresAt } : null,
           secret: canWrite ? webhook.secret : "",
           lastDelivery: last
             ? {
@@ -183,6 +327,10 @@ export interface WebhookSettings {
   modelIds: string[];
   stages: string[];
   includePayload: boolean;
+  sources?: string[];
+  template?: string | null;
+  preset?: string | null;
+  headers?: { name: string; value?: string }[];
 }
 
 /** A signing secret given by its owner (config as code reads it from an env var), checked. */
@@ -207,11 +355,13 @@ export async function createWebhook(
   secret?: string,
 ): Promise<Id<"webhooks">> {
   const checked = await checkSettings(ctx, environment, args);
+  const { sources: _s, template: _t, preset: _p, headers: _h, ...plain } = args;
   const webhookId = await ctx.db.insert("webhooks", {
     projectId: environment.projectId,
     environmentId: environment._id,
-    ...args,
+    ...plain,
     ...checked,
+    ...(await extraFields(args)),
     events: [...new Set(args.events)],
     secret: secret === undefined ? newSecret() : checkSecret(secret),
     createdBy: actorId,
@@ -248,9 +398,11 @@ export async function updateWebhook(
 ): Promise<void> {
   const environment = await environmentOf(ctx, webhook.environmentId);
   const checked = await checkSettings(ctx, environment, args);
+  const { sources: _s, template: _t, preset: _p, headers: _h, ...plain } = args;
   await ctx.db.patch(webhook._id, {
-    ...args,
+    ...plain,
     ...checked,
+    ...(await extraFields(args, webhook)),
     events: [...new Set(args.events)],
     ...(secret === undefined ? {} : { secret: checkSecret(secret) }),
   });
@@ -331,37 +483,168 @@ export const remove = mutation({
   },
 });
 
-/** Sends a `webhook.test` event, to check that the receiver answers and verifies it. */
+/**
+ * A sample of `event` in the environment, for previews and test sends: its most recent entry
+ * of the webhook's first model (with its draft data when the webhook includes data), or
+ * placeholders where there's nothing to show.
+ */
+async function sampleEvent(
+  ctx: QueryCtx,
+  environment: Doc<"environments">,
+  args: { event: string; modelIds: string[]; includePayload: boolean; actorId: string },
+) {
+  const project = await ctx.db.get(environment.projectId);
+  const slug = project?.slug ?? null;
+  const base = {
+    id: `evt_${crypto.randomUUID().replace(/-/g, "")}`,
+    type: args.event,
+    createdAt: new Date().toISOString(),
+    project: { id: environment.projectId, slug },
+    environment: environment.apiId,
+    actor: { type: "member", id: args.actorId },
+  };
+  if (args.event.startsWith("asset.")) {
+    const asset = { id: "sample-asset", fileName: "sample.jpg", mimeType: "image/jpeg" };
+    return { event: { ...base, asset }, links: eventLinks(slug, environment.apiId) };
+  }
+  if (args.event === "environment.promote") {
+    const alias = { name: "production", from: null, to: environment.apiId, rollback: false };
+    return { event: { ...base, alias }, links: eventLinks(slug, environment.apiId) };
+  }
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model =
+    snapshot.models.find((candidate) => candidate.id === args.modelIds[0]) ??
+    snapshot.models.find((candidate) => candidate.kind !== "component");
+  const entry = model
+    ? await ctx.db
+        .query("entries")
+        .withIndex("by_env_model", (q) =>
+          q.eq("environmentId", environment._id).eq("modelId", model.id),
+        )
+        .order("desc")
+        .first()
+    : null;
+  const stage =
+    args.event === "entry.delete"
+      ? null
+      : args.event === "entry.create" || args.event === "entry.update"
+        ? "DRAFT"
+        : "PUBLISHED";
+  const entryInfo = {
+    id: entry?._id ?? "sample-entry",
+    model: model?.apiId ?? "Post",
+    stage,
+    locales: [environment.defaultLocale],
+  };
+  const links = eventLinks(slug, environment.apiId, {
+    id: entryInfo.id,
+    modelApiId: entryInfo.model,
+  });
+  if (!args.includePayload || stage === null || args.event === "entry.unpublish") {
+    return { event: { ...base, entry: entryInfo }, links };
+  }
+  const view = entry
+    ? await describeEntry(ctx, {
+        entry,
+        snapshot,
+        stage: "DRAFT",
+        chain: localeChain(environment, environment.defaultLocale),
+      })
+    : null;
+  const withData = { ...base, entry: entryInfo, data: view?.data ?? null };
+  return {
+    event:
+      JSON.stringify(withData).length <= WEBHOOK_BODY_MAX_LENGTH
+        ? withData
+        : { ...base, entry: entryInfo, dataTruncated: true },
+    links,
+  };
+}
+
+/**
+ * Renders a template (or the standard payload, for null) against a sample event, for the
+ * Studio's preview before saving. Templates that can't be rendered give their error.
+ */
+export const preview = query({
+  args: {
+    environmentId: v.id("environments"),
+    event: v.string(),
+    template: v.union(v.string(), v.null()),
+    modelIds: v.array(v.string()),
+    includePayload: v.boolean(),
+  },
+  returns: v.union(v.object({ body: v.string() }), v.object({ error: v.string() })),
+  handler: async (ctx, args) => {
+    const environment = await environmentOf(ctx, args.environmentId);
+    const { userId } = await requirePermission(ctx, environment.projectId, "settings:write");
+    if (!WEBHOOK_EVENTS.some((known) => known === args.event)) {
+      return { error: `"${args.event}" isn't an event` };
+    }
+    const sample = await sampleEvent(ctx, environment, { ...args, actorId: userId });
+    const result = webhookBody(
+      { template: args.template ?? undefined },
+      sample.event,
+      sample.links,
+    );
+    return "error" in result ? result : { body: JSON.stringify(JSON.parse(result.body), null, 2) };
+  },
+});
+
+/**
+ * Sends a `webhook.test` event: a sample of the webhook's first event, rendered with its
+ * template, to check that the receiver answers and verifies it.
+ */
 export const sendTest = mutation({
   args: { webhookId: v.id("webhooks") },
   returns: v.id("webhookDeliveries"),
   handler: async (ctx, { webhookId }) => {
     const { webhook, userId } = await managedWebhook(ctx, webhookId);
     const environment = await environmentOf(ctx, webhook.environmentId);
-    const project = await ctx.db.get(webhook.projectId);
-    const body = JSON.stringify({
-      id: `evt_${crypto.randomUUID().replace(/-/g, "")}`,
-      type: "webhook.test",
-      createdAt: new Date().toISOString(),
-      project: { id: webhook.projectId, slug: project?.slug ?? null },
-      environment: environment.apiId,
-      actor: { type: "member", id: userId },
+    const sample = await sampleEvent(ctx, environment, {
+      event: webhook.events[0] ?? "entry.publish",
+      modelIds: webhook.modelIds,
+      includePayload: webhook.includePayload,
+      actorId: userId,
     });
-    return await queueDelivery(ctx, webhook, "webhook.test", body);
+    const result = webhookBody(
+      webhook,
+      { ...sample.event, type: "webhook.test", test: true },
+      sample.links,
+    );
+    return "error" in result
+      ? await logTemplateFailure(ctx, webhook, "webhook.test", result.error)
+      : await queueDelivery(ctx, webhook, "webhook.test", result.body);
   },
 });
 
-/** A webhook's deliveries, newest first. */
+const deliveryStatusV = v.union(
+  v.literal("pending"),
+  v.literal("retrying"),
+  v.literal("succeeded"),
+  v.literal("failed"),
+);
+
+/** A webhook's deliveries, newest first, optionally of one status and one event. */
 export const deliveries = query({
-  args: { webhookId: v.id("webhooks"), paginationOpts: paginationOptsValidator },
+  args: {
+    webhookId: v.id("webhooks"),
+    status: v.optional(deliveryStatusV),
+    event: v.optional(v.string()),
+    paginationOpts: paginationOptsValidator,
+  },
   returns: paginationResultValidator(deliveryV),
-  handler: async (ctx, { webhookId, paginationOpts }) => {
+  handler: async (ctx, { webhookId, status, event, paginationOpts }) => {
     const webhook = await ctx.db.get(webhookId);
     if (!webhook) fail("NOT_FOUND", "Webhook not found");
     await requirePermission(ctx, webhook.projectId, "settings:read");
-    const result = await ctx.db
-      .query("webhookDeliveries")
-      .withIndex("by_webhook", (q) => q.eq("webhookId", webhookId))
+    const indexed = status
+      ? ctx.db
+          .query("webhookDeliveries")
+          .withIndex("by_webhook_status", (q) => q.eq("webhookId", webhookId).eq("status", status))
+      : ctx.db
+          .query("webhookDeliveries")
+          .withIndex("by_webhook", (q) => q.eq("webhookId", webhookId));
+    const result = await (event ? indexed.filter((q) => q.eq(q.field("event"), event)) : indexed)
       .order("desc")
       .paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 50) });
     return {
@@ -395,13 +678,16 @@ export const forSending = internalQuery({
       url: v.string(),
       secret: v.string(),
       enabled: v.boolean(),
+      /** Values sealed; `deliver` opens them. */
+      headers: v.array(v.object({ name: v.string(), value: v.string() })),
     }),
     v.null(),
   ),
   handler: async (ctx, { deliveryId }) => {
     const delivery = await ctx.db.get(deliveryId);
     const webhook = delivery ? await ctx.db.get(delivery.webhookId) : null;
-    if (!delivery || !webhook) return null;
+    // `tessera listen` sessions forward their deliveries themselves.
+    if (!delivery || !webhook || webhook.listener) return null;
     return {
       body: delivery.body,
       event: delivery.event,
@@ -409,6 +695,7 @@ export const forSending = internalQuery({
       url: webhook.url,
       secret: webhook.secret,
       enabled: webhook.enabled,
+      headers: webhook.headers ?? [],
     };
   },
 });
@@ -438,6 +725,16 @@ export const recordAttempt = internalMutation({
       status: ok ? "succeeded" : retrying ? "retrying" : "failed",
       nextAttemptAt: retrying ? now + delay : undefined,
     });
+    // One structured line per attempt, for log streams (docs/OBSERVABILITY.md).
+    logEvent(ok ? "info" : retrying ? "warn" : "error", "webhook.delivery", {
+      delivery: deliveryId,
+      webhook: delivery.webhookId,
+      event: delivery.event,
+      attempt: attempts,
+      status: result.responseStatus,
+      durationMs: result.durationMs,
+      outcome: ok ? "succeeded" : retrying ? "retrying" : "failed",
+    });
     if (retrying) await ctx.scheduler.runAfter(delay, internal.webhooks.deliver, { deliveryId });
     return null;
   },
@@ -463,11 +760,21 @@ export const deliver = internalAction({
     const timestamp = Math.floor(Date.now() / 1000);
     const started = Date.now();
     try {
+      const custom = await Promise.all(
+        delivery.headers.map(
+          async ({ name, value }) => [name, await openSecret(value, HEADER_PURPOSE)] as const,
+        ),
+      ).catch(() => {
+        throw new Error(
+          "a custom header couldn't be decrypted; TESSERA_ENCRYPTION_KEY changed, enter its value again",
+        );
+      });
       const response = await fetch(delivery.url, {
         method: "POST",
         redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: {
+          ...Object.fromEntries(custom),
           "Content-Type": "application/json",
           "User-Agent": "Tessera-Webhooks/1",
           "Tessera-Event": delivery.event,

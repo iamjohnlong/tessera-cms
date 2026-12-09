@@ -3,6 +3,7 @@ import { createFileRoute, Outlet } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import { Loading, Show } from "solid-js";
 import { z } from "zod";
+import { AppOverlays } from "~/components/apps/AppOverlays";
 import { CommandMenu } from "~/components/CommandMenu";
 import { CopilotButton } from "~/components/copilot/Copilot";
 import { StatusScreen } from "~/components/NotFound";
@@ -63,26 +64,32 @@ function ProjectLayout() {
   );
 
   return (
-    <Loading fallback={<ShellSkeleton label="Loading the project…" />}>
-      {/* Pages read the workspace as they're created (e.g. in query options), so nothing
+    // Remounts on another project, so its pages aren't created against the previous project's
+    // workspace while the next one loads (e.g. "Open" after a clone, from Settings to Home).
+    <Show when={params().slug} keyed>
+      <Loading fallback={<ShellSkeleton label="Loading the project…" />}>
+        {/* Pages read the workspace as they're created (e.g. in query options), so nothing
           below is created until it has loaded. */}
-      <Show when={workspace.data}>
-        <WorkspaceContext value={() => workspace.data}>
-          <AppShell
-            header={<ProjectSwitcher />}
-            navigation={<ProjectNavigation />}
-            breadcrumbs={<ProjectBreadcrumbs />}
-            actions={
-              <>
-                <CommandMenu />
-                <CopilotButton />
-              </>
-            }
-          >
-            <Outlet />
-          </AppShell>
-        </WorkspaceContext>
-      </Show>
-    </Loading>
+        <Show when={workspace.data}>
+          <WorkspaceContext value={() => workspace.data}>
+            <AppShell
+              header={<ProjectSwitcher />}
+              navigation={<ProjectNavigation />}
+              breadcrumbs={<ProjectBreadcrumbs />}
+              actions={
+                <>
+                  <CommandMenu />
+                  <CopilotButton />
+                </>
+              }
+            >
+              <Outlet />
+              {/* Dialogs and pickers apps open (components/apps, docs/APPS.md). */}
+              <AppOverlays />
+            </AppShell>
+          </WorkspaceContext>
+        </Show>
+      </Loading>
+    </Show>
   );
 }

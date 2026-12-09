@@ -54,6 +54,7 @@ import { describeEntry, localeChain } from "./lib/entryView";
 import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { EMPTY_GLOSSARY } from "./lib/glossary";
+import { logEvent } from "./lib/log";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { fieldTermChoices, getTerm, subtreeTerms } from "./lib/taxonomies";
 import { usernamesOf } from "./lib/users";
@@ -783,6 +784,17 @@ export const recordBatch = internalMutation({
         status,
         ...(args.stop !== undefined ? { error: args.stop } : {}),
         finishedAt: Date.now(),
+      });
+      // One structured line per finished run, for log streams (docs/OBSERVABILITY.md).
+      logEvent(status === "failed" ? "error" : "info", "agent.run", {
+        run: run._id,
+        preset: run.preset,
+        environment: run.environmentId,
+        outcome: status,
+        processed: patch.processed,
+        suggestions: patch.suggestions,
+        entryErrors: patch.errors?.length,
+        error: args.stop,
       });
       return null;
     }

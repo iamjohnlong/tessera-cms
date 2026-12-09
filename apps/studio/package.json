@@ -24,6 +24,7 @@
     "@tanstack/solid-router": "catalog:",
     "@tanstack/solid-router-ssr-query": "catalog:",
     "@tanstack/solid-start": "catalog:",
+    "@tessera/app-sdk": "workspace:*",
     "@tessera/backend": "workspace:*",
     "@tessera/convex-solid": "workspace:*",
     "@tessera/core": "workspace:*",

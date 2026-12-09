@@ -7,6 +7,7 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  type IconName,
   RelativeTime,
   Toolbar,
   tableClasses,
@@ -302,6 +303,11 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     label: "Persisted query lockdown changed",
     describe: (d) => (d.enabled ? "allowed only persisted queries" : "allowed any query again"),
   },
+  // Studio theming (components/branding, docs/THEMING.md)
+  "branding.update": {
+    label: "Theme changed",
+    describe: (d) => (d.reset ? "reset the project's theme" : "changed the project's theme"),
+  },
 };
 
 /** The target types audit entries use, with the label the Studio shows. */
@@ -323,6 +329,7 @@ const TARGET_TYPES: Record<string, string> = {
   entryTemplate: "Entry template",
   workflow: "Workflow",
   migration: "Migration",
+  branding: "Theme",
 };
 
 const RANGES = [
@@ -486,7 +493,7 @@ export function AuditSection() {
 /** A compact filter dropdown for a log toolbar (also used by the Organization page's Activity). */
 export function FilterSelect(props: {
   label: string;
-  icon: "zap" | "users" | "box" | "calendar";
+  icon: IconName;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];

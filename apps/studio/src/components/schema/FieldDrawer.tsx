@@ -24,6 +24,7 @@ import {
 } from "@tessera/ui";
 import { isStegaField } from "@tessera/visual-editing/stega";
 import { createSignal, For, Show } from "solid-js";
+import { FieldAppearance } from "~/components/apps/FieldAppearance";
 import { type RemoteConfigValues, RemoteFieldConfig } from "~/components/remote/RemoteFieldConfig";
 import { TermSelectField } from "~/components/taxonomies/TermPicker";
 import { createForm } from "~/lib/form";
@@ -594,6 +595,10 @@ export function FieldDrawer(props: {
           onRequiredWhenChange={(condition) => form.setValue("requiredWhen", condition)}
           alwaysRequired={form.values().required}
         />
+        {/* Apps: a field app instead of the built-in editor (components/apps). */}
+        <Show when={props.field}>
+          {(field) => <FieldAppearance model={props.model} field={field()} />}
+        </Show>
         <Show when={STRING_LIKE[type()]}>
           <FormSection title="Validation">
             <div class="grid grid-cols-2 gap-3">

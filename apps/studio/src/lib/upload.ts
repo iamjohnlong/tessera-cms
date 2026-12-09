@@ -130,7 +130,7 @@ export interface UploadResult {
 }
 
 /** Uploads one file to storage; returns its storage id. */
-async function store(uploadUrl: string, file: File): Promise<Id<"_storage">> {
+export async function store(uploadUrl: string, file: File): Promise<Id<"_storage">> {
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: { "Content-Type": file.type || "application/octet-stream" },

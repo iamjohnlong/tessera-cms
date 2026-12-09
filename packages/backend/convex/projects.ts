@@ -1,16 +1,15 @@
-import { SYSTEM_ROLES } from "@tessera/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getInstanceRole, requirePermission } from "./lib/access";
-import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { createProjectShell, insertMainEnvironment } from "./lib/projectSetup";
+import { applySavedTemplate, SAVED_TEMPLATE_PREFIX, savedTemplateOf } from "./lib/savedTemplates";
 import { loadSnapshot } from "./lib/snapshot";
 import { applyTemplate, requireTemplate } from "./lib/templates";
-
-export const PROJECT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
+import { deleteExport } from "./lib/warehouse";
 
 const projectV = v.object({
   _id: v.id("projects"),
@@ -91,6 +90,8 @@ export const workspace = query({
 /**
  * Creates a project with its system roles and `main` environment. With `template`, the
  * environment starts with that starter template's schema and, with `sampleContent`, its entries.
+ * A template id `saved:<id>` names a template saved from a project (convex/savedTemplates.ts):
+ * its locales, stages, schema, brand kit and workflows, and its sample entries in the background.
  */
 export const create = mutation({
   args: {
@@ -101,67 +102,25 @@ export const create = mutation({
   returns: v.id("projects"),
   handler: async (ctx, { name, slug, template }) => {
     const userId = await requireUserId(ctx);
-    const role = await getInstanceRole(ctx, userId);
-    if (role !== "owner" && role !== "admin") {
-      fail("FORBIDDEN", "Only instance owners and admins can create projects");
-    }
-    const trimmedName = name.trim();
-    if (trimmedName.length === 0) fail("VALIDATION_FAILED", "A project needs a name");
-    if (!PROJECT_SLUG_PATTERN.test(slug)) {
-      fail(
-        "VALIDATION_FAILED",
-        "The slug must be 1-48 lowercase letters, digits or dashes, not starting or ending with a dash",
-      );
-    }
-    const taken = await ctx.db
-      .query("projects")
-      .withIndex("by_slug", (q) => q.eq("slug", slug))
-      .unique();
-    if (taken) fail("CONFLICT", `The slug "${slug}" is already taken`);
-    const starter = template ? requireTemplate(template.id) : undefined;
-
-    const projectId = await ctx.db.insert("projects", {
-      slug,
-      name: trimmedName,
-      createdBy: userId,
-    });
-    let ownerRoleId: Id<"roles"> | undefined;
-    for (const [key, systemRole] of Object.entries(SYSTEM_ROLES)) {
-      const roleId = await ctx.db.insert("roles", {
-        projectId,
-        key,
-        name: systemRole.name,
-        system: true,
-        permissions: [...systemRole.permissions],
-      });
-      if (key === "owner") ownerRoleId = roleId;
-    }
-    await ctx.db.insert("projectMembers", {
-      projectId,
+    const savedId = template?.id.startsWith(SAVED_TEMPLATE_PREFIX) ? template.id : undefined;
+    const { projectId } = await createProjectShell(ctx, {
       userId,
-      roleId: ownerRoleId as Id<"roles">,
+      name,
+      slug,
+      ...(template ? { details: { template: template.id } } : {}),
     });
-    const environmentId = await ctx.db.insert("environments", {
-      projectId,
-      apiId: "main",
-      displayName: "Main",
-      isPrimary: true,
-      schemaVersion: 0,
-      defaultLocale: "en",
-      locales: [{ code: "en", displayName: "English", fallbacks: [] }],
-      stages: [
-        { apiId: "DRAFT", displayName: "Draft", color: "#64748b", system: true },
-        { apiId: "PUBLISHED", displayName: "Published", color: "#16a34a", system: true },
-      ],
-    });
-    await audit(ctx, {
-      projectId,
-      actorId: userId,
-      action: "project.create",
-      targetType: "project",
-      targetId: projectId,
-      details: { slug },
-    });
+    // A bad template id fails after the checks above; the transaction then writes nothing.
+    const saved = savedId ? await savedTemplateOf(ctx, savedId) : undefined;
+    const starter = template && !savedId ? requireTemplate(template.id) : undefined;
+    const environmentId = await insertMainEnvironment(ctx, projectId, saved?.settings);
+    if (saved) {
+      await applySavedTemplate(ctx, {
+        environmentId,
+        userId,
+        template: saved,
+        sampleContent: template?.sampleContent ?? false,
+      });
+    }
     if (starter) {
       await applyTemplate(ctx, {
         environmentId,
@@ -235,6 +194,35 @@ export const remove = mutation({
         .take(1000),
     ]);
     for (const row of [...aliases, ...aliasEvents, ...clones]) await ctx.db.delete(row._id);
+    // Warehouse export settings and runs, and project clone records (docs/DATA-EXPORT.md,
+    // docs/PROJECTS.md).
+    const exports = await ctx.db
+      .query("warehouseExports")
+      .withIndex("by_project", (q) => q.eq("projectId", projectId))
+      .take(10);
+    for (const config of exports) await deleteExport(ctx, config);
+    const projectClones = [
+      ...(await ctx.db
+        .query("projectClones")
+        .withIndex("by_target", (q) => q.eq("targetProjectId", projectId))
+        .take(100)),
+      ...(await ctx.db
+        .query("projectClones")
+        .withIndex("by_source", (q) => q.eq("sourceProjectId", projectId))
+        .take(100)),
+    ];
+    for (const row of projectClones) await ctx.db.delete(row._id);
+    // The project's theme and its images (convex/branding.ts).
+    const branding = await ctx.db
+      .query("branding")
+      .withIndex("by_project", (q) => q.eq("projectId", projectId))
+      .unique();
+    if (branding) {
+      for (const file of [branding.logoStorageId, branding.faviconStorageId]) {
+        if (file) await ctx.storage.delete(file);
+      }
+      await ctx.db.delete(branding._id);
+    }
     await ctx.db.delete(projectId);
     for (const environment of environments) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeEnvironment, {

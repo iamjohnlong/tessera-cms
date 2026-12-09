@@ -12,10 +12,13 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { For, Loading, Show } from "solid-js";
+import { AppsNavGroup } from "~/components/apps/AppLocations";
+import { BrandLogo } from "~/components/branding/BrandLogo";
 import {
   ENVIRONMENT_ITEM_PREFIX,
   EnvironmentMenuGroup,
 } from "~/components/environments/EnvironmentMenuGroup";
+import { productName } from "~/lib/branding";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { Monogram } from "./AppShell";
@@ -33,13 +36,15 @@ function ProjectIcon(props: { name: string }) {
   );
 }
 
-/** Sidebar header outside a project: the product mark. */
+/** Sidebar header outside a project: the product mark, or the install's theme (THEMING.md). */
 export function BrandHeader() {
   return (
     <div class={`${sidebarItemClass("lg")} hover:bg-transparent`}>
-      <Monogram text="Tessera" />
+      <BrandLogo class="size-8">
+        <Monogram text={productName()} />
+      </BrandLogo>
       <span class="flex min-w-0 flex-col leading-tight">
-        <span class="truncate font-semibold">Tessera</span>
+        <span class="truncate font-semibold">{productName()}</span>
         <span class="truncate text-xs text-muted">Studio</span>
       </span>
     </div>
@@ -102,7 +107,9 @@ export function ProjectSwitcher() {
         class={sidebarItemClass("lg")}
         aria-label={`Project: ${workspace().project.name}`}
       >
-        <Monogram text={workspace().project.name} />
+        <BrandLogo class="size-8">
+          <Monogram text={workspace().project.name} />
+        </BrandLogo>
         <span class="flex min-w-0 flex-1 flex-col leading-tight">
           <span class="truncate font-semibold">{workspace().project.name}</span>
           <span class="truncate text-xs text-muted">{workspace().environment.displayName}</span>
@@ -266,6 +273,8 @@ export function ProjectNavigation() {
           )}
         />
       </SidebarGroup>
+      {/* Apps: their pages (components/apps, docs/APPS.md); hidden when no app has one. */}
+      <AppsNavGroup />
       <SidebarGroup label="Build">
         <SidebarItem
           label="Schema"
@@ -322,6 +331,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/_authed/projects/$slug/releases/$releaseId": "Release",
   "/_authed/projects/$slug/suggestions/": "Suggestions",
   "/_authed/projects/$slug/suggestions/$runId": "Agent run",
+  "/_authed/projects/$slug/apps/$installationId": "App",
 };
 const CRUMB_LINK = "truncate transition-colors hover:text-ink";
 

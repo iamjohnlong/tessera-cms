@@ -1,0 +1,276 @@
+import { useNavigate } from "@tanstack/solid-router";
+import {
+  createHost,
+  frameTransport,
+  type Host,
+  HostError,
+  type HostHandlers,
+} from "@tessera/app-sdk/host";
+import { type AppLocation, locationUrl } from "@tessera/app-sdk/manifest";
+import type { AppContext, JsonObject, JsonValue } from "@tessera/app-sdk/protocol";
+import { useConvexMutation } from "@tessera/convex-solid";
+import { Icon } from "@tessera/ui";
+import { toast } from "@ui-sdk/solid/toast";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { api } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
+import { useWorkspace } from "~/lib/workspace";
+import { effectiveScopes, type InstalledApp, studioTheme, toJson } from "./apps";
+import { openAppDialog, pickAssetsForApp, pickEntriesForApp } from "./overlays";
+
+const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
+
+/**
+ * The sandbox every app frame gets: scripts, forms and new tabs. Never `allow-same-origin`: the
+ * frame's origin stays opaque, so it can't reach the Studio's storage or session.
+ */
+const SANDBOX = "allow-scripts allow-forms allow-popups";
+
+/** A frame's height before the app reports its own, by location. */
+const START_HEIGHT: Record<AppLocation["type"], number> = {
+  field: 56,
+  fieldCell: 36,
+  sidebar: 160,
+  page: 640,
+  dashboard: 200,
+  entryAction: 320,
+  bulkAction: 320,
+};
+
+/** Session tokens by installation and environment, shared by an app's frames until they expire. */
+const sessions = new Map<string, Promise<{ token: string; expiresAt: number }>>();
+
+/**
+ * One app frame (docs/APPS.md): a sandboxed iframe on the app's origin, the handshake, and every
+ * request the app makes, checked by `@tessera/app-sdk/host` (method, params and scopes) before
+ * a handler runs. Toasts, dialogs, pickers, navigation and API sessions work everywhere;
+ * `handlers` adds what the location offers (a field's value, the open entry…). `watch` pushes
+ * changes to the app as events.
+ */
+export function AppFrame(props: {
+  app: InstalledApp;
+  location: AppLocation;
+  /** The page loaded: the location's own unless a dialog opens another. */
+  path?: string;
+  /** The frame's accessible name. */
+  title: string;
+  locale: string;
+  context?: () => Pick<AppContext, "field" | "entry" | "selection" | "dialog">;
+  handlers?: HostHandlers;
+  watch?: {
+    fieldValue?: () => JsonValue | undefined;
+    fieldErrors?: () => string[];
+    fieldDisabled?: () => boolean;
+    entryData?: () => JsonObject;
+  };
+  class?: string;
+}) {
+  const workspace = useWorkspace();
+  const navigate = useNavigate();
+  const startSession = useConvexMutation(api.apps.startSession);
+  const [height, setHeight] = createSignal(
+    props.location.height ?? START_HEIGHT[props.location.type],
+  );
+  const src = () => locationUrl(props.app.manifest.baseUrl, props.path ?? props.location.path);
+  const scopes = () => effectiveScopes(props.app, workspace().permissions);
+  let frame: HTMLIFrameElement | undefined;
+  let host: Host | undefined;
+
+  const modelIdOf = (apiId: string) =>
+    workspace().snapshot.models.find((model) => model.apiId === apiId)?.id;
+
+  const session = async () => {
+    const environmentId = workspace().environment._id;
+    const key = `${props.app._id}:${environmentId}`;
+    const cached = sessions.get(key);
+    const current = cached ? await cached.catch(() => null) : null;
+    if (current && current.expiresAt - 120_000 > Date.now()) return current;
+    const started = startSession({ installationId: props.app._id, environmentId });
+    sessions.set(key, started);
+    try {
+      return await started;
+    } catch (error) {
+      sessions.delete(key);
+      throw error;
+    }
+  };
+
+  const common: HostHandlers = {
+    "frame.resize": ({ height: next }) => {
+      setHeight(Math.min(Math.max(next, 24), 4000));
+      return null;
+    },
+    "toast.show": ({ message, description, tone }) => {
+      toast(message, {
+        ...(description ? { description } : {}),
+        type: tone === "error" ? "error" : tone === "success" ? "success" : "info",
+      });
+      return null;
+    },
+    "dialog.open": async ({ path, title, size, params }) => {
+      const context = props.context?.() ?? {};
+      const result = await openAppDialog({
+        app: props.app,
+        location: props.location,
+        path,
+        title: title ?? props.app.manifest.name,
+        locale: props.locale,
+        size: size ?? "medium",
+        params: params ?? null,
+        context: {
+          ...(context.entry ? { entry: context.entry } : {}),
+          ...(context.selection ? { selection: context.selection } : {}),
+        },
+        handlers: props.handlers ?? {},
+      });
+      return { result };
+    },
+    "picker.entry": async ({ models, multiple }) => {
+      const modelIds = (models ?? []).map((apiId) => {
+        const id = modelIdOf(apiId);
+        if (!id) throw new HostError("NOT_FOUND", `There's no model ${apiId}`);
+        return id;
+      });
+      const entryIds = await pickEntriesForApp({
+        modelIds:
+          modelIds.length > 0
+            ? modelIds
+            : workspace()
+                .snapshot.models.filter((model) => model.kind !== "component")
+                .map((model) => model.id),
+        multiple: multiple ?? false,
+        title: `Choose for ${props.app.manifest.name}`,
+      });
+      return { entryIds };
+    },
+    "picker.asset": async ({ multiple, mimeTypes }) => ({
+      assetIds: await pickAssetsForApp({
+        multiple: multiple ?? false,
+        mimeTypes,
+        title: `Choose for ${props.app.manifest.name}`,
+      }),
+    }),
+    navigate: async (target) => {
+      const slug = workspace().project.slug;
+      const search = { env: workspace().environment.apiId };
+      if (target.to === "page") {
+        await navigate({
+          to: "/projects/$slug/apps/$installationId",
+          params: { slug, installationId: props.app._id },
+          search,
+        });
+      } else if (!modelIdOf(target.modelApiId)) {
+        throw new HostError("NOT_FOUND", `There's no model ${target.modelApiId}`);
+      } else if (target.to === "model") {
+        await navigate({
+          to: "/projects/$slug/content/$modelApiId",
+          params: { slug, modelApiId: target.modelApiId },
+          search,
+        });
+      } else {
+        await navigate({
+          to: "/projects/$slug/content/$modelApiId/$entryId",
+          params: { slug, modelApiId: target.modelApiId, entryId: target.entryId },
+          search,
+        });
+      }
+      return null;
+    },
+    "api.session": async () => {
+      if (!SITE_URL) throw new HostError("UNSUPPORTED", "The Content API URL isn't configured");
+      try {
+        const { token, expiresAt } = await session();
+        return { url: SITE_URL, token, expiresAt };
+      } catch (error) {
+        const appError = toAppError(error);
+        throw new HostError(appError.code, appError.message);
+      }
+    },
+  };
+
+  onSettled(() => {
+    if (!frame) return;
+    host = createHost({
+      transport: frameTransport(frame),
+      context: () => ({
+        app: {
+          id: props.app.manifest.id,
+          name: props.app.manifest.name,
+          installationId: props.app._id,
+          config: toJson(props.app.config) as JsonObject,
+        },
+        location: { type: props.location.type, path: props.path ?? props.location.path },
+        project: { slug: workspace().project.slug, name: workspace().project.name },
+        environment: { apiId: workspace().environment.apiId },
+        locale: props.locale,
+        theme: studioTheme(),
+        scopes: scopes(),
+        ...props.context?.(),
+      }),
+      // Location handlers come last: a field's own setValue, a dialog's close.
+      handlers: { ...common, ...props.handlers },
+      onError: (method, error) => console.error(`App ${props.app.manifest.id}: ${method}`, error),
+    });
+    return () => host?.destroy();
+  });
+
+  createEffect(studioTheme, (theme) => host?.emit("theme", { theme }));
+  createEffect(
+    () => props.locale,
+    (locale) => host?.emit("locale", { locale }),
+  );
+  createEffect(
+    () => props.watch?.fieldValue?.(),
+    (value) => {
+      if (value !== undefined) host?.emit("field.value", { value });
+    },
+  );
+  createEffect(
+    () => props.watch?.fieldErrors?.(),
+    (errors) => {
+      if (errors) host?.emit("field.errors", { errors });
+    },
+  );
+  createEffect(
+    () => props.watch?.fieldDisabled?.(),
+    (disabled) => {
+      if (disabled !== undefined) host?.emit("field.disabled", { disabled });
+    },
+  );
+  createEffect(
+    () => props.watch?.entryData?.(),
+    (data) => {
+      if (data) host?.emit("entry.data", { data });
+    },
+  );
+
+  return (
+    <Show
+      when={src()}
+      fallback={
+        <p class="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
+          <Icon name="x" class="size-3.5" />
+          {props.app.manifest.name} has no page here
+        </p>
+      }
+    >
+      {(url) => (
+        <div class={`relative min-w-0 ${props.class ?? ""}`}>
+          <iframe
+            ref={(element) => {
+              frame = element;
+            }}
+            src={url()}
+            title={props.title}
+            sandbox={SANDBOX}
+            allow=""
+            referrerpolicy="no-referrer"
+            loading={props.location.type === "fieldCell" ? "lazy" : undefined}
+            class="block w-full border-0 bg-transparent"
+            style={{ height: `${height()}px` }}
+          />
+        </div>
+      )}
+    </Show>
+  );
+}

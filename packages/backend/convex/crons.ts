@@ -63,4 +63,11 @@ crons.interval(
   {},
 );
 
+// Health (convex/health.ts, docs/OBSERVABILITY.md): proves scheduled jobs run.
+crons.interval("health heartbeat", { minutes: 1 }, internal.health.heartbeat, {});
+// Warehouse export (convex/warehouseExports.ts, docs/DATA-EXPORT.md): starts due runs.
+crons.interval("start due warehouse exports", { minutes: 5 }, internal.warehouseExports.sweep, {});
+// Apps (convex/apps.ts, docs/APPS.md): session tokens of people using apps expire.
+crons.interval("purge expired app sessions", { hours: 1 }, internal.apps.purgeExpiredSessions, {});
+
 export default crons;

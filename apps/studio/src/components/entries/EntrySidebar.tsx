@@ -6,6 +6,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { EntrySuggestionsCard } from "~/components/agents/EntrySuggestionsCard";
+import { EntryAppPanels } from "~/components/apps/EntryApps";
 import { BrandCard } from "~/components/brand/EntryBrand";
 import { HierarchyCard } from "~/components/hierarchy/HierarchyParts";
 import { EntryScheduleCard } from "~/components/publishing/EntryPublishing";
@@ -52,6 +53,8 @@ export function EntrySidebar(props: {
       <EntrySuggestionsCard entryId={props.entry.id} />
       {/* Brand kit issues, quick fixes and "Check with AI" (components/brand). */}
       <BrandCard />
+      {/* Apps' sidebar panels (components/apps, docs/APPS.md). */}
+      <EntryAppPanels model={props.model} />
       <Tabs<"comments" | "history">
         value={props.panel}
         onValueChange={(value) => value && props.onPanelChange(value)}

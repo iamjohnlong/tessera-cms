@@ -18,6 +18,7 @@ import { actorGuard } from "./lib/contentRules";
 import { embeddingConfig } from "./lib/embeddings";
 import { localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
+import { logEvent } from "./lib/log";
 import {
   type HitSummary,
   hitSummaryV,
@@ -587,6 +588,13 @@ export const recordFailure = internalMutation({
     const failures = settings.failures + 1;
     const delay = backoffMs(failures);
     const lastError = message.slice(0, 500);
+    // For log streams (docs/OBSERVABILITY.md).
+    logEvent("error", "semantic.sync_failed", {
+      environment: environmentId,
+      mode,
+      failures,
+      error: lastError,
+    });
     if (mode === "feed") {
       await ctx.db.patch(settings._id, { failures, lastError, syncScheduledAt: Date.now() });
       await ctx.scheduler.runAfter(delay, internal.semantic.sync, { environmentId });

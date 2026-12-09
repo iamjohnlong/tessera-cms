@@ -17,6 +17,7 @@ import {
 import { printConfig } from "./codegen";
 import { ConfigError, resolveConfig, type TesseraConfig } from "./config";
 import { ENV_USAGE, runEnv, runQueries } from "./environments";
+import { LISTEN_USAGE, runListen } from "./listen";
 import { loadConfig, loadMigration } from "./load";
 import { httpMigrationApi, runMigration } from "./migrate";
 import { planSchema } from "./plan";
@@ -37,6 +38,7 @@ Commands:
   import   Import a bundle, or another CMS's export, into the environment
   lint     Check the schema's health (see below)
   schema   Import models from another environment or a template (see below)
+  listen   Forward webhook events to a local URL while developing (see below)
 
 Options:
   --config <path>  The config file (default: tessera.config.ts)
@@ -62,7 +64,9 @@ ${ENV_USAGE}
 
 ${TRANSFER_USAGE}
 
-${SCHEMA_USAGE}`;
+${SCHEMA_USAGE}
+
+${LISTEN_USAGE}`;
 
 const SETTINGS_KEYS = [
   "locales",
@@ -290,7 +294,9 @@ async function main(argv: string[]): Promise<number> {
           ? ENV_USAGE
           : command === "lint" || command === "schema"
             ? SCHEMA_USAGE
-            : USAGE,
+            : command === "listen"
+              ? LISTEN_USAGE
+              : USAGE,
     );
     return 0;
   }
@@ -313,6 +319,8 @@ async function main(argv: string[]): Promise<number> {
       return await runLint(rest);
     case "schema":
       return await runSchema(rest);
+    case "listen":
+      return await runListen(rest);
     default:
       console.error(`Unknown command "${command}".\n\n${USAGE}`);
       return 1;

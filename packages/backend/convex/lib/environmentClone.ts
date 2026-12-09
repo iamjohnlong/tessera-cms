@@ -45,16 +45,21 @@ interface CloneMappings {
   save(kind: Mapped, sourceId: string, targetId: string): Promise<void>;
 }
 
-/** Inserts copies of `rows` into the target environment. */
+/** Inserts copies of `rows` into the target environment (and project, for project clones). */
 async function insertCopies<T extends TableNames>(
   ctx: MutationCtx,
   table: T,
   rows: Doc<T>[],
   environmentId: Id<"environments">,
+  projectId: Id<"projects">,
 ): Promise<void> {
   for (const { _id, _creationTime, ...row } of rows) {
     // A row of `table` with another environment is still a row of `table`.
-    const copy = { ...row, environmentId } as unknown as WithoutSystemFields<Doc<T>>;
+    const copy = {
+      ...row,
+      environmentId,
+      ...("projectId" in row ? { projectId } : {}),
+    } as unknown as WithoutSystemFields<Doc<T>>;
     await ctx.db.insert(table, copy);
   }
 }
@@ -67,6 +72,10 @@ export interface CloneOptions {
   includeVersions: boolean;
   includeFreezes: boolean;
   userId: string;
+  /** Project clones (convex/projectClones.ts): the new project; absent: the source's own. */
+  targetProjectId?: Id<"projects">;
+  /** Project clones: whether it's the new project's primary environment. */
+  isPrimary?: boolean;
 }
 
 /**
@@ -79,7 +88,7 @@ export async function startClone(
   options: CloneOptions,
 ): Promise<{ environmentId: Id<"environments">; cloneId: Id<"environmentClones"> }> {
   const { source, userId } = options;
-  const projectId = source.projectId;
+  const projectId = options.targetProjectId ?? source.projectId;
   await assertNameFree(ctx, projectId, options.apiId);
   const displayName = options.displayName.trim() || options.apiId;
   if (displayName.length > 64) fail("VALIDATION_FAILED", "Names can be up to 64 characters");
@@ -88,7 +97,7 @@ export async function startClone(
     projectId,
     apiId: options.apiId,
     displayName,
-    isPrimary: false,
+    isPrimary: options.isPrimary ?? false,
     schemaVersion: source.schemaVersion,
     defaultLocale: source.defaultLocale,
     locales: source.locales,
@@ -105,8 +114,8 @@ export async function startClone(
       .withIndex("by_env_enumId", (q) => q.eq("environmentId", source._id))
       .take(SETTINGS_LIMIT),
   ]);
-  await insertCopies(ctx, "models", models, environmentId);
-  await insertCopies(ctx, "enumerations", enumerations, environmentId);
+  await insertCopies(ctx, "models", models, environmentId, projectId);
+  await insertCopies(ctx, "enumerations", enumerations, environmentId, projectId);
   const [taxonomies, terms] = await Promise.all([
     ctx.db
       .query("taxonomies")
@@ -123,8 +132,8 @@ export async function startClone(
       `This environment has more than ${MAX_CLONE_TERMS} taxonomy terms, more than a clone copies`,
     );
   }
-  await insertCopies(ctx, "taxonomies", taxonomies, environmentId);
-  await insertCopies(ctx, "taxonomyTerms", terms, environmentId);
+  await insertCopies(ctx, "taxonomies", taxonomies, environmentId, projectId);
+  await insertCopies(ctx, "taxonomyTerms", terms, environmentId, projectId);
   const [glossaries, brandKits, publicAccess, workflows, previewUrls, views, freezes] =
     await Promise.all([
       ctx.db
@@ -158,19 +167,20 @@ export async function startClone(
             .take(SETTINGS_LIMIT)
         : Promise.resolve([]),
     ]);
-  await insertCopies(ctx, "glossaries", glossaries, environmentId);
-  await insertCopies(ctx, "brandKits", brandKits, environmentId);
-  await insertCopies(ctx, "publicAccess", publicAccess, environmentId);
-  await insertCopies(ctx, "workflows", workflows, environmentId);
-  await insertCopies(ctx, "previewUrls", previewUrls, environmentId);
+  await insertCopies(ctx, "glossaries", glossaries, environmentId, projectId);
+  await insertCopies(ctx, "brandKits", brandKits, environmentId, projectId);
+  await insertCopies(ctx, "publicAccess", publicAccess, environmentId, projectId);
+  await insertCopies(ctx, "workflows", workflows, environmentId, projectId);
+  await insertCopies(ctx, "previewUrls", previewUrls, environmentId, projectId);
   // Personal views stay with their owner's environment; shared ones are part of the setup.
   await insertCopies(
     ctx,
     "contentViews",
     views.filter((view) => view.shared),
     environmentId,
+    projectId,
   );
-  await insertCopies(ctx, "contentFreezes", freezes, environmentId);
+  await insertCopies(ctx, "contentFreezes", freezes, environmentId, projectId);
   // Remote sources keep their stable ids, so the cloned fields read them; their secrets are
   // sealed per source id and copy as they are (docs/REMOTE-CONTENT.md). Caches stay behind.
   const remoteSources = await ctx.db
@@ -182,6 +192,7 @@ export async function startClone(
     "remoteSources",
     remoteSources.map(({ accessToken: _token, ...row }) => row),
     environmentId,
+    projectId,
   );
 
   const now = Date.now();
@@ -212,6 +223,7 @@ export async function startClone(
     details: {
       apiId: options.apiId,
       from: source.apiId,
+      ...(projectId !== source.projectId ? { fromProject: source.projectId } : {}),
       content: options.includeContent,
       versions: options.includeContent && options.includeVersions,
     },
@@ -307,7 +319,11 @@ export async function cloneBatch(
       ...asset
     } of page.page) {
       if (await map.load("asset", _id)) continue;
-      const assetId = await ctx.db.insert("assets", { ...asset, environmentId: target });
+      const assetId = await ctx.db.insert("assets", {
+        ...asset,
+        projectId: clone.projectId,
+        environmentId: target,
+      });
       const created = asset.tags?.length ? await ctx.db.get(assetId) : null;
       if (created) await setAssetTags(ctx, created, asset.tags ?? []);
       await map.save("asset", _id, assetId);
@@ -326,7 +342,7 @@ export async function cloneBatch(
     for (const entry of page.page) {
       if (entry.deletedAt !== undefined || (await map.load("entry", entry._id))) continue;
       const entryId = await ctx.db.insert("entries", {
-        projectId: entry.projectId,
+        projectId: clone.projectId,
         environmentId: target,
         modelId: entry.modelId,
         createdBy: entry.createdBy,
@@ -404,7 +420,7 @@ export async function cloneBatch(
         for (const version of versions) {
           if (have.has(`${version.revision}/${version.stage}/${version.locale}`)) continue;
           await ctx.db.insert("entryVersions", {
-            projectId: version.projectId,
+            projectId: clone.projectId,
             environmentId: target,
             entryId: entry._id,
             revision: version.revision,
@@ -436,6 +452,7 @@ export async function cloneBatch(
       const image = imageAssetId ? await map.load("asset", imageAssetId) : null;
       await ctx.db.insert("componentPresets", {
         ...preset,
+        projectId: clone.projectId,
         environmentId: target,
         data: await mapStored(snapshot, preset.componentId, preset.data, map),
         ...(image ? { imageAssetId: image as Id<"assets"> } : {}),

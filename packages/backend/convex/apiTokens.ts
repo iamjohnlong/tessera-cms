@@ -9,6 +9,7 @@ import {
   TOKEN_LOOKUP_LENGTH,
   TOKEN_PREFIX,
 } from "./lib/apiTokens";
+import { onAppTokenRevoked } from "./lib/apps";
 import { audit } from "./lib/audit";
 import { assertNotBroader, roleRestrictions } from "./lib/contentRules";
 import { cacheTag, enqueuePurge } from "./lib/delivery";
@@ -44,6 +45,8 @@ const tokenV = v.object({
   roleId: v.optional(v.id("roles")),
   /** The environment alias the token follows (ENV-02); it reads whatever the alias points at. */
   alias: v.optional(v.string()),
+  /** The app installation this is the token of ("App: <name>", docs/APPS.md). */
+  appInstallationId: v.optional(v.id("appInstallations")),
 });
 
 export const list = query({
@@ -187,6 +190,8 @@ export const revoke = mutation({
     });
     // CDN purges (lib/delivery.ts): the edge mustn't keep answering the revoked token.
     await enqueuePurge(ctx, token.environmentId, [cacheTag.token(tokenId)], "token.revoke");
+    // Apps (lib/apps.ts): an app's token takes its users' session tokens with it.
+    await onAppTokenRevoked(ctx, token);
     return null;
   },
 });

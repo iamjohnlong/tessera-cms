@@ -14,6 +14,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
 import { AliasesCard } from "~/components/environments/AliasesCard";
 import { EnvironmentsCard } from "~/components/environments/EnvironmentsCard";
+import { CloneStatusCard } from "~/components/projects/CloneProgress";
+import { CopyProjectCard } from "~/components/projects/CopyProjectCard";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -52,9 +54,12 @@ export function GeneralSection() {
           </DetailRow>
         </dl>
       </Card>
+      {/* Project clones and saved templates (components/projects, docs/PROJECTS.md). */}
+      <CloneStatusCard projectId={project()._id} />
       {/* Environments, clones, aliases and schema comparison (components/environments). */}
       <EnvironmentsCard />
       <AliasesCard />
+      <CopyProjectCard />
       <Show when={workspace().permissions.includes("project:admin")}>
         <DangerZone />
       </Show>

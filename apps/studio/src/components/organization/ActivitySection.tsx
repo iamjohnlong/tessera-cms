@@ -94,6 +94,10 @@ const ACTIONS: Record<
     label: "Group deleted",
     describe: (d) => `deleted the group${quoted(d.displayName)}`,
   },
+  "branding.update": {
+    label: "Theme changed",
+    describe: (d) => (d.reset ? "reset the Studio's theme" : "changed the Studio's theme"),
+  },
 };
 
 const TARGET_TYPES: Record<string, string> = {
@@ -101,6 +105,7 @@ const TARGET_TYPES: Record<string, string> = {
   ssoConnection: "SSO connection",
   scimToken: "SCIM token",
   group: "Group",
+  branding: "Theme",
 };
 
 const RANGES = [

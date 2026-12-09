@@ -35,6 +35,7 @@ import {
   syncEntry,
 } from "./lib/externalSearch";
 import { searchModelV, searchProviderV, searchReindexV } from "./lib/externalSearchSchema";
+import { logEvent } from "./lib/log";
 import { publicReader, publicTargetV } from "./lib/publicAccess";
 import { checkRemoteUrl, RemoteFetchError } from "./lib/remoteFetch";
 import { searchEngine } from "./lib/searchAdapters";
@@ -764,6 +765,13 @@ export const failRun = internalMutation({
       errors: [{ at: now, message: text }, ...state.errors].slice(0, MAX_KEPT_ERRORS),
       leaseId: undefined,
       leaseUntil: undefined,
+    });
+    // For log streams (docs/OBSERVABILITY.md).
+    logEvent("error", "search.sync_failed", {
+      config: configId,
+      environment: state.environmentId,
+      attempt: state.attempts + 1,
+      error: text,
     });
     await ctx.scheduler.runAfter(delay, internal.externalSearch.run, { configId });
     return null;

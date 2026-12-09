@@ -5,11 +5,12 @@ import { convexQuery } from "@tessera/convex-solid";
 import type { ModelDef } from "@tessera/core";
 import { CheckboxControl, Icon, Skeleton, tableClasses } from "@tessera/ui";
 import { For, Loading, Show } from "solid-js";
+import { AppFieldCell } from "~/components/apps/AppLocations";
 import { AssetThumb } from "~/components/assets/AssetThumb";
 import { entryTitle } from "~/components/entries/EntryEditor";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
-import { FieldCell, type Row, SystemCell } from "./cells";
+import { type Row, SystemCell } from "./cells";
 import { columnLabel, columnOf } from "./ViewControls";
 
 const ROW_CELL = "px-4 py-3 align-middle";
@@ -128,7 +129,8 @@ export function EntryTable(props: {
                               return typeof value === "string" ? (
                                 <SystemCell column={value} row={row} />
                               ) : (
-                                <FieldCell
+                                // Apps: a field's table-cell location, if its app has one.
+                                <AppFieldCell
                                   model={props.model}
                                   field={value}
                                   row={row}

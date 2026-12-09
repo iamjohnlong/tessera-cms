@@ -29,6 +29,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, Match, Show, Switch } from "solid-js";
 import { RunAgentButton } from "~/components/agents/RunAgentDialog";
+import { BulkAppActions } from "~/components/apps/AppLocations";
 import { BulkDuplicateButton } from "~/components/entries/BulkDuplicate";
 import { AddToReleaseButton } from "~/components/publishing/AddToReleaseDialog";
 import { BulkStageActions } from "~/components/stages/BulkStageActions";
@@ -137,6 +138,13 @@ export function BulkActions(props: {
           selectedIds={props.selectedIds}
           disabled={busy()}
           onDone={props.onDone}
+        />
+        {/* Apps' bulk actions (components/apps, docs/APPS.md). */}
+        <BulkAppActions
+          model={props.model}
+          locale={props.locale}
+          selectedIds={props.selectedIds}
+          disabled={busy()}
         />
         <Show when={workspace().permissions.includes("content:delete")}>
           <Button

@@ -25,6 +25,7 @@ import {
 } from "@ui-sdk/solid/menu";
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show } from "solid-js";
+import { DashboardApps } from "~/components/apps/AppLocations";
 import { UpcomingCard } from "~/components/publishing/Agenda";
 import { WaitingCard } from "~/components/workflows/WaitingCard";
 import { api } from "~/lib/convex";
@@ -95,6 +96,8 @@ function ProjectHome() {
             <RecentlyEdited overview={overview.data} />
             {/* The next scheduled publishes and releases (components/publishing). */}
             <UpcomingCard />
+            {/* Apps' dashboard widgets (components/apps, docs/APPS.md). */}
+            <DashboardApps />
           </div>
           <div class="flex min-w-0 flex-col gap-6">
             <GettingStarted overview={overview.data} />

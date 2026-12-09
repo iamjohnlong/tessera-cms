@@ -17,4 +17,20 @@ describe("webhook signatures", () => {
     expect(await verifyWebhook({ secret, signature: "garbage", body, now })).toBe(false);
     expect(await verifyWebhook({ secret, signature: undefined, body, now })).toBe(false);
   });
+
+  it("read the signature from fetch or Node-style headers", async () => {
+    const signature = await signWebhook(secret, timestamp, body);
+    const fetchHeaders = new Headers({ "tessera-signature": signature });
+    expect(await verifyWebhook({ secret, headers: fetchHeaders, body, now })).toBe(true);
+    expect(
+      await verifyWebhook({ secret, headers: { "Tessera-Signature": [signature] }, body, now }),
+    ).toBe(true);
+    expect(await verifyWebhook({ secret, headers: {}, body, now })).toBe(false);
+    // Signed six minutes ago: outside the default window, inside a wider one.
+    const old = await signWebhook(secret, timestamp - 360, body);
+    expect(await verifyWebhook({ secret, signature: old, body, now })).toBe(false);
+    expect(await verifyWebhook({ secret, signature: old, body, now, toleranceSeconds: 600 })).toBe(
+      true,
+    );
+  });
 });

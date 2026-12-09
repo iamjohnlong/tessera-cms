@@ -19,6 +19,50 @@ Webhooks send an HTTP `POST` to your service when content changes, for example t
 
 A webhook can be limited to some **models** and some **stages**. Model and stage filters only apply to entry events; deletes match every stage.
 
+It can also be limited to the **sources** that caused the event (**Caused by**):
+
+| Source   | Who                                                                       |
+| -------- | ------------------------------------------------------------------------- |
+| `member` | Someone in the Studio (agents and apps working in the Studio act as them) |
+| `token`  | A request with an API token (REST, GraphQL, MCP, the CLI)                 |
+| `app`    | A request with an installed app's token                                   |
+| `public` | A request without a token (public API access, which is read-only today)   |
+
+The event's `actor.type` is its source.
+
+## Presets
+
+**Start from** fills a new webhook in for a common receiver:
+
+| Preset                       | Sends                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| Generic                      | The standard event below                                                           |
+| Slack message                | `text` and `blocks` for a Slack incoming webhook URL, with a link to the entry     |
+| Discord message              | `content` and an embed for a Discord channel webhook URL                           |
+| Vercel / Netlify deploy hook | A small JSON body to a deploy (build) hook URL, which rebuilds the site on publish |
+
+## Payload templates
+
+Turn on **Custom payload template** to send your own JSON instead of the standard event. A template is JSON whose strings hold `{{ expression }}` placeholders over the event (the fields below, plus `links.studio`, where the entry or asset opens in the Studio):
+
+```json
+{
+  "text": "{{ entry.model }} “{{ data.title | default: entry.id }}” was {{ type }}",
+  "tags": "{{ data.tags }}",
+  "url": "{{ links.studio }}"
+}
+```
+
+- An expression is a path (`entry.model`, `data.tags[0]`) or a literal (`"text"`, `'text'`, `42`, `true`, `null`), then filters: `default: <value>`, `upper`, `lower`, `capitalize`, `truncate: <n>`, `join: <separator>`, `json`, `length`, `first`, `last`, `urlencode`, `replace: <find>, <with>`.
+- A string that is exactly one placeholder keeps the value's type (`"{{ data.tags }}"` is an array); otherwise values become text. Missing paths are `null` (empty in text).
+- Templates are data, not code: paths read only the event's own fields (`__proto__`, `prototype` and `constructor` are refused), templates are at most 16 KB with 200 placeholders, and a rendered body over 256 KB isn't sent. A delivery whose template can't be rendered is logged as failed with the reason.
+
+**Preview** under the template renders it on the server against a sample event (the newest entry of the first chosen model, in the event you pick) before you save, and **Send test** sends that sample, as `webhook.test` with `"test": true`.
+
+## Custom headers
+
+**Headers** adds request headers, e.g. `Authorization` for a receiver that wants a token. Values are stored encrypted (the deployment needs `TESSERA_ENCRYPTION_KEY`, see docs/SSO.md) and never shown again; leave a value empty to keep it. Tessera's own headers (`Content-Type`, `User-Agent`, `Tessera-*`, …) can't be replaced.
+
 ## Requests
 
 Each request is JSON:
@@ -62,7 +106,7 @@ export async function POST(request: Request) {
   const body = await request.text();
   const genuine = await verifyWebhook({
     secret: process.env.TESSERA_WEBHOOK_SECRET ?? "",
-    signature: request.headers.get("Tessera-Signature"),
+    headers: request.headers, // or signature: request.headers.get("Tessera-Signature")
     body,
     // toleranceSeconds: 300 (the default)
   });
@@ -77,9 +121,20 @@ export async function POST(request: Request) {
 
 A delivery succeeds when the receiver answers with a 2xx status within 10 seconds. Redirects count as failures. Failed deliveries are retried after 30 seconds, 2 minutes, 10 minutes, 1 hour and 6 hours, six attempts in all. After that the delivery is marked failed. Answer quickly and do slow work afterwards.
 
-**Deliveries** on each webhook lists every delivery with its status, attempts, response status, response time, request body and the start of the response. **Redeliver** sends the same body again as a new delivery. Disabling a webhook stops new events, and pending retries fail. Deliveries are kept for 30 days. Deleting a webhook deletes its deliveries.
+**Deliveries** on each webhook lists every delivery, filterable by status and event, with its status, attempts, response status, response time, request body and the start of the response. **Redeliver** sends the same body again as a new delivery. Disabling a webhook stops new events, and pending retries fail. Deliveries are kept for 30 days. Deleting a webhook deletes its deliveries.
 
 Events are queued in the same transaction as the change, so a webhook fires only for changes that were saved. Deliveries can arrive out of order when retries are involved; compare `createdAt` if order matters.
+
+## Local development: `tessera listen`
+
+Receivers on your machine can't be reached from a cloud deployment. `tessera listen` (packages/cli) brings the events to them, with no public tunnel:
+
+```sh
+TESSERA_URL=https://<deployment>.convex.site TESSERA_TOKEN=tsr_… \
+  tessera listen --forward http://localhost:3001/api/webhook [--events entry.publish,entry.unpublish] [--models Post] [--webhook "Rebuild website"]
+```
+
+It starts a session (a webhook marked **CLI listener** in the Studio) for the token's environment, prints the session's signing secret, subscribes to its deliveries over the deployment's WebSocket and POSTs each one, signed like a real delivery, to `--forward`. Every forward shows in the session's delivery log, where **Redeliver** sends it again. `--webhook` copies an existing webhook's filters and payload template so you can try them locally. The token needs `settings:write`. The session ends with Ctrl+C, or 90 seconds after the CLI stops (it beats every 30 seconds). If the deployment's own URL isn't reachable from your machine, pass `--convex-url`.
 
 ## Network
 

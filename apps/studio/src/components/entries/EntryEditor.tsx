@@ -43,6 +43,7 @@ import {
 } from "solid-js";
 import { EntryRunAgentDialog } from "~/components/agents/RunAgentDialog";
 import { openRunAgent } from "~/components/agents/shared";
+import { createEntryApps, EntryAppMenuItems, EntryAppsContext } from "~/components/apps/EntryApps";
 import {
   BrandKitFeed,
   createEntryBrand,
@@ -401,6 +402,16 @@ export function EntryEditor(props: {
   // Review workflows: the step pill, moves in place of Publish, and locked steps.
   const workflow = createEntryWorkflow(() => props.model.id, savedId);
   const autosaving = () => Boolean(props.entry || createdId()) && canSave();
+  // Apps (components/apps, docs/APPS.md): field, sidebar and action frames read the form and set
+  // fields through it, so their edits autosave like typing does.
+  const entryApps = createEntryApps({
+    model: () => props.model,
+    entryId: () => savedId(),
+    locale: () => props.locale,
+    values: () => form.values(),
+    setValue: (apiId, value) => form.setValue(apiId, value),
+    locked: (apiId) => !canSave() || fieldLocked(apiId),
+  });
   const autosave = async () => {
     if (busy()) return;
     if (!isDirty()) {
@@ -758,28 +769,30 @@ export function EntryEditor(props: {
 
   /** A panel's fields, then its sections. */
   const renderPanel = (panel: FieldPanel) => (
-    <EntryBrandContext value={brand}>
-      <LockedFields value={fieldLocked}>
-        {/* Content permissions and conditions: hidden fields aren't shown at all. */}
-        <For each={panel.fields.filter(shows)}>
-          {(field) => renderField(field, createConditionalField(field, conditionStates))}
-        </For>
-        <For each={panel.sections}>
-          {(section) => (
-            <Show when={section.fields.some(shows)}>
-              <FieldSection
-                group={section.group}
-                errors={countErrors(form.errors(), section.fields)}
-              >
-                <For each={section.fields.filter(shows)}>
-                  {(field) => renderField(field, createConditionalField(field, conditionStates))}
-                </For>
-              </FieldSection>
-            </Show>
-          )}
-        </For>
-      </LockedFields>
-    </EntryBrandContext>
+    <EntryAppsContext value={entryApps}>
+      <EntryBrandContext value={brand}>
+        <LockedFields value={fieldLocked}>
+          {/* Content permissions and conditions: hidden fields aren't shown at all. */}
+          <For each={panel.fields.filter(shows)}>
+            {(field) => renderField(field, createConditionalField(field, conditionStates))}
+          </For>
+          <For each={panel.sections}>
+            {(section) => (
+              <Show when={section.fields.some(shows)}>
+                <FieldSection
+                  group={section.group}
+                  errors={countErrors(form.errors(), section.fields)}
+                >
+                  <For each={section.fields.filter(shows)}>
+                    {(field) => renderField(field, createConditionalField(field, conditionStates))}
+                  </For>
+                </FieldSection>
+              </Show>
+            )}
+          </For>
+        </LockedFields>
+      </EntryBrandContext>
+    </EntryAppsContext>
   );
 
   return (
@@ -1145,6 +1158,8 @@ export function EntryEditor(props: {
                     </MenuItemIcon>
                     Copy ID
                   </MenuItem>
+                  {/* Apps' entry actions, each opening the app in a dialog (components/apps). */}
+                  <EntryAppMenuItems bridge={entryApps} />
                   <Show when={can("content:delete") && access.canDelete()}>
                     <MenuSeparator />
                     <MenuItem
@@ -1310,7 +1325,9 @@ export function EntryEditor(props: {
           </Show>
         </form>
         <Show when={!compareLocale()}>
-          <EntryBrandContext value={brand}>{props.aside}</EntryBrandContext>
+          <EntryAppsContext value={entryApps}>
+            <EntryBrandContext value={brand}>{props.aside}</EntryBrandContext>
+          </EntryAppsContext>
         </Show>
       </div>
       <Show when={savedId()}>

@@ -54,20 +54,39 @@ function equalStrings(a: string, b: string): boolean {
   return difference === 0;
 }
 
+/** Request headers as a fetch `Headers` or a Node-style record (any case, maybe repeated). */
+export type WebhookHeaders =
+  | { get(name: string): string | null }
+  | Record<string, string | string[] | undefined>;
+
+/** The `Tessera-Signature` header out of `headers`, whatever their shape. */
+function signatureOf(headers: WebhookHeaders): string | undefined {
+  if (typeof headers.get === "function") return headers.get(SIGNATURE_HEADER) ?? undefined;
+  const name = SIGNATURE_HEADER.toLowerCase();
+  const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1];
+  return Array.isArray(entry) ? entry[0] : typeof entry === "string" ? entry : undefined;
+}
+
 /**
  * Whether a webhook request is genuine: its signature matches the raw `body` and the secret,
  * and it was signed within `toleranceSeconds` (5 minutes by default) of now, so old requests
- * can't be replayed. Pass the body exactly as received, before parsing it.
+ * can't be replayed. Pass the body exactly as received, before parsing it, and either the
+ * `Tessera-Signature` header's value (`signature`) or all the request's `headers`.
  */
-export async function verifyWebhook(options: {
-  secret: string;
-  signature: string | null | undefined;
-  body: string;
-  toleranceSeconds?: number;
-  now?: number;
-}): Promise<boolean> {
+export async function verifyWebhook(
+  options: {
+    secret: string;
+    body: string;
+    toleranceSeconds?: number;
+    now?: number;
+  } & (
+    | { signature: string | null | undefined; headers?: undefined }
+    | { headers: WebhookHeaders; signature?: undefined }
+  ),
+): Promise<boolean> {
+  const header = options.headers ? signatureOf(options.headers) : options.signature;
   const parts = new Map(
-    (options.signature ?? "").split(",").map((part) => {
+    (header ?? "").split(",").map((part) => {
       const [key = "", ...value] = part.trim().split("=");
       return [key, value.join("=")] as const;
     }),

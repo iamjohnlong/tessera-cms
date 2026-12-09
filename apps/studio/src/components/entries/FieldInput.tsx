@@ -22,6 +22,7 @@ import {
 import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
 import { Textarea } from "@ui-sdk/solid/textarea";
 import { For, Match, Show, Switch } from "solid-js";
+import { AppFieldInput, useFieldApp } from "~/components/apps/EntryApps";
 import { AssetField } from "~/components/assets/AssetField";
 import {
   ExternalReferenceField,
@@ -152,9 +153,26 @@ export function FieldInput(props: {
   // A localized value is written in the locale's direction; shared values (slugs, URLs) and the
   // labels around them stay left to right.
   const dir = () => (props.field.localized ? textDirection(props.locale) : undefined);
+  // Apps: a field assigned to an app's field location is edited in its frame (components/apps).
+  const fieldApp = useFieldApp(() => props.field);
 
   return (
     <Switch>
+      <Match when={fieldApp()}>
+        {(at) => (
+          <AppFieldInput
+            at={at()}
+            field={props.field}
+            path={props.path}
+            value={props.value}
+            onValueChange={props.onValueChange}
+            errors={props.errors}
+            locale={props.locale}
+            addon={props.addon}
+            inherited={props.inherited}
+          />
+        )}
+      </Match>
       <Match when={widget() === "reference"}>
         <ReferenceField
           {...common()}

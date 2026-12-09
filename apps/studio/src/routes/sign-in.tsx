@@ -8,6 +8,7 @@ import {
   useConvex,
   useConvexAuth,
 } from "@tessera/convex-solid";
+import { signInPanel } from "@tessera/core";
 import { Button, Icon, type IconName, PasswordField, TextField } from "@tessera/ui";
 import {
   SegmentedControl,
@@ -23,6 +24,8 @@ import {
   type OAuthProvider,
 } from "~/components/auth/providers";
 import { SsoSignIn } from "~/components/auth/SsoSignIn";
+import { BrandLogo } from "~/components/branding/BrandLogo";
+import { DEFAULT_PRODUCT_NAME, productName, studioTheme } from "~/lib/branding";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -156,8 +159,12 @@ function SignInPage() {
         <div class="flex w-full max-w-[22rem] flex-col gap-7">
           <div class="flex flex-col gap-5">
             <span class="flex items-center gap-2.5 lg:hidden">
-              <TesseraMark class="size-8" />
-              <span class="text-[0.9375rem] font-semibold tracking-tight">Tessera Studio</span>
+              <BrandLogo class="size-8">
+                <TesseraMark class="size-8" />
+              </BrandLogo>
+              <span class="text-[0.9375rem] font-semibold tracking-tight">
+                {productName()} Studio
+              </span>
             </span>
             <div class="flex flex-col gap-1.5">
               <h1 class="text-2xl font-semibold tracking-tight">
@@ -268,7 +275,9 @@ function SignInPage() {
             </div>
           </div>
           <p class="text-center text-xs text-muted">
-            Tessera is open source and self-hosted. Your content stays on your own deployment.
+            {productName() === DEFAULT_PRODUCT_NAME
+              ? "Tessera is open source and self-hosted. Your content stays on your own deployment."
+              : "Powered by Tessera: open source and self-hosted. Your content stays on your own deployment."}
           </p>
         </div>
       </div>
@@ -404,23 +413,48 @@ const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
   },
 ];
 
-/** The product side of the page on wide screens: the mark, what Tessera is, and why. */
+/**
+ * The product side of the page on wide screens: the mark, what Tessera is, and why. Tessera's
+ * purple by default; a theme's accent (docs/THEMING.md) recolours its glows, and its secondary
+ * text is made as strong as that accent needs for 4.5:1 contrast (core `signInPanel`).
+ */
 function BrandPanel() {
+  const panel = () => {
+    const accent = studioTheme().accentColor;
+    return accent ? signInPanel(accent) : null;
+  };
+  const muted = () => {
+    const colors = panel();
+    return colors ? { color: `rgb(255 255 255 / ${colors.mutedAlpha})` } : undefined;
+  };
+  const glows = () => {
+    const colors = panel();
+    if (!colors) return undefined;
+    const glow = (percent: number) => `color-mix(in srgb, ${colors.glow} ${percent}%, transparent)`;
+    return {
+      "background-image": `radial-gradient(60rem 40rem at 0% 0%, ${glow(colors.glowAlpha * 100)}, transparent 60%), radial-gradient(40rem 30rem at 100% 100%, ${glow(30)}, transparent 60%)`,
+    };
+  };
   return (
     <aside class="relative hidden overflow-hidden border-r border-white/10 bg-zinc-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
       <div
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_40rem_at_0%_0%,rgb(99_102_241/0.45),transparent_60%),radial-gradient(40rem_30rem_at_100%_100%,rgb(168_85_247/0.35),transparent_60%)]"
+        style={glows()}
       />
       <div
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)] bg-[linear-gradient(to_right,rgb(255_255_255/0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.06)_1px,transparent_1px)] bg-[size:2.5rem_2.5rem]"
       />
       <span class="relative flex items-center gap-3">
-        <TesseraMark class="size-9" />
+        <BrandLogo class="size-9">
+          <TesseraMark class="size-9" />
+        </BrandLogo>
         <span class="flex flex-col leading-tight">
-          <span class="font-semibold tracking-tight">Tessera</span>
-          <span class="text-xs text-white/60">Studio</span>
+          <span class="font-semibold tracking-tight">{productName()}</span>
+          <span class="text-xs text-white/60" style={muted()}>
+            Studio
+          </span>
         </span>
       </span>
       <div class="relative flex max-w-md flex-col gap-8">
@@ -428,7 +462,7 @@ function BrandPanel() {
           <p class="text-[2rem] leading-tight font-semibold tracking-tight text-balance">
             Structured content, composed piece by piece.
           </p>
-          <p class="text-[0.9375rem] text-white/65">
+          <p class="text-[0.9375rem] text-white/65" style={muted()}>
             The open-source headless CMS on Convex: GraphQL-native, real-time, and yours to host.
           </p>
         </div>
@@ -437,18 +471,24 @@ function BrandPanel() {
             {(item) => (
               <li class="flex gap-3">
                 <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15 ring-inset">
-                  <Icon name={item.icon} class="size-4 text-indigo-200" />
+                  <span class={panel() ? "flex" : "flex text-indigo-200"} style={muted()}>
+                    <Icon name={item.icon} class="size-4" />
+                  </span>
                 </span>
                 <span class="flex flex-col">
                   <span class="text-sm font-medium">{item.title}</span>
-                  <span class="text-[0.8125rem] text-white/60">{item.text}</span>
+                  <span class="text-[0.8125rem] text-white/60" style={muted()}>
+                    {item.text}
+                  </span>
                 </span>
               </li>
             )}
           </For>
         </ul>
       </div>
-      <p class="relative text-xs text-white/45">MIT licensed · Built on Convex</p>
+      <p class="relative text-xs text-white/45" style={muted()}>
+        MIT licensed · Built on Convex
+      </p>
     </aside>
   );
 }

@@ -1,0 +1,75 @@
+{
+  "name": "@tessera/app-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Build Tessera Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./protocol": "./src/protocol.ts",
+    "./manifest": "./src/manifest.ts",
+    "./host": "./src/host.ts",
+    "./react": "./src/react.ts",
+    "./solid": "./src/solid.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./protocol": {
+        "types": "./dist/types/protocol.d.ts",
+        "default": "./dist/protocol.js"
+      },
+      "./manifest": {
+        "types": "./dist/types/manifest.d.ts",
+        "default": "./dist/manifest.js"
+      },
+      "./host": {
+        "types": "./dist/types/host.d.ts",
+        "default": "./dist/host.js"
+      },
+      "./react": {
+        "types": "./dist/types/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "./solid": {
+        "types": "./dist/types/solid.d.ts",
+        "default": "./dist/solid.js"
+      }
+    },
+    "unpkg": "./dist/tessera-app-sdk.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "solid-js": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@typescript/native": "catalog:",
+    "esbuild": "catalog:",
+    "react": "catalog:",
+    "solid-js": "catalog:",
+    "vitest": "catalog:"
+  }
+}

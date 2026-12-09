@@ -1,0 +1,43 @@
+{
+  "id": "hello",
+  "name": "Hello Tessera",
+  "description": "A sample app: star ratings for number fields, a word count panel, text tools for an entry, and a schema overview.",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "permissions": ["content:read", "content:update", "schema:read"],
+  "locations": [
+    { "type": "field", "path": "field.html", "fieldTypes": ["int", "float"], "height": 40 },
+    { "type": "fieldCell", "path": "cell.html", "height": 24 },
+    { "type": "sidebar", "path": "sidebar.html", "title": "Word count" },
+    { "type": "entryAction", "path": "action.html", "title": "Text tools" },
+    { "type": "bulkAction", "path": "bulk.html", "title": "Selection summary" },
+    { "type": "page", "path": "page.html", "title": "Schema overview" },
+    {
+      "type": "dashboard",
+      "path": "page.html?view=widget",
+      "title": "Schema at a glance",
+      "height": 120
+    }
+  ],
+  "config": [
+    { "key": "maxStars", "label": "Number of stars", "type": "number", "default": 5 },
+    {
+      "key": "accent",
+      "label": "Star colour",
+      "type": "select",
+      "default": "amber",
+      "options": [
+        { "value": "amber", "label": "Amber" },
+        { "value": "indigo", "label": "Indigo" },
+        { "value": "rose", "label": "Rose" }
+      ]
+    },
+    {
+      "key": "wordsPerMinute",
+      "label": "Reading speed",
+      "type": "number",
+      "description": "Words a minute, for the reading time.",
+      "default": 220
+    }
+  ]
+}

@@ -29,7 +29,9 @@ export type InstanceAuditAction =
   | "scimToken.revoke"
   | "group.create"
   | "group.update"
-  | "group.delete";
+  | "group.delete"
+  // Studio theming (convex/branding.ts, docs/THEMING.md)
+  | "branding.update";
 
 export async function instanceAudit(
   ctx: MutationCtx,

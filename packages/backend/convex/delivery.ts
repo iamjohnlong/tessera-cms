@@ -27,6 +27,7 @@ import {
 } from "./lib/delivery";
 import { purgeResultV, purgeStatusV } from "./lib/deliverySchema";
 import { fail } from "./lib/errors";
+import { logEvent } from "./lib/log";
 import { canSealSecrets, sealSecret } from "./lib/secrets";
 
 /**
@@ -326,6 +327,15 @@ export const finish = internalMutation({
       ...(ok ? { completedAt: Date.now() } : { lastError }),
     };
     await ctx.db.patch(purgeId, patch);
+    // One structured line per attempt, for log streams (docs/OBSERVABILITY.md).
+    logEvent(ok ? "info" : retrying ? "warn" : "error", "cdn.purge", {
+      purge: purgeId,
+      environment: purge.environmentId,
+      tags: purge.tags.length,
+      attempt: attempts,
+      outcome: ok ? "done" : retrying ? "retrying" : "failed",
+      error: ok ? undefined : lastError,
+    });
     if (retrying) {
       await ctx.scheduler.runAfter(
         PURGE_RETRY_DELAYS_MS[attempts - 1] ?? 0,

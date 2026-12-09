@@ -323,8 +323,8 @@ All AI features use the user's own provider key via the Convex Agent component. 
 - **OPS-01 (P1):** Docker Compose self-host: the Convex open-source backend (SQLite or Postgres) plus the Studio. Also one-command deploy to Convex Cloud with Vercel, Netlify or Cloudflare for the Studio. Origin: PL, D, N.
 - **OPS-02 (P1):** backups and restore via Convex snapshot export/import, scheduled backups documented. Origin: H.
 - **OPS-03 (P2):** usage dashboard: API calls by token, model and day; storage and bandwidth. Origin: H, C.
-- **OPS-04 (P2):** log streaming and OpenTelemetry via Convex log streams; health page. Origin: C.
-- **OPS-05 (P2):** data warehouse export via Convex streaming export (Fivetran, Airbyte, S3/Iceberg). Origin: N.
+- **OPS-04 (P2):** structured JSON logs (Convex log streams on Convex Pro; `npx convex logs` or container output self-hosted), OpenTelemetry traces and metrics over OTLP/HTTP, and a health page plus `/health` endpoint. Origin: C.
+- **OPS-05 (P2):** data warehouse export: JSON Lines snapshots and incremental change files to S3, R2 or MinIO. Convex's own streaming export (Fivetran; S3/Iceberg on Convex Pro) also works; its Airbyte connector only imports. Origin: N.
 
 ## 21. Projects & organization
 

@@ -93,9 +93,11 @@ export async function readSettings(
 ): Promise<Settings> {
   const [roles, webhooks, workflows, previewUrls] = await Promise.all([
     projectRoles(ctx, environment.projectId),
+    // `tessera listen` sessions are temporary, not configuration.
     ctx.db
       .query("webhooks")
       .withIndex("by_env", (q) => q.eq("environmentId", environment._id))
+      .filter((q) => q.eq(q.field("listener"), undefined))
       .take(100),
     ctx.db
       .query("workflows")

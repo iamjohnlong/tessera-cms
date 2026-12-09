@@ -1,14 +1,19 @@
-import type { WebhookEvent } from "@tessera/core";
+import {
+  renderWebhookTemplate,
+  WEBHOOK_BODY_MAX_LENGTH,
+  type WebhookEvent,
+  type WebhookSource,
+  WebhookTemplateError,
+} from "@tessera/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { cacheTag, enqueuePurge } from "./delivery";
 
 /** The actor id prefix of changes made with an API token. */
 export const TOKEN_ACTOR = "token:";
-
-/** Payloads larger than this are sent without the entry's data. */
-const MAX_BODY_LENGTH = 256 * 1024;
+/** The actor id of anonymous requests (public API access), for the `public` source. */
+export const PUBLIC_ACTOR = "public";
 
 export interface WebhookEventInput {
   environment: Doc<"environments">;
@@ -45,9 +50,31 @@ export interface WebhookEventInput {
   loadData?: () => Promise<unknown>;
 }
 
+/**
+ * Who caused a change: an API token (`app` when the token belongs to an installed app), an
+ * anonymous request, or a member of the project.
+ */
+export async function webhookSource(ctx: QueryCtx, actorId: string): Promise<WebhookSource> {
+  if (actorId === PUBLIC_ACTOR) return "public";
+  if (!actorId.startsWith(TOKEN_ACTOR)) return "member";
+  const tokenId = ctx.db.normalizeId("apiTokens", actorId.slice(TOKEN_ACTOR.length));
+  const token = tokenId ? await ctx.db.get(tokenId) : null;
+  // App tokens carry their installation (apps.ts); read it untyped so this stays optional.
+  return token && Object.hasOwn(token, "appInstallationId") ? "app" : "token";
+}
+
 /** Whether a webhook wants this event. */
-function matches(webhook: Doc<"webhooks">, input: WebhookEventInput): boolean {
+function matches(
+  webhook: Doc<"webhooks">,
+  input: WebhookEventInput,
+  source: WebhookSource,
+): boolean {
   if (!webhook.enabled || !webhook.events.includes(input.event)) return false;
+  // An ended `tessera listen` session waits for its clean-up; it gets nothing more.
+  if (webhook.listener && webhook.listener.expiresAt <= Date.now()) return false;
+  if (webhook.sources && webhook.sources.length > 0 && !webhook.sources.includes(source)) {
+    return false;
+  }
   const { entry } = input;
   if (!entry) return true;
   if (webhook.modelIds.length > 0 && !webhook.modelIds.includes(entry.modelId)) return false;
@@ -56,7 +83,49 @@ function matches(webhook: Doc<"webhooks">, input: WebhookEventInput): boolean {
   );
 }
 
-/** Queues a delivery of `body` to a webhook and schedules its first attempt. */
+/**
+ * Links templates can use (`links.studio`): where the event's entry or asset opens in the
+ * Studio.
+ */
+export function eventLinks(
+  projectSlug: string | null,
+  environmentApiId: string,
+  entry?: { id: string; modelApiId: string },
+): { studio: string | null } {
+  if (!projectSlug) return { studio: null };
+  // The Studio's URL: the same `SITE_URL` sign-in uses (convex/auth.ts).
+  const site = process.env.SITE_URL ?? "http://localhost:3000";
+  const base = `${site}/projects/${encodeURIComponent(projectSlug)}`;
+  const env = `?env=${encodeURIComponent(environmentApiId)}`;
+  return {
+    studio: entry
+      ? `${base}/content/${encodeURIComponent(entry.modelApiId)}/${entry.id}${env}`
+      : `${base}/assets${env}`,
+  };
+}
+
+/**
+ * The request body for a webhook: its template rendered against the event, or the event. A
+ * template that can't be rendered gives an error instead, logged as a failed delivery.
+ */
+export function webhookBody(
+  webhook: Pick<Doc<"webhooks">, "template">,
+  event: Record<string, unknown>,
+  links: { studio: string | null },
+): { body: string } | { error: string } {
+  if (webhook.template === undefined) return { body: JSON.stringify(event) };
+  try {
+    return { body: renderWebhookTemplate(webhook.template, { ...event, links }) };
+  } catch (error) {
+    if (error instanceof WebhookTemplateError) return { error: error.message };
+    throw error;
+  }
+}
+
+/**
+ * Queues a delivery of `body` to a webhook and schedules its first attempt. `tessera listen`
+ * sessions fetch theirs (webhookListeners.ts) instead of being sent them.
+ */
 export async function queueDelivery(
   ctx: MutationCtx,
   webhook: Doc<"webhooks">,
@@ -72,8 +141,30 @@ export async function queueDelivery(
     status: "pending",
     attempts: 0,
   });
-  await ctx.scheduler.runAfter(0, internal.webhooks.deliver, { deliveryId });
+  if (!webhook.listener) {
+    await ctx.scheduler.runAfter(0, internal.webhooks.deliver, { deliveryId });
+  }
   return deliveryId;
+}
+
+/** Logs a delivery whose template couldn't be rendered: failed, with the reason, never sent. */
+export async function logTemplateFailure(
+  ctx: MutationCtx,
+  webhook: Doc<"webhooks">,
+  event: string,
+  error: string,
+): Promise<Id<"webhookDeliveries">> {
+  return await ctx.db.insert("webhookDeliveries", {
+    projectId: webhook.projectId,
+    environmentId: webhook.environmentId,
+    webhookId: webhook._id,
+    event,
+    body: "",
+    status: "failed",
+    attempts: 0,
+    lastAttemptAt: Date.now(),
+    responseText: `The payload template couldn't be rendered: ${error}`,
+  });
 }
 
 /**
@@ -86,25 +177,32 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
     const environmentId = input.environment._id;
     await enqueuePurge(ctx, environmentId, [cacheTag.environment(environmentId)], input.event);
   }
-  const webhooks = (
-    await ctx.db
-      .query("webhooks")
-      .withIndex("by_env", (q) => q.eq("environmentId", input.environment._id))
-      .take(100)
-  ).filter((webhook) => matches(webhook, input));
+  const candidates = await ctx.db
+    .query("webhooks")
+    .withIndex("by_env", (q) => q.eq("environmentId", input.environment._id))
+    .take(100);
+  if (!candidates.some((webhook) => webhook.enabled && webhook.events.includes(input.event))) {
+    return;
+  }
+  const source = await webhookSource(ctx, input.actorId);
+  const webhooks = candidates.filter((webhook) => matches(webhook, input, source));
   if (webhooks.length === 0) return;
 
   const project = await ctx.db.get(input.environment.projectId);
+  const projectSlug = project?.slug ?? null;
   const base = {
     id: `evt_${crypto.randomUUID().replace(/-/g, "")}`,
     type: input.event,
     createdAt: new Date().toISOString(),
-    project: { id: input.environment.projectId, slug: project?.slug ?? null },
+    project: { id: input.environment.projectId, slug: projectSlug },
     environment: input.environment.apiId,
-    // API tokens act as `token:<id>`; everyone else is a member.
-    actor: input.actorId.startsWith(TOKEN_ACTOR)
-      ? { type: "token", id: input.actorId.slice(TOKEN_ACTOR.length) }
-      : { type: "member", id: input.actorId },
+    // API tokens act as `token:<id>` (apps' tokens too); everyone else is a member.
+    actor: {
+      type: source,
+      id: input.actorId.startsWith(TOKEN_ACTOR)
+        ? input.actorId.slice(TOKEN_ACTOR.length)
+        : input.actorId,
+    },
     ...(input.entry
       ? {
           entry: {
@@ -119,17 +217,35 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
     ...(input.transition ? { transition: input.transition } : {}),
     ...(input.alias ? { alias: input.alias } : {}),
   };
-  const plain = JSON.stringify(base);
-  let withData: string | undefined;
+  const links = eventLinks(
+    projectSlug,
+    input.environment.apiId,
+    input.entry ? { id: input.entry.id, modelApiId: input.entry.modelApiId } : undefined,
+  );
+  let plain: string | undefined;
+  let data: { value: unknown; json: string } | undefined;
   for (const webhook of webhooks) {
-    let body = plain;
+    let event: Record<string, unknown> = base;
     if (webhook.includePayload && input.loadData) {
-      withData ??= JSON.stringify({ ...base, data: (await input.loadData()) ?? null });
-      body =
-        withData.length <= MAX_BODY_LENGTH
-          ? withData
-          : JSON.stringify({ ...base, dataTruncated: true });
+      if (!data) {
+        const value = (await input.loadData()) ?? null;
+        data = { value, json: JSON.stringify({ ...base, data: value }) };
+      }
+      event =
+        data.json.length <= WEBHOOK_BODY_MAX_LENGTH
+          ? { ...base, data: data.value }
+          : { ...base, dataTruncated: true };
     }
+    if (webhook.template !== undefined) {
+      const result = webhookBody(webhook, event, links);
+      if ("error" in result) await logTemplateFailure(ctx, webhook, input.event, result.error);
+      else await queueDelivery(ctx, webhook, input.event, result.body);
+      continue;
+    }
+    // The standard payload: the same text for every webhook that gets it.
+    if (event === base) plain ??= JSON.stringify(base);
+    const body =
+      event === base ? (plain ?? "") : "data" in event && data ? data.json : JSON.stringify(event);
     await queueDelivery(ctx, webhook, input.event, body);
   }
 }

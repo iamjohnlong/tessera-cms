@@ -113,5 +113,10 @@ catalog:
   wrangler: 4.171.1
   "@cloudflare/workers-types": 5.20261205.1
 
+  # App SDK (packages/app-sdk): its React bindings are type-checked against these; apps bring
+  # their own React (an optional peer dependency).
+  react: 19.3.1
+  "@types/react": 19.3.3
+
 minimumReleaseAgeExclude:
   - "@fontsource-variable/inter@5.3.1"

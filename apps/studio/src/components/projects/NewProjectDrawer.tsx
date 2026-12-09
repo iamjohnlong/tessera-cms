@@ -17,6 +17,7 @@ import { z } from "zod";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { SavedSampleSwitch, SavedTemplateTiles } from "./SavedTemplates";
 
 /** Each starter template's tile icon, by template id. */
 const TEMPLATE_ICONS: Record<string, IconName> = {
@@ -182,6 +183,11 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
                     );
                   }}
                 </For>
+                {/* Templates saved from projects (convex/savedTemplates.ts, docs/PROJECTS.md). */}
+                <SavedTemplateTiles
+                  value={form.values().template}
+                  onSelect={(id) => form.setValue("template", id)}
+                />
               </div>
             </fieldset>
             <Show when={(selected()?.samples.length ?? 0) > 0}>
@@ -193,6 +199,11 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
                 onCheckedChange={(checked) => form.setValue("sampleContent", checked)}
               />
             </Show>
+            <SavedSampleSwitch
+              value={form.values().template}
+              checked={form.values().sampleContent}
+              onCheckedChange={(checked) => form.setValue("sampleContent", checked)}
+            />
           </div>
           <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
             <DrawerClose>Cancel</DrawerClose>

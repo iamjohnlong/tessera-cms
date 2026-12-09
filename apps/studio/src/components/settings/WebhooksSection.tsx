@@ -1,6 +1,13 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera/convex-solid";
-import { WEBHOOK_EVENTS, type WebhookEvent } from "@tessera/core";
+import {
+  WEBHOOK_EVENTS,
+  WEBHOOK_PRESETS,
+  WEBHOOK_SOURCES,
+  type WebhookEvent,
+  type WebhookPreset,
+  type WebhookSource,
+} from "@tessera/core";
 import {
   Badge,
   Button,
@@ -11,8 +18,10 @@ import {
   IconButton,
   MultiSelectField,
   RelativeTime,
+  SelectField,
   SwitchField,
   TextField,
+  Toolbar,
   tableClasses,
 } from "@tessera/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
@@ -26,12 +35,14 @@ import {
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, Loading, Show } from "solid-js";
+import { createEffect, createSignal, For, Loading, Show } from "solid-js";
+import { CodeField } from "~/components/remote/remoteUi";
 import { Spinner } from "~/components/Spinner";
-import { api } from "~/lib/convex";
+import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { FilterSelect } from "./AuditSection";
 import {
   type Confirmation,
   ConfirmDialog,
@@ -44,6 +55,28 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "./parts";
+
+const SOURCE_LABELS: Record<WebhookSource, string> = {
+  member: "Members (Studio)",
+  token: "API tokens",
+  app: "Apps",
+  public: "Public API (no token)",
+};
+
+/** A template to start from when switching to a custom payload. */
+const STARTER_TEMPLATE = `{
+  "event": "{{ type }}",
+  "model": "{{ entry.model }}",
+  "title": "{{ data.title | default: entry.id }}",
+  "url": "{{ links.studio }}"
+}`;
+
+const ALL = "all";
+
+/** The presets by id, for lookups by a stored or picked id. */
+const PRESETS: Record<string, WebhookPreset> = WEBHOOK_PRESETS;
+
+const DELIVERY_STATUSES = ["succeeded", "failed", "retrying", "pending"] as const;
 
 type Webhook = FunctionReturnType<typeof api.webhooks.list>[number];
 
@@ -157,6 +190,22 @@ export function WebhooksSection() {
                                 <Show when={!webhook.enabled}>
                                   <Badge>Disabled</Badge>
                                 </Show>
+                                <Show when={webhook.listener}>
+                                  {(listener) => (
+                                    <span
+                                      title={`A \`tessera listen\` session; it ends ${new Date(listener().expiresAt).toLocaleTimeString()} unless the CLI keeps it alive`}
+                                    >
+                                      <Badge tone="info">CLI listener</Badge>
+                                    </span>
+                                  )}
+                                </Show>
+                                <Show when={webhook.preset ? PRESETS[webhook.preset] : undefined}>
+                                  {(preset) => (
+                                    <Show when={webhook.preset !== "generic"}>
+                                      <Badge>{preset().label}</Badge>
+                                    </Show>
+                                  )}
+                                </Show>
                               </span>
                               <span
                                 class="truncate font-mono text-xs text-muted"
@@ -208,7 +257,7 @@ export function WebhooksSection() {
                               >
                                 Deliveries
                               </Button>
-                              <Show when={canWrite()}>
+                              <Show when={canWrite() && !webhook.listener}>
                                 <WebhookDrawer webhook={webhook} />
                               </Show>
                             </div>
@@ -257,6 +306,12 @@ interface WebhookValues extends Record<string, unknown> {
   stages: string[];
   includePayload: boolean;
   enabled: boolean;
+  preset: string;
+  sources: string[];
+  /** The payload template; "" sends the standard event. */
+  template: string;
+  /** `stored`: kept as it is when `value` stays empty. */
+  headers: { name: string; value: string; stored: boolean }[];
 }
 
 /** Adds a webhook, or edits `webhook` (including its signing secret). */
@@ -272,19 +327,35 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
   const initialValues = (): WebhookValues => ({
     name: props.webhook?.name ?? "",
     url: props.webhook?.url ?? "",
-    events: props.webhook?.events ?? ["entry.publish", "entry.unpublish", "entry.delete"],
+    events: props.webhook?.events ?? [...WEBHOOK_PRESETS.generic.events],
     modelIds: props.webhook?.modelIds ?? [],
     stages: props.webhook?.stages ?? [],
     includePayload: props.webhook?.includePayload ?? false,
     enabled: props.webhook?.enabled ?? true,
+    preset: props.webhook?.preset ?? "generic",
+    sources: props.webhook?.sources ?? [],
+    template: props.webhook?.template ?? "",
+    headers: (props.webhook?.headers ?? []).map(({ name }) => ({ name, value: "", stored: true })),
   });
 
   const form = createForm<WebhookValues>({
     defaultValues: initialValues(),
-    onSubmit: async (values) => {
+    onSubmit: async ({ preset, template, headers, ...values }) => {
+      const settings = {
+        ...values,
+        preset,
+        template: template.trim() === "" ? null : template,
+        headers: headers
+          .filter((header) => header.name.trim() !== "")
+          .map((header) =>
+            header.stored && header.value === ""
+              ? { name: header.name }
+              : { name: header.name, value: header.value },
+          ),
+      };
       try {
-        if (props.webhook) await update({ webhookId: props.webhook._id, ...values });
-        else await create({ environmentId: workspace().environment._id, ...values });
+        if (props.webhook) await update({ webhookId: props.webhook._id, ...settings });
+        else await create({ environmentId: workspace().environment._id, ...settings });
         toast(props.webhook ? "Webhook saved" : "Webhook added", { description: values.name });
         setOpen(false);
       } catch (cause) {
@@ -295,6 +366,12 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
       }
     },
   });
+  const headers = () => form.values().headers;
+  const setHeader = (index: number, patch: Partial<WebhookValues["headers"][number]>) =>
+    form.setValue(
+      "headers",
+      headers().map((header, at) => (at === index ? { ...header, ...patch } : header)),
+    );
 
   return (
     <FormDrawer
@@ -319,6 +396,25 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
       submitting={form.isSubmitting()}
     >
       <FormGroup title="Endpoint">
+        <Show when={!props.webhook}>
+          <SelectField
+            label="Start from"
+            description={PRESETS[form.values().preset]?.description}
+            options={Object.entries(WEBHOOK_PRESETS).map(([value, preset]) => ({
+              value,
+              label: preset.label,
+            }))}
+            value={form.values().preset}
+            onValueChange={(value) => {
+              const preset = value ? PRESETS[value] : undefined;
+              if (!value || !preset) return;
+              form.setValue("preset", value);
+              form.setValue("template", preset.template ?? "");
+              form.setValue("events", [...preset.events]);
+              form.setValue("includePayload", preset.includePayload);
+            }}
+          />
+        </Show>
         <TextField
           label="Name"
           placeholder="Rebuild website"
@@ -366,14 +462,119 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
           error={form.errors().stages}
           onValueChange={(value) => form.setValue("stages", value)}
         />
+        <MultiSelectField
+          label="Caused by"
+          description="Events from these sources only. Leave empty for any source."
+          placeholder="Any source"
+          options={WEBHOOK_SOURCES.map((source) => ({
+            value: source,
+            label: SOURCE_LABELS[source],
+          }))}
+          value={form.values().sources}
+          error={form.errors().sources}
+          onValueChange={(value) => form.setValue("sources", value)}
+        />
       </FormGroup>
-      <FormGroup title="Delivery">
+      <FormGroup title="Payload">
         <SwitchField
           label="Include entry data"
-          description="Adds the entry's fields (in the event's stage) to the request body."
+          description="Adds the entry's fields (in the event's stage) to the event, as data."
           checked={form.values().includePayload}
           onCheckedChange={(value) => form.setValue("includePayload", value)}
         />
+        <SwitchField
+          label="Custom payload template"
+          description="Send your own JSON, e.g. a chat message, instead of the standard event."
+          checked={form.values().template !== ""}
+          onCheckedChange={(value) => form.setValue("template", value ? STARTER_TEMPLATE : "")}
+        />
+        <Show when={form.values().template !== ""}>
+          <div class="flex flex-col gap-1.5">
+            <CodeField
+              label="Payload template"
+              language="json"
+              value={form.values().template}
+              onChange={(value) => form.setValue("template", value)}
+              description={
+                <>
+                  JSON with <code>{"{{ path | filter }}"}</code> placeholders over the event:{" "}
+                  <code>type</code>, <code>entry</code>, <code>data</code>, <code>actor</code>,{" "}
+                  <code>links.studio</code>…; filters: default, upper, lower, truncate, join, json,
+                  length, first, last, urlencode, replace.
+                </>
+              }
+            />
+            <Show when={form.errors().template}>
+              <p role="alert" class="m-0 text-xs text-red-600 dark:text-red-400">
+                {form.errors().template}
+              </p>
+            </Show>
+          </div>
+        </Show>
+        <PayloadPreview
+          environmentId={workspace().environment._id}
+          events={form.values().events}
+          template={form.values().template}
+          modelIds={form.values().modelIds}
+          includePayload={form.values().includePayload}
+        />
+      </FormGroup>
+      <FormGroup
+        title="Headers"
+        description="Extra request headers, e.g. a receiver's auth token. Values are stored encrypted and never shown again."
+      >
+        <For each={headers()} keyed={false}>
+          {(header, index) => (
+            <div class="flex items-end gap-2">
+              <div class="min-w-0 flex-1">
+                <TextField
+                  label={`Header ${index + 1} name`}
+                  placeholder="Authorization"
+                  value={header().name}
+                  onValueChange={(name) => setHeader(index, { name })}
+                />
+              </div>
+              <div class="min-w-0 flex-1">
+                <TextField
+                  label={`Header ${index + 1} value`}
+                  placeholder={header().stored ? "Unchanged" : "Bearer …"}
+                  value={header().value}
+                  onValueChange={(value) => setHeader(index, { value })}
+                />
+              </div>
+              <IconButton
+                icon="x"
+                variant="ghost"
+                label={`Remove header ${header().name || index + 1}`}
+                onClick={() =>
+                  form.setValue(
+                    "headers",
+                    headers().filter((_, at) => at !== index),
+                  )
+                }
+              />
+            </div>
+          )}
+        </For>
+        <Show when={form.errors().headers}>
+          <p role="alert" class="m-0 text-xs text-red-600 dark:text-red-400">
+            {form.errors().headers}
+          </p>
+        </Show>
+        <div>
+          <Button
+            size="sm"
+            disabled={headers().length >= 10}
+            onClick={() =>
+              form.setValue("headers", [...headers(), { name: "", value: "", stored: false }])
+            }
+          >
+            <Icon name="plus" class="size-3.5" />
+            Add header
+          </Button>
+        </div>
+      </FormGroup>
+      <FormGroup title="Delivery">
         <SwitchField
           label="Enabled"
           checked={form.values().enabled}
@@ -426,6 +627,80 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
   );
 }
 
+/**
+ * The request body a sample event would send, rendered on the server from the form's current
+ * settings (after typing pauses), so templates can be checked before saving.
+ */
+function PayloadPreview(props: {
+  environmentId: Id<"environments">;
+  events: string[];
+  template: string;
+  modelIds: string[];
+  includePayload: boolean;
+}) {
+  const [chosen, setChosen] = createSignal<string | null>(null);
+  const [template, setTemplate] = createSignal(props.template);
+  createEffect(
+    () => props.template,
+    (value) => {
+      const timer = window.setTimeout(() => setTemplate(value), 400);
+      return () => window.clearTimeout(timer);
+    },
+  );
+  const event = () => {
+    const picked = chosen();
+    return picked && props.events.includes(picked) ? picked : (props.events[0] ?? "entry.publish");
+  };
+  const preview = useQuery(() =>
+    convexQuery(api.webhooks.preview, {
+      environmentId: props.environmentId,
+      event: event(),
+      template: template().trim() === "" ? null : template(),
+      modelIds: props.modelIds,
+      includePayload: props.includePayload,
+    }),
+  );
+  return (
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-sm font-medium">Preview</span>
+        <FilterSelect
+          label="Sample event"
+          icon="zap"
+          value={event()}
+          onChange={setChosen}
+          options={(props.events.length > 0 ? props.events : ["entry.publish"]).map((value) => ({
+            value,
+            label: EVENT_LABELS[value as WebhookEvent] ?? value,
+          }))}
+        />
+      </div>
+      <Loading fallback={<RowsSkeleton rows={2} />}>
+        <Show
+          when={"body" in preview.data ? preview.data.body : null}
+          fallback={
+            <p
+              role="alert"
+              class="m-0 rounded-md border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+            >
+              {"error" in preview.data ? preview.data.error : ""}
+            </p>
+          }
+        >
+          {(body) => (
+            <pre class="m-0 max-h-64 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono text-xs">
+              {body()}
+            </pre>
+          )}
+        </Show>
+      </Loading>
+      <p class="m-0 text-xs text-muted">
+        Rendered against the newest entry of the first chosen model, or placeholders.
+      </p>
+    </div>
+  );
+}
+
 /** A webhook's deliveries, newest first, with their requests, answers and a redeliver button. */
 function DeliveriesDrawer(props: { webhook: Webhook | null; onClose: () => void }) {
   return (
@@ -447,9 +722,18 @@ function DeliveriesBody(props: { webhook: Webhook }) {
   const canWrite = () => workspace().permissions.includes("settings:write");
   const sendTest = useConvexMutation(api.webhooks.sendTest);
   const redeliver = useConvexMutation(api.webhooks.redeliver);
+  const [status, setStatus] = createSignal(ALL);
+  const [event, setEvent] = createSignal(ALL);
   const deliveries = createPaginatedQuery(
     api.webhooks.deliveries,
-    () => ({ webhookId: props.webhook._id }),
+    () => {
+      const known = DELIVERY_STATUSES.find((candidate) => candidate === status());
+      return {
+        webhookId: props.webhook._id,
+        ...(known ? { status: known } : {}),
+        ...(event() === ALL ? {} : { event: event() }),
+      };
+    },
     { initialNumItems: 20 },
   );
   const pretty = (body: string) => {
@@ -490,6 +774,32 @@ function DeliveriesBody(props: { webhook: Webhook }) {
         </div>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <Toolbar label="Delivery filters">
+          <FilterSelect
+            label="Status"
+            icon="circleCheck"
+            value={status()}
+            onChange={setStatus}
+            options={[
+              { value: ALL, label: "Any status" },
+              ...Object.entries(STATUSES).map(([value, { label }]) => ({ value, label })),
+            ]}
+          />
+          <FilterSelect
+            label="Event"
+            icon="zap"
+            value={event()}
+            onChange={setEvent}
+            options={[
+              { value: ALL, label: "Any event" },
+              ...[...props.webhook.events, "webhook.test"].map((value) => ({
+                value,
+                label: EVENT_LABELS[value as WebhookEvent] ?? "Test event",
+              })),
+            ]}
+          />
+        </Toolbar>
+        <div class="mt-4" />
         <Show when={deliveries.status() !== "LoadingFirstPage"} fallback={<Spinner />}>
           <Show
             when={deliveries.results().length > 0}

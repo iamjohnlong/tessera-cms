@@ -4,12 +4,14 @@ import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
-import { httpAction } from "./_generated/server";
+import { type ActionCtx, httpAction } from "./_generated/server";
 import { registerAssetRoutes } from "./lib/assetsHttp";
 import { registerConfigRoutes } from "./lib/configHttp";
 import { deliveryResponse } from "./lib/delivery";
 import { registerEnvironmentRoutes } from "./lib/environmentsHttp";
 import { searchProxy } from "./lib/externalSearchHttp";
+import { registerHealthRoutes } from "./lib/healthHttp";
+import { instrumented } from "./lib/httpObservability";
 import { handleMcp } from "./lib/mcp";
 import { HASH_PATTERN, sha256Hex } from "./lib/persistedQueries";
 import type { PublicTarget } from "./lib/publicAccess";
@@ -19,6 +21,7 @@ import { registerScimRoutes } from "./lib/scimHttp";
 import { registerSsoRoutes } from "./lib/ssoHttp";
 import { sourceMapRequestOf } from "./lib/stega";
 import { registerTransferRoutes } from "./lib/transferHttp";
+import { registerWebhookListenerRoutes } from "./lib/webhookListenersHttp";
 
 const http = httpRouter();
 
@@ -108,7 +111,7 @@ function persistedHash(id: unknown, extensions: unknown): string | undefined {
  * GraphQL Content API. `Authorization: Bearer <token>` picks the project and environment.
  * POST takes `{query, variables, operationName}`; GET takes the same as URL parameters.
  */
-const graphqlHandler = httpAction(async (ctx, request) => {
+const handleGraphql = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   const token = bearerToken(request);
   const target = token ? undefined : publicTarget(request);
   if (!token && !target) {
@@ -242,7 +245,10 @@ const graphqlHandler = httpAction(async (ctx, request) => {
   }
   // Cache-Control, ETag/304 and surrogate keys (lib/delivery.ts, docs/CACHING.md).
   return await deliveryResponse(request, result, CORS_HEADERS);
-});
+};
+
+// Request logs and spans (lib/httpObservability.ts, docs/OBSERVABILITY.md).
+const graphqlHandler = httpAction(instrumented("graphql", handleGraphql));
 
 const bearerToken = (request: Request) => {
   const authorization = request.headers.get("Authorization") ?? "";
@@ -266,7 +272,7 @@ const REST_PREFIX = "/rest/v1/";
  * REST Content API: `/rest/v1/<collection>[/<id>[/publish|/unpublish]]` and
  * `/rest/v1/openapi.json`. See `rest.ts`.
  */
-const restHandler = httpAction(async (ctx, request) => {
+const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   const token = bearerToken(request);
   const restError = (status: number, code: string, message: string) =>
     json(status, JSON.stringify({ error: { code, message } }));
@@ -382,13 +388,22 @@ const restHandler = httpAction(async (ctx, request) => {
   return result.status === 204
     ? new Response(null, { status: 204, headers: CORS_HEADERS })
     : await deliveryResponse(request, result, CORS_HEADERS);
-});
+};
+
+const restHandler = httpAction(instrumented("rest", handleRest));
 
 for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
   http.route({ pathPrefix: REST_PREFIX, method, handler: restHandler });
 }
 http.route({
   pathPrefix: REST_PREFIX,
+  method: "OPTIONS",
+  handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
+});
+// Apps (docs/APPS.md) call the Management API from the browser with their token: its
+// responses already carry CORS headers, and this answers their preflights.
+http.route({
+  pathPrefix: "/management/v1/",
   method: "OPTIONS",
   handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
 });
@@ -526,38 +541,39 @@ http.route({
 });
 
 /** MCP server for AI clients; see `lib/mcp.ts`. Only POST: there's no server-sent stream. */
+const handleMcpPost = async (ctx: ActionCtx, request: Request): Promise<Response> => {
+  const token = bearerToken(request);
+  if (!token) return unauthenticated();
+  const limited = await limitContentRequest(ctx, request, token, { kind: "mcp" });
+  if (limited) {
+    return rateLimited(limited.retryAfterMs, (message) => ({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32029, message, data: { code: "RATE_LIMITED" } },
+    }));
+  }
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return json(
+      400,
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32700, message: "Parse error" },
+      }),
+    );
+  }
+  const reply = await handleMcp(ctx, token, body);
+  return reply === null
+    ? new Response(null, { status: 202, headers: CORS_HEADERS })
+    : json(200, JSON.stringify(reply));
+};
 http.route({
   path: "/mcp",
   method: "POST",
-  handler: httpAction(async (ctx, request) => {
-    const token = bearerToken(request);
-    if (!token) return unauthenticated();
-    const limited = await limitContentRequest(ctx, request, token, { kind: "mcp" });
-    if (limited) {
-      return rateLimited(limited.retryAfterMs, (message) => ({
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32029, message, data: { code: "RATE_LIMITED" } },
-      }));
-    }
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return json(
-        400,
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: null,
-          error: { code: -32700, message: "Parse error" },
-        }),
-      );
-    }
-    const reply = await handleMcp(ctx, token, body);
-    return reply === null
-      ? new Response(null, { status: 202, headers: CORS_HEADERS })
-      : json(200, JSON.stringify(reply));
-  }),
+  handler: httpAction(instrumented("mcp", handleMcpPost)),
 });
 http.route({
   path: "/mcp",
@@ -657,5 +673,11 @@ registerScimRoutes(http);
 
 /** Asset files: stable public URLs and expiring signed URLs; see docs/ASSETS.md. */
 registerAssetRoutes(http);
+
+/** `GET /health` for uptime checks; see docs/OBSERVABILITY.md. */
+registerHealthRoutes(http);
+
+/** `tessera listen` sessions: `POST /management/v1/webhooks/listen`; see docs/WEBHOOKS.md. */
+registerWebhookListenerRoutes(http);
 
 export default http;

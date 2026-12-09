@@ -122,7 +122,19 @@ export type AuditAction =
   | "agent.cancel"
   | "agent.deleteRun"
   | "agent.approve"
-  | "agent.reject";
+  | "agent.reject"
+  // Apps (convex/apps.ts, docs/APPS.md)
+  | "app.install"
+  | "app.configure"
+  | "app.uninstall"
+  | "app.assignField"
+  // Warehouse export, project clones and saved templates (docs/DATA-EXPORT.md, docs/PROJECTS.md)
+  | "warehouseExport.update"
+  | "warehouseExport.delete"
+  | "project.clone"
+  | "projectTemplate.save"
+  // Studio theming (convex/branding.ts, docs/THEMING.md)
+  | "branding.update";
 
 export async function audit(
   ctx: MutationCtx,

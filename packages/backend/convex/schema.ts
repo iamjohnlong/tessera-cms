@@ -15,11 +15,15 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { agentTables } from "./lib/agentsSchema";
 import { apiExtrasTables } from "./lib/apiExtrasSchema";
+import { appTables } from "./lib/appsSchema";
 import { assetTables, assetVisibilityV, previousFileV } from "./lib/assetsSchema";
+import { brandingTables } from "./lib/brandingSchema";
 import { deliveryTables } from "./lib/deliverySchema";
 import { searchTables } from "./lib/externalSearchSchema";
 import { glossaryTermV } from "./lib/glossary";
 import { migrationTables } from "./lib/migrationsSchema";
+import { opsTables } from "./lib/opsSchema";
+import { projectCopyTables } from "./lib/projectCopiesSchema";
 import {
   entryActionV,
   releaseItemStatusV,
@@ -62,6 +66,14 @@ export default defineSchema({
   ...semanticTables,
   /** External search engine sync (lib/externalSearchSchema.ts, docs/SEARCH.md). */
   ...searchTables,
+  /** Health heartbeats, the OpenTelemetry buffer and warehouse exports (lib/opsSchema.ts). */
+  ...opsTables,
+  /** Project clones and saved project templates (lib/projectCopiesSchema.ts, docs/PROJECTS.md). */
+  ...projectCopyTables,
+  /** Studio theming: product name, logo, accent per install and project (lib/brandingSchema.ts). */
+  ...brandingTables,
+  /** Installed apps and the fields they edit (lib/appsSchema.ts, docs/APPS.md). */
+  ...appTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -538,10 +550,13 @@ export default defineSchema({
     createdBy: v.string(),
     /**
      * Preview tokens read drafts for a frontend's preview mode: `studioPreview` tokens back the
-     * Studio's side-by-side preview, `previewLink` tokens are shared links. Both expire. Absent
-     * on API tokens.
+     * Studio's side-by-side preview, `previewLink` tokens are shared links. `appSession` tokens
+     * are an app's short-lived API access while someone uses it (convex/apps.ts). All expire.
+     * Absent on API tokens.
      */
-    kind: v.optional(v.union(v.literal("studioPreview"), v.literal("previewLink"))),
+    kind: v.optional(
+      v.union(v.literal("studioPreview"), v.literal("previewLink"), v.literal("appSession")),
+    ),
     /** The stage GraphQL reads when a query doesn't pass `stage`; PUBLISHED when absent. */
     defaultStage: v.optional(v.string()),
     /**
@@ -554,11 +569,17 @@ export default defineSchema({
      * it points to. `environmentId` mirrors the alias's target, re-pointed in the same mutation.
      */
     alias: v.optional(v.string()),
+    /**
+     * The app installation the token belongs to (docs/APPS.md): its own token, listed as
+     * "App: <name>", or (kind `appSession`) a session of someone using the app.
+     */
+    appInstallationId: v.optional(v.id("appInstallations")),
   })
     .index("by_prefix", ["prefix"])
     .index("by_project", ["projectId"])
     .index("by_kind_expiry", ["kind", "expiresAt"])
-    .index("by_project_alias", ["projectId", "alias"]),
+    .index("by_project_alias", ["projectId", "alias"])
+    .index("by_app_installation", ["appInstallationId"]),
 
   /** Where a frontend shows a model's entries; see `@tessera/core` previewUrl. */
   previewUrls: defineTable({
@@ -633,6 +654,16 @@ export default defineSchema({
     stages: v.array(v.string()),
     /** Whether entry events carry the entry's data. */
     includePayload: v.boolean(),
+    /** Events only fire when caused by these sources (lib/webhooks.ts); absent/empty: every one. */
+    sources: v.optional(v.array(v.string())),
+    /** A payload template (core webhookTemplates.ts), JSON text; absent: the standard event. */
+    template: v.optional(v.string()),
+    /** The preset the webhook was made from (core WEBHOOK_PRESETS), for the Studio. */
+    preset: v.optional(v.string()),
+    /** Extra request headers; values are sealed (lib/secrets.ts). */
+    headers: v.optional(v.array(v.object({ name: v.string(), value: v.string() }))),
+    /** A `tessera listen` session: the CLI forwards deliveries instead (webhookListeners.ts). */
+    listener: v.optional(v.object({ tokenId: v.id("apiTokens"), expiresAt: v.number() })),
     createdBy: v.string(),
   }).index("by_env", ["environmentId"]),
 
@@ -657,7 +688,9 @@ export default defineSchema({
     /** The first part of the response body, or why the request failed. */
     responseText: v.optional(v.string()),
     durationMs: v.optional(v.number()),
-  }).index("by_webhook", ["webhookId"]),
+  })
+    .index("by_webhook", ["webhookId"])
+    .index("by_webhook_status", ["webhookId", "status"]),
 
   /** Ready-made blocks: a component's data saved under a name, offered when adding blocks. */
   componentPresets: defineTable({

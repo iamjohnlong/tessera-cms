@@ -5,11 +5,15 @@ import { z } from "zod";
 import { AgentsSection } from "~/components/agents/AgentsSection";
 import { AiSection } from "~/components/settings/AiSection";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
+import { AppearanceSection } from "~/components/settings/AppearanceSection";
+import { AppsSection } from "~/components/settings/AppsSection";
 import { AuditSection } from "~/components/settings/AuditSection";
 import { BrandKitSection } from "~/components/settings/BrandKitSection";
+import { DataExportSection } from "~/components/settings/DataExportSection";
 import { DeliverySection } from "~/components/settings/DeliverySection";
 import { FreezeSection } from "~/components/settings/FreezeSection";
 import { GeneralSection } from "~/components/settings/GeneralSection";
+import { HealthSection } from "~/components/settings/HealthSection";
 import { LocalesSection } from "~/components/settings/LocalesSection";
 import { MembersSection } from "~/components/settings/MembersSection";
 import { PersistedQueriesSection } from "~/components/settings/PersistedQueriesSection";
@@ -47,6 +51,10 @@ const SECTION_IDS = [
   "ai",
   "usage",
   "ai-agents",
+  "appearance",
+  "apps",
+  "data-export",
+  "health",
 ] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
@@ -63,6 +71,14 @@ const SECTIONS: {
   { id: "stages", label: "Stages", icon: "layers", group: "Project", permission: "settings:read" },
   // AI budgets and limits (components/settings/AiSection.tsx).
   { id: "ai", label: "AI", icon: "sparkles", group: "Project", permission: "settings:read" },
+  // Studio theming (components/settings/AppearanceSection.tsx, docs/THEMING.md).
+  {
+    id: "appearance",
+    label: "Appearance",
+    icon: "sun",
+    group: "Project",
+    permission: "settings:read",
+  },
   {
     id: "brand-kit",
     label: "Brand kit",
@@ -151,6 +167,22 @@ const SECTIONS: {
     group: "Integrations",
     permission: "content:read",
   },
+  // Warehouse export (components/settings/DataExportSection.tsx, docs/DATA-EXPORT.md).
+  {
+    id: "data-export",
+    label: "Data export",
+    icon: "database",
+    group: "Integrations",
+    permission: "settings:read",
+  },
+  // Apps (components/settings/AppsSection.tsx, docs/APPS.md).
+  {
+    id: "apps",
+    label: "Apps",
+    icon: "appWindow",
+    group: "Integrations",
+    permission: "settings:read",
+  },
   {
     id: "audit-log",
     label: "Audit log",
@@ -163,6 +195,14 @@ const SECTIONS: {
     id: "usage",
     label: "Usage",
     icon: "zap",
+    group: "Monitoring",
+    permission: "settings:read",
+  },
+  // Background job health (components/settings/HealthSection.tsx, docs/OBSERVABILITY.md).
+  {
+    id: "health",
+    label: "Health",
+    icon: "circleCheck",
     group: "Monitoring",
     permission: "settings:read",
   },
@@ -324,6 +364,18 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "usage"}>
               <UsageSection />
+            </Match>
+            <Match when={active() === "appearance"}>
+              <AppearanceSection />
+            </Match>
+            <Match when={active() === "apps"}>
+              <AppsSection />
+            </Match>
+            <Match when={active() === "data-export"}>
+              <DataExportSection />
+            </Match>
+            <Match when={active() === "health"}>
+              <HealthSection />
             </Match>
           </Switch>
         </div>

@@ -29,7 +29,8 @@
     "@convex-dev/resend": "catalog:",
     "@convex-dev/rag": "catalog:",
     "@ai-sdk/openai": "catalog:",
-    "voyage-ai-provider": "catalog:"
+    "voyage-ai-provider": "catalog:",
+    "@tessera/app-sdk": "workspace:*"
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
