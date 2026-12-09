@@ -66,6 +66,7 @@ const IMAGE = (transform: string) =>
   `{ url(transform: { ${transform} }) alt width height lqip dominantColor }`;
 
 export interface PostSummary {
+  id: string;
   title: string;
   slug: string;
   excerpt: string | null;
@@ -77,11 +78,12 @@ export interface PostSummary {
   coverImage: Image | null;
 }
 
-const POST_SUMMARY = `title slug excerpt publishedOn category readingMinutes tags author { name }
+const POST_SUMMARY = `id title slug excerpt publishedOn category readingMinutes tags author { name }
   coverImage ${IMAGE("width: 640, height: 336, format: WEBP")}`;
 
 export interface HomeData {
   page: {
+    id: string;
     title: string;
     blocks: Block[];
     featured: (
@@ -94,7 +96,7 @@ export interface HomeData {
 
 export const HOME = `query Home($locales: [Locale!]) {
   page(where: { slug: "home" }, locales: $locales) {
-    title ${BLOCKS}
+    id title ${BLOCKS}
     featured {
       __typename
       ... on Post { title slug excerpt }
@@ -114,6 +116,7 @@ export const BLOG = `query Blog($where: PostWhereInput, $locales: [Locale!]) {
 
 export interface PostData {
   post: {
+    id: string;
     title: string;
     excerpt: string | null;
     /** `references` are the entries the body embeds (authors), for rendering embeds. */
@@ -143,7 +146,7 @@ export interface PostData {
 
 export const POST = `query Post($slug: String!, $locales: [Locale!]) {
   post(where: { slug: $slug }, locales: $locales) {
-    title excerpt publishedOn readingMinutes rating category difficulty
+    id title excerpt publishedOn readingMinutes rating category difficulty
     body { json references { ... on Author { id name bio } } }
     platforms tags localizations
     seo { metaTitle metaDescription }
@@ -180,9 +183,9 @@ export const EVENTS = `query Events($now: DateTime!, $locales: [Locale!]) {
 }`;
 
 export interface PageData {
-  page: { title: string; blocks: Block[] } | null;
+  page: { id: string; title: string; blocks: Block[] } | null;
 }
 
 export const PAGE = `query Page($slug: String!, $locales: [Locale!]) {
-  page(where: { slug: $slug }, locales: $locales) { title ${BLOCKS} }
+  page(where: { slug: $slug }, locales: $locales) { id title ${BLOCKS} }
 }`;

@@ -35,6 +35,9 @@ export type AuditAction =
   | "previewLink.revoke"
   | "asset.create"
   | "asset.delete"
+  // Asset replacement and privacy (convex/assets.ts, docs/ASSETS.md)
+  | "asset.replace"
+  | "asset.visibility"
   | "webhook.create"
   | "webhook.update"
   | "webhook.delete"
@@ -44,6 +47,9 @@ export type AuditAction =
   // Brand kit (convex/brandKit.ts)
   | "brandKit.update"
   | "publicAccess.update"
+  // CDN delivery settings and manual purges (convex/delivery.ts)
+  | "delivery.update"
+  | "delivery.purge"
   // Stages (convex/stages.ts)
   | "stage.create"
   | "stage.update"

@@ -1,0 +1,19 @@
+{
+  "name": "@tessera/edge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Optional Cloudflare Worker that caches Tessera's Content API at the edge and purges by surrogate key.",
+  "type": "module",
+  "scripts": {
+    "edge:dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@typescript/native": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

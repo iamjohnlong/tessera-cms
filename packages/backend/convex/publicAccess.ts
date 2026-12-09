@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
+import { cacheTag, enqueuePurge } from "./lib/delivery";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
 
@@ -89,6 +90,9 @@ export const update = mutation({
         after: next.map((m) => ({ model: apiIdOf(m.modelId), stages: m.stages })),
       },
     });
+    // CDN purges (lib/delivery.ts): public reads cached before may no longer be public.
+    const tags = [cacheTag.environment(environmentId)];
+    await enqueuePurge(ctx, environmentId, tags, "publicAccess.update");
     return null;
   },
 });

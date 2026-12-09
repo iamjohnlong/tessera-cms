@@ -18,7 +18,8 @@ const MAX_PREVIEW_CLIENTS = 20;
 /**
  * The client for a request: the site's published-content client, or, in preview mode, one
  * using the preview token the Studio put in the URL. Preview tokens read drafts by default, so
- * the same queries show unpublished changes.
+ * the same queries show unpublished changes. Preview reads ask for stega, so the visual editing
+ * overlay can link text to its field in the Studio; the published client never does.
  */
 export function tesseraFor(preview: string | undefined): TesseraClient {
   if (!preview) return published;
@@ -26,7 +27,7 @@ export function tesseraFor(preview: string | undefined): TesseraClient {
   if (client) {
     previews.delete(preview);
   } else {
-    client = createClient({ url: deploymentUrl, token: preview });
+    client = createClient({ url: deploymentUrl, token: preview, stega: true });
     const oldest = previews.size >= MAX_PREVIEW_CLIENTS ? previews.keys().next().value : undefined;
     if (oldest !== undefined) {
       void previews.get(oldest)?.close();

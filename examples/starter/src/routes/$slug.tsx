@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/solid-router";
+import { clean } from "@tessera/visual-editing/stega";
 import { Show } from "solid-js";
 import { Blocks } from "~/components/Blocks";
 import { PAGE, type PageData } from "~/lib/queries";
@@ -15,7 +16,8 @@ export const Route = createFileRoute("/$slug")({
     if (!data.page) throw notFound();
     return data;
   },
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.page?.title ?? "Page" }] }),
+  // Preview reads carry stega; the document title gets the plain text.
+  head: ({ loaderData }) => ({ meta: [{ title: clean(loaderData?.page?.title) ?? "Page" }] }),
   component: PageRoute,
 });
 
@@ -33,7 +35,7 @@ function PageRoute() {
       {(page) => (
         <>
           <h1 class="mx-auto max-w-3xl px-6 pt-12 text-4xl font-bold">{page().title}</h1>
-          <Blocks blocks={page().blocks} />
+          <Blocks blocks={page().blocks} page={{ id: page().id, model: "Page" }} />
         </>
       )}
     </Show>

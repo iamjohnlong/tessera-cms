@@ -31,5 +31,6 @@ crons.interval(
   internal.remoteSources.pruneCache,
   {},
 );
+crons.interval("prune the CDN purge log", { hours: 24 }, internal.delivery.pruneLog, {});
 
 export default crons;

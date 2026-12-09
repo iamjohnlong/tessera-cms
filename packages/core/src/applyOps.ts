@@ -607,6 +607,10 @@ function checkModel(
     ) {
       push(path, "Only taxonomy fields have a taxonomy, leaf-only or subtree setting");
     }
+    // Visual editing: only text fields are stega-encoded, so only they can opt out.
+    if (config.stega !== undefined && !["string", "text", "markdown"].includes(field.type)) {
+      push(path, "Only string, text and markdown fields have a stega setting");
+    }
     if (model.hierarchical && HIERARCHY_FIELD_API_IDS.includes(field.apiId)) {
       push(path, `"${field.apiId}" is reserved in hierarchical models`);
     }

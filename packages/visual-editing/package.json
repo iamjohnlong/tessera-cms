@@ -1,0 +1,48 @@
+{
+  "name": "@tessera/visual-editing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Click-to-edit for Tessera previews: content source maps (stega), the hover overlay and the Studio bridge.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./stega": "./src/stega.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./stega": {
+        "types": "./dist/types/stega.d.ts",
+        "default": "./dist/stega.js"
+      },
+      "./protocol": {
+        "types": "./dist/types/protocol.d.ts",
+        "default": "./dist/protocol.js"
+      }
+    },
+    "unpkg": "./dist/tessera-visual-editing.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vercel/stega": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "esbuild": "catalog:",
+    "vitest": "catalog:"
+  }
+}

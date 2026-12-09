@@ -12,6 +12,8 @@ export const WEBHOOK_EVENTS = [
   "entry.delete",
   "entry.transition",
   "asset.create",
+  /** An asset's file was replaced, keeping its id and URL (docs/ASSETS.md). */
+  "asset.replace",
   "asset.delete",
   /** An environment alias was promoted or rolled back to another environment (ENV-02). */
   "environment.promote",

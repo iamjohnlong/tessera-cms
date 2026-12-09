@@ -22,6 +22,7 @@ import {
   SwitchField,
   TextField,
 } from "@tessera/ui";
+import { isStegaField } from "@tessera/visual-editing/stega";
 import { createSignal, For, Show } from "solid-js";
 import { type RemoteConfigValues, RemoteFieldConfig } from "~/components/remote/RemoteFieldConfig";
 import { TermSelectField } from "~/components/taxonomies/TermPicker";
@@ -57,6 +58,8 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   taxonomyId: string | null;
   leafOnly: boolean;
   rootTermId: string | null;
+  /** Visual editing (docs/VISUAL-EDITING.md): off sets `config.stega: false`. */
+  visualEditing: boolean;
   minLength: number | null;
   maxLength: number | null;
   min: number | null;
@@ -106,6 +109,7 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     taxonomyId: field?.config?.taxonomyId ?? null,
     leafOnly: field?.config?.leafOnly ?? false,
     rootTermId: field?.config?.rootTermId ?? null,
+    visualEditing: field?.config?.stega !== false,
     minLength: field?.validations?.minLength ?? null,
     maxLength: field?.validations?.maxLength ?? null,
     min: field?.validations?.min ?? null,
@@ -158,6 +162,7 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     if (values.leafOnly) config.leafOnly = true;
     if (values.rootTermId) config.rootTermId = values.rootTermId;
   }
+  if (isStegaField({ type: values.type }) && !values.visualEditing) config.stega = false;
   if (values.type === "remote" || values.type === "externalReference") {
     if (values.remoteSourceId) config.remoteSourceId = values.remoteSourceId;
     if (values.remoteType) config.remoteType = values.remoteType;
@@ -563,6 +568,16 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={SEARCHABLE_TYPES[type()]}>
               {flag("searchable", "Searchable", "Included in full-text search")}
+            </Show>
+            <Show when={isStegaField({ type: type() })}>
+              <div class="px-3.5 py-3">
+                <SwitchField
+                  label="Visual editing"
+                  description="In previews, the text carries invisible markers so a click on it opens this field. Turn off for text used as an id, a class name or an attribute."
+                  checked={form.values().visualEditing}
+                  onCheckedChange={(checked) => form.setValue("visualEditing", checked)}
+                />
+              </div>
             </Show>
             {flag("list", "List", "Holds several values")}
             <Show when={type() === "string"}>

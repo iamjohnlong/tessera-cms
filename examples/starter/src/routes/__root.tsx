@@ -7,7 +7,9 @@ import {
   retainSearchParams,
   Scripts,
 } from "@tanstack/solid-router";
-import { For, Show } from "solid-js";
+import { enableVisualEditing } from "@tessera/visual-editing";
+import { clean } from "@tessera/visual-editing/stega";
+import { createEffect, For, Show } from "solid-js";
 import { z } from "zod";
 import { CtaLink } from "~/components/Blocks";
 import { LAYOUT, type LayoutData } from "~/lib/queries";
@@ -29,7 +31,8 @@ export const Route = createRootRoute({
     meta: [
       { charset: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: loaderData?.siteSettings?.siteName ?? "Tessera starter" },
+      // Preview reads carry stega; the document title gets the plain text.
+      { title: clean(loaderData?.siteSettings?.siteName) ?? "Tessera starter" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
@@ -48,6 +51,16 @@ function RootComponent() {
     () => search().preview,
   );
   const settings = () => layout().siteSettings;
+  // Visual editing (docs/VISUAL-EDITING.md): in preview mode the overlay outlines content on
+  // hover and links it to the Studio; inside the Studio's preview, a click focuses the field.
+  createEffect(
+    () => Boolean(search().preview),
+    (preview) => {
+      if (!preview) return;
+      const overlay = enableVisualEditing();
+      return () => overlay.disable();
+    },
+  );
 
   return (
     <html lang={search().locale}>
@@ -60,7 +73,7 @@ function RootComponent() {
             role="status"
             class="flex items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900"
           >
-            <span>Preview: showing drafts, updated as they're saved.</span>
+            <span>Preview: showing drafts, updated as they're saved. Hover text to edit it.</span>
             <Link
               to="."
               search={(prev) => ({ ...prev, preview: undefined })}

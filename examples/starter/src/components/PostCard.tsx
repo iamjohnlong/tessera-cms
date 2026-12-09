@@ -1,13 +1,24 @@
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import type { PostSummary } from "~/lib/queries";
+import { useSourceAttributes } from "~/lib/visualEditing";
 import { CoverImage } from "./CoverImage";
 
 export function PostCard(props: { post: PostSummary }) {
+  const source = useSourceAttributes();
   return (
-    <article class="flex flex-col overflow-hidden rounded-xl border border-slate-200">
+    <article
+      {...source({ entry: props.post.id, model: "Post" })}
+      class="flex flex-col overflow-hidden rounded-xl border border-slate-200"
+    >
       <Show when={props.post.coverImage}>
-        {(image) => <CoverImage image={image()} class="aspect-[40/21]" />}
+        {(image) => (
+          <CoverImage
+            image={image()}
+            class="aspect-[40/21]"
+            attrs={source({ field: "coverImage" })}
+          />
+        )}
       </Show>
       <div class="flex flex-1 flex-col gap-2 p-5">
         <div class="flex items-center gap-2 text-xs text-slate-500">

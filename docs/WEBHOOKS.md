@@ -12,6 +12,7 @@ Webhooks send an HTTP `POST` to your service when content changes, for example t
 | `entry.unpublish`     | An entry (or some of its locales) is removed from a stage                                                                                                          |
 | `entry.delete`        | An entry is deleted                                                                                                                                                |
 | `asset.create`        | A file is uploaded or imported (not when it was already there)                                                                                                     |
+| `asset.replace`       | An asset's file is replaced (same id and URL); carries both files' SHA-256                                                                                         |
 | `asset.delete`        | An asset is deleted                                                                                                                                                |
 | `environment.promote` | An [alias](./ENVIRONMENTS.md#aliases-and-promotion) was promoted or rolled back to or from this environment; the payload has `alias: { name, from, to, rollback }` |
 | `webhook.test`        | **Send test** in the webhook's deliveries                                                                                                                          |
@@ -37,7 +38,7 @@ Each request is JSON:
 
 - `entry.stage` is the stage the event happened in: `DRAFT` for creates and saves, `null` for deletes.
 - `locales` lists the locales the event touched, when it concerns some.
-- Asset events carry `asset: { id, fileName, mimeType }` instead of `entry`.
+- Asset events carry `asset: { id, fileName, mimeType }` instead of `entry`. `asset.replace` adds `sha256` and `previousSha256` (hex) and `previousFileName` (docs/ASSETS.md).
 - `data` is only present when the webhook has **Include entry data** on, and only for create, update and publish. It holds the entry's fields as the Content API returns them, in the event's stage and the default locale, unless the event concerns other locales only. Bodies over 256 KB are sent without `data` and with `"dataTruncated": true`.
 - `id` identifies the event. Redeliveries reuse the same body, so use `id` to skip events you've handled.
 

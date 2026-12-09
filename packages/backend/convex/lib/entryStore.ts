@@ -9,6 +9,7 @@ import {
 import { getConvexSize, type Value } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { clearAssetUsage, insertAssetUsage } from "./assetUsage";
 import { fail } from "./errors";
 import {
   afterDocumentRemoved,
@@ -74,6 +75,8 @@ export async function reindexDocument(
       });
     }
   }
+  // Assets: where each asset is used, inside components too (lib/assetUsage.ts).
+  await insertAssetUsage(ctx, doc, model, (field) => fieldLivesIn(field, doc.locale));
   if (model.hierarchical) {
     await afterPathChange(ctx, doc, pathBefore, await insertHierarchyRows(ctx, doc, model));
   }
@@ -105,6 +108,8 @@ export async function clearDocumentRows(
   for (const row of [...indexRows, ...referenceRows]) {
     if (fieldId === undefined || row.fieldId === fieldId) await ctx.db.delete(row._id);
   }
+  // Assets: the document's usage rows (lib/assetUsage.ts).
+  await clearAssetUsage(ctx, doc, fieldId);
 }
 
 /** Deletes a document together with its index and reference rows. */

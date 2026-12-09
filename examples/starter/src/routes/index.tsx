@@ -29,7 +29,7 @@ function HomePage() {
           <p class="px-6 py-24 text-center text-slate-500">Publish a page with slug "home".</p>
         }
       >
-        {(page) => <Blocks blocks={page().blocks} />}
+        {(page) => <Blocks blocks={page().blocks} page={{ id: page().id, model: "Page" }} />}
       </Show>
       <section class="mx-auto max-w-5xl px-6 py-12">
         <div class="mb-6 flex items-baseline justify-between">

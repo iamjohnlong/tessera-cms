@@ -4,6 +4,7 @@ import type { AssetKind } from "@tessera/core";
 import {
   Badge,
   Button,
+  CheckboxControl,
   EmptyState,
   Icon,
   RelativeTime,
@@ -17,15 +18,22 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
-import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSET_KIND_INFO, AssetThumb, type AssetView, formatBytes } from "./AssetThumb";
+import {
+  ASSET_DRAG_TYPE,
+  clearFilters,
+  createLibraryFilters,
+  isFiltered,
+  type KindFilter,
+  type LibraryFilters,
+  listArgs,
+} from "./filters";
 
 const PAGE_SIZE = 40;
-const SEARCH_DELAY_MS = 200;
 
-type KindFilter = AssetKind | "all";
 const KIND_FILTERS: { value: KindFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "image", label: "Images" },
@@ -39,8 +47,9 @@ type Layout = "grid" | "list";
 
 /**
  * The environment's assets as a grid or list, newest first, with a type filter and a search over
- * file names, titles and alt text. Choosing an asset calls `onChoose`; `selected` marks chosen
- * ones (and turns them into toggles).
+ * file names, titles, alt text and tags. Choosing an asset calls `onChoose`; `selected` marks
+ * chosen ones (and turns them into toggles). The library page adds folders, tags and saved
+ * searches through `filters` and `toolbar`, and bulk selection through `checked`.
  */
 export function AssetLibrary(props: {
   onChoose: (asset: AssetView) => void;
@@ -49,44 +58,55 @@ export function AssetLibrary(props: {
   kinds?: readonly AssetKind[] | undefined;
   /** What the empty library offers, e.g. an upload button. */
   emptyAction?: JSX.Element;
+  /** Shared filter state; without it the library keeps its own. */
+  filters?: LibraryFilters;
+  /** More toolbar controls, after the type filter. */
+  toolbar?: JSX.Element;
+  /** Assets ticked for bulk actions; with `onCheck`, each asset gets a checkbox and drags. */
+  checked?: readonly string[];
+  onCheck?: (assets: AssetView[], checked: boolean) => void;
 }) {
   const workspace = useWorkspace();
-  const [kind, setKind] = createSignal<KindFilter>(
-    props.kinds?.length === 1 ? (props.kinds[0] ?? "all") : "all",
-  );
+  const filters =
+    props.filters ??
+    createLibraryFilters({ kind: props.kinds?.length === 1 ? props.kinds[0] : "all" });
   const [layout, setLayout] = createSignal<Layout>("grid");
-  const [text, setText] = createSignal("");
-  const [search, setSearch] = createSignal("");
-  createEffect(text, (value) => {
-    const timer = window.setTimeout(() => setSearch(value.trim()), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  });
-  const filters = () =>
+  const kindFilters = () =>
     KIND_FILTERS.filter(
       (filter) => !props.kinds || filter.value === "all" || props.kinds.includes(filter.value),
     );
 
   const assets = createPaginatedQuery(
     api.assets.list,
-    () => {
-      const current = kind();
-      return {
-        environmentId: workspace().environment._id,
-        ...(current !== "all" ? { kind: current } : {}),
-        ...(search() ? { search: search() } : {}),
-      };
-    },
+    () => ({ environmentId: workspace().environment._id, ...listArgs(filters) }),
     { initialNumItems: PAGE_SIZE },
   );
   const visible = () =>
     assets.results().filter((asset) => !props.kinds || props.kinds.includes(asset.kind));
   const isSelected = (asset: AssetView) => props.selected?.includes(asset._id) ?? false;
+  const isChecked = (asset: AssetView) => props.checked?.includes(asset._id) ?? false;
   const pressed = (asset: AssetView) =>
     props.selected ? (isSelected(asset) ? "true" : "false") : undefined;
-  const filtered = () => search() !== "" || kind() !== "all";
+  const allChecked = () =>
+    visible().length > 0 && visible().every((asset) => isChecked(asset))
+      ? true
+      : visible().some((asset) => isChecked(asset))
+        ? "indeterminate"
+        : false;
+  /** Dragging a ticked asset drags every ticked one; others drag alone. */
+  const startDrag = (event: DragEvent, asset: AssetView) => {
+    if (!props.onCheck || !event.dataTransfer) return;
+    const ids = isChecked(asset) ? [...(props.checked ?? [])] : [asset._id];
+    event.dataTransfer.setData(ASSET_DRAG_TYPE, JSON.stringify(ids));
+    event.dataTransfer.setData(
+      "text/plain",
+      ids.length === 1 ? asset.fileName : `${ids.length} assets`,
+    );
+    event.dataTransfer.effectAllowed = "move";
+  };
 
   return (
-    <div class="flex flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-4">
       <Toolbar label="Asset filters">
         <span class="relative w-full sm:w-64">
           <Icon
@@ -97,26 +117,27 @@ export function AssetLibrary(props: {
             type="search"
             aria-label="Search assets"
             placeholder="Search assets…"
-            value={text()}
-            onValueChange={(value) => setText(value)}
+            value={filters.text()}
+            onValueChange={(value) => filters.setText(value)}
             class="h-8 w-full pl-8 text-[0.8125rem]"
           />
         </span>
-        <Show when={filters().length > 2}>
+        <Show when={kindFilters().length > 2}>
           <SegmentedControl<KindFilter>
             aria-label="File type"
-            value={kind()}
-            onValueChange={(value) => value && setKind(value)}
+            value={filters.kind()}
+            onValueChange={(value) => value && filters.setKind(value)}
             class="text-[0.8125rem]"
           >
             <SegmentedControlIndicator />
-            <For each={filters()}>
+            <For each={kindFilters()}>
               {(filter) => (
                 <SegmentedControlItem value={filter.value}>{filter.label}</SegmentedControlItem>
               )}
             </For>
           </SegmentedControl>
         </Show>
+        {props.toolbar}
         <SegmentedControl<Layout>
           aria-label="Layout"
           value={layout()}
@@ -156,14 +177,22 @@ export function AssetLibrary(props: {
           fallback={
             <div class="rounded-xl border border-dashed border-zinc-300 bg-surface dark:border-zinc-700">
               <EmptyState
-                icon={filtered() ? "search" : "image"}
-                title={filtered() ? "No assets match" : "No assets yet"}
+                icon={isFiltered(filters) ? "search" : "image"}
+                title={isFiltered(filters) ? "No assets match" : "No assets yet"}
                 description={
-                  filtered()
-                    ? "Try another search or file type."
+                  isFiltered(filters)
+                    ? "Try another search, folder or filter."
                     : "Upload images, videos and documents, drop them here, or paste them from the clipboard."
                 }
-                action={filtered() ? undefined : props.emptyAction}
+                action={
+                  isFiltered(filters) ? (
+                    <Button size="sm" onClick={() => clearFilters(filters)}>
+                      Clear filters
+                    </Button>
+                  ) : (
+                    props.emptyAction
+                  )
+                }
               />
             </div>
           }
@@ -176,14 +205,18 @@ export function AssetLibrary(props: {
               >
                 <For each={visible()}>
                   {(asset) => (
-                    <li>
+                    <li
+                      class="group/card relative [&_img]:[-webkit-user-drag:none]"
+                      draggable={props.onCheck ? "true" : undefined}
+                      onDragStart={(event) => startDrag(event, asset)}
+                    >
                       <button
                         type="button"
                         aria-pressed={pressed(asset)}
                         aria-label={asset.fileName}
                         onClick={() => props.onChoose(asset)}
                         class={`group flex w-full flex-col overflow-hidden rounded-xl border bg-surface text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-brand ${
-                          isSelected(asset)
+                          isSelected(asset) || isChecked(asset)
                             ? "border-brand ring-2 ring-brand/40"
                             : "border-line hover:border-zinc-300 dark:hover:border-zinc-700"
                         }`}
@@ -204,17 +237,43 @@ export function AssetLibrary(props: {
                               <Icon name="check" class="size-3" />
                             </span>
                           </Show>
+                          <Show when={asset.visibility !== "public"}>
+                            <span class="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white group-hover:opacity-0">
+                              <Icon name="key" class="size-3" />
+                              {asset.visibility === "private" ? "Private" : "Until published"}
+                            </span>
+                          </Show>
                         </span>
                         <span class="flex min-w-0 flex-col gap-1 border-t border-line px-3 py-2.5">
                           <span class="truncate text-[0.8125rem] font-medium">
                             {asset.fileName}
                           </span>
-                          <span class="flex items-center gap-1.5 text-xs text-muted">
+                          <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted">
                             <Badge>{ASSET_KIND_INFO[asset.kind].label}</Badge>
-                            <span class="truncate">{formatBytes(asset.size)}</span>
+                            <span class="shrink-0">{formatBytes(asset.size)}</span>
+                            <Show when={asset.tags.length > 0}>
+                              <span class="truncate" title={asset.tags.join(", ")}>
+                                · {asset.tags.join(", ")}
+                              </span>
+                            </Show>
                           </span>
                         </span>
                       </button>
+                      <Show when={props.onCheck}>
+                        {(onCheck) => (
+                          <span
+                            class={`absolute top-2 left-2 flex rounded-md bg-surface/90 p-1 shadow-sm transition-opacity focus-within:opacity-100 group-hover/card:opacity-100 ${
+                              (props.checked?.length ?? 0) > 0 ? "opacity-100" : "opacity-0"
+                            }`}
+                          >
+                            <CheckboxControl
+                              label={`Select ${asset.fileName}`}
+                              checked={isChecked(asset)}
+                              onCheckedChange={(checked) => onCheck()([asset], checked)}
+                            />
+                          </span>
+                        )}
+                      </Show>
                     </li>
                   )}
                 </For>
@@ -225,8 +284,20 @@ export function AssetLibrary(props: {
                 <table class={tableClasses.table}>
                   <thead class={tableClasses.head}>
                     <tr>
+                      <Show when={props.onCheck}>
+                        {(onCheck) => (
+                          <th class={`${tableClasses.headCell} w-10`}>
+                            <CheckboxControl
+                              label="Select all shown"
+                              checked={allChecked()}
+                              onCheckedChange={(checked) => onCheck()(visible(), checked)}
+                            />
+                          </th>
+                        )}
+                      </Show>
                       <th class={tableClasses.headCell}>Name</th>
                       <th class={`${tableClasses.headCell} hidden sm:table-cell`}>Type</th>
+                      <th class={`${tableClasses.headCell} hidden lg:table-cell`}>Tags</th>
                       <th class={`${tableClasses.headCell} hidden md:table-cell`}>Size</th>
                       <th class={`${tableClasses.headCell} hidden md:table-cell`}>Uploaded</th>
                     </tr>
@@ -234,7 +305,22 @@ export function AssetLibrary(props: {
                   <tbody>
                     <For each={visible()}>
                       {(asset) => (
-                        <tr class={`${tableClasses.row} relative`}>
+                        <tr
+                          class={`${tableClasses.row} relative [&_img]:[-webkit-user-drag:none]`}
+                          draggable={props.onCheck ? "true" : undefined}
+                          onDragStart={(event) => startDrag(event, asset)}
+                        >
+                          <Show when={props.onCheck}>
+                            {(onCheck) => (
+                              <td class={`${tableClasses.cell} relative z-10 w-10`}>
+                                <CheckboxControl
+                                  label={`Select ${asset.fileName}`}
+                                  checked={isChecked(asset)}
+                                  onCheckedChange={(checked) => onCheck()([asset], checked)}
+                                />
+                              </td>
+                            )}
+                          </Show>
                           <td class={tableClasses.cell}>
                             <span class="flex min-w-0 items-center gap-3">
                               <AssetThumb
@@ -249,6 +335,17 @@ export function AssetLibrary(props: {
                               >
                                 {asset.fileName}
                               </button>
+                              <Show when={asset.visibility !== "public"}>
+                                <Icon
+                                  name="key"
+                                  class="size-3.5 shrink-0 text-muted"
+                                  label={
+                                    asset.visibility === "private"
+                                      ? "Private"
+                                      : "Private until published"
+                                  }
+                                />
+                              </Show>
                               <Show when={isSelected(asset)}>
                                 <Icon
                                   name="circleCheck"
@@ -260,6 +357,11 @@ export function AssetLibrary(props: {
                           </td>
                           <td class={`${tableClasses.cell} hidden sm:table-cell`}>
                             <Badge>{ASSET_KIND_INFO[asset.kind].label}</Badge>
+                          </td>
+                          <td
+                            class={`${tableClasses.cell} hidden max-w-56 truncate text-[0.8125rem] text-muted lg:table-cell`}
+                          >
+                            {asset.tags.join(", ")}
                           </td>
                           <td
                             class={`${tableClasses.cell} hidden text-[0.8125rem] whitespace-nowrap text-muted tabular-nums md:table-cell`}

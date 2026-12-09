@@ -29,6 +29,7 @@
     "@tessera/core": "workspace:*",
     "@tessera/importers": "workspace:*",
     "@tessera/ui": "workspace:*",
+    "@tessera/visual-editing": "workspace:*",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-table": "catalog:",
     "@tiptap/extensions": "catalog:",

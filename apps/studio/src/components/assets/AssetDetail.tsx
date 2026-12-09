@@ -32,13 +32,30 @@ import { createSignal, For, Loading, Show } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
+import { useReplacer } from "~/lib/upload";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSET_KIND_INFO, AssetThumb, type AssetView, formatBytes } from "./AssetThumb";
+import { AssetUsage } from "./AssetUsage";
+import { folderPaths, useFolders } from "./FolderTree";
+import { TagEditor } from "./Tags";
 
 const CLOSE_CLASS =
   "flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink";
 
-/** An asset's details in a sheet from the right: preview, focal point, texts, and deleting. */
+/** Who may fetch the file, as the visibility select offers it. */
+const VISIBILITY_OPTIONS: { value: AssetView["visibility"]; label: string }[] = [
+  { value: "public", label: "Public" },
+  { value: "private", label: "Private" },
+  { value: "draft", label: "Private until published" },
+];
+const VISIBILITY_HELP: Record<AssetView["visibility"], string> = {
+  public: "Anyone with its URL can open the file. The URL stays the same when you replace it.",
+  private:
+    "Only signed links that expire are handed out, to API tokens and members. Public reads leave it out.",
+  draft: "Private while only drafts use it; public once a published entry does. Good for launches.",
+};
+
+/** An asset's details in a sheet from the right: preview, focal point, texts, organisation and use. */
 export function AssetDetail(props: {
   assetId: Id<"assets"> | null;
   onOpenChange: (open: boolean) => void;
@@ -90,8 +107,9 @@ function AssetDetailBody(props: { assetId: Id<"assets">; onClose: () => void }) 
           }
         >
           {(current) => (
-            // Keyed by asset and locale, so the text fields start from the stored values.
-            <For each={[`${current()._id}:${locale()}`]}>
+            // Keyed by asset, locale and file name, so the text fields start from the stored
+            // values (a replaced file brings its own name).
+            <For each={[`${current()._id}:${locale()}:${current().fileName}`]}>
               {() => (
                 <AssetForm
                   asset={current()}
@@ -115,19 +133,32 @@ function AssetForm(props: {
   onDeleted: () => void;
 }) {
   const workspace = useWorkspace();
+  const folders = useFolders();
   const update = useConvexMutation(api.assets.update);
   const remove = useConvexMutation(api.assets.remove);
+  const createSignedUrl = useConvexMutation(api.assets.createSignedUrl);
+  const replace = useReplacer();
   const confirmDelete = createConfirm();
   const [fileName, setFileName] = createSignal(props.asset.fileName);
   const [alt, setAlt] = createSignal(props.asset.alt[props.locale] ?? "");
   // A suggestion only fills the field; saving is still the person's call.
   const suggestAlt = useConvexAction(api.assist.altText);
-  const [suggesting, setSuggesting] = createSignal(false);
+  const suggestTags = useConvexAction(api.assetAi.suggestTags);
+  const suggestFocalPoint = useConvexAction(api.assetAi.suggestFocalPoint);
+  const [suggesting, setSuggesting] = createSignal<"alt" | "tags" | "focal" | null>(null);
+  const [tagSuggestions, setTagSuggestions] = createSignal<string[]>([]);
+  const [replacing, setReplacing] = createSignal(false);
   const [title, setTitle] = createSignal(props.asset.title[props.locale] ?? "");
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const canEdit = () => workspace().permissions.includes("content:update");
+  const canPublish = () => workspace().permissions.includes("content:publish");
+  const isPrivate = () => props.asset.publicUrl === null;
+  const canLook = () =>
+    canEdit() &&
+    ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(props.asset.mimeType);
   const formId = () => `asset-form-${props.asset._id}`;
+  let fileInput: HTMLInputElement | undefined;
 
   const save = async () => {
     setSaving(true);
@@ -147,6 +178,16 @@ function AssetForm(props: {
       setSaving(false);
     }
   };
+
+  /** Saves one organisation change at once, reporting failures. */
+  const change = (patch: {
+    tags?: string[];
+    folderId?: Id<"assetFolders"> | null;
+    visibility?: AssetView["visibility"];
+  }) =>
+    void update({ assetId: props.asset._id, ...patch }).catch((cause) =>
+      toast("Couldn't save that", { description: toAppError(cause).message }),
+    );
 
   const setFocalPoint = (event: MouseEvent & { currentTarget: HTMLElement }) => {
     if (!canEdit()) return;
@@ -176,26 +217,111 @@ function AssetForm(props: {
     }
   };
 
-  const copyUrl = (url: string) => {
-    void navigator.clipboard.writeText(url);
-    toast("URL copied");
+  /** Copies the stable URL, or for a private asset a fresh signed link. */
+  const copyUrl = async () => {
+    try {
+      if (props.asset.publicUrl) {
+        await navigator.clipboard.writeText(props.asset.publicUrl);
+        toast("URL copied");
+        return;
+      }
+      const { url, expiresAt } = await createSignedUrl({ assetId: props.asset._id });
+      await navigator.clipboard.writeText(url);
+      toast("Signed link copied", {
+        description: `It stops working ${new Date(expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`,
+      });
+    } catch (cause) {
+      toast("Couldn't copy the URL", { description: toAppError(cause).message });
+    }
   };
+
+  const onReplace = async (file: File | undefined) => {
+    if (!file) return;
+    setReplacing(true);
+    try {
+      await replace(workspace().environment._id, props.asset._id, file);
+      toast("File replaced", { description: "Same asset, same URL; caches refresh shortly." });
+    } catch (cause) {
+      toast("Couldn't replace the file", { description: toAppError(cause).message });
+    } finally {
+      setReplacing(false);
+    }
+  };
+
+  const suggest = async (kind: "alt" | "tags" | "focal") => {
+    setSuggesting(kind);
+    try {
+      if (kind === "alt") {
+        setAlt(await suggestAlt({ assetId: props.asset._id, locale: props.locale }));
+      } else if (kind === "tags") {
+        const tags = await suggestTags({ assetId: props.asset._id });
+        setTagSuggestions(tags);
+        if (tags.length === 0) toast("No new tags to suggest");
+      } else {
+        const point = await suggestFocalPoint({ assetId: props.asset._id });
+        await update({ assetId: props.asset._id, focalPoint: point });
+        toast("Focal point set", { description: "Click the image to move it." });
+      }
+    } catch (cause) {
+      toast("Couldn't get a suggestion", { description: toAppError(cause).message });
+    } finally {
+      setSuggesting(null);
+    }
+  };
+
+  const SuggestButton = (buttonProps: { kind: "alt" | "tags" | "focal"; label: string }) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      class="-ml-2.5"
+      disabled={suggesting() !== null}
+      onClick={() => void suggest(buttonProps.kind)}
+    >
+      <Show
+        when={suggesting() === buttonProps.kind}
+        fallback={<Icon name="sparkles" class="text-brand" />}
+      >
+        <SpinnerIcon class="size-3.5" />
+      </Show>
+      {suggesting() === buttonProps.kind ? "Looking at the image…" : buttonProps.label}
+    </Button>
+  );
 
   return (
     <>
+      <input
+        ref={(element) => {
+          fileInput = element;
+        }}
+        type="file"
+        accept={props.asset.kind === "image" ? "image/*" : undefined}
+        class="sr-only"
+        tabindex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          void onReplace(event.currentTarget.files?.[0]);
+          event.currentTarget.value = "";
+        }}
+      />
       <header class="flex items-center gap-3 border-b border-line px-5 py-3.5">
         <AssetThumb asset={props.asset} class="size-9 shrink-0 rounded-lg ring-1 ring-line" />
         <div class="flex min-w-0 flex-1 flex-col">
           <DrawerTitle class="truncate text-[0.9375rem] font-semibold">
             {props.asset.fileName}
           </DrawerTitle>
-          <span class="truncate text-xs text-muted">
+          <span class="flex items-center gap-1.5 truncate text-xs text-muted">
             {ASSET_KIND_INFO[props.asset.kind].label} · {formatBytes(props.asset.size)}
+            <Show when={isPrivate()}>
+              <Badge tone="warning">
+                {props.asset.visibility === "draft" ? "Private until published" : "Private"}
+              </Badge>
+            </Show>
           </span>
         </div>
         <Menu
           onAction={(value) => {
-            if (value === "copy" && props.asset.url) copyUrl(props.asset.url);
+            if (value === "copy") void copyUrl();
+            if (value === "replace") fileInput?.click();
             if (value === "delete") void onDelete();
           }}
         >
@@ -210,26 +336,28 @@ function AssetForm(props: {
           <MenuContent align="end" class="min-w-48">
             <Show when={props.asset.url}>
               {(url) => (
-                <>
-                  <MenuItem
-                    render={(attributes) => (
-                      <a {...attributes} href={url()} target="_blank" rel="noopener" />
-                    )}
-                  >
-                    <Icon name="externalLink" />
-                    Open file
-                  </MenuItem>
-                  <MenuItem value="copy">
-                    <Icon name="copy" />
-                    Copy URL
-                  </MenuItem>
-                </>
+                <MenuItem
+                  render={(attributes) => (
+                    <a {...attributes} href={url()} target="_blank" rel="noopener" />
+                  )}
+                >
+                  <Icon name="externalLink" />
+                  Open file
+                </MenuItem>
               )}
             </Show>
+            <MenuItem value="copy">
+              <Icon name="copy" />
+              {isPrivate() ? "Copy signed link" : "Copy URL"}
+            </MenuItem>
+            <Show when={canEdit()}>
+              <MenuItem value="replace">
+                <Icon name="upload" />
+                Replace file…
+              </MenuItem>
+            </Show>
             <Show when={workspace().permissions.includes("content:delete")}>
-              <Show when={props.asset.url}>
-                <MenuSeparator />
-              </Show>
+              <MenuSeparator />
               <MenuItem
                 value="delete"
                 data-agent-confirm="Deletes this file from the library"
@@ -252,7 +380,7 @@ function AssetForm(props: {
         >
           {(url) => (
             <figure class="m-0 flex flex-col gap-2">
-              <div class="flex justify-center rounded-xl border border-line bg-canvas bg-[conic-gradient(rgb(0_0_0/0.04)_25%,transparent_0_50%,rgb(0_0_0/0.04)_0_75%,transparent_0)] bg-[size:16px_16px] p-4 dark:bg-[conic-gradient(rgb(255_255_255/0.04)_25%,transparent_0_50%,rgb(255_255_255/0.04)_0_75%,transparent_0)]">
+              <div class="relative flex justify-center rounded-xl border border-line bg-canvas bg-[conic-gradient(rgb(0_0_0/0.04)_25%,transparent_0_50%,rgb(0_0_0/0.04)_0_75%,transparent_0)] bg-[size:16px_16px] p-4 dark:bg-[conic-gradient(rgb(255_255_255/0.04)_25%,transparent_0_50%,rgb(255_255_255/0.04)_0_75%,transparent_0)]">
                 {/* Clicking the picture sets the focal point that cropped versions center on. */}
                 <button
                   type="button"
@@ -271,31 +399,48 @@ function AssetForm(props: {
                     {(point) => (
                       <span
                         aria-hidden="true"
-                        class="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-indigo-500/50 shadow-[0_0_0_1px_rgb(0_0_0/0.25),0_2px_6px_rgb(0_0_0/0.3)]"
+                        class={`pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-[0_0_0_1px_rgb(0_0_0/0.25),0_2px_6px_rgb(0_0_0/0.3)] ${
+                          props.asset.focalPointAuto
+                            ? "border-dashed border-white bg-white/25"
+                            : "border-white bg-indigo-500/50"
+                        }`}
                         style={{ left: `${point().x * 100}%`, top: `${point().y * 100}%` }}
                       />
                     )}
                   </Show>
                 </button>
+                <Show when={replacing()}>
+                  <div class="absolute inset-0 flex items-center justify-center gap-2 rounded-xl bg-surface/80 text-[0.8125rem] font-medium">
+                    <SpinnerIcon class="size-4" />
+                    Replacing the file…
+                  </div>
+                </Show>
               </div>
-              <figcaption class="flex min-h-7 items-center justify-between gap-3 text-xs text-muted">
+              <figcaption class="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted">
                 <span class="flex items-center gap-1.5">
                   <Icon name="mapPin" class="size-3.5" />
                   {props.asset.focalPoint
-                    ? `Focal point ${Math.round(props.asset.focalPoint.x * 100)}%, ${Math.round(props.asset.focalPoint.y * 100)}%: crops center here.`
+                    ? props.asset.focalPointAuto
+                      ? "Suggested focal point, from where the image has most detail. Click to choose your own."
+                      : `Focal point ${Math.round(props.asset.focalPoint.x * 100)}%, ${Math.round(props.asset.focalPoint.y * 100)}%: crops center here.`
                     : canEdit()
                       ? "Click the image to set a focal point for crops."
                       : "No focal point: crops center on the middle."}
                 </span>
-                <Show when={props.asset.focalPoint && canEdit()}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void update({ assetId: props.asset._id, focalPoint: null })}
-                  >
-                    Clear
-                  </Button>
-                </Show>
+                <span class="flex items-center gap-1">
+                  <Show when={canLook()}>
+                    <SuggestButton kind="focal" label="Suggest focal point" />
+                  </Show>
+                  <Show when={props.asset.focalPoint && canEdit()}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void update({ assetId: props.asset._id, focalPoint: null })}
+                    >
+                      Clear
+                    </Button>
+                  </Show>
+                </span>
               </figcaption>
             </figure>
           )}
@@ -340,8 +485,103 @@ function AssetForm(props: {
                 <RelativeTime time={props.asset._creationTime} />
               </dd>
             </div>
+            <Show when={props.asset.previousFiles[0]}>
+              {(previous) => (
+                <div class="flex min-w-0 flex-col gap-0.5 border-r border-b border-line px-3.5 py-2.5">
+                  <dt class="text-xs text-muted">
+                    Replaced
+                    {props.asset.previousFiles.length > 1
+                      ? ` ${props.asset.previousFiles.length} times`
+                      : ""}
+                  </dt>
+                  <dd class="m-0 truncate text-[0.8125rem] font-medium" title={previous().fileName}>
+                    <RelativeTime time={previous().replacedAt} />
+                  </dd>
+                </div>
+              )}
+            </Show>
           </dl>
         </div>
+        <section aria-labelledby="asset-organise" class="flex flex-col gap-4">
+          <h3 id="asset-organise" class="m-0 text-[0.8125rem] font-semibold">
+            Organise
+          </h3>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Folder"
+              options={[
+                { value: "root", label: "Unfiled" },
+                ...folderPaths(folders.data ?? []).map((folder) => ({
+                  value: folder.id,
+                  label: folder.path,
+                })),
+              ]}
+              value={props.asset.folderId ?? "root"}
+              onValueChange={(value) =>
+                value &&
+                change({ folderId: value === "root" ? null : (value as Id<"assetFolders">) })
+              }
+              disabled={!canEdit()}
+            />
+            <SelectField
+              label="Visibility"
+              options={VISIBILITY_OPTIONS}
+              value={props.asset.visibility}
+              onValueChange={(value) =>
+                value && change({ visibility: value as AssetView["visibility"] })
+              }
+              description={VISIBILITY_HELP[props.asset.visibility]}
+              disabled={!canPublish()}
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <TagEditor
+              value={props.asset.tags}
+              onChange={(tags) => change({ tags })}
+              disabled={!canEdit()}
+            />
+            <Show when={tagSuggestions().length > 0}>
+              <div class="flex flex-wrap items-center gap-1.5 rounded-lg bg-brand-soft/60 px-2.5 py-2">
+                <span class="mr-1 text-xs text-muted">Suggested:</span>
+                <For each={tagSuggestions()}>
+                  {(tag) => (
+                    <button
+                      type="button"
+                      class="inline-flex h-6 items-center gap-1 rounded-md bg-surface px-2 text-xs font-medium ring-1 ring-line ring-inset hover:ring-brand/40"
+                      onClick={() => {
+                        change({ tags: [...props.asset.tags, tag] });
+                        setTagSuggestions((list) => list.filter((other) => other !== tag));
+                      }}
+                    >
+                      <Icon name="plus" class="size-3" />
+                      {tag}
+                    </button>
+                  )}
+                </For>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  class="ml-auto"
+                  onClick={() => {
+                    change({ tags: [...props.asset.tags, ...tagSuggestions()] });
+                    setTagSuggestions([]);
+                  }}
+                >
+                  Add all
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setTagSuggestions([])}>
+                  Dismiss
+                </Button>
+              </div>
+            </Show>
+            <Show when={canLook() && tagSuggestions().length === 0}>
+              <div>
+                <SuggestButton kind="tags" label="Suggest tags" />
+              </div>
+            </Show>
+          </div>
+        </section>
+        <AssetUsage assetId={props.asset._id} />
         <form
           id={formId()}
           class="flex flex-col gap-4"
@@ -351,7 +591,7 @@ function AssetForm(props: {
           }}
         >
           <div class="flex items-center justify-between gap-3">
-            <h3 class="text-[0.8125rem] font-semibold">Details</h3>
+            <h3 class="m-0 text-[0.8125rem] font-semibold">Details</h3>
             <Show when={!canEdit()}>
               <Badge>Read only</Badge>
             </Show>
@@ -387,28 +627,7 @@ function AssetForm(props: {
             />
             <Show when={canEdit() && props.asset.mimeType.startsWith("image/")}>
               <div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  class="-ml-2.5"
-                  disabled={suggesting()}
-                  onClick={() => {
-                    setSuggesting(true);
-                    void suggestAlt({ assetId: props.asset._id, locale: props.locale })
-                      .then((text) => setAlt(text))
-                      .catch((cause) =>
-                        toast("Couldn't suggest alt text", {
-                          description: toAppError(cause).message,
-                        }),
-                      )
-                      .finally(() => setSuggesting(false));
-                  }}
-                >
-                  <Show when={suggesting()} fallback={<Icon name="sparkles" class="text-brand" />}>
-                    <SpinnerIcon class="size-3.5" />
-                  </Show>
-                  {suggesting() ? "Looking at the image…" : "Suggest alt text"}
-                </Button>
+                <SuggestButton kind="alt" label="Suggest alt text" />
               </div>
             </Show>
           </div>
@@ -416,13 +635,15 @@ function AssetForm(props: {
         </form>
       </div>
       <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3">
-        <Show when={props.asset.url}>
-          {(url) => (
-            <Button size="sm" onClick={() => copyUrl(url())}>
-              <Icon name="copy" />
-              Copy URL
-            </Button>
-          )}
+        <Button size="sm" onClick={() => void copyUrl()}>
+          <Icon name={isPrivate() ? "key" : "copy"} />
+          {isPrivate() ? "Copy signed link" : "Copy URL"}
+        </Button>
+        <Show when={canEdit()}>
+          <Button size="sm" disabled={replacing()} onClick={() => fileInput?.click()}>
+            <Icon name="upload" />
+            Replace file
+          </Button>
         </Show>
         <Show when={error()}>
           <p

@@ -10,6 +10,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
+import { cacheTag, enqueuePurge } from "./delivery";
 import { fail } from "./errors";
 import { assertRemoteFields } from "./remoteContent";
 import { loadSnapshot, saveSnapshot } from "./snapshot";
@@ -110,6 +111,8 @@ export async function applyChangeset(
     details: { title: changeset.title, opCount: changeset.ops.length, schemaVersion },
   });
   await scheduleMaintenance(ctx, environment._id, before, after);
+  // CDN purges (lib/delivery.ts): the API's shape changed, so every cached read may have.
+  await enqueuePurge(ctx, environment._id, [cacheTag.environment(environment._id)], "schema.apply");
   return { schemaVersion };
 }
 

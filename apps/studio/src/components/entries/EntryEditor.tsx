@@ -31,7 +31,16 @@ import {
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
-import { createEffect, createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Loading,
+  onCleanup,
+  onSettled,
+  Show,
+} from "solid-js";
 import {
   BrandKitFeed,
   createEntryBrand,
@@ -40,6 +49,11 @@ import {
 } from "~/components/brand/EntryBrand";
 import { createFreezeGuard } from "~/components/freeze/Freeze";
 import { HierarchyCrumbs } from "~/components/hierarchy/HierarchyParts";
+import {
+  createEditorHandle,
+  focusedPath,
+  type VisualEditingLink,
+} from "~/components/preview/visualEditing";
 import { EntryPublishingDialogs } from "~/components/publishing/EntryPublishing";
 import { openEntryPublishing } from "~/components/publishing/shared";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
@@ -162,6 +176,8 @@ export function EntryEditor(props: {
   compareLocale?: string | undefined;
   /** Turns comparing on (with a locale) or off; without it the editor doesn't offer comparing. */
   onCompareChange?: (locale: string | undefined) => void;
+  /** Visual editing: the preview focuses fields here and hears which has focus (components/preview). */
+  visualEditing?: VisualEditingLink;
 }) {
   const workspace = useWorkspace();
   // Content permissions: hidden and read-only fields, and what the rules allow (contentAccess.ts).
@@ -606,6 +622,27 @@ export function EntryEditor(props: {
       if (failing) setActiveTab(failing.value);
     },
   );
+  // Visual editing: the preview focuses fields and changes block lists (components/preview).
+  let formElement: HTMLFormElement | undefined;
+  onSettled(() =>
+    props.visualEditing?.attach(
+      createEditorHandle({
+        form: () => formElement,
+        model: () => props.model,
+        snapshot: () => workspace().snapshot,
+        entryId: () => savedId(),
+        values: () => form.values(),
+        setValue: (apiId, value) => form.setValue(apiId, value),
+        showField: (apiId) => {
+          const panel = fieldLayout().panels.find((candidate) =>
+            panelFields(candidate).some((field) => field.apiId === apiId),
+          );
+          if (panel) setActiveTab(panel.value);
+        },
+        canEdit: () => canSave() && !busy(),
+      }),
+    ),
+  );
 
   /**
    * One field: its input with presence, copy, translate and AI actions, and the compare cell.
@@ -622,7 +659,10 @@ export function EntryEditor(props: {
       <fieldset
         disabled={fieldLocked(field.apiId)}
         class="group/field m-0 min-w-0 border-0 p-0"
-        onFocusIn={() => setFocusField(field.apiId)}
+        onFocusIn={(event) => {
+          setFocusField(field.apiId);
+          props.visualEditing?.fieldFocused(focusedPath(event.target, field.apiId));
+        }}
         onFocusOut={(event) => {
           const next = event.relatedTarget;
           if (!(next instanceof Node && event.currentTarget.contains(next))) {
@@ -1117,6 +1157,9 @@ export function EntryEditor(props: {
       </div>
       <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 lg:flex-row lg:justify-center">
         <form
+          ref={(el) => {
+            formElement = el;
+          }}
           class={`flex w-full min-w-0 flex-1 flex-col gap-6 ${compareLocale() ? "max-w-[88rem]" : "max-w-[45rem]"}`}
           aria-label={`${props.model.displayName} entry`}
           onSubmit={(event) => {

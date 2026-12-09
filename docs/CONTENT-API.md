@@ -43,6 +43,10 @@ Every GraphQL, REST and MCP request counts against a rate limit: its token's, or
 
 Sign-in attempts are limited per user by Convex Auth's password component (5 attempts, then one a minute); the Studio shows `RATE_LIMITED` with the wait.
 
+## Caching
+
+`GET` reads are cacheable: published, tokenless reads carry `Cache-Control: public, s-maxage=…`, a strong `ETag` (send it back as `If-None-Match` for a `304`), and surrogate keys (`Surrogate-Key`, `Cache-Tag`) that Tessera purges when the content changes. Drafts, previews, mutations and `POST` requests are never cached. See [CACHING.md](./CACHING.md) for the rules, the keys and the optional edge Worker.
+
 ## Queries
 
 For a model `Post` (plural `Posts`):
@@ -85,7 +89,7 @@ A [taxonomy](./TAXONOMIES.md#taxonomies-mod-07-ft-17) field returns its terms: `
 
 ## Assets
 
-Files live in each environment's asset library (**Assets** in the Studio): upload by dropping, pasting or choosing files, or import one from a URL. A file that's already in the library (same SHA-256) isn't stored again; the existing asset is used. Image sizes are read from the file, and the Studio stores a tiny blurred preview (`lqip`) and the dominant color. Alt text and titles are per locale; a **focal point** (click the image in the asset's details) sets where crops center. Asset fields can be limited to file types (`image/*`, `application/pdf`, …), which the API enforces. Assets aren't staged: every stage reads the same library.
+Files live in each environment's asset library (**Assets** in the Studio): upload by dropping, pasting or choosing files, or import one from a URL. A file that's already in the library (same SHA-256) isn't stored again; the existing asset is used. Image sizes are read from the file, and the Studio stores a tiny blurred preview (`lqip`) and the dominant color. Alt text and titles are per locale; a **focal point** (click the image in the asset's details) sets where crops center. Asset fields can be limited to file types (`image/*`, `application/pdf`, …), which the API enforces. Assets aren't staged: every stage reads the same library. Folders, tags, usage, replacing files and private assets: [ASSETS.md](./ASSETS.md).
 
 ```graphql
 {
@@ -103,9 +107,16 @@ Files live in each environment's asset library (**Assets** in the Studio): uploa
       }
     }
   }
-  assets(kind: IMAGE, first: 10) {
+  assets(
+    kind: IMAGE
+    where: { folder: "Marketing/Banners", tags_contains_some: ["hero"] }
+    first: 10
+  ) {
     id
     fileName
+    folder
+    tags
+    private
     url
   }
   asset(where: { id: "…" }) {
@@ -116,7 +127,11 @@ Files live in each environment's asset library (**Assets** in the Studio): uploa
 }
 ```
 
-`Asset` has `id`, `fileName`, `mimeType`, `kind` (`IMAGE`, `VIDEO`, `AUDIO`, `DOCUMENT`, `OTHER`), `size` (bytes), `width`, `height`, `alt` and `title` (in the first requested locale that has one), `lqip`, `dominantColor`, `focalPoint`, `createdAt` and `url`.
+`Asset` has `id`, `fileName`, `mimeType`, `kind` (`IMAGE`, `VIDEO`, `AUDIO`, `DOCUMENT`, `OTHER`), `size` (bytes), `width`, `height`, `alt` and `title` (in the first requested locale that has one), `lqip`, `dominantColor`, `focalPoint`, `createdAt`, `folder` (the library folder's path, like `Marketing/Banners`; null in the root), `tags`, `private` and `url`.
+
+**Asset URLs.** `url` is the asset's stable URL, `{CONVEX_SITE_URL}/assets/{id}/{fileName}`: it redirects to the current file, so it keeps working when the file is replaced (cacheable for 5 minutes, `Surrogate-Key: a:{id}`). For a **private** asset (`private: true`), token reads get a signed URL instead, `{CONVEX_SITE_URL}/assets/signed/{id}/{fileName}?exp=…&sig=…`, valid for 15 minutes (`TESSERA_ASSET_URL_TTL_SECONDS`); transforms of private images are signed the same way. Tokenless reads never see private assets: their asset fields are `null`, and REST `populate` gives `null`.
+
+**Asset filters.** `assets(where: …)` takes `folder` (a folder path; `""` for files outside folders) and `tags_contains_some` (assets with any of the tags), together with `kind`, `first` and `skip`. REST `populate` adds `folder`, `tags` and `private` to expanded assets.
 
 **Image transforms.** `url(transform: { width, height, fit, format, quality, dpr, blur })` returns a signed [imgproxy](https://imgproxy.net) URL: `fit` is `COVER` (crop to fill, around the focal point; the default), `CONTAIN` or `STRETCH`; `format` is `WEBP`, `AVIF`, `JPG` or `PNG`. Tessera doesn't process images itself. Run imgproxy with a key and salt and set them on the Convex deployment:
 

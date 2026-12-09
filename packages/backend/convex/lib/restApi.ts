@@ -1,5 +1,7 @@
 import { type FieldDef, isComponentValue, type ModelDef, type SchemaSnapshot } from "@tessera/core";
 import type { Doc } from "../_generated/dataModel";
+import { folderPath } from "./assetLibrary";
+import { assetFileUrl, SIGNED_ASSET_PATH } from "./assetUrls";
 import {
   FILTER_DESCRIPTIONS,
   type FilterKey,
@@ -54,6 +56,9 @@ async function assetJson(scope: QueryScope, id: unknown) {
   const assetId = scope.ctx.db.normalizeId("assets", id);
   const asset = assetId ? await scope.ctx.db.get(assetId) : null;
   if (!asset || asset.environmentId !== scope.environment._id) return null;
+  // Private assets don't exist for tokenless reads; tokens get signed URLs (docs/ASSETS.md).
+  const url = await assetFileUrl(scope.ctx, asset, { publicRead: !scope.guard });
+  if (!url) return null;
   const text = (texts: Record<string, string>) =>
     scope.chain.map((locale) => texts[locale]).find((value) => value) ?? null;
   return {
@@ -65,7 +70,10 @@ async function assetJson(scope: QueryScope, id: unknown) {
     height: asset.height ?? null,
     alt: text(asset.alt),
     title: text(asset.title),
-    url: await scope.ctx.storage.getUrl(asset.storageId),
+    folder: await folderPath(scope.ctx, asset.folderId),
+    tags: asset.tags ?? [],
+    private: url.includes(SIGNED_ASSET_PATH),
+    url,
   };
 }
 

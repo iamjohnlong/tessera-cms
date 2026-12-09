@@ -15,6 +15,7 @@
     "@tanstack/solid-router": "catalog:",
     "@tanstack/solid-start": "catalog:",
     "@tessera/client": "workspace:*",
+    "@tessera/visual-editing": "workspace:*",
     "solid-js": "catalog:",
     "zod": "catalog:"
   },

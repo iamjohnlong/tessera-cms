@@ -2,11 +2,17 @@ import type { Image } from "~/lib/queries";
 
 /**
  * An asset image at a fixed aspect ratio, cropped to fill it. Its blurred preview and dominant
- * color show until the file loads.
+ * color show until the file loads. `attrs` are extra attributes, e.g. its source in preview mode.
  */
-export function CoverImage(props: { image: Image; class?: string; eager?: boolean }) {
+export function CoverImage(props: {
+  image: Image;
+  class?: string;
+  eager?: boolean;
+  attrs?: Record<string, string>;
+}) {
   return (
     <img
+      {...props.attrs}
       src={props.image.url}
       alt={props.image.alt ?? ""}
       width={props.image.width ?? undefined}

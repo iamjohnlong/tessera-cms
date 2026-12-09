@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { ChangeAction } from "./apiExtrasSchema";
 import type { ContentGuard } from "./contentRules";
+import { purgeForChange } from "./delivery";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { loadModel, loadSnapshot } from "./snapshot";
 
@@ -44,6 +45,8 @@ async function record(
   if (feed) await ctx.db.patch(feed._id, { lastSequence: sequence });
   else await ctx.db.insert("changeFeeds", { environmentId, lastSequence: sequence });
   await ctx.db.insert("contentChanges", { ...change, sequence });
+  // CDN purges (lib/delivery.ts): a published change purges the cached reads that hold it.
+  await purgeForChange(ctx, change);
 }
 
 /** The stages a trashed entry was in: its draft and the trash row's published stages. */

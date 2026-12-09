@@ -36,6 +36,8 @@ export function AssetUploads(props: {
   /** File input `accept`, e.g. "image/*". */
   accept?: string | undefined;
   onUploaded?: (assetIds: Id<"assets">[]) => void;
+  /** The folder new files go into; the root without. */
+  folderId?: Id<"assetFolders"> | undefined;
   children: JSX.Element;
 }) {
   const workspace = useWorkspace();
@@ -50,7 +52,7 @@ export function AssetUploads(props: {
       files.length === 1 ? `Uploading ${files[0]?.name}…` : `Uploading ${files.length} files…`,
     );
     try {
-      const results = await upload(workspace().environment._id, files);
+      const results = await upload(workspace().environment._id, files, props.folderId);
       const duplicates = results.filter((result) => result.duplicate).length;
       toast(results.length === 1 ? "File uploaded" : `${results.length} files uploaded`, {
         ...(duplicates > 0
@@ -69,7 +71,11 @@ export function AssetUploads(props: {
   const importUrl = async (url: string) => {
     setBusy("Importing…");
     try {
-      const result = await importFromUrl({ environmentId: workspace().environment._id, url });
+      const result = await importFromUrl({
+        environmentId: workspace().environment._id,
+        url,
+        ...(props.folderId ? { folderId: props.folderId } : {}),
+      });
       toast(result.duplicate ? "Already in the library" : "File imported");
       props.onUploaded?.([result.assetId]);
     } finally {

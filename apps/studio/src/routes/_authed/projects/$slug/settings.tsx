@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { AuditSection } from "~/components/settings/AuditSection";
 import { BrandKitSection } from "~/components/settings/BrandKitSection";
+import { DeliverySection } from "~/components/settings/DeliverySection";
 import { FreezeSection } from "~/components/settings/FreezeSection";
 import { GeneralSection } from "~/components/settings/GeneralSection";
 import { LocalesSection } from "~/components/settings/LocalesSection";
@@ -33,6 +34,7 @@ const SECTION_IDS = [
   "api-tokens",
   "webhooks",
   "remote-sources",
+  "delivery",
   "public-api",
   "persisted-queries",
   "audit-log",
@@ -107,6 +109,13 @@ const SECTIONS: {
     id: "remote-sources",
     label: "Remote sources",
     icon: "database",
+    group: "Integrations",
+    permission: "settings:read",
+  },
+  {
+    id: "delivery",
+    label: "Delivery",
+    icon: "globe",
     group: "Integrations",
     permission: "settings:read",
   },
@@ -249,6 +258,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "remote-sources"}>
               <RemoteSourcesSection />
+            </Match>
+            <Match when={active() === "delivery"}>
+              <DeliverySection />
             </Match>
             <Match when={active() === "public-api"}>
               <PublicApiSection />

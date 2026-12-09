@@ -89,9 +89,9 @@ stateDiagram-v2
 - **Live SDK:** public Convex queries (`content.query`) that take a token argument. Clients subscribe over WebSocket and get pushed updates on publish.
 - **Auth for APIs:** API tokens are stored as SHA-256 hashes with prefix lookup. Draft/preview tokens are short-lived JWTs signed by the deployment (`ctx.auth.signJwt`, JWKS at `/.well-known/jwks.json`).
 - **Caching:**
-  - Published GET responses carry `Cache-Control: public, s-maxage=…, stale-while-revalidate=…`, an `ETag`, and `Surrogate-Key: p:{project} m:{model} e:{entry}`.
-  - Preview and draft responses carry `private, no-store`.
-  - The optional Cloudflare Worker (`packages/edge`) caches responses and is purged by a Workpool job on publish.
+  - Published GET responses carry `Cache-Control: public, s-maxage=…, stale-while-revalidate=…, stale-if-error=…`, an `ETag`, and `Surrogate-Key`/`Cache-Tag: p:{project} e:{environment} m:{model} entry:{entry}` (`lib/delivery.ts`).
+  - Preview and draft responses carry `private, no-store`; token reads are `private` unless the environment lets the edge Worker cache them by token hash.
+  - The optional Cloudflare Worker (`packages/edge`) caches responses and is purged by a scheduled job with retries when content changes. See [CACHING.md](./CACHING.md).
 
 ## Publishing, scheduling, releases
 

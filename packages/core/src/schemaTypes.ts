@@ -64,6 +64,11 @@ export const fieldConfigV = v.object({
   remoteType: v.optional(v.string()),
   /** Remote fields: what to ask the source, templated with `{{doc.<apiId>}}` and `{{locale}}`. */
   remoteRequest: v.optional(remoteRequestV),
+  /**
+   * Text fields: `false` keeps the field's values free of stega in preview reads (visual
+   * editing, docs/VISUAL-EDITING.md), e.g. text used as an id or in markup attributes.
+   */
+  stega: v.optional(v.boolean()),
 });
 
 export const visibilityV = v.union(

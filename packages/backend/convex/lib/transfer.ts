@@ -12,6 +12,8 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { sha256Hex } from "./assetLibrary";
+import { assetFileUrl } from "./assetUrls";
 import { audit } from "./audit";
 import type { ContentGuard } from "./contentRules";
 import { NEUTRAL_LOCALE } from "./entryStore";
@@ -187,11 +189,10 @@ export async function exportTerms(
   return { terms, continueCursor: page.continueCursor, isDone: page.isDone };
 }
 
-/** Hex from the base64 SHA-256 Convex storage keeps. */
-const hexOf = (base64: string) =>
-  Array.from(atob(base64), (char) => char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
-
-/** One page of the environment's assets, each with a URL to download its file. */
+/**
+ * One page of the environment's assets, each with a URL to download its file: the stable URL,
+ * or a signed one for private assets (docs/ASSETS.md), never the raw storage URL.
+ */
 export async function exportAssets(
   ctx: QueryCtx,
   args: { environment: Doc<"environments">; cursor: string | null; numItems: number },
@@ -209,14 +210,14 @@ export async function exportAssets(
     });
   const assets: (BundleAsset & { url: string })[] = [];
   for (const asset of page.page) {
-    const url = await ctx.storage.getUrl(asset.storageId);
+    const url = await assetFileUrl(ctx, asset, { publicRead: false });
     if (!url) continue;
     assets.push({
       id: asset._id,
       fileName: asset.fileName,
       mimeType: asset.mimeType,
       size: asset.size,
-      sha256: hexOf(asset.sha256),
+      sha256: sha256Hex(asset.sha256),
       url,
       ...(asset.width !== undefined ? { width: asset.width } : {}),
       ...(asset.height !== undefined ? { height: asset.height } : {}),

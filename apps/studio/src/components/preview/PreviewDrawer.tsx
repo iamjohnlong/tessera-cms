@@ -33,12 +33,18 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
-import { createSignal, For, Loading, Show } from "solid-js";
+import { createEffect, createSignal, For, Loading, onCleanup, onSettled, Show } from "solid-js";
 import { Spinner } from "~/components/Spinner";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createPreviewToken } from "~/lib/preview";
 import { useWorkspace } from "~/lib/workspace";
+import {
+  createPreviewBridge,
+  editingContext,
+  type FocusRequest,
+  type VisualEditingLink,
+} from "./visualEditing";
 
 type Device = "desktop" | "tablet" | "mobile";
 const DEVICE_WIDTHS: Record<Device, string> = { desktop: "100%", tablet: "768px", mobile: "390px" };
@@ -60,6 +66,10 @@ interface PreviewProps {
   entry: { id: string; data: Record<string, unknown> };
   locale: string;
   title: string;
+  /** Visual editing: the editor the preview's clicks focus (components/preview/visualEditing.ts). */
+  visual: VisualEditingLink;
+  /** Opens a field of another entry, or of this one in another locale, clicked in the preview. */
+  onOpenEntry: (target: FocusRequest) => void;
 }
 
 /**
@@ -71,10 +81,17 @@ interface PreviewProps {
 export function PreviewDrawer(
   props: PreviewProps & { open: boolean; onOpenChange: (open: boolean) => void },
 ) {
+  // The sheet measures the page when it opens. Opened during the page's first render (a URL
+  // with `preview=true`), it measured a page not laid out yet and stayed a header-high strip;
+  // so it opens once the editor around it has settled in the document.
+  const [mounted, setMounted] = createSignal(false);
+  onSettled(() => {
+    setMounted(true);
+  });
   return (
     <Drawer
       side="bottom"
-      open={props.open}
+      open={props.open && mounted()}
       onOpenChange={(open) => props.onOpenChange(open)}
       snapPoints={SNAP_POINTS}
       modalAbove={SNAP_POINTS[0]}
@@ -124,6 +141,31 @@ function PreviewPanel(props: PreviewProps) {
       model: props.model.apiId,
       environment: workspace().environment.apiId,
     });
+  // Visual editing: the frame's overlay focuses fields here, and highlights the focused one.
+  const [frame, setFrame] = createSignal<HTMLIFrameElement>();
+  const bridge = createPreviewBridge({
+    frame,
+    origin: () => {
+      const src = frame()?.src;
+      return src ? new URL(src).origin : null;
+    },
+    context: () => editingContext(props.model, workspace().snapshot, props.entry.id, props.locale),
+    onFocus: (target) => {
+      if (target.entry === props.entry.id && target.locale === props.locale) {
+        props.visual.focusWhenReady(target.path);
+      } else {
+        props.onOpenEntry(target);
+      }
+    },
+    onBlock: (op) => props.visual.handle()?.applyBlockOp(op),
+  });
+  onCleanup(bridge.dispose);
+  createEffect(
+    () => props.visual.focused(),
+    (focused) => {
+      if (focused) bridge.highlight({ entry: props.entry.id, path: focused.path });
+    },
+  );
 
   const share = async (hours: number) => {
     const template = selected()?.template;
@@ -151,6 +193,15 @@ function PreviewPanel(props: PreviewProps) {
           Preview
           <span class="truncate font-normal text-muted">{props.title}</span>
         </DrawerTitle>
+        <Show when={bridge.connected()}>
+          <span
+            class="inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand"
+            title="Click text in the preview to edit its field; hold Alt (⌥) to click through to links. Focusing a field here highlights it in the preview."
+          >
+            <Icon name="pencil" class="size-3" />
+            Click to edit
+          </span>
+        </Show>
         <Loading>
           <Show when={modelUrls().length > 1}>
             <Select<string>
@@ -256,6 +307,7 @@ function PreviewPanel(props: PreviewProps) {
                   <For each={[frameKey()]}>
                     {() => (
                       <iframe
+                        ref={(el) => setFrame(el)}
                         title={`Preview of ${props.title}`}
                         src={urlFor(url().template, previewToken())}
                         style={{ width: DEVICE_WIDTHS[device()] }}

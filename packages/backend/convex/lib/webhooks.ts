@@ -2,6 +2,7 @@ import type { WebhookEvent } from "@tessera/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { cacheTag, enqueuePurge } from "./delivery";
 
 /** The actor id prefix of changes made with an API token. */
 export const TOKEN_ACTOR = "token:";
@@ -21,7 +22,15 @@ export interface WebhookEventInput {
     stage: string | null;
     locales?: string[];
   };
-  asset?: { id: Id<"assets">; fileName: string; mimeType: string };
+  asset?: {
+    id: Id<"assets">;
+    fileName: string;
+    mimeType: string;
+    /** `asset.replace`: the new and the previous file's SHA-256 (hex) and the previous name. */
+    sha256?: string;
+    previousSha256?: string;
+    previousFileName?: string;
+  };
   /** `environment.promote` (convex/environments.ts): the alias and where it pointed before. */
   alias?: { name: string; from: string | null; to: string; rollback: boolean };
   /** `entry.transition` (lib/workflows.ts): the workflow and the steps the entry moved between. */
@@ -72,6 +81,11 @@ export async function queueDelivery(
  * the same transaction as the change, so an event goes out exactly when the change commits.
  */
 export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInput): Promise<void> {
+  // CDN purges (lib/delivery.ts): cached reads through the alias now mean another environment.
+  if (input.event === "environment.promote") {
+    const environmentId = input.environment._id;
+    await enqueuePurge(ctx, environmentId, [cacheTag.environment(environmentId)], input.event);
+  }
   const webhooks = (
     await ctx.db
       .query("webhooks")

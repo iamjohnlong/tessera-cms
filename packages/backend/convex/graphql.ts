@@ -12,6 +12,7 @@ import {
 import { requirePermission } from "./lib/access";
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import { contentGuard, type Principal } from "./lib/contentRules";
+import { type CachePlan, cachePlanV, DeliveryTrace, planCache } from "./lib/delivery";
 import { tokenEnvironment as environmentOfToken } from "./lib/environments";
 import { fail } from "./lib/errors";
 import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graphqlSchema";
@@ -21,6 +22,7 @@ import { maxQueryDepth } from "./lib/rateLimits";
 import { type RemoteNeeds, remoteArgs, remoteNeedsV } from "./lib/remoteCalls";
 import { LIVE_UNAVAILABLE, remoteContextFor } from "./lib/remoteContent";
 import { loadSnapshot } from "./lib/snapshot";
+import { createSourceMaps, type SourceMapRequest } from "./lib/stega";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
 /**
@@ -55,6 +57,9 @@ interface GraphQLRequest {
   operationName?: string;
 }
 
+/** Visual editing: content source maps a token read may ask for (lib/stega.ts). */
+const sourceMapArgs = { stega: v.optional(v.boolean()), sourceMap: v.optional(v.boolean()) };
+
 const errorBody = (message: string, code: string) =>
   JSON.stringify({ errors: [{ message, extensions: { code } }] });
 
@@ -72,12 +77,16 @@ async function run(
     publicModels?: PublicModels;
     /** Whose content permissions apply (lib/contentRules.ts); absent for public reads. */
     principal?: Principal;
+    /** Content source maps the read asked for; token reads only (lib/stega.ts). */
+    sourceMaps?: SourceMapRequest;
   },
   request: GraphQLRequest,
   writer?: GraphQLContext["writer"],
   /** Set by the HTTP endpoint, which fetches remote data: the results so far (JSON text). */
   remoteFetch?: { results: string | undefined },
-): Promise<{ status: number; body: string; remote: RemoteNeeds | null }> {
+  /** Set by the HTTP endpoint: plan the response's caching for this reader (lib/delivery.ts). */
+  cacheFor?: { token: Doc<"apiTokens"> | null },
+): Promise<{ status: number; body: string; remote: RemoteNeeds | null; cache?: CachePlan }> {
   // Persisted queries: under lockdown, tokens and public reads run only registered queries;
   // the Studio's playground (a member) is exempt (lib/persistedQueries.ts).
   if (access.principal?.kind !== "user") {
@@ -152,6 +161,11 @@ async function run(
     }
     schemas.set(key, schema);
   }
+  const views: GraphQLContext["views"] = new Map();
+  const delivery = new DeliveryTrace();
+  const sourceMaps = await createSourceMaps(ctx, environment, access.sourceMaps);
+  // Source-mapped responses are previews: never stored by caches.
+  if (sourceMaps) delivery.noStore();
   const result = await graphql({
     schema,
     source: request.query,
@@ -164,15 +178,38 @@ async function run(
       stages: access.stages,
       ...(access.defaultStage ? { defaultStage: access.defaultStage } : {}),
       ...(writer ? { writer } : {}),
-      views: new Map(),
+      views,
+      delivery,
       ...(guard ? { guard } : {}),
       remote,
+      ...(sourceMaps ? { sourceMaps } : {}),
     } satisfies GraphQLContext,
   });
+  const status = result.data === undefined && result.errors ? 400 : 200;
+  const body = JSON.stringify(
+    sourceMaps?.map
+      ? { ...result, extensions: { ...result.extensions, tesseraSourceMap: sourceMaps.map } }
+      : result,
+  );
+  // Errors (remote ones included) may be passing: such a response is never stored.
+  if (result.errors?.length) delivery.noStore();
   return {
-    status: result.data === undefined && result.errors ? 400 : 200,
-    body: JSON.stringify(result),
+    status,
+    body,
     remote: remote.needs(),
+    ...(cacheFor
+      ? {
+          cache: await planCache(ctx, {
+            environment,
+            snapshot,
+            trace: delivery,
+            views,
+            token: cacheFor.token,
+            status,
+            body,
+          }),
+        }
+      : {}),
   };
 }
 
@@ -197,19 +234,26 @@ async function tokenEnvironment(
 
 /** One HTTP request; also reports whether the token's `lastUsedAt` is due for a refresh. */
 export const execute = internalQuery({
-  args: { token: v.string(), ...requestArgs, ...remoteArgs },
+  args: { token: v.string(), ...requestArgs, ...remoteArgs, ...sourceMapArgs },
   returns: v.object({
     status: v.number(),
     body: v.string(),
     touchTokenId: v.union(v.id("apiTokens"), v.null()),
     remote: remoteNeedsV,
+    cache: v.optional(cachePlanV),
   }),
-  handler: async (ctx, { token: secret, remoteResults, ...request }) => {
+  handler: async (ctx, { token: secret, remoteResults, stega, sourceMap, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return { ...auth, touchTokenId: null, remote: null };
-    const result = await run(ctx, auth.environment, tokenAccess(auth.token), request, undefined, {
-      results: remoteResults,
-    });
+    const result = await run(
+      ctx,
+      auth.environment,
+      { ...tokenAccess(auth.token), sourceMaps: { stega, sourceMap } },
+      request,
+      undefined,
+      { results: remoteResults },
+      { token: auth.token },
+    );
     return { ...result, touchTokenId: isLastUseStale(auth.token) ? auth.token._id : null };
   },
 });
@@ -220,7 +264,12 @@ export const execute = internalQuery({
  */
 export const executePublic = internalQuery({
   args: { target: publicTargetV, ...requestArgs, ...remoteArgs },
-  returns: v.object({ status: v.number(), body: v.string(), remote: remoteNeedsV }),
+  returns: v.object({
+    status: v.number(),
+    body: v.string(),
+    remote: remoteNeedsV,
+    cache: v.optional(cachePlanV),
+  }),
   handler: async (ctx, { target, remoteResults, ...request }) => {
     const reader = await publicReader(ctx, target);
     if (!reader) {
@@ -237,6 +286,7 @@ export const executePublic = internalQuery({
       request,
       undefined,
       { results: remoteResults },
+      { token: null },
     );
   },
 });
@@ -276,12 +326,13 @@ const writerOf = (ctx: MutationCtx, actorId: string, permissions: readonly strin
 
 /** A request as a reactive query: subscribers get a new body whenever the content changes. */
 export const live = query({
-  args: { token: v.string(), ...requestArgs },
+  args: { token: v.string(), ...requestArgs, ...sourceMapArgs },
   returns: v.string(),
-  handler: async (ctx, { token: secret, ...request }) => {
+  handler: async (ctx, { token: secret, stega, sourceMap, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return auth.body;
-    return (await run(ctx, auth.environment, tokenAccess(auth.token), request)).body;
+    const access = { ...tokenAccess(auth.token), sourceMaps: { stega, sourceMap } };
+    return (await run(ctx, auth.environment, access, request)).body;
   },
 });
 

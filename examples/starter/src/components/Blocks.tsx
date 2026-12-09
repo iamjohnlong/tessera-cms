@@ -1,5 +1,6 @@
 import { For, Match, Show, Switch } from "solid-js";
 import type { Block, CallToAction } from "~/lib/queries";
+import { useSourceAttributes } from "~/lib/visualEditing";
 
 const CTA_CLASSES: Record<string, string> = {
   Primary: "bg-indigo-600 text-white hover:bg-indigo-500",
@@ -18,73 +19,93 @@ export function CtaLink(props: { cta: CallToAction }) {
   );
 }
 
-/** A page's modular content: one section per block, by component type. */
-export function Blocks(props: { blocks: Block[] }) {
+/**
+ * A page's modular content: one section per block, by component type. In preview mode each
+ * block is marked (`data-tessera-block`), so the visual editing overlay can add, move and remove
+ * blocks from the page.
+ */
+export function Blocks(props: { blocks: Block[]; page: { id: string; model: string } }) {
+  const source = useSourceAttributes();
   return (
-    <For each={props.blocks}>
-      {(block) => (
-        <Switch>
-          <Match when={block.__typename === "Hero" && block}>
-            {(hero) => (
-              <section
-                class="px-6 py-24 text-white"
-                style={{ "background-color": hero().backgroundColor ?? "#1e293b" }}
-              >
-                <div class="mx-auto max-w-4xl">
-                  <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{hero().heading}</h1>
-                  <Show when={hero().subheading}>
-                    <p class="mt-4 max-w-2xl text-lg text-slate-200">{hero().subheading}</p>
+    <div {...source({ entry: props.page.id, model: props.page.model })}>
+      <For each={props.blocks}>
+        {(block, index) => (
+          <Switch>
+            <Match when={block.__typename === "Hero" && block}>
+              {(hero) => (
+                <section
+                  {...source({ block: `blocks[${index()}]`, blockType: "Hero" })}
+                  class="px-6 py-24 text-white"
+                  style={{ "background-color": hero().backgroundColor ?? "#1e293b" }}
+                >
+                  <div class="mx-auto max-w-4xl">
+                    <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{hero().heading}</h1>
+                    <Show when={hero().subheading}>
+                      <p class="mt-4 max-w-2xl text-lg text-slate-200">{hero().subheading}</p>
+                    </Show>
+                    <Show when={hero().cta}>
+                      {(cta) => (
+                        <div class="mt-8">
+                          <CtaLink cta={cta()} />
+                        </div>
+                      )}
+                    </Show>
+                  </div>
+                </section>
+              )}
+            </Match>
+            <Match when={block.__typename === "Quote" && block}>
+              {(quote) => (
+                <figure
+                  {...source({ block: `blocks[${index()}]`, blockType: "Quote" })}
+                  class="mx-auto max-w-3xl px-6 py-16 text-center"
+                >
+                  <blockquote class="text-2xl font-medium text-slate-900">
+                    “{quote().text}”
+                  </blockquote>
+                  <Show when={quote().attribution}>
+                    <figcaption class="mt-4 text-slate-500">— {quote().attribution}</figcaption>
                   </Show>
-                  <Show when={hero().cta}>
-                    {(cta) => (
-                      <div class="mt-8">
-                        <CtaLink cta={cta()} />
-                      </div>
-                    )}
+                </figure>
+              )}
+            </Match>
+            <Match when={block.__typename === "Gallery" && block}>
+              {(gallery) => (
+                <section
+                  {...source({ block: `blocks[${index()}]`, blockType: "Gallery" })}
+                  class="mx-auto max-w-5xl px-6 py-12"
+                >
+                  <div
+                    {...source({ field: `blocks[${index()}].imageUrls` })}
+                    class="grid grid-cols-1 gap-4 sm:grid-cols-3"
+                  >
+                    <For each={gallery().imageUrls}>
+                      {(url) => (
+                        <div class="flex aspect-video items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-xs break-all text-slate-500">
+                          {url}
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                  <Show when={gallery().caption}>
+                    <p class="mt-3 text-center text-sm text-slate-500">{gallery().caption}</p>
                   </Show>
-                </div>
-              </section>
-            )}
-          </Match>
-          <Match when={block.__typename === "Quote" && block}>
-            {(quote) => (
-              <figure class="mx-auto max-w-3xl px-6 py-16 text-center">
-                <blockquote class="text-2xl font-medium text-slate-900">
-                  “{quote().text}”
-                </blockquote>
-                <Show when={quote().attribution}>
-                  <figcaption class="mt-4 text-slate-500">— {quote().attribution}</figcaption>
-                </Show>
-              </figure>
-            )}
-          </Match>
-          <Match when={block.__typename === "Gallery" && block}>
-            {(gallery) => (
-              <section class="mx-auto max-w-5xl px-6 py-12">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <For each={gallery().imageUrls}>
-                    {(url) => (
-                      <div class="flex aspect-video items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-xs break-all text-slate-500">
-                        {url}
-                      </div>
-                    )}
-                  </For>
-                </div>
-                <Show when={gallery().caption}>
-                  <p class="mt-3 text-center text-sm text-slate-500">{gallery().caption}</p>
-                </Show>
-              </section>
-            )}
-          </Match>
-          <Match when={block.__typename === "CallToAction" && block}>
-            {(cta) => (
-              <section class="mx-auto max-w-3xl px-6 py-12 text-center">
-                <CtaLink cta={cta()} />
-              </section>
-            )}
-          </Match>
-        </Switch>
-      )}
-    </For>
+                </section>
+              )}
+            </Match>
+            <Match when={block.__typename === "CallToAction" && block}>
+              {(cta) => (
+                <section
+                  {...source({ block: `blocks[${index()}]`, blockType: "CallToAction" })}
+                  class="mx-auto max-w-3xl px-6 py-12 text-center"
+                >
+                  <CtaLink cta={cta()} />
+                </section>
+              )}
+            </Match>
+          </Switch>
+        )}
+      </For>
+    </div>
   );
 }

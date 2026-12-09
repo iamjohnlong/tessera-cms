@@ -1,9 +1,11 @@
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
 import { escapeHtml, richTextToHtml } from "@tessera/client";
+import { clean } from "@tessera/visual-editing/stega";
 import { For, Show } from "solid-js";
 import { CoverImage } from "~/components/CoverImage";
 import { POST, type PostData } from "~/lib/queries";
 import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
+import { useSourceAttributes } from "~/lib/visualEditing";
 
 export const Route = createFileRoute("/blog/$slug")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
@@ -15,15 +17,16 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!data.post) throw notFound();
     return data;
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData?.post?.seo?.metaTitle ?? loaderData?.post?.title ?? "Post" },
-      {
-        name: "description",
-        content: loaderData?.post?.seo?.metaDescription ?? loaderData?.post?.excerpt ?? "",
-      },
-    ],
-  }),
+  // Preview reads carry stega; meta tags get the plain text.
+  head: ({ loaderData }) => {
+    const post = clean(loaderData?.post);
+    return {
+      meta: [
+        { title: post?.seo?.metaTitle ?? post?.title ?? "Post" },
+        { name: "description", content: post?.seo?.metaDescription ?? post?.excerpt ?? "" },
+      ],
+    };
+  },
   component: PostPage,
 });
 
@@ -36,6 +39,7 @@ function PostPage() {
     Route.useLoaderData(),
     () => search().preview,
   );
+  const source = useSourceAttributes();
 
   return (
     <Show
@@ -43,7 +47,10 @@ function PostPage() {
       fallback={<p class="px-6 py-24 text-center text-slate-500">This post was unpublished.</p>}
     >
       {(post) => (
-        <article class="mx-auto max-w-3xl px-6 py-12">
+        <article
+          {...source({ entry: post().id, model: "Post" })}
+          class="mx-auto max-w-3xl px-6 py-12"
+        >
           <Link
             to="/blog"
             search={(prev) => ({ locale: prev.locale })}
@@ -72,7 +79,14 @@ function PostPage() {
           </div>
           <h1 class="mt-3 text-4xl font-bold tracking-tight">{post().title}</h1>
           <Show when={post().coverImage}>
-            {(image) => <CoverImage image={image()} eager class="mt-6 aspect-[40/21] rounded-xl" />}
+            {(image) => (
+              <CoverImage
+                image={image()}
+                eager
+                class="mt-6 aspect-[40/21] rounded-xl"
+                attrs={source({ field: "coverImage" })}
+              />
+            )}
           </Show>
           <Show when={post().excerpt}>
             <p class="mt-4 text-lg text-slate-600">{post().excerpt}</p>

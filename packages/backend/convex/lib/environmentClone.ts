@@ -4,6 +4,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { internal } from "../_generated/api";
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { setAssetTags } from "./assetLibrary";
 import { audit } from "./audit";
 import { writeDocument } from "./entryStore";
 import { assertNameFree } from "./environments";
@@ -296,9 +297,19 @@ export async function cloneBatch(
       .query("assets")
       .withIndex("by_env", (q) => q.eq("environmentId", clone.sourceEnvironmentId))
       .paginate({ cursor: clone.cursor, numItems: ASSET_BATCH });
-    for (const { _id, _creationTime, ...asset } of page.page) {
+    // Assets: folders aren't cloned and replaced files stay with the source; tags get their
+    // links here (lib/assetLibrary.ts, docs/ASSETS.md).
+    for (const {
+      _id,
+      _creationTime,
+      folderId: _folder,
+      previousFiles: _previous,
+      ...asset
+    } of page.page) {
       if (await map.load("asset", _id)) continue;
       const assetId = await ctx.db.insert("assets", { ...asset, environmentId: target });
+      const created = asset.tags?.length ? await ctx.db.get(assetId) : null;
+      if (created) await setAssetTags(ctx, created, asset.tags ?? []);
       await map.save("asset", _id, assetId);
       copied.assets += 1;
     }

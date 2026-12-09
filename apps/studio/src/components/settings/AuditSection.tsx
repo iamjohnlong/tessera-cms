@@ -104,6 +104,14 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
   },
   "asset.create": { label: "Asset uploaded", describe: (d) => `uploaded${quoted(d.fileName)}` },
   "asset.delete": { label: "Asset deleted", describe: (d) => `deleted${quoted(d.fileName)}` },
+  "asset.replace": {
+    label: "Asset file replaced",
+    describe: (d) => `replaced the file of${quoted(d.fileName)}`,
+  },
+  "asset.visibility": {
+    label: "Asset visibility changed",
+    describe: (d) => `made${quoted(d.fileName)} ${String(d.visibility ?? "")}`,
+  },
   "webhook.create": {
     label: "Webhook created",
     describe: (d) => `created the webhook${quoted(d.name)}`,

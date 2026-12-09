@@ -7,6 +7,8 @@ packages:
 # each project's release page on 2026-12-05 (newest of stable/rc/beta/alpha).
 allowBuilds:
   esbuild: true
+  # wrangler's local runtime (packages/edge) fetches its binary on install
+  workerd: true
 
 catalog:
   # Tooling
@@ -56,6 +58,8 @@ catalog:
 
   # Content API
   graphql: 17.1.0
+  # Visual editing: content source maps in Vercel's stega format (MPL-2.0, used unmodified)
+  "@vercel/stega": 1.1.0
 
   # Enterprise SSO: OIDC id_token validation against the issuer's JWKS (6.3.1 is under a day old)
   jose: 6.3.0
@@ -99,6 +103,10 @@ catalog:
 
   # Docs site (apps/docs): Markdown → HTML at build time
   marked: 18.4.0
+
+  # Edge cache Worker (packages/edge); 4.172.x and its workerd are under a day old
+  wrangler: 4.171.1
+  "@cloudflare/workers-types": 5.20261205.1
 
 minimumReleaseAgeExclude:
   - "@fontsource-variable/inter@5.3.1"

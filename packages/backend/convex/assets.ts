@@ -14,6 +14,22 @@ import {
   query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import {
+  deleteAssetFiles,
+  deleteAssetRows,
+  MAX_PREVIOUS_FILES,
+  normalizeTag,
+  searchTextOf,
+  setAssetTags,
+  sha256Hex,
+} from "./lib/assetLibrary";
+import { assetVisibilityV } from "./lib/assetsSchema";
+import {
+  ensureSigningKey,
+  isPubliclyServable,
+  signedAssetUrl,
+  stableAssetUrl,
+} from "./lib/assetUrls";
 import { audit } from "./lib/audit";
 import { recordAssetChange } from "./lib/changes";
 import { deleteFileIfUnused } from "./lib/environments";
@@ -23,7 +39,8 @@ import { emitWebhookEvent } from "./lib/webhooks";
 /**
  * The asset library: files uploaded to an environment and stored in Convex file storage.
  * Uploading a file that's already there (same SHA-256) returns the existing asset. Image sizes
- * are read from the file after upload; the Studio sends a tiny preview and the dominant color.
+ * are read from the file after upload; the Studio sends a tiny preview, the dominant color and
+ * a suggested focal point. Folders, tags, privacy and replacing files: docs/ASSETS.md.
  */
 
 /** Largest file the library takes. */
@@ -33,6 +50,8 @@ const HEADER_BYTES = 2 * 1024 * 1024;
 const LQIP_PATTERN = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 const MAX_LQIP_LENGTH = 4096;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/;
+/** Most assets one bulk action changes. */
+const MAX_BULK = 100;
 
 export const assetV = v.object({
   _id: v.id("assets"),
@@ -46,9 +65,26 @@ export const assetV = v.object({
   lqip: v.optional(v.string()),
   dominantColor: v.optional(v.string()),
   focalPoint: v.optional(focalPointV),
+  /** True while the focal point is a computed suggestion. */
+  focalPointAuto: v.boolean(),
   alt: v.record(v.string(), v.string()),
   title: v.record(v.string(), v.string()),
+  folderId: v.optional(v.id("assetFolders")),
+  tags: v.array(v.string()),
+  visibility: assetVisibilityV,
+  /** For showing the file: the stored file, or a signed URL for assets not served publicly. */
   url: v.union(v.string(), v.null()),
+  /** The stable URL the APIs give; null while the asset isn't served publicly. */
+  publicUrl: v.union(v.string(), v.null()),
+  /** Files it held before being replaced, newest first. */
+  previousFiles: v.array(
+    v.object({
+      fileName: v.string(),
+      mimeType: v.string(),
+      size: v.number(),
+      replacedAt: v.number(),
+    }),
+  ),
   updatedAt: v.number(),
 });
 
@@ -64,7 +100,7 @@ async function assetOf(ctx: QueryCtx, assetId: Id<"assets">) {
   return asset;
 }
 
-/** An asset as the Studio sees it, with the file's URL. */
+/** An asset as the Studio sees it, with URLs to show and to share its file. */
 async function toView(ctx: QueryCtx, asset: Doc<"assets">) {
   const {
     projectId: _p,
@@ -73,13 +109,63 @@ async function toView(ctx: QueryCtx, asset: Doc<"assets">) {
     sha256: _s,
     searchText: _t,
     createdBy: _c,
+    focalPointAuto,
+    tags,
+    visibility,
+    previousFiles,
     ...view
   } = asset;
-  return { ...view, url: await ctx.storage.getUrl(storageId) };
+  const servable = await isPubliclyServable(ctx, asset);
+  return {
+    ...view,
+    focalPointAuto: focalPointAuto ?? false,
+    tags: tags ?? [],
+    visibility: visibility ?? "public",
+    url: servable ? await ctx.storage.getUrl(storageId) : await signedAssetUrl(ctx, asset),
+    publicUrl: servable ? stableAssetUrl(asset) : null,
+    previousFiles: (previousFiles ?? []).map(({ fileName, mimeType, size, replacedAt }) => ({
+      fileName,
+      mimeType,
+      size,
+      replacedAt,
+    })),
+  };
 }
 
-const searchTextOf = (asset: Pick<Doc<"assets">, "fileName" | "alt" | "title">) =>
-  [asset.fileName, ...Object.values(asset.title), ...Object.values(asset.alt)].join("\n");
+/** A focal point given with an upload: within the image, or the upload fails. */
+function checkFocalPoint(point: { x: number; y: number } | null | undefined) {
+  if (point && !(point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1)) {
+    fail("VALIDATION_FAILED", "A focal point lies between 0 and 1 on both axes");
+  }
+}
+
+/** The preview and color the Studio computed for an upload, checked. */
+function checkPreview(args: { lqip?: string | undefined; dominantColor?: string | undefined }) {
+  if (
+    args.lqip !== undefined &&
+    (args.lqip.length > MAX_LQIP_LENGTH || !LQIP_PATTERN.test(args.lqip))
+  ) {
+    fail("VALIDATION_FAILED", "The preview must be a small base64 image data URL");
+  }
+  if (args.dominantColor !== undefined && !COLOR_PATTERN.test(args.dominantColor)) {
+    fail("VALIDATION_FAILED", "The dominant color must look like #1e293b");
+  }
+}
+
+/** A folder of the environment, or a failure. */
+async function folderIn(
+  ctx: QueryCtx,
+  environmentId: Id<"environments">,
+  folderId: Id<"assetFolders">,
+) {
+  const folder = await ctx.db.get(folderId);
+  if (!folder || folder.environmentId !== environmentId) fail("NOT_FOUND", "Folder not found");
+  return folder;
+}
+
+const mimeTypeOf = (contentType: string | undefined) =>
+  (contentType ?? "application/octet-stream").split(";")[0]?.trim().toLowerCase() ||
+  "application/octet-stream";
 
 /** A URL to upload one file to; the upload answers with a storage id for `create`. */
 export const generateUploadUrl = mutation({
@@ -100,6 +186,10 @@ export const create = mutation({
     fileName: v.string(),
     lqip: v.optional(v.string()),
     dominantColor: v.optional(v.string()),
+    /** A computed focal point suggestion (the Studio's saliency estimate). */
+    focalPoint: v.optional(focalPointV),
+    /** The folder to put it in; the root without. */
+    folderId: v.optional(v.id("assetFolders")),
   },
   returns: v.object({ assetId: v.id("assets"), duplicate: v.boolean() }),
   handler: async (ctx, args) => {
@@ -122,18 +212,10 @@ export const create = mutation({
       return { assetId: existing._id, duplicate: true };
     }
     const fileName = args.fileName.trim().slice(0, 255) || "file";
-    if (
-      args.lqip !== undefined &&
-      (args.lqip.length > MAX_LQIP_LENGTH || !LQIP_PATTERN.test(args.lqip))
-    ) {
-      fail("VALIDATION_FAILED", "The preview must be a small base64 image data URL");
-    }
-    if (args.dominantColor !== undefined && !COLOR_PATTERN.test(args.dominantColor)) {
-      fail("VALIDATION_FAILED", "The dominant color must look like #1e293b");
-    }
-    const mimeType =
-      (file.contentType ?? "application/octet-stream").split(";")[0]?.trim().toLowerCase() ??
-      "application/octet-stream";
+    checkPreview(args);
+    checkFocalPoint(args.focalPoint);
+    if (args.folderId) await folderIn(ctx, environment._id, args.folderId);
+    const mimeType = mimeTypeOf(file.contentType);
     const kind = assetKind(mimeType);
     const assetId = await ctx.db.insert("assets", {
       projectId: environment.projectId,
@@ -146,6 +228,10 @@ export const create = mutation({
       sha256: file.sha256,
       ...(args.lqip !== undefined ? { lqip: args.lqip } : {}),
       ...(args.dominantColor !== undefined ? { dominantColor: args.dominantColor } : {}),
+      ...(args.focalPoint && kind === "image"
+        ? { focalPoint: args.focalPoint, focalPointAuto: true }
+        : {}),
+      ...(args.folderId ? { folderId: args.folderId } : {}),
       alt: {},
       title: {},
       searchText: fileName,
@@ -174,6 +260,116 @@ export const create = mutation({
   },
 });
 
+/**
+ * Replaces an asset's file with an uploaded one of the same kind, keeping the asset's id, texts,
+ * tags, folder and stable URL. Size, hash and preview follow the new file; a computed focal
+ * point is replaced, a chosen one kept. The old file stays as history (the newest ten), so
+ * URLs already handed out keep working until caches refresh.
+ */
+export const replaceFile = mutation({
+  args: {
+    assetId: v.id("assets"),
+    storageId: v.id("_storage"),
+    fileName: v.optional(v.string()),
+    lqip: v.optional(v.string()),
+    dominantColor: v.optional(v.string()),
+    focalPoint: v.optional(focalPointV),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const asset = await assetOf(ctx, args.assetId);
+    const { userId } = await requirePermission(ctx, asset.projectId, "content:update");
+    const file = await ctx.db.system.get("_storage", args.storageId);
+    if (!file) fail("NOT_FOUND", "The upload wasn't found; upload the file again");
+    const refuse = async (message: string): Promise<never> => {
+      await ctx.storage.delete(args.storageId);
+      fail("VALIDATION_FAILED", message);
+    };
+    if (file.size > MAX_ASSET_BYTES) {
+      await refuse(`Files can be up to ${MAX_ASSET_BYTES / 1024 / 1024} MB`);
+    }
+    if (file.sha256 === asset.sha256) await refuse("That's the file the asset already has");
+    const mimeType = mimeTypeOf(file.contentType);
+    const kind = assetKind(mimeType);
+    if (kind !== asset.kind) {
+      await refuse(`Replace it with another ${asset.kind} file, so entries using it still fit`);
+    }
+    checkPreview(args);
+    checkFocalPoint(args.focalPoint);
+    const now = Date.now();
+    const history = [
+      {
+        storageId: asset.storageId,
+        fileName: asset.fileName,
+        mimeType: asset.mimeType,
+        size: asset.size,
+        sha256: asset.sha256,
+        replacedAt: now,
+        replacedBy: userId,
+      },
+      ...(asset.previousFiles ?? []),
+    ];
+    const kept = history.slice(0, MAX_PREVIOUS_FILES);
+    const keepManualPoint = asset.focalPoint && !asset.focalPointAuto;
+    const fileName = args.fileName?.trim().slice(0, 255) || asset.fileName;
+    await ctx.db.patch(asset._id, {
+      storageId: args.storageId,
+      fileName,
+      mimeType,
+      size: file.size,
+      sha256: file.sha256,
+      width: undefined,
+      height: undefined,
+      lqip: args.lqip,
+      dominantColor: args.dominantColor,
+      ...(keepManualPoint
+        ? {}
+        : {
+            focalPoint: kind === "image" ? args.focalPoint : undefined,
+            focalPointAuto: kind === "image" && args.focalPoint ? true : undefined,
+          }),
+      previousFiles: kept,
+      searchText: searchTextOf({ ...asset, fileName }),
+      updatedAt: now,
+    });
+    for (const dropped of history.slice(MAX_PREVIOUS_FILES)) {
+      await deleteFileIfUnused(ctx, dropped.storageId);
+    }
+    if (kind === "image") {
+      await ctx.scheduler.runAfter(0, internal.assets.analyze, { assetId: asset._id });
+    }
+    await audit(ctx, {
+      projectId: asset.projectId,
+      environmentId: asset.environmentId,
+      actorId: userId,
+      action: "asset.replace",
+      targetType: "asset",
+      targetId: asset._id,
+      details: { fileName, previousFileName: asset.fileName, mimeType, size: file.size },
+    });
+    await emitWebhookEvent(ctx, {
+      environment: await environmentOf(ctx, asset.environmentId),
+      event: "asset.replace",
+      actorId: userId,
+      asset: {
+        id: asset._id,
+        fileName,
+        mimeType,
+        sha256: sha256Hex(file.sha256),
+        previousSha256: sha256Hex(asset.sha256),
+        previousFileName: asset.fileName,
+      },
+    });
+    // Change feed (lib/changes.ts): caches of the asset's URL and responses embedding it purge.
+    await recordAssetChange(ctx, {
+      environmentId: asset.environmentId,
+      assetId: asset._id,
+      action: "update",
+    });
+    return null;
+  },
+});
+
 export const storageIdOf = internalQuery({
   args: { assetId: v.id("assets") },
   returns: v.union(v.id("_storage"), v.null()),
@@ -181,10 +377,17 @@ export const storageIdOf = internalQuery({
 });
 
 export const setSize = internalMutation({
-  args: { assetId: v.id("assets"), width: v.number(), height: v.number() },
+  args: {
+    assetId: v.id("assets"),
+    storageId: v.id("_storage"),
+    width: v.number(),
+    height: v.number(),
+  },
   returns: v.null(),
-  handler: async (ctx, { assetId, width, height }) => {
-    if (await ctx.db.get(assetId)) await ctx.db.patch(assetId, { width, height });
+  handler: async (ctx, { assetId, storageId, width, height }) => {
+    // A file replaced meanwhile has its own analysis coming.
+    const asset = await ctx.db.get(assetId);
+    if (asset?.storageId === storageId) await ctx.db.patch(assetId, { width, height });
     return null;
   },
 });
@@ -196,9 +399,9 @@ export const analyze = internalAction({
   handler: async (ctx, { assetId }) => {
     const storageId = await ctx.runQuery(internal.assets.storageIdOf, { assetId });
     const blob = storageId ? await ctx.storage.get(storageId) : null;
-    if (!blob) return null;
+    if (!storageId || !blob) return null;
     const size = imageSize(new Uint8Array(await blob.slice(0, HEADER_BYTES).arrayBuffer()));
-    if (size) await ctx.runMutation(internal.assets.setSize, { assetId, ...size });
+    if (size) await ctx.runMutation(internal.assets.setSize, { assetId, storageId, ...size });
     return null;
   },
 });
@@ -226,7 +429,11 @@ function fileNameFromUrl(url: URL): string {
 
 /** Downloads a file from a public URL into the library. */
 export const importFromUrl = action({
-  args: { environmentId: v.id("environments"), url: v.string() },
+  args: {
+    environmentId: v.id("environments"),
+    url: v.string(),
+    folderId: v.optional(v.id("assetFolders")),
+  },
   returns: v.object({ assetId: v.id("assets"), duplicate: v.boolean() }),
   handler: async (ctx, args): Promise<{ assetId: Id<"assets">; duplicate: boolean }> => {
     await ctx.runQuery(internal.assets.checkUploadAccess, { environmentId: args.environmentId });
@@ -260,22 +467,47 @@ export const importFromUrl = action({
       environmentId: args.environmentId,
       storageId,
       fileName: fileNameFromUrl(url),
+      ...(args.folderId ? { folderId: args.folderId } : {}),
     });
   },
 });
 
-/** The library, newest first; filtered by kind, or searched by name, title and alt text. */
+/**
+ * The library, newest first. Filters: kind, folder ("root": outside folders), tags (any of
+ * them), upload time, and a search over names, titles, alt texts and tags. Searches and tag
+ * filters return their best matches in one page.
+ */
 export const list = query({
   args: {
     environmentId: v.id("environments"),
     kind: v.optional(assetKindV),
     search: v.optional(v.string()),
+    folderId: v.optional(v.union(v.id("assetFolders"), v.literal("root"))),
+    tags: v.optional(v.array(v.string())),
+    from: v.optional(v.number()),
+    to: v.optional(v.number()),
     paginationOpts: paginationOptsValidator,
   },
   returns: paginationResultValidator(assetV),
   handler: async (ctx, args) => {
     const environment = await environmentOf(ctx, args.environmentId);
     await requirePermission(ctx, environment.projectId, "content:read");
+    const folder = args.folderId === "root" ? undefined : args.folderId;
+    const tags = (args.tags ?? []).map(normalizeTag);
+    const from = args.from ?? 0;
+    const to = args.to ?? Number.MAX_SAFE_INTEGER;
+    const matches = (asset: Doc<"assets">) =>
+      (!args.kind || asset.kind === args.kind) &&
+      (args.folderId === undefined || asset.folderId === folder) &&
+      asset._creationTime >= from &&
+      asset._creationTime <= to &&
+      (tags.length === 0 || tags.some((tag) => asset.tags?.includes(tag)));
+    const onePage = async (rows: Doc<"assets">[]) => ({
+      page: await Promise.all(rows.filter(matches).map((asset) => toView(ctx, asset))),
+      isDone: true,
+      continueCursor: "",
+    });
+
     const search = args.search?.trim();
     if (search) {
       const hits = await ctx.db
@@ -284,26 +516,60 @@ export const list = query({
           const base = q.search("searchText", search).eq("environmentId", environment._id);
           return args.kind ? base.eq("kind", args.kind) : base;
         })
-        .take(60);
-      return {
-        page: await Promise.all(hits.map((asset) => toView(ctx, asset))),
-        isDone: true,
-        continueCursor: "",
-      };
+        .take(100);
+      return await onePage(hits);
+    }
+    if (tags.length > 0) {
+      const ids = new Set<Id<"assets">>();
+      for (const tag of tags) {
+        const links = await ctx.db
+          .query("assetTagLinks")
+          .withIndex("by_env_tag", (q) => q.eq("environmentId", environment._id).eq("tag", tag))
+          .take(500);
+        for (const link of links) ids.add(link.assetId);
+      }
+      const rows = (await Promise.all([...ids].map((id) => ctx.db.get(id)))).filter(
+        (asset): asset is Doc<"assets"> => asset !== null,
+      );
+      rows.sort((a, b) => b._creationTime - a._creationTime);
+      return await onePage(rows.slice(0, 200));
     }
     const numItems = Math.min(args.paginationOpts.numItems, 100);
     const kind = args.kind;
-    const result = kind
-      ? await ctx.db
-          .query("assets")
-          .withIndex("by_env_kind", (q) => q.eq("environmentId", environment._id).eq("kind", kind))
-          .order("desc")
-          .paginate({ ...args.paginationOpts, numItems })
-      : await ctx.db
-          .query("assets")
-          .withIndex("by_env", (q) => q.eq("environmentId", environment._id))
-          .order("desc")
-          .paginate({ ...args.paginationOpts, numItems });
+    const inFolder = () =>
+      ctx.db
+        .query("assets")
+        .withIndex("by_env_folder", (q) =>
+          q
+            .eq("environmentId", environment._id)
+            .eq("folderId", folder)
+            .gte("_creationTime", from)
+            .lte("_creationTime", to),
+        );
+    const base =
+      args.folderId !== undefined
+        ? kind
+          ? inFolder().filter((q) => q.eq(q.field("kind"), kind))
+          : inFolder()
+        : kind
+          ? ctx.db
+              .query("assets")
+              .withIndex("by_env_kind", (q) =>
+                q
+                  .eq("environmentId", environment._id)
+                  .eq("kind", kind)
+                  .gte("_creationTime", from)
+                  .lte("_creationTime", to),
+              )
+          : ctx.db
+              .query("assets")
+              .withIndex("by_env", (q) =>
+                q
+                  .eq("environmentId", environment._id)
+                  .gte("_creationTime", from)
+                  .lte("_creationTime", to),
+              );
+    const result = await base.order("desc").paginate({ ...args.paginationOpts, numItems });
     return { ...result, page: await Promise.all(result.page.map((asset) => toView(ctx, asset))) };
   },
 });
@@ -337,13 +603,30 @@ export const getMany = query({
   },
 });
 
+/** A fresh expiring URL for an asset's file, private or not (Copy link, curl). */
+export const createSignedUrl = mutation({
+  args: { assetId: v.id("assets") },
+  returns: v.object({ url: v.string(), expiresAt: v.number() }),
+  handler: async (ctx, { assetId }) => {
+    const asset = await assetOf(ctx, assetId);
+    await requirePermission(ctx, asset.projectId, "content:read");
+    await ensureSigningKey(ctx);
+    const url = await signedAssetUrl(ctx, asset);
+    if (!url) fail("CONFLICT", "No key to sign URLs with");
+    return { url, expiresAt: Number(new URL(url).searchParams.get("exp")) * 1000 };
+  },
+});
+
 const setLocaleText = (texts: Record<string, string>, locale: string, value: string) => {
   const { [locale]: _previous, ...rest } = texts;
   const trimmed = value.trim();
   return trimmed ? { ...rest, [locale]: trimmed.slice(0, 1000) } : rest;
 };
 
-/** Renames an asset, sets its alt text and title in one locale, or moves its focal point. */
+/**
+ * Changes an asset: its file name, alt text and title in one locale, focal point, folder, tags
+ * or visibility. Changing visibility needs `content:publish`: it decides who can fetch the file.
+ */
 export const update = mutation({
   args: {
     assetId: v.id("assets"),
@@ -352,11 +635,15 @@ export const update = mutation({
     alt: v.optional(v.string()),
     title: v.optional(v.string()),
     focalPoint: v.optional(v.union(focalPointV, v.null())),
+    /** A folder of the environment, or null for the root. */
+    folderId: v.optional(v.union(v.id("assetFolders"), v.null())),
+    tags: v.optional(v.array(v.string())),
+    visibility: v.optional(assetVisibilityV),
   },
   returns: v.null(),
   handler: async (ctx: MutationCtx, args) => {
     const asset = await assetOf(ctx, args.assetId);
-    await requirePermission(ctx, asset.projectId, "content:update");
+    const { userId } = await requirePermission(ctx, asset.projectId, "content:update");
     const environment = await environmentOf(ctx, asset.environmentId);
     const patch: Partial<Doc<"assets">> = { updatedAt: Date.now() };
     if (args.fileName !== undefined) {
@@ -375,20 +662,32 @@ export const update = mutation({
       if (args.title !== undefined) patch.title = setLocaleText(asset.title, locale, args.title);
     }
     if (args.focalPoint !== undefined) {
-      const point = args.focalPoint;
-      if (point && !(point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1)) {
-        fail("VALIDATION_FAILED", "A focal point lies between 0 and 1 on both axes");
-      }
-      patch.focalPoint = point ?? undefined;
+      checkFocalPoint(args.focalPoint);
+      // Someone chose it (or cleared it): computed suggestions no longer replace it.
+      patch.focalPoint = args.focalPoint ?? undefined;
+      patch.focalPointAuto = undefined;
     }
-    await ctx.db.patch(asset._id, {
-      ...patch,
-      searchText: searchTextOf({
-        fileName: patch.fileName ?? asset.fileName,
-        alt: patch.alt ?? asset.alt,
-        title: patch.title ?? asset.title,
-      }),
-    });
+    if (args.folderId !== undefined) {
+      if (args.folderId) await folderIn(ctx, asset.environmentId, args.folderId);
+      patch.folderId = args.folderId ?? undefined;
+    }
+    if (args.visibility !== undefined && args.visibility !== (asset.visibility ?? "public")) {
+      await requirePermission(ctx, asset.projectId, "content:publish");
+      if (args.visibility !== "public") await ensureSigningKey(ctx);
+      patch.visibility = args.visibility === "public" ? undefined : args.visibility;
+      await audit(ctx, {
+        projectId: asset.projectId,
+        environmentId: asset.environmentId,
+        actorId: userId,
+        action: "asset.visibility",
+        targetType: "asset",
+        targetId: asset._id,
+        details: { fileName: asset.fileName, visibility: args.visibility },
+      });
+    }
+    const next = { ...asset, ...patch };
+    await ctx.db.patch(asset._id, { ...patch, searchText: searchTextOf(next) });
+    if (args.tags !== undefined) await setAssetTags(ctx, { ...next }, args.tags);
     // Change feed (lib/changes.ts).
     await recordAssetChange(ctx, {
       environmentId: asset.environmentId,
@@ -399,36 +698,117 @@ export const update = mutation({
   },
 });
 
-/** Deletes an asset and its file. Entries that used it show nothing in its place. */
+/** Assets of one environment by id, for bulk actions; fails for others. */
+async function bulkAssets(ctx: QueryCtx, assetIds: readonly Id<"assets">[]) {
+  if (assetIds.length === 0 || assetIds.length > MAX_BULK) {
+    fail("VALIDATION_FAILED", `Choose 1 to ${MAX_BULK} assets`);
+  }
+  const assets = await Promise.all(assetIds.map((assetId) => assetOf(ctx, assetId)));
+  const first = assets[0];
+  if (!first || assets.some((asset) => asset.environmentId !== first.environmentId)) {
+    fail("VALIDATION_FAILED", "Bulk actions work on assets of one environment");
+  }
+  return { assets, first };
+}
+
+/** Moves assets into a folder, or to the root with null. */
+export const moveMany = mutation({
+  args: {
+    assetIds: v.array(v.id("assets")),
+    folderId: v.union(v.id("assetFolders"), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { assets, first } = await bulkAssets(ctx, args.assetIds);
+    await requirePermission(ctx, first.projectId, "content:update");
+    if (args.folderId) await folderIn(ctx, first.environmentId, args.folderId);
+    const now = Date.now();
+    for (const asset of assets) {
+      await ctx.db.patch(asset._id, { folderId: args.folderId ?? undefined, updatedAt: now });
+      await recordAssetChange(ctx, {
+        environmentId: asset.environmentId,
+        assetId: asset._id,
+        action: "update",
+      });
+    }
+    return null;
+  },
+});
+
+/** Adds and removes tags on several assets at once. */
+export const tagMany = mutation({
+  args: {
+    assetIds: v.array(v.id("assets")),
+    add: v.optional(v.array(v.string())),
+    remove: v.optional(v.array(v.string())),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { assets, first } = await bulkAssets(ctx, args.assetIds);
+    await requirePermission(ctx, first.projectId, "content:update");
+    const add = (args.add ?? []).map(normalizeTag);
+    const remove = (args.remove ?? []).map(normalizeTag);
+    for (const asset of assets) {
+      const tags = [...(asset.tags ?? []), ...add].filter((tag) => !remove.includes(tag));
+      await setAssetTags(ctx, asset, tags);
+      await recordAssetChange(ctx, {
+        environmentId: asset.environmentId,
+        assetId: asset._id,
+        action: "update",
+      });
+    }
+    return null;
+  },
+});
+
+/** Deletes an asset row with its files and tag links, audited and announced. */
+async function deleteAsset(ctx: MutationCtx, asset: Doc<"assets">, userId: string) {
+  await ctx.db.delete(asset._id);
+  await deleteAssetRows(ctx, asset._id);
+  await deleteAssetFiles(ctx, asset);
+  await audit(ctx, {
+    projectId: asset.projectId,
+    environmentId: asset.environmentId,
+    actorId: userId,
+    action: "asset.delete",
+    targetType: "asset",
+    targetId: asset._id,
+    details: { fileName: asset.fileName },
+  });
+  await emitWebhookEvent(ctx, {
+    environment: await environmentOf(ctx, asset.environmentId),
+    event: "asset.delete",
+    actorId: userId,
+    asset: { id: asset._id, fileName: asset.fileName, mimeType: asset.mimeType },
+  });
+  // Change feed (lib/changes.ts).
+  await recordAssetChange(ctx, {
+    environmentId: asset.environmentId,
+    assetId: asset._id,
+    action: "delete",
+  });
+}
+
+/** Deletes an asset and its files. Entries that used it show nothing in its place. */
 export const remove = mutation({
   args: { assetId: v.id("assets") },
   returns: v.null(),
   handler: async (ctx, { assetId }) => {
     const asset = await assetOf(ctx, assetId);
     const { userId } = await requirePermission(ctx, asset.projectId, "content:delete");
-    await ctx.db.delete(asset._id);
-    await deleteFileIfUnused(ctx, asset.storageId);
-    await audit(ctx, {
-      projectId: asset.projectId,
-      environmentId: asset.environmentId,
-      actorId: userId,
-      action: "asset.delete",
-      targetType: "asset",
-      targetId: asset._id,
-      details: { fileName: asset.fileName },
-    });
-    await emitWebhookEvent(ctx, {
-      environment: await environmentOf(ctx, asset.environmentId),
-      event: "asset.delete",
-      actorId: userId,
-      asset: { id: asset._id, fileName: asset.fileName, mimeType: asset.mimeType },
-    });
-    // Change feed (lib/changes.ts).
-    await recordAssetChange(ctx, {
-      environmentId: asset.environmentId,
-      assetId: asset._id,
-      action: "delete",
-    });
+    await deleteAsset(ctx, asset, userId);
+    return null;
+  },
+});
+
+/** Deletes several assets. */
+export const removeMany = mutation({
+  args: { assetIds: v.array(v.id("assets")) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { assets, first } = await bulkAssets(ctx, args.assetIds);
+    const { userId } = await requirePermission(ctx, first.projectId, "content:delete");
+    for (const asset of assets) await deleteAsset(ctx, asset, userId);
     return null;
   },
 });

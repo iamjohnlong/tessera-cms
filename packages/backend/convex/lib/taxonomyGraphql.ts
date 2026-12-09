@@ -109,7 +109,9 @@ export function hierarchyFields(args: {
     children: {
       type: list(),
       description: "The child entries in this stage, in their order.",
-      resolve: async (source) => {
+      resolve: async (source, _args, context) => {
+        // A new child joins this list: purged with the model's lists (lib/delivery.ts).
+        context.delivery?.list(model.id);
         const children = await childEntries(
           source.scope.ctx,
           source.scope.environment._id,

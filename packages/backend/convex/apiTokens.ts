@@ -11,6 +11,7 @@ import {
 } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { assertNotBroader, roleRestrictions } from "./lib/contentRules";
+import { cacheTag, enqueuePurge } from "./lib/delivery";
 import { findAlias } from "./lib/environments";
 import { fail } from "./lib/errors";
 
@@ -184,6 +185,8 @@ export const revoke = mutation({
       targetId: tokenId,
       details: { name: token.name },
     });
+    // CDN purges (lib/delivery.ts): the edge mustn't keep answering the revoked token.
+    await enqueuePurge(ctx, token.environmentId, [cacheTag.token(tokenId)], "token.revoke");
     return null;
   },
 });

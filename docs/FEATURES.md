@@ -187,7 +187,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 ## 11. Caching & delivery
 
 - **CDN-01 (P2):** GET-cacheable GraphQL and REST: `Cache-Control` with `s-maxage` and `stale-while-revalidate`, `ETag`, and surrogate keys per project, model and entry. Origin: H, DA.
-- **CDN-02 (P2):** optional edge cache Worker (`packages/edge`, Cloudflare). Purges by surrogate key on publish via a Workpool job. Serves stale content when the origin errors (24 hours). Origin: H (high-performance endpoint).
+- **CDN-02 (P2):** optional edge cache Worker (`packages/edge`, Cloudflare). Purges by surrogate key on publish via a background job with retries. Serves stale content when the origin errors (24 hours). Origin: H (high-performance endpoint).
 - **CDN-03 (P2):** per-entry invalidation for single-entry queries, so editing one entry doesn't flush the whole cache. Origin: H.
 - **CDN-04 (P3):** static export: a full JSON snapshot per environment and stage, for fully static hosting. Origin: N.
 

@@ -64,6 +64,8 @@ export interface FieldInput {
   leafOnly?: boolean;
   /** Taxonomy fields: only this term (its id, `trm_…`, from the Studio) and the ones below. */
   rootTerm?: string;
+  /** Text fields: `false` keeps values free of stega in preview reads (docs/VISUAL-EDITING.md). */
+  stega?: boolean;
   /** Asset fields: MIME types an asset may have, like `image/*`. */
   mimeTypes?: string[];
   /**
@@ -455,6 +457,7 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
         ...(field.taxonomy ? { taxonomyId: taxonomyId(field.taxonomy, path) } : {}),
         ...(field.leafOnly ? { leafOnly: true } : {}),
         ...(field.rootTerm ? { rootTermId: field.rootTerm } : {}),
+        ...(field.stega === undefined ? {} : { stega: field.stega }),
         ...(field.slugSource ? { slugSourceFieldId: fieldId(field.slugSource, path) } : {}),
         ...(field.showWhen
           ? { showWhen: resolveCondition(field.showWhen, fieldId, `${path}.showWhen`) }

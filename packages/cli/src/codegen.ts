@@ -144,6 +144,7 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     ...(taxonomy ? { taxonomy: taxonomy.apiId } : {}),
     ...(config?.leafOnly ? { leafOnly: true } : {}),
     ...(config?.rootTermId ? { rootTerm: config.rootTermId } : {}),
+    ...(config?.stega === undefined ? {} : { stega: config.stega }),
     ...(slugSource ? { slugSource: slugSource.apiId } : {}),
     ...(config?.allowedMimeTypes ? { mimeTypes: config.allowedMimeTypes } : {}),
     ...(config?.remoteSourceId ? { remoteSource: config.remoteSourceId } : {}),

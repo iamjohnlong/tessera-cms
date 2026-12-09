@@ -7,8 +7,6 @@ import {
   IMAGE_FITS,
   IMAGE_FORMATS,
   type ImageTransform,
-  type ImgproxyConfig,
-  imgproxyPath,
   isComponentValue,
   type ModelDef,
   parseRichText,
@@ -18,7 +16,6 @@ import {
   richTextToMarkdown,
   richTextToPlainText,
   type SchemaSnapshot,
-  signImgproxyPath,
 } from "@tessera/core";
 import {
   type DocumentNode,
@@ -45,11 +42,14 @@ import {
   GraphQLUnionType,
   Kind,
   type OperationDefinitionNode,
+  responsePathAsArray,
   type SelectionSetNode,
   valueFromASTUntyped,
 } from "graphql";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { folderPath, listLibraryAssets } from "./assetLibrary";
+import { assetFileUrl, isPubliclyServable } from "./assetUrls";
 import { changesQueryField } from "./changesGraphql";
 import {
   ContentQueryError,
@@ -64,12 +64,14 @@ import {
   whereKeys,
 } from "./contentQuery";
 import type { ContentGuard } from "./contentRules";
+import type { DeliveryTrace } from "./delivery";
 import type { EntryView } from "./entryView";
 import { buildMutationFields } from "./graphqlMutations";
 import type { PublicModels } from "./publicAccess";
 import { releasePerspective } from "./releasePerspective";
 import type { RemoteContext, RemoteSourceInfo } from "./remoteContent";
 import { buildRemoteParts, remoteFieldConfig } from "./remoteGraphql";
+import { fieldPath, originOf, type SourceMaps, type ValueOrigin } from "./stega";
 import { hierarchyFields, TaxonomyTermType, termSource } from "./taxonomyGraphql";
 import { currentStep, workflowOfModel } from "./workflows";
 
@@ -128,6 +130,10 @@ export interface GraphQLContext {
   guard?: ContentGuard;
   /** Remote data of the request (lib/remoteContent.ts); absent where it can't be fetched. */
   remote?: RemoteContext;
+  /** What the read touched, for its cache headers and surrogate keys (lib/delivery.ts). */
+  delivery?: DeliveryTrace;
+  /** Content source maps a preview read asked for (lib/stega.ts, docs/VISUAL-EDITING.md). */
+  sourceMaps?: SourceMaps;
 }
 
 /** What a model or component type resolves its fields from. */
@@ -136,6 +142,8 @@ export interface Source {
   data: ApiData;
   scope: QueryScope;
   view?: EntryView;
+  /** Visual editing (lib/stega.ts): where a component sits in its entry. */
+  origin?: ValueOrigin;
 }
 
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
@@ -284,15 +292,6 @@ const FocalPointType = new GraphQLObjectType<{ x: number; y: number }>({
   },
 });
 
-/** imgproxy settings from the deployment's environment variables, when all are set. */
-function imgproxySettings(): (ImgproxyConfig & { sourceUrl: string | undefined }) | null {
-  const baseUrl = process.env.IMGPROXY_URL;
-  const key = process.env.IMGPROXY_KEY;
-  const salt = process.env.IMGPROXY_SALT;
-  if (!baseUrl || !key || !salt) return null;
-  return { baseUrl, key, salt, sourceUrl: process.env.IMGPROXY_SOURCE_URL };
-}
-
 const numberOf = (value: unknown) => (typeof value === "number" ? value : undefined);
 
 /** The GraphQL transform input as an ImageTransform; nulls mean "not set". */
@@ -341,6 +340,20 @@ const AssetType = new GraphQLObjectType<AssetSource, GraphQLContext>({
     },
     dominantColor: { type: GraphQLString, resolve: ({ asset }) => asset.dominantColor ?? null },
     focalPoint: { type: FocalPointType, resolve: ({ asset }) => asset.focalPoint ?? null },
+    folder: {
+      type: GraphQLString,
+      description: "The library folder's path, like `Marketing/Banners`; null in the root.",
+      resolve: ({ asset, scope }) => folderPath(scope.ctx, asset.folderId),
+    },
+    tags: {
+      type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(GraphQLString))),
+      resolve: ({ asset }) => asset.tags ?? [],
+    },
+    private: {
+      type: new GraphQLNonNull(GraphQLBoolean),
+      description: "Whether `url` is a signed URL that expires (docs/ASSETS.md).",
+      resolve: async ({ asset, scope }) => !(await isPubliclyServable(scope.ctx, asset)),
+    },
     createdAt: {
       type: new GraphQLNonNull(DateTimeScalar),
       resolve: ({ asset }) => asset._creationTime,
@@ -348,26 +361,20 @@ const AssetType = new GraphQLObjectType<AssetSource, GraphQLContext>({
     url: {
       type: new GraphQLNonNull(GraphQLString),
       description:
-        "The file. With `transform`, an image resized and converted by imgproxy (when configured).",
+        "The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured).",
       args: { transform: { type: AssetTransformInput } },
       resolve: async (
         { asset, scope },
         args: { transform?: { [key: string]: unknown } | null },
       ) => {
-        const original = await scope.ctx.storage.getUrl(asset.storageId);
-        if (!original) throw new GraphQLError("The asset's file is missing");
-        if (!args.transform) return original;
-        const transform = transformOf(args.transform);
-        const problem = checkTransform(transform);
+        const transform = args.transform ? transformOf(args.transform) : undefined;
+        const problem = transform && checkTransform(transform);
         if (problem) throw new GraphQLError(problem, { extensions: { code: "BAD_REQUEST" } });
-        const settings = imgproxySettings();
-        // SVGs scale on their own; other files can't be transformed.
-        if (!settings || asset.kind !== "image" || asset.mimeType === "image/svg+xml")
-          return original;
-        const source = settings.sourceUrl
-          ? `${settings.sourceUrl.replace(/\/$/, "")}${new URL(original).pathname}`
-          : original;
-        return await signImgproxyPath(settings, imgproxyPath(source, transform, asset.focalPoint));
+        // Private files: signed URLs for tokens and members; tokenless reads never get here,
+        // since their asset fields resolve to null (lib/assetUrls.ts).
+        const url = await assetFileUrl(scope.ctx, asset, { publicRead: !scope.guard, transform });
+        if (!url) throw new GraphQLError("The asset's file isn't available");
+        return url;
       },
     },
   },
@@ -537,7 +544,12 @@ export function buildContentSchema(
     return field.list ? new GraphQLList(new GraphQLNonNull(base)) : base;
   };
 
-  const resolveItem = async (field: FieldDef, item: unknown, source: Source): Promise<unknown> => {
+  const resolveItem = async (
+    field: FieldDef,
+    item: unknown,
+    source: Source,
+    index?: number,
+  ): Promise<unknown> => {
     if (field.type === "reference") {
       if (typeof item !== "string") return null;
       const view = await loadView(source.scope, item);
@@ -551,10 +563,12 @@ export function buildContentSchema(
     }
     if (field.type === "component") {
       if (!isComponentValue(item)) return null;
+      const origin = originOf(source);
       return {
         typeName: item.component,
         data: item.data as ApiData,
         scope: source.scope,
+        ...(origin ? { origin: { ...origin, path: fieldPath(origin, field.apiId, index) } } : {}),
       } satisfies Source;
     }
     if (field.type === "taxonomy") return await termSource(item, source.scope);
@@ -563,9 +577,10 @@ export function buildContentSchema(
       const { ctx, environment } = source.scope;
       const assetId = ctx.db.normalizeId("assets", item);
       const asset = assetId ? await ctx.db.get(assetId) : null;
-      return asset && asset.environmentId === environment._id
-        ? ({ asset, scope: source.scope } satisfies AssetSource)
-        : null;
+      if (!asset || asset.environmentId !== environment._id) return null;
+      // Private assets don't exist for tokenless reads (lib/assetUrls.ts, docs/ASSETS.md).
+      if (!source.scope.guard && !(await isPubliclyServable(ctx, asset))) return null;
+      return { asset, scope: source.scope } satisfies AssetSource;
     }
     if (field.type === "richText") {
       const parsed = parseRichText(item, { embeds: true });
@@ -582,14 +597,31 @@ export function buildContentSchema(
   ): GraphQLFieldConfig<Source, GraphQLContext> => ({
     type: outputType(owner, field),
     ...(field.description ? { description: field.description } : {}),
-    resolve: async (source) => {
+    resolve: async (source, _args, context, info) => {
       const value = source.data[field.apiId];
-      if (value === undefined || value === null) return field.list ? [] : null;
-      if (field.list && Array.isArray(value)) {
-        const items = await Promise.all(value.map((item) => resolveItem(field, item, source)));
-        return items.filter((item) => item !== null);
+      let resolved: unknown;
+      if (value === undefined || value === null) {
+        resolved = field.list ? [] : null;
+      } else if (field.list && Array.isArray(value)) {
+        const items = await Promise.all(
+          value.map((item, index) => resolveItem(field, item, source, index)),
+        );
+        resolved = items.filter((item) => item !== null);
+      } else {
+        resolved = await resolveItem(field, value, source);
       }
-      return await resolveItem(field, value, source);
+      // Visual editing: a preview read may ask for content source maps (lib/stega.ts).
+      const maps = context.sourceMaps;
+      const origin = maps && originOf(source);
+      return maps && origin
+        ? maps.field(resolved, {
+            field,
+            origin,
+            stage: source.scope.stage,
+            locale: source.scope.chain[0] ?? context.environment.defaultLocale,
+            responsePath: responsePathAsArray(info.path).join("."),
+          })
+        : resolved;
     },
   });
 
@@ -735,6 +767,7 @@ export function buildContentSchema(
         extensions: { code: "FORBIDDEN" },
       });
     }
+    context.delivery?.read(stage, Boolean(args.release));
     const chain =
       args.locales && args.locales.length > 0
         ? args.locales
@@ -877,6 +910,7 @@ export function buildContentSchema(
           const scope = scopeOf(context, args, model);
           try {
             const [view] = await findEntries(scope, model, keys, { first: 1 });
+            if (!view) context.delivery?.list(model.id);
             return view ? toSource(view, scope) : null;
           } catch (error) {
             throw toGraphQLError(error);
@@ -896,6 +930,8 @@ export function buildContentSchema(
         }
         try {
           const [view] = await findEntries(scope, model, keys, { where, first: 1 });
+          // Not found: publishing a match must refresh it, so it's purged with the lists.
+          if (!view) context.delivery?.list(model.id);
           return view ? toSource(view, scope) : null;
         } catch (error) {
           throw toGraphQLError(error);
@@ -916,6 +952,7 @@ export function buildContentSchema(
       },
       resolve: async (_root, args, context) => {
         const scope = scopeOf(context, args, model);
+        context.delivery?.list(model.id);
         try {
           const views = await findEntries(scope, model, keys, args);
           return views.map((view) => toSource(view, scope));
@@ -981,6 +1018,21 @@ export function buildContentSchema(
     description: "The asset library, newest first.",
     args: {
       kind: { type: AssetKindEnum },
+      where: {
+        type: new GraphQLInputObjectType({
+          name: "AssetWhereInput",
+          fields: {
+            folder: {
+              type: GraphQLString,
+              description: 'A folder path like "Marketing/Banners"; "" for the root.',
+            },
+            tags_contains_some: {
+              type: new GraphQLList(new GraphQLNonNull(GraphQLString)),
+              description: "Assets with at least one of these tags.",
+            },
+          },
+        }),
+      },
       first: { type: GraphQLInt, description: "Page size: 25 by default, at most 100." },
       skip: { type: GraphQLInt, description: "`skip + first` can't exceed 1,000." },
       locales: scopeArgs.locales,
@@ -989,6 +1041,7 @@ export function buildContentSchema(
       _source,
       args: {
         kind?: Doc<"assets">["kind"] | null;
+        where?: { folder?: string | null; tags_contains_some?: string[] | null } | null;
         first?: number | null;
         skip?: number | null;
         locales?: string[] | null;
@@ -996,6 +1049,7 @@ export function buildContentSchema(
       context,
     ) => {
       const scope = scopeOf(context, { locales: args.locales ?? null });
+      context.delivery?.assets();
       const first = Math.min(Math.max(args.first ?? 25, 0), 100);
       const skip = Math.max(args.skip ?? 0, 0);
       if (skip + first > 1000) {
@@ -1003,18 +1057,13 @@ export function buildContentSchema(
           extensions: { code: "BAD_REQUEST" },
         });
       }
-      const environmentId = scope.environment._id;
-      const kind = args.kind;
-      const rows = await (kind
-        ? scope.ctx.db
-            .query("assets")
-            .withIndex("by_env_kind", (q) => q.eq("environmentId", environmentId).eq("kind", kind))
-        : scope.ctx.db
-            .query("assets")
-            .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
-      )
-        .order("desc")
-        .take(skip + first);
+      // Folder and tag filters (docs/ASSETS.md): lib/assetLibrary.ts.
+      const rows = await listLibraryAssets(scope.ctx, scope.environment._id, {
+        kind: args.kind ?? undefined,
+        folderPath: args.where?.folder ?? undefined,
+        tags: args.where?.tags_contains_some ?? undefined,
+        limit: skip + first,
+      });
       return rows.slice(skip).map((asset) => ({ asset, scope }));
     },
   };

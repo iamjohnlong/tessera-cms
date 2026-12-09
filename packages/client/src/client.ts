@@ -4,7 +4,13 @@ import { makeFunctionReference } from "convex/server";
 /** The `graphql:live` query of a Tessera deployment: one GraphQL request, as JSON text. */
 const live = makeFunctionReference<
   "query",
-  { token: string; query: string; variables?: string; operationName?: string },
+  {
+    token: string;
+    query: string;
+    variables?: string;
+    operationName?: string;
+    stega?: boolean;
+  },
   string
 >("graphql:live");
 
@@ -134,6 +140,12 @@ export interface TesseraClientOptions {
   url: string;
   /** An API token (Settings → API tokens in the Studio). */
   token: string;
+  /**
+   * Visual editing (docs/VISUAL-EDITING.md): text fields of draft reads carry stega, so
+   * `@tessera/visual-editing` can link them to the Studio. Set it for preview tokens only;
+   * published reads are never encoded.
+   */
+  stega?: boolean;
 }
 
 export interface Subscription {
@@ -171,6 +183,7 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
     token: options.token,
     query,
     ...(variables ? { variables: JSON.stringify(variables) } : {}),
+    ...(options.stega ? { stega: true } : {}),
   });
 
   return {

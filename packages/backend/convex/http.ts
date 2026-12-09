@@ -5,7 +5,9 @@ import { validate } from "convex-helpers/validators";
 import { getOperationAST, parse } from "graphql";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
+import { registerAssetRoutes } from "./lib/assetsHttp";
 import { registerConfigRoutes } from "./lib/configHttp";
+import { deliveryResponse } from "./lib/delivery";
 import { registerEnvironmentRoutes } from "./lib/environmentsHttp";
 import { handleMcp } from "./lib/mcp";
 import { HASH_PATTERN, sha256Hex } from "./lib/persistedQueries";
@@ -14,6 +16,7 @@ import { limitContentRequest, maxRequestBytes } from "./lib/rateLimits";
 import { withRemoteData } from "./lib/remoteResolve";
 import { registerScimRoutes } from "./lib/scimHttp";
 import { registerSsoRoutes } from "./lib/ssoHttp";
+import { sourceMapRequestOf } from "./lib/stega";
 import { registerTransferRoutes } from "./lib/transferHttp";
 
 const http = httpRouter();
@@ -23,8 +26,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment",
-  "Access-Control-Expose-Headers": "Retry-After",
+    "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map",
+  "Access-Control-Expose-Headers": "Retry-After, ETag",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -205,7 +208,7 @@ const graphqlHandler = httpAction(async (ctx, request) => {
       );
     }
     const result = await ctx.runMutation(internal.graphql.executeMutation, { token, ...args });
-    return json(result.status, result.body);
+    return await deliveryResponse(request, result, CORS_HEADERS);
   }
   // Remote fields (docs/REMOTE-CONTENT.md): the query runs again with the remote data it asked
   // for, fetched here (lib/remoteResolve.ts).
@@ -217,7 +220,7 @@ const graphqlHandler = httpAction(async (ctx, request) => {
         ...(remoteResults ? { remoteResults } : {}),
       }),
     );
-    return json(result.status, result.body);
+    return await deliveryResponse(request, result, CORS_HEADERS);
   }
 
   const result = await withRemoteData(ctx, "graphql", (remoteResults) =>
@@ -225,12 +228,15 @@ const graphqlHandler = httpAction(async (ctx, request) => {
       token,
       ...args,
       ...(remoteResults ? { remoteResults } : {}),
+      // Visual editing: content source maps for preview reads (lib/stega.ts).
+      ...sourceMapRequestOf(request, extensions),
     }),
   );
   if (result.touchTokenId) {
     await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
   }
-  return json(result.status, result.body);
+  // Cache-Control, ETag/304 and surrogate keys (lib/delivery.ts, docs/CACHING.md).
+  return await deliveryResponse(request, result, CORS_HEADERS);
 });
 
 const bearerToken = (request: Request) => {
@@ -318,7 +324,7 @@ const restHandler = httpAction(async (ctx, request) => {
     if (result.touchTokenId) {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
     }
-    return json(result.status, result.body);
+    return await deliveryResponse(request, result, CORS_HEADERS);
   }
 
   // A singleton's actions come straight after it: `/siteSettings/publish`, `/siteSettings/transition`.
@@ -348,7 +354,7 @@ const restHandler = httpAction(async (ctx, request) => {
     if (result.touchTokenId) {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
     }
-    return json(result.status, result.body);
+    return await deliveryResponse(request, result, CORS_HEADERS);
   }
   const body = await request.text();
   const result = await ctx.runMutation(internal.rest.write, {
@@ -360,7 +366,7 @@ const restHandler = httpAction(async (ctx, request) => {
   });
   return result.status === 204
     ? new Response(null, { status: 204, headers: CORS_HEADERS })
-    : json(result.status, result.body);
+    : await deliveryResponse(request, result, CORS_HEADERS);
 });
 
 for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
@@ -633,5 +639,8 @@ registerEnvironmentRoutes(http);
 /** Enterprise SSO's OIDC callback and SCIM 2.0 provisioning; see docs/SSO.md. */
 registerSsoRoutes(http);
 registerScimRoutes(http);
+
+/** Asset files: stable public URLs and expiring signed URLs; see docs/ASSETS.md. */
+registerAssetRoutes(http);
 
 export default http;

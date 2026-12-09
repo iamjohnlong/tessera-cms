@@ -32,7 +32,7 @@ tessera export --out ./demo              # a directory
 tessera export --out ./demo.zip --no-assets
 ```
 
-Asset files are downloaded into the bundle; with `--no-assets` the bundle keeps their URLs instead. In the Studio, **Settings → Import & export → Export bundle** builds the same zip in the browser and downloads it; use the CLI for large environments.
+Asset files are downloaded into the bundle; with `--no-assets` the bundle keeps their URLs instead (stable asset URLs; private assets get signed URLs that expire after 15 minutes, so export those with their files). In the Studio, **Settings → Import & export → Export bundle** builds the same zip in the browser and downloads it; use the CLI for large environments.
 
 ## Importing a bundle
 
@@ -146,7 +146,7 @@ The CLI uses these endpoints; send the token as `Authorization: Bearer <token>`.
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /management/v1/export`                        | The environment's schema, schema version, settings, and the stages the token exports.                                                      |
 | `GET /management/v1/export/entries?limit=&cursor=` | A page of entries (up to 100) as bundle entries, with `continueCursor` and `isDone`.                                                       |
-| `GET /management/v1/export/assets?limit=&cursor=`  | A page of assets with a `url` to download each file.                                                                                       |
+| `GET /management/v1/export/assets?limit=&cursor=`  | A page of assets with a `url` to download each file: its stable asset URL, or a signed URL (15 minutes) for private assets.                |
 | `GET /management/v1/export/terms?limit=&cursor=`   | A page of taxonomy terms as bundle terms.                                                                                                  |
 | `POST /management/v1/import/assets/lookup`         | `{ source, assets: [{ id, sha256? }] }` → the assets the environment already has, by bundle id.                                            |
 | `POST /management/v1/import/assets/upload-url`     | A URL to upload one file to; it answers with a `storageId`.                                                                                |

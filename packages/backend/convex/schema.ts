@@ -14,6 +14,8 @@ import {
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { apiExtrasTables } from "./lib/apiExtrasSchema";
+import { assetTables, assetVisibilityV, previousFileV } from "./lib/assetsSchema";
+import { deliveryTables } from "./lib/deliverySchema";
 import { glossaryTermV } from "./lib/glossary";
 import { migrationTables } from "./lib/migrationsSchema";
 import {
@@ -44,6 +46,10 @@ export default defineSchema({
   ...taxonomyTables,
   /** Remote sources, their response cache and debug log (lib/remoteSchema.ts). */
   ...remoteTables,
+  /** Asset folders, tags, saved searches, usage and URL signing (lib/assetsSchema.ts). */
+  ...assetTables,
+  /** CDN delivery settings and the purge log (lib/deliverySchema.ts, docs/CACHING.md). */
+  ...deliveryTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -570,10 +576,21 @@ export default defineSchema({
     searchText: v.string(),
     createdBy: v.string(),
     updatedAt: v.number(),
+    /** The library folder it's in (lib/assetsSchema.ts); absent: the root. */
+    folderId: v.optional(v.id("assetFolders")),
+    /** Free-form tags, also kept as `assetTagLinks` rows for filtering. */
+    tags: v.optional(v.array(v.string())),
+    /** Absent: public. Private assets are only served through expiring signed URLs. */
+    visibility: v.optional(assetVisibilityV),
+    /** True while the focal point is a computed suggestion rather than someone's choice. */
+    focalPointAuto: v.optional(v.boolean()),
+    /** Files this asset held before being replaced, newest first. */
+    previousFiles: v.optional(v.array(previousFileV)),
   })
     .index("by_env", ["environmentId"])
     .index("by_env_kind", ["environmentId", "kind"])
     .index("by_env_sha", ["environmentId", "sha256"])
+    .index("by_env_folder", ["environmentId", "folderId"])
     /** Cloned environments share files; a file is deleted with the last asset using it. */
     .index("by_storage", ["storageId"])
     .searchIndex("search_text", {

@@ -17,6 +17,7 @@ import {
   whereKeys,
 } from "./lib/contentQuery";
 import { contentGuard } from "./lib/contentRules";
+import { cachePlanV, DeliveryTrace, planCache } from "./lib/delivery";
 import { localeChain } from "./lib/entryView";
 import {
   createEntry,
@@ -44,6 +45,7 @@ import {
   openApiDocument,
 } from "./lib/restApi";
 import { loadSnapshot } from "./lib/snapshot";
+import { createSourceMaps, restSourceMapRequest, sourceMapRestBody } from "./lib/stega";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 import { moveEntryToStep } from "./lib/workflowMoves";
 
@@ -81,6 +83,8 @@ const readResponseV = v.object({
   touchTokenId: v.union(v.id("apiTokens"), v.null()),
   /** Remote data the read still needs (docs/REMOTE-CONTENT.md); the HTTP action fetches it. */
   remote: v.optional(remoteNeedsV),
+  /** How the response may be cached (lib/delivery.ts); absent: never. */
+  cache: v.optional(cachePlanV),
 });
 const touching = (caller: Reader, response: Response) => ({
   ...response,
@@ -311,13 +315,34 @@ export const read = internalQuery({
       // again with the remote data it asks for.
       const remote = await remoteContextFor(ctx, caller.environment._id, remoteResults);
       const scope = { ...(await scopeOf(ctx, caller, options.stage, options.chain)), remote };
-      const respond = (body: Record<string, unknown>) => ({
-        ...touching(
-          caller,
-          ok(200, remote.errors.length > 0 ? { ...body, remoteErrors: remote.errors } : body),
-        ),
-        remote: remote.needs(),
-      });
+      // What the read touches, for its cache headers and surrogate keys (lib/delivery.ts).
+      const trace = new DeliveryTrace();
+      trace.read(options.stage, false);
+      if (remote.errors.length > 0) trace.noStore();
+      // Visual editing: content source maps, for token reads only (lib/stega.ts); never stored.
+      const maps = caller.token
+        ? await createSourceMaps(ctx, caller.environment, restSourceMapRequest(params))
+        : undefined;
+      if (maps) trace.noStore();
+      const respond = async (data: Record<string, unknown>) => {
+        const body = maps ? sourceMapRestBody(maps, scope.snapshot, data) : data;
+        const response = ok(
+          200,
+          remote.errors.length > 0 ? { ...body, remoteErrors: remote.errors } : body,
+        );
+        return {
+          ...touching(caller, response),
+          remote: remote.needs(),
+          cache: await planCache(ctx, {
+            environment: caller.environment,
+            snapshot: scope.snapshot,
+            trace,
+            views: scope.views,
+            token: caller.token,
+            ...response,
+          }),
+        };
+      };
       const model = modelOfCollection(scope.snapshot, path.collection);
       const publicModels = caller.token ? undefined : caller.publicModels;
       if (!model || (publicModels && !publicModels[model.apiId])) {
@@ -342,10 +367,11 @@ export const read = internalQuery({
       if (path.action) throw new RestError("METHOD_NOT_ALLOWED", `Use POST for ${path.action}`);
       if (path.id !== undefined || model.kind === "singleton") {
         const view = await findEntry(scope, model, path.id);
-        return respond({ data: await entryJson(scope, view, output) });
+        return await respond({ data: await entryJson(scope, view, output) });
       }
       const first = numberParam(params, "first");
       const skip = numberParam(params, "skip");
+      trace.list(model.id);
       const views = await findEntries(scope, model, whereKeys(model, scope.snapshot), {
         where: whereParam(params) ?? null,
         orderBy: params.orderBy ?? null,
@@ -353,7 +379,7 @@ export const read = internalQuery({
         skip: skip ?? null,
       });
       const data = await Promise.all(views.map((view) => entryJson(scope, view, output)));
-      return respond({ data, meta: { first: first ?? 25, skip: skip ?? 0 } });
+      return await respond({ data, meta: { first: first ?? 25, skip: skip ?? 0 } });
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
     }

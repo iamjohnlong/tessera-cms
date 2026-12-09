@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { deleteAssetFiles, purgeAssetLibraryRows } from "./lib/assetLibrary";
 import {
   clearDocumentRows,
   deleteDocument,
@@ -12,7 +13,6 @@ import {
   reindexDocument,
   replaceDocumentData,
 } from "./lib/entryStore";
-import { deleteFileIfUnused } from "./lib/environments";
 import { loadModel } from "./lib/snapshot";
 import { insertTaxonomyWithinRows } from "./lib/taxonomies";
 
@@ -411,6 +411,10 @@ export const purgeEnvironment = internalMutation({
       budget -= mappings.length;
     }
     if (budget > 0) {
+      // Asset folders, tag links and saved searches (lib/assetLibrary.ts).
+      budget -= await purgeAssetLibraryRows(ctx, environmentId, budget);
+    }
+    if (budget > 0) {
       // Files are deleted with their assets; a smaller share keeps the run within its limits.
       const limit = Math.min(budget, 100);
       const assets = await ctx.db
@@ -419,7 +423,8 @@ export const purgeEnvironment = internalMutation({
         .take(limit);
       for (const asset of assets) {
         await ctx.db.delete(asset._id);
-        await deleteFileIfUnused(ctx, asset.storageId);
+        // Files it replaced too (docs/ASSETS.md).
+        await deleteAssetFiles(ctx, asset);
       }
       // A full batch may leave more behind: run again before deleting the environment.
       budget = assets.length === limit ? 0 : budget - assets.length;

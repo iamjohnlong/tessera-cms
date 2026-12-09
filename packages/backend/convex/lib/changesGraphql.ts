@@ -67,6 +67,8 @@ export const changesQueryField: GraphQLFieldConfig<unknown, GraphQLContext> = {
     args: { since?: string | null; first?: number | null },
     context,
   ): Promise<ChangePage> => {
+    // The feed moves on every change: never cached (lib/delivery.ts).
+    context.delivery?.noStore();
     try {
       return await listChanges(context.ctx, {
         environment: context.environment,

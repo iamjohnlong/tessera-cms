@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import type { ModelDef } from "@tessera/core";
 import { Button, Icon } from "@tessera/ui";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import { FieldCommentButton } from "~/components/entries/CommentsPanel";
 import {
@@ -13,6 +13,7 @@ import {
 import { EntrySidebar } from "~/components/entries/EntrySidebar";
 import { FavoriteButton } from "~/components/entries/FavoriteButton";
 import { PreviewDrawer } from "~/components/preview/PreviewDrawer";
+import { createVisualEditingLink } from "~/components/preview/visualEditing";
 import type { Id } from "~/lib/convex";
 import { rememberEntry } from "~/lib/recent";
 import { useWorkspace } from "~/lib/workspace";
@@ -23,6 +24,8 @@ const searchSchema = z.object({
   preview: z.boolean().optional(),
   /** The locale shown beside the fields for side-by-side editing. */
   compare: z.string().optional(),
+  /** A field to focus once the entry opens: from a preview click or a Content Link URL. */
+  focus: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/content/$modelApiId/$entryId")({
@@ -71,6 +74,14 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
   const [panel, setPanel] = createSignal<"comments" | "history">("comments");
   const [commentField, setCommentField] = createSignal<string | null>(null);
   const previewOpen = () => search().preview === true && props.entry !== null;
+  // Visual editing (components/preview/visualEditing.ts): the preview and the editor, linked.
+  const visual = createVisualEditingLink();
+  onSettled(() => {
+    const path = search().focus;
+    if (!path) return;
+    visual.focusWhenReady(path);
+    void navigate({ search: (prev) => ({ ...prev, focus: undefined }), replace: true });
+  });
 
   return (
     // While the preview sheet is open the page scrolls far enough to bring every field above it.
@@ -79,6 +90,7 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
         model={props.model}
         entry={props.entry}
         locale={props.locale}
+        visualEditing={visual}
         actions={
           <Show
             when={props.entry}
@@ -97,6 +109,23 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
                   entry={entry()}
                   locale={props.locale}
                   title={entryTitle(props.model, entry().data)}
+                  visual={visual}
+                  onOpenEntry={(target) =>
+                    void navigate({
+                      to: "/projects/$slug/content/$modelApiId/$entryId",
+                      params: {
+                        slug: params().slug,
+                        modelApiId: target.model,
+                        entryId: target.entry,
+                      },
+                      search: (prev) => ({
+                        ...prev,
+                        locale: target.locale,
+                        preview: true,
+                        focus: target.path,
+                      }),
+                    })
+                  }
                   open={previewOpen()}
                   onOpenChange={(open) =>
                     void navigate({
