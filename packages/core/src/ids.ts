@@ -2,11 +2,22 @@ const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
 /**
  * `wfs`: a review workflow's step (the backend's workflows). `tax`/`trm`: taxonomies and terms.
- * `rsc`: a remote source (docs/REMOTE-CONTENT.md).
+ * `rsc`: a remote source (docs/REMOTE-CONTENT.md). `cmp`: a component item in entry data
+ * (docs/LOCALIZATION.md).
  */
-export type IdPrefix = "mdl" | "fld" | "enm" | "val" | "grp" | "wfs" | "tax" | "trm" | "rsc";
+export type IdPrefix =
+  | "mdl"
+  | "fld"
+  | "enm"
+  | "val"
+  | "grp"
+  | "wfs"
+  | "tax"
+  | "trm"
+  | "rsc"
+  | "cmp";
 
-/** Stable id for a schema element: `${prefix}_` plus 12 chars of [a-z0-9]. */
+/** Stable id for a schema element or component item: `${prefix}_` plus 12 chars of [a-z0-9]. */
 export function newId(prefix: IdPrefix): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   let id = `${prefix}_`;

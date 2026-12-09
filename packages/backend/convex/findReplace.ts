@@ -4,8 +4,13 @@ import {
   type FindQuery,
   FindQueryError,
   findInValue,
+  isSharedComponentField,
+  localeDocumentValues,
   type Matcher,
+  mergeLocalized,
   replaceInValue,
+  type StoredData,
+  splitLocalized,
   toApi,
 } from "@tessera/core";
 import { paginationOptsValidator } from "convex/server";
@@ -18,6 +23,7 @@ import { DRAFT, modelById, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { blockingFreezes } from "./lib/freezes";
 import { mutation, query } from "./lib/functions";
+import { pathLabels } from "./lib/itemPaths";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 
 /**
@@ -51,12 +57,17 @@ const matchRefV = v.object({
 const matchV = v.object({
   entryId: v.id("entries"),
   title: v.union(v.string(), v.null()),
-  /** The locale of a localized field's value; null for a field shared by every locale. */
+  /**
+   * The locale of a localized field's value, or of a localized value inside a shared
+   * component's item; null for a value shared by every locale.
+   */
   locale: v.union(v.string(), v.null()),
   field: v.string(),
   occurrence: v.number(),
   /** Where in the field's value: `title`, `tags[1]`, `seo.metaTitle`, `blocks[2].heading`. */
   path: v.string(),
+  /** The same for people, blocks by type and position: ["Blocks", "Hero #3", "Heading"]. */
+  labels: v.array(v.string()),
   text: v.string(),
   replacement: v.string(),
   before: v.string(),
@@ -183,15 +194,33 @@ export const scan = query({
         !(titleField && limited[titleField.apiId] === "hidden")
           ? titleValue
           : null;
+      // A shared component field's localized inner values are each locale's own
+      // (docs/LOCALIZATION.md): searched per locale, besides its shared structure.
+      const ownValues = new Map<string, StoredData>();
+      const ownOf = (code: string) => {
+        const doc = localeDocs.get(code);
+        if (!doc) return undefined;
+        let values = ownValues.get(code);
+        if (!values) {
+          values = localeDocumentValues(model, snapshot, neutral.data, doc.data);
+          ownValues.set(code, values);
+        }
+        return values;
+      };
+      const readableLocales = locales.filter((code) => !readable || readable.includes(code));
       for (const field of fields) {
         const sources = field.localized
-          ? locales
-              .filter((code) => !readable || readable.includes(code))
-              .map((code) => ({ locale: code, data: localeDocs.get(code)?.data }))
-          : [{ locale: null, data: neutral.data }];
+          ? readableLocales.map((code) => ({ locale: code, data: localeDocs.get(code)?.data }))
+          : [
+              { locale: null, data: neutral.data },
+              ...(isSharedComponentField(field)
+                ? readableLocales.map((code) => ({ locale: code, data: ownOf(code) }))
+                : []),
+            ];
         for (const source of sources) {
           if (matches.length >= limit || !source.data) continue;
-          const found = findInValue(field, source.data[field.id], matcher, {
+          const data = source.data;
+          const found = findInValue(field, data[field.id], matcher, {
             snapshot,
             limit: limit - matches.length,
           });
@@ -202,6 +231,7 @@ export const scan = query({
               locale: source.locale,
               field: field.apiId,
               ...match,
+              labels: pathLabels(model, snapshot, data, "stored", match.path),
             });
           }
         }
@@ -272,35 +302,61 @@ export const apply = mutation({
         }
         const model = modelById(snapshot, entry.modelId);
         const localeDoc = locale ? await getDocument(ctx, entryId, DRAFT, locale) : null;
+        // A shared field is saved through any locale the entry has; the draft's locales stay
+        // as they are.
+        const draftLocales = await ctx.db
+          .query("entryDocuments")
+          .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entryId).eq("stage", DRAFT))
+          .collect();
+        const saveDoc = locale
+          ? localeDoc
+          : draftLocales.find((doc) => doc.locale !== NEUTRAL_LOCALE);
+        const saveLocale = saveDoc?.locale ?? locale ?? environment.defaultLocale;
+        // Matches in shared components are in their structure ("*"); the replaced structure
+        // gets the saving locale's own inner values back, so the save keeps them
+        // (docs/LOCALIZATION.md).
+        const withOwnValues = (fieldId: string, value: unknown) =>
+          mergeLocalized(model, snapshot, { [fieldId]: value }, saveDoc ? [saveDoc] : [])[fieldId];
         const data: Record<string, unknown> = {};
         let replaced = 0;
         let skipped = 0;
         for (const { field: apiId, matches } of change.fields) {
           const field = model.fields.find((candidate) => candidate.apiId === apiId);
-          const source = field?.localized ? localeDoc : neutral;
-          if (!field || !source || field.localized !== (locale !== null)) {
+          // In a locale, a shared component field's matches are in its localized inner values.
+          const inner = locale !== null && field !== undefined && isSharedComponentField(field);
+          const source = !field
+            ? undefined
+            : field.localized
+              ? localeDoc?.data
+              : inner
+                ? localeDoc && localeDocumentValues(model, snapshot, neutral.data, localeDoc.data)
+                : neutral.data;
+          if (!field || !source || (field.localized !== (locale !== null) && !inner)) {
             skipped += matches.length;
             continue;
           }
-          const result = replaceInValue(field, source.data[field.id], matcher, matches, snapshot);
+          const result = replaceInValue(field, source[field.id], matcher, matches, snapshot);
           replaced += result.replaced;
           skipped += result.skipped;
-          // Stored values are keyed by field id inside components; updateDraft takes apiIds.
-          if (result.replaced > 0) {
-            data[apiId] = toApi(model, snapshot, { [field.id]: result.value })[apiId];
+          if (result.replaced === 0) continue;
+          let value = result.value;
+          if (inner && localeDoc) {
+            // The locale's replaced values, laid out as its document holds them, read back
+            // into its own view of the field: the structure with its localized values.
+            const own = splitLocalized(model, snapshot, { [field.id]: value }).localized;
+            const layer: StoredData = { ...localeDoc.data };
+            if (own[field.id] === undefined) delete layer[field.id];
+            else layer[field.id] = own[field.id];
+            value = mergeLocalized(model, snapshot, neutral.data, [{ locale, data: layer }])[
+              field.id
+            ];
+          } else if (!field.localized) {
+            value = withOwnValues(field.id, value);
           }
+          // Stored values are keyed by field id inside components; updateDraft takes apiIds.
+          data[apiId] = toApi(model, snapshot, { [field.id]: value })[apiId];
         }
         if (replaced > 0) {
-          // A shared field is saved through any locale the entry has; the draft's locales stay
-          // as they are.
-          const draftLocales = await ctx.db
-            .query("entryDocuments")
-            .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entryId).eq("stage", DRAFT))
-            .collect();
-          const saveLocale =
-            locale ??
-            draftLocales.find((doc) => doc.locale !== NEUTRAL_LOCALE)?.locale ??
-            environment.defaultLocale;
           await updateDraft(ctx, { entry, environment, userId, locale: saveLocale, data });
         }
         total += replaced;

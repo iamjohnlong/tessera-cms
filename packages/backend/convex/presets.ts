@@ -1,4 +1,4 @@
-import { toApi, toStored, validateEntryData } from "@tessera/core";
+import { toApi, toStored, validateEntryData, withoutItemIds } from "@tessera/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
@@ -58,7 +58,8 @@ export const list = query({
           name: row.name,
           ...(row.description ? { description: row.description } : {}),
           imageUrl: asset ? await ctx.storage.getUrl(asset.storageId) : null,
-          data: toApi(component, snapshot, row.data),
+          // Blocks made from a preset get item ids of their own (docs/LOCALIZATION.md).
+          data: withoutItemIds(snapshot, component, toApi(component, snapshot, row.data)),
         };
       }),
     );
@@ -107,7 +108,7 @@ export const create = mutation({
     }
     const result = validateEntryData(component, snapshot, args.data, { mode: "draft" });
     if (!result.ok) failValidation(result.errors);
-    const data = toStored(component, snapshot, args.data);
+    const data = toStored(component, snapshot, withoutItemIds(snapshot, component, args.data));
     if (JSON.stringify(data).length > MAX_PRESET_LENGTH) {
       fail("VALIDATION_FAILED", "The block is too large to save as a preset");
     }

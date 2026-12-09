@@ -3,8 +3,9 @@ import {
   DEFAULT_MAX_VARIANTS,
   MAX_VARIANT_SEGMENTS,
   type ModelDef,
+  mergeLocalized,
   type SchemaSnapshot,
-  splitByLocalization,
+  splitLocalized,
   toApi,
   toStored,
   validateEntryData,
@@ -180,7 +181,16 @@ async function baseDraft(
   if (!neutral) fail("NOT_FOUND", "The entry has no draft");
   const localeDoc = await getDocument(ctx, args.entry._id, DRAFT, args.locale);
   return {
-    data: toApi(args.model, args.snapshot, { ...neutral.data, ...localeDoc?.data }),
+    data: toApi(
+      args.model,
+      args.snapshot,
+      mergeLocalized(
+        args.model,
+        args.snapshot,
+        neutral.data,
+        localeDoc ? [{ locale: args.locale, data: localeDoc.data }] : [],
+      ),
+    ),
     hasLocale: localeDoc !== null,
   };
 }
@@ -248,7 +258,7 @@ async function writeDraft(
 ): Promise<void> {
   const { variant, model, snapshot, userId, now } = args;
   const stored = toStored(variantModel(model, new Set()), snapshot, args.data);
-  const { neutral, localized } = splitByLocalization(model, stored);
+  const { neutral, localized } = splitLocalized(model, snapshot, stored);
   const write = { variant, stage: DRAFT, userId, now };
   await writeVariantDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
   await writeVariantDocument(ctx, { ...write, locale: args.locale, data: localized });

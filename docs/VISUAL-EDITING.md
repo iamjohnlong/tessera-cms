@@ -61,8 +61,11 @@ extra setup. The overlay reads the project, environment, model, entry, field pat
 back out of that URL. The Studio URL is the deployment's `SITE_URL` environment variable, the
 same one sign-in uses (default `http://localhost:3000`).
 
-Field paths are written the way the API reports validation errors: `title`, `seo.metaTitle`,
-`blocks[2].heading`, `tags[1]`.
+Field paths are written the way the API reports validation errors (`title`, `seo.metaTitle`,
+`tags[1]`), except that a block of a component list is named by its item id:
+`blocks[id=cmp_k3j9x0abc123].heading`. Clicking a block's text after the blocks were reordered
+(in the Studio or by someone else) still opens that block. The Studio also accepts positions
+(`blocks[2].heading`) in its `focus` URL parameter and in `focus` messages.
 
 ### Cleaning values
 

@@ -2,6 +2,7 @@ import { applyOps, type ModelDef, type SchemaSnapshot } from "@tessera/core";
 import { describe, expect, it } from "vitest";
 import {
   type Bundle,
+  type BundleEntry,
   BundleError,
   type BundleTerm,
   bundleFiles,
@@ -12,6 +13,7 @@ import {
 import { importContentful } from "./contentful";
 import { inferSchemaFromJson, inferSchemaFromJsonLd } from "./infer";
 import { collectLinks, mapLinks } from "./links";
+import { bundleLocaleView, bundleStageDocuments, withBundleItemIds } from "./localizedDocuments";
 import { mergeSchemas } from "./mergeSchema";
 import { inspectHtml } from "./page";
 import { schemaFromExport } from "./sources";
@@ -39,7 +41,7 @@ describe("bundles", () => {
     expect(read.files).toEqual({ [`assets/${sha}`]: bytes });
     expect(read.manifest).toMatchObject({
       format: "tessera-bundle",
-      version: 3,
+      version: 4,
       counts: { models: 2, enumerations: 1, entries: 3, assets: 1 },
     });
   });
@@ -53,7 +55,7 @@ describe("bundles", () => {
     const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
     const newer = {
       ...files,
-      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 4 })),
+      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 5 })),
     };
     expect(() => readBundle(newer)).toThrow(BundleError);
     expect(() => readBundle({ ...files, "schema.json": new TextEncoder().encode("{}") })).toThrow(
@@ -130,6 +132,81 @@ describe("bundles", () => {
     expect(() =>
       readBundle({ ...files, "entries.jsonl": new TextEncoder().encode(`${broken}\n`) }),
     ).toThrow("entries.jsonl line 1 has variants");
+  });
+
+  it("carry translated components (v4), and give older bundles' items ids by position", () => {
+    const quote: ModelDef = {
+      id: "mdl_quote",
+      apiId: "Quote",
+      pluralApiId: "Quotes",
+      displayName: "Quote",
+      kind: "component",
+      fields: [
+        { ...field("fld_text", "text", "text"), localized: true },
+        field("fld_author", "author", "string"),
+      ],
+    };
+    const page: ModelDef = {
+      id: "mdl_page",
+      apiId: "Page",
+      pluralApiId: "Pages",
+      displayName: "Page",
+      kind: "model",
+      fields: [
+        {
+          ...field("fld_blocks", "blocks", "component"),
+          list: true,
+          config: { allowedComponentIds: ["mdl_quote"] },
+        },
+      ],
+    };
+    const schema: SchemaSnapshot = { models: [quote, page], enumerations: [] };
+    const item = (id: string, data: Record<string, unknown>) => ({ id, component: "Quote", data });
+    // An importer's views: the same blocks in each locale, German without its own second text.
+    const documents = bundleStageDocuments(
+      schema,
+      page,
+      {
+        en: { blocks: [item("a", { text: "One", author: "Ada" }), item("b", { text: "Two" })] },
+        de: { blocks: [item("a", { text: "Eins", author: "Ada" }), item("b", {})] },
+      },
+      "en",
+      "page-1",
+    );
+    expect(documents).toEqual({
+      "*": { blocks: [item("a", { author: "Ada" }), item("b", {})] },
+      en: { blocks: [item("a", { text: "One" }), item("b", { text: "Two" })] },
+      de: { blocks: [item("a", { text: "Eins" }), item("b", {})] },
+    });
+    // Reading them back: each locale's own view, without fallbacks.
+    expect(bundleLocaleView(schema, page, documents, "de", "en")).toEqual({
+      blocks: [item("a", { text: "Eins", author: "Ada" }), item("b", {})],
+    });
+
+    // Version 3: no ids, inner values in "*". Ids come from the place, the same in every stage
+    // and run; the inner values are the default locale's.
+    const old: BundleEntry = {
+      id: "page-1",
+      model: "Page",
+      documents: {
+        DRAFT: { "*": { blocks: [{ component: "Quote", data: { text: "One" } }] }, de: {} },
+        PUBLISHED: { "*": { blocks: [{ component: "Quote", data: { text: "One" } }] } },
+      },
+    };
+    const withIds = withBundleItemIds(schema, old);
+    const ids = Object.values(withIds.documents).map(
+      (stage) => (stage["*"]?.blocks as { id: string }[] | undefined)?.[0]?.id,
+    );
+    expect(ids[0]).toMatch(/^cmp_[a-z0-9]{12}$/);
+    expect(ids).toEqual([ids[0], ids[0]]);
+    expect(withBundleItemIds(schema, old)).toEqual(withIds);
+    const draft = withIds.documents.DRAFT ?? {};
+    expect(bundleLocaleView(schema, page, draft, "en", "en")).toEqual({
+      blocks: [item(ids[0] ?? "", { text: "One" })],
+    });
+    expect(bundleLocaleView(schema, page, draft, "de", "en")).toEqual({
+      blocks: [item(ids[0] ?? "", {})],
+    });
   });
 });
 
@@ -460,7 +537,7 @@ describe("schema inference", () => {
     expect(
       schemaFromExport("payload", JSON.stringify(JSON.parse(fixture("payload.json")).config)).schema
         .models,
-    ).toHaveLength(9);
+    ).toHaveLength(10);
     expect(() => schemaFromExport("contentful", "{nope")).toThrow(
       "The Contentful export isn't valid JSON",
     );

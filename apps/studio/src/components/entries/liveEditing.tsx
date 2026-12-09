@@ -1,18 +1,136 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import { fieldPatch, type ModelDef, mergeRemoteFields, type SchemaSnapshot } from "@tessera/core";
+import {
+  type FieldDef,
+  fieldPatch,
+  isDeepEqual,
+  type ModelDef,
+  mergeRemoteFields,
+  type SchemaSnapshot,
+} from "@tessera/core";
 import { Icon } from "@tessera/ui";
 import { createContext, createEffect, createMemo, createSignal, Show, snapshot } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import type { EntryView } from "./EntryEditor";
-import { type FormValues, toData, toFormValues } from "./formValues";
+import { componentByApiId, type FormValues, toData, toFormValue, toFormValues } from "./formValues";
 
 /**
  * Live editing of one entry by several people (docs/COLLABORATION.md). Structured fields save
  * as field-level patches and take in others' changes to fields this person isn't in; rich text
  * fields are co-edited through a sync document (components/richtext/coEditing.ts) and leave
- * the form's patches alone.
+ * the form's patches alone. Blocks merge finer: each block's fields by item id, and the list of
+ * blocks itself, so two people editing different fields of the same block both keep theirs
+ * (rich text inside blocks isn't co-edited: the last save of it wins). The same holds for two
+ * saves at nearly the same moment: a save sends what it last saw of each block field (`bases`)
+ * and the server merges it three ways (core componentMerge.ts).
  */
+
+/**
+ * Entry data (API data) as merge units: a field outside blocks is one unit (its apiId); a
+ * component field is its list of blocks (`blocks`: ids and components) plus one unit per field
+ * of each block, `blocks~<itemId>.<fieldApiId>`, nested block lists alike. Item ids are unique
+ * in an entry, so a unit names the same value however the blocks move.
+ */
+function mergeUnits(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const units: Record<string, unknown> = {};
+  const addBlocks = (top: string, key: string, field: FieldDef, value: unknown) => {
+    const items = (Array.isArray(value) ? value : value === null ? [] : [value]).filter(
+      (item): item is { id: string; component: string; data: Record<string, unknown> } =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        typeof item.id === "string" &&
+        "component" in item &&
+        typeof item.component === "string" &&
+        "data" in item &&
+        typeof item.data === "object" &&
+        item.data !== null,
+    );
+    const outline = items.map((item) => {
+      const component = componentByApiId(snapshot, item.component);
+      // A block of a component that's gone keeps its data in the outline.
+      return component
+        ? { id: item.id, component: item.component }
+        : { id: item.id, component: item.component, data: item.data };
+    });
+    units[key] = field.list ? outline : (outline[0] ?? null);
+    for (const item of items) {
+      for (const inner of componentByApiId(snapshot, item.component)?.fields ?? []) {
+        if (!(inner.apiId in item.data)) continue;
+        const innerKey = `${top}~${item.id}.${inner.apiId}`;
+        if (inner.type === "component") addBlocks(top, innerKey, inner, item.data[inner.apiId]);
+        else units[innerKey] = item.data[inner.apiId];
+      }
+    }
+  };
+  for (const field of model.fields) {
+    if (!(field.apiId in data)) continue;
+    if (field.type === "component") addBlocks(field.apiId, field.apiId, field, data[field.apiId]);
+    else units[field.apiId] = data[field.apiId];
+  }
+  return units;
+}
+
+/** A field's value (API data) from merge units: the inverse of `mergeUnits`. */
+function fromUnits(
+  snapshot: SchemaSnapshot,
+  field: FieldDef,
+  units: Record<string, unknown>,
+): unknown {
+  if (field.type !== "component") return units[field.apiId];
+  const build = (key: string, blocks: FieldDef): unknown => {
+    const outline = units[key];
+    const items = (Array.isArray(outline) ? outline : outline ? [outline] : []).map(
+      (item: { id: string; component: string; data?: Record<string, unknown> }) => {
+        const component = componentByApiId(snapshot, item.component);
+        if (!component) return { ...item, data: item.data ?? {} };
+        const data: Record<string, unknown> = {};
+        for (const inner of component.fields) {
+          const innerKey = `${field.apiId}~${item.id}.${inner.apiId}`;
+          if (!(innerKey in units)) continue;
+          data[inner.apiId] = inner.type === "component" ? build(innerKey, inner) : units[innerKey];
+        }
+        return { id: item.id, component: item.component, data };
+      },
+    );
+    return blocks.list ? items : (items[0] ?? null);
+  };
+  return build(field.apiId, field);
+}
+
+/** The field a merge unit belongs to: `blocks~cmp_x.heading` → `blocks`. */
+const unitField = (key: string) => key.split("~")[0] ?? key;
+
+/**
+ * The merge unit of a path in `data` (API data): `blocks[2].heading` → `blocks~<id of the
+ * third block>.heading`; a path that doesn't reach a block field is its field's apiId.
+ */
+function unitAt(data: Record<string, unknown>, path: string): string {
+  const [top = path, ...steps] = [...path.matchAll(/[A-Za-z][A-Za-z0-9_]*|\[(\d+)\]/g)].map(
+    (match) => match[1] ?? match[0],
+  );
+  let unit = top;
+  let value: unknown = data[top];
+  for (const step of steps) {
+    if (/^\d+$/.test(step)) {
+      value = Array.isArray(value) ? value[Number(step)] : undefined;
+      continue;
+    }
+    if (typeof value !== "object" || value === null || !("id" in value) || !("data" in value)) {
+      return unit;
+    }
+    const { id, data: inner } = value;
+    if (typeof id !== "string" || typeof inner !== "object" || inner === null) return unit;
+    unit = `${top}~${id}.${step}`;
+    const fields: Record<string, unknown> = { ...inner };
+    value = fields[step];
+  }
+  return unit;
+}
 
 /** What a co-edited rich text field gives the entry editor. */
 export interface CoEditedField {
@@ -37,6 +155,16 @@ export const CoEditingContext = createContext<CoEditing | null>(null);
 
 /** How long "Updated by …" stays on a field another person changed. */
 const MARK_MS = 12_000;
+
+/** What a save that sent bases (entries.update) says about the merge on the server. */
+export interface SaveMerge {
+  /** The block fields sent, as saved (with others' concurrent changes), read like the draft. */
+  merged: Record<string, unknown>;
+  /** Where this save overwrote a concurrent change: `blocks[id=cmp_x].heading`. */
+  conflicts: string[];
+  /** The save before this one: whose changes these are. */
+  previous: { username: string | null; at: number };
+}
 
 /**
  * The form's values as API data field by field: a field that doesn't convert (JSON being
@@ -83,33 +211,17 @@ export function createLiveEditing(args: {
       Object.entries(fieldPatch(args.saved(), data)).filter(([apiId]) => !coEdited.has(apiId)),
     );
 
-  const merge = (draft: EntryView) => {
-    latest = draft;
-    const model = args.model();
-    const schema = args.snapshot();
-    // Rich text in sync documents merges there; the draft's copy lags behind it.
-    const shared = (data: Record<string, unknown>) =>
-      Object.fromEntries(Object.entries(data).filter(([apiId]) => !coEdited.has(apiId)));
-    const result = mergeRemoteFields({
-      base: shared(args.saved()),
-      pending: inflight,
-      local: shared(fieldData(model, schema, args.values())),
-      remote: shared(fieldData(model, schema, toFormValues(model, schema, draft.data))),
-      editing: (apiId) => apiId === focused,
-    });
-    args.setSaved({ ...args.saved(), ...result.base });
-    const values = toFormValues(model, schema, result.apply);
-    for (const apiId of Object.keys(result.apply)) args.setValue(apiId, values[apiId]);
-    const changed = [
-      ...Object.keys(result.apply).map((apiId) => [apiId, false] as const),
-      ...result.conflicts.map((apiId) => [apiId, true] as const),
-    ];
+  /** Notes `changed` fields (apiId → conflict) as changed by someone else, for a while. */
+  const mark = (changed: (readonly [string, boolean])[], savedAt: number, name?: string | null) => {
     if (changed.length === 0) return;
     const at = Date.now();
     setMarks({
       ...marks(),
       ...Object.fromEntries(
-        changed.map(([apiId, conflict]) => [apiId, { conflict, at, savedAt: draft.updatedAt }]),
+        changed.map(([apiId, conflict]) => [
+          apiId,
+          { conflict, at, savedAt, ...(name === undefined ? {} : { name }) },
+        ]),
       ),
     });
     window.setTimeout(
@@ -119,27 +231,144 @@ export function createLiveEditing(args: {
     );
   };
 
+  /**
+   * Merges `remote` (API data, read like the draft: some fields, or all) into the form and the
+   * record of what the server holds, `base` being what that record says for those fields.
+   * Returns the fields changed here and those in conflict.
+   */
+  const absorb = (base: Record<string, unknown>, remote: Record<string, unknown>) => {
+    const model = args.model();
+    const schema = args.snapshot();
+    // Rich text in sync documents merges there; the draft's copy lags behind it.
+    const units = (data: Record<string, unknown>) =>
+      mergeUnits(
+        model,
+        schema,
+        Object.fromEntries(Object.entries(data).filter(([apiId]) => !coEdited.has(apiId))),
+      );
+    const local = units(fieldData(model, schema, args.values()));
+    const result = mergeRemoteFields({
+      base: units(base),
+      pending: units(inflight),
+      local,
+      remote: units(remote),
+      editing: (key) => key === focused,
+    });
+    const fieldsOf = (keys: string[]) =>
+      model.fields.filter((field) => keys.some((key) => unitField(key) === field.apiId));
+    args.setSaved({
+      ...args.saved(),
+      ...Object.fromEntries(
+        fieldsOf(Object.keys(result.base)).map((field) => [
+          field.apiId,
+          fromUnits(schema, field, result.base),
+        ]),
+      ),
+    });
+    // Remote changes go into the form's own values: a block keeps the fields typed into here.
+    const applied = fieldsOf(Object.keys(result.apply));
+    const merged = { ...local, ...result.apply };
+    for (const field of applied) {
+      args.setValue(
+        field.apiId,
+        toFormValue(field, schema, fromUnits(schema, field, merged) ?? null),
+      );
+    }
+    return { applied, conflicts: fieldsOf(result.conflicts) };
+  };
+
+  const merge = (draft: EntryView) => {
+    latest = draft;
+    const model = args.model();
+    const remote = fieldData(
+      model,
+      args.snapshot(),
+      toFormValues(model, args.snapshot(), draft.data),
+    );
+    const result = absorb(args.saved(), remote);
+    mark(
+      [
+        ...result.applied.map((field) => [field.apiId, false] as const),
+        ...result.conflicts.map((field) => [field.apiId, true] as const),
+      ],
+      draft.updatedAt,
+    );
+  };
+
   return {
     patch,
     /**
-     * Saves `changed` and records it as what the server holds; while it's on its way, drafts
-     * read around it aren't taken for someone else's change.
+     * The bases a save of `changed` sends: for each block field, what the server held of it as
+     * far as this editor knows (the server merges the save onto what it holds now). A field
+     * whose saved value isn't known (e.g. just copied from another locale) has none: it
+     * replaces.
      */
-    save: async (changed: Record<string, unknown>, write: () => Promise<unknown>) => {
+    bases: (changed: Record<string, unknown>) =>
+      Object.fromEntries(
+        args
+          .model()
+          .fields.filter(
+            (field) =>
+              field.type === "component" && field.apiId in changed && field.apiId in args.saved(),
+          )
+          .map((field) => [field.apiId, args.saved()[field.apiId] ?? null]),
+      ),
+    /**
+     * Saves `changed` and records it as what the server holds; while it's on its way, drafts
+     * read around it aren't taken for someone else's change. A save the server merged with a
+     * concurrent one brings that one's changes in, marked as theirs.
+     */
+    save: async (
+      changed: Record<string, unknown>,
+      write: () => Promise<SaveMerge | null | undefined>,
+    ) => {
       inflight = changed;
+      let result: SaveMerge | null | undefined;
       try {
-        await write();
+        result = await write();
         args.setSaved({ ...args.saved(), ...changed });
       } finally {
         inflight = {};
       }
+      if (!result) return;
+      // The merged fields as the form reads them, like a draft from the feed.
+      const sent = {
+        ...args.model(),
+        fields: args.model().fields.filter((f) => f.apiId in result.merged),
+      };
+      const saved = fieldData(
+        sent,
+        args.snapshot(),
+        toFormValues(sent, args.snapshot(), result.merged),
+      );
+      absorb(changed, saved);
+      // Fields the merge changed carry the previous saver's name (the draft feed may have
+      // shown them already, under this save); those it overwrote are conflicts.
+      const overwritten = result.conflicts.map((path) => path.split(/[[.]/)[0] ?? path);
+      mark(
+        sent.fields
+          .filter(
+            (field) =>
+              overwritten.includes(field.apiId) ||
+              !isDeepEqual(saved[field.apiId], changed[field.apiId]),
+          )
+          .map((field) => [field.apiId, overwritten.includes(field.apiId)] as const),
+        result.previous.at,
+        result.previous.username,
+      );
     },
     /** Writes every co-edited field's text into the draft, before a save or publish. */
     flush: () => Promise.all([...coEdited.values()].map((field) => field.flush())),
     merge,
-    /** The field the person is in; a remote change to it waits until they leave it. */
-    focus: (apiId: string | null) => {
-      focused = apiId;
+    /**
+     * The field the person is in (`path` inside it, e.g. `blocks[2].heading`); a remote change
+     * to it waits until they leave it. In blocks, only the block field they're in waits.
+     */
+    focus: (apiId: string | null, path?: string) => {
+      focused =
+        apiId && path
+          ? unitAt(fieldData(args.model(), args.snapshot(), args.values()), path)
+          : apiId;
       // Leaving a field takes in what changed in it meanwhile.
       if (apiId === null && latest) merge(latest);
     },
@@ -188,6 +417,8 @@ export interface RemoteEdit {
   at: number;
   /** The draft's `updatedAt` that brought it, to tell who saved it. */
   savedAt: number;
+  /** Who saved it, when known already (a save merged with theirs on the server says). */
+  name?: string | null;
 }
 
 /** "Updated by …" on a field someone else just changed; noting it when this person's edit wins. */
@@ -198,6 +429,9 @@ export function RemoteEditBadge(props: { entryId: Id<"entries">; mark: RemoteEdi
   const saver = createMemo((known: { savedAt: number; name: string } | undefined) => {
     const edit = last.isSuccess ? last.data : null;
     const savedAt = props.mark?.savedAt;
+    if (props.mark?.name !== undefined) {
+      return { savedAt: props.mark.savedAt, name: props.mark.name ?? "someone" };
+    }
     if (edit && edit.at === savedAt) return { savedAt, name: edit.username ?? "someone" };
     return known?.savedAt === savedAt ? known : undefined;
   });
@@ -209,7 +443,7 @@ export function RemoteEditBadge(props: { entryId: Id<"entries">; mark: RemoteEdi
           role="status"
           title={
             mark().conflict
-              ? `${name() ?? "Someone"} changed this field while you were editing it. Your version is kept and replaces theirs when it saves (the last save wins).`
+              ? `${name() ?? "Someone"} changed this field while you were editing it. Your version is kept and replaces theirs (the last save wins).`
               : `${name() ?? "Someone"} changed this field just now`
           }
           class={`inline-flex items-center gap-1 text-xs ${

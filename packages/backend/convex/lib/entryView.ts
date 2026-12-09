@@ -65,7 +65,7 @@ export async function describeEntry(
       null,
     localizations: stageDocs.map((doc) => doc.locale).filter((code) => code !== NEUTRAL_LOCALE),
     documentInStages: docs.filter((doc) => doc.locale === NEUTRAL_LOCALE).map((doc) => doc.stage),
-    data: toApi(model, snapshot, mergeLocales(stageDocs, chain)),
+    data: toApi(model, snapshot, mergeLocales(model, snapshot, stageDocs, chain)),
     ...(model.hierarchical
       ? { hierarchy: await describeHierarchy(ctx, entry, model, stage, chain) }
       : {}),

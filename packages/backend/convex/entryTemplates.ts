@@ -1,4 +1,4 @@
-import { toApi, UNIQUE_CAPABLE_TYPES } from "@tessera/core";
+import { mergeLocalized, toApi, UNIQUE_CAPABLE_TYPES } from "@tessera/core";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { requirePermission } from "./lib/access";
@@ -99,7 +99,16 @@ export const save = mutation({
     }
     const neutral = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
     const own = await getDocument(ctx, entry._id, DRAFT, args.locale);
-    const data = toApi(model, snapshot, { ...neutral?.data, ...own?.data });
+    const data = toApi(
+      model,
+      snapshot,
+      mergeLocalized(
+        model,
+        snapshot,
+        neutral?.data ?? {},
+        own ? [{ locale: args.locale, data: own.data }] : [],
+      ),
+    );
     // Content permissions: a template holds only what the member can read (lib/contentRules.ts).
     const guard = await actorGuard(ctx, environment, userId, snapshot);
     const target = { modelId: model.id, locale: args.locale, stage: DRAFT, data };

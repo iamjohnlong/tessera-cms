@@ -90,6 +90,40 @@ export function focusedPath(target: EventTarget | null, apiId: string): string {
   return block && isFieldPath(block) && block.startsWith(apiId) ? block : apiId;
 }
 
+/**
+ * A field path with its blocks named the other way, through the form's blocks: by item id
+ * (`blocks[id=cmp_x1y2z3].heading`, as content source maps name them, so the path survives
+ * reordering) or by position (`blocks[2].heading`, as the form's fields are named). A block the
+ * form doesn't have keeps its name.
+ */
+export function blockPath(values: FormValues, path: string, to: "id" | "index"): string {
+  let value: unknown = values;
+  let result = "";
+  for (const [segment, index, id, name] of path.matchAll(
+    /\[(\d+)\]|\[id=([^\]]+)\]|\.?([A-Za-z][A-Za-z0-9_]*)/g,
+  )) {
+    if (name !== undefined) {
+      // A name is a field of the block reached so far, or of the entry at the start.
+      const [item] = blockValuesOf(value);
+      const fields: Record<string, unknown> =
+        item && !Array.isArray(value)
+          ? item.data
+          : typeof value === "object" && value !== null && !Array.isArray(value)
+            ? { ...value }
+            : {};
+      value = fields[name];
+      result += result ? `.${name}` : name;
+      continue;
+    }
+    const blocks = blockValuesOf(value);
+    const at = index !== undefined ? Number(index) : blocks.findIndex((block) => block.id === id);
+    const block = blocks[at];
+    value = block;
+    result += !block ? segment : to === "id" ? `[id=${block.id}]` : `[${at}]`;
+  }
+  return result;
+}
+
 /** Field names by path without indices, for the preview's hover labels. */
 function labelsOf(model: ModelDef, snapshot: SchemaSnapshot): Record<string, string> {
   const labels: Record<string, string> = {};
@@ -163,8 +197,10 @@ export function createEditorHandle(args: {
     form.querySelector(`[id="${CSS.escape(`${path}-label`)}"]`);
 
   return {
-    focusField: (path) => {
-      if (!isFieldPath(path)) return;
+    focusField: (target) => {
+      if (!isFieldPath(target)) return;
+      // Content source maps name blocks by item id: find them where they are now.
+      const path = blockPath(args.values(), target, "index");
       const root = path.split(/[.[]/)[0] ?? path;
       args.showField(root);
       void (async () => {

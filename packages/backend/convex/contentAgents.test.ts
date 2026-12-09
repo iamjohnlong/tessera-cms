@@ -143,7 +143,13 @@ describe("content agents", () => {
     const suggestionId = items[0]?._id as Id<"agentSuggestions">;
     expect(
       await owner.mutation(api.agentSuggestions.approve, { suggestionIds: [suggestionId] }),
-    ).toEqual({ approved: 1, failed: [] });
+    ).toEqual({
+      approved: 1,
+      failed: [],
+      written: [
+        { entryId, locale: "en", data: { excerpt: "Tessera launches its open headless CMS." } },
+      ],
+    });
     expect((await draft(entryId))?.data.excerpt).toBe("Tessera launches its open headless CMS.");
     const audit = await t.run((ctx) =>
       ctx.db

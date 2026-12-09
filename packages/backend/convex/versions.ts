@@ -31,7 +31,13 @@ export const data = query({
     const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = modelById(snapshot, entry.modelId);
-    const stored = await loadVersionData(ctx, { entry, model, locale: args.locale, ref: args.ref });
+    const stored = await loadVersionData(ctx, {
+      entry,
+      model,
+      snapshot,
+      locale: args.locale,
+      ref: args.ref,
+    });
     if (!stored) return null;
     // Content permissions: the role must read versions in this locale and stage; hidden fields
     // are left out (lib/contentRules.ts).
@@ -63,7 +69,13 @@ export const restore = mutation({
     assertLocale(environment, args.locale);
     const snapshot = await loadSnapshot(ctx, environment._id);
     const model = modelById(snapshot, entry.modelId);
-    const stored = await loadVersionData(ctx, { entry, model, locale: args.locale, ref: args.ref });
+    const stored = await loadVersionData(ctx, {
+      entry,
+      model,
+      snapshot,
+      locale: args.locale,
+      ref: args.ref,
+    });
     if (!stored) fail("NOT_FOUND", "That version doesn't exist");
     const version = toApi(model, snapshot, stored);
     // Content permissions: restoring reads the version, and a whole-entry restore leaves the

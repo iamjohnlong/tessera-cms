@@ -1,4 +1,4 @@
-import type { FieldDef } from "@tessera/core";
+import type { FieldDef, SchemaSnapshot } from "@tessera/core";
 
 /** Languages written right to left; regional variants (ar-EG, he-IL) follow their language. */
 const RTL_LANGUAGES: Partial<Record<string, true>> = {
@@ -27,9 +27,31 @@ const TRANSLATED_TYPES: Partial<Record<FieldDef["type"], true>> = {
   richText: true,
 };
 
-/** Whether AI translation can write `field`: a localized, single text value. */
-export const isTranslatable = (field: FieldDef): boolean =>
-  field.localized && !field.list && TRANSLATED_TYPES[field.type] === true;
+/**
+ * Whether AI translation can write `field`: a localized, single text value, or blocks with text
+ * to translate: any inside a localized component field (each locale has its own blocks), the
+ * localized inner fields' inside a shared one (docs/LOCALIZATION.md), at any depth.
+ */
+export function isTranslatable(field: FieldDef, snapshot: SchemaSnapshot): boolean {
+  if (field.type !== "component") {
+    return field.localized && !field.list && TRANSLATED_TYPES[field.type] === true;
+  }
+  const seen = new Set<string>();
+  const holdsText = (blocks: FieldDef, localizedOnly: boolean): boolean =>
+    (blocks.config?.allowedComponentIds ?? []).some((id) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const component = snapshot.models.find((model) => model.id === id);
+      return (component?.fields ?? []).some((inner) =>
+        inner.type === "component"
+          ? holdsText(inner, localizedOnly && !inner.localized)
+          : !inner.list &&
+            TRANSLATED_TYPES[inner.type] === true &&
+            (!localizedOnly || inner.localized),
+      );
+    });
+  return holdsText(field, !field.localized);
+}
 
 /** A rich text document's text, one string per paragraph, heading or list item. */
 export function richTextBlocks(value: unknown): string[] {

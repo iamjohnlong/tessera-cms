@@ -148,6 +148,7 @@ async function populateValue(
       const component = scope.snapshot.models.find((model) => model.apiId === item.component);
       return component
         ? {
+            ...(item.id === undefined ? {} : { id: item.id }),
             component: item.component,
             data: await populateFields(scope, component, item.data, depth, readable),
           }
@@ -328,8 +329,13 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
     case "component":
       schema = {
         type: "object",
-        description: "`{ component, data }`, with the component's apiId and its fields.",
-        properties: { component: { type: "string" }, data: { type: "object" } },
+        description:
+          "`{ id, component, data }`: the item's stable id (optional when writing: a new item gets one, and an item keeps its id so its translations stay attached), the component's apiId and its fields.",
+        properties: {
+          id: { type: "string" },
+          component: { type: "string" },
+          data: { type: "object" },
+        },
       };
       break;
     case "json":

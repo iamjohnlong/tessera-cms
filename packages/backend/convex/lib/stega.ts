@@ -58,7 +58,7 @@ export function sourceMapRequestOf(request: Request, extensions: unknown): Sourc
 export interface SourceMapEntry {
   entry: string;
   model: string;
-  /** The field path in the entry: `coverImage`, `blocks[2].images`. */
+  /** The field path in the entry: `coverImage`, `blocks[id=cmp_x1y2z3].images`. */
   path: string;
   locale: string;
   /** The field's type. */
@@ -79,9 +79,15 @@ const PUBLISHED = "PUBLISHED";
 /** The Studio's URL; the same `SITE_URL` sign-in uses (convex/auth.ts). */
 const studioUrl = () => process.env.SITE_URL ?? "http://localhost:3000";
 
-/** A field's path inside the object at `origin`: `title`, `seo.metaTitle`, `blocks[2]`. */
-export const fieldPath = (origin: ValueOrigin, apiId: string, index?: number) =>
-  `${origin.path ? `${origin.path}.` : ""}${apiId}${index === undefined ? "" : `[${index}]`}`;
+/**
+ * A field's path inside the object at `origin`: `title`, `seo.metaTitle`, `tags[2]`. An item of
+ * a component list is named by its id when it has one (`blocks[id=cmp_x1y2z3]`), so the path
+ * still finds the block after the list is reordered.
+ */
+export const fieldPath = (origin: ValueOrigin, apiId: string, index?: number, itemId?: unknown) =>
+  `${origin.path ? `${origin.path}.` : ""}${apiId}${
+    index === undefined ? "" : typeof itemId === "string" ? `[id=${itemId}]` : `[${index}]`
+  }`;
 
 /** Where an object of the GraphQL API sits: an entry at its top, or a component inside one. */
 export const originOf = (source: {
@@ -230,7 +236,10 @@ function sourceMapRestEntry(
           walk(
             item.component,
             item.data,
-            { ...origin, path: fieldPath(origin, field.apiId, field.list ? index : undefined) },
+            {
+              ...origin,
+              path: fieldPath(origin, field.apiId, field.list ? index : undefined, item.id),
+            },
             `${itemPath}.data`,
           );
         } else if (field.type === "reference") {

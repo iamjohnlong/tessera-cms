@@ -53,8 +53,9 @@ describe("Strapi importer", () => {
       "cover:asset",
       "author:reference",
       "category:enum",
-      "seo:component",
-      "blocks:component[]",
+      // A localized content type's components are per locale, as in Strapi.
+      "seo:component@",
+      "blocks:component[]@",
       "views:int",
     ]);
     const slug = byApiId.Article?.fields.find((field) => field.apiId === "slug");
@@ -99,11 +100,6 @@ describe("Strapi importer", () => {
         cover: "media:med1",
         author: "auth1docid",
         category: "how_to",
-        seo: { component: "Seo", data: { metaTitle: "Start here" } },
-        blocks: [
-          { component: "Quote", data: { title: "Tip", body: "Read the docs." } },
-          { component: "RichTextComponent", data: { body: "**Bold** move" } },
-        ],
         views: 42,
       },
       en: {
@@ -136,8 +132,16 @@ describe("Strapi importer", () => {
             },
           ],
         },
+        seo: { component: "Seo", data: { metaTitle: "Start here" } },
+        blocks: [
+          { component: "Quote", data: { title: "Tip", body: "Read the docs." } },
+          { component: "RichTextComponent", data: { body: "**Bold** move" } },
+        ],
       },
-      fr: { title: "Pour commencer" },
+      fr: {
+        title: "Pour commencer",
+        seo: { component: "Seo", data: { metaTitle: "Commencez ici" } },
+      },
     });
     expect(article?.documents.PUBLISHED).toEqual({
       "*": { slug: "getting-started", author: "auth1docid", category: "news", views: 7 },

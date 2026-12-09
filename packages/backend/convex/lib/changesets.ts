@@ -126,6 +126,11 @@ async function scheduleMaintenance(
 ): Promise<void> {
   const { maintenance } = internal;
   const afterModels = new Map(after.models.map((model) => [model.id, model]));
+  // Localization changes, replayed together by one job per entry model (maintenance.relocalize).
+  const toggles: { modelId: string; fieldId: string; toLocalized: boolean }[] = [];
+  const relocalized = new Set<string>();
+  // Search text reads inside components: entry models whose text changes.
+  const searchModels = new Set<string>();
   for (const oldModel of before.models) {
     const newModel = afterModels.get(oldModel.id);
     if (!newModel) {
@@ -148,10 +153,12 @@ async function scheduleMaintenance(
       }
       if (newField.searchable !== oldField.searchable) searchChanged = true;
       if (newField.localized !== oldField.localized) {
-        await ctx.scheduler.runAfter(0, maintenance.relocalizeField, {
-          ...args,
+        toggles.push({
+          modelId: oldModel.id,
+          fieldId: oldField.id,
           toLocalized: newField.localized,
         });
+        for (const id of entryModelsHolding(before, after, oldModel.id)) relocalized.add(id);
       } else if (newField.filterable && !oldField.filterable) {
         await ctx.scheduler.runAfter(0, maintenance.reindexField, args);
       } else if (!newField.filterable && oldField.filterable) {
@@ -159,11 +166,7 @@ async function scheduleMaintenance(
       }
     }
     if (searchChanged) {
-      await ctx.scheduler.runAfter(0, maintenance.rebuildSearchText, {
-        environmentId,
-        modelId: oldModel.id,
-        cursor: null,
-      });
+      for (const id of entryModelsHolding(before, after, oldModel.id)) searchModels.add(id);
     }
     // Hierarchies (lib/hierarchy.ts): turned on or off, or a different slug field builds paths.
     const oldSlug = hierarchySlugField(oldModel);
@@ -192,6 +195,21 @@ async function scheduleMaintenance(
       });
     }
   }
+  for (const modelId of relocalized) {
+    await ctx.scheduler.runAfter(0, maintenance.relocalize, {
+      environmentId,
+      modelId,
+      toggles,
+      cursor: null,
+    });
+  }
+  for (const modelId of searchModels) {
+    await ctx.scheduler.runAfter(0, maintenance.rebuildSearchText, {
+      environmentId,
+      modelId,
+      cursor: null,
+    });
+  }
   // A deleted taxonomy's terms go with it (convex/taxonomies.ts).
   const kept = new Set((after.taxonomies ?? []).map((taxonomy) => taxonomy.id));
   for (const taxonomy of before.taxonomies ?? []) {
@@ -202,4 +220,38 @@ async function scheduleMaintenance(
       });
     }
   }
+}
+
+/**
+ * The models with entries whose data holds `modelId`'s fields: the model itself, or for a
+ * component every model that holds it through component fields at any depth, before or after
+ * the change.
+ */
+function entryModelsHolding(
+  before: SchemaSnapshot,
+  after: SchemaSnapshot,
+  modelId: string,
+): string[] {
+  const found = new Set<string>();
+  for (const snapshot of [before, after]) {
+    const holders = new Map<string, string[]>();
+    for (const model of snapshot.models) {
+      for (const field of model.fields) {
+        if (field.type !== "component") continue;
+        for (const id of field.config?.allowedComponentIds ?? []) {
+          holders.set(id, [...(holders.get(id) ?? []), model.id]);
+        }
+      }
+    }
+    const seen = new Set<string>();
+    const visit = (id: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const model = snapshot.models.find((candidate) => candidate.id === id);
+      if (model && model.kind !== "component") found.add(id);
+      for (const holder of holders.get(id) ?? []) visit(holder);
+    };
+    visit(modelId);
+  }
+  return [...found];
 }

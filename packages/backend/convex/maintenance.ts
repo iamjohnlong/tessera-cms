@@ -1,4 +1,4 @@
-import { buildSearchText, indexValues } from "@tessera/core";
+import { buildSearchText, indexValues, replayLocalizedToggles } from "@tessera/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -8,12 +8,13 @@ import {
   clearDocumentRows,
   deleteDocument,
   deleteEntryEverywhere,
+  documentValues,
   fieldLivesIn,
   NEUTRAL_LOCALE,
-  reindexDocument,
-  replaceDocumentData,
+  rewriteStage,
+  stageDocuments,
 } from "./lib/entryStore";
-import { loadModel } from "./lib/snapshot";
+import { loadModel, loadSnapshot } from "./lib/snapshot";
 import { insertTaxonomyWithinRows } from "./lib/taxonomies";
 
 /**
@@ -84,15 +85,17 @@ export const purgeField = internalMutation({
   args: fieldArgs,
   returns: v.null(),
   handler: async (ctx, args) => {
-    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    const snapshot = await loadSnapshot(ctx, args.environmentId);
+    const model = snapshot.models.find((candidate) => candidate.id === args.modelId);
     const page = await documentsPage(ctx, args, DOCUMENT_BATCH);
     for (const doc of page.page) {
       await clearDocumentRows(ctx, doc, args.fieldId);
       if (!(args.fieldId in doc.data)) continue;
       const { [args.fieldId]: _removed, ...data } = doc.data;
+      const values = model ? await documentValues(ctx, { ...doc, data }, model, snapshot) : null;
       await ctx.db.patch(doc._id, {
         data,
-        searchText: model ? buildSearchText(model, data) : doc.searchText,
+        searchText: model && values ? buildSearchText(model, snapshot, values) : doc.searchText,
       });
     }
     if (!page.isDone) {
@@ -141,16 +144,21 @@ export const reindexField = internalMutation({
   },
 });
 
-/** Recomputes `searchText` for a model's documents after a field's `searchable` flag changed. */
+/**
+ * Recomputes `searchText` for a model's documents after a field's `searchable` flag changed,
+ * or one of a component the model holds (search text reads inside components).
+ */
 export const rebuildSearchText = internalMutation({
   args: { environmentId: v.id("environments"), modelId: v.string(), cursor: cursorV },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const model = await loadModel(ctx, args.environmentId, args.modelId);
+    const snapshot = await loadSnapshot(ctx, args.environmentId);
+    const model = snapshot.models.find((candidate) => candidate.id === args.modelId);
     if (!model) return null;
     const page = await documentsPage(ctx, args, DOCUMENT_BATCH);
     for (const doc of page.page) {
-      const searchText = buildSearchText(model, doc.data);
+      const values = await documentValues(ctx, doc, model, snapshot);
+      const searchText = buildSearchText(model, snapshot, values);
       if (searchText !== doc.searchText) await ctx.db.patch(doc._id, { searchText });
     }
     if (!page.isDone) {
@@ -191,19 +199,32 @@ export const purgeFieldIndex = internalMutation({
   },
 });
 
+const toggleV = v.object({ modelId: v.string(), fieldId: v.string(), toLocalized: v.boolean() });
+
 /**
- * Moves a field's values after its `localized` flag changed. Becoming localized moves the
- * neutral value into the default-locale document; becoming neutral moves the default-locale
- * value into the neutral document and drops the field from every other locale.
+ * Moves content after fields' `localized` flags changed (docs/LOCALIZATION.md, "Schema
+ * changes"): in every stage of the model's entries, at every place the field occurs (the entry
+ * itself, or items of a component in shared component fields at any depth). `toggles` are one
+ * changeset's changes, replayed in order: the schema before them is the current one with each
+ * toggled flag reversed. Versions aren't touched.
  */
-export const relocalizeField = internalMutation({
-  args: { ...fieldArgs, toLocalized: v.boolean() },
+export const relocalize = internalMutation({
+  args: {
+    environmentId: v.id("environments"),
+    modelId: v.string(),
+    toggles: v.array(toggleV),
+    cursor: cursorV,
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const environment = await ctx.db.get(args.environmentId);
-    const model = await loadModel(ctx, args.environmentId, args.modelId);
-    if (!environment || !model) return null;
-    const { fieldId } = args;
+    if (!environment) return null;
+    const after = await loadSnapshot(ctx, args.environmentId);
+    const model = after.models.find((candidate) => candidate.id === args.modelId);
+    if (!model) return null;
+    const chains = Object.fromEntries(
+      environment.locales.map((locale) => [locale.code, [locale.code, ...locale.fallbacks]]),
+    );
     const page = await ctx.db
       .query("entries")
       .withIndex("by_env_model", (q) =>
@@ -212,61 +233,26 @@ export const relocalizeField = internalMutation({
       .paginate({ numItems: ENTRY_BATCH, cursor: args.cursor });
 
     for (const entry of page.page) {
-      for (const { apiId: stage } of environment.stages) {
-        const docs = await ctx.db
-          .query("entryDocuments")
-          .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", stage))
-          .collect();
-        const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE);
-        if (!neutral) continue;
-        const defaultDoc = docs.find((doc) => doc.locale === environment.defaultLocale);
-
-        if (args.toLocalized) {
-          if (!(fieldId in neutral.data)) continue;
-          const { [fieldId]: value, ...rest } = neutral.data;
-          await replaceDocumentData(ctx, neutral, rest, model);
-          if (defaultDoc) {
-            await replaceDocumentData(
-              ctx,
-              defaultDoc,
-              { ...defaultDoc.data, [fieldId]: value },
-              model,
-            );
-          } else {
-            const data = { [fieldId]: value };
-            const searchText = buildSearchText(model, data);
-            const docId = await ctx.db.insert("entryDocuments", {
-              projectId: neutral.projectId,
-              environmentId: neutral.environmentId,
-              modelId: neutral.modelId,
-              entryId: neutral.entryId,
-              stage,
-              locale: environment.defaultLocale,
-              data,
-              searchText,
-              updatedAt: neutral.updatedAt,
-              updatedBy: neutral.updatedBy,
-              ...(neutral.publishedAt === undefined ? {} : { publishedAt: neutral.publishedAt }),
-            });
-            const inserted = await ctx.db.get(docId);
-            if (inserted) await reindexDocument(ctx, inserted, model);
-          }
-          continue;
-        }
-
-        const value = defaultDoc?.data[fieldId];
-        for (const doc of docs) {
-          if (doc.locale === NEUTRAL_LOCALE || !(fieldId in doc.data)) continue;
-          const { [fieldId]: _removed, ...rest } = doc.data;
-          await replaceDocumentData(ctx, doc, rest, model);
-        }
-        if (value !== undefined) {
-          await replaceDocumentData(ctx, neutral, { ...neutral.data, [fieldId]: value }, model);
-        }
+      const docs = await ctx.db
+        .query("entryDocuments")
+        .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id))
+        .collect();
+      for (const stage of new Set(docs.map((doc) => doc.stage))) {
+        const stageDocs = docs.filter((doc) => doc.stage === stage);
+        if (!stageDocs.some((doc) => doc.locale === NEUTRAL_LOCALE)) continue;
+        const moved = replayLocalizedToggles({
+          modelId: model.id,
+          after,
+          toggles: args.toggles,
+          docs: stageDocuments(stageDocs),
+          defaultLocale: environment.defaultLocale,
+          chains,
+        });
+        await rewriteStage(ctx, { model, snapshot: after, docs: stageDocs, next: moved });
       }
     }
     if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.maintenance.relocalizeField, {
+      await ctx.scheduler.runAfter(0, internal.maintenance.relocalize, {
         ...args,
         cursor: page.continueCursor,
       });

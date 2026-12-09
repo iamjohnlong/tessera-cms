@@ -245,6 +245,7 @@ export function FieldInput(props: {
           value={props.value}
           onValueChange={props.onValueChange}
           addon={props.addon}
+          inherited={props.inherited}
         />
       </Match>
       <Match when={widget() === "switch"}>

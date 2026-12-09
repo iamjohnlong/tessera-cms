@@ -179,7 +179,8 @@ function llmsText(reader: Reader, project: Doc<"projects"> | null, baseUrl: stri
       const notes = [
         field.required && "required to publish",
         field.unique && "unique",
-        field.localized && "localized",
+        field.localized &&
+          (field.type === "component" ? "localized: its own items per locale" : "localized"),
         field.filterable && "filterable and sortable",
         field.searchable && "searchable",
       ].filter(Boolean);
@@ -248,7 +249,12 @@ function llmsText(reader: Reader, project: Doc<"projects"> | null, baseUrl: stri
     );
   }
   if (components.length > 0) {
-    lines.push("## Components", "", "Field groups embedded in entries.", "");
+    lines.push(
+      "## Components",
+      "",
+      "Field groups embedded in entries, as `{ id, component, data }` items: `id` is the item's stable id, the same in every locale (send it back when writing). A component field marked localized has its own items per locale; otherwise the items are shared by every locale and their localized fields are translated per item, falling back like top-level fields.",
+      "",
+    );
     for (const component of components) {
       lines.push(
         `### ${component.displayName} (\`${component.apiId}\`)`,

@@ -298,6 +298,7 @@ export async function syncEntry(
           entryId: entry._id,
           model,
           fields,
+          snapshot: scope.snapshot,
           stage,
           locale,
           data: view.data,

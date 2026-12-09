@@ -1,5 +1,6 @@
 import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
 import type { AgentPreset, AgentSettings } from "./agentsSchema";
+import { hasTranslatableText } from "./translationParts";
 
 /**
  * The built-in content agents (docs/AGENTS.md): what each does, and which fields of a model it
@@ -20,7 +21,7 @@ export const PRESETS: Record<AgentPreset, PresetInfo> = {
   translator: {
     name: "Translator",
     description:
-      "Translates localized text fields from the default locale into the target locales, following the glossary and the brand kit.",
+      "Translates localized text fields, and the localized text inside blocks, from the default locale into the target locales, following the glossary and the brand kit.",
     usesAi: true,
     batchSize: 4,
   },
@@ -90,7 +91,11 @@ export function componentOf(field: FieldDef, snapshot: SchemaSnapshot): ModelDef
 function detected(preset: AgentPreset, field: FieldDef, snapshot: SchemaSnapshot): boolean {
   switch (preset) {
     case "translator":
-      return field.localized && Boolean(TRANSLATABLE[field.type]) && !field.list;
+      // Text fields, and component fields with text that differs per locale inside.
+      return (
+        (field.localized && Boolean(TRANSLATABLE[field.type]) && !field.list) ||
+        hasTranslatableText(field, snapshot)
+      );
     case "summarizer":
       return writable(field) && SUMMARY_NAME.test(field.apiId) && !/meta|seo/i.test(field.apiId);
     case "seo": {
@@ -126,8 +131,6 @@ function detected(preset: AgentPreset, field: FieldDef, snapshot: SchemaSnapshot
 /** Whether a configured field is one the preset can work with at all. */
 export function fieldFits(preset: AgentPreset, field: FieldDef, snapshot: SchemaSnapshot): boolean {
   switch (preset) {
-    case "translator":
-      return field.localized && Boolean(TRANSLATABLE[field.type]) && !field.list;
     case "summarizer":
       return writable(field);
     case "seo":

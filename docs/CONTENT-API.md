@@ -86,6 +86,32 @@ List fields are lists. Fields are nullable, since drafts may lack required value
 
 A [taxonomy](./TAXONOMIES.md#taxonomies-mod-07-ft-17) field returns its terms: `name` follows `locales`, `path` is the term apiIds from the root down (`tech/web/frontend`). Writes take term apiIds or ids. Entries of a [hierarchical](./TAXONOMIES.md#hierarchies-mod-16) model also have `parent`, `children` (in order), `ancestors` (top level first, for breadcrumbs) and `path` (`/docs/guides/install`, from the slugs, in the stage read). Entries are moved in the tree in the Studio; the Content API reads the structure but doesn't change it.
 
+**Components** return their component type (or the field's union) with an `id: ID!`: the item's stable id, the same in every locale. Translated components read like the rest of the entry: in a shared block list, each block's localized fields follow `locales` field by field; a localized block list is the first locale in `locales` that has blocks. With `locales: [de, en]`, a page whose second block has no German heading yet:
+
+```graphql
+{
+  page(where: { slug: "home" }, locales: [de, en]) {
+    blocks {
+      ... on Hero {
+        id
+        heading
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "blocks": [
+    { "id": "cmp_k3j9x0abc123", "heading": "Willkommen" },
+    { "id": "cmp_7fz1m2qq0d9w", "heading": "Our story" }
+  ]
+}
+```
+
+REST returns the same items as `{ "id", "component", "data" }`, and writes take them back in that shape; see [Translating components](./LOCALIZATION.md#translating-components).
+
 **Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (to http(s) and mailto addresses, or paths starting with `/`, `#` or `?`), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
 
 ## Assets
@@ -170,7 +196,7 @@ Singletons have `upsert…`, `delete…`, `publish…`, `unpublish…`, `schedul
 - **`at`** is when a scheduled publish or unpublish runs: an ISO-8601 date-time in UTC, in the future. It runs as the token, which must still exist and be allowed to publish then (see [Scheduling](./PUBLISHING.md#scheduling)).
 - **`where`** names one entry by `id` or a unique field, in the draft (or in `from` for unpublishing). Several drafts can share a unique value until they're published; then use `id`.
 - **`to` / `from`** take any stage but `DRAFT`, custom stages included; unique fields are checked in that stage. The token must be able to read it.
-- **`data`** holds field values by apiId. Fields left out keep their value; `null` clears one. Localized fields are written in `locale` (the default locale when left out). Reference and asset fields take ids; rich text, component, location and JSON fields take the same JSON the queries return, with components as `{ "component": "Hero", "data": { … } }`. A slug left empty is filled from its source field.
+- **`data`** holds field values by apiId. Fields left out keep their value; `null` clears one. Localized fields are written in `locale` (the default locale when left out). Reference and asset fields take ids; rich text, component, location and JSON fields take the same JSON the queries return, with components as `{ "id": "cmp_…", "component": "Hero", "data": { … } }`: `id` is optional for new items and should be sent back for existing ones, so their translations stay attached ([Translating components](LOCALIZATION.md#translating-components)). In a shared block list, the localized fields inside the blocks are written in `locale` too, and the other locales' translations stay with their blocks. A slug left empty is filled from its source field.
 - **Batches** change at most 50 entries that match `where` (`first` lowers that). Each entry succeeds or fails on its own, and a failed one is left unchanged.
 - **Reading the result** needs read access to the stage it comes from, so a writing token must be able to read drafts.
 - **Errors** carry the reason in `extensions.code`: `VALIDATION_FAILED` (with `details.errors`, one per field path), `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `CONTENT_FROZEN` (a content freeze blocks the change; see [CONTENT-LIFECYCLE.md](./CONTENT-LIFECYCLE.md#content-freeze)), `NOT_FOUND`, `FORBIDDEN`.

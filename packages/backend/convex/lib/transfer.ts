@@ -3,6 +3,7 @@ import {
   assetKind,
   MAX_VARIANTS_LIMIT,
   type ModelDef,
+  mergeLocalized,
   newId,
   type SchemaSnapshot,
   toApi,
@@ -16,9 +17,12 @@ import {
   type BundleSegment,
   type BundleTerm,
   type BundleVariant,
+  bundleLocaleDocument,
+  bundleLocaleView,
   collectLinks,
   type DocumentData,
   mapLinks,
+  withBundleItemIds,
 } from "@tessera/importers";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -187,14 +191,20 @@ export async function exportEntries(
                 modelId: model.id,
                 locale: doc.locale,
                 stage: stageName,
-                data: toApi(model, snapshot, { ...neutral.data, ...doc.data }),
+                data: toApi(model, snapshot, mergeLocalized(model, snapshot, neutral.data, [doc])),
               }),
           )
         : stageDocs;
       if (readable.length === 0) continue;
       const stage: Record<string, DocumentData> = {};
       for (const doc of guard.restricted ? [neutral, ...readable] : stageDocs) {
-        stage[doc.locale] = guard.strip(model.id, toApi(model, snapshot, doc.data));
+        // Bundle version 4: a locale's document holds its own values, shared components' items
+        // by id with only its localized inner values (docs/IMPORT-EXPORT.md).
+        const data =
+          doc.locale === NEUTRAL_LOCALE
+            ? toApi(model, snapshot, doc.data)
+            : bundleLocaleDocument(snapshot, model, neutral.data, doc.data);
+        stage[doc.locale] = guard.strip(model.id, data);
       }
       documents[stageName] = stage;
     }
@@ -565,9 +575,35 @@ export async function importEntries(
       const locale = args.locales[code] ?? code;
       return configured.has(locale) ? [[locale, data]] : [];
     });
+  /**
+   * Each locale's own view of one stage's documents, to write in that locale (bundle version 4,
+   * docs/IMPORT-EXPORT.md): the default locale's first, else the first locale's, which also
+   * takes the localized inner values older bundles left in `*`. Without localized content, the
+   * default locale's view stands for the entry.
+   */
+  const localeViews = (
+    model: ModelDef,
+    documents: Record<string, DocumentData>,
+  ): [string, DocumentData][] => {
+    const locales = localeDocs(documents);
+    const codes = locales.map(([locale]) => locale);
+    const primary = codes.includes(environment.defaultLocale)
+      ? environment.defaultLocale
+      : (codes[0] ?? environment.defaultLocale);
+    const byLocale = {
+      [NEUTRAL_LOCALE]: documents[NEUTRAL_LOCALE] ?? {},
+      ...Object.fromEntries(locales),
+    };
+    return [primary, ...codes.filter((code) => code !== primary)].map((locale) => [
+      locale,
+      bundleLocaleView(snapshot, model, byLocale, locale, primary),
+    ]);
+  };
 
   const results: ImportEntryResult[] = [];
-  for (const entry of args.entries) {
+  for (const bundled of args.entries) {
+    // Items without ids get ones from their place, the same in both passes (bundles before v4).
+    const entry = withBundleItemIds(snapshot, bundled);
     try {
       const model = snapshot.models.find(
         (candidate) => candidate.apiId === entry.model && candidate.kind !== "component",
@@ -587,13 +623,9 @@ export async function importEntries(
           continue;
         }
         const draft = entry.documents[DRAFT] ?? Object.values(entry.documents)[0] ?? {};
-        const neutral = remap(model, draft[NEUTRAL_LOCALE] ?? {}, false);
-        const locales = localeDocs(draft);
-        const [primaryLocale, primaryData] = locales.find(
-          ([locale]) => locale === environment.defaultLocale,
-        ) ??
-          locales[0] ?? [environment.defaultLocale, {}];
-        const data = { ...neutral, ...remap(model, primaryData, false) };
+        const views = localeViews(model, draft);
+        const [primaryLocale, primaryView] = views[0] ?? [environment.defaultLocale, {}];
+        const data = remap(model, primaryView, false);
         let entryId: Id<"entries">;
         const singleton =
           model.kind === "singleton"
@@ -643,14 +675,13 @@ export async function importEntries(
         cache.set(`entry:${entry.id}`, entryId);
         const created = await ctx.db.get(entryId);
         if (!created) fail("NOT_FOUND", "The entry wasn't created");
-        for (const [locale, localized] of locales) {
-          if (locale === primaryLocale) continue;
+        for (const [locale, view] of views.slice(1)) {
           await updateDraft(ctx, {
             entry: created,
             environment,
             userId,
             locale,
-            data: remap(model, localized, false),
+            data: remap(model, view, false),
           });
         }
         results.push({ id: entry.id, status: "created", entryId });
@@ -676,41 +707,30 @@ export async function importEntries(
         );
       }
       /**
-       * The document's data with every field it lacks set to null, so writing it over the draft
+       * A locale's view with every field it lacks set to null, so writing it over the draft
        * (which merges) leaves exactly the bundle's content.
        */
-      const complete = (data: DocumentData, localized: boolean) => {
+      const complete = (data: DocumentData) => {
         const full = { ...data };
         for (const field of model.fields) {
-          if (field.localized === localized && !(field.apiId in full)) full[field.apiId] = null;
+          if (!(field.apiId in full)) full[field.apiId] = null;
         }
         return full;
       };
       const writeDraft = async (documents: Record<string, DocumentData>) => {
-        const neutral = complete(remap(model, documents[NEUTRAL_LOCALE] ?? {}, true), false);
-        const locales = localeDocs(documents);
+        const views = localeViews(model, documents);
         const current = await ctx.db.get(target._id);
         if (!current) fail("NOT_FOUND", "The entry was deleted during the import");
-        if (locales.length === 0) {
-          await updateDraft(ctx, {
-            entry: current,
-            environment,
-            userId,
-            locale: environment.defaultLocale,
-            data: neutral,
-          });
-        }
-        for (const [locale, localized] of locales) {
+        for (const [locale, view] of views) {
           await updateDraft(ctx, {
             entry: current,
             environment,
             userId,
             locale,
-            data: { ...neutral, ...complete(remap(model, localized, true), true) },
+            data: complete(remap(model, view, true)),
           });
         }
-        // Without localized content, the default locale's document stands for the entry.
-        return locales.length > 0 ? locales.map(([locale]) => locale) : [environment.defaultLocale];
+        return views.map(([locale]) => locale);
       };
       // Each stage's content is drafted and published in turn; the draft's own content last.
       for (const [stage, documents] of Object.entries(entry.documents)) {

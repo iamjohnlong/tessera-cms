@@ -1,5 +1,5 @@
 import { useConvexAction } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
+import { innerValueKey, type ModelDef } from "@tessera/core";
 import { Button, Icon } from "@tessera/ui";
 import {
   Dialog,
@@ -16,18 +16,38 @@ import { api, type Id } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 import { ValuePreview } from "./LocaleCompare";
-import { textDirection } from "./locales";
+import { richTextBlocks, textDirection } from "./locales";
+
+/** A translated text inside a block, to read: rich text by paragraph. */
+const partText = (value: unknown) =>
+  typeof value === "string" ? value : richTextBlocks(value).join("\n");
+
+/** A translated text inside a component field: its block (by item id) and inner field. */
+interface SuggestionPart {
+  path: string;
+  /** Readable names on the way, e.g. ["Blocks", "Hero #2", "Heading"]. */
+  labels: string[];
+  itemId: string;
+  /** The inner field's apiId. */
+  field: string;
+  source: unknown;
+  suggestion: unknown;
+}
 
 interface Suggestion {
   apiId: string;
   source: unknown;
   suggestion: unknown;
+  /** Component fields: the texts translated inside their blocks. */
+  parts?: SuggestionPart[] | undefined;
 }
 
 /**
  * AI translation, reviewed field by field: the source value beside the suggestion, each
- * accepted or rejected. `onApply` gets the accepted values (API data by field apiId); the
- * editor puts them in the form and autosave saves them.
+ * accepted or rejected; a component field lists the texts translated in its blocks. `onApply`
+ * gets the accepted values (API data by field apiId) and, for shared blocks, the translated
+ * inner values by field apiId then `innerValueKey`, which go into the blocks as this locale's
+ * own; the editor puts them in the form and autosave saves them.
  */
 export function TranslationReview(props: {
   entryId: Id<"entries">;
@@ -37,7 +57,10 @@ export function TranslationReview(props: {
   fieldApiIds: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onApply: (values: Record<string, unknown>) => void;
+  onApply: (
+    values: Record<string, unknown>,
+    inner: Record<string, Record<string, unknown>>,
+  ) => void;
 }) {
   const workspace = useWorkspace();
   const languageOf = (code: string) =>
@@ -146,40 +169,80 @@ function ReviewBody(
                                 </fieldset>
                               </Show>
                             </div>
-                            <div class="grid gap-3 sm:grid-cols-2">
-                              <div class="flex min-w-0 flex-col gap-1">
-                                <span class="text-xs text-muted">
-                                  {props.languageOf(props.sourceLocale)}
-                                </span>
-                                <div class="rounded-lg bg-canvas px-3 py-2 ring-1 ring-line ring-inset">
-                                  <ValuePreview
-                                    field={def()}
-                                    value={result.source}
-                                    dir={textDirection(props.sourceLocale)}
-                                  />
-                                </div>
-                              </div>
-                              <Show when={result.suggestion !== null}>
-                                <div class="flex min-w-0 flex-col gap-1">
-                                  <span class="text-xs text-muted">
-                                    {props.languageOf(props.targetLocale)} · suggestion
-                                  </span>
-                                  <div
-                                    class={`rounded-lg px-3 py-2 ring-1 ring-inset transition-opacity ${
-                                      isAccepted()
-                                        ? "bg-brand-soft/40 ring-brand/30"
-                                        : "bg-canvas opacity-50 ring-line"
-                                    }`}
-                                  >
-                                    <ValuePreview
-                                      field={def()}
-                                      value={result.suggestion}
-                                      dir={textDirection(props.targetLocale)}
-                                    />
+                            <Show
+                              when={def().type === "component" && result.parts}
+                              fallback={
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                  <div class="flex min-w-0 flex-col gap-1">
+                                    <span class="text-xs text-muted">
+                                      {props.languageOf(props.sourceLocale)}
+                                    </span>
+                                    <div class="rounded-lg bg-canvas px-3 py-2 ring-1 ring-line ring-inset">
+                                      <ValuePreview
+                                        field={def()}
+                                        value={result.source}
+                                        dir={textDirection(props.sourceLocale)}
+                                      />
+                                    </div>
                                   </div>
+                                  <Show when={result.suggestion !== null}>
+                                    <div class="flex min-w-0 flex-col gap-1">
+                                      <span class="text-xs text-muted">
+                                        {props.languageOf(props.targetLocale)} · suggestion
+                                      </span>
+                                      <div
+                                        class={`rounded-lg px-3 py-2 ring-1 ring-inset transition-opacity ${
+                                          isAccepted()
+                                            ? "bg-brand-soft/40 ring-brand/30"
+                                            : "bg-canvas opacity-50 ring-line"
+                                        }`}
+                                      >
+                                        <ValuePreview
+                                          field={def()}
+                                          value={result.suggestion}
+                                          dir={textDirection(props.targetLocale)}
+                                        />
+                                      </div>
+                                    </div>
+                                  </Show>
                                 </div>
-                              </Show>
-                            </div>
+                              }
+                            >
+                              {(parts) => (
+                                <ul class="m-0 flex list-none flex-col gap-3 p-0">
+                                  <For each={parts()}>
+                                    {(part) => (
+                                      <li class="flex min-w-0 flex-col gap-1.5">
+                                        <span
+                                          class="truncate text-xs font-medium text-muted"
+                                          title={part.labels.join(" › ")}
+                                        >
+                                          {part.labels.join(" › ")}
+                                        </span>
+                                        <div class="grid gap-3 sm:grid-cols-2">
+                                          <p
+                                            dir={textDirection(props.sourceLocale)}
+                                            class="m-0 rounded-lg bg-canvas px-3 py-2 text-sm whitespace-pre-line break-words ring-1 ring-line ring-inset"
+                                          >
+                                            {partText(part.source)}
+                                          </p>
+                                          <p
+                                            dir={textDirection(props.targetLocale)}
+                                            class={`m-0 rounded-lg px-3 py-2 text-sm whitespace-pre-line break-words ring-1 ring-inset transition-opacity ${
+                                              isAccepted()
+                                                ? "bg-brand-soft/40 ring-brand/30"
+                                                : "bg-canvas opacity-50 ring-line"
+                                            }`}
+                                          >
+                                            {partText(part.suggestion)}
+                                          </p>
+                                        </div>
+                                      </li>
+                                    )}
+                                  </For>
+                                </ul>
+                              )}
+                            </Show>
                           </li>
                         )}
                       </Show>
@@ -209,8 +272,28 @@ function ReviewBody(
           variant="solid"
           disabled={chosen().length === 0}
           onClick={() => {
+            // Shared blocks take their translated texts block by block; the others, whole.
+            const sharedBlocks = (result: Suggestion) =>
+              Boolean(fieldOf(result.apiId) && !fieldOf(result.apiId)?.localized && result.parts);
             props.onApply(
-              Object.fromEntries(chosen().map((result) => [result.apiId, result.suggestion])),
+              Object.fromEntries(
+                chosen()
+                  .filter((result) => !sharedBlocks(result))
+                  .map((result) => [result.apiId, result.suggestion]),
+              ),
+              Object.fromEntries(
+                chosen()
+                  .filter(sharedBlocks)
+                  .map((result) => [
+                    result.apiId,
+                    Object.fromEntries(
+                      (result.parts ?? []).map((part) => [
+                        innerValueKey(part.itemId, part.field),
+                        part.suggestion,
+                      ]),
+                    ),
+                  ]),
+              ),
             );
             props.onOpenChange(false);
           }}

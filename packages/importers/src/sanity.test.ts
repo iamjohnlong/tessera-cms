@@ -157,4 +157,73 @@ describe("Sanity importer", () => {
     ]);
     expect(bundle.files["assets/sanity/images/abc-10x10.png"]).toBe(bytes);
   });
+
+  it("maps internationalized arrays to localized fields, inside blocks too", () => {
+    const i18n = (type: string, values: Record<string, unknown>) =>
+      Object.entries(values).map(([key, value]) => ({
+        _key: key,
+        _type: `internationalizedArray${type}Value`,
+        value,
+      }));
+    const ndjson = `${JSON.stringify({
+      _id: "page-1",
+      _type: "page",
+      title: i18n("String", { en: "Home", de: "Start" }),
+      // Shared blocks whose text is translated.
+      blocks: [
+        {
+          _key: "hero1",
+          _type: "hero",
+          heading: i18n("String", { en: "Welcome", de: "Willkommen" }),
+          align: "left",
+        },
+        { _key: "cta1", _type: "cta", label: i18n("String", { en: "Go" }) },
+      ],
+      // Questions of their own per language.
+      faq: i18n("Faq", {
+        en: [{ _key: "q1", _type: "question", text: "Why?" }],
+        de: [
+          { _key: "q2", _type: "question", text: "Warum?" },
+          { _key: "q3", _type: "question", text: "Wie?" },
+        ],
+      }),
+    })}\n`;
+    const { schema } = sanitySchema(ndjson);
+    const fields = (apiId: string) =>
+      schema.models
+        .find((model) => model.apiId === apiId)
+        ?.fields.map(
+          (field) =>
+            `${field.apiId}:${field.type}${field.list ? "[]" : ""}${field.localized ? "@" : ""}`,
+        );
+    expect(fields("Page")).toEqual(["title:string@", "blocks:component[]", "faq:component[]@"]);
+    expect(fields("Hero")).toEqual(["heading:string@", "align:string"]);
+
+    const { bundle } = importSanity(ndjson);
+    expect(bundle.environment.locales).toEqual([
+      { code: "en", displayName: "en", fallbacks: [] },
+      { code: "de", displayName: "de", fallbacks: ["en"] },
+    ]);
+    const item = (id: string, component: string, data: Record<string, unknown>) => ({
+      id,
+      component,
+      data,
+    });
+    expect(bundle.entries[0]?.documents.PUBLISHED).toEqual({
+      "*": { blocks: [item("hero1", "Hero", { align: "left" }), item("cta1", "Cta", {})] },
+      en: {
+        title: "Home",
+        blocks: [
+          item("hero1", "Hero", { heading: "Welcome" }),
+          item("cta1", "Cta", { label: "Go" }),
+        ],
+        faq: [item("q1", "Question", { text: "Why?" })],
+      },
+      de: {
+        title: "Start",
+        blocks: [item("hero1", "Hero", { heading: "Willkommen" }), item("cta1", "Cta", {})],
+        faq: [item("q2", "Question", { text: "Warum?" }), item("q3", "Question", { text: "Wie?" })],
+      },
+    });
+  });
 });

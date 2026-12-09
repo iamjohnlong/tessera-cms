@@ -7,7 +7,10 @@ import {
   parseRichText,
   resolvePreviewUrl,
   richTextToPlainText,
+  type SchemaSnapshot,
+  searchableLocations,
 } from "@tessera/core";
+import { itemsOf } from "./itemPaths";
 import type {
   AttributeType,
   IndexSettings,
@@ -22,7 +25,8 @@ import type {
  * - `title`: the model's title field; `slug`: its first synced slug field; `url`: the model's
  *   first preview URL template, filled in.
  * - `text`: the other synced text fields (string, text, markdown, rich text, slug, email, URL)
- *   as plain text, joined by blank lines.
+ *   as plain text, joined by blank lines. A component field adds the text fields of its items
+ *   (blocks), at any depth, as the entry reads in the document's locale.
  * - Facets: enumerations (value apiIds), taxonomies (term paths, each with its ancestors'),
  *   booleans, references (entry ids) and colors, under the field's apiId.
  * - Numbers: integers, floats, and dates and datetimes as Unix seconds (filter and sort).
@@ -40,6 +44,7 @@ const ROLE_BY_TYPE: Partial<Record<FieldType, SearchFieldRole>> = {
   slug: "text",
   email: "text",
   url: "text",
+  component: "text",
   enum: "facet",
   taxonomy: "facet",
   boolean: "facet",
@@ -106,12 +111,16 @@ function attributeOf(field: FieldDef): { name: string; type: AttributeType } | n
 }
 
 /** The fields a model syncs when nobody chose: title, slugs, searchable text and facets. */
-export function defaultSearchFieldIds(model: ModelDef): string[] {
+export function defaultSearchFieldIds(model: ModelDef, snapshot: SchemaSnapshot): string[] {
   return model.fields
     .filter((field) => {
       const role = searchFieldRole(field);
       if (!role) return false;
       if (field.id === model.titleFieldId || field.type === "slug") return true;
+      if (field.type === "component") {
+        const inside = searchableLocations({ ...model, fields: [field] }, snapshot);
+        return inside.neutral || inside.localized;
+      }
       if (role === "text") return field.searchable;
       if (role === "number") return field.filterable;
       return field.type === "enum" || field.type === "taxonomy" || field.type === "boolean";
@@ -237,7 +246,31 @@ function timeOf(type: FieldType, value: unknown): number | null {
   return Number.isFinite(ms) ? seconds(ms) : null;
 }
 
-function textOf(field: FieldDef, value: unknown): string {
+/**
+ * A value's text: strings, rich text's text, and for a component field the text fields of its
+ * items at any depth (the locale's values, as the entry is read in it).
+ */
+function textOf(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  field: FieldDef,
+  value: unknown,
+): string {
+  if (field.type === "component") {
+    return itemsOf({ ...model, fields: [field] }, snapshot, { [field.apiId]: value }, "api")
+      .flatMap((item) =>
+        item.component.fields
+          .filter(
+            (inner) =>
+              inner.type !== "component" &&
+              inner.visibility !== "hidden" &&
+              searchFieldRole(inner) === "text",
+          )
+          .map((inner) => textOf(item.component, snapshot, inner, item.data[inner.apiId])),
+      )
+      .filter((text) => text !== "")
+      .join("\n\n");
+  }
   const items = Array.isArray(value) ? value : [value];
   return items
     .map((item) => {
@@ -280,6 +313,8 @@ export function buildSearchDocument(args: {
   entryId: string;
   model: ModelDef;
   fields: readonly FieldDef[];
+  /** For text inside component fields: the components. */
+  snapshot: SchemaSnapshot;
   stage: string;
   locale: string;
   /** The entry's data in the locale (fallbacks applied), by apiId, hidden fields removed. */
@@ -315,7 +350,9 @@ export function buildSearchDocument(args: {
     const attribute = attributeOf(field);
     let stored: SearchValue | undefined;
     if (role === "text") {
-      if (field !== titleField && field !== slugField) texts.push(textOf(field, value));
+      if (field !== titleField && field !== slugField) {
+        texts.push(textOf(model, args.snapshot, field, value));
+      }
       if (attribute && field !== titleField && field !== slugField) {
         stored = field.list
           ? Array.isArray(value)

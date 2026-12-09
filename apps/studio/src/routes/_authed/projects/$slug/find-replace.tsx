@@ -517,8 +517,18 @@ function FindReplacePage() {
                                     {match.model.fields.find((field) => field.apiId === match.field)
                                       ?.displayName ?? match.field}
                                   </span>
-                                  <Show when={match.path !== match.field}>
-                                    <span class="font-mono">{match.path}</span>
+                                  {/* Inside blocks: their type and position, then the field. */}
+                                  <Show
+                                    when={match.labels.length > 1}
+                                    fallback={
+                                      <Show when={match.path !== match.field}>
+                                        <span class="font-mono">{match.path}</span>
+                                      </Show>
+                                    }
+                                  >
+                                    <span title={match.path}>
+                                      {match.labels.slice(1).join(" › ")}
+                                    </span>
                                   </Show>
                                   <span>{localeName(match.locale)}</span>
                                   <Show when={match.crossesNodes}>

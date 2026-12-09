@@ -1,4 +1,11 @@
-import type { ModelDef, StoredData } from "@tessera/core";
+import {
+  localizationDrift,
+  type ModelDef,
+  pruneOverlays,
+  replayLocalizedToggles,
+  type SchemaSnapshot,
+  type StoredData,
+} from "@tessera/core";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -10,6 +17,7 @@ import {
   deleteEntryEverywhere,
   mergeLocales,
   NEUTRAL_LOCALE,
+  stageDocuments,
   writeDocument,
 } from "./entryStore";
 import type { EntryAction } from "./entryWrites";
@@ -54,10 +62,14 @@ export async function moveToTrash(ctx: MutationCtx, args: EntryAction): Promise<
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
   const titleField = model?.fields.find((field) => field.id === model.titleFieldId);
-  const draft = mergeLocales(
-    docs.filter((doc) => doc.stage === DRAFT),
-    [environment.defaultLocale, ...environment.locales.map((locale) => locale.code)],
-  );
+  const draft = model
+    ? mergeLocales(
+        model,
+        snapshot,
+        docs.filter((doc) => doc.stage === DRAFT),
+        [environment.defaultLocale, ...environment.locales.map((locale) => locale.code)],
+      )
+    : {};
   const title = titleField ? draft[titleField.id] : undefined;
 
   for (const doc of docs) {
@@ -95,13 +107,18 @@ export async function moveToTrash(ctx: MutationCtx, args: EntryAction): Promise<
 /**
  * The trashed documents of one stage laid out for the model as it is now: fields deleted since
  * are dropped, and a field whose localization changed meanwhile moves between the neutral
- * document and the default locale's, as the schema change did for live entries.
+ * document and the default locale's, as the schema change did for live entries. Component
+ * fields and the fields inside components move like the schema change moved live entries:
+ * the changes are read off where values sit (`localizationDrift`) and replayed
+ * (`replayLocalizedToggles`, docs/LOCALIZATION.md).
  */
 function layOut(
   model: ModelDef,
+  snapshot: SchemaSnapshot,
   docs: readonly Doc<"trashedDocuments">[],
-  defaultLocale: string,
+  environment: Doc<"environments">,
 ): Map<string, StoredData> {
+  const { defaultLocale } = environment;
   const neutralDoc = docs.find((doc) => doc.locale === NEUTRAL_LOCALE);
   const defaultDoc = docs.find((doc) => doc.locale === defaultLocale);
   const laid = new Map<string, StoredData>([[NEUTRAL_LOCALE, {}]]);
@@ -111,7 +128,19 @@ function layOut(
     data[fieldId] = value;
     laid.set(locale, data);
   };
+  const trashed = stageDocuments(docs);
+  const stage = replayLocalizedToggles({
+    modelId: model.id,
+    after: snapshot,
+    toggles: localizationDrift(model, snapshot, trashed),
+    docs: trashed,
+    defaultLocale,
+    chains: Object.fromEntries(
+      environment.locales.map((locale) => [locale.code, [locale.code, ...locale.fallbacks]]),
+    ),
+  });
   for (const field of model.fields) {
+    if (field.type === "component") continue;
     if (field.localized) {
       let found = false;
       for (const doc of docs) {
@@ -127,6 +156,20 @@ function layOut(
     } else if (defaultDoc && field.id in defaultDoc.data) {
       put(NEUTRAL_LOCALE, field.id, defaultDoc.data[field.id]);
     }
+  }
+  // Component values (structure, overlays, localized copies) as laid out for the schema now.
+  for (const field of model.fields) {
+    if (field.type !== "component") continue;
+    if (field.id in stage.neutral) put(NEUTRAL_LOCALE, field.id, stage.neutral[field.id]);
+    for (const [locale, data] of Object.entries(stage.locales)) {
+      if (field.id in data) put(locale, field.id, data[field.id]);
+    }
+  }
+  const structure = laid.get(NEUTRAL_LOCALE) ?? {};
+  for (const [locale, data] of laid) {
+    if (locale === NEUTRAL_LOCALE) continue;
+    const pruned = pruneOverlays(model, snapshot, structure, data);
+    if (pruned) laid.set(locale, pruned);
   }
   return laid;
 }
@@ -229,7 +272,7 @@ export async function restoreFromTrash(
   ];
   const plans = stages.map((stage) => {
     const docs = trashed.filter((doc) => doc.stage === stage);
-    const laid = layOut(model, docs, environment.defaultLocale);
+    const laid = layOut(model, snapshot, docs, environment);
     for (const locale of droppedLocales) laid.delete(locale);
     return {
       stage,
@@ -264,6 +307,7 @@ export async function restoreFromTrash(
         locale,
         data,
         model,
+        snapshot,
         userId,
         now,
         ...(plan.stage !== DRAFT && plan.publishedAt !== undefined

@@ -1,4 +1,10 @@
-import type { FieldDef, FieldType, ModelDef, SchemaSnapshot } from "@tessera/core";
+import {
+  type FieldDef,
+  type FieldType,
+  ITEM_ID_PATTERN,
+  type ModelDef,
+  type SchemaSnapshot,
+} from "@tessera/core";
 import type { BundleAsset, BundleEntry, BundleLocale } from "./bundle";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import {
@@ -9,8 +15,8 @@ import {
   makeBundle,
   PUBLISHED,
   type SchemaMapping,
-  setValue,
 } from "./importer";
+import { bundleStageDocuments } from "./localizedDocuments";
 import { lexicalToRichText } from "./richText";
 import { type FieldOptions, SchemaBuilder } from "./schemaBuilder";
 import { coerceScalar, Warnings } from "./values";
@@ -22,7 +28,9 @@ import { coerceScalar, Warnings } from "./values";
  * (`{ collections: { <slug>: [docs] }, globals: { <slug>: doc } }`) read with `locale=all`.
  * Groups, arrays and blocks become components; upload collections are the assets; auth
  * collections (users) are left out. Payload ids are unique per collection, so entries are
- * `<collection>:<id>`.
+ * `<collection>:<id>`. Localization carries over as Payload has it: a localized array or blocks
+ * field has its own rows per locale (a localized component field), and localized fields inside
+ * a shared one hold a value per locale (localized inner fields, the rows keeping their ids).
  */
 
 export interface PayloadOptions {
@@ -348,20 +356,38 @@ export async function importPayload(options: PayloadOptions): Promise<ImportResu
       : undefined;
   };
 
-  /** A field's value; a value Payload keeps per locale gives the default locale's. */
-  const defaultLocaleValue = (mapped: MappedField, value: unknown) =>
-    mapped.localized && isRecord(value) ? value[defaultLocale] : value;
-
-  const convertFields = (component: MappedComponent, row: Record<string, unknown>) => {
+  /**
+   * A row's fields as read in `locale`: a value Payload keeps per locale (`locale=all` reads it
+   * as `{ <locale>: value }`) gives that locale's, except inside a localized field, whose whole
+   * value already is one locale's.
+   */
+  const convertFields = (
+    component: MappedComponent,
+    row: Record<string, unknown>,
+    locale: string,
+    inLocalized: boolean,
+  ) => {
     const data: Record<string, unknown> = {};
     for (const [name, mapped] of component.fields) {
-      const converted = convertValue(mapped, defaultLocaleValue(mapped, row[name]));
+      const value = row[name];
+      const perLocale = localized && mapped.localized && !inLocalized && isRecord(value);
+      const converted = convertValue(
+        mapped,
+        perLocale ? value[locale] : value,
+        locale,
+        inLocalized || mapped.localized,
+      );
       if (converted !== undefined) data[mapped.field.apiId] = converted;
     }
     return data;
   };
 
-  const convertValue = (mapped: MappedField, value: unknown): unknown => {
+  const convertValue = (
+    mapped: MappedField,
+    value: unknown,
+    locale: string,
+    inLocalized: boolean,
+  ): unknown => {
     if (value === null || value === undefined) return undefined;
     const { field } = mapped;
     const one = (item: unknown): unknown => {
@@ -382,8 +408,14 @@ export async function importPayload(options: PayloadOptions): Promise<ImportResu
           const component = mapped.blocks
             ? mapped.blocks.get(String(item.blockType))
             : mapped.component;
+          // Array rows and blocks have ids, which keep a shared row's translations together.
+          const id = typeof item.id === "string" && ITEM_ID_PATTERN.test(item.id) ? item.id : "";
           return component
-            ? { component: component.model.apiId, data: convertFields(component, item) }
+            ? {
+                ...(id ? { id } : {}),
+                component: component.model.apiId,
+                data: convertFields(component, item, locale, inLocalized),
+              }
             : undefined;
         }
         default:
@@ -429,21 +461,20 @@ export async function importPayload(options: PayloadOptions): Promise<ImportResu
           entries.push(entry);
         }
         for (const stage of pass.stages(doc)) {
-          entry.documents[stage] = { "*": {} };
-          for (const [name, mapped] of collection.fields) {
-            const value = doc[name];
-            if (mapped.field.localized && isRecord(value)) {
-              for (const [locale, localeValue] of Object.entries(value)) {
-                const converted = convertValue(mapped, localeValue);
-                if (converted !== undefined)
-                  setValue(entry, stage, mapped.field, locale, converted);
-              }
-              continue;
-            }
-            const converted = convertValue(mapped, defaultLocaleValue(mapped, value));
-            if (converted !== undefined)
-              setValue(entry, stage, mapped.field, defaultLocale, converted);
-          }
+          // Each locale's view of the document; the bundle keeps what they share once.
+          const views = Object.fromEntries(
+            (localized ? locales.map((locale) => locale.code) : [defaultLocale]).map((locale) => [
+              locale,
+              convertFields(collection, doc, locale, false),
+            ]),
+          );
+          entry.documents[stage] = bundleStageDocuments(
+            schema,
+            collection.model,
+            views,
+            defaultLocale,
+            entry.id,
+          );
         }
       }
     }

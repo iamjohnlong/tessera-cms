@@ -59,6 +59,7 @@ Every item below is built. Known limits are listed in each feature's doc (for ex
 - **Extensibility:** App Framework, App SDK, webhook transforms, theming (EXT-01..03, 07).
 - **Environments:** clone, alias promotion, environment diff, config-as-code, migration scripts, GitHub Action (ENV-01..03, 05..07).
 - **Personalization:** variants and segments (PERS-01).
+- **Localization:** translatable components, shared blocks with translated fields or blocks per locale (L10N-10).
 - **Ops and org:** usage dashboard, log streams, warehouse export (OPS-03..05). Project cloning and templates (ORG-03).
 - **Collaboration:** real-time co-editing, tasks, activity feed (COL-02, 04, 06).
 

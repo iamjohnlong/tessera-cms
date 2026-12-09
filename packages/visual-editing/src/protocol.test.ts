@@ -92,6 +92,12 @@ describe("bridge messages", () => {
       focus({ entry: "k17abc", path: "title;alert(1)", model: "Post", locale: "en" }),
     ).toBeNull();
     expect(focus({ entry: "k17abc", path: "blocks[x]", model: "Post", locale: "en" })).toBeNull();
+    expect(
+      focus({ entry: "k17abc", path: "blocks[id=cmp_a1].cta.label", model: "Post", locale: "en" }),
+    ).not.toBeNull();
+    expect(
+      focus({ entry: "k17abc", path: "blocks[id=a]b].x", model: "Post", locale: "en" }),
+    ).toBeNull();
     expect(focus({ entry: "../x", path: "title", model: "Post", locale: "en" })).toBeNull();
     expect(focus({ entry: "k17abc", path: "title", model: "Post", locale: "EN" })).toBeNull();
     expect(focus({ entry: "k17abc", path: "title", model: "1Post", locale: "en" })).toBeNull();
@@ -118,7 +124,8 @@ describe("bridge messages", () => {
     expect(hello({ ...context, entry: undefined })).toBeNull();
   });
 
-  it("drops indices from label keys", () => {
+  it("drops indices and item ids from label keys", () => {
     expect(labelKey("blocks[12].cta.label")).toBe("blocks.cta.label");
+    expect(labelKey("blocks[id=cmp_a1].items[id=cmp_b2].title")).toBe("blocks.items.title");
   });
 });

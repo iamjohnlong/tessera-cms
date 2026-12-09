@@ -113,6 +113,6 @@ export async function describeInRelease(
       null,
     localizations: stageDocs.map((doc) => doc.locale).filter((code) => code !== NEUTRAL_LOCALE),
     documentInStages: [...stages],
-    data: toApi(model, snapshot, mergeLocales(stageDocs, chain)),
+    data: toApi(model, snapshot, mergeLocales(model, snapshot, stageDocs, chain)),
   };
 }

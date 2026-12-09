@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { blogSnapshot, postModel } from "./__fixtures__/blog";
-import { slugify, splitByLocalization, toApi, toStored } from "./entryData";
+import { slugify, toApi, toStored } from "./entryData";
 import { buildSearchText, indexValues } from "./indexing";
+import { splitLocalized } from "./localizedData";
 
 const fieldOf = (apiId: string) => {
   const found = postModel.fields.find((f) => f.apiId === apiId);
@@ -13,7 +14,7 @@ describe("toStored / toApi", () => {
   const apiData = {
     title: "Hi",
     category: "guide",
-    seo: { component: "Seo", data: { metaTitle: "Meta" } },
+    seo: { id: "cmp_seo", component: "Seo", data: { metaTitle: "Meta" } },
   };
 
   it("stores field ids, enum value ids and component model ids, and converts back", () => {
@@ -21,18 +22,18 @@ describe("toStored / toApi", () => {
     expect(stored).toEqual({
       fld_post_title: "Hi",
       fld_post_category: "val_guide",
-      fld_post_seo: { component: "mdl_seo", data: { fld_seo_title: "Meta" } },
+      fld_post_seo: { id: "cmp_seo", component: "mdl_seo", data: { fld_seo_title: "Meta" } },
     });
     expect(toApi(postModel, blogSnapshot, stored)).toEqual(apiData);
   });
 
   it("splits localized and neutral values", () => {
     const stored = toStored(postModel, blogSnapshot, apiData);
-    expect(splitByLocalization(postModel, stored)).toEqual({
+    expect(splitLocalized(postModel, blogSnapshot, stored)).toEqual({
       localized: { fld_post_title: "Hi" },
       neutral: {
         fld_post_category: "val_guide",
-        fld_post_seo: { component: "mdl_seo", data: { fld_seo_title: "Meta" } },
+        fld_post_seo: { id: "cmp_seo", component: "mdl_seo", data: { fld_seo_title: "Meta" } },
       },
     });
   });
@@ -57,7 +58,7 @@ describe("buildSearchText", () => {
       content: [{ type: "paragraph", content: [{ type: "text", text: "Body" }] }],
     };
     expect(
-      buildSearchText(postModel, {
+      buildSearchText(postModel, blogSnapshot, {
         fld_post_title: "Title",
         fld_post_body: body,
         fld_post_slug: "s",

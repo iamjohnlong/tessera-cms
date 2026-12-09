@@ -61,15 +61,15 @@ Tessera sets `searchableAttributes`, `attributesForFaceting` (`stage`, `locale` 
 
 Every document is one entry in one stage and locale. Its id is `<entryId>_<stage>_<locale>`.
 
-| Attribute                                   | Holds                                                                                                                       |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `entryId`, `model`, `stage`, `locale` | Which entry, model (apiId), stage and locale. Always filterable                                                             |
-| `title`                                     | The model's title field, when it's synced                                                                                   |
-| `slug`                                      | The first synced single slug field                                                                                          |
-| `url`                                       | The model's first [preview URL](./CONTENT-API.md#previews) template filled in for the entry (`{token}` left empty), or null |
-| `text`                                      | The other synced text fields (string, text, markdown, rich text as plain text, slug, email, URL), separated by blank lines  |
-| `updatedAt`, `publishedAt`                  | Unix seconds. Sortable                                                                                                      |
-| `<field apiId>`                             | Each synced field that isn't only text, under its apiId (see below)                                                         |
+| Attribute                                   | Holds                                                                                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `entryId`, `model`, `stage`, `locale` | Which entry, model (apiId), stage and locale. Always filterable                                                                                                                                                                 |
+| `title`                                     | The model's title field, when it's synced                                                                                                                                                                                       |
+| `slug`                                      | The first synced single slug field                                                                                                                                                                                              |
+| `url`                                       | The model's first [preview URL](./CONTENT-API.md#previews) template filled in for the entry (`{token}` left empty), or null                                                                                                     |
+| `text`                                      | The other synced text fields (string, text, markdown, rich text as plain text, slug, email, URL), and the text fields inside synced component fields (blocks, at any depth, as the locale reads them), separated by blank lines |
+| `updatedAt`, `publishedAt`                  | Unix seconds. Sortable                                                                                                                                                                                                          |
+| `<field apiId>`                             | Each synced field that isn't only text, under its apiId (see below)                                                                                                                                                             |
 
 Searches match `title`, then `slug`, then `text`. Synced fields are stored like this:
 
@@ -84,9 +84,9 @@ Searches match `title`, then `slug`, then `text`. Synced fields are stored like 
 | Date, datetime           | Unix seconds (a date at 00:00 UTC)                                              | Range filter, sort                                 |
 | String, slug, email, URL | The text (also part of `text`)                                                  | Display                                            |
 
-A field whose apiId is one of the built-in attributes (`text`, `url`, `model` …) is stored as `field_<apiId>`. Two synced models that share an index can't store the same apiId with different types (an enumeration `kind` and an integer `kind`); saving says which. List fields of numbers or dates, JSON, components, assets, locations and remote fields aren't synced.
+A field whose apiId is one of the built-in attributes (`text`, `url`, `model` …) is stored as `field_<apiId>`. Two synced models that share an index can't store the same apiId with different types (an enumeration `kind` and an integer `kind`); saving says which. Component fields add their text to `text` only. List fields of numbers or dates, JSON, assets, locations and remote fields aren't synced.
 
-When you turn a model on, Tessera picks its title field, slug fields, searchable text fields, filterable number and date fields, enumerations, taxonomies and booleans. Change the list per model; fields you don't pick never leave Tessera.
+When you turn a model on, Tessera picks its title field, slug fields, searchable text fields (and component fields with searchable fields inside), filterable number and date fields, enumerations, taxonomies and booleans. Change the list per model; fields you don't pick never leave Tessera.
 
 Localized fields take the locale's value, falling back along the locale's fallback chain like the Content API. An entry gets a document in a locale only when it has that localization in the stage.
 

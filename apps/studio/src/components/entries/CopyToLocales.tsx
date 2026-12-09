@@ -83,16 +83,34 @@ function CopyChoiceList(
   const [busy, setBusy] = createSignal(false);
   const nameOf = (code: string) =>
     workspace().environment.locales.find((locale) => locale.code === code)?.displayName ?? code;
+  /**
+   * The values `row`'s locale has of its own among `fields`: a localized field's (by apiId),
+   * and each localized inner value of a shared one's blocks (by item id and inner field).
+   */
+  const ownValues = (row: LocaleStatusRow | undefined) =>
+    props.fields.flatMap((field) =>
+      field.localized
+        ? row?.translated.includes(field.apiId)
+          ? [field.apiId]
+          : []
+        : (row?.translatedInner.find((inner) => inner.field === field.apiId)?.keys ?? []),
+    );
   // Fields without a value in the default locale have nothing to copy.
-  const sourced = () => {
-    const own = props.rows.find((row) => row.locale === defaultLocale())?.translated ?? [];
-    return props.fields.filter((field) => own.includes(field.apiId));
-  };
+  const sourceValues = () => ownValues(props.rows.find((row) => row.locale === defaultLocale()));
+  const sourced = () =>
+    props.fields.filter((field) =>
+      field.localized
+        ? sourceValues().includes(field.apiId)
+        : props.rows
+            .find((row) => row.locale === defaultLocale())
+            ?.translatedInner.some((inner) => inner.field === field.apiId && inner.keys.length > 0),
+    );
   /** What copying does in a locale: values it fills, and values it replaces or keeps. */
   const effect = (row: LocaleStatusRow) => {
-    const existing = sourced().filter((field) => row.translated.includes(field.apiId)).length;
-    const empty = sourced().length - existing;
-    const single = props.fields.length === 1;
+    const held = ownValues(row);
+    const existing = sourceValues().filter((value) => held.includes(value)).length;
+    const empty = sourceValues().length - existing;
+    const single = sourceValues().length === 1;
     if (mode() === "overwrite" && existing > 0) {
       return single
         ? "Replaces its value"
@@ -104,7 +122,7 @@ function CopyChoiceList(
       : `Fills ${empty} value${empty === 1 ? "" : "s"}${existing > 0 ? `, keeps ${existing}` : ""}`;
   };
   const overwrites = (row: LocaleStatusRow) =>
-    mode() === "overwrite" && sourced().some((field) => row.translated.includes(field.apiId));
+    mode() === "overwrite" && sourceValues().some((value) => ownValues(row).includes(value));
   const confirm = async () => {
     setBusy(true);
     try {

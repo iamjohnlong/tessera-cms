@@ -1,7 +1,15 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { type FieldDef, isDeepEqual, type ModelDef } from "@tessera/core";
+import {
+  type FieldDef,
+  hasLocalizedInner,
+  innerValueKey,
+  isDeepEqual,
+  localizedInnerValues,
+  type ModelDef,
+  mapLocalizedInner,
+} from "@tessera/core";
 import { Badge, Button, Icon, IconButton, StatusBadge } from "@tessera/ui";
 import {
   AlertDialog,
@@ -53,6 +61,7 @@ import {
 import { createFreezeGuard } from "~/components/freeze/Freeze";
 import { HierarchyCrumbs } from "~/components/hierarchy/HierarchyParts";
 import {
+  blockPath,
   createEditorHandle,
   focusedPath,
   type VisualEditingLink,
@@ -71,6 +80,7 @@ import { createForm } from "~/lib/form";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
+import { BlockLocaleContext, createBlockLocales } from "./blockLocales";
 import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
 import { createConditionalField, formConditionStates } from "./conditions";
 import { LockedFields, useContentAccess } from "./contentAccess";
@@ -84,7 +94,7 @@ import {
   panelFields,
 } from "./FieldGroups";
 import { FieldInput } from "./FieldInput";
-import { type FormValues, toData, toFormValues } from "./formValues";
+import { type FormValues, toData, toFormValue, toFormValues } from "./formValues";
 import { CompareCell } from "./LocaleCompare";
 import { LocalePublishDialog, LocaleStatusFeed, type LocaleStatusRow } from "./LocalePublishing";
 import { CoEditingContext, createLiveEditing, DraftFeed, RemoteEditBadge } from "./liveEditing";
@@ -230,19 +240,26 @@ export function EntryEditor(props: {
   const [localeRows, setLocaleRows] = createSignal<LocaleStatusRow[]>([]);
   /** The localized fields this locale has values of its own for; undefined until loaded. */
   const translatedHere = () => localeRows().find((row) => row.locale === props.locale)?.translated;
+  // Localized fields changed here since the last save: this locale's own from now on.
+  const [edited, setEdited] = createSignal<Record<string, true>>({});
   /** Whether `field` shows a fallback locale's value, this locale having none of its own. */
   const isInherited = (field: FieldDef) => {
     const own = translatedHere();
     const shown = props.entry?.data[field.apiId];
     return (
       field.localized &&
+      !edited()[field.apiId] &&
       own !== undefined &&
       !own.includes(field.apiId) &&
       shown !== undefined &&
       shown !== null &&
-      shown !== ""
+      shown !== "" &&
+      !(Array.isArray(shown) && shown.length === 0)
     );
   };
+  /** A localized field (or a shared one with localized inner fields): it can be copied. */
+  const copiable = (field: FieldDef) =>
+    field.localized || hasLocalizedInner(workspace().snapshot, field);
   const [localeMode, setLocaleMode] = createSignal<"publish" | "unpublish">("publish");
   const [localeOpen, setLocaleOpen] = createSignal(false);
   const [translateFields, setTranslateFields] = createSignal<string[]>([]);
@@ -283,6 +300,12 @@ export function EntryEditor(props: {
     values: () => form.values(),
     locale: () => props.locale,
     setValue: (apiId, value) => form.setValue(apiId, value),
+    // Only the locale's own text is checked, not what it shows through a fallback.
+    inheritedField: (apiId) => {
+      const field = props.model.fields.find((candidate) => candidate.apiId === apiId);
+      return field ? isInherited(field) : false;
+    },
+    inheritedInner: (itemId, apiId, value) => blockLocales.context.inherited(itemId, apiId, value),
   });
   // Conditional fields: which fields show and which are required, live as values change; hidden
   // fields keep their values (components/entries/conditions.ts).
@@ -365,6 +388,48 @@ export function EntryEditor(props: {
     onError: (error) => reportError(error, true),
   });
 
+  // Shared blocks' localized inner fields (blockLocales.ts): inherited values, own ones, and
+  // saving only this locale's own.
+  const blockLocales = createBlockLocales({
+    model: () => props.model,
+    snapshot: () => workspace().snapshot,
+    locale: () => props.locale,
+    defaultLocale,
+    locales,
+    entryId: () => savedId(),
+    canEdit: () => canSave(),
+    serverOwn: () =>
+      localeRows()
+        .find((row) => row.locale === props.locale)
+        ?.translatedInner.flatMap((field) => field.keys),
+    queryClient,
+  });
+  // Once the saved draft has a field's value, it shows as this locale's own by itself.
+  createEffect(
+    () => translatedHere(),
+    (own) => {
+      const kept = Object.keys(edited()).filter((apiId) => !own?.includes(apiId));
+      if (kept.length !== Object.keys(edited()).length) {
+        setEdited(Object.fromEntries(kept.map((apiId) => [apiId, true])));
+      }
+    },
+  );
+  /** A localized field changed here to `value`: it's this locale's own unless emptied. */
+  const markEdited = (field: FieldDef, value: unknown) => {
+    if (!field.localized) return;
+    const emptied = value === null || value === "" || (Array.isArray(value) && value.length === 0);
+    if (emptied === !edited()[field.apiId]) return;
+    setEdited(
+      emptied
+        ? Object.fromEntries(
+            Object.keys(edited()).flatMap((apiId) =>
+              apiId === field.apiId ? [] : [[apiId, true]],
+            ),
+          )
+        : { ...edited(), [field.apiId]: true },
+    );
+  };
+
   /** Whether the form holds something the server doesn't: changed or invalid values. */
   const isDirty = () => {
     const result = toData(props.model, workspace().snapshot, form.values());
@@ -390,8 +455,27 @@ export function EntryEditor(props: {
         await live.flush();
         const changed = live.patch(result.data);
         if (Object.keys(changed).length > 0) {
+          // Inherited inner values of shared blocks aren't sent: they'd become overrides.
+          const own = await blockLocales.ownData(changed);
+          // What this editor last saw of each block field sent, as the locale's own view, so
+          // the server merges it with a concurrent save (liveEditing.tsx). A localized block
+          // field this locale has no value of its own for shows a fallback: it replaces.
+          const translated = translatedHere();
+          const bases = await blockLocales.ownBases(
+            Object.fromEntries(
+              Object.entries(live.bases(changed)).filter(([apiId]) => {
+                const field = props.model.fields.find((candidate) => candidate.apiId === apiId);
+                return !field?.localized || translated?.includes(apiId);
+              }),
+            ),
+          );
           await live.save(changed, () =>
-            update({ entryId: existingId, locale: props.locale, data: changed }),
+            update({
+              entryId: existingId,
+              locale: props.locale,
+              data: own,
+              ...(Object.keys(bases).length > 0 ? { bases } : {}),
+            }),
           );
         }
         if (!isDirty()) setSaveState("saved");
@@ -479,7 +563,11 @@ export function EntryEditor(props: {
    */
   const applyValues = (data: Record<string, unknown>) => {
     const values = toFormValues(props.model, workspace().snapshot, data);
-    for (const apiId of Object.keys(data)) form.setValue(apiId, values[apiId]);
+    for (const apiId of Object.keys(data)) {
+      const field = props.model.fields.find((candidate) => candidate.apiId === apiId);
+      if (field) markEdited(field, data[apiId]);
+      form.setValue(apiId, values[apiId]);
+    }
     savedData = Object.fromEntries(Object.entries(savedData).filter(([key]) => !(key in data)));
     if (autosaving()) void autosave();
   };
@@ -494,9 +582,53 @@ export function EntryEditor(props: {
     });
   };
 
+  /**
+   * Puts `values` (API data by `innerValueKey`) into the localized inner fields of a shared
+   * component field's blocks, as this locale's own; `fill` only where the locale has none.
+   * Returns how many values changed.
+   */
+  const applyInner = (field: FieldDef, values: Record<string, unknown>, fill: boolean) => {
+    const snapshot = workspace().snapshot;
+    const keys: string[] = [];
+    const next = mapLocalizedInner(
+      snapshot,
+      field,
+      form.values()[field.apiId],
+      (itemId, inner, current) => {
+        const key = innerValueKey(itemId, inner.apiId);
+        const value = values[key];
+        if (value === undefined || value === null || value === "") return current;
+        const own =
+          current !== null &&
+          current !== undefined &&
+          current !== "" &&
+          !blockLocales.context.inherited(itemId, inner.apiId, current);
+        if (fill && own) return current;
+        const shown = toFormValue(inner, snapshot, value);
+        if (isDeepEqual(shown, current) && own) return current;
+        keys.push(key);
+        return shown;
+      },
+    );
+    if (keys.length === 0) return 0;
+    blockLocales.ownKeys(keys);
+    form.setValue(field.apiId, next);
+    if (autosaving()) void autosave();
+    return keys.length;
+  };
+
   const copyFromDefault = async (field: FieldDef) => {
     const source = await defaultDraft();
-    applyValues({ [field.apiId]: source?.data[field.apiId] ?? null });
+    if (field.localized) {
+      applyValues({ [field.apiId]: source?.data[field.apiId] ?? null });
+    } else {
+      // Shared blocks: each localized inner value, block by block (by item id).
+      applyInner(
+        field,
+        localizedInnerValues(workspace().snapshot, field, source?.data[field.apiId]),
+        false,
+      );
+    }
     toast(`Copied ${field.displayName} from ${languageOf(defaultLocale())}`);
   };
 
@@ -522,12 +654,25 @@ export function EntryEditor(props: {
           : [];
       }),
     );
-    const count = Object.keys(data).length;
+    // Shared blocks: their localized inner values the locale has none of its own for.
+    const innerCount = props.model.fields
+      .filter((field) => hasLocalizedInner(workspace().snapshot, field))
+      .reduce(
+        (sum, field) =>
+          sum +
+          applyInner(
+            field,
+            localizedInnerValues(workspace().snapshot, field, source?.data[field.apiId]),
+            true,
+          ),
+        0,
+      );
+    const count = Object.keys(data).length + innerCount;
     if (count === 0) {
       toast(`Every field has a ${languageOf(props.locale)} value`);
       return;
     }
-    applyValues(data);
+    if (Object.keys(data).length > 0) applyValues(data);
     toast(
       `Filled ${count === 1 ? "1 field" : `${count} fields`} from ${languageOf(defaultLocale())}`,
     );
@@ -703,8 +848,10 @@ export function EntryEditor(props: {
         class="group/field m-0 min-w-0 border-0 p-0"
         onFocusIn={(event) => {
           setFocusField(field.apiId);
-          live.focus(field.apiId);
-          props.visualEditing?.fieldFocused(focusedPath(event.target, field.apiId));
+          const path = focusedPath(event.target, field.apiId);
+          live.focus(field.apiId, path);
+          // The preview names blocks by item id (content source maps).
+          props.visualEditing?.fieldFocused(blockPath(form.values(), path, "id"));
         }}
         onFocusOut={(event) => {
           const next = event.relatedTarget;
@@ -718,7 +865,10 @@ export function EntryEditor(props: {
           field={shown()}
           path={field.apiId}
           value={form.values()[field.apiId]}
-          onValueChange={(next) => form.setValue(field.apiId, next)}
+          onValueChange={(next) => {
+            markEdited(field, next);
+            form.setValue(field.apiId, next);
+          }}
           errors={form.errors()}
           locale={props.locale}
           inherited={isInherited(field)}
@@ -734,7 +884,7 @@ export function EntryEditor(props: {
                   </>
                 )}
               </Show>
-              <Show when={fromDefault() && field.localized}>
+              <Show when={fromDefault() && copiable(field)}>
                 <IconButton
                   icon="copy"
                   variant="ghost"
@@ -745,7 +895,7 @@ export function EntryEditor(props: {
                   onClick={() => void copyFromDefault(field)}
                 />
               </Show>
-              <Show when={toOthers() && field.localized}>
+              <Show when={toOthers() && copiable(field)}>
                 <IconButton
                   icon="layers"
                   variant="ghost"
@@ -758,7 +908,8 @@ export function EntryEditor(props: {
               </Show>
               <Show
                 when={
-                  (ASSISTED_TYPES[field.type] || (fromDefault() && isTranslatable(field))) &&
+                  (ASSISTED_TYPES[field.type] ||
+                    (fromDefault() && isTranslatable(field, workspace().snapshot))) &&
                   canSave()
                 }
               >
@@ -771,7 +922,7 @@ export function EntryEditor(props: {
                   onUse={(value) => form.setValue(field.apiId, value)}
                   translateFrom={languageOf(defaultLocale())}
                   onTranslate={
-                    fromDefault() && isTranslatable(field)
+                    fromDefault() && isTranslatable(field, workspace().snapshot)
                       ? () => openTranslation([field.apiId])
                       : undefined
                   }
@@ -811,26 +962,29 @@ export function EntryEditor(props: {
         <LockedFields value={fieldLocked}>
           {/* Co-editing: top-level rich text syncs through its document (liveEditing.tsx). */}
           <CoEditingContext value={live.context}>
-            {/* Content permissions and conditions: hidden fields aren't shown at all. */}
-            <For each={panel.fields.filter(shows)}>
-              {(field) => renderField(field, createConditionalField(field, conditionStates))}
-            </For>
-            <For each={panel.sections}>
-              {(section) => (
-                <Show when={section.fields.some(shows)}>
-                  <FieldSection
-                    group={section.group}
-                    errors={countErrors(form.errors(), section.fields)}
-                  >
-                    <For each={section.fields.filter(shows)}>
-                      {(field) =>
-                        renderField(field, createConditionalField(field, conditionStates))
-                      }
-                    </For>
-                  </FieldSection>
-                </Show>
-              )}
-            </For>
+            {/* Shared blocks' localized inner fields (blockLocales.ts). */}
+            <BlockLocaleContext value={blockLocales.context}>
+              {/* Content permissions and conditions: hidden fields aren't shown at all. */}
+              <For each={panel.fields.filter(shows)}>
+                {(field) => renderField(field, createConditionalField(field, conditionStates))}
+              </For>
+              <For each={panel.sections}>
+                {(section) => (
+                  <Show when={section.fields.some(shows)}>
+                    <FieldSection
+                      group={section.group}
+                      errors={countErrors(form.errors(), section.fields)}
+                    >
+                      <For each={section.fields.filter(shows)}>
+                        {(field) =>
+                          renderField(field, createConditionalField(field, conditionStates))
+                        }
+                      </For>
+                    </FieldSection>
+                  </Show>
+                )}
+              </For>
+            </BlockLocaleContext>
           </CoEditingContext>
         </LockedFields>
       </EntryBrandContext>
@@ -1142,10 +1296,17 @@ export function EntryEditor(props: {
                   <Show when={fromDefault()}>
                     <MenuSeparator />
                     <MenuItem
-                      disabled={busy() || !props.model.fields.some(isTranslatable)}
+                      disabled={
+                        busy() ||
+                        !props.model.fields.some((field) =>
+                          isTranslatable(field, workspace().snapshot),
+                        )
+                      }
                       onSelect={() =>
                         openTranslation(
-                          props.model.fields.filter(isTranslatable).map((field) => field.apiId),
+                          props.model.fields
+                            .filter((field) => isTranslatable(field, workspace().snapshot))
+                            .map((field) => field.apiId),
                         )
                       }
                     >
@@ -1162,16 +1323,11 @@ export function EntryEditor(props: {
                     </MenuItem>
                     <MenuSeparator />
                   </Show>
-                  <Show when={toOthers() && props.model.fields.some((field) => field.localized)}>
+                  <Show when={toOthers() && props.model.fields.some(copiable)}>
                     <MenuSeparator />
                     <MenuItem
                       disabled={busy()}
-                      onSelect={() =>
-                        openCopy(
-                          props.model.fields.filter((field) => field.localized),
-                          "fill",
-                        )
-                      }
+                      onSelect={() => openCopy(props.model.fields.filter(copiable), "fill")}
                     >
                       <MenuItemIcon>
                         <Icon name="globe" />
@@ -1430,7 +1586,14 @@ export function EntryEditor(props: {
               fieldApiIds={translateFields()}
               open={translateOpen()}
               onOpenChange={setTranslateOpen}
-              onApply={applyValues}
+              onApply={(values, inner) => {
+                if (Object.keys(values).length > 0) applyValues(values);
+                // Shared blocks: the translated inner values, block by block.
+                for (const [apiId, byKey] of Object.entries(inner)) {
+                  const field = props.model.fields.find((candidate) => candidate.apiId === apiId);
+                  if (field) applyInner(field, byKey, false);
+                }
+              }}
             />
             <CopyToLocalesDialog
               entryId={entryId()}

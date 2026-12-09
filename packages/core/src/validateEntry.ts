@@ -1,5 +1,6 @@
 import { fieldConditionStates } from "./conditions";
 import { type ApiData, type EntryIssue, type EntryIssueCode, isComponentValue } from "./entryData";
+import { ITEM_ID_PATTERN } from "./localizedData";
 import { isExternalReferenceValue } from "./remote";
 import { parseRichText } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
@@ -20,6 +21,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * Validates API data (keyed by apiId) against a model. Draft mode checks the types and
  * validations of the fields present; publish mode also enforces `required` and conditional
  * `requiredWhen`. Fields their `showWhen` hides keep their values but aren't validated.
+ * Component item ids, where given, must be well-formed and unique within the data.
  */
 export function validateEntryData(
   model: ModelDef,
@@ -28,7 +30,7 @@ export function validateEntryData(
   options: { mode: ValidationMode },
 ): ValidationResult {
   const errors: EntryIssue[] = [];
-  validateObject(model, snapshot, apiData, "", options.mode, errors);
+  validateObject(model, snapshot, apiData, "", options.mode, errors, new Set());
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
 
@@ -49,6 +51,8 @@ function validateObject(
   prefix: string,
   mode: ValidationMode,
   errors: EntryIssue[],
+  /** Item ids seen so far in the entry. */
+  ids: Set<string>,
 ): void {
   const push = (path: string, code: EntryIssueCode, message: string) =>
     errors.push({ path, code, message });
@@ -78,7 +82,7 @@ function validateObject(
     if (value === undefined || value === null) continue;
 
     if (!field.list) {
-      validateItem(field, snapshot, value, path, mode, errors);
+      validateItem(field, snapshot, value, path, mode, errors, ids);
       continue;
     }
     if (!Array.isArray(value)) {
@@ -93,7 +97,7 @@ function validateObject(
       push(path, "maxItems", `${field.displayName} allows at most ${maxItems} items`);
     }
     value.forEach((item, index) => {
-      validateItem(field, snapshot, item, `${path}[${index}]`, mode, errors);
+      validateItem(field, snapshot, item, `${path}[${index}]`, mode, errors, ids);
     });
   }
   if (hidden.length === 0) return;
@@ -117,6 +121,7 @@ const SHAPE_CODES: Partial<Record<EntryIssueCode, true>> = {
   enumValue: true,
   componentType: true,
   unknownField: true,
+  duplicateId: true,
 };
 
 function validateItem(
@@ -126,6 +131,7 @@ function validateItem(
   path: string,
   mode: ValidationMode,
   errors: EntryIssue[],
+  ids: Set<string>,
 ) {
   const push = (code: EntryIssueCode, message: string): void => {
     errors.push({ path, code, message });
@@ -246,7 +252,17 @@ function validateItem(
     }
     case "component": {
       if (!isComponentValue(value)) {
-        return push("type", `${name} must be {component, data}`);
+        return push("type", `${name} must be {id?, component, data}`);
+      }
+      const id: unknown = value.id;
+      if (id !== undefined) {
+        if (typeof id !== "string" || !ITEM_ID_PATTERN.test(id)) {
+          push("type", `${name} item ids must be 1-64 letters, digits, "_" or "-"`);
+        } else if (ids.has(id)) {
+          push("duplicateId", `${name} item id "${id}" is used twice in the entry`);
+        } else {
+          ids.add(id);
+        }
       }
       const allowed = field.config?.allowedComponentIds ?? [];
       const component = snapshot.models.find(
@@ -258,7 +274,7 @@ function validateItem(
       if (!component) {
         return push("componentType", `${name} doesn't allow component "${value.component}"`);
       }
-      validateObject(component, snapshot, value.data, `${path}.`, mode, errors);
+      validateObject(component, snapshot, value.data, `${path}.`, mode, errors, ids);
       return;
     }
   }

@@ -28,7 +28,7 @@ Settings → Integrations → **Data export** (needs `settings:write`).
 **Rows** are one entry in one stage and locale, flattened like the Content API returns it:
 
 - System columns: `_id`, `_model`, `_stage`, `_locale`, `_createdAt`, `_updatedAt`, `_publishedAt`.
-- Then each field by apiId, with the locale's values and the non-localized fields merged in. References are entry ids; components, rich text and JSON stay nested JSON.
+- Then each field by apiId, with the locale's values and the non-localized fields merged in. References are entry ids; components, rich text and JSON stay nested JSON. Components are `{ id, component, data }` items; in a shared block list each locale's row has the same items with that locale's own values of their [translated fields](./LOCALIZATION.md#translating-components) (none where the locale has no translation yet: rows don't apply fallbacks).
 
 **How runs work:**
 
@@ -57,4 +57,4 @@ The tables that matter, and how to join them:
 | `assets`                   | Asset metadata.                                                                                                                                        |
 | `contentChanges`           | The change feed.                                                                                                                                       |
 
-To get readable columns, join `entryDocuments` to `models` on `(environmentId, modelId)` and map each `data` key through `models.fields[].id → apiId`. For a locale's full row, merge its document with the `"*"` document of the same entry and stage. Leave out entries with `deletedAt` set. Tessera's own export does all of this for you.
+To get readable columns, join `entryDocuments` to `models` on `(environmentId, modelId)` and map each `data` key through `models.fields[].id → apiId`. For a locale's full row, merge its document with the `"*"` document of the same entry and stage; a locale document's shared component fields hold translations by item id rather than items (see [LOCALIZATION.md](./LOCALIZATION.md#translating-components), Storage), so read those through Tessera's export. Leave out entries with `deletedAt` set. Tessera's own export does all of this for you.

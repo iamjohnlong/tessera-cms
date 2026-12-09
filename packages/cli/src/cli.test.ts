@@ -261,4 +261,33 @@ describe("schema as code", () => {
       ),
     ).toThrow('Post.topic: no taxonomy "Tags" in the config');
   });
+
+  it("pulls, plans and applies translatable components: localized inner and component fields", async () => {
+    // The SEO title is translated inside shared items, and Post.seo becomes items per locale.
+    const translated: SchemaSnapshot = {
+      ...blogSnapshot,
+      models: blogSnapshot.models.map((model) => ({
+        ...model,
+        fields: model.fields.map((field) =>
+          field.id === "fld_seo_title" || field.id === "fld_post_seo"
+            ? { ...field, localized: true }
+            : field,
+        ),
+      })),
+    };
+    const source = printConfig(translated);
+    expect(source).toMatch(/apiId: "metaTitle",[^}]*localized: true/);
+    expect(source).toMatch(/apiId: "seo",[^}]*localized: true/);
+    const desired = resolveConfig(await load(source), blogSnapshot);
+    expect(desired).toEqual(translated);
+    const plan = planSchema(blogSnapshot, desired);
+    expect(plan.ops.map((op) => describeOp(op, blogSnapshot, desired))).toEqual([
+      expect.stringContaining("field Seo.metaTitle"),
+      expect.stringContaining("field Post.seo"),
+    ]);
+    // Both move content between the shared and the locale documents.
+    expect(plan.destructive).toHaveLength(2);
+    expect(applyOps(blogSnapshot, plan.ops)).toEqual(translated);
+    expect(planSchema(translated, desired).ops).toEqual([]);
+  });
 });

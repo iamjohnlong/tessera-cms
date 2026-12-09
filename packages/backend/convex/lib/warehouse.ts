@@ -1,4 +1,4 @@
-import { type ModelDef, type SchemaSnapshot, toApi } from "@tessera/core";
+import { type ModelDef, mergeLocalized, type SchemaSnapshot, toApi } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { NEUTRAL_LOCALE } from "./entryStore";
@@ -39,7 +39,16 @@ export function entryRows(
     _createdAt: iso(entry._creationTime),
     _updatedAt: iso(Math.max(neutral.updatedAt, doc?.updatedAt ?? 0)),
     _publishedAt: iso(doc?.publishedAt ?? neutral.publishedAt),
-    ...toApi(model, snapshot, { ...neutral.data, ...doc?.data }),
+    ...toApi(
+      model,
+      snapshot,
+      mergeLocalized(
+        model,
+        snapshot,
+        neutral.data,
+        doc ? [{ locale: doc.locale, data: doc.data }] : [],
+      ),
+    ),
   });
   return localized.length === 0 ? [row(undefined)] : localized.map(row);
 }

@@ -16,6 +16,7 @@ import {
   MAX_FIELD_ACCESS,
   MAX_RULE_CONDITIONS,
   type ModelDef,
+  mergeLocalized,
   rulesAllow,
   type SchemaSnapshot,
   toApi,
@@ -432,12 +433,16 @@ export async function localeData(
       q.eq("entryId", args.entry._id).eq("stage", args.stage),
     )
     .collect();
-  const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE);
+  const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE)?.data ?? {};
   return docs
     .filter((doc) => doc.locale !== NEUTRAL_LOCALE)
     .map((doc) => ({
       locale: doc.locale,
-      data: toApi(args.model, args.snapshot, { ...neutral?.data, ...doc.data }),
+      data: toApi(
+        args.model,
+        args.snapshot,
+        mergeLocalized(args.model, args.snapshot, neutral, [doc]),
+      ),
     }));
 }
 

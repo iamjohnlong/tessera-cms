@@ -36,6 +36,14 @@ export const SCHEMA_LINT_RULES = {
     title: "Condition on a field editors can't set",
   },
   "condition-redundant": { severity: "info", title: "Required-when on an always required field" },
+  "localized-inner-ignored": {
+    severity: "info",
+    title: "Localized fields inside a localized component field",
+  },
+  "localized-component-without-text": {
+    severity: "info",
+    title: "Localized component field without text",
+  },
 } as const satisfies Record<string, { severity: SchemaLintSeverity; title: string }>;
 
 export type SchemaLintRule = keyof typeof SCHEMA_LINT_RULES;
@@ -371,6 +379,42 @@ export function lintSchema(
           },
         });
       }
+
+      // Localized components (docs/LOCALIZATION.md): a localized component field copies whole
+      // items per locale, so inner `localized` flags change nothing there.
+      if (field.type === "component" && field.localized) {
+        const below = componentsBelow(field, modelsById);
+        const inner = below.flatMap((component) =>
+          component.fields
+            .filter((candidate) => candidate.localized)
+            .map((candidate) => `${component.apiId}.${candidate.apiId}`),
+        );
+        if (inner.length > 0) {
+          add("localized-inner-ignored", {
+            message: `${target} is localized, so each locale has its own items: the localized flag of ${inner.join(", ")} has no effect in it`,
+            hint: "That's fine where the component is also used by shared component fields. Otherwise make the field shared (not localized) to share the items and translate only those inner fields",
+            target,
+            modelId,
+            fieldId,
+          });
+        }
+        const hasText = below.some((component) =>
+          component.fields.some((candidate) => TEXT_TYPES[candidate.type]),
+        );
+        if (!hasText) {
+          add("localized-component-without-text", {
+            message: `${target} is localized, but its components have no text to translate: each locale keeps its own copy of the same items`,
+            hint: "Make the field shared (not localized) so every locale uses the same items; localize inner fields that need translating",
+            target,
+            modelId,
+            fieldId,
+            fix: {
+              title: `Share ${target}'s items across locales`,
+              ops: [{ op: "updateField", modelId, fieldId, patch: { localized: false } }],
+            },
+          });
+        }
+      }
     }
 
     const requiredBare = model.fields.filter(
@@ -458,6 +502,29 @@ export function lintSchema(
         a.index - b.index,
     )
     .map(({ finding }) => finding);
+}
+
+/** Types an editor translates: a component without them has nothing to localize. */
+const TEXT_TYPES: Partial<Record<FieldType, true>> = {
+  string: true,
+  text: true,
+  markdown: true,
+  richText: true,
+};
+
+/** The component models a component field can hold, at any depth. */
+function componentsBelow(field: FieldDef, modelsById: ReadonlyMap<string, ModelDef>): ModelDef[] {
+  const found = new Map<string, ModelDef>();
+  const visit = (current: FieldDef) => {
+    for (const id of current.config?.allowedComponentIds ?? []) {
+      const component = modelsById.get(id);
+      if (!component || found.has(id)) continue;
+      found.set(id, component);
+      for (const inner of component.fields) if (inner.type === "component") visit(inner);
+    }
+  };
+  visit(field);
+  return [...found.values()];
 }
 
 /** The longest chain of components below `model`, as apiIds starting with the model's own. */

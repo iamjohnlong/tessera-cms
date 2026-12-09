@@ -12,6 +12,7 @@ import {
   entryTexts,
   type FieldDef,
   findBrandText,
+  isComponentValue,
   lintEntry,
   type ModelDef,
   plainBrandText,
@@ -54,6 +55,11 @@ export interface EntryBrand {
   setKit: (kit: BrandKit) => void;
   /** Applies a fix through the form; false when the text has changed since. */
   fix: (issue: BrandFix & { path: string }) => boolean;
+  /**
+   * Whether the text at a lint path (`title`, `blocks[0].heading`) is this locale's own, not a
+   * fallback locale's shown in its place: only own text is checked.
+   */
+  own: (path: string) => boolean;
   /** Scrolls to the issue's text and selects it. */
   reveal: (issue: Pick<EntryBrandIssue, "path" | "from" | "to" | "block">) => void;
 }
@@ -68,6 +74,10 @@ export function createEntryBrand(options: {
   values: () => FormValues;
   locale: () => string;
   setValue: (apiId: string, value: unknown) => void;
+  /** A top-level field showing a fallback locale's value. */
+  inheritedField?: (apiId: string) => boolean;
+  /** A localized field inside a shared block showing a fallback locale's value. */
+  inheritedInner?: (itemId: string, apiId: string, value: unknown) => boolean;
 }): EntryBrand {
   const workspace = useWorkspace();
   const [kit, setKit] = createSignal<BrandKit | null>(null);
@@ -75,16 +85,44 @@ export function createEntryBrand(options: {
     const current = kit();
     return current ? createBrandLinter(current, options.locale()) : null;
   });
+  const own = (path: string) => {
+    const steps = [...path.matchAll(/([^.[\]]+)(?:\[(\d+)\])?/g)];
+    let values: Record<string, unknown> = options.values();
+    let itemId: string | null = null;
+    for (const [index, step] of steps.entries()) {
+      const apiId = step[1] ?? "";
+      const current = values[apiId];
+      const value =
+        step[2] === undefined
+          ? current
+          : Array.isArray(current)
+            ? current[Number(step[2])]
+            : undefined;
+      if (index === steps.length - 1) {
+        return itemId === null
+          ? !options.inheritedField?.(apiId)
+          : !options.inheritedInner?.(itemId, apiId, value);
+      }
+      // A block without an id is new: everything in it is this locale's.
+      if (!isComponentValue(value) || typeof value.id !== "string") return true;
+      itemId = value.id;
+      values = value.data;
+    }
+    return true;
+  };
   const issues = createMemo(() => {
     const current = linter();
     return current && !current.empty
-      ? lintEntry(options.model(), workspace().snapshot, options.values(), current)
+      ? lintEntry(options.model(), workspace().snapshot, options.values(), current).filter(
+          (issue) => own(issue.path),
+        )
       : [];
   });
   return {
     kit,
     linter,
     issues,
+    own,
     model: options.model,
     values: options.values,
     locale: options.locale,
@@ -248,7 +286,10 @@ function BrandCardBody(props: { brand: EntryBrand }) {
       Boolean(resolved.voice.trim())
     );
   };
-  const texts = () => entryTexts(props.brand.model(), workspace().snapshot, props.brand.values());
+  const texts = () =>
+    entryTexts(props.brand.model(), workspace().snapshot, props.brand.values()).filter((text) =>
+      props.brand.own(text.path),
+    );
   const labelOf = (path: string) => texts().find((text) => text.path === path)?.label ?? path;
   const errors = () => props.brand.issues().filter((issue) => issue.severity === "error").length;
 

@@ -29,6 +29,7 @@ import {
   agentRunStatusV,
   agentTriggerV,
   severityV,
+  suggestionItemV,
   suggestionKindV,
   tokenUsageV,
 } from "./lib/agentsSchema";
@@ -49,6 +50,7 @@ import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import { EMPTY_GLOSSARY } from "./lib/glossary";
+import { locateInner, withInnerValues } from "./lib/itemPaths";
 import { logEvent } from "./lib/log";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { fieldTermChoices, getTerm, subtreeTerms } from "./lib/taxonomies";
@@ -651,6 +653,7 @@ export const processBatch = internalAction({
 const draftV = v.object({
   locale: v.string(),
   fieldId: v.optional(v.string()),
+  item: v.optional(suggestionItemV),
   kind: suggestionKindV,
   severity: severityV,
   title: v.string(),
@@ -707,25 +710,46 @@ export const recordBatch = internalMutation({
             current = view?.data ?? {};
             drafted.set(draft.locale, current);
           }
+          // A value inside an item: checked where it goes, in the item's field (lib/itemPaths.ts).
+          const inside = draft.item && locateInner(model, snapshot, current, "api", draft.item);
+          const value = inside
+            ? withInnerValues(
+                snapshot,
+                "api",
+                field,
+                current[field.apiId],
+                new Map([[inside.item.id, { [inside.inner.id]: draft.after }]]),
+              )
+            : draft.after;
+          const at = inside ? inside.positionPath : field.apiId;
           const result = validateEntryData(
             model,
             snapshot,
-            { ...current, [field.apiId]: draft.after },
+            { ...current, [field.apiId]: value },
             { mode: "draft" },
           );
           problems = result.ok
             ? []
             : result.errors.filter(
                 (error) =>
-                  error.path === field.apiId ||
-                  error.path.startsWith(`${field.apiId}.`) ||
-                  error.path.startsWith(`${field.apiId}[`),
+                  error.path === at ||
+                  error.path.startsWith(`${at}.`) ||
+                  error.path.startsWith(`${at}[`),
               );
-          brandWarnings = lintEntry(
-            model,
-            snapshot,
-            { [field.apiId]: draft.after },
-            createBrandLinter(kit, draft.locale),
+          brandWarnings = (
+            inside
+              ? lintEntry(
+                  inside.item.component,
+                  snapshot,
+                  { [inside.inner.apiId]: draft.after },
+                  createBrandLinter(kit, draft.locale),
+                )
+              : lintEntry(
+                  model,
+                  snapshot,
+                  { [field.apiId]: draft.after },
+                  createBrandLinter(kit, draft.locale),
+                )
           )
             .slice(0, MAX_BRAND_WARNINGS)
             .map((issue) => `“${issue.text}”: ${issue.message}`);
@@ -737,6 +761,8 @@ export const recordBatch = internalMutation({
             older.agentId === run.agentId &&
             older.locale === draft.locale &&
             older.fieldId === draft.fieldId &&
+            older.item?.id === draft.item?.id &&
+            older.item?.fieldId === draft.item?.fieldId &&
             older.title === draft.title
           ) {
             await ctx.db.patch(older._id, { status: "superseded" });

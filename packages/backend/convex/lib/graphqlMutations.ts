@@ -40,7 +40,8 @@ import { moveEntryToStep } from "./workflowMoves";
  * they need the token permission of their kind (`content:create`, `content:update`,
  * `content:delete`, `content:publish`). Writes go to the DRAFT, in `locale` for localized
  * fields; reference and asset fields take ids, rich text, component, location and JSON fields
- * take the same JSON the queries return (components as `{component, data}`).
+ * take the same JSON the queries return (components as `{id, component, data}`; `id` is
+ * optional, and an item that keeps its id keeps its other locales' values, docs/LOCALIZATION.md).
  */
 
 /** At most this many entries per batch mutation, as in the Studio's bulk actions. */

@@ -1,4 +1,10 @@
-import { type ApiData, type ModelDef, type SchemaSnapshot, toApi } from "@tessera/core";
+import {
+  type ApiData,
+  type ModelDef,
+  mergeLocalized,
+  type SchemaSnapshot,
+  toApi,
+} from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { ChangeAction } from "./apiExtrasSchema";
@@ -218,12 +224,12 @@ function perLocale(
   snapshot: SchemaSnapshot,
   docs: readonly { locale: string; data: Record<string, unknown> }[],
 ): { locale: string; data: ApiData }[] {
-  const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE);
+  const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE)?.data ?? {};
   return docs
     .filter((doc) => doc.locale !== NEUTRAL_LOCALE)
     .map((doc) => ({
       locale: doc.locale,
-      data: toApi(model, snapshot, { ...neutral?.data, ...doc.data }),
+      data: toApi(model, snapshot, mergeLocalized(model, snapshot, neutral, [doc])),
     }));
 }
 

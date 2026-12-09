@@ -86,6 +86,34 @@ export default defineConfig({
 
 **Terms aren't in the config.** Terms are data: they change often, a taxonomy can hold thousands, and entries point at them by id, so they're edited in the Studio without a changeset (see [Taxonomies](./TAXONOMIES.md)). `pull` writes the taxonomies without their terms, and `plan`/`apply` only touch terms when a taxonomy is deleted (its terms go with it). To move terms between projects, use `tessera export` and `tessera import`, which carry them ([bundle format](./IMPORT-EXPORT.md)); a [clone](./ENVIRONMENTS.md) copies them too. Likewise, which entry sits under which is content, not config.
 
+## Translatable components
+
+`localized` works on component fields and on the fields of components, with the two patterns of [translating components](./LOCALIZATION.md#translating-components):
+
+```ts
+models: [
+  {
+    apiId: "Hero",
+    kind: "component",
+    fields: [
+      { apiId: "heading", type: "string", localized: true }, // translated per item
+      { apiId: "image", type: "asset" }, // shared by every locale
+    ],
+  },
+  {
+    apiId: "Page",
+    fields: [
+      // Shared items: same blocks in every locale, their localized fields translated.
+      { apiId: "blocks", type: "component", list: true, components: ["Hero"] },
+      // Items per locale: each locale has its own blocks.
+      { apiId: "promos", type: "component", list: true, components: ["Hero"], localized: true },
+    ],
+  },
+],
+```
+
+`pull` writes both flags. Changing either in the config moves content, so `plan` lists it as destructive and `apply` asks first; the table under [Changing `localized` later](./LOCALIZATION.md#translating-components) says what happens to entries. `tessera lint` notes a localized component field whose component has localized fields (they have no effect there) and one whose components hold no text to translate.
+
 ## Remote data and external references
 
 A `type: "remote"` field is fetched from a [remote source](./REMOTE-CONTENT.md) when the entry is read; a `type: "externalReference"` field stores a record picked from one. Sources hold secrets, so they aren't in the config: create them under **Settings → Remote sources** and copy the source's id into the field.

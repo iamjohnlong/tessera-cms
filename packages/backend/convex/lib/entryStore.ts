@@ -1,8 +1,16 @@
 import {
   buildSearchText,
   indexValues,
+  isDeepEqual,
+  isSharedComponentField,
+  type LocaleLayer,
+  localeDocumentValues,
   type ModelDef,
+  mergeLocalized,
+  pruneOverlays,
   referencedEntryIds,
+  type SchemaSnapshot,
+  type StageDocuments,
   type StoredData,
   UNIQUE_CAPABLE_TYPES,
 } from "@tessera/core";
@@ -26,9 +34,35 @@ export const MAX_DOCUMENT_DATA_BYTES = 900_000;
 /** The locale-neutral document of an entry in a stage; it exists iff the entry is in the stage. */
 export const NEUTRAL_LOCALE = "*";
 
-/** Whether a field's value lives in documents of `locale` ("*" for non-localized fields). */
-export function fieldLivesIn(field: { localized: boolean }, locale: string): boolean {
-  return field.localized ? locale !== NEUTRAL_LOCALE : locale === NEUTRAL_LOCALE;
+/**
+ * Whether a field's values live in documents of `locale` ("*" for non-localized fields). A
+ * shared component field lives in both: its structure in "*", localized inner values in each
+ * locale's document (docs/LOCALIZATION.md).
+ */
+export function fieldLivesIn(
+  field: { type: ModelDef["fields"][number]["type"]; localized: boolean },
+  locale: string,
+): boolean {
+  if (field.localized) return locale !== NEUTRAL_LOCALE;
+  return locale === NEUTRAL_LOCALE || isSharedComponentField(field);
+}
+
+/**
+ * What one document holds, in entry shape: "*" documents as stored; a locale document with its
+ * overlays read against the stage's structure (`localeDocumentValues`), so per-document text,
+ * index and usage rows see its localized inner values.
+ */
+export async function documentValues(
+  ctx: QueryCtx | MutationCtx,
+  doc: Pick<Doc<"entryDocuments">, "entryId" | "stage" | "locale" | "data">,
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+): Promise<StoredData> {
+  if (doc.locale === NEUTRAL_LOCALE || !model.fields.some(isSharedComponentField)) {
+    return doc.data;
+  }
+  const neutral = await getDocument(ctx, doc.entryId, doc.stage, NEUTRAL_LOCALE);
+  return localeDocumentValues(model, snapshot, neutral?.data ?? {}, doc.data);
 }
 
 /**
@@ -39,6 +73,17 @@ export async function reindexDocument(
   ctx: MutationCtx,
   doc: Doc<"entryDocuments">,
   model: ModelDef,
+  snapshot: SchemaSnapshot,
+): Promise<void> {
+  await reindexValues(ctx, doc, model, await documentValues(ctx, doc, model, snapshot));
+}
+
+/** `reindexDocument` with the document's values (`documentValues`) already read. */
+async function reindexValues(
+  ctx: MutationCtx,
+  doc: Doc<"entryDocuments">,
+  model: ModelDef,
+  values: StoredData,
 ): Promise<void> {
   // Hierarchies: the path before, so descendants follow when it changes (lib/hierarchy.ts).
   const pathBefore = model.hierarchical ? await indexedPath(ctx, doc) : null;
@@ -46,7 +91,7 @@ export async function reindexDocument(
 
   for (const field of model.fields) {
     if (!fieldLivesIn(field, doc.locale)) continue;
-    const value = doc.data[field.id];
+    const value = values[field.id];
     for (const indexValue of indexValues(field, value)) {
       await ctx.db.insert("fieldIndex", {
         environmentId: doc.environmentId,
@@ -77,7 +122,9 @@ export async function reindexDocument(
     }
   }
   // Assets: where each asset is used, inside components too (lib/assetUsage.ts).
-  await insertAssetUsage(ctx, doc, model, (field) => fieldLivesIn(field, doc.locale));
+  await insertAssetUsage(ctx, { ...doc, data: values }, model, (field) =>
+    fieldLivesIn(field, doc.locale),
+  );
   if (model.hierarchical) {
     await afterPathChange(ctx, doc, pathBefore, await insertHierarchyRows(ctx, doc, model));
   }
@@ -127,15 +174,18 @@ export async function replaceDocumentData(
   doc: Doc<"entryDocuments">,
   data: StoredData,
   model: ModelDef,
+  snapshot: SchemaSnapshot,
 ): Promise<void> {
-  const searchText = buildSearchText(model, data);
+  const values = await documentValues(ctx, { ...doc, data }, model, snapshot);
+  const searchText = buildSearchText(model, snapshot, values);
   await ctx.db.patch(doc._id, { data, searchText });
-  await reindexDocument(ctx, { ...doc, data, searchText }, model);
+  await reindexValues(ctx, { ...doc, data, searchText }, model, values);
 }
 
 /**
  * Creates or replaces the document of (entry, stage, locale). Every content write goes through
- * here, so size limits, search text and index rows are always applied together.
+ * here, so size limits, search text and index rows are always applied together. A locale
+ * document's overlays are read against the stage's "*" document, so write that one first.
  */
 export async function writeDocument(
   ctx: MutationCtx,
@@ -145,12 +195,13 @@ export async function writeDocument(
     locale: string;
     data: StoredData;
     model: ModelDef;
+    snapshot: SchemaSnapshot;
     userId: string;
     now: number;
     publishedAt?: number;
   },
 ): Promise<void> {
-  const { entry, stage, locale, data, model, userId, now, publishedAt } = args;
+  const { entry, stage, locale, data, model, snapshot, userId, now, publishedAt } = args;
   const size = getConvexSize(data as Value);
   if (size > MAX_DOCUMENT_DATA_BYTES) {
     fail(
@@ -162,9 +213,15 @@ export async function writeDocument(
       },
     );
   }
+  const values = await documentValues(
+    ctx,
+    { entryId: entry._id, stage, locale, data },
+    model,
+    snapshot,
+  );
   const fields = {
     data,
-    searchText: buildSearchText(model, data),
+    searchText: buildSearchText(model, snapshot, values),
     updatedAt: now,
     updatedBy: userId,
     ...(publishedAt === undefined ? {} : { publishedAt }),
@@ -172,7 +229,7 @@ export async function writeDocument(
   const existing = await getDocument(ctx, entry._id, stage, locale);
   if (existing) {
     await ctx.db.patch(existing._id, fields);
-    await reindexDocument(ctx, { ...existing, ...fields }, model);
+    await reindexValues(ctx, { ...existing, ...fields }, model, values);
     return;
   }
   const docId = await ctx.db.insert("entryDocuments", {
@@ -185,7 +242,92 @@ export async function writeDocument(
     ...fields,
   });
   const inserted = await ctx.db.get(docId);
-  if (inserted) await reindexDocument(ctx, inserted, model);
+  if (inserted) await reindexValues(ctx, inserted, model, values);
+}
+
+/**
+ * After the structure ("*") of `stage` changed, drops the overlay values of removed items from
+ * every locale document of the stage (docs/LOCALIZATION.md).
+ */
+export async function pruneStageOverlays(
+  ctx: MutationCtx,
+  args: {
+    entryId: Id<"entries">;
+    stage: string;
+    model: ModelDef;
+    snapshot: SchemaSnapshot;
+    neutral: StoredData;
+  },
+): Promise<void> {
+  const { model, snapshot, neutral } = args;
+  if (!model.fields.some(isSharedComponentField)) return;
+  const docs = await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) =>
+      q.eq("entryId", args.entryId).eq("stage", args.stage),
+    )
+    .collect();
+  for (const doc of docs) {
+    if (doc.locale === NEUTRAL_LOCALE) continue;
+    const pruned = pruneOverlays(model, snapshot, neutral, doc.data);
+    if (pruned) await replaceDocumentData(ctx, doc, pruned, model, snapshot);
+  }
+}
+
+/**
+ * Writes a stage's documents as `next` lays them out (`relocalizeStage`, `normalizeStage`):
+ * "*" first, then each locale's document that changed or is new. For maintenance: no size
+ * check, and the documents keep their update times.
+ */
+export async function rewriteStage(
+  ctx: MutationCtx,
+  args: {
+    model: ModelDef;
+    snapshot: SchemaSnapshot;
+    docs: readonly Doc<"entryDocuments">[];
+    next: StageDocuments;
+  },
+): Promise<void> {
+  const { model, snapshot, docs, next } = args;
+  const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE);
+  if (!neutral) return;
+  if (!isDeepEqual(next.neutral, neutral.data)) {
+    await replaceDocumentData(ctx, neutral, next.neutral, model, snapshot);
+  }
+  for (const [locale, data] of Object.entries(next.locales)) {
+    const doc = docs.find((candidate) => candidate.locale === locale);
+    if (doc) {
+      if (!isDeepEqual(data, doc.data)) await replaceDocumentData(ctx, doc, data, model, snapshot);
+      continue;
+    }
+    const docId = await ctx.db.insert("entryDocuments", {
+      projectId: neutral.projectId,
+      environmentId: neutral.environmentId,
+      modelId: neutral.modelId,
+      entryId: neutral.entryId,
+      stage: neutral.stage,
+      locale,
+      data,
+      searchText: "",
+      updatedAt: neutral.updatedAt,
+      updatedBy: neutral.updatedBy,
+      ...(neutral.publishedAt === undefined ? {} : { publishedAt: neutral.publishedAt }),
+    });
+    const inserted = await ctx.db.get(docId);
+    if (inserted) await replaceDocumentData(ctx, inserted, data, model, snapshot);
+  }
+}
+
+/** A stage's documents as `relocalizeStage` and `normalizeStage` take them. */
+export function stageDocuments(
+  docs: readonly Pick<Doc<"entryDocuments">, "locale" | "data">[],
+): StageDocuments {
+  return {
+    neutral: docs.find((doc) => doc.locale === NEUTRAL_LOCALE)?.data ?? {},
+    locales: Object.fromEntries(
+      docs.filter((doc) => doc.locale !== NEUTRAL_LOCALE).map((doc) => [doc.locale, doc.data]),
+    ),
+  };
 }
 
 export async function getDocument(
@@ -203,22 +345,21 @@ export async function getDocument(
 }
 
 /**
- * Neutral data plus localized data, where each localized field takes its value from the first
- * locale in `localeChain` whose document has that field.
+ * An entry's data in a stage as read along `localeChain` (`mergeLocalized`): `docs` are the
+ * stage's documents, "*" among them.
  */
 export function mergeLocales(
-  docs: readonly Doc<"entryDocuments">[],
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  docs: readonly Pick<Doc<"entryDocuments">, "locale" | "data">[],
   localeChain: readonly string[],
 ): StoredData {
-  const merged: StoredData = { ...docs.find((doc) => doc.locale === NEUTRAL_LOCALE)?.data };
-  for (const locale of localeChain) {
+  const neutral = docs.find((doc) => doc.locale === NEUTRAL_LOCALE)?.data ?? {};
+  const layers: LocaleLayer[] = localeChain.flatMap((locale) => {
     const doc = docs.find((candidate) => candidate.locale === locale);
-    if (!doc) continue;
-    for (const [fieldId, value] of Object.entries(doc.data)) {
-      if (!(fieldId in merged)) merged[fieldId] = value;
-    }
-  }
-  return merged;
+    return doc ? [{ locale, data: doc.data }] : [];
+  });
+  return mergeLocalized(model, snapshot, neutral, layers);
 }
 
 /**

@@ -16,12 +16,14 @@ import {
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
-import { createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, Show, useContext } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";
-import { api } from "~/lib/convex";
+import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
+import { BlockLocaleContext, PerLocaleBlocks } from "./blockLocales";
 import { createConditionalField, formConditionStates } from "./conditions";
 import { countErrors, type FieldPanel, FieldSection, fieldPanels } from "./FieldGroups";
 import { FieldFooter, FieldHeading, FieldInput, FieldName } from "./FieldInput";
@@ -33,7 +35,9 @@ import {
   type FormValues,
   initialData,
   newBlock,
+  renewBlock,
   toData,
+  toFormValue,
 } from "./formValues";
 
 type Preset = FunctionReturnType<typeof api.presets.list>[number];
@@ -42,7 +46,13 @@ type Preset = FunctionReturnType<typeof api.presets.list>[number];
  * Edits a component field. A single component is one block; a list is a stack of blocks (a
  * page builder when several components are allowed) that can be added from blank components
  * or presets, collapsed, reordered by dragging or with the arrows, duplicated, and saved as
- * presets.
+ * presets. Blocks keep their item ids through every edit; duplicates and presets get new ones.
+ *
+ * Locales (docs/LOCALIZATION.md, blockLocales.ts): the blocks of a shared field are the same in
+ * every locale, and its localized inner fields hold a value per locale, shown as "Fallback"
+ * while the locale has none of its own and reset to the fallback locale's value on request. A
+ * localized field has blocks per locale: while a locale has none, it offers the fallback
+ * locale's blocks to copy.
  */
 export function ComponentField(props: {
   label: string;
@@ -57,9 +67,26 @@ export function ComponentField(props: {
   onValueChange: (value: BlockValue | BlockValue[] | null) => void;
   /** The field's actions, beside its label. */
   addon?: JSX.Element;
+  /** A localized field showing the fallback locale's blocks: this locale has none. */
+  inherited?: boolean | undefined;
 }) {
   const workspace = useWorkspace();
-  const blocks = () => blockValuesOf(props.value);
+  const locales = useContext(BlockLocaleContext);
+  const insidePerLocale = useContext(PerLocaleBlocks);
+  /** Each locale has blocks of its own here: a localized field, or one inside such a field. */
+  const perLocale = () => insidePerLocale || props.field.localized;
+  /** The locale side of shared blocks, whose localized inner fields hold a value per locale. */
+  const shared = () => (perLocale() ? null : locales);
+  const topLevel = () => !/[.[]/.test(props.name);
+  /** A top-level localized field without blocks of its own, whose fallback locale may have some. */
+  const copiesFallback = () =>
+    props.field.localized && topLevel() && locales?.fallback() ? locales : null;
+  /** The fallback locale's blocks are shown, read-only; adding a block starts this locale's. */
+  const showingFallback = () => Boolean(props.inherited && copiesFallback());
+  const blocks = () => (showingFallback() ? [] : blockValuesOf(props.value));
+  const localeName = () =>
+    workspace().environment.locales.find((locale) => locale.code === props.locale)?.displayName ??
+    props.locale;
   const allowed = () =>
     (props.field.config?.allowedComponentIds ?? []).flatMap((id) => {
       const model = workspace().snapshot.models.find((candidate) => candidate.id === id);
@@ -91,7 +118,9 @@ export function ComponentField(props: {
   };
 
   const insert = (at: number, component: ModelDef, data: FormValues) => {
-    const block = newBlock(workspace().snapshot, component, data);
+    // New ids all the way down: a preset's content may carry some.
+    const block = renewBlock(newBlock(workspace().snapshot, component, data));
+    shared()?.adopt(props.field, block);
     setBlocks(
       props.field.list ? [...blocks().slice(0, at), block, ...blocks().slice(at)] : [block],
     );
@@ -113,24 +142,45 @@ export function ComponentField(props: {
   };
   const duplicate = (index: number) => {
     const block = blocks()[index];
-    const component = block && componentByApiId(workspace().snapshot, block.component);
-    if (!block || !component) return;
-    const result = toData(component, workspace().snapshot, block.data);
-    if ("errors" in result) {
-      toast("Fix the block's JSON fields before duplicating it");
-      return;
-    }
-    const copy = newBlock(workspace().snapshot, component, result.data);
+    if (!block) return;
+    // The copy's localized inner values are the locale's own: other locales start without.
+    const copy = renewBlock(block);
+    shared()?.adopt(props.field, copy);
     setBlocks([...blocks().slice(0, index + 1), copy, ...blocks().slice(index + 1)]);
   };
-  const updateField = (key: string, apiId: string, value: unknown) =>
+  const setInner = (id: string, apiId: string, value: unknown) =>
     setBlocks(
       blocks().map((block) =>
-        block.key === key ? { ...block, data: { ...block.data, [apiId]: value } } : block,
+        block.id === id ? { ...block, data: { ...block.data, [apiId]: value } } : block,
       ),
     );
+  /** A value typed into: a localized one becomes the locale's own. */
+  const updateField = (id: string, field: FieldDef, value: unknown) => {
+    if (field.localized) shared()?.own(id, field.apiId, value);
+    setInner(id, field.apiId, value);
+  };
+  /** Takes the locale's own value away: the fallback locale's shows again. */
+  const resetField = async (id: string, field: FieldDef) => {
+    const value = await shared()?.reset(id, field.apiId);
+    setInner(id, field.apiId, toFormValue(field, workspace().snapshot, value ?? null));
+  };
+  /**
+   * The fallback locale's blocks as this locale's own, keeping their item ids (like copying to
+   * locales and translating): the same block in both locales, so turning the field shared
+   * again keeps this locale's text. Ids are unique within one locale's value.
+   */
+  const copyBlocks = (copies: BlockValue[]) => {
+    if (copies.length === 0) {
+      toast(`${copiesFallback()?.fallback()?.name ?? "The fallback locale"} has no blocks here`);
+      return;
+    }
+    setBlocks(copies);
+    toast(`Copied ${copies.length === 1 ? "1 block" : `${copies.length} blocks`}`, {
+      description: `From ${copiesFallback()?.fallback()?.name}: edit them here without changing it.`,
+    });
+  };
   const allCollapsed = () =>
-    blocks().length > 0 && blocks().every((block) => collapsed()[block.key]);
+    blocks().length > 0 && blocks().every((block) => collapsed()[block.id]);
   const labelId = () => `${props.name}-label`;
 
   return (
@@ -155,7 +205,7 @@ export function ComponentField(props: {
                 size="sm"
                 onClick={() =>
                   setCollapsed(
-                    Object.fromEntries(blocks().map((block) => [block.key, !allCollapsed()])),
+                    Object.fromEntries(blocks().map((block) => [block.id, !allCollapsed()])),
                   )
                 }
               >
@@ -165,225 +215,352 @@ export function ComponentField(props: {
             {props.addon}
           </>
         }
+        inherited={showingFallback()}
       />
-      <Show when={blocks().length > 0}>
-        <ol class="m-0 flex list-none flex-col gap-2 p-0" aria-label={props.label}>
-          <For each={blocks()} keyed={(block) => block.key}>
-            {(block, index) => {
-              const component = () => componentByApiId(workspace().snapshot, block().component);
-              const open = () => !collapsed()[block().key];
-              const bodyId = () => `${pathOf(index())}-body`;
-              let item: HTMLLIElement | undefined;
-              return (
-                <li
-                  ref={(el) => {
-                    item = el;
-                  }}
-                  class={`overflow-clip rounded-xl border bg-surface shadow-xs transition-colors ${
-                    dropIndex() === index() && dragKey() !== block().key
-                      ? "border-brand ring-2 ring-brand/25"
-                      : hasErrors(index())
-                        ? "border-red-400 dark:border-red-500/60"
-                        : "border-line"
-                  } ${dragKey() === block().key ? "opacity-50" : ""}`}
-                  onDragOver={(event) => {
-                    if (dragKey() === null) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setDropIndex(index());
-                  }}
-                  onDrop={(event) => {
-                    const key = dragKey();
-                    if (key === null) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const from = blocks().findIndex((candidate) => candidate.key === key);
-                    if (from >= 0) moveTo(from, index());
-                    setDragKey(null);
-                    setDropIndex(null);
-                  }}
-                >
-                  <div class="flex items-center gap-1 px-1.5 py-1.5">
-                    <Show when={props.field.list}>
-                      <span
-                        draggable="true"
-                        class="cursor-grab rounded-md p-1 text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
-                        title="Drag to reorder"
-                        aria-hidden="true"
-                        onDragStart={(event) => {
-                          event.stopPropagation();
-                          event.dataTransfer?.setData("text/plain", block().key);
-                          if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-                          if (item) event.dataTransfer?.setDragImage(item, 16, 16);
-                          setDragKey(block().key);
-                        }}
-                        onDragEnd={() => {
-                          setDragKey(null);
-                          setDropIndex(null);
-                        }}
-                      >
-                        <Icon name="gripVertical" class="size-3.5" />
-                      </span>
+      <Show when={shared()?.nonDefault() && topLevel()}>
+        <p class="m-0 flex items-center gap-1.5 text-xs text-muted">
+          <Icon name="layers" class="size-3 shrink-0" />
+          Blocks are shared across locales: adding, removing or reordering them changes every
+          locale.
+        </p>
+      </Show>
+      <Show when={showingFallback()}>
+        <div class="flex flex-col gap-2.5 rounded-xl border border-dashed border-zinc-300 p-3 dark:border-zinc-700">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p class="m-0 min-w-0 flex-1 text-[0.8125rem] text-muted">
+              No {localeName()} blocks yet: readers see {copiesFallback()?.fallback()?.name}'s.
+            </p>
+            <Button
+              size="sm"
+              disabled={!locales?.canEdit()}
+              onClick={() => copyBlocks(blockValuesOf(props.value))}
+            >
+              <Icon name="copy" class="size-3.5" />
+              Copy blocks from {copiesFallback()?.fallback()?.name}
+            </Button>
+          </div>
+          <ol
+            class="m-0 flex list-none flex-col gap-1 p-0"
+            aria-label={`${props.label} in ${copiesFallback()?.fallback()?.name}`}
+          >
+            <For each={blockValuesOf(props.value)}>
+              {(block) => {
+                const model = () => componentByApiId(workspace().snapshot, block.component);
+                return (
+                  <li class="flex min-w-0 items-center gap-2 rounded-lg bg-canvas px-2.5 py-1.5 text-sm">
+                    <span class="flex size-5 shrink-0 items-center justify-center rounded bg-brand-soft text-brand">
+                      <Icon name="box" class="size-3" />
+                    </span>
+                    <span class="shrink-0 font-medium">
+                      {model()?.displayName ?? block.component}
+                    </span>
+                    <Show when={model()}>
+                      {(component) => (
+                        <span
+                          class="truncate text-[0.8125rem] text-muted"
+                          title={blockSummary(component(), block.data)}
+                        >
+                          {blockSummary(component(), block.data)}
+                        </span>
+                      )}
                     </Show>
-                    <button
-                      type="button"
-                      class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-canvas"
-                      aria-expanded={open() ? "true" : "false"}
-                      aria-controls={bodyId()}
-                      onClick={() => setCollapsed({ ...collapsed(), [block().key]: open() })}
-                    >
-                      <Icon
-                        name="chevronRight"
-                        class={`size-3.5 shrink-0 text-muted transition-transform ${open() ? "rotate-90" : ""}`}
-                      />
-                      <span class="flex size-5 shrink-0 items-center justify-center rounded bg-brand-soft text-brand">
-                        <Icon name="box" class="size-3" />
-                      </span>
-                      <span class="shrink-0 font-medium">
-                        {component()?.displayName ?? block().component}
-                      </span>
-                      <Show when={component()}>
-                        {(model) => (
-                          <span
-                            class="truncate text-[0.8125rem] text-muted"
-                            title={blockSummary(model(), block().data)}
-                          >
-                            {blockSummary(model(), block().data)}
-                          </span>
-                        )}
-                      </Show>
-                      <Show when={hasErrors(index())}>
-                        <span class="ml-auto shrink-0">
-                          <Badge tone="danger">Has errors</Badge>
+                  </li>
+                );
+              }}
+            </For>
+          </ol>
+        </div>
+      </Show>
+      <Show when={!props.inherited && blocks().length === 0 ? copiesFallback() : null}>
+        {(own) => (
+          <Show when={own().entryId()}>
+            {(entryId) => (
+              <Loading fallback={null}>
+                <FallbackBlocksOffer
+                  entryId={entryId()}
+                  field={props.field}
+                  locale={own().fallback()?.code ?? ""}
+                  name={own().fallback()?.name ?? ""}
+                  disabled={!own().canEdit()}
+                  onCopy={copyBlocks}
+                />
+              </Loading>
+            )}
+          </Show>
+        )}
+      </Show>
+      <Show when={blocks().length > 0}>
+        {/* Blocks inside per-locale blocks are the locale's too. */}
+        <PerLocaleBlocks value={perLocale()}>
+          <ol class="m-0 flex list-none flex-col gap-2 p-0" aria-label={props.label}>
+            <For each={blocks()} keyed={(block) => block.id}>
+              {(block, index) => {
+                const component = () => componentByApiId(workspace().snapshot, block().component);
+                const open = () => !collapsed()[block().id];
+                const bodyId = () => `${pathOf(index())}-body`;
+                let item: HTMLLIElement | undefined;
+                return (
+                  <li
+                    ref={(el) => {
+                      item = el;
+                    }}
+                    class={`overflow-clip rounded-xl border bg-surface shadow-xs transition-colors ${
+                      dropIndex() === index() && dragKey() !== block().id
+                        ? "border-brand ring-2 ring-brand/25"
+                        : hasErrors(index())
+                          ? "border-red-400 dark:border-red-500/60"
+                          : "border-line"
+                    } ${dragKey() === block().id ? "opacity-50" : ""}`}
+                    onDragOver={(event) => {
+                      if (dragKey() === null) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDropIndex(index());
+                    }}
+                    onDrop={(event) => {
+                      const key = dragKey();
+                      if (key === null) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const from = blocks().findIndex((candidate) => candidate.id === key);
+                      if (from >= 0) moveTo(from, index());
+                      setDragKey(null);
+                      setDropIndex(null);
+                    }}
+                  >
+                    <div class="flex items-center gap-1 px-1.5 py-1.5">
+                      <Show when={props.field.list}>
+                        <span
+                          draggable="true"
+                          class="cursor-grab rounded-md p-1 text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
+                          title="Drag to reorder"
+                          aria-hidden="true"
+                          onDragStart={(event) => {
+                            event.stopPropagation();
+                            event.dataTransfer?.setData("text/plain", block().id);
+                            if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+                            if (item) event.dataTransfer?.setDragImage(item, 16, 16);
+                            setDragKey(block().id);
+                          }}
+                          onDragEnd={() => {
+                            setDragKey(null);
+                            setDropIndex(null);
+                          }}
+                        >
+                          <Icon name="gripVertical" class="size-3.5" />
                         </span>
                       </Show>
-                    </button>
-                    <Show when={props.field.list}>
-                      <IconButton
-                        icon="arrowUp"
-                        variant="ghost"
-                        size="sm"
-                        label={`Move ${component()?.displayName ?? "block"} ${index() + 1} up`}
-                        disabled={index() === 0}
-                        onClick={() => moveTo(index(), index() - 1)}
-                      />
-                      <IconButton
-                        icon="arrowDown"
-                        variant="ghost"
-                        size="sm"
-                        label={`Move ${component()?.displayName ?? "block"} ${index() + 1} down`}
-                        disabled={index() === blocks().length - 1}
-                        onClick={() => moveTo(index(), index() + 1)}
-                      />
-                    </Show>
-                    <Menu>
-                      <MenuTrigger
-                        data-variant="ghost"
-                        data-size="sm"
-                        data-icon-only=""
-                        aria-label={`More actions for ${component()?.displayName ?? "block"} ${index() + 1}`}
+                      <button
+                        type="button"
+                        class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-canvas"
+                        aria-expanded={open() ? "true" : "false"}
+                        aria-controls={bodyId()}
+                        onClick={() => setCollapsed({ ...collapsed(), [block().id]: open() })}
                       >
-                        <Icon name="ellipsis" class="size-4" />
-                      </MenuTrigger>
-                      <MenuContent align="end">
-                        <Show when={props.field.list}>
-                          <MenuItem onSelect={() => duplicate(index())}>Duplicate</MenuItem>
-                          <MenuItem onSelect={() => add(index() + 1)}>Add block below</MenuItem>
+                        <Icon
+                          name="chevronRight"
+                          class={`size-3.5 shrink-0 text-muted transition-transform ${open() ? "rotate-90" : ""}`}
+                        />
+                        <span class="flex size-5 shrink-0 items-center justify-center rounded bg-brand-soft text-brand">
+                          <Icon name="box" class="size-3" />
+                        </span>
+                        <span class="shrink-0 font-medium">
+                          {component()?.displayName ?? block().component}
+                        </span>
+                        <Show when={component()}>
+                          {(model) => (
+                            <span
+                              class="truncate text-[0.8125rem] text-muted"
+                              title={blockSummary(model(), block().data)}
+                            >
+                              {blockSummary(model(), block().data)}
+                            </span>
+                          )}
                         </Show>
-                        <Show when={canSavePresets() && component()}>
-                          <MenuItem onSelect={() => void presetDialog.open({ payload: block() })}>
-                            Save as preset…
+                        <Show when={hasErrors(index())}>
+                          <span class="ml-auto shrink-0">
+                            <Badge tone="danger">Has errors</Badge>
+                          </span>
+                        </Show>
+                      </button>
+                      <Show when={props.field.list}>
+                        <IconButton
+                          icon="arrowUp"
+                          variant="ghost"
+                          size="sm"
+                          label={`Move ${component()?.displayName ?? "block"} ${index() + 1} up`}
+                          disabled={index() === 0}
+                          onClick={() => moveTo(index(), index() - 1)}
+                        />
+                        <IconButton
+                          icon="arrowDown"
+                          variant="ghost"
+                          size="sm"
+                          label={`Move ${component()?.displayName ?? "block"} ${index() + 1} down`}
+                          disabled={index() === blocks().length - 1}
+                          onClick={() => moveTo(index(), index() + 1)}
+                        />
+                      </Show>
+                      <Menu>
+                        <MenuTrigger
+                          data-variant="ghost"
+                          data-size="sm"
+                          data-icon-only=""
+                          aria-label={`More actions for ${component()?.displayName ?? "block"} ${index() + 1}`}
+                        >
+                          <Icon name="ellipsis" class="size-4" />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <Show when={props.field.list}>
+                            <MenuItem onSelect={() => duplicate(index())}>Duplicate</MenuItem>
+                            <MenuItem onSelect={() => add(index() + 1)}>Add block below</MenuItem>
+                          </Show>
+                          <Show when={canSavePresets() && component()}>
+                            <MenuItem onSelect={() => void presetDialog.open({ payload: block() })}>
+                              Save as preset…
+                            </MenuItem>
+                          </Show>
+                          <MenuSeparator />
+                          <MenuItem
+                            onSelect={() =>
+                              setBlocks(blocks().filter((candidate) => candidate.id !== block().id))
+                            }
+                          >
+                            Remove
                           </MenuItem>
-                        </Show>
-                        <MenuSeparator />
-                        <MenuItem
-                          onSelect={() =>
-                            setBlocks(blocks().filter((candidate) => candidate.key !== block().key))
+                        </MenuContent>
+                      </Menu>
+                    </div>
+                    <Show when={open()}>
+                      <div
+                        id={bodyId()}
+                        class="flex flex-col gap-5 border-t border-line bg-canvas/40 px-4 py-4"
+                      >
+                        <Show
+                          when={component()}
+                          fallback={
+                            <p class="m-0 text-sm text-muted">
+                              Component "{block().component}" no longer exists. Remove this block.
+                            </p>
                           }
                         >
-                          Remove
-                        </MenuItem>
-                      </MenuContent>
-                    </Menu>
-                  </div>
-                  <Show when={open()}>
-                    <div
-                      id={bodyId()}
-                      class="flex flex-col gap-5 border-t border-line bg-canvas/40 px-4 py-4"
-                    >
-                      <Show
-                        when={component()}
-                        fallback={
-                          <p class="m-0 text-sm text-muted">
-                            Component "{block().component}" no longer exists. Remove this block.
-                          </p>
-                        }
-                      >
-                        {(model) => {
-                          // Inside a block, every group is a section: tabs would nest.
-                          const panel = createMemo(
-                            () => fieldPanels(model(), true).panels[0] as FieldPanel,
-                          );
-                          // Conditional fields read the block's sibling fields (conditions.ts).
-                          const states = createMemo(() =>
-                            formConditionStates(model(), block().data),
-                          );
-                          const shows = (field: FieldDef) =>
-                            states()[field.apiId]?.visible !== false;
-                          const renderField = (field: FieldDef, shown: () => FieldDef) => (
-                            <FieldInput
-                              field={shown()}
-                              path={`${pathOf(index())}.${field.apiId}`}
-                              value={block().data[field.apiId]}
-                              onValueChange={(value) =>
-                                updateField(block().key, field.apiId, value)
-                              }
-                              errors={props.errors}
-                              locale={props.locale}
-                            />
-                          );
-                          return (
-                            <Show
-                              when={model().fields.length > 0}
-                              fallback={
-                                <p class="m-0 text-sm text-muted">This component has no fields.</p>
-                              }
-                            >
-                              <For each={panel().fields.filter(shows)}>
-                                {(field) =>
-                                  renderField(field, createConditionalField(field, states))
+                          {(model) => {
+                            // Inside a block, every group is a section: tabs would nest.
+                            const panel = createMemo(
+                              () => fieldPanels(model(), true).panels[0] as FieldPanel,
+                            );
+                            // Conditional fields read the block's sibling fields (conditions.ts).
+                            const states = createMemo(() =>
+                              formConditionStates(model(), block().data),
+                            );
+                            const shows = (field: FieldDef) =>
+                              states()[field.apiId]?.visible !== false;
+                            const renderField = (field: FieldDef, shown: () => FieldDef) => {
+                              const value = () => block().data[field.apiId];
+                              // Shared blocks: a localized value may be the fallback locale's.
+                              const inherited = () =>
+                                field.localized &&
+                                (shared()?.inherited(block().id, field.apiId, value()) ?? false);
+                              const overridden = () => {
+                                const current = value();
+                                return (
+                                  field.localized &&
+                                  Boolean(shared()?.fallback()) &&
+                                  !inherited() &&
+                                  current !== null &&
+                                  current !== undefined &&
+                                  current !== "" &&
+                                  !(Array.isArray(current) && current.length === 0)
+                                );
+                              };
+                              return (
+                                <div class="group/inner min-w-0">
+                                  <FieldInput
+                                    // Per-locale blocks: every value is the locale's, so inner
+                                    // fields don't show a locale of their own.
+                                    field={perLocale() ? { ...shown(), localized: false } : shown()}
+                                    path={`${pathOf(index())}.${field.apiId}`}
+                                    value={value()}
+                                    onValueChange={(next) => updateField(block().id, field, next)}
+                                    errors={props.errors}
+                                    locale={props.locale}
+                                    inherited={inherited()}
+                                    addon={
+                                      <>
+                                        <Show when={overridden()}>
+                                          <IconButton
+                                            icon="history"
+                                            variant="ghost"
+                                            size="sm"
+                                            label={`Reset ${field.displayName} to ${shared()?.fallback()?.name}`}
+                                            class="opacity-0 transition-opacity group-focus-within/inner:opacity-100 group-hover/inner:opacity-100 focus-visible:opacity-100"
+                                            onClick={() => void resetField(block().id, field)}
+                                          />
+                                        </Show>
+                                        {/* AI Assist on the block's text, in this locale. */}
+                                        <Show
+                                          when={ASSISTED_TYPES[field.type] && locales?.canEdit()}
+                                        >
+                                          <AssistMenu
+                                            model={model()}
+                                            field={field}
+                                            value={value()}
+                                            values={() => block().data}
+                                            locale={props.locale}
+                                            onUse={(text) => updateField(block().id, field, text)}
+                                          />
+                                        </Show>
+                                      </>
+                                    }
+                                  />
+                                </div>
+                              );
+                            };
+                            return (
+                              <Show
+                                when={model().fields.length > 0}
+                                fallback={
+                                  <p class="m-0 text-sm text-muted">
+                                    This component has no fields.
+                                  </p>
                                 }
-                              </For>
-                              <For each={panel().sections}>
-                                {(section) => (
-                                  <FieldSection
-                                    group={section.group}
-                                    nested
-                                    errors={countErrors(
-                                      props.errors,
-                                      section.fields,
-                                      `${pathOf(index())}.`,
-                                    )}
-                                  >
-                                    <For each={section.fields.filter(shows)}>
-                                      {(field) =>
-                                        renderField(field, createConditionalField(field, states))
-                                      }
-                                    </For>
-                                  </FieldSection>
-                                )}
-                              </For>
-                            </Show>
-                          );
-                        }}
-                      </Show>
-                    </div>
-                  </Show>
-                </li>
-              );
-            }}
-          </For>
-        </ol>
+                              >
+                                <For each={panel().fields.filter(shows)}>
+                                  {(field) =>
+                                    renderField(field, createConditionalField(field, states))
+                                  }
+                                </For>
+                                <For each={panel().sections}>
+                                  {(section) => (
+                                    <FieldSection
+                                      group={section.group}
+                                      nested
+                                      errors={countErrors(
+                                        props.errors,
+                                        section.fields,
+                                        `${pathOf(index())}.`,
+                                      )}
+                                    >
+                                      <For each={section.fields.filter(shows)}>
+                                        {(field) =>
+                                          renderField(field, createConditionalField(field, states))
+                                        }
+                                      </For>
+                                    </FieldSection>
+                                  )}
+                                </For>
+                              </Show>
+                            );
+                          }}
+                        </Show>
+                      </div>
+                    </Show>
+                  </li>
+                );
+              }}
+            </For>
+          </ol>
+        </PerLocaleBlocks>
       </Show>
       <Show when={props.field.list || blocks().length === 0}>
         <button
@@ -410,6 +587,43 @@ export function ComponentField(props: {
       />
       <SavePresetDialog controller={presetDialog} />
     </fieldset>
+  );
+}
+
+/**
+ * A localized field without blocks in this locale: when its fallback locale's draft has some,
+ * offers to copy them (as this locale's own, keeping their item ids).
+ */
+function FallbackBlocksOffer(props: {
+  entryId: Id<"entries">;
+  field: FieldDef;
+  /** The fallback locale's code and name. */
+  locale: string;
+  name: string;
+  disabled: boolean;
+  onCopy: (blocks: BlockValue[]) => void;
+}) {
+  const workspace = useWorkspace();
+  const draft = useQuery(() =>
+    convexQuery(api.entries.get, { entryId: props.entryId, stage: "DRAFT", locale: props.locale }),
+  );
+  const fallbackBlocks = () =>
+    blockValuesOf(
+      toFormValue(props.field, workspace().snapshot, draft.data?.data[props.field.apiId] ?? null),
+    );
+  return (
+    <Show when={fallbackBlocks().length > 0}>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2 dark:border-zinc-700">
+        <p class="m-0 min-w-0 flex-1 text-[0.8125rem] text-muted">
+          {props.name} has{" "}
+          {fallbackBlocks().length === 1 ? "1 block" : `${fallbackBlocks().length} blocks`} here.
+        </p>
+        <Button size="sm" disabled={props.disabled} onClick={() => props.onCopy(fallbackBlocks())}>
+          <Icon name="copy" class="size-3.5" />
+          Copy blocks from {props.name}
+        </Button>
+      </div>
+    </Show>
   );
 }
 

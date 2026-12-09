@@ -33,6 +33,7 @@ describe("Payload importer", () => {
       "Gallery:component",
       "PostsMeta:component",
       "PostsFaq:component",
+      "PostsHighlights:component",
       "HeaderNavItems:component",
     ]);
     expect(
@@ -53,6 +54,8 @@ describe("Payload importer", () => {
       "tags:enum[]",
       "location:location",
       "faq:component[]",
+      // Payload's localized array: rows per locale.
+      "highlights:component[]@",
     ]);
     const related = byApiId.Posts?.fields.find((field) => field.apiId === "related");
     expect(related?.config?.allowedModelIds).toEqual([byApiId.Posts?.id, byApiId.Pages?.id]);
@@ -91,20 +94,42 @@ describe("Payload importer", () => {
     const post = byId["posts:6650a1"];
     expect(post?.documents.DRAFT?.["*"]).toEqual({
       slug: "hello-payload",
+      // Shared blocks keep Payload's row ids; their translated text is in the locales.
       layout: [
-        { component: "Callout", data: { text: "Heads up", style: "warning" } },
-        { component: "Gallery", data: { images: ["media:m1"] } },
+        { id: "b1", component: "Callout", data: { style: "warning" } },
+        { id: "b2", component: "Gallery", data: { images: ["media:m1"] } },
       ],
-      meta: { component: "PostsMeta", data: { title: "Hello SEO", image: "media:m1" } },
+      meta: {
+        id: expect.stringMatching(/^cmp_[a-z0-9]{12}$/),
+        component: "PostsMeta",
+        data: { title: "Hello SEO", image: "media:m1" },
+      },
       publishedDate: "2026-03-04T12:00:00.000Z",
       readTime: 3,
       authors: ["authors:a1"],
       related: "pages:p1",
       tags: ["payload", "how_to"],
       location: { lat: 52.52, lng: 13.4 },
-      faq: [{ component: "PostsFaq", data: { question: "Why?", answer: "Because." } }],
+      faq: [{ id: "f1", component: "PostsFaq", data: { question: "Why?", answer: "Because." } }],
     });
-    expect(post?.documents.DRAFT?.de).toEqual({ title: "Hallo Payload" });
+    expect(post?.documents.DRAFT?.de).toEqual({
+      title: "Hallo Payload",
+      layout: [
+        { id: "b1", component: "Callout", data: { text: "Achtung" } },
+        { id: "b2", component: "Gallery", data: {} },
+      ],
+      highlights: [
+        { id: "h2", component: "PostsHighlights", data: { label: "Schnell" } },
+        { id: "h3", component: "PostsHighlights", data: { label: "Leicht" } },
+      ],
+    });
+    expect(post?.documents.DRAFT?.en?.layout).toEqual([
+      { id: "b1", component: "Callout", data: { text: "Heads up" } },
+      { id: "b2", component: "Gallery", data: {} },
+    ]);
+    expect(post?.documents.DRAFT?.en?.highlights).toEqual([
+      { id: "h1", component: "PostsHighlights", data: { label: "Fast" } },
+    ]);
     expect(post?.documents.DRAFT?.en?.content).toEqual({
       type: "doc",
       content: [
@@ -148,7 +173,13 @@ describe("Payload importer", () => {
     });
     expect(byId["authors:a2"]?.documents.DRAFT?.["*"]).toEqual({ name: "Lu" });
     expect(byId["global:header"]?.documents.PUBLISHED?.["*"]).toEqual({
-      navItems: [{ component: "HeaderNavItems", data: { label: "About us", link: "pages:p1" } }],
+      navItems: [
+        {
+          id: "n1",
+          component: "HeaderNavItems",
+          data: { label: "About us", link: "pages:p1" },
+        },
+      ],
     });
     expect(bundle.assets).toEqual([
       {

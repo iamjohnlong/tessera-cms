@@ -19,13 +19,15 @@ A project opens on its home page, for the environment you're in. It greets you, 
 
 ## Translation status
 
-For each locale other than the default, over the models that have localized fields:
+For each locale other than the default, over the models that have localized fields (localized fields inside their blocks count):
 
 - **Up to date**: the entry has content in the locale, and the default locale's draft wasn't saved after it.
 - **Outdated**: the entry has content in the locale, but the default locale's draft was saved after the locale's. The default locale may have changed something this locale should follow.
 - **Missing**: the entry has no content in the locale yet ("Not translated" in the entry's Details).
 
 These are the same statuses the entry's Details card shows per locale, counted over drafts. Trashed entries aren't counted, and entries your content permissions don't let you read are skipped.
+
+The widget also counts **values**: how many localized values the sampled entries have in the default locale, and how many of those the locale has its own translation of. Each top-level localized field counts once, each localized field inside a shared block counts once per block, and a localized block list counts as one value.
 
 **Accuracy.** To stay cheap enough for a live page, the widget looks at the 100 most recently edited drafts of those models (shared between them), and says "Based on the 100 most recently edited of N entries" when there are more. "Outdated" compares save times: any save of the default locale counts, even one that didn't change a localized field, so it can over-report; it never misses a change.
 

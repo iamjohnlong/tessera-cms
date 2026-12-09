@@ -409,3 +409,211 @@ describe("import", { timeout: 30_000 }, () => {
     expect((await client(t, "tsr_nope")("GET", "export")).status).toBe(401);
   });
 });
+
+/** A quote block: its text is translated, its author shared. */
+const quote: ModelDef = {
+  id: "mdl_quote",
+  apiId: "Quote",
+  pluralApiId: "Quotes",
+  displayName: "Quote",
+  kind: "component",
+  fields: [
+    field({ id: "fld_q_text", apiId: "text", type: "text", localized: true }),
+    field({ id: "fld_q_author", apiId: "author", type: "string" }),
+  ],
+};
+/** Shared blocks with translated text, and a block list of its own per locale. */
+const page: ModelDef = {
+  id: "mdl_page",
+  apiId: "Page",
+  pluralApiId: "Pages",
+  displayName: "Page",
+  kind: "model",
+  fields: [
+    field({ id: "fld_p_title", apiId: "title", type: "string", localized: true }),
+    field({
+      id: "fld_p_blocks",
+      apiId: "blocks",
+      type: "component",
+      list: true,
+      config: { allowedComponentIds: ["mdl_quote"] },
+    }),
+    field({
+      id: "fld_p_aside",
+      apiId: "aside",
+      type: "component",
+      list: true,
+      localized: true,
+      config: { allowedComponentIds: ["mdl_quote"] },
+    }),
+  ],
+};
+const quoteItem = (id: string, data: Record<string, unknown>) => ({ id, component: "Quote", data });
+
+async function withGerman(owner: SessionClient, environmentId: Id<"environments">) {
+  await owner.mutation(api.environments.updateLocales, {
+    environmentId,
+    defaultLocale: "en",
+    locales: [
+      { code: "en", displayName: "English", fallbacks: [] },
+      { code: "de", displayName: "German", fallbacks: ["en"] },
+    ],
+  });
+}
+
+/** A fresh project with the exported schema and en/de, and a token that imports into it. */
+async function copyProject(owner: SessionClient, t: Backend, snapshot: unknown) {
+  const copyId = await owner.mutation(api.projects.create, { name: "Copy", slug: "copy" });
+  const [copyEnvironment] = await owner.query(api.environments.listByProject, {
+    projectId: copyId,
+  });
+  if (!copyEnvironment) throw new Error("copy has an environment");
+  await withGerman(owner, copyEnvironment._id);
+  const call = client(t, await token(owner, copyEnvironment._id, ALL));
+  const live = await call("GET", "schema");
+  const { ops } = mergeSchemas(live.body.snapshot, snapshot as never);
+  await call("POST", "schema/apply", { baseSchemaVersion: live.body.schemaVersion, ops });
+  const importAll = async (source: string, entries: BundleEntry[]) => {
+    for (const pass of ["create", "link"] as const) {
+      const results = (await call("POST", "import/entries", { source, pass, entries })).body;
+      expect(results.map((result: { status: string }) => result.status)).not.toContain("failed");
+    }
+    return (await call("POST", "import/entries", { source, pass: "create", entries })).body.map(
+      (result: { entryId: Id<"entries"> }) => result.entryId,
+    ) as Id<"entries">[];
+  };
+  return { environmentId: copyEnvironment._id, importAll };
+}
+
+describe("translated components", { timeout: 30_000 }, () => {
+  it("export each locale's own inner values by item id and import them back", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    await withGerman(owner, environmentId);
+    await changeSchema(owner, environmentId, [
+      { op: "createModel", model: quote },
+      { op: "createModel", model: page },
+    ]);
+    const entryId = await owner.mutation(api.entries.create, {
+      environmentId,
+      modelApiId: "Page",
+      data: {
+        title: "Home",
+        blocks: [
+          quoteItem("cmp_one", { text: "One", author: "Ada" }),
+          quoteItem("cmp_two", { text: "Two", author: "Bob" }),
+        ],
+        aside: [quoteItem("cmp_hello", { text: "Hello", author: "Cy" })],
+      },
+    });
+    await owner.mutation(api.entries.update, {
+      entryId,
+      locale: "de",
+      data: {
+        title: "Start",
+        blocks: [
+          quoteItem("cmp_one", { text: "Eins", author: "Ada" }),
+          quoteItem("cmp_two", { author: "Bob" }),
+        ],
+        aside: [quoteItem("cmp_hallo", { text: "Hallo" }), quoteItem("cmp_welt", { text: "Welt" })],
+      },
+    });
+    await owner.mutation(api.entries.publish, { entryId });
+    // The draft moves on in German after publishing.
+    await owner.mutation(api.entries.update, {
+      entryId,
+      locale: "de",
+      data: {
+        blocks: [
+          quoteItem("cmp_one", { text: "Eins!", author: "Ada" }),
+          quoteItem("cmp_two", { text: "Zwei", author: "Bob" }),
+        ],
+      },
+    });
+
+    const exported = await exportAll(
+      client(t, await token(owner, environmentId, ["content:read"])),
+    );
+    const [entry] = exported.entries;
+    expect(exported.entries).toHaveLength(1);
+    // "*" holds the shared items without their translated text; each locale its own values.
+    expect(entry?.documents.PUBLISHED).toEqual({
+      "*": {
+        blocks: [quoteItem("cmp_one", { author: "Ada" }), quoteItem("cmp_two", { author: "Bob" })],
+      },
+      en: {
+        title: "Home",
+        blocks: [quoteItem("cmp_one", { text: "One" }), quoteItem("cmp_two", { text: "Two" })],
+        aside: [quoteItem("cmp_hello", { text: "Hello", author: "Cy" })],
+      },
+      de: {
+        title: "Start",
+        blocks: [quoteItem("cmp_one", { text: "Eins" }), quoteItem("cmp_two", {})],
+        aside: [quoteItem("cmp_hallo", { text: "Hallo" }), quoteItem("cmp_welt", { text: "Welt" })],
+      },
+    });
+
+    const copy = await copyProject(owner, t, exported.header.snapshot);
+    const [copyId] = await copy.importAll("tessera:demo/main", exported.entries);
+    if (!copyId) throw new Error("the entry was imported");
+    for (const stage of ["DRAFT", "PUBLISHED"]) {
+      for (const locale of ["en", "de"]) {
+        const read = (id: Id<"entries">) =>
+          owner.query(api.entries.get, { entryId: id, stage, locale });
+        expect((await read(copyId))?.data, `${stage} ${locale}`).toEqual(
+          (await read(entryId))?.data,
+        );
+      }
+    }
+    // Fallback still works: the published German second block reads the English text.
+    const publishedDe = await owner.query(api.entries.get, {
+      entryId: copyId,
+      stage: "PUBLISHED",
+      locale: "de",
+    });
+    expect(publishedDe?.data.blocks).toEqual([
+      quoteItem("cmp_one", { text: "Eins", author: "Ada" }),
+      quoteItem("cmp_two", { text: "Two", author: "Bob" }),
+    ]);
+  });
+
+  it("reads older bundles: items get ids, inner values in * are the default locale's", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [
+      { op: "createModel", model: quote },
+      { op: "createModel", model: page },
+    ]);
+    const snapshot = await owner.query(api.models.getSnapshot, { environmentId });
+    const copy = await copyProject(owner, t, snapshot.snapshot);
+    // A version 3 entry: components without ids, every inner value in "*".
+    const blocks = [{ component: "Quote", data: { text: "One", author: "Ada" } }];
+    const [copyId] = await copy.importAll("v3", [
+      {
+        id: "old",
+        model: "Page",
+        documents: {
+          DRAFT: { "*": { blocks }, en: { title: "Home" }, de: { title: "Start" } },
+          PUBLISHED: { "*": { blocks }, en: { title: "Home" }, de: { title: "Start" } },
+        },
+      },
+    ]);
+    if (!copyId) throw new Error("the entry was imported");
+    const read = (stage: string, locale: string) =>
+      owner.query(api.entries.get, { entryId: copyId, stage, locale });
+    const draft = (await read("DRAFT", "en"))?.data.blocks as { id: string }[];
+    expect(draft[0]?.id).toMatch(/^cmp_[a-z0-9]{12}$/);
+    // The same item in both stages, and German falls back to the English text.
+    expect((await read("PUBLISHED", "de"))?.data.blocks).toEqual([
+      quoteItem(draft[0]?.id ?? "", { text: "One", author: "Ada" }),
+    ]);
+    const docs = await t.run((ctx) =>
+      ctx.db
+        .query("entryDocuments")
+        .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", copyId).eq("stage", "DRAFT"))
+        .collect(),
+    );
+    // Only English holds the text: German has no value of its own.
+    expect(JSON.stringify(docs.find((doc) => doc.locale === "de")?.data)).not.toContain("One");
+  });
+});

@@ -67,13 +67,8 @@ function EntryGroup(props: { suggestions: Suggestion[]; showEntry: boolean }) {
       const result = await approve({ suggestionIds: approvable().map((item) => item._id) });
       const [failure] = result.failed;
       // The open editor puts approved values in its form (components/entries/restoredValues).
-      const byLocale = new Map<string, Record<string, unknown>>();
-      for (const item of approvable()) {
-        if (!item.fieldApiId || result.failed.some((failed) => failed.id === item._id)) continue;
-        byLocale.set(item.locale, { ...byLocale.get(item.locale), [item.fieldApiId]: item.after });
-      }
-      for (const [locale, data] of byLocale) {
-        announceRestored({ entryId: first().entryId, locale, data, at: Date.now() });
+      for (const written of result.written) {
+        announceRestored({ ...written, at: Date.now() });
       }
       toast(
         `Approved ${result.approved} ${result.approved === 1 ? "change" : "changes"}${result.failed.length > 0 ? `, ${result.failed.length} not` : ""}`,
@@ -87,7 +82,7 @@ function EntryGroup(props: { suggestions: Suggestion[]; showEntry: boolean }) {
   };
   return (
     <li class="flex flex-col gap-2.5">
-      <div class="flex min-h-8 items-center gap-2">
+      <div class="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
         <Show when={props.showEntry}>
           <EntryTitle entryId={first().entryId} modelApiId={first().modelApiId} />
         </Show>
@@ -129,7 +124,7 @@ function EntryTitle(props: { entryId: Id<"entries">; modelApiId: string | null }
   const model = () =>
     workspace().snapshot.models.find((candidate) => candidate.apiId === props.modelApiId);
   return (
-    <span class="flex min-w-0 items-center gap-2">
+    <span class="flex max-w-full min-w-40 items-center gap-2">
       <Icon name="fileText" class="size-4 shrink-0 text-muted" />
       <Loading fallback={<Skeleton class="h-4 w-40" />}>
         <Show
@@ -167,12 +162,21 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
     workspace().snapshot.models.find((candidate) => candidate.id === props.suggestion.modelId);
   const field = (): FieldDef | undefined =>
     model()?.fields.find((candidate) => candidate.id === props.suggestion.fieldId);
+  // A value inside a block: its component and field (convex/agentSuggestions.ts `target`).
+  const component = (): ModelDef | undefined =>
+    workspace().snapshot.models.find(
+      (candidate) => candidate.id === props.suggestion.target?.componentId,
+    );
+  const inner = (): FieldDef | undefined =>
+    component()?.fields.find((candidate) => candidate.id === props.suggestion.target?.fieldId);
+  /** Where a value inside blocks is, by block type and position: "Blocks › Hero #2 › Heading". */
+  const where = () => props.suggestion.target?.labels.join(" › ");
   const change = () => {
-    const current = model();
-    const target = field();
-    if (!current || !target || props.suggestion.after === undefined) return undefined;
+    const owner = props.suggestion.target ? component() : model();
+    const target = props.suggestion.target ? inner() : field();
+    if (!owner || !target || props.suggestion.after === undefined) return undefined;
     const [found] = diffEntryData(
-      { ...current, fields: [target] },
+      { ...owner, fields: [target] },
       workspace().snapshot,
       { [target.apiId]: props.suggestion.before ?? null },
       { [target.apiId]: props.suggestion.after },
@@ -188,16 +192,11 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
       if (kind === "approve") {
         const result = await approve({ suggestionIds: [props.suggestion._id] });
         const [failure] = result.failed;
-        const apiId = props.suggestion.fieldApiId;
         if (failure) toast("Not approved", { description: failure.message });
         else {
-          if (apiId) {
-            announceRestored({
-              entryId: props.suggestion.entryId,
-              locale: props.suggestion.locale,
-              data: { [apiId]: props.suggestion.after },
-              at: Date.now(),
-            });
+          // The open editor puts the saved values in its form (components/entries/restoredValues).
+          for (const written of result.written) {
+            announceRestored({ ...written, at: Date.now() });
           }
           toast(`${props.suggestion.title}: approved`, { description: "Saved to the draft." });
         }
@@ -211,7 +210,7 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
     }
   };
   const label = () => {
-    const name = field()?.displayName;
+    const name = where() ?? field()?.displayName;
     return name && name !== props.suggestion.title
       ? `${props.suggestion.title} (${name})`
       : props.suggestion.title;
@@ -226,9 +225,13 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
         >
           <Icon name="search" class="size-3.5 text-muted" />
         </Show>
-        <span class="text-[0.8125rem] font-medium">{props.suggestion.title}</span>
-        <Show when={props.suggestion.kind === "finding" && field()}>
-          {(found) => <span class="text-xs text-muted">{found().displayName}</span>}
+        <span class="text-[0.8125rem] font-medium">
+          {props.suggestion.kind === "change"
+            ? (where() ?? props.suggestion.title)
+            : props.suggestion.title}
+        </span>
+        <Show when={props.suggestion.kind === "finding" && (where() ?? field()?.displayName)}>
+          {(name) => <span class="text-xs text-muted">{name()}</span>}
         </Show>
         <Show when={props.suggestion.kind === "finding"}>
           <Badge tone={SEVERITY_TONES[props.suggestion.severity]}>
@@ -239,7 +242,7 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
                 : "Info"}
           </Badge>
         </Show>
-        <Show when={locales() && (field()?.localized ?? false)}>
+        <Show when={locales() && (field()?.localized || inner()?.localized)}>
           <Badge>
             <Icon name="globe" class="size-3" />
             {props.suggestion.locale}

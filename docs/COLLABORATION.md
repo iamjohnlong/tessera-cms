@@ -15,7 +15,13 @@ Several people can edit the same entry at once. What they change shows up for th
 
 **Other fields merge field by field.** The editor saves only the fields you changed, so two people editing different fields of the same entry both keep their changes. Changes others save come into your form as they land, except in the field you're in: those wait until you leave it. A field someone else just changed shows **Updated by …** for a few seconds.
 
-**Same-field conflicts: the last save wins.** If someone saves a field you're also changing, your version stays in the form and replaces theirs when it saves. The field shows **Updated by …** in amber, so you know whose change you're replacing.
+**Blocks merge block by block.** A block list (a component field) merges finer than a whole field: by block id, and inside each block field by field, nested block lists included. Two people can edit different fields of the same block, or one can reorder, add or remove blocks while the other edits text, and both keep their changes, even when they save in the same second: each save sends what the editor last saw of the block list, and the server applies only what that person changed onto what it holds now.
+
+- **Order.** Blocks you moved or added go right after the block before them in your list; every other block stays where the other save put it. So your reorder and their reorder of other blocks both apply. A block both of you moved goes where the later save put it.
+- **Removed blocks.** A block one person removed is gone, unless the other changed it meanwhile: then the later save decides (a later edit keeps the block, a later removal removes it).
+- Saves through the Content API, imports and other tools send whole fields and replace what's there, as before; `entries.update` takes the merge bases as `bases` (component field apiId → the value last read, the locale's own view).
+
+**Same-field conflicts: the last save wins.** If someone saves a field you're also changing (or the same field of the same block), your version stays in the form and replaces theirs when it saves. The field shows **Updated by …** in amber, so you know whose change you're replacing.
 
 **Limits**
 

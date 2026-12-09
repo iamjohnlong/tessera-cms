@@ -1,4 +1,4 @@
-import type { ModelDef, SchemaSnapshot } from "@tessera/core";
+import { type ModelDef, type SchemaSnapshot, searchableLocations } from "@tessera/core";
 import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -131,9 +131,15 @@ export async function loadSemanticSettings(
     .unique();
 }
 
-/** Whether a model can be indexed: entries (not components) with searchable fields. */
-export const isSearchableModel = (model: ModelDef) =>
-  model.kind !== "component" && model.fields.some((field) => field.searchable);
+/**
+ * Whether a model can be indexed: entries (not components) with searchable fields, inside
+ * their components too (docs/LOCALIZATION.md: per locale, their own text).
+ */
+export function isSearchableModel(model: ModelDef, snapshot: SchemaSnapshot): boolean {
+  if (model.kind === "component") return false;
+  const found = searchableLocations(model, snapshot);
+  return found.neutral || found.localized;
+}
 
 /** The models the settings index: the chosen ones, else every searchable one. */
 export function indexedModels(
@@ -142,7 +148,8 @@ export function indexedModels(
 ): ModelDef[] {
   return snapshot.models.filter(
     (model) =>
-      isSearchableModel(model) && (!settings?.modelIds || settings.modelIds.includes(model.id)),
+      isSearchableModel(model, snapshot) &&
+      (!settings?.modelIds || settings.modelIds.includes(model.id)),
   );
 }
 

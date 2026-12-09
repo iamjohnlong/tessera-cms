@@ -59,22 +59,22 @@ Importing a bundle into the environment it was exported from makes copies of its
 
 `tessera import --from <source>` converts the source's export into a bundle and imports it. With `--out bundle.zip`, it only writes the bundle (downloading asset files into it), so you can look at it or import it later.
 
-| Source     | Command                                                                                                                            | Notes                                                                                                                                                                                                                                                                                                        |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Contentful | `tessera import --from contentful ./export.json`                                                                                   | The JSON of `contentful space export`. Content types become models; Symbol fields with an `in` validation become enumerations; slug and Markdown editors become slug and Markdown fields; rich text becomes ProseMirror. Archived entries are left out.                                                      |
-| Sanity     | `tessera import --from sanity ./production.tar.gz` (or `./data.ndjson`)                                                            | A `sanity dataset export`. The schema is inferred from the documents: every `_type` becomes a model, named object types components, references, slugs, images and geopoints their Tessera kinds, Portable Text rich text. `drafts.` documents are drafts. `--source-locale` sets the locale (default `en`).  |
-| WordPress  | `tessera import --from wordpress ./site.xml`                                                                                       | A WXR file (Tools → Export). Posts, pages, authors, categories and tags (as models, or enumerations with `--taxonomies enum`); attachments become assets and featured images asset fields; HTML becomes rich text. Published posts are published; drafts, pending and private posts stay drafts.             |
-| Strapi 5   | `tessera import --from strapi --source-url https://cms.example.com --source-token …`                                               | Reads the content-type builder and every document in each status and locale with a full-access API token. Components and dynamic zones become components; media assets; the blocks editor rich text. Relations are read one level deep (`populate=*`).                                                       |
-| Payload    | `tessera import --from payload --payload-config config.json --source-url https://cms.example.com --source-token "users API-Key …"` | `config.json` holds the config's `collections`, `globals` and `localization` as JSON. Content comes from the REST API, or from a JSON dump given as the file (`{ collections: { posts: [...] }, globals: {...} }`, read with `locale=all`). Upload collections become assets; auth collections are left out. |
-| Hygraph    | `tessera import --from hygraph --source-url https://…/content/…/master --source-token …`                                           | The Content API with a token that reads drafts. The schema comes from introspection; entries are read per model in DRAFT and PUBLISHED with their localizations. Rich text is read as its AST.                                                                                                               |
+| Source     | Command                                                                                                                            | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contentful | `tessera import --from contentful ./export.json`                                                                                   | The JSON of `contentful space export`. Content types become models; Symbol fields with an `in` validation become enumerations; slug and Markdown editors become slug and Markdown fields; rich text becomes ProseMirror. Archived entries are left out. Contentful has no components: linked entries stay entries (references), each with its own localized fields.                                                                                                                                                                                                                                                                         |
+| Sanity     | `tessera import --from sanity ./production.tar.gz` (or `./data.ndjson`)                                                            | A `sanity dataset export`. The schema is inferred from the documents: every `_type` becomes a model, named object types components, references, slugs, images and geopoints their Tessera kinds, Portable Text rich text. `drafts.` documents are drafts. Internationalized arrays (`sanity-plugin-internationalized-array`) become localized fields: inside objects and array items, translated fields of shared components (items keep their `_key` as id); an internationalized array of objects, a component field with items per locale. `--source-locale` sets the default locale (default `en`, else the first one the content has). |
+| WordPress  | `tessera import --from wordpress ./site.xml`                                                                                       | A WXR file (Tools → Export). Posts, pages, authors, categories and tags (as models, or enumerations with `--taxonomies enum`); attachments become assets and featured images asset fields; HTML becomes rich text. Published posts are published; drafts, pending and private posts stay drafts.                                                                                                                                                                                                                                                                                                                                            |
+| Strapi 5   | `tessera import --from strapi --source-url https://cms.example.com --source-token …`                                               | Reads the content-type builder and every document in each status and locale with a full-access API token. Components and dynamic zones become components; media assets; the blocks editor rich text. Relations are read one level deep (`populate=*`). In a localized content type, components and dynamic zones are per locale (localized component fields), as in Strapi, unless their attribute isn't localized.                                                                                                                                                                                                                         |
+| Payload    | `tessera import --from payload --payload-config config.json --source-url https://cms.example.com --source-token "users API-Key …"` | `config.json` holds the config's `collections`, `globals` and `localization` as JSON. Content comes from the REST API, or from a JSON dump given as the file (`{ collections: { posts: [...] }, globals: {...} }`, read with `locale=all`). Upload collections become assets; auth collections are left out. A localized array or blocks field has its rows per locale (a localized component field); localized fields inside a shared group, array or blocks field are translated per row, and rows keep their ids.                                                                                                                        |
+| Hygraph    | `tessera import --from hygraph --source-url https://…/content/…/master --source-token …`                                           | The Content API with a token that reads drafts. The schema comes from introspection; entries are read per model in DRAFT and PUBLISHED with their localizations. Rich text is read as its AST. Component instances keep their ids; a localized component field has its items per locale, and components with localized fields are read again in each locale for their translations.                                                                                                                                                                                                                                                         |
 
 Every importer reports what it couldn't carry over, such as images inside rich text (Tessera's rich text holds text and entry embeds; images belong in asset fields), and field names Tessera reserves (`publishedAt` becomes `sourcePublishedAt`).
 
-## The bundle format (version 3)
+## The bundle format (version 4)
 
 | File               | Holds                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`    | `format: "tessera-bundle"`, `version: 3`, `createdAt`, `source` and `counts` (models, enumerations, entries, assets, terms).                                                                          |
+| `manifest.json`    | `format: "tessera-bundle"`, `version: 4`, `createdAt`, `source` and `counts` (models, enumerations, entries, assets, terms).                                                                          |
 | `schema.json`      | The schema snapshot: models (with components), enumerations and taxonomies, with their stable ids, as `tessera pull` knows it.                                                                        |
 | `environment.json` | `defaultLocale`, `locales` (`code`, `displayName`, `fallbacks`) and `stages` (`apiId`, `displayName`, `color`); version 3 adds `segments` (`apiId`, `name`, `description`) and `maxVariantsPerEntry`. |
 | `entries.jsonl`    | One entry per line (below).                                                                                                                                                                           |
@@ -101,9 +101,55 @@ An entry:
 }
 ```
 
-`documents` maps stage → locale → data. Locale `*` holds the fields that aren't localized and is there for every stage the entry is in; locale codes hold the localized fields. Data is keyed by field apiId, in the shapes the content APIs use: references and rich text embeds (`{ "type": "embed", "attrs": { "entryId": … } }`) hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enumerations value apiIds, components `{ "component": "<apiId>", "data": { … } }`, rich text ProseMirror JSON. Entries of hierarchical models have `parent` (the parent entry's id in the source; absent at the top level) and `position` (the order among siblings).
+`documents` maps stage → locale → data. Locale `*` holds the fields that aren't localized and is there for every stage the entry is in; locale codes hold the localized fields. Data is keyed by field apiId, in the shapes the content APIs use: references and rich text embeds (`{ "type": "embed", "attrs": { "entryId": … } }`) hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enumerations value apiIds, components `{ "id": "cmp_…", "component": "<apiId>", "data": { … } }`, rich text ProseMirror JSON. Entries of hierarchical models have `parent` (the parent entry's id in the source; absent at the top level) and `position` (the order among siblings).
 
-Version 3 adds `variants` to entries that have [variants](./VARIANTS.md), in their order: `{ "id", "name"?, "segments": ["vip"], "documents" }`, where `segments` are segment apiIds and `documents` has the entry's shape with only variant fields. Tessera reads bundles of versions 1 to 3; older ones have no segments or variants.
+Version 3 adds `variants` to entries that have [variants](./VARIANTS.md), in their order: `{ "id", "name"?, "segments": ["vip"], "documents" }`, where `segments` are segment apiIds and `documents` has the entry's shape with only variant fields. Version 4 adds component item ids and [translated components](#translated-components). Tessera reads bundles of versions 1 to 4; older ones have no segments, variants or translated components.
+
+### Translated components
+
+A component field that isn't localized has [shared items with translated fields](./LOCALIZATION.md#translating-components). In a bundle, `*` holds its items (the structure): each with its `id`, `component` and the fields that aren't localized. Each locale's document holds the same field with the same items, by `id`, holding only that locale's own values of their localized fields; a locale without values of its own in the field leaves it out. A localized component field is a localized field like any other: each locale's document holds its whole value.
+
+```json
+{
+  "id": "k58c…",
+  "model": "Page",
+  "documents": {
+    "DRAFT": {
+      "*": {
+        "blocks": [
+          { "id": "cmp_k3j9x0abc123", "component": "Hero", "data": { "image": "k99d…" } },
+          { "id": "cmp_7fz1m2qq0d9w", "component": "Hero", "data": { "image": "k99e…" } }
+        ]
+      },
+      "en": {
+        "title": "Home",
+        "blocks": [
+          { "id": "cmp_k3j9x0abc123", "component": "Hero", "data": { "heading": "Welcome" } },
+          { "id": "cmp_7fz1m2qq0d9w", "component": "Hero", "data": { "heading": "Our story" } }
+        ],
+        "promos": [
+          {
+            "id": "cmp_p0m4x8t2k1aa",
+            "component": "Hero",
+            "data": { "heading": "Spring sale", "image": "k99f…" }
+          }
+        ]
+      },
+      "de": {
+        "title": "Startseite",
+        "blocks": [
+          { "id": "cmp_k3j9x0abc123", "component": "Hero", "data": { "heading": "Willkommen" } },
+          { "id": "cmp_7fz1m2qq0d9w", "component": "Hero", "data": {} }
+        ]
+      }
+    }
+  }
+}
+```
+
+Here `blocks` is shared (German has no heading of its own for the second block, so it falls back) and `promos` is localized (only English has promos). Importing writes each locale's view, `*`'s items with that locale's values, through the usual write path, so the item ids carry over and every locale's translations stay with their items.
+
+Reading older bundles: items without an `id` (every version before 4, and items an importer has no id for) get one made from the entry's id and the item's position, the same in every stage, locale and run, so a locale's item without an id is the one at the same place in `*`. Localized fields of components found inside `*`'s items (bundles from before components could be translated) become the default locale's values, which the other locales fall back to.
 
 A taxonomy term:
 

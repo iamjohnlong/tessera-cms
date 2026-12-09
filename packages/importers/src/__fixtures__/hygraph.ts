@@ -70,6 +70,7 @@ export const introspection = {
             field("venue", named("OBJECT", "Location")),
             field("tags", list(named("SCALAR", "String"))),
             field("rating", named("SCALAR", "Int")),
+            field("sidebar", list(named("UNION", "PostBlocks"))),
             field("localizations", list(named("OBJECT", "Post"))),
             field("history", list(named("OBJECT", "Version"))),
           ],
@@ -169,7 +170,17 @@ export const introspection = {
           inputFields: [
             { name: "title", type: named("SCALAR", "String") },
             { name: "body", type: named("SCALAR", "RichTextAST") },
+            { name: "sidebar", type: list(named("UNION", "PostBlocks")) },
           ],
+          interfaces: null,
+          enumValues: null,
+          possibleTypes: null,
+        },
+        {
+          kind: "INPUT_OBJECT",
+          name: "CalloutCreateLocalizationDataInput",
+          fields: null,
+          inputFields: [{ name: "text", type: named("SCALAR", "String") }],
           interfaces: null,
           enumValues: null,
           possibleTypes: null,
@@ -212,10 +223,15 @@ const post = {
   slug: "hello-hygraph",
   category: "HOW_TO",
   author: { __typename: "Author", id: "author1" },
-  seo: { __typename: "Seo", metaTitle: "Hello SEO" },
+  seo: { __typename: "Seo", id: "seo1", metaTitle: "Hello SEO" },
   blocks: [
-    { __typename: "Callout", text: "Careful" },
-    { __typename: "Quote", quote: "Content is king", by: { __typename: "Author", id: "author1" } },
+    { __typename: "Callout", id: "cal1", text: "Careful" },
+    {
+      __typename: "Quote",
+      id: "quo1",
+      quote: "Content is king",
+      by: { __typename: "Author", id: "author1" },
+    },
   ],
   cover: { id: "asset1" },
   accent: { hex: "#ff6600" },
@@ -224,14 +240,33 @@ const post = {
   rating: 5,
 };
 
-/** Entries by `<query field>:<stage>`. */
+/** The shared blocks as German reads them: the callout's own text, the quote untranslated. */
+const germanBlocks = (text: string | null) => [
+  { __typename: "Callout", id: "cal1", text },
+  { __typename: "Quote", id: "quo1", quote: "Content is king" },
+];
+
+/** Entries by `<query field>:<stage>`, and `:<locale>` as other locales read them. */
 export const entries: Record<string, unknown[]> = {
   "posts:DRAFT": [
     {
       ...post,
       localizations: [
-        { locale: "en", title: "Hello Hygraph", body: { raw } },
-        { locale: "de_CH", title: "Grüezi Hygraph", body: null },
+        {
+          locale: "en",
+          title: "Hello Hygraph",
+          body: { raw },
+          sidebar: [{ __typename: "Callout", id: "cal2", text: "Hi" }],
+        },
+        {
+          locale: "de_CH",
+          title: "Grüezi Hygraph",
+          body: null,
+          sidebar: [
+            { __typename: "Callout", id: "cal3", text: "Hoi" },
+            { __typename: "Callout", id: "cal4", text: "Zäme" },
+          ],
+        },
       ],
     },
     {
@@ -251,9 +286,11 @@ export const entries: Record<string, unknown[]> = {
       localizations: [{ locale: "en", title: "Draft only", body: null }],
     },
   ],
+  "posts:DRAFT:de_CH": [{ id: "post1", blocks: germanBlocks("Achtung") }, { id: "post2" }],
   "posts:PUBLISHED": [
     { ...post, rating: 4, localizations: [{ locale: "en", title: "Hello Hygraph", body: null }] },
   ],
+  "posts:PUBLISHED:de_CH": [{ id: "post1", blocks: germanBlocks(null) }],
   "authors:DRAFT": [
     {
       id: "author1",

@@ -418,7 +418,7 @@ const ARTICLE: ModelDef = {
 
 describe("search document mapping", () => {
   it("maps title, slug, text, facets, term paths and dates", () => {
-    const fieldIds = defaultSearchFieldIds(ARTICLE);
+    const fieldIds = defaultSearchFieldIds(ARTICLE, { models: [ARTICLE], enumerations: [] });
     // Not searchable text and JSON aren't synced unless chosen.
     expect(fieldIds).not.toContain("fld_a_secret");
     expect(fieldIds).not.toContain("fld_a_meta");
@@ -427,6 +427,7 @@ describe("search document mapping", () => {
       entryId: "e1",
       model: ARTICLE,
       fields: ARTICLE.fields.filter((candidate) => fieldIds.includes(candidate.id)),
+      snapshot: { models: [ARTICLE], enumerations: [] },
       stage: "PUBLISHED",
       locale: "en",
       data: {

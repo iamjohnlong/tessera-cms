@@ -47,6 +47,8 @@ How they behave:
 | Required field editors can't fill         | error (hidden) / warning | a required (or required-when) field that's hidden, read-only or API-only in the Studio and has no initial value                    | make it editable                   |
 | Condition on a field editors can't set    | warning                  | a condition reading a hidden, read-only or API-only field                                                                          | —                                  |
 | Required-when on an always required field | note                     | a required-when condition on a field that's always required                                                                        | remove the condition               |
+| Localized inner field ignored             | note                     | a localized component field whose components have localized fields: each locale has its own items, so those flags do nothing       | —                                  |
+| Localized component without text          | note                     | a localized component field whose components hold no text: each locale keeps a copy of the same items                              | share the items (not localized)    |
 
 The same check is available to:
 

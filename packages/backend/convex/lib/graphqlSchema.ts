@@ -151,6 +151,8 @@ export interface Source {
   origin?: ValueOrigin;
   /** Variants (lib/variants.ts): set on a variant's own type (`PostVariant`). */
   variant?: VariantView;
+  /** A component item's stable id (docs/LOCALIZATION.md). */
+  itemId?: string;
 }
 
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
@@ -581,9 +583,12 @@ export function buildContentSchema(
       const origin = originOf(source);
       return {
         typeName: item.component,
+        ...(item.id === undefined ? {} : { itemId: item.id }),
         data: item.data as ApiData,
         scope: source.scope,
-        ...(origin ? { origin: { ...origin, path: fieldPath(origin, field.apiId, index) } } : {}),
+        ...(origin
+          ? { origin: { ...origin, path: fieldPath(origin, field.apiId, index, item.id) } }
+          : {}),
       } satisfies Source;
     }
     if (field.type === "taxonomy") return await termSource(item, source.scope);
@@ -770,7 +775,7 @@ export function buildContentSchema(
               );
             }
             // Semantic search: the entries closest in meaning (docs/SEMANTIC-SEARCH.md).
-            if (isSearchableModel(model)) {
+            if (isSearchableModel(model, snapshot)) {
               fields.related = relatedField({
                 snapshot,
                 type: RelatedEntryType,
@@ -802,6 +807,12 @@ export function buildContentSchema(
                   ),
               };
             }
+          } else {
+            fields.id = {
+              type: nonNull(GraphQLID),
+              description: "The item's stable id, unique within its entry and kept across locales.",
+              resolve: (s) => s.itemId,
+            };
           }
           for (const field of model.fields) {
             // A reference only to models this request can't see isn't part of its schema.

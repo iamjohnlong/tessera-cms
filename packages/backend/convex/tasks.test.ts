@@ -372,7 +372,17 @@ describe("dashboard widgets", () => {
       models: [{ apiId: "Post", displayName: "Post" }],
       sampled: 3,
       total: 3,
-      locales: [{ code: "de", displayName: "German", translated: 2, outdated: 1, missing: 1 }],
+      locales: [
+        {
+          code: "de",
+          displayName: "German",
+          translated: 2,
+          outdated: 1,
+          missing: 1,
+          // Three English titles, two of them with a German one.
+          values: { source: 3, translated: 2 },
+        },
+      ],
     });
   });
 

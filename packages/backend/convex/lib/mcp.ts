@@ -295,7 +295,7 @@ const TOOLS: Tool[] = [
   {
     name: "create_entry",
     description:
-      "Creates a draft entry from field values by apiId. References and assets take ids; rich text takes ProseMirror JSON. A singleton's entry is created or changed.",
+      "Creates a draft entry from field values by apiId. References and assets take ids; rich text takes ProseMirror JSON; components take {id?, component, data}. A singleton's entry is created or changed.",
     permission: "content:create",
     inputSchema: {
       type: "object",
@@ -316,7 +316,8 @@ const TOOLS: Tool[] = [
   },
   {
     name: "update_entry",
-    description: "Changes an entry's draft: fields left out keep their value, null clears one.",
+    description:
+      "Changes an entry's draft: fields left out keep their value, null clears one. Send component items with the id get_entry returned, so their values in other locales stay attached.",
     permission: "content:update",
     inputSchema: {
       type: "object",

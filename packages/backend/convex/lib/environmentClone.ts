@@ -1,4 +1,12 @@
-import { MAX_HIERARCHY_DEPTH, type SchemaSnapshot, toApi, toStored } from "@tessera/core";
+import {
+  isSharedComponentField,
+  MAX_HIERARCHY_DEPTH,
+  mergeLocalized,
+  type SchemaSnapshot,
+  splitLocalized,
+  toApi,
+  toStored,
+} from "@tessera/core";
 import { collectLinks, mapLinks } from "@tessera/importers";
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "../_generated/api";
@@ -6,7 +14,7 @@ import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { setAssetTags } from "./assetLibrary";
 import { audit } from "./audit";
-import { writeDocument } from "./entryStore";
+import { NEUTRAL_LOCALE, writeDocument } from "./entryStore";
 import { assertNameFree } from "./environments";
 import { fail } from "./errors";
 import { loadSnapshot } from "./snapshot";
@@ -409,12 +417,33 @@ export async function cloneBatch(
         .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", source._id))
         .collect();
       for (const doc of docs) {
+        // A locale document's overlays have their links mapped in entry shape, read against
+        // the stage's structure (docs/LOCALIZATION.md).
+        const neutral = docs.find(
+          (other) => other.stage === doc.stage && other.locale === NEUTRAL_LOCALE,
+        );
+        const data =
+          doc.locale === NEUTRAL_LOCALE || !neutral || !model.fields.some(isSharedComponentField)
+            ? await mapStored(snapshot, entry.modelId, doc.data, map)
+            : splitLocalized(
+                model,
+                snapshot,
+                await mapStored(
+                  snapshot,
+                  entry.modelId,
+                  mergeLocalized(model, snapshot, neutral.data, [
+                    { locale: doc.locale, data: doc.data },
+                  ]),
+                  map,
+                ),
+              ).localized;
         await writeDocument(ctx, {
           entry,
           stage: doc.stage,
           locale: doc.locale,
-          data: await mapStored(snapshot, entry.modelId, doc.data, map),
+          data,
           model,
+          snapshot,
           userId: doc.updatedBy,
           now: doc.updatedAt,
           ...(doc.publishedAt !== undefined ? { publishedAt: doc.publishedAt } : {}),

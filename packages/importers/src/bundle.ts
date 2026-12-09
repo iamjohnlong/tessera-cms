@@ -3,7 +3,7 @@ import { validate } from "convex-helpers/validators";
 import { isRecord } from "./guards";
 
 /**
- * The Tessera export bundle, format version 3: a directory or .zip holding
+ * The Tessera export bundle, format version 4: a directory or .zip holding
  *
  * - `manifest.json`: the format and its version, where the content came from, and counts;
  * - `schema.json`: the schema snapshot, with stable model, field and enumeration ids;
@@ -14,14 +14,15 @@ import { isRecord } from "./guards";
  *
  * Entry data is keyed by field apiId, like the content APIs: references and rich text embeds
  * hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enums
- * value apiIds, and components `{ component: <apiId>, data }`. Importing remaps the ids to the
+ * value apiIds, and components `{ id, component: <apiId>, data }`. Importing remaps the ids to the
  * entries and terms it creates. Version 2 added the terms and the entries' `parent` and
  * `position` (hierarchies); version 3 the environment's `segments` and `maxVariantsPerEntry` and
- * the entries' `variants` (docs/VARIANTS.md). Older bundles read as having none of them.
+ * the entries' `variants` (docs/VARIANTS.md); version 4 component item ids and translated
+ * components (`localizedDocuments.ts`). Older bundles read as having none of them.
  */
 
 export const BUNDLE_FORMAT = "tessera-bundle";
-export const BUNDLE_VERSION = 3;
+export const BUNDLE_VERSION = 4;
 
 /** The locale of an entry's locale-neutral document, holding its non-localized fields. */
 export const NEUTRAL_LOCALE = "*";
@@ -100,7 +101,9 @@ export interface BundleEntry {
   updatedAt?: string;
   /**
    * Stage → locale → data. Locale `*` holds the non-localized fields and must be there for every
-   * stage the entry is in; the locale codes hold the localized fields.
+   * stage the entry is in; the locale codes hold the localized fields. Shared component fields
+   * (version 4): `*` holds their items, the locales their own localized inner values in the
+   * same items by id (`localizedDocuments.ts`).
    */
   documents: Record<string, Record<string, DocumentData>>;
   /** Hierarchical models (version 2): the parent entry's id in the source, absent for a root. */

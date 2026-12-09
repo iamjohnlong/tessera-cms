@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { diffSchemas, isDestructiveOp, type SchemaSnapshot } from "@tessera/core";
+import { diffSchemas, isDestructiveOp, type SchemaOp, type SchemaSnapshot } from "@tessera/core";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -27,6 +27,51 @@ export type SchemaEdit = (
 
 const SchemaEditContext = createContext<SchemaEdit>();
 
+/** What the confirmation of a destructive change says. */
+interface Confirmation {
+  title: string;
+  /** What each `localized` switch does to existing content (docs/LOCALIZATION.md). */
+  effects: string[];
+  /** Other changes remove content (deleted fields, models, enumeration values). */
+  removes: boolean;
+}
+
+/**
+ * What turning `localized` on or off does to the content of each field it changes: a field of
+ * a model, a field inside a component (in shared blocks), or a component field.
+ */
+function localizedEffects(
+  current: SchemaSnapshot,
+  ops: SchemaOp[],
+  defaultLanguage: string,
+): { effects: string[]; toggles: SchemaOp[] } {
+  const effects: string[] = [];
+  const toggles: SchemaOp[] = [];
+  for (const op of ops) {
+    if (op.op !== "updateField" || op.patch.localized === undefined) continue;
+    const model = current.models.find((candidate) => candidate.id === op.modelId);
+    const field = model?.fields.find((candidate) => candidate.id === op.fieldId);
+    if (!model || !field || field.localized === op.patch.localized) continue;
+    toggles.push(op);
+    const name = `${model.displayName} › ${field.displayName}`;
+    const on = op.patch.localized;
+    effects.push(
+      field.type === "component"
+        ? on
+          ? `${name}: every locale gets its own copy of the blocks, with the values it hasn't translated filled in from its fallback, so nothing readers see changes. From then on each locale's blocks are edited separately.`
+          : `${name}: ${defaultLanguage}'s blocks become every locale's. Other locales keep their translations of the blocks ${defaultLanguage} has too; blocks only present in other locales are dropped.`
+        : model.kind === "component"
+          ? on
+            ? `${name}: in shared blocks, each block's value becomes ${defaultLanguage}'s; other locales show it as their fallback until they're translated.`
+            : `${name}: in shared blocks, ${defaultLanguage}'s value becomes every locale's; other locales' translations are dropped.`
+          : on
+            ? `${name}: the value becomes ${defaultLanguage}'s; other locales show it as their fallback until they're translated.`
+            : `${name}: ${defaultLanguage}'s value becomes every locale's; other locales' values are dropped.`,
+    );
+  }
+  return { effects, toggles };
+}
+
 export function useSchemaEdit(): SchemaEdit {
   const edit = useContext(SchemaEditContext);
   if (!edit) throw new Error("useSchemaEdit must be used inside SchemaEditProvider");
@@ -41,7 +86,7 @@ export function useSchemaEdit(): SchemaEdit {
 export function SchemaEditProvider(props: { children: JSX.Element }) {
   const workspace = useWorkspace();
   const changeSchema = useSchemaChange();
-  const confirm = createConfirm<{ title: string }>();
+  const confirm = createConfirm<Confirmation>();
 
   const edit: SchemaEdit = async (title, next, success) => {
     // Query data is a reactive store: unwrap both sides into plain objects, which the diff clones.
@@ -49,7 +94,15 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
     const ops = diffSchemas(current, snapshot(next));
     if (ops.length === 0) return [];
     const destructive = ops.some((op) => isDestructiveOp(op, current));
-    if (destructive && !(await confirm({ title }))) return null;
+    const environment = workspace().environment;
+    const { effects, toggles } = localizedEffects(
+      current,
+      ops,
+      environment.locales.find((locale) => locale.code === environment.defaultLocale)
+        ?.displayName ?? environment.defaultLocale,
+    );
+    const removes = ops.some((op) => !toggles.includes(op) && isDestructiveOp(op, current));
+    if (destructive && !(await confirm({ title, effects, removes }))) return null;
     try {
       await changeSchema(workspace().environment._id, title, ops, {
         confirmDestructive: destructive,
@@ -71,16 +124,26 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
       {props.children}
       <AlertDialog controller={confirm.controller}>
         <AlertDialogBackdrop />
-        <AlertDialogContent<{ title: string }>>
+        <AlertDialogContent<Confirmation>>
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
                 {state.payload?.title}?
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                This change removes content from entries in every stage and locale. It can't be
-                undone.
+                {(state.payload?.effects.length ?? 0) > 0
+                  ? "Existing content changes in every stage (versions keep theirs)."
+                  : ""}{" "}
+                {state.payload?.removes !== false
+                  ? "This change removes content from entries in every stage and locale."
+                  : ""}{" "}
+                It can't be undone.
               </AlertDialogDescription>
+              <Show when={(state.payload?.effects.length ?? 0) > 0}>
+                <ul class="m-0 flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted">
+                  <For each={state.payload?.effects}>{(effect) => <li>{effect}</li>}</For>
+                </ul>
+              </Show>
               <div class="flex justify-end gap-2">
                 <AlertDialogClose>Cancel</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">

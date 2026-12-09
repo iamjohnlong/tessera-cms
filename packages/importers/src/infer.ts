@@ -27,6 +27,11 @@ export interface InferRules {
   componentName(parent: string, key: string, value: Record<string, unknown>): string;
   /** Keys that aren't content, like Sanity's `_id`. */
   skipKey?(key: string): boolean;
+  /**
+   * A value the source keeps per locale (Sanity's internationalized arrays), by locale code;
+   * undefined for other values. A field whose values all are becomes a localized field.
+   */
+  localizedValues?(value: unknown): Record<string, unknown> | undefined;
 }
 
 export interface InferredField {
@@ -108,10 +113,13 @@ export class Inference {
     entry.rows.push(row);
     for (const [key, value] of Object.entries(row)) {
       if (this.rules.skipKey?.(key)) continue;
-      const items = Array.isArray(value) ? (this.rules.isRichText?.(value) ? [] : value) : [value];
-      for (const item of items) {
-        if (isRecord(item) && !this.rules.objectShape?.(item)) {
-          this.addSample(this.rules.componentName(name, key, item), "component", item);
+      const perLocale = this.rules.localizedValues?.(value);
+      for (const one of perLocale ? Object.values(perLocale) : [value]) {
+        const items = Array.isArray(one) ? (this.rules.isRichText?.(one) ? [] : one) : [one];
+        for (const item of items) {
+          if (isRecord(item) && !this.rules.objectShape?.(item)) {
+            this.addSample(this.rules.componentName(name, key, item), "component", item);
+          }
         }
       }
     }
@@ -146,9 +154,17 @@ export class Inference {
         (key) => !this.rules.skipKey?.(key),
       );
       for (const key of keys) {
-        const values = rows
+        const raw = rows
           .map((row) => row[key])
           .filter((value) => value !== null && value !== undefined);
+        // Values kept per locale: the field is localized, its shape that of each locale's value.
+        const localized =
+          raw.length > 0 && raw.every((value) => this.rules.localizedValues?.(value) !== undefined);
+        const values = localized
+          ? raw
+              .flatMap((value) => Object.values(this.rules.localizedValues?.(value) ?? {}))
+              .filter((value) => value !== null && value !== undefined)
+          : raw;
         const list = values.some(Array.isArray);
         let shape: Shape;
         let isList = list;
@@ -182,15 +198,24 @@ export class Inference {
         let field: FieldDef;
         switch (shape.kind) {
           case "scalar":
-            field = builder.field(type.model, key, shape.type, { list: isList, displayName });
+            field = builder.field(type.model, key, shape.type, {
+              list: isList,
+              displayName,
+              localized,
+            });
             break;
           case "richText":
-            field = builder.field(type.model, key, "richText", { displayName, embeds: true });
+            field = builder.field(type.model, key, "richText", {
+              displayName,
+              embeds: true,
+              localized,
+            });
             break;
           case "asset":
             field = builder.field(type.model, key, "asset", {
               list: isList,
               displayName,
+              localized,
               ...(shape.image ? { mimeTypes: ["image/*"] } : {}),
             });
             break;
@@ -202,6 +227,7 @@ export class Inference {
             field = builder.field(type.model, key, "reference", {
               list: isList,
               displayName,
+              localized,
               targets: targets.length > 0 ? targets : "any",
             });
             break;
@@ -213,17 +239,18 @@ export class Inference {
             });
             // A component inside itself can't be modeled; such data stays JSON.
             field = components.some((component) => component === type.model)
-              ? builder.field(type.model, key, "json", { displayName })
+              ? builder.field(type.model, key, "json", { displayName, localized })
               : builder.field(type.model, key, "component", {
                   list: isList,
                   displayName,
+                  localized,
                   components,
                 });
             if (field.type === "json") shape = { kind: "json" };
             break;
           }
           case "json":
-            field = builder.field(type.model, key, "json", { displayName });
+            field = builder.field(type.model, key, "json", { displayName, localized });
             break;
         }
         type.fields.set(key, { field, shape });

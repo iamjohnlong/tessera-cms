@@ -1,6 +1,6 @@
-import type { StoredData } from "./entryData";
+import { isComponentValue, type StoredData } from "./entryData";
 import { INDEXABLE_TYPES } from "./fieldTypes";
-import type { FieldDef, ModelDef } from "./schemaTypes";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 import { MAX_INDEXED_STRING_LENGTH } from "./validateEntry";
 
 export type IndexValue = string | number | boolean | null;
@@ -30,19 +30,44 @@ export function indexValues(field: FieldDef, storedValue: unknown): IndexValue[]
   return isAbsent ? [null] : values;
 }
 
-/** Text of the searchable fields present in `storedData`, joined by newlines and capped. */
-export function buildSearchText(model: ModelDef, storedData: StoredData): string {
+/**
+ * Text of the searchable fields present in `storedData`, inside component items too, joined by
+ * newlines and capped. A locale document's data is read through `localeDocumentValues`.
+ */
+export function buildSearchText(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  storedData: StoredData,
+): string {
   const parts: string[] = [];
+  collectSearchText(model, snapshot, storedData, parts);
+  return parts.join("\n").slice(0, MAX_SEARCH_TEXT_LENGTH);
+}
+
+function collectSearchText(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  data: Record<string, unknown>,
+  parts: string[],
+): void {
   for (const field of model.fields) {
-    if (!field.searchable || !(field.id in storedData)) continue;
-    const value = storedData[field.id];
+    if (!(field.id in data)) continue;
+    const value = data[field.id];
     const items = Array.isArray(value) ? value : [value];
+    if (field.type === "component") {
+      for (const item of items) {
+        if (!isComponentValue(item)) continue;
+        const component = snapshot.models.find((candidate) => candidate.id === item.component);
+        if (component) collectSearchText(component, snapshot, item.data, parts);
+      }
+      continue;
+    }
+    if (!field.searchable) continue;
     for (const item of items) {
       if (field.type === "richText") collectRichText(item, parts);
       else if (typeof item === "string" && item.length > 0) parts.push(item);
     }
   }
-  return parts.join("\n").slice(0, MAX_SEARCH_TEXT_LENGTH);
 }
 
 /** Appends the text nodes of a ProseMirror JSON node, one paragraph-level block per part. */

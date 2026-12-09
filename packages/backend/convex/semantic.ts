@@ -131,24 +131,26 @@ export const overview = query({
       .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
       .unique();
     const models = await Promise.all(
-      snapshot.models.filter(isSearchableModel).map(async (model) => {
-        const own = docs.filter((doc) => doc.modelId === model.id);
-        const entries = await ctx.db
-          .query("entries")
-          .withIndex("by_env_model", (q) =>
-            q.eq("environmentId", environmentId).eq("modelId", model.id),
-          )
-          .take(COUNT_CAP + 1);
-        return {
-          id: model.id,
-          apiId: model.apiId,
-          displayName: model.displayName,
-          selected: status.modelIds.includes(model.id),
-          entries: Math.min(entries.length, COUNT_CAP),
-          indexedEntries: new Set(own.map((doc) => doc.entryId)).size,
-          documents: own.length,
-        };
-      }),
+      snapshot.models
+        .filter((model) => isSearchableModel(model, snapshot))
+        .map(async (model) => {
+          const own = docs.filter((doc) => doc.modelId === model.id);
+          const entries = await ctx.db
+            .query("entries")
+            .withIndex("by_env_model", (q) =>
+              q.eq("environmentId", environmentId).eq("modelId", model.id),
+            )
+            .take(COUNT_CAP + 1);
+          return {
+            id: model.id,
+            apiId: model.apiId,
+            displayName: model.displayName,
+            selected: status.modelIds.includes(model.id),
+            entries: Math.min(entries.length, COUNT_CAP),
+            indexedEntries: new Set(own.map((doc) => doc.entryId)).size,
+            documents: own.length,
+          };
+        }),
     );
     return {
       ...status,
@@ -207,7 +209,8 @@ export const updateSettings = mutation({
     if (args.enabled) requireConfigured();
     const snapshot = await loadSnapshot(ctx, environment._id);
     const unknown = args.modelIds?.find(
-      (id) => !snapshot.models.some((model) => model.id === id && isSearchableModel(model)),
+      (id) =>
+        !snapshot.models.some((model) => model.id === id && isSearchableModel(model, snapshot)),
     );
     if (unknown !== undefined) {
       fail("VALIDATION_FAILED", `${unknown} isn't a model with searchable fields`);

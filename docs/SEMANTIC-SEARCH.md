@@ -28,8 +28,8 @@ A model other than OpenAI's `text-embedding-3` family answers in its own vector 
 
 ## What's indexed
 
-- An entry's **searchable** fields (String, Text, Markdown, Slug and Rich text marked Searchable in the schema), the same text full-text search uses.
-- One document per entry, stage and locale: the locale's localized fields together with the entry's non-localized ones. Drafts and every published stage are indexed, so the Studio finds drafts and the API finds what's published.
+- An entry's **searchable** fields (String, Text, Markdown, Slug and Rich text marked Searchable in the schema), the same text full-text search uses, including searchable fields inside its blocks. A model whose only searchable fields are inside blocks is indexed too.
+- One document per entry, stage and locale: the locale's localized fields (inside blocks too) together with the entry's non-localized ones. Drafts and every published stage are indexed, so the Studio finds drafts and the API finds what's published.
 - Text is split into paragraphs of about 1,000 characters, each embedded on its own; an entry ranks by its closest paragraph.
 
 Vectors live in the [Convex RAG component](https://www.convex.dev/components/rag), in one namespace per environment, stage and locale, filtered by model.

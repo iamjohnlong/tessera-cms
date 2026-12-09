@@ -6,7 +6,7 @@ import { internalMutation, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { clearAssetUsage, insertAssetUsage } from "./lib/assetUsage";
 import { contentGuard } from "./lib/contentRules";
-import { fieldLivesIn, mergeLocales } from "./lib/entryStore";
+import { documentValues, fieldLivesIn, mergeLocales } from "./lib/entryStore";
 import { localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { query } from "./lib/functions";
@@ -56,6 +56,7 @@ async function titleOf(
   ctx: QueryCtx,
   entryId: Id<"entries">,
   model: ModelDef,
+  snapshot: SchemaSnapshot,
   environment: Doc<"environments">,
 ) {
   if (!model.titleFieldId) return null;
@@ -65,6 +66,8 @@ async function titleOf(
     .collect();
   const stage = docs.some((doc) => doc.stage === "DRAFT") ? "DRAFT" : docs[0]?.stage;
   const merged = mergeLocales(
+    model,
+    snapshot,
     docs.filter((doc) => doc.stage === stage),
     localeChain(environment, environment.defaultLocale),
   );
@@ -125,7 +128,7 @@ export const usage = query({
         entryId,
         modelApiId: model.apiId,
         modelName: model.displayName,
-        title: await titleOf(ctx, entryId, model, environment),
+        title: await titleOf(ctx, entryId, model, snapshot, environment),
       };
       refs.set(entryId, ref);
       entries.push({
@@ -158,7 +161,7 @@ export const usage = query({
           entryId: reference.fromEntryId,
           modelApiId: model.apiId,
           modelName: model.displayName,
-          title: await titleOf(ctx, reference.fromEntryId, model, environment),
+          title: await titleOf(ctx, reference.fromEntryId, model, snapshot, environment),
           via,
           field: field.displayName,
         });
@@ -180,18 +183,21 @@ export const backfill = internalMutation({
     const page = await ctx.db
       .query("entryDocuments")
       .paginate({ cursor: cursor ?? null, numItems: 200 });
-    const models = new Map<string, ModelDef | null>();
+    const snapshots = new Map<string, SchemaSnapshot>();
     for (const doc of page.page) {
-      const key = `${doc.environmentId}:${doc.modelId}`;
-      if (!models.has(key)) {
-        const snapshot = await loadSnapshot(ctx, doc.environmentId);
-        for (const model of snapshot.models) models.set(`${doc.environmentId}:${model.id}`, model);
-        if (!models.has(key)) models.set(key, null);
+      let snapshot = snapshots.get(doc.environmentId);
+      if (!snapshot) {
+        snapshot = await loadSnapshot(ctx, doc.environmentId);
+        snapshots.set(doc.environmentId, snapshot);
       }
-      const model = models.get(key);
+      const model = snapshot.models.find((candidate) => candidate.id === doc.modelId);
       if (!model) continue;
       await clearAssetUsage(ctx, doc);
-      await insertAssetUsage(ctx, doc, model, (field) => fieldLivesIn(field, doc.locale));
+      // A locale document's overlays are read against its stage's structure (lib/entryStore.ts).
+      const data = await documentValues(ctx, doc, model, snapshot);
+      await insertAssetUsage(ctx, { ...doc, data }, model, (field) =>
+        fieldLivesIn(field, doc.locale),
+      );
     }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.assetUsages.backfill, {

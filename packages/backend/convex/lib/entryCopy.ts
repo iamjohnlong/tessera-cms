@@ -3,8 +3,11 @@ import {
   type FieldDef,
   isComponentValue,
   isMissingValue,
+  isSharedComponentField,
   type ModelDef,
+  mergeLocalized,
   type SchemaSnapshot,
+  type StoredData,
   slugify,
   toApi,
   validateEntryData,
@@ -159,7 +162,7 @@ export async function duplicateEntry(ctx: MutationCtx, args: EntryAction): Promi
           await forDuplicate(
             ctx,
             { ...scope, locale: doc.locale },
-            toApi(model, snapshot, doc.data),
+            toApi(model, snapshot, localeValues(model, snapshot, draft.neutral, doc)),
           ),
         ),
       })),
@@ -173,7 +176,11 @@ export async function duplicateEntry(ctx: MutationCtx, args: EntryAction): Promi
       await forDuplicate(
         ctx,
         { ...scope, locale: primaryLocale },
-        toApi(model, snapshot, { ...draft.neutral, ...primary?.data }),
+        toApi(
+          model,
+          snapshot,
+          mergeLocalized(model, snapshot, draft.neutral, primary ? [primary] : []),
+        ),
       ),
     ),
   });
@@ -326,7 +333,9 @@ export async function mapEntryData(
           notes.add(`${path}: the target doesn't take "${item.component}" components here`);
           return undefined;
         }
+        // The id stays, so the copy's locales line up item by item (docs/LOCALIZATION.md).
         return {
+          ...(item.id === undefined ? {} : { id: item.id }),
           component: item.component,
           data: await mapFields(sourceComponent, targetComponent, item.data, `${path}.`),
         };
@@ -442,14 +451,26 @@ export async function copyEntryTo(
     userId,
     modelApiId: targetModel.apiId,
     locale: primaryLocale,
-    data: await map(toApi(sourceModel, sourceSnapshot, { ...draft.neutral, ...primary?.data })),
+    data: await map(
+      toApi(
+        sourceModel,
+        sourceSnapshot,
+        mergeLocalized(sourceModel, sourceSnapshot, draft.neutral, primary ? [primary] : []),
+      ),
+    ),
   });
   const others: { locale: string; data: ApiData }[] = [];
   for (const doc of copied) {
     if (doc === primary) continue;
     others.push({
       locale: doc.locale,
-      data: await map(toApi(sourceModel, sourceSnapshot, doc.data)),
+      data: await map(
+        toApi(
+          sourceModel,
+          sourceSnapshot,
+          localeValues(sourceModel, sourceSnapshot, draft.neutral, doc),
+        ),
+      ),
     });
   }
   await addLocales(ctx, { environment: target, userId, entryId, locales: others });
@@ -463,4 +484,23 @@ export async function copyEntryTo(
     details: { from: entry._id, fromEnvironmentId: environment._id },
   });
   return { entryId, notes: [...notes] };
+}
+
+/**
+ * What a locale adds to the entry, for writing it after the primary locale: its localized
+ * fields, and shared component fields with its own values of their localized inner fields
+ * (the structure as the primary has it, docs/LOCALIZATION.md).
+ */
+function localeValues(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  neutral: StoredData,
+  doc: { locale: string; data: StoredData },
+): StoredData {
+  const view = mergeLocalized(model, snapshot, neutral, [doc]);
+  return Object.fromEntries(
+    model.fields
+      .filter((field) => (field.localized || isSharedComponentField(field)) && field.id in view)
+      .map((field) => [field.id, view[field.id]]),
+  );
 }

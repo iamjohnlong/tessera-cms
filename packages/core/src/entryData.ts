@@ -6,11 +6,14 @@ export type StoredData = Record<string, unknown>;
 export type ApiData = Record<string, unknown>;
 
 /**
- * A component value. Stored: `component` is the component model id and `data` is StoredData.
- * At the API: `component` is the component apiId and `data` is ApiData.
- * Nested Convex keys can't start with `_`, so neither form uses `__typename`.
+ * A component value (an "item"). Stored: `component` is the component model id and `data` is
+ * StoredData. At the API: `component` is the component apiId and `data` is ApiData. `id` is the
+ * item's stable id (`cmp_…`), unique within the entry: optional on input, always stored
+ * (docs/LOCALIZATION.md). Nested Convex keys can't start with `_`, so neither form uses
+ * `__typename`.
  */
 export interface ComponentValue {
+  id?: string;
   component: string;
   data: Record<string, unknown>;
 }
@@ -35,10 +38,10 @@ export type EntryIssueCode =
   | "enumValue"
   | "unknownField"
   | "componentType"
-  // Brand kit: a banned term, when the kit blocks publishing on them (brandLint.ts).
-  | "bannedTerm"
   // Taxonomy fields: a term that isn't in the field's taxonomy, leaf set or subtree (taxonomy.ts).
-  | "taxonomyTerm";
+  | "taxonomyTerm"
+  // Component items: two items of one entry with the same id (docs/LOCALIZATION.md).
+  | "duplicateId";
 
 /** Converts API data to stored data. Unknown keys are dropped; validate before converting. */
 export function toStored(model: ModelDef, snapshot: SchemaSnapshot, apiData: ApiData): StoredData {
@@ -62,21 +65,6 @@ export function toApi(model: ModelDef, snapshot: SchemaSnapshot, storedData: Sto
     api[field.apiId] = mapValue(field, value, (item) => apiItem(field, snapshot, item));
   }
   return api;
-}
-
-/** Splits stored data into locale-neutral and localized field values. */
-export function splitByLocalization(
-  model: ModelDef,
-  storedData: StoredData,
-): { neutral: StoredData; localized: StoredData } {
-  const localizedIds = new Set(model.fields.filter((f) => f.localized).map((f) => f.id));
-  const neutral: StoredData = {};
-  const localized: StoredData = {};
-  for (const [fieldId, value] of Object.entries(storedData)) {
-    if (localizedIds.has(fieldId)) localized[fieldId] = value;
-    else neutral[fieldId] = value;
-  }
-  return { neutral, localized };
 }
 
 /**
@@ -108,7 +96,11 @@ function storedItem(field: FieldDef, snapshot: SchemaSnapshot, item: unknown): u
       (model) => model.kind === "component" && model.apiId === item.component,
     );
     if (!component) return item;
-    return { component: component.id, data: toStored(component, snapshot, item.data) };
+    return {
+      ...(item.id === undefined ? {} : { id: item.id }),
+      component: component.id,
+      data: toStored(component, snapshot, item.data),
+    };
   }
   return item;
 }
@@ -121,7 +113,11 @@ function apiItem(field: FieldDef, snapshot: SchemaSnapshot, item: unknown): unkn
   if (field.type === "component" && isComponentValue(item)) {
     const component = snapshot.models.find((model) => model.id === item.component);
     if (!component) return item;
-    return { component: component.apiId, data: toApi(component, snapshot, item.data) };
+    return {
+      ...(item.id === undefined ? {} : { id: item.id }),
+      component: component.apiId,
+      data: toApi(component, snapshot, item.data),
+    };
   }
   return item;
 }

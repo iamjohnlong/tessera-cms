@@ -95,4 +95,16 @@ describe("tessera lint", () => {
       "error   Post.rating: Post.rating is required",
     );
   });
+
+  it("notes localized component fields whose inner flags do nothing", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    // Post.seo has items per locale, and Seo.metaTitle is localized too.
+    const source = printConfig(blogSnapshot)
+      .replace('apiId: "seo",', 'apiId: "seo", localized: true,')
+      .replace('apiId: "metaTitle",', 'apiId: "metaTitle", localized: true,');
+    expect(await runLint(["--config", await writeConfig(source)])).toBe(0);
+    expect(log.mock.calls.flat().join("\n")).toContain(
+      "note    Post.seo: Post.seo is localized, so each locale has its own items: the localized flag of Seo.metaTitle has no effect in it",
+    );
+  });
 });

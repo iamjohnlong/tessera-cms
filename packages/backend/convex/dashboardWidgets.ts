@@ -7,6 +7,7 @@ import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
+import { hasLocalizedContent, ownLocalizedValues } from "./lib/itemPaths";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**
@@ -30,12 +31,15 @@ async function loadEnvironment(ctx: QueryCtx, environmentId: Id<"environments">)
 }
 
 /**
- * Per locale other than the default: how many entries of the models with localized fields
+ * Per locale other than the default: how many entries of the models with localized content
  * have content in it (translated), how many of those the default locale's draft was saved
  * after (outdated), and how many have none (missing), as the Details card's locale statuses
- * count them. Looks at the `TRANSLATION_SAMPLE` most recently edited drafts, shared across the
- * models; `sampled < total` says the numbers are a sample. Entries the caller can't read are
- * skipped.
+ * count them. `values` counts the default locale's localized values in those entries and how
+ * many the locale has its own of: top-level localized fields, and the localized inner fields
+ * of shared components per item (a localized component field counts as one value; see
+ * lib/itemPaths.ts `ownLocalizedValues`). Looks at the `TRANSLATION_SAMPLE` most recently
+ * edited drafts, shared across the models; `sampled < total` says the numbers are a sample.
+ * Entries the caller can't read are skipped.
  */
 export const translationStatus = query({
   args: { environmentId: v.id("environments") },
@@ -51,6 +55,7 @@ export const translationStatus = query({
         translated: v.number(),
         outdated: v.number(),
         missing: v.number(),
+        values: v.object({ source: v.number(), translated: v.number() }),
       }),
     ),
   }),
@@ -59,7 +64,7 @@ export const translationStatus = query({
     const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
     const models = snapshot.models.filter(
-      (model) => model.kind !== "component" && model.fields.some((field) => field.localized),
+      (model) => model.kind !== "component" && hasLocalizedContent(model, snapshot),
     );
     const targets = environment.locales.filter(
       (locale) => locale.code !== environment.defaultLocale,
@@ -90,7 +95,12 @@ export const translationStatus = query({
       sample.push(...(await drafts(model.id).order("desc").take(perModel)));
     }
     sample.sort((a, b) => b.updatedAt - a.updatedAt);
-    const counts = new Map(targets.map((locale) => [locale.code, { translated: 0, outdated: 0 }]));
+    const counts = new Map(
+      targets.map((locale) => [
+        locale.code,
+        { translated: 0, outdated: 0, values: { source: 0, translated: 0 } },
+      ]),
+    );
     let sampled = 0;
     for (const neutral of sample.slice(0, TRANSLATION_SAMPLE)) {
       if (guard.limitsRead) {
@@ -108,12 +118,23 @@ export const translationStatus = query({
           )
           .unique();
       const source = await docOf(environment.defaultLocale);
+      const model = models.find((candidate) => candidate.id === neutral.modelId);
+      const sourceValues =
+        source && model
+          ? ownLocalizedValues(model, snapshot, neutral.data, source.data)
+          : new Set<string>();
       for (const locale of targets) {
         const doc = await docOf(locale.code);
         const count = counts.get(locale.code);
-        if (!doc || !count) continue;
+        if (!count) continue;
+        count.values.source += sourceValues.size;
+        if (!doc) continue;
         count.translated += 1;
         if (source && source.updatedAt > doc.updatedAt) count.outdated += 1;
+        if (!model) continue;
+        for (const key of ownLocalizedValues(model, snapshot, neutral.data, doc.data)) {
+          if (sourceValues.has(key)) count.values.translated += 1;
+        }
       }
     }
     return {
@@ -122,13 +143,18 @@ export const translationStatus = query({
       // Restricted readers get no total of entries they may not read.
       total: guard.limitsRead ? sampled : total,
       locales: targets.map((locale) => {
-        const count = counts.get(locale.code) ?? { translated: 0, outdated: 0 };
+        const count = counts.get(locale.code) ?? {
+          translated: 0,
+          outdated: 0,
+          values: { source: 0, translated: 0 },
+        };
         return {
           code: locale.code,
           displayName: locale.displayName,
           translated: count.translated,
           outdated: count.outdated,
           missing: sampled - count.translated,
+          values: count.values,
         };
       }),
     };

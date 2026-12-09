@@ -1,3 +1,4 @@
+import { ITEM_ID_PATTERN } from "@tessera/core";
 import type { BundleAsset, BundleEntry } from "./bundle";
 import { isRecord, stringOf } from "./guards";
 import {
@@ -7,9 +8,9 @@ import {
   makeBundle,
   PUBLISHED,
   type SchemaMapping,
-  setValue,
 } from "./importer";
 import { Inference, type InferRules, type InferredType, type Shape } from "./infer";
+import { bundleStageDocuments } from "./localizedDocuments";
 import { portableTextToRichText } from "./richText";
 import { coerceScalar, jsonValue, Warnings } from "./values";
 
@@ -18,15 +19,37 @@ import { coerceScalar, jsonValue, Warnings } from "./values";
  * tarball, the asset files. The schema is inferred from the documents: every `_type` becomes a
  * model, named object types components, references, slugs, images and geopoints their Tessera
  * kinds, and Portable Text rich text. `drafts.<id>` documents are the drafts of `<id>`.
+ * Internationalized arrays (`sanity-plugin-internationalized-array`: `[{ _key: "de", value }]`)
+ * become localized fields wherever they are: inside an object or array item they're localized
+ * inner fields of a shared component (items keep their `_key` as id), and an internationalized
+ * array of objects is a component field with items per locale.
  */
 
 export interface SanityOptions {
-  /** The locale content is in; datasets don't say. Default `en`. */
+  /** The default locale; datasets don't say. Default `en`, else the first one content has. */
   locale?: string;
   /** Asset files from the export tarball by path, such as `images/<hash>-1600x900.jpg`. */
   files?: Record<string, Uint8Array>;
   /** Names the dataset across imports, like `sanity:<projectId>/<dataset>`. */
   sourceId?: string;
+}
+
+/** An internationalized array's values by locale (its items' `_key`); undefined for others. */
+function localizedValues(value: unknown): Record<string, unknown> | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const byLocale: Record<string, unknown> = {};
+  for (const item of value) {
+    if (
+      !isRecord(item) ||
+      typeof item._key !== "string" ||
+      typeof item._type !== "string" ||
+      !/^internationalizedArray\w*Value$/.test(item._type)
+    ) {
+      return undefined;
+    }
+    byLocale[item._key] = item.value;
+  }
+  return byLocale;
 }
 
 const ASSET_TYPES: Record<string, true> = { "sanity.imageAsset": true, "sanity.fileAsset": true };
@@ -49,6 +72,7 @@ function assetIdOf(value: Record<string, unknown>): string | undefined {
 function rulesFor(typeOfId: Map<string, string>): InferRules {
   return {
     skipKey: (key) => key.startsWith("_"),
+    localizedValues,
     isRichText: (value) => value.some((item) => isRecord(item) && item._type === "block"),
     objectShape: (value): Shape | undefined => {
       switch (value._type) {
@@ -118,16 +142,27 @@ export function sanitySchema(ndjson: string): SchemaMapping {
 
 /** Converts a Sanity dataset export into a bundle. */
 export function importSanity(ndjson: string, options: SanityOptions = {}): ImportResult {
-  const locale = options.locale ?? "en";
   const warnings = new Warnings();
   const { documents, assets: assetDocuments, inference } = parse(ndjson);
   const { types, builder } = inference.build();
   const schema = builder.build();
+  // The locales internationalized arrays have, the default one first.
+  const seen = new Set<string>();
+  (function collect(value: unknown) {
+    const perLocale = localizedValues(value);
+    for (const code of Object.keys(perLocale ?? {})) seen.add(code);
+    if (Array.isArray(value)) value.forEach(collect);
+    else if (isRecord(value)) Object.values(value).forEach(collect);
+  })(documents);
+  const locale =
+    options.locale ?? (seen.has("en") || seen.size === 0 ? "en" : [...seen][0]) ?? "en";
+  const locales = [locale, ...[...seen].filter((code) => code !== locale).sort()];
 
-  const convert = (type: InferredType, row: Record<string, unknown>) => {
+  /** A document or object's fields as read in `inLocale`. */
+  const convert = (type: InferredType, row: Record<string, unknown>, inLocale: string) => {
     const data: Record<string, unknown> = {};
     for (const [key, { field, shape }] of type.fields) {
-      const value = row[key];
+      const value = field.localized ? localizedValues(row[key])?.[inLocale] : row[key];
       if (value === null || value === undefined) continue;
       const one = (item: unknown): unknown => {
         switch (shape.kind) {
@@ -149,8 +184,15 @@ export function importSanity(ndjson: string, options: SanityOptions = {}): Impor
                 ? item._type
                 : `${type.model.apiId}${key.charAt(0).toUpperCase()}${key.slice(1)}`;
             const component = types.get(name);
+            // Array items' `_key` keeps a shared item's translations together.
+            const id =
+              typeof item._key === "string" && ITEM_ID_PATTERN.test(item._key) ? item._key : "";
             return component
-              ? { component: component.model.apiId, data: convert(component, item) }
+              ? {
+                  ...(id ? { id } : {}),
+                  component: component.model.apiId,
+                  data: convert(component, item, inLocale),
+                }
               : undefined;
           }
           case "richText":
@@ -192,15 +234,12 @@ export function importSanity(ndjson: string, options: SanityOptions = {}): Impor
       };
       entries.set(id, entry);
     }
-    const data = convert(type, document);
     const stages = rawId.startsWith("drafts.") ? [DRAFT] : [PUBLISHED, DRAFT];
-    for (const stage of stages) {
-      // A draft document replaces the published one's content as the entry's draft.
-      entry.documents[stage] = { "*": {} };
-      for (const { field } of type.fields.values()) {
-        if (field.apiId in data) setValue(entry, stage, field, locale, data[field.apiId]);
-      }
-    }
+    // Each locale's view of the document; the bundle keeps what they share once.
+    const views = Object.fromEntries(locales.map((code) => [code, convert(type, document, code)]));
+    const stageDocuments = bundleStageDocuments(schema, type.model, views, locale, id);
+    // A draft document replaces the published one's content as the entry's draft.
+    for (const stage of stages) entry.documents[stage] = structuredClone(stageDocuments);
   }
 
   const assets: BundleAsset[] = [];
@@ -261,7 +300,11 @@ export function importSanity(ndjson: string, options: SanityOptions = {}): Impor
     schema,
     environment: {
       defaultLocale: locale,
-      locales: [{ code: locale, displayName: locale, fallbacks: [] }],
+      locales: locales.map((code) => ({
+        code,
+        displayName: code,
+        fallbacks: code === locale ? [] : [locale],
+      })),
       stages: DEFAULT_STAGES,
     },
     entries: [...entries.values()],

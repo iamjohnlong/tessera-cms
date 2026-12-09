@@ -7,6 +7,7 @@ import {
   type Bundle,
   type BundleAsset,
   type BundleEntry,
+  bundleLocaleView,
   finalizeAssetFiles,
   IMPORT_SOURCES,
   type ImportResult,
@@ -21,6 +22,7 @@ import {
   mergeSchemas,
   NEUTRAL_LOCALE,
   orderTerms,
+  withBundleItemIds,
 } from "@tessera/importers";
 import { applyPlan, fetchSchema, type Remote } from "./api";
 import { readBundlePath, untarGz, writeBundlePath } from "./bundleIo";
@@ -259,20 +261,22 @@ function checkEntries(bundle: Bundle, snapshot: Bundle["schema"]): string[] {
       problems.push(`${entry.id}: there's no model "${entry.model}"`);
       continue;
     }
-    for (const [stage, documents] of Object.entries(entry.documents)) {
-      const neutral = documents[NEUTRAL_LOCALE] ?? {};
-      const locales = Object.entries(documents).filter(([locale]) => locale !== NEUTRAL_LOCALE);
-      for (const [locale, data] of locales.length > 0 ? locales : [["", {}] as const]) {
+    // Each locale as the import writes it: its own view, shared components' structure included.
+    for (const [stage, documents] of Object.entries(withBundleItemIds(snapshot, entry).documents)) {
+      const codes = Object.keys(documents).filter((locale) => locale !== NEUTRAL_LOCALE);
+      const defaultLocale = bundle.environment.defaultLocale;
+      const primary = codes.includes(defaultLocale) ? defaultLocale : (codes[0] ?? defaultLocale);
+      for (const locale of codes.length > 0 ? codes : [primary]) {
         const result = validateEntryData(
           model,
           snapshot,
-          { ...neutral, ...data },
+          bundleLocaleView(snapshot, model, documents, locale, primary),
           { mode: stage === "DRAFT" ? "draft" : "publish" },
         );
         if (!result.ok) {
           const [first] = result.errors;
           problems.push(
-            `${entry.id} (${stage}${locale ? `, ${locale}` : ""}): ${first?.path}: ${first?.message}`,
+            `${entry.id} (${stage}${codes.length > 0 ? `, ${locale}` : ""}): ${first?.path}: ${first?.message}`,
           );
         }
       }

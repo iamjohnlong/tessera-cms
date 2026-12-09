@@ -87,7 +87,9 @@ export function relatedField(deps: {
       const first = Math.min(Math.max(args.first ?? 5, 0), MAX_RELATED);
       if (first === 0) return [];
       const view = deps.view(source);
-      let models: ModelDef[] = deps.snapshot.models.filter(isSearchableModel);
+      let models: ModelDef[] = deps.snapshot.models.filter((model) =>
+        isSearchableModel(model, deps.snapshot),
+      );
       if (args.models) {
         const unknown = args.models.find((apiId) => !models.some((model) => model.apiId === apiId));
         if (unknown !== undefined) {

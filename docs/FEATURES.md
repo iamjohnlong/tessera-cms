@@ -107,6 +107,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **L10N-07 (P2):** locale-scoped permissions and workflows per locale. Origin: H, SB, DA.
 - **L10N-08 (P2):** XLIFF and CSV export/import for translation vendors, plus a translation-memory connector API. Origin: N.
 - **L10N-09 (P1):** RTL editing support. Origin: N.
+- **L10N-10 (P2):** translatable components: shared blocks with translatable fields (per-field fallback, stable item ids), or blocks per locale, chosen per component field; carried through the Content API, bundles, importers and schema as code. Origin: H, SB, DA, N.
 
 ## 7. Publishing: stages, versions, scheduling, releases
 

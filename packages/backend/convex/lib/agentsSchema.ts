@@ -101,6 +101,10 @@ export const suggestionProblemV = v.object({
   message: v.string(),
 });
 
+/** A suggestion's value inside a component field: the item's id, the inner field's id. */
+export const suggestionItemV = v.object({ id: v.string(), fieldId: v.string() });
+export type SuggestionItem = Infer<typeof suggestionItemV>;
+
 export const tokenUsageV = v.object({
   calls: v.number(),
   inputTokens: v.number(),
@@ -166,11 +170,16 @@ export const agentTables = {
     locale: v.string(),
     /** The top-level field, by stable id; absent for findings about the whole entry. */
     fieldId: v.optional(v.string()),
+    /**
+     * A value inside the field's component items: the item's id and the inner field's stable
+     * id (lib/itemPaths.ts). `before` and `after` are then that inner value.
+     */
+    item: v.optional(suggestionItemV),
     kind: suggestionKindV,
     severity: severityV,
     title: v.string(),
     reasoning: v.string(),
-    /** The field's value (by apiId shapes) when the agent read it. */
+    /** The value (by apiId shapes) when the agent read it. */
     before: v.optional(v.any()),
     /** The proposed value; absent for findings without a fix. */
     after: v.optional(v.any()),

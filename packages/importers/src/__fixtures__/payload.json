@@ -35,7 +35,7 @@
                       {
                         "slug": "callout",
                         "fields": [
-                          { "name": "text", "type": "textarea" },
+                          { "name": "text", "type": "textarea", "localized": true },
                           {
                             "name": "style",
                             "type": "select",
@@ -95,6 +95,12 @@
               { "name": "question", "type": "text" },
               { "name": "answer", "type": "textarea" }
             ]
+          },
+          {
+            "name": "highlights",
+            "type": "array",
+            "localized": true,
+            "fields": [{ "name": "label", "type": "text" }]
           },
           { "name": "createdByUser", "type": "relationship", "relationTo": "users" },
           { "name": "preview", "type": "ui" }
@@ -172,7 +178,12 @@
             }
           },
           "layout": [
-            { "blockType": "callout", "id": "b1", "text": "Heads up", "style": "warning" },
+            {
+              "blockType": "callout",
+              "id": "b1",
+              "text": { "en": "Heads up", "de": "Achtung" },
+              "style": "warning"
+            },
             { "blockType": "gallery", "id": "b2", "images": ["m1"] }
           ],
           "meta": { "title": "Hello SEO", "image": "m1" },
@@ -183,6 +194,10 @@
           "tags": ["payload", "How To"],
           "location": [13.4, 52.52],
           "faq": [{ "id": "f1", "question": "Why?", "answer": "Because." }],
+          "highlights": {
+            "en": [{ "id": "h1", "label": "Fast" }],
+            "de": [{ "id": "h2", "label": "Schnell" }, { "id": "h3", "label": "Leicht" }]
+          },
           "createdByUser": "u1",
           "_status": "draft",
           "createdAt": "2026-03-01T08:00:00.000Z",

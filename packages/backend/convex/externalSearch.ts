@@ -180,7 +180,7 @@ export const get = query({
               ]
             : [];
         }),
-        defaultFieldIds: defaultSearchFieldIds(model),
+        defaultFieldIds: defaultSearchFieldIds(model, snapshot),
       }));
     const publicAccess = await ctx.db
       .query("publicAccess")

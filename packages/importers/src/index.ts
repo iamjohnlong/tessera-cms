@@ -4,6 +4,7 @@ export * from "./hygraph";
 export * from "./importer";
 export * from "./infer";
 export * from "./links";
+export * from "./localizedDocuments";
 export * from "./mergeSchema";
 export * from "./page";
 export * from "./payload";

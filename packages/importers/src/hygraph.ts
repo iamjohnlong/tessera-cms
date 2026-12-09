@@ -1,5 +1,11 @@
-import type { FieldDef, FieldType, ModelDef, SchemaSnapshot } from "@tessera/core";
-import type { BundleAsset, BundleEntry, BundleLocale } from "./bundle";
+import {
+  type FieldDef,
+  type FieldType,
+  ITEM_ID_PATTERN,
+  type ModelDef,
+  type SchemaSnapshot,
+} from "@tessera/core";
+import type { BundleAsset, BundleEntry, BundleLocale, DocumentData } from "./bundle";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import {
   DEFAULT_STAGES,
@@ -9,8 +15,8 @@ import {
   makeBundle,
   PUBLISHED,
   type SchemaMapping,
-  setValue,
 } from "./importer";
+import { bundleStageDocuments } from "./localizedDocuments";
 import { slateToRichText } from "./richText";
 import { type BuiltEnumeration, type FieldOptions, SchemaBuilder } from "./schemaBuilder";
 import { coerceScalar, Warnings } from "./values";
@@ -18,9 +24,12 @@ import { coerceScalar, Warnings } from "./values";
 /**
  * Hygraph, through its Content API with a permanent auth token that reads drafts: the schema
  * comes from GraphQL introspection (types implementing `Node` are models, other object types
- * their components, `<Model>CreateLocalizationDataInput` names the localized fields, the
+ * their components, `<Type>CreateLocalizationDataInput` names the localized fields, the
  * `Locale` enum the locales), and entries are paged per model and stage with their
- * localizations. Rich text is read as its Slate AST (`raw`).
+ * localizations. Rich text is read as its Slate AST (`raw`). Component instances keep their
+ * Hygraph `id`. A localized component field comes with each localization (items per locale);
+ * components with localized fields of their own are read again per locale (`locales: [de]`),
+ * which gives their translated values.
  */
 
 export interface HygraphOptions {
@@ -363,7 +372,7 @@ export async function importHygraph(options: HygraphOptions): Promise<ImportResu
           return `${name} { __typename ${members
             .map(
               (member) =>
-                `... on ${member} { ${selection(types.get(member)?.fields ?? [], depth - 1) || "id"} }`,
+                `... on ${member} { ${`id ${selection(types.get(member)?.fields ?? [], depth - 1)}`.trim()} }`,
             )
             .join(" ")} }`;
         }
@@ -393,9 +402,14 @@ export async function importHygraph(options: HygraphOptions): Promise<ImportResu
             return typeof item === "string" ? values?.get(item) : undefined;
           case "component": {
             const component = isRecord(item) ? types.get(String(item.__typename)) : undefined;
-            return component && isRecord(item)
-              ? { component: component.model.apiId, data: convert(component, item) }
-              : undefined;
+            if (!component || !isRecord(item)) return undefined;
+            // The instance's id keeps a shared item's translations together.
+            const id = typeof item.id === "string" && ITEM_ID_PATTERN.test(item.id) ? item.id : "";
+            return {
+              ...(id ? { id } : {}),
+              component: component.model.apiId,
+              data: convert(component, item),
+            };
           }
           default:
             return coerceScalar(field.type, item);
@@ -412,6 +426,19 @@ export async function importHygraph(options: HygraphOptions): Promise<ImportResu
     }
     return data;
   };
+
+  /** Whether a shared component field reaches localized fields through its components. */
+  const translatedInside = (field: FieldDef, seen: Set<string>): boolean =>
+    field.type === "component" &&
+    !field.localized &&
+    (field.config?.allowedComponentIds ?? []).some((id) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const component = schema.models.find((model) => model.id === id);
+      return (
+        component?.fields.some((inner) => inner.localized || translatedInside(inner, seen)) ?? false
+      );
+    });
 
   const queryType = gql.get("Query");
   const entries = new Map<string, BundleEntry>();
@@ -431,12 +458,35 @@ export async function importHygraph(options: HygraphOptions): Promise<ImportResu
       localizedFields.length > 0
         ? `localizations(includeCurrent: true) { locale ${selection(localizedFields, 3)} }`
         : "";
-    for (const stage of [DRAFT, PUBLISHED]) {
+    const translated = neutralFields.filter(({ field }) => translatedInside(field, new Set()));
+    /** Pages through the model in a stage and locale, reading `fields`. */
+    const pages = async function* (stage: string, locale: string, fields: string) {
       for (let skip = 0; ; skip += pageSize) {
         const data = await query(
-          `{ items: ${root.name}(stage: ${stage}, first: ${pageSize}, skip: ${skip}, locales: [${localeEnum.get(defaultLocale)}]) { id createdAt updatedAt ${selection(neutralFields, 3)} ${localizations} } }`,
+          `{ items: ${root.name}(stage: ${stage}, first: ${pageSize}, skip: ${skip}, locales: [${localeEnum.get(locale)}]) { id ${fields} } }`,
         );
         const items = arrayOf(data.items).filter(isRecord);
+        yield items;
+        if (items.length < pageSize) break;
+      }
+    };
+    for (const stage of [DRAFT, PUBLISHED]) {
+      // Shared components with translated fields, as each other locale reads them: entry → row.
+      const otherLocales = new Map<string, Map<string, Record<string, unknown>>>();
+      if (translated.length > 0) {
+        for (const { code } of locales.filter((locale) => locale.code !== defaultLocale)) {
+          const rows = new Map<string, Record<string, unknown>>();
+          for await (const items of pages(stage, code, selection(translated, 3))) {
+            for (const item of items) if (typeof item.id === "string") rows.set(item.id, item);
+          }
+          otherLocales.set(code, rows);
+        }
+      }
+      for await (const items of pages(
+        stage,
+        defaultLocale,
+        `createdAt updatedAt ${selection(neutralFields, 3)} ${localizations}`,
+      )) {
         for (const item of items) {
           if (typeof item.id !== "string") continue;
           let entry = entries.get(item.id);
@@ -450,22 +500,26 @@ export async function importHygraph(options: HygraphOptions): Promise<ImportResu
             };
             entries.set(item.id, entry);
           }
-          entry.documents[stage] = { "*": {} };
-          const neutral = convert(mapped, item, false);
-          for (const { field } of neutralFields) {
-            if (field.apiId in neutral)
-              setValue(entry, stage, field, defaultLocale, neutral[field.apiId]);
-          }
+          // Each locale's view of the entry; the bundle keeps what they share once.
+          const views: Record<string, DocumentData> = {
+            [defaultLocale]: convert(mapped, item, false),
+          };
           for (const localization of arrayOf(item.localizations).filter(isRecord)) {
             const locale = String(localization.locale).replace(/_/g, "-");
-            const localizedData = convert(mapped, localization, true);
-            for (const { field } of localizedFields) {
-              if (field.apiId in localizedData)
-                setValue(entry, stage, field, locale, localizedData[field.apiId]);
-            }
+            views[locale] = { ...views[locale], ...convert(mapped, localization, true) };
           }
+          for (const [locale, rows] of otherLocales) {
+            const row = rows.get(item.id);
+            if (row) views[locale] = { ...views[locale], ...convert(mapped, row, false) };
+          }
+          entry.documents[stage] = bundleStageDocuments(
+            schema,
+            mapped.model,
+            views,
+            defaultLocale,
+            item.id,
+          );
         }
-        if (items.length < pageSize) break;
       }
     }
   }

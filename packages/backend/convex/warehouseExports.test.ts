@@ -1,13 +1,17 @@
+import { type ModelDef, type SchemaSnapshot, splitLocalized } from "@tessera/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
   changeSchema,
   errorCode,
+  field,
   newBackend,
   postModel,
   setupProject,
 } from "../test/setup";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { entryRows } from "./lib/warehouse";
 
 /** The bucket: what each PUT wrote, by object key. */
 let objects: Map<string, string>;
@@ -222,5 +226,63 @@ describe("warehouse export", () => {
         editor.mutation(api.warehouseExports.runNow, { projectId, kind: "snapshot" }),
       ),
     ).toBe("FORBIDDEN");
+  });
+});
+
+describe("warehouse rows", () => {
+  it("give each locale its own view of shared blocks, with item ids", () => {
+    const quote: ModelDef = {
+      id: "mdl_quote",
+      apiId: "Quote",
+      pluralApiId: "Quotes",
+      displayName: "Quote",
+      kind: "component",
+      fields: [
+        field({ id: "fld_text", apiId: "text", type: "text", localized: true }),
+        field({ id: "fld_author", apiId: "author", type: "string" }),
+      ],
+    };
+    const page: ModelDef = {
+      id: "mdl_page",
+      apiId: "Page",
+      pluralApiId: "Pages",
+      displayName: "Page",
+      kind: "model",
+      fields: [
+        field({ id: "fld_title", apiId: "title", type: "string", localized: true }),
+        field({
+          id: "fld_blocks",
+          apiId: "blocks",
+          type: "component",
+          list: true,
+          config: { allowedComponentIds: ["mdl_quote"] },
+        }),
+      ],
+    };
+    const snapshot: SchemaSnapshot = { models: [quote, page], enumerations: [] };
+    const block = (data: Record<string, unknown>) => [
+      { id: "cmp_one", component: "mdl_quote", data: { fld_author: "Ada", ...data } },
+    ];
+    // The documents writing English, then German without its own text, would store.
+    const en = splitLocalized(page, snapshot, {
+      fld_title: "Home",
+      fld_blocks: block({ fld_text: "One" }),
+    });
+    const de = splitLocalized(page, snapshot, { fld_title: "Start", fld_blocks: block({}) });
+    const rows = entryRows(
+      page,
+      snapshot,
+      { _id: "e1" as Id<"entries">, _creationTime: 0 },
+      "PUBLISHED",
+      [
+        { locale: "*", data: en.neutral, updatedAt: 1 },
+        { locale: "en", data: en.localized, updatedAt: 1 },
+        { locale: "de", data: de.localized, updatedAt: 2 },
+      ],
+    );
+    expect(rows.map((row) => [row._locale, row.title, row.blocks])).toEqual([
+      ["en", "Home", [{ id: "cmp_one", component: "Quote", data: { text: "One", author: "Ada" } }]],
+      ["de", "Start", [{ id: "cmp_one", component: "Quote", data: { author: "Ada" } }]],
+    ]);
   });
 });

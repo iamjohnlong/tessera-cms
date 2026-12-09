@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import type { FieldDef } from "@tessera/core";
+import { type FieldDef, hasLocalizedInner, innerValueKey } from "@tessera/core";
 import { Icon, Skeleton } from "@tessera/ui";
 import { For, Loading, Match, Show, Switch } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
-import { widgetOf } from "./formValues";
+import { blockValuesOf, componentByApiId, widgetOf } from "./formValues";
 import { richTextBlocks, textDirection } from "./locales";
 
 /** How many of something a value holds, for values shown as a count. */
@@ -49,7 +49,7 @@ export function ValuePreview(props: { field: FieldDef; value: unknown; dir?: "rt
           {countOf(props.value) === 1 ? "1 asset" : `${countOf(props.value)} assets`}
         </Match>
         <Match when={widget() === "component"}>
-          {countOf(props.value) === 1 ? "1 block" : `${countOf(props.value)} blocks`}
+          <BlocksPreview field={props.field} value={props.value} dir={props.dir} />
         </Match>
       </Switch>
     </div>
@@ -57,9 +57,80 @@ export function ValuePreview(props: { field: FieldDef; value: unknown; dir?: "rt
 }
 
 /**
+ * A component field's blocks to read: each block's type and position, then its fields' values.
+ * `inherited` (shared blocks) limits them to the localized inner fields, the ones that differ
+ * per locale, and says which of those show a fallback locale's value.
+ */
+function BlocksPreview(props: {
+  field: FieldDef;
+  value: unknown;
+  dir?: "rtl" | undefined;
+  inherited?: ((itemId: string, apiId: string) => boolean) | undefined;
+}) {
+  const workspace = useWorkspace();
+  return (
+    <ol class="m-0 flex list-none flex-col gap-2 p-0">
+      {/* Items as the API returns them have the shape of the form's blocks. */}
+      <For each={blockValuesOf(props.value)}>
+        {(item, index) => {
+          const component = () => componentByApiId(workspace().snapshot, item.component);
+          const fields = () =>
+            (component()?.fields ?? []).filter((inner) =>
+              props.inherited
+                ? inner.localized || hasLocalizedInner(workspace().snapshot, inner)
+                : true,
+            );
+          return (
+            <li class="flex min-w-0 flex-col gap-1">
+              <span class="text-xs font-medium text-muted">
+                {component()?.displayName ?? item.component}
+                {props.field.list ? ` ${index() + 1}` : ""}
+              </span>
+              <dl class="m-0 flex flex-col gap-1 border-l border-line pl-2.5">
+                <For each={fields()}>
+                  {(inner) => (
+                    <div class="flex min-w-0 flex-col">
+                      <dt class="flex items-center gap-1.5 text-[11px] text-muted">
+                        {inner.displayName}
+                        <Show when={inner.localized && props.inherited?.(item.id, inner.apiId)}>
+                          <span>· Fallback</span>
+                        </Show>
+                      </dt>
+                      <dd class="m-0 min-w-0">
+                        <Show
+                          when={props.inherited && inner.type === "component" && !inner.localized}
+                          fallback={
+                            <ValuePreview
+                              field={inner}
+                              value={item.data[inner.apiId] ?? null}
+                              dir={props.dir}
+                            />
+                          }
+                        >
+                          <BlocksPreview
+                            field={inner}
+                            value={item.data[inner.apiId] ?? null}
+                            dir={props.dir}
+                            inherited={props.inherited}
+                          />
+                        </Show>
+                      </dd>
+                    </div>
+                  )}
+                </For>
+              </dl>
+            </li>
+          );
+        }}
+      </For>
+    </ol>
+  );
+}
+
+/**
  * The other column of side-by-side editing: `field`'s value in `locale`'s draft, as people
  * reading that locale see it (a fallback locale's value says so). Shared fields say they're
- * shared instead.
+ * shared instead; shared blocks show their localized inner values, block by block.
  */
 export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; locale: string }) {
   const workspace = useWorkspace();
@@ -73,17 +144,22 @@ export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; lo
     convexQuery(api.localization.localeStatus, { entryId: props.entryId }),
   );
   const value = () => view.data?.data[props.field.apiId] ?? null;
+  const row = () => status.data.find((candidate) => candidate.locale === props.locale);
   const inherited = () =>
-    value() !== null &&
-    value() !== "" &&
-    !status.data.find((row) => row.locale === props.locale)?.translated.includes(props.field.apiId);
+    value() !== null && value() !== "" && !row()?.translated.includes(props.field.apiId);
+  /** Shared blocks with localized inner fields: their values differ per locale. */
+  const sharedBlocks = () => hasLocalizedInner(workspace().snapshot, props.field);
+  const innerInherited = (itemId: string, apiId: string) =>
+    !row()
+      ?.translatedInner.find((inner) => inner.field === props.field.apiId)
+      ?.keys.includes(innerValueKey(itemId, apiId));
   return (
     <section
       aria-label={`${props.field.displayName} in ${language()}`}
       class="flex min-w-0 flex-col gap-1.5"
     >
       <Show
-        when={props.field.localized}
+        when={props.field.localized || sharedBlocks()}
         fallback={
           <>
             <div aria-hidden="true" class="min-h-7" />
@@ -98,7 +174,7 @@ export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; lo
           </span>
           {language()}
           <Loading fallback={null}>
-            <Show when={inherited()}>
+            <Show when={props.field.localized && inherited()}>
               <span title={`No ${language()} value yet: this is its fallback locale's`}>
                 · Fallback
               </span>
@@ -107,7 +183,23 @@ export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; lo
         </div>
         <div class="rounded-lg bg-canvas px-3 py-2 ring-1 ring-line ring-inset">
           <Loading fallback={<Skeleton class="h-5 w-2/3" />}>
-            <ValuePreview field={props.field} value={value()} dir={textDirection(props.locale)} />
+            <Show
+              when={sharedBlocks()}
+              fallback={
+                <ValuePreview
+                  field={props.field}
+                  value={value()}
+                  dir={textDirection(props.locale)}
+                />
+              }
+            >
+              <BlocksPreview
+                field={props.field}
+                value={value()}
+                dir={textDirection(props.locale)}
+                inherited={innerInherited}
+              />
+            </Show>
           </Loading>
         </div>
       </Show>

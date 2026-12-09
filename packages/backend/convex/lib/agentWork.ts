@@ -5,6 +5,7 @@ import {
   createBrandLinter,
   type FieldDef,
   isComponentValue,
+  isDeepEqual,
   isMissingValue,
   lintEntry,
   type ModelDef,
@@ -13,11 +14,13 @@ import {
   richTextToPlainText,
   type SchemaSnapshot,
 } from "@tessera/core";
-import { mapTextNodes } from "../translate";
+import { segmentsOf, type TextToTranslate, translatedValue } from "../translate";
 import { agentFields, componentOf, writable } from "./agentPresets";
-import type { AgentPreset, AgentSettings } from "./agentsSchema";
+import type { AgentPreset, AgentSettings, SuggestionItem } from "./agentsSchema";
 import type { Glossary } from "./glossary";
+import { itemsOf } from "./itemPaths";
 import { checkRemoteUrl, RemoteFetchError, safeFetch } from "./remoteFetch";
+import { type TranslationPart, translatedComponent, translationParts } from "./translationParts";
 
 /**
  * What one agent does with one entry (docs/AGENTS.md): it reads the entry and returns
@@ -56,6 +59,8 @@ export interface AgentEntry {
 export interface SuggestionDraft {
   locale: string;
   fieldId?: string;
+  /** A value inside the field's component items; `before`/`after` are then that value. */
+  item?: SuggestionItem;
   kind: "change" | "finding";
   severity: "info" | "warning" | "error";
   title: string;
@@ -91,14 +96,41 @@ function plainText(field: FieldDef, value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** The entry's text as the model reads it, without `skip`: one "Field: text" block per field. */
-function entryContent(model: ModelDef, data: ApiData, skip: readonly string[]): string {
+/**
+ * The entry's text as the model reads it, without `skip`: one "Field: text" block per field,
+ * and per text inside a component field's items ("Blocks › Hero #2 › Heading: text").
+ */
+function entryContent(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  data: ApiData,
+  skip: readonly string[],
+): string {
   let budget = MAX_CONTEXT_CHARACTERS;
   const blocks: string[] = [];
+  const add = (label: string, text: string) => {
+    if (!text.trim() || budget <= 0) return;
+    const clipped = text.slice(0, Math.min(MAX_FIELD_CHARACTERS, budget));
+    budget -= clipped.length;
+    blocks.push(`${label}:\n${clipped}`);
+  };
   for (const field of model.fields) {
     if (skip.includes(field.apiId) || field.visibility === "hidden") continue;
     const value = data[field.apiId];
-    const text =
+    if (field.type === "component") {
+      for (const item of itemsOf({ ...model, fields: [field] }, snapshot, data, "api")) {
+        for (const inner of item.component.fields) {
+          if (!TEXT_TYPES[inner.type] || inner.list || inner.visibility === "hidden") continue;
+          add(
+            [...item.labels, inner.displayName].join(" › "),
+            plainText(inner, item.data[inner.apiId]),
+          );
+        }
+      }
+      continue;
+    }
+    add(
+      field.displayName,
       TEXT_TYPES[field.type] && !field.list
         ? plainText(field, value)
         : field.type === "enum" || (field.type === "string" && field.list)
@@ -106,11 +138,8 @@ function entryContent(model: ModelDef, data: ApiData, skip: readonly string[]): 
               .flat()
               .filter((item) => typeof item === "string")
               .join(", ")
-          : "";
-    if (!text.trim() || budget <= 0) continue;
-    const clipped = text.slice(0, Math.min(MAX_FIELD_CHARACTERS, budget));
-    budget -= clipped.length;
-    blocks.push(`${field.displayName}:\n${clipped}`);
+          : "",
+    );
   }
   return blocks.join("\n\n");
 }
@@ -143,11 +172,15 @@ function baseInstructions(context: AgentContext, task: string, locale: string): 
 // ---------------------------------------------------------------------------------------------
 // Generative fields: the summarizer, the SEO & GEO expert and content health's readability pass.
 
-/** One value the model writes: a top-level field, or a field of a single component field. */
+/**
+ * One value the model writes: a top-level field, or a field of a single component field: by
+ * item id when the item exists, else into a new item.
+ */
 interface Slot {
   id: string;
   field: FieldDef;
   nested?: FieldDef;
+  item?: SuggestionItem;
   current: unknown;
   purpose: string;
   maxLength?: number;
@@ -189,16 +222,22 @@ function seoPurpose(field: FieldDef): string {
   return "A self-contained, answer-first summary for AI search engines (GEO): 2–4 factual sentences that can be quoted on their own.";
 }
 
+/**
+ * The values to write in a locale. Shared values (a non-localized field, or a non-localized
+ * inner field of a shared component's item) are written in the `first` locale only.
+ */
 function slotsFor(
   context: AgentContext,
   fields: FieldDef[],
   data: ApiData,
   purposeOf: (field: FieldDef) => string,
+  first: boolean,
 ): Slot[] {
   const slots: Slot[] = [];
   for (const field of fields) {
     const current = data[field.apiId];
     if (writable(field)) {
+      if (!field.localized && !first) continue;
       if (context.settings.onlyEmpty && !isMissingValue(current)) continue;
       slots.push({
         id: field.apiId,
@@ -211,14 +250,18 @@ function slotsFor(
     }
     const component = field.type === "component" ? componentOf(field, context.snapshot) : undefined;
     if (!component) continue;
-    const nestedData = isComponentValue(current) ? current.data : {};
+    const item = isComponentValue(current) ? current : undefined;
     for (const nested of component.fields.filter(writable)) {
-      const value = nestedData[nested.apiId];
+      // A new item is structure: shared unless the field is localized.
+      const here = field.localized || first || (item?.id !== undefined && nested.localized);
+      if (!here) continue;
+      const value = item?.data[nested.apiId];
       if (context.settings.onlyEmpty && !isMissingValue(value)) continue;
       slots.push({
         id: `${field.apiId}.${nested.apiId}`,
         field,
         nested,
+        ...(item?.id !== undefined ? { item: { id: item.id, fieldId: nested.id } } : {}),
         current: value,
         purpose: purposeOf(nested),
         ...(nested.validations?.maxLength ? { maxLength: nested.validations.maxLength } : {}),
@@ -228,7 +271,10 @@ function slotsFor(
   return slots;
 }
 
-/** Asks the model for the slots' values in `locale`, as suggestions per top-level field. */
+/**
+ * Asks the model for the slots' values in `locale`: a suggestion per top-level field, or per
+ * value inside an existing item.
+ */
 async function writeSlots(
   context: AgentContext,
   ask: Ask,
@@ -238,6 +284,7 @@ async function writeSlots(
   if (slots.length === 0) return [];
   const content = entryContent(
     model,
+    context.snapshot,
     data,
     slots.map((slot) => slot.field.apiId),
   );
@@ -266,7 +313,9 @@ async function writeSlots(
     schema: SLOTS_SCHEMA,
   });
   const answers = new Map(answer.fields.map((item) => [item.id, item]));
-  const byField = new Map<FieldDef, { slots: Slot[]; reasons: string[] }>();
+  const drafts: SuggestionDraft[] = [];
+  // Values for a component field without an item yet: one suggestion of a new item.
+  const newItems = new Map<FieldDef, { slots: Slot[]; reasons: string[] }>();
   for (const slot of slots) {
     const item = answers.get(slot.id);
     const value = item?.value.trim();
@@ -274,38 +323,42 @@ async function writeSlots(
     const target = slot.nested ?? slot.field;
     const written = target.type === "string" ? value.replace(/\s*\n\s*/g, " ") : value;
     if (written === slot.current) continue;
-    const group = byField.get(slot.field) ?? { slots: [], reasons: [] };
-    group.slots.push({ ...slot, current: written });
-    group.reasons.push(
-      slot.nested ? `${slot.nested.displayName}: ${item.reasoning}` : item.reasoning,
-    );
-    byField.set(slot.field, group);
-  }
-  return [...byField].map(([field, group]) => {
-    const before = data[field.apiId];
-    let after: unknown = group.slots[0]?.current;
-    if (field.type === "component") {
-      const component = componentOf(field, context.snapshot);
-      const current = isComponentValue(before) ? before.data : {};
-      after = {
-        component: component?.apiId ?? "",
-        data: {
-          ...current,
-          ...Object.fromEntries(group.slots.map((slot) => [slot.nested?.apiId, slot.current])),
-        },
-      };
+    if (slot.nested && !slot.item) {
+      const group = newItems.get(slot.field) ?? { slots: [], reasons: [] };
+      group.slots.push({ ...slot, current: written });
+      group.reasons.push(`${slot.nested.displayName}: ${item.reasoning}`);
+      newItems.set(slot.field, group);
+      continue;
     }
-    return {
+    drafts.push({
+      locale,
+      fieldId: slot.field.id,
+      ...(slot.item ? { item: slot.item } : {}),
+      kind: "change",
+      severity: "info",
+      title: target.displayName,
+      reasoning: item.reasoning,
+      before: slot.current ?? null,
+      after: written,
+    });
+  }
+  for (const [field, group] of newItems) {
+    const component = componentOf(field, context.snapshot);
+    drafts.push({
       locale,
       fieldId: field.id,
-      kind: "change" as const,
-      severity: "info" as const,
+      kind: "change",
+      severity: "info",
       title: field.displayName,
       reasoning: group.reasons.join(" "),
-      before: before ?? null,
-      after,
-    };
-  });
+      before: data[field.apiId] ?? null,
+      after: {
+        component: component?.apiId ?? "",
+        data: Object.fromEntries(group.slots.map((slot) => [slot.nested?.apiId, slot.current])),
+      },
+    });
+  }
+  return drafts;
 }
 
 /** The summarizer and the SEO & GEO expert: their fields in each locale they write. */
@@ -331,9 +384,7 @@ async function generate(
   for (const locale of locales) {
     const data = entry.data[locale];
     if (!data) continue;
-    // Shared (non-localized) fields are written once, in the first locale.
-    const here = fields.filter((field) => field.localized || locale === locales[0]);
-    const slots = slotsFor(context, here, data, purposeOf);
+    const slots = slotsFor(context, fields, data, purposeOf, locale === locales[0]);
     drafts.push(...(await writeSlots(context, ask, { model, data, slots, locale, task })));
   }
   return drafts;
@@ -377,23 +428,38 @@ async function translate(
   const drafts: SuggestionDraft[] = [];
   for (const target of targets) {
     const targetData = entry.data[target] ?? {};
-    const chosen = fields.filter(
-      (field) =>
-        !isMissingValue(sourceData[field.apiId]) &&
-        !(context.settings.onlyEmpty && !isMissingValue(targetData[field.apiId])),
+    const targetItems = new Map(
+      itemsOf(model, context.snapshot, targetData, "api").map((item) => [item.id, item]),
     );
-    const segments: { id: string; text: string }[] = [];
-    for (const field of chosen) {
-      const value = sourceData[field.apiId];
-      if (field.type === "richText") {
-        mapTextNodes(value, field.apiId, (id, text) => {
-          segments.push({ id, text });
-          return text;
-        });
-      } else if (typeof value === "string" && value.trim()) {
-        segments.push({ id: field.apiId, text: value });
-      }
-    }
+    const onlyEmpty = context.settings.onlyEmpty;
+    // Text fields, and the texts inside component fields (lib/translationParts.ts).
+    const work = fields.flatMap(
+      (field): { field: FieldDef; text: TextToTranslate | null; parts: TranslationPart[] }[] => {
+        const source = sourceData[field.apiId];
+        const own = targetData[field.apiId];
+        if (field.type !== "component") {
+          if (isMissingValue(source) || (onlyEmpty && !isMissingValue(own))) return [];
+          return [
+            { field, text: { key: field.apiId, type: field.type, value: source }, parts: [] },
+          ];
+        }
+        // A localized component field is the locale's as a whole; a shared one's texts per item.
+        if (field.localized && onlyEmpty && !isMissingValue(own)) return [];
+        const parts = translationParts(model, context.snapshot, sourceData, field).filter(
+          (part) =>
+            field.localized ||
+            !(onlyEmpty && !isMissingValue(targetItems.get(part.itemId)?.data[part.field])),
+        );
+        return parts.length > 0 ? [{ field, text: null, parts }] : [];
+      },
+    );
+    const segments = work.flatMap(({ text, parts }) =>
+      text
+        ? segmentsOf(text)
+        : parts.flatMap((part) =>
+            segmentsOf({ key: part.key, type: part.inner.type, value: part.value }),
+          ),
+    );
     if (segments.length === 0) continue;
     const haystack = segments.map((segment) => segment.text.toLowerCase()).join("\n");
     const base = target.split("-")[0] ?? target;
@@ -430,37 +496,73 @@ async function translate(
       terms.length > 0
         ? ` Glossary: ${terms.map((item) => `${item.term} → ${item.translation}`).join(", ")}.`
         : "";
-    for (const field of chosen) {
-      const value = sourceData[field.apiId];
-      let after: unknown;
-      if (field.type === "richText") {
-        let complete = true;
-        after = mapTextNodes(value, field.apiId, (id, text) => {
-          const translation = translated.get(id);
-          if (translation === undefined) {
-            complete = false;
-            return text;
-          }
-          const lead = text.match(/^\s*/)?.[0] ?? "";
-          const trail = text.match(/\s*$/)?.[0] ?? "";
-          return `${lead}${translation.trim()}${trail}`;
+    const reasoning = `Translated from ${languageOf(context, source)} into ${languageOf(context, target)}.${glossaryNote}`;
+    const common = {
+      locale: target,
+      kind: "change" as const,
+      severity: "info" as const,
+      reasoning,
+    };
+    for (const { field, text, parts } of work) {
+      if (text) {
+        const after = translatedValue(text, translated);
+        if (after === null) continue;
+        drafts.push({
+          ...common,
+          fieldId: field.id,
+          title: field.displayName,
+          before: targetData[field.apiId] ?? null,
+          after,
         });
-        if (!complete) continue;
-      } else {
-        const text = translated.get(field.apiId)?.trim();
-        if (!text) continue;
-        after = field.type === "string" ? text.replace(/\s*\n\s*/g, " ") : text;
+        continue;
       }
-      drafts.push({
-        locale: target,
-        fieldId: field.id,
-        kind: "change",
-        severity: "info",
-        title: field.displayName,
-        reasoning: `Translated from ${languageOf(context, source)} into ${languageOf(context, target)}.${glossaryNote}`,
-        before: targetData[field.apiId] ?? null,
-        after,
+      const after = translatedComponent(model, context.snapshot, {
+        field,
+        source: sourceData[field.apiId],
+        target: targetData[field.apiId],
+        parts: parts.map((part) => ({
+          ...part,
+          suggestion: translatedValue(
+            { key: part.key, type: part.inner.type, value: part.value },
+            translated,
+          ),
+        })),
       });
+      if (after === null || after === undefined) continue;
+      if (field.localized) {
+        drafts.push({
+          ...common,
+          fieldId: field.id,
+          title: field.displayName,
+          before: targetData[field.apiId] ?? null,
+          after,
+        });
+        continue;
+      }
+      // Shared items: one suggestion per localized value inside, by item id.
+      const items = itemsOf(
+        { ...model, fields: [field] },
+        context.snapshot,
+        { [field.apiId]: after },
+        "api",
+      );
+      for (const item of items) {
+        if (item.perLocale) continue;
+        for (const inner of item.component.fields) {
+          if (!inner.localized) continue;
+          const before = targetItems.get(item.id)?.data[inner.apiId] ?? null;
+          const value = item.data[inner.apiId] ?? null;
+          if (value === null || isDeepEqual(value, before)) continue;
+          drafts.push({
+            ...common,
+            fieldId: field.id,
+            item: { id: item.id, fieldId: inner.id },
+            title: inner.displayName,
+            before,
+            after: value,
+          });
+        }
+      }
     }
   }
   return drafts;
@@ -530,6 +632,7 @@ async function tag(
   if (targets.length === 0) return [];
   const content = entryContent(
     model,
+    context.snapshot,
     data,
     targets.map((target) => target.field.apiId),
   );
@@ -700,19 +803,15 @@ function relink(value: unknown, url: string, to: string | null): unknown {
   return "document" in parsed ? visit(parsed.document) : value;
 }
 
-/** The links in a top-level field's value (component fields: their text fields, one level down). */
-function linksIn(context: AgentContext, field: FieldDef, value: unknown): string[] {
+/** The links in a value of a URL or text field. */
+function linksIn(field: FieldDef, value: unknown): string[] {
   const items = field.list && Array.isArray(value) ? value : [value];
   return items.flatMap((item): string[] => {
     if (field.type === "url") return typeof item === "string" ? [item] : [];
     if (field.type === "richText") return richTextLinks(item);
     if (TEXT_TYPES[field.type])
       return typeof item === "string" ? (item.match(URL_IN_TEXT) ?? []) : [];
-    if (field.type !== "component" || !isComponentValue(item)) return [];
-    const component = context.snapshot.models.find((model) => model.apiId === item.component);
-    return (component?.fields ?? [])
-      .filter((nested) => nested.type !== "component")
-      .flatMap((nested) => linksIn(context, nested, item.data[nested.apiId]));
+    return [];
   });
 }
 
@@ -727,6 +826,66 @@ function fixLink(field: FieldDef, value: unknown, url: string, to: string | null
   return typeof value === "string" && to !== null ? value.split(url).join(to) : undefined;
 }
 
+/** A value an agent checks in a locale: a top-level field's, or one inside a block. */
+interface CheckedValue {
+  /** The entry's top-level field. */
+  fieldId: string;
+  /** Inside a block: the item and the inner field. */
+  item?: SuggestionItem;
+  /** The field holding the value, and the model or component it belongs to. */
+  field: FieldDef;
+  owner: ModelDef;
+  value: unknown;
+  /** For people: "Body", "Blocks › Hero #2 › Heading". */
+  place: string;
+}
+
+/**
+ * The values of `fields` a locale checks: its own (docs/LOCALIZATION.md). Shared values, a
+ * non-localized field or a non-localized field inside a shared block, are checked once, in
+ * the default locale; localized ones, inside shared blocks too, and everything in a localized
+ * block list, in each locale. Blocks are walked at any depth, each value by item id.
+ */
+function ownValues(
+  context: AgentContext,
+  model: ModelDef,
+  fields: readonly FieldDef[],
+  data: ApiData,
+  locale: string,
+): CheckedValue[] {
+  const isDefault = locale === context.defaultLocale;
+  const found: CheckedValue[] = [];
+  for (const field of fields) {
+    if (field.type !== "component") {
+      if (field.localized || isDefault) {
+        found.push({
+          fieldId: field.id,
+          field,
+          owner: model,
+          value: data[field.apiId],
+          place: field.displayName,
+        });
+      }
+      continue;
+    }
+    for (const item of itemsOf({ ...model, fields: [field] }, context.snapshot, data, "api")) {
+      for (const inner of item.component.fields) {
+        if (inner.type === "component" || inner.visibility === "hidden") continue;
+        if (!item.perLocale && !inner.localized && !isDefault) continue;
+        found.push({
+          fieldId: field.id,
+          item: { id: item.id, fieldId: inner.id },
+          field: inner,
+          owner: item.component,
+          value: item.data[inner.apiId],
+          place: [...item.labels, inner.displayName].join(" › "),
+        });
+      }
+    }
+  }
+  return found;
+}
+
 async function checkLinks(
   context: AgentContext,
   model: ModelDef,
@@ -736,11 +895,9 @@ async function checkLinks(
   const fields = agentFields("linkChecker", context.settings, model, context.snapshot);
   const drafts: SuggestionDraft[] = [];
   for (const [locale, data] of Object.entries(entry.data)) {
-    for (const field of fields) {
-      // Shared fields are checked once, in the default locale.
-      if (!field.localized && locale !== context.defaultLocale) continue;
-      const value = data[field.apiId];
-      const urls = [...new Set(linksIn(context, field, value))];
+    for (const target of ownValues(context, model, fields, data, locale)) {
+      const { field, value } = target;
+      const urls = [...new Set(linksIn(field, value))];
       for (const url of urls) {
         let pending = results.get(url);
         if (!pending) {
@@ -749,22 +906,29 @@ async function checkLinks(
         }
         const result = await pending;
         if (result.state === "ok") continue;
-        const base = { locale, fieldId: field.id, kind: "finding" as const, before: value ?? null };
+        const base = {
+          locale,
+          fieldId: target.fieldId,
+          ...(target.item ? { item: target.item } : {}),
+          kind: "finding" as const,
+          before: value ?? null,
+        };
+        // Inside a block, the reasoning says which block.
+        const where = target.item ? ` (${target.place})` : "";
         if (result.state === "refused") {
           drafts.push({
             ...base,
             severity: "info",
             title: "Link not checked",
-            reasoning: `${url} wasn't checked: ${result.message}`,
+            reasoning: `${url}${where} wasn't checked: ${result.message}`,
           });
         } else if (result.state === "redirected") {
-          const after =
-            field.type === "component" ? undefined : fixLink(field, value, url, result.to);
+          const after = fixLink(field, value, url, result.to);
           drafts.push({
             ...base,
             severity: "info",
             title: "Link redirects",
-            reasoning: `${url} redirects to ${result.to}; link to the new address directly.`,
+            reasoning: `${url}${where} redirects to ${result.to}; link to the new address directly.`,
             ...(after !== undefined ? { after } : {}),
           });
         } else {
@@ -775,7 +939,7 @@ async function checkLinks(
             ...base,
             severity: result.gone ? "error" : "warning",
             title: result.status ? `Broken link (${result.status})` : "Link unreachable",
-            reasoning: `${url}: ${result.message}.${removable ? " The fix removes the link." : ""}`,
+            reasoning: `${url}${where}: ${result.message}.${removable ? " The fix removes the link." : ""}`,
             ...(after !== undefined ? { after } : {}),
           });
         }
@@ -788,22 +952,18 @@ async function checkLinks(
 // ---------------------------------------------------------------------------------------------
 // Content health
 
-/** The image assets a value uses (asset fields, inside components too), by field. */
-function imagesIn(context: AgentContext, field: FieldDef, value: unknown, depth = 0): string[] {
-  const items = field.list && Array.isArray(value) ? value : [value];
-  if (field.type === "asset") {
-    return items.filter(
-      (item): item is string => typeof item === "string" && context.assets[item]?.kind === "image",
-    );
-  }
-  if (field.type !== "component" || depth > 3) return [];
-  return items.flatMap((item) => {
-    if (!isComponentValue(item)) return [];
-    const component = context.snapshot.models.find((model) => model.apiId === item.component);
-    return (component?.fields ?? []).flatMap((nested) =>
-      imagesIn(context, nested, item.data[nested.apiId], depth + 1),
-    );
-  });
+/** The image assets an asset field's value holds. */
+function imagesIn(context: AgentContext, value: unknown): string[] {
+  return [
+    ...new Set(
+      [value]
+        .flat()
+        .filter(
+          (item): item is string =>
+            typeof item === "string" && context.assets[item]?.kind === "image",
+        ),
+    ),
+  ];
 }
 
 async function checkHealth(
@@ -828,9 +988,13 @@ async function checkHealth(
   for (const [locale, data] of Object.entries(entry.data)) {
     const language = languageOf(context, locale);
     for (const field of fields) {
-      if (!field.localized && locale !== context.defaultLocale) continue;
       const value = data[field.apiId];
-      if (field.required && isMissingValue(value)) {
+      // Shared values are the locale's to fill in the default locale only.
+      if (
+        (field.localized || locale === context.defaultLocale) &&
+        field.required &&
+        isMissingValue(value)
+      ) {
         drafts.push({
           locale,
           fieldId: field.id,
@@ -841,53 +1005,95 @@ async function checkHealth(
           before: value ?? null,
         });
       }
-      for (const assetId of new Set(imagesIn(context, field, value))) {
-        const asset = context.assets[assetId];
-        if (!asset || asset.alt[locale]?.trim()) continue;
-        drafts.push({
-          locale,
-          fieldId: field.id,
-          kind: "finding",
-          severity: "warning",
-          title: "Image without alt text",
-          reasoning: `${asset.fileName} has no alt text in ${language}: add it in the asset library so screen readers and search engines can describe it.`,
-          before: value ?? null,
-        });
+      // Images show in every locale and their alt text is per locale, so each locale checks.
+      if (field.type === "asset") {
+        for (const assetId of imagesIn(context, value)) {
+          const asset = context.assets[assetId];
+          if (!asset || asset.alt[locale]?.trim()) continue;
+          drafts.push({
+            locale,
+            fieldId: field.id,
+            kind: "finding",
+            severity: "warning",
+            title: "Image without alt text",
+            reasoning: `${asset.fileName} has no alt text in ${language}: add it in the asset library so screen readers and search engines can describe it.`,
+            before: value ?? null,
+          });
+        }
+      }
+      if (field.type !== "component") continue;
+      // Inside blocks: each item's values, by item id (lib/itemPaths.ts).
+      for (const item of itemsOf({ ...model, fields: [field] }, context.snapshot, data, "api")) {
+        for (const inner of item.component.fields) {
+          const innerValue = item.data[inner.apiId];
+          const place = [...item.labels, inner.displayName].join(" › ");
+          const target = { locale, fieldId: field.id, item: { id: item.id, fieldId: inner.id } };
+          const ownHere = item.perLocale || inner.localized;
+          if (
+            (ownHere || locale === context.defaultLocale) &&
+            inner.required &&
+            isMissingValue(innerValue)
+          ) {
+            drafts.push({
+              ...target,
+              kind: "finding",
+              severity: "warning",
+              title: "Required field is empty",
+              reasoning: `${place} must be filled in${ownHere ? ` (${language})` : ""} before the entry can be published.`,
+              before: innerValue ?? null,
+            });
+          }
+          if (inner.type !== "asset") continue;
+          for (const assetId of imagesIn(context, innerValue)) {
+            const asset = context.assets[assetId];
+            if (!asset || asset.alt[locale]?.trim()) continue;
+            drafts.push({
+              ...target,
+              kind: "finding",
+              severity: "warning",
+              title: "Image without alt text",
+              reasoning: `${asset.fileName} (${place}) has no alt text in ${language}: add it in the asset library so screen readers and search engines can describe it.`,
+              before: innerValue ?? null,
+            });
+          }
+        }
       }
     }
-    // Brand kit issues, one finding per field with every fix that applies.
+    // Brand kit issues in the locale's own text (inside blocks too): one finding per value,
+    // with every fix that applies.
     const linter = createBrandLinter(context.brandKit, locale);
-    const allowed = new Set(fields.map((field) => field.apiId));
-    const issues = lintEntry(model, context.snapshot, data, linter).filter((issue) =>
-      allowed.has(issue.field),
-    );
-    const byField = new Map<string, typeof issues>();
-    for (const issue of issues)
-      byField.set(issue.field, [...(byField.get(issue.field) ?? []), issue]);
-    for (const [apiId, found] of byField) {
-      const field = model.fields.find((candidate) => candidate.apiId === apiId);
-      if (!field || (!field.localized && locale !== context.defaultLocale)) continue;
+    for (const target of ownValues(context, model, fields, data, locale)) {
+      const one = { ...target.owner, fields: [target.field] };
+      const found = lintEntry(
+        one,
+        context.snapshot,
+        { [target.field.apiId]: target.value },
+        linter,
+      );
+      if (found.length === 0) continue;
       // Fixes from the end of the text backwards, so earlier offsets stay right.
       const fixable = found
         .filter((issue) => issue.suggestion !== undefined)
         .sort((a, b) => (b.block ?? 0) - (a.block ?? 0) || b.from - a.from);
-      let fixed: Record<string, unknown> = { ...data };
+      let fixed: unknown = target.value;
       let applied = 0;
       for (const issue of fixable) {
-        const result = applyEntryBrandFix(fixed, issue);
+        const result = applyEntryBrandFix({ [target.field.apiId]: fixed }, issue);
         if (!result) continue;
-        fixed = { ...fixed, [result.apiId]: result.value };
+        fixed = result.value;
         applied += 1;
       }
+      const issues = found.map((issue) => `“${issue.text}”: ${issue.message}`).join(" ");
       drafts.push({
         locale,
-        fieldId: field.id,
+        fieldId: target.fieldId,
+        ...(target.item ? { item: target.item } : {}),
         kind: "finding",
         severity: found.some((issue) => issue.severity === "error") ? "error" : "warning",
         title: found.length === 1 ? "Brand kit issue" : `${found.length} brand kit issues`,
-        reasoning: found.map((issue) => `“${issue.text}”: ${issue.message}`).join(" "),
-        before: data[apiId] ?? null,
-        ...(applied > 0 ? { after: fixed[apiId] } : {}),
+        reasoning: target.item ? `${target.place}: ${issues}` : issues,
+        before: target.value ?? null,
+        ...(applied > 0 ? { after: fixed } : {}),
       });
     }
   }

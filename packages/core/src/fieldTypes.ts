@@ -64,9 +64,12 @@ export const SEARCHABLE_TYPES: TypeFlags = {
   richText: true,
 };
 
+/**
+ * Types that can't be localized. Component fields can (docs/LOCALIZATION.md): a localized one
+ * holds a whole value per locale, a shared one per-locale values of its localized inner fields.
+ */
 export const NON_LOCALIZABLE_TYPES: TypeFlags = {
   reference: true,
-  component: true,
   // A remote field has no stored value; `{{locale}}` in its request reads per locale instead.
   remote: true,
 };

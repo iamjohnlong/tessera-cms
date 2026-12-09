@@ -37,8 +37,8 @@ API tokens have no role, so they can't override a freeze.
 2. Narrow the search, or leave the defaults:
    - **Models:** every model by default.
    - **Fields:** text-like fields (single-line text, multi-line text, Markdown and rich text, plus slugs if you choose them) and component fields. Inside components, single, lists and modular blocks alike, every text field is searched, however deeply nested, except slugs. By default every field except top-level slugs.
-   - **Locales:** for localized fields, the locales to search. Fields shared by all locales are searched once.
-3. **Find matches** lists every match by entry, with the field, the locale and the text around it: the match struck through, the replacement highlighted. Matches inside lists and components show their path, such as `seo.metaTitle` or `blocks[2].heading`.
+   - **Locales:** for localized fields, the locales to search. Fields shared by all locales are searched once. In shared blocks, localized fields (see [Localization](./LOCALIZATION.md#translating-components)) are searched in each chosen locale: a match shows the locale and is replaced in that locale only.
+3. **Find matches** lists every match by entry, with the field, the locale and the text around it: the match struck through, the replacement highlighted. Matches inside blocks show where they are by block type and position, such as `Hero #3 › Heading`; matches in other lists show their path, such as `tags[1]`.
 4. Tick the matches to change (all are ticked at first), then **Replace**. The replacements are saved in batches, with progress, as draft edits.
 
 Things to know:

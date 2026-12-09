@@ -3,14 +3,17 @@ import {
   type EntryIssue,
   isMissingValue,
   type ModelDef,
+  mergeComponentEdits,
+  mergeLocalized,
   mimeAllowed,
   referencedEntryIds,
   type SchemaSnapshot,
   slugify,
-  splitByLocalization,
+  splitLocalized,
   toApi,
   toStored,
   validateEntryData,
+  withItemIds,
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -24,6 +27,7 @@ import {
   deleteDocument,
   getDocument,
   NEUTRAL_LOCALE,
+  pruneStageOverlays,
   writeDocument,
 } from "./entryStore";
 import { describeEntry, localeChain } from "./entryView";
@@ -263,9 +267,11 @@ export async function createEntry(
     revision: 0,
   });
   const entry = (await ctx.db.get(entryId)) as Doc<"entries">;
-  const stored = toStored(model, snapshot, apiData);
-  const { neutral, localized } = splitByLocalization(model, stored);
-  const write = { entry, stage: DRAFT, model, userId, now };
+  // Localized components (docs/LOCALIZATION.md): items get ids, then the structure goes to "*"
+  // and the locale's own values (overlays included) to its document.
+  const stored = withItemIds(model, snapshot, toStored(model, snapshot, apiData));
+  const { neutral, localized } = splitLocalized(model, snapshot, stored);
+  const write = { entry, stage: DRAFT, model, snapshot, userId, now };
   await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
   await writeDocument(ctx, { ...write, locale, data: localized });
   await recordDraft(ctx, { entryId, locale, data: stored, userId, now });
@@ -333,11 +339,22 @@ export interface EntryAction {
   userId: string;
 }
 
-/** Merges `data` into the entry's DRAFT in `locale`; fails before writing when it's invalid. */
+/**
+ * Merges `data` into the entry's DRAFT in `locale`; fails before writing when it's invalid.
+ * A component field with a value in `bases` (what the saver's editor last saw of it, the
+ * locale's own view) merges three ways onto the stored one (core componentMerge.ts), so a
+ * concurrent save of other blocks or inner fields survives; other fields replace what's
+ * stored. Returns where both changed the same value and this save won (paths, as
+ * `mergeComponentValue` names them).
+ */
 export async function updateDraft(
   ctx: MutationCtx,
-  args: EntryAction & { locale: string; data: Record<string, unknown> },
-): Promise<void> {
+  args: EntryAction & {
+    locale: string;
+    data: Record<string, unknown>;
+    bases?: Record<string, unknown> | undefined;
+  },
+): Promise<string[]> {
   const { entry, environment, userId } = args;
   assertNotTrashed(entry); // Trash (lib/trash.ts)
   // Content freeze: editing drafts of the model may be frozen (lib/freezes.ts).
@@ -356,12 +373,25 @@ export async function updateDraft(
 
   const neutralDoc = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
   const localeDoc = await getDocument(ctx, entry._id, DRAFT, args.locale);
-  const current = toApi(model, snapshot, { ...neutralDoc?.data, ...localeDoc?.data });
-  const apiData: ApiData = { ...current, ...args.data };
+  // The locale's own view: shared values plus its own localized ones, without fallbacks.
+  const current = toApi(
+    model,
+    snapshot,
+    mergeLocalized(
+      model,
+      snapshot,
+      neutralDoc?.data ?? {},
+      localeDoc ? [{ locale: args.locale, data: localeDoc.data }] : [],
+    ),
+  );
+  const { data, conflicts } = args.bases
+    ? mergeComponentEdits(model, snapshot, { data: args.data, bases: args.bases, current })
+    : { data: args.data, conflicts: [] };
+  const apiData: ApiData = { ...current, ...data };
   fillSlugs(model, apiData);
   const result = validateEntryData(model, snapshot, apiData, { mode: "draft" });
   if (!result.ok) failValidation(result.errors);
-  const referenceErrors = await checkReferences(ctx, model, environment._id, args.data);
+  const referenceErrors = await checkReferences(ctx, model, environment._id, data);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
   // Taxonomies: the changed terms only, so a term deleted since can't block other edits.
   const termErrors = await resolveTaxonomyTerms(
@@ -369,7 +399,7 @@ export async function updateDraft(
     model,
     environment._id,
     apiData,
-    Object.keys(args.data),
+    Object.keys(data),
   );
   if (termErrors.length > 0) failValidation(termErrors);
   // Content permissions: the role's rules and field access (lib/contentRules.ts).
@@ -383,15 +413,17 @@ export async function updateDraft(
     current,
     before: localeDoc ? current : undefined,
     after: apiData,
-    input: args.data,
+    input: data,
   });
 
   const now = Date.now();
-  const stored = toStored(model, snapshot, apiData);
-  const { neutral, localized } = splitByLocalization(model, stored);
-  const write = { entry, stage: DRAFT, model, userId, now };
+  const stored = withItemIds(model, snapshot, toStored(model, snapshot, apiData));
+  const { neutral, localized } = splitLocalized(model, snapshot, stored);
+  const write = { entry, stage: DRAFT, model, snapshot, userId, now };
   await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
   await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
+  // Items removed from the structure lose their values in every locale (docs/LOCALIZATION.md).
+  await pruneStageOverlays(ctx, { entryId: entry._id, stage: DRAFT, model, snapshot, neutral });
   await recordDraft(ctx, { entryId: entry._id, locale: args.locale, data: stored, userId, now });
   // Activity feed: consecutive saves by one person count on one row (lib/activity.ts).
   await recordEdit(ctx, { entry, locale: args.locale, actorId: userId });
@@ -406,6 +438,7 @@ export async function updateDraft(
     locales: [args.locale],
     actorId: userId,
   });
+  return conflicts;
 }
 
 /**
@@ -454,7 +487,10 @@ export async function publishEntry(
   await assertCanActOnEntry(ctx, { ...args, action: "publish", stage: toStage, locales });
 
   for (const doc of selected) {
-    const apiData = toApi(model, snapshot, { ...neutral.data, ...doc.data });
+    const merged = mergeLocalized(model, snapshot, neutral.data, [
+      { locale: doc.locale, data: doc.data },
+    ]);
+    const apiData = toApi(model, snapshot, merged);
     const result = validateEntryData(model, snapshot, apiData, { mode: "publish" });
     if (!result.ok) failValidation(result.errors, { locale: doc.locale });
     // Brand kit: banned terms block publishing when the kit says so (lib/brandKit.ts).
@@ -480,6 +516,7 @@ export async function publishEntry(
       locale: doc.locale,
       data: doc.data,
       model,
+      snapshot,
       userId,
       now,
       publishedAt: now,
@@ -495,6 +532,15 @@ export async function publishEntry(
       createdBy: userId,
     });
   }
+  // Locales not published now keep their documents in the stage; the new structure may have
+  // dropped items they hold values of (docs/LOCALIZATION.md).
+  await pruneStageOverlays(ctx, {
+    entryId: entry._id,
+    stage: toStage,
+    model,
+    snapshot,
+    neutral: neutral.data,
+  });
   await ctx.db.patch(entry._id, { revision, firstPublishedAt: entry.firstPublishedAt ?? now });
   await audit(ctx, {
     projectId: entry.projectId,

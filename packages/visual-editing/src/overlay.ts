@@ -528,8 +528,18 @@ export function enableVisualEditing(options: VisualEditingOptions = {}): VisualE
           candidate.ref.path === target.path || candidate.ref.path.startsWith(`${target.path}.`),
       )
       .map((candidate) => candidate.el);
+    // A block named by position, or by item id: the marked block holding fields under it.
+    const byId = target.path.endsWith("]") && target.path.includes("[id=");
     for (const block of blockList) {
-      if (block.entry === target.entry && `${block.field}[${block.index}]` === target.path) {
+      if (block.entry !== target.entry) continue;
+      if (
+        `${block.field}[${block.index}]` === target.path ||
+        (byId &&
+          targetList.some(
+            (candidate) =>
+              block.el.contains(candidate.el) && candidate.ref.path.startsWith(`${target.path}.`),
+          ))
+      ) {
         matches.push(block.el);
       }
     }

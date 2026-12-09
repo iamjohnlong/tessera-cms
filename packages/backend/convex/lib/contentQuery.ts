@@ -10,7 +10,9 @@ import {
   parseRichText,
   richTextToPlainText,
   type SchemaSnapshot,
+  searchableLocations,
   TERM_WITHIN_PREFIX,
+  toStored,
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -133,7 +135,7 @@ type FieldTarget = { kind: "field"; field: FieldDef };
 export type FilterKey =
   | { target: FieldTarget | { kind: "system"; name: SystemField }; op: ValueOp }
   /** `_search`: full-text search over the model's searchable fields. */
-  | { target: { kind: "search"; model: ModelDef }; op: "search" }
+  | { target: { kind: "search"; model: ModelDef; snapshot: SchemaSnapshot }; op: "search" }
   /** `_similar`: semantic search, driven by the vector index (lib/semantic.ts). */
   | { target: { kind: "similar"; model: ModelDef }; op: "similar" }
   | {
@@ -271,11 +273,13 @@ export function whereKeys(model: ModelDef, snapshot: SchemaSnapshot): Map<string
       keys.set(`${name}_${op}`, { target: { kind: "system", name }, op });
     }
   }
-  if (model.fields.some((field) => field.searchable)) {
-    keys.set("_search", { target: { kind: "search", model }, op: "search" });
+  // Searchable text, inside components too (docs/LOCALIZATION.md).
+  const searchable = searchableLocations(model, snapshot);
+  if (searchable.neutral || searchable.localized) {
+    keys.set("_search", { target: { kind: "search", model, snapshot }, op: "search" });
   }
   // Semantic search (docs/SEMANTIC-SEARCH.md): models whose searchable text is indexed.
-  if (isSearchableModel(model)) {
+  if (isSearchableModel(model, snapshot)) {
     keys.set("_similar", { target: { kind: "similar", model }, op: "similar" });
   }
   addFieldKeys(keys, model, snapshot, new Map());
@@ -670,10 +674,10 @@ async function similarIds(
  * the neutral one. An entry ranks by its best-ranked document.
  */
 async function searchIds(scope: QueryScope, model: ModelDef, words: string[]): Promise<string[]> {
-  const searchable = model.fields.filter((field) => field.searchable);
+  const searchable = searchableLocations(model, scope.snapshot);
   const locales = [
-    ...(searchable.some((field) => field.localized) ? scope.chain : []),
-    ...(searchable.some((field) => !field.localized) ? [NEUTRAL_LOCALE] : []),
+    ...(searchable.localized ? scope.chain : []),
+    ...(searchable.neutral ? [NEUTRAL_LOCALE] : []),
   ];
   const ranks = new Map<string, number>();
   for (const locale of locales) {
@@ -712,15 +716,16 @@ function searchWords(text: string): string[] {
 }
 
 /** Whether the searchable fields of `data` hold every word of `text`, the last as a word's start. */
-function matchesSearch(model: ModelDef, data: ApiData, text: string): boolean {
+function matchesSearch(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  data: ApiData,
+  text: string,
+): boolean {
   const words = searchWords(text);
   if (words.length === 0) return true;
-  // Searchable values (text and rich text) read the same at the API as stored, keyed by id.
-  const stored: Record<string, unknown> = {};
-  for (const field of model.fields) {
-    if (field.searchable && field.apiId in data) stored[field.id] = data[field.apiId];
-  }
-  const found = new Set(searchWords(buildSearchText(model, stored)));
+  const stored = toStored(model, snapshot, data);
+  const found = new Set(searchWords(buildSearchText(model, snapshot, stored)));
   const last = words.length - 1;
   return words.every((word, index) =>
     index < last ? found.has(word) : [...found].some((candidate) => candidate.startsWith(word)),
@@ -850,7 +855,10 @@ function satisfies(
   // `_similar` matched when it drove the lookup (`similarIds`).
   if (key.op === "similar") return true;
   if (key.op === "search") {
-    return typeof expected !== "string" || matchesSearch(key.target.model, data, expected);
+    return (
+      typeof expected !== "string" ||
+      matchesSearch(key.target.model, key.target.snapshot, data, expected)
+    );
   }
   if ("components" in key) {
     const { components } = key;

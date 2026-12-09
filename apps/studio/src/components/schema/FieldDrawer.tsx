@@ -568,7 +568,16 @@ export function FieldDrawer(props: {
               {flag("unique", "Unique", "No two published entries share a value")}
             </Show>
             <Show when={!NON_LOCALIZABLE_TYPES[type()]}>
-              {flag("localized", "Localized", "A value per locale")}
+              {flag(
+                "localized",
+                "Localized",
+                // Components are translated one of two ways (docs/LOCALIZATION.md).
+                type() === "component"
+                  ? "Off: the blocks are shared by every locale, and only the fields marked localized inside them are translated. On: each locale has its own blocks, added, ordered and filled in separately."
+                  : props.model.kind === "component"
+                    ? "A value per locale wherever this component is used in shared blocks. In a localized component field each locale has its own blocks anyway."
+                    : "A value per locale",
+              )}
             </Show>
             <Show when={INDEXABLE_TYPES[type()] && type() !== "taxonomy"}>
               {flag("filterable", "Filterable", "Can be filtered and sorted in the API")}

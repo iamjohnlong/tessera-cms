@@ -1,4 +1,10 @@
-import type { FieldDef, FieldType, ModelDef, SchemaSnapshot } from "@tessera/core";
+import {
+  type FieldDef,
+  type FieldType,
+  type ModelDef,
+  newId,
+  type SchemaSnapshot,
+} from "@tessera/core";
 import type { FormErrors } from "~/lib/form";
 
 /** How a field is edited. Structured types without an editor of their own use raw JSON. */
@@ -64,11 +70,12 @@ export const widgetOf = (field: FieldDef): Widget =>
 export type FormValues = Record<string, unknown>;
 
 /**
- * A component value in the form: `key` tells blocks apart while they're reordered (it isn't
- * saved), `component` is the component's apiId and `data` holds its fields' form values.
+ * A component value in the form: `id` is the item's id, kept through every edit and saved (a
+ * locale's translations of the item's inner fields hang on it, docs/LOCALIZATION.md);
+ * `component` is the component's apiId and `data` holds its fields' form values.
  */
 export interface BlockValue {
-  key: string;
+  id: string;
   component: string;
   data: FormValues;
 }
@@ -76,7 +83,8 @@ export interface BlockValue {
 export const isBlockValue = (value: unknown): value is BlockValue =>
   typeof value === "object" &&
   value !== null &&
-  "key" in value &&
+  "id" in value &&
+  typeof value.id === "string" &&
   "component" in value &&
   typeof value.component === "string" &&
   "data" in value &&
@@ -89,16 +97,39 @@ export const blockValuesOf = (value: unknown): BlockValue[] =>
 export const componentByApiId = (snapshot: SchemaSnapshot, apiId: string) =>
   snapshot.models.find((model) => model.kind === "component" && model.apiId === apiId);
 
-/** A block of `component` holding `data` (API data), as a form value. */
+/**
+ * A block of `component` holding `data` (API data), as a form value: the item `id` it has, or a
+ * new one. Items nested in `data` keep the ids they have; use `renewBlock` for a copy.
+ */
 export function newBlock(
   snapshot: SchemaSnapshot,
   component: ModelDef,
   data: FormValues,
+  id?: string,
 ): BlockValue {
   return {
-    key: crypto.randomUUID(),
+    id: id ?? newId("cmp"),
     component: component.apiId,
     data: toFormValues(component, snapshot, data),
+  };
+}
+
+/**
+ * A copy of `block` under new item ids, its nested blocks' too: what duplicating a block and
+ * inserting a preset add (ids are unique within an entry's value in one locale). Copies into
+ * another locale keep their ids.
+ */
+export function renewBlock(block: BlockValue): BlockValue {
+  const renew = (value: unknown): unknown =>
+    Array.isArray(value) && value.every(isBlockValue)
+      ? value.map(renewBlock)
+      : isBlockValue(value)
+        ? renewBlock(value)
+        : value;
+  return {
+    ...block,
+    id: newId("cmp"),
+    data: Object.fromEntries(Object.entries(block.data).map(([key, value]) => [key, renew(value)])),
   };
 }
 
@@ -110,7 +141,8 @@ export const initialData = (component: ModelDef): FormValues =>
       .map((field) => [field.apiId, field.initialValue]),
   );
 
-function toFormValue(field: FieldDef, snapshot: SchemaSnapshot, value: unknown): unknown {
+/** One field's API value as its form value. */
+export function toFormValue(field: FieldDef, snapshot: SchemaSnapshot, value: unknown): unknown {
   switch (widgetOf(field)) {
     case "json":
       return value === null ? "" : JSON.stringify(value, null, 2);
@@ -137,7 +169,8 @@ function toFormValue(field: FieldDef, snapshot: SchemaSnapshot, value: unknown):
             "data" in item && typeof item.data === "object" && item.data !== null
               ? Object.fromEntries(Object.entries(item.data))
               : {};
-          return component ? [newBlock(snapshot, component, data)] : [];
+          const id = "id" in item && typeof item.id === "string" ? item.id : undefined;
+          return component ? [newBlock(snapshot, component, data, id)] : [];
         },
       );
       return field.list ? items : (items[0] ?? null);
@@ -193,7 +226,7 @@ export function toData(
     } else if (widget === "component") {
       const blocks = blockValuesOf(value).map((block, index) => {
         const component = componentByApiId(snapshot, block.component);
-        if (!component) return { component: block.component, data: {} };
+        if (!component) return { id: block.id, component: block.component, data: {} };
         const result = toData(
           component,
           snapshot,
@@ -201,7 +234,11 @@ export function toData(
           field.list ? `${path}[${index}].` : `${path}.`,
         );
         if ("errors" in result) Object.assign(errors, result.errors);
-        return { component: block.component, data: "data" in result ? result.data : {} };
+        return {
+          id: block.id,
+          component: block.component,
+          data: "data" in result ? result.data : {},
+        };
       });
       data[field.apiId] = field.list ? blocks : (blocks[0] ?? null);
     } else {

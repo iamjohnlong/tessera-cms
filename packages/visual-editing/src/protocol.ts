@@ -18,7 +18,10 @@ export const STUDIO_SOURCE = "tessera-studio";
 /** A field of an entry, as the bridge names it. */
 export interface FieldTarget {
   entry: string;
-  /** `title`, `seo.metaTitle`, `blocks[2].heading`, or a block itself: `blocks[2]`. */
+  /**
+   * `title`, `seo.metaTitle`, `blocks[2].heading`, or a block itself: `blocks[2]`; a block may be
+   * named by its item id instead: `blocks[id=cmp_x1y2z3].heading`.
+   */
   path: string;
 }
 
@@ -64,7 +67,8 @@ export type StudioMessage =
 
 type Envelope<T> = T & { source: string; version: number };
 
-const PATH_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\[\d{1,4}\]|\.[A-Za-z][A-Za-z0-9_]*)*$/;
+const PATH_PATTERN =
+  /^[A-Za-z][A-Za-z0-9_]*(?:\[\d{1,4}\]|\[id=[A-Za-z0-9][A-Za-z0-9_-]{0,63}\]|\.[A-Za-z][A-Za-z0-9_]*)*$/;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const API_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -80,7 +84,10 @@ const isIndex = (value: unknown): value is number =>
 const isSession = (value: unknown): value is string =>
   typeof value === "string" && value.length >= 16 && value.length <= 64;
 
-/** A field path: `title`, `seo.metaTitle`, `blocks[2].heading`, `blocks[2]`. */
+/**
+ * A field path: `title`, `seo.metaTitle`, `blocks[2].heading`, `blocks[2]`. A block is named by
+ * its position or, as content source maps name it, by its item id: `blocks[id=cmp_x1y2z3]`.
+ */
 export const isFieldPath = (value: unknown): value is string => matches(value, PATH_PATTERN);
 
 function parseTarget(value: unknown): FieldTarget | null {
@@ -198,5 +205,8 @@ export const studioEnvelope = (message: StudioMessage): Envelope<StudioMessage> 
   version: PROTOCOL_VERSION,
 });
 
-/** The path's list indices dropped, for labels: `blocks[2].heading` → `blocks.heading`. */
-export const labelKey = (path: string): string => path.replace(/\[\d+\]/g, "");
+/**
+ * The path's list positions and item ids dropped, for labels: `blocks[2].heading` and
+ * `blocks[id=cmp_x1y2z3].heading` → `blocks.heading`.
+ */
+export const labelKey = (path: string): string => path.replace(/\[(?:\d+|id=[^\]]+)\]/g, "");

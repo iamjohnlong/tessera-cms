@@ -1,4 +1,4 @@
-import { isDeepEqual, type ModelDef, toApi } from "@tessera/core";
+import { isDeepEqual, type ModelDef, mergeLocalized, toApi } from "@tessera/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -99,7 +99,7 @@ export async function migrationPage(
     const locales: Record<string, Record<string, unknown>> = {};
     for (const [locale, doc] of Object.entries(draft)) {
       if (locale === NEUTRAL_LOCALE) continue;
-      const data = toApi(model, snapshot, { ...neutral.data, ...doc.data });
+      const data = toApi(model, snapshot, mergeLocalized(model, snapshot, neutral.data, [doc]));
       // Content permissions: locales the token can't read are left out, hidden fields too.
       if (
         guard.restricted &&

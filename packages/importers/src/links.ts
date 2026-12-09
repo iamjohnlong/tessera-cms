@@ -58,8 +58,9 @@ export function mapLinks(
           const component = snapshot.models.find(
             (candidate) => candidate.kind === "component" && candidate.apiId === item.component,
           );
+          // `{ ...item }` keeps the item's id (docs/LOCALIZATION.md).
           return component
-            ? { component: item.component, data: mapLinks(component, snapshot, item.data, maps) }
+            ? { ...item, data: mapLinks(component, snapshot, item.data, maps) }
             : item;
         }
         default:

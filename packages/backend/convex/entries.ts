@@ -1,6 +1,7 @@
 import {
   buildSearchText,
   type ModelDef,
+  mergeLocalized,
   type SchemaSnapshot,
   toApi,
   toStored,
@@ -25,6 +26,7 @@ import {
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
+import { usernamesOf } from "./lib/users";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
 const MAX_PAGE_SIZE = 100;
@@ -63,15 +65,59 @@ export const create = mutation({
   },
 });
 
-/** Merges `data` into the DRAFT: neutral fields into "*", localized fields into `locale`. */
+/**
+ * Merges `data` into the DRAFT: neutral fields into "*", localized fields into `locale`. With
+ * `bases` (component field apiId → the value the editor last saw, the locale's own view),
+ * those component fields merge three ways with what's stored (docs/COLLABORATION.md, "Blocks").
+ * The result then has their values as saved (read like `get` does, fallbacks included), where
+ * this save overwrote a concurrent change (`conflicts`) and the save before this one; without
+ * `bases`, every field sent replaces what's stored and the result is null.
+ */
 export const update = mutation({
-  args: { entryId: v.id("entries"), locale: v.string(), data: v.record(v.string(), v.any()) },
-  returns: v.null(),
+  args: {
+    entryId: v.id("entries"),
+    locale: v.string(),
+    data: v.record(v.string(), v.any()),
+    bases: v.optional(v.record(v.string(), v.any())),
+  },
+  returns: v.union(
+    v.null(),
+    v.object({
+      merged: v.record(v.string(), v.any()),
+      conflicts: v.array(v.string()),
+      previous: v.object({ username: v.union(v.string(), v.null()), at: v.number() }),
+    }),
+  ),
   handler: async (ctx, args) => {
     const { entry, environment } = await loadEntry(ctx, args.entryId);
     const { userId } = await requirePermission(ctx, environment.projectId, "content:update");
-    await updateDraft(ctx, { entry, environment, userId, locale: args.locale, data: args.data });
-    return null;
+    const conflicts = await updateDraft(ctx, {
+      entry,
+      environment,
+      userId,
+      locale: args.locale,
+      data: args.data,
+      bases: args.bases,
+    });
+    if (!args.bases) return null;
+    const view = await describeEntry(ctx, {
+      entry,
+      snapshot: await loadSnapshot(ctx, environment._id),
+      stage: DRAFT,
+      chain: localeChain(environment, args.locale),
+    });
+    const merged = Object.fromEntries(
+      Object.keys(args.bases).flatMap((apiId) =>
+        apiId in args.data ? [[apiId, view?.data[apiId] ?? null]] : [],
+      ),
+    );
+    // The save before this one: whose changes the merge kept, or overwrote in `conflicts`.
+    const names = await usernamesOf(ctx, [entry.updatedBy]);
+    return {
+      merged,
+      conflicts,
+      previous: { username: names.get(entry.updatedBy) ?? null, at: entry.updatedAt },
+    };
   },
 });
 
@@ -494,7 +540,7 @@ function visibleHits(
     const visible = view && guard.view(view);
     if (!visible) return [];
     if (!hiddenText) return [visible];
-    const searchText = buildSearchText(model, toStored(model, snapshot, visible.data));
+    const searchText = buildSearchText(model, snapshot, toStored(model, snapshot, visible.data));
     const haystack = searchText.toLocaleLowerCase();
     return words.every((word) => haystack.includes(word)) ? [visible] : [];
   });
@@ -523,7 +569,7 @@ function readableVersions<
         modelId: model.id,
         locale: row.locale,
         stage: row.stage ?? DRAFT,
-        data: toApi(model, snapshot, { ...neutral.get(revisionOf(row)), ...row.data }),
+        data: toApi(model, snapshot, versionData(model, snapshot, neutral, row)),
       }),
   );
   const revisions = new Set(readable.map(revisionOf));
@@ -533,6 +579,21 @@ function readableVersions<
   );
 }
 
+/**
+ * A version row's data as the locale saw it: a published document's merged with its revision's
+ * neutral one (docs/LOCALIZATION.md); a draft snapshot holds the whole entry already.
+ */
+function versionData(
+  model: ModelDef,
+  snapshot: SchemaSnapshot,
+  neutral: ReadonlyMap<string, Record<string, unknown>>,
+  row: { revision?: number; stage?: string; locale: string; data: Record<string, unknown> },
+): Record<string, unknown> {
+  const base = neutral.get(`${row.stage}|${row.revision}`);
+  return base
+    ? mergeLocalized(model, snapshot, base, [{ locale: row.locale, data: row.data }])
+    : row.data;
+}
 /** What pickers and reference fields show for an entry: its title, model and stages. */
 const summaryV = v.object({
   id: v.id("entries"),

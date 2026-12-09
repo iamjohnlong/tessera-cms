@@ -84,7 +84,7 @@ async function setup(t: Backend) {
   return { ...project, entryId, previewToken: preview.token, published, graphql };
 }
 
-const QUERY = `{ posts { title body slug publishedOn rating blocks { heading tagline link } } }`;
+const QUERY = `{ posts { title body slug publishedOn rating blocks { id heading tagline link } } }`;
 const STEGA = { "X-Tessera-Stega": "1" };
 
 describe("content source maps", () => {
@@ -105,7 +105,10 @@ describe("content source maps", () => {
     });
     expect(decodeSources(post.title)).toEqual([ref("title")]);
     expect(decodeSources(post.body)).toEqual([ref("body")]);
-    expect(decodeSources(post.blocks[0].heading)).toEqual([ref("blocks[0].heading")]);
+    // Blocks are named by their item id, so the path survives reordering.
+    expect(decodeSources(post.blocks[0].heading)).toEqual([
+      ref(`blocks[id=${clean(post.blocks[0].id)}].heading`),
+    ]);
     // Slugs, dates, numbers, URLs and opted-out fields stay as they are.
     expect(post.slug).toBe("hello");
     expect(post.publishedOn).toBe("2026-12-08");
@@ -184,7 +187,10 @@ describe("content source maps", () => {
       type: "slug",
       locale: "en",
     });
-    expect(map["posts.0.blocks.0.link"]).toMatchObject({ path: "blocks[0].link", type: "url" });
+    expect(map["posts.0.blocks.0.link"]).toMatchObject({
+      path: `blocks[id=${body.data.posts[0].blocks[0].id}].link`,
+      type: "url",
+    });
     expect(map["posts.0.blocks"]).toMatchObject({ path: "blocks", type: "component" });
     expect(map["posts.0.slug"].href).toContain(`/projects/demo/content/Post/${entryId}?`);
     // Text fields aren't in it, and without `stega` they're plain.
@@ -206,13 +212,14 @@ describe("content source maps", () => {
     const body = JSON.parse(draft.text);
     const [entry] = body.data;
     expect(decodeSources(entry.fields.title)[0]).toMatchObject({ entry: entryId, path: "title" });
+    const blockId = entry.fields.blocks[0].id;
     expect(decodeSources(entry.fields.blocks[0].data.heading)[0]).toMatchObject({
-      path: "blocks[0].heading",
+      path: `blocks[id=${blockId}].heading`,
     });
     expect(entry.fields.slug).toBe("hello");
     expect(body.sourceMap["data[0].fields.slug"]).toMatchObject({ path: "slug", type: "slug" });
     expect(body.sourceMap["data[0].fields.blocks[0].data.link"]).toMatchObject({
-      path: "blocks[0].link",
+      path: `blocks[id=${blockId}].link`,
     });
 
     for (const [token, query] of [

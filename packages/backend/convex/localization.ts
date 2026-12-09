@@ -1,4 +1,13 @@
-import { isDeepEqual, toApi } from "@tessera/core";
+import {
+  hasLocalizedInner,
+  innerValueKey,
+  isDeepEqual,
+  localeDocumentValues,
+  localizedInnerValues,
+  mapLocalizedInner,
+  mergeLocalized,
+  toApi,
+} from "@tessera/core";
 import { v } from "convex/values";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
@@ -36,7 +45,9 @@ export const localeStatusV = v.union(
  * `draft` when it was never published, `changed` when the draft differs from what's published
  * (its own values or the shared ones, which every publish carries), else `published`.
  * `translated` lists the localized fields (by apiId) the locale's draft has a value of its own
- * for; the others show a fallback locale's value.
+ * for; the others show a fallback locale's value. `translatedInner` does the same for the
+ * localized inner fields of shared component fields' items: per such field (apiId), the
+ * values' `innerValueKey`s (item id and inner field apiId), at any depth.
  */
 export const localeStatus = query({
   args: { entryId: v.id("entries") },
@@ -46,6 +57,7 @@ export const localeStatus = query({
       status: localeStatusV,
       publishedAt: v.union(v.number(), v.null()),
       translated: v.array(v.string()),
+      translatedInner: v.array(v.object({ field: v.string(), keys: v.array(v.string()) })),
     }),
   ),
   handler: async (ctx, { entryId }) => {
@@ -55,9 +67,9 @@ export const localeStatus = query({
     if (!environment) return [];
     await requirePermission(ctx, environment.projectId, "content:read");
     const snapshot = await loadSnapshot(ctx, environment._id);
-    const fields = snapshot.models
-      .find((model) => model.id === entry.modelId)
-      ?.fields.filter((field) => field.localized);
+    const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+    const fields = model?.fields.filter((field) => field.localized);
+    const sharedFields = model?.fields.filter((field) => hasLocalizedInner(snapshot, field)) ?? [];
     const docs = await ctx.db
       .query("entryDocuments")
       .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entryId))
@@ -74,7 +86,32 @@ export const localeStatus = query({
       const translated = (fields ?? [])
         .filter((field) => !isEmptyValue(draft?.data[field.id]))
         .map((field) => field.apiId);
-      const base = { locale: code, publishedAt: live?.publishedAt ?? null, translated };
+      // The locale document's own inner values: what it holds, without fallbacks.
+      const own =
+        model && draft && sharedFields.length > 0
+          ? toApi(
+              model,
+              snapshot,
+              localeDocumentValues(
+                model,
+                snapshot,
+                docOf(DRAFT, NEUTRAL_LOCALE)?.data ?? {},
+                draft.data,
+              ),
+            )
+          : {};
+      const translatedInner = sharedFields.map((field) => ({
+        field: field.apiId,
+        keys: Object.entries(localizedInnerValues(snapshot, field, own[field.apiId]))
+          .filter(([, value]) => !isEmptyValue(value))
+          .map(([key]) => key),
+      }));
+      const base = {
+        locale: code,
+        publishedAt: live?.publishedAt ?? null,
+        translated,
+        translatedInner,
+      };
       if (!draft) return { ...base, status: "missing" as const };
       if (!live) return { ...base, status: "draft" as const };
       const changed = sharedChanged || !isDeepEqual(draft.data, live.data);
@@ -85,7 +122,8 @@ export const localeStatus = query({
 
 /**
  * Copies the default locale's draft values of localized fields into other locales' drafts:
- * every other locale, or `locales`. `fill` writes only where a locale has no value of its own;
+ * every other locale, or `locales`. A shared component field copies its items' localized inner
+ * values, item by item (by id). `fill` writes only where a locale has no value of its own;
  * `overwrite` replaces what's there. Fields without a default-locale value are skipped. Each
  * locale is written through the regular draft update, so it's validated, indexed and recorded
  * in its history. Returns the fields (by apiId) written per locale.
@@ -109,7 +147,7 @@ export const copyToLocales = mutation({
     const fields = args.fieldApiIds.map((apiId) => {
       const field = model.fields.find((candidate) => candidate.apiId === apiId);
       if (!field) fail("NOT_FOUND", `${model.displayName} has no field "${apiId}"`);
-      if (!field.localized) {
+      if (!field.localized && !hasLocalizedInner(snapshot, field)) {
         fail(
           "VALIDATION_FAILED",
           `${field.displayName} isn't localized: it's shared by every locale`,
@@ -127,26 +165,57 @@ export const copyToLocales = mutation({
         fail("VALIDATION_FAILED", `"${code}" isn't a locale here`);
       }
     }
-    const sourceData = (await getDocument(ctx, entry._id, DRAFT, source))?.data ?? {};
-    const values = toApi(model, snapshot, sourceData);
-    const copied = fields.filter((field) => !isEmptyValue(sourceData[field.id]));
+    const neutral = (await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE))?.data ?? {};
+    /** A locale's own view of the draft (API data): shared values and its own, no fallbacks. */
+    const ownView = (locale: string, data: Record<string, unknown> | undefined) =>
+      toApi(
+        model,
+        snapshot,
+        mergeLocalized(model, snapshot, neutral, data ? [{ locale, data }] : []),
+      );
+    const sourceData = (await getDocument(ctx, entry._id, DRAFT, source))?.data;
+    const values = ownView(source, sourceData);
+    const copied = fields.filter((field) =>
+      field.localized
+        ? !isEmptyValue(sourceData?.[field.id])
+        : Object.values(localizedInnerValues(snapshot, field, values[field.apiId])).some(
+            (value) => !isEmptyValue(value),
+          ),
+    );
 
     const written: { locale: string; fields: string[] }[] = [];
     for (const locale of targets) {
-      const own = (await getDocument(ctx, entry._id, DRAFT, locale))?.data ?? {};
-      const chosen = copied.filter(
-        (field) => args.mode === "overwrite" || isEmptyValue(own[field.id]),
-      );
-      if (chosen.length > 0) {
-        await updateDraft(ctx, {
-          entry,
-          environment,
-          userId,
-          locale,
-          data: Object.fromEntries(chosen.map((field) => [field.apiId, values[field.apiId]])),
-        });
+      const own = (await getDocument(ctx, entry._id, DRAFT, locale))?.data;
+      const view = ownView(locale, own);
+      const data: Record<string, unknown> = {};
+      for (const field of copied) {
+        if (field.localized) {
+          if (args.mode === "overwrite" || isEmptyValue(own?.[field.id])) {
+            data[field.apiId] = values[field.apiId];
+          }
+          continue;
+        }
+        // Shared items: each localized inner value of the default locale, by item id.
+        const sourceInner = localizedInnerValues(snapshot, field, values[field.apiId]);
+        let changed = false;
+        const next = mapLocalizedInner(
+          snapshot,
+          field,
+          view[field.apiId],
+          (itemId, inner, value) => {
+            const copy = sourceInner[innerValueKey(itemId, inner.apiId)];
+            if (isEmptyValue(copy) || isDeepEqual(copy, value)) return value;
+            if (args.mode === "fill" && !isEmptyValue(value)) return value;
+            changed = true;
+            return copy;
+          },
+        );
+        if (changed) data[field.apiId] = next;
       }
-      written.push({ locale, fields: chosen.map((field) => field.apiId) });
+      if (Object.keys(data).length > 0) {
+        await updateDraft(ctx, { entry, environment, userId, locale, data });
+      }
+      written.push({ locale, fields: Object.keys(data) });
     }
     return written;
   },
