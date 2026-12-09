@@ -134,13 +134,13 @@ export function FreezeSection() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Content freezes">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Freeze</th>
-                    <th class={tableClasses.headCell}>Blocks</th>
-                    <th class={tableClasses.headCell}>When</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Blocks</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>When</th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
                     </th>
@@ -176,7 +176,7 @@ export function FreezeSection() {
                             </div>
                           </div>
                         </td>
-                        <td class={tableClasses.cell}>
+                        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                           <div class="flex flex-col gap-0.5">
                             <span class="text-[0.8125rem]">
                               {freeze.actions
@@ -193,7 +193,9 @@ export function FreezeSection() {
                             </span>
                           </div>
                         </td>
-                        <td class={`${tableClasses.cell} whitespace-nowrap text-[0.8125rem]`}>
+                        <td
+                          class={`${tableClasses.cell} whitespace-nowrap text-[0.8125rem] ${tableClasses.hideBelow.sm}`}
+                        >
                           {formatFreezeTime(freeze.startsAt)}
                           <span class="text-muted"> → </span>
                           {freeze.endsAt === undefined

@@ -263,7 +263,7 @@ export function TransferSection() {
                 under Locales first.
               </span>
               <div class="relative">
-                <pre class="m-0 overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2.5 pr-10 font-mono text-xs leading-5 text-ink">
+                <pre class="m-0 rounded-lg whitespace-pre-wrap break-all border border-line bg-canvas px-3 py-2.5 pr-10 font-mono text-xs leading-5 text-ink">
                   {cli()}
                 </pre>
                 <div class="absolute top-1.5 right-1.5">
@@ -292,7 +292,7 @@ export function TransferSection() {
                   <span class="text-sm font-medium">{source.name}</span>
                   <span class="text-xs text-muted">{source.what}</span>
                 </div>
-                <code class="block overflow-x-auto font-mono text-xs whitespace-nowrap text-muted">
+                <code class="block font-mono text-xs break-all text-muted">
                   tessera import --from {source.from} {source.input}
                 </code>
               </li>

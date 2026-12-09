@@ -432,12 +432,12 @@ function PurgeLog() {
             />
           }
         >
-          <div class="overflow-x-auto">
+          <div class={tableClasses.scroller}>
             <table class={tableClasses.table} aria-label="Recent purges">
               <thead class={tableClasses.head}>
                 <tr>
                   <th class={tableClasses.headCell}>When</th>
-                  <th class={tableClasses.headCell}>Why</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Why</th>
                   <th class={tableClasses.headCell}>Keys</th>
                   <th class={tableClasses.headCell}>Status</th>
                 </tr>
@@ -449,7 +449,9 @@ function PurgeLog() {
                       <td class={`${tableClasses.cell} whitespace-nowrap text-muted`}>
                         <RelativeTime time={purge.completedAt ?? purge._creationTime} />
                       </td>
-                      <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                      <td
+                        class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}
+                      >
                         {purge.reasons.map((reason) => REASONS[reason] ?? reason).join(", ")}
                       </td>
                       <td class={`${tableClasses.cell} max-w-0 w-full`}>

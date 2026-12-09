@@ -90,13 +90,13 @@ function RolesTable() {
   };
 
   return (
-    <div class="overflow-x-auto">
+    <div class={tableClasses.scroller}>
       <table class={tableClasses.table} aria-label="Roles">
         <thead class={tableClasses.head}>
           <tr>
             <th class={tableClasses.headCell}>Role</th>
-            <th class={tableClasses.headCell}>Permissions</th>
-            <th class={tableClasses.headCell}>Members</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Permissions</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Members</th>
             <th class={tableClasses.headCell}>
               <span class="sr-only">Actions</span>
             </th>
@@ -111,7 +111,7 @@ function RolesTable() {
                   .join(", ");
               return (
                 <tr class={tableClasses.row}>
-                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                  <td class={`${tableClasses.cell} min-w-32 wrap-anywhere`}>
                     <div class="flex items-center gap-2.5">
                       <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-muted">
                         <Icon name="shield" class="size-3.5" />
@@ -122,7 +122,7 @@ function RolesTable() {
                       </Show>
                     </div>
                   </td>
-                  <td class={tableClasses.cell}>
+                  <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                     <div class="flex flex-col gap-0.5">
                       <span class="text-[0.8125rem]">
                         {role().permissions.length === PERMISSIONS.length
@@ -144,7 +144,9 @@ function RolesTable() {
                       <RoleAccessSummary role={role()} />
                     </div>
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
+                  >
                     <span class="inline-flex items-center gap-1.5">
                       <Icon name="users" class="size-3.5" />
                       {role().memberCount}

@@ -141,73 +141,73 @@ function RunView(props: { run: AgentRun }) {
         description={`${TRIGGER_LABELS[props.run.trigger]} run on ${props.run.scope.charAt(0).toLowerCase()}${props.run.scope.slice(1)}, started by ${props.run.startedByName ?? "an unknown user"}.`}
         meta={<RunStatusBadge status={props.run.status} />}
         actions={
-          <>
-            <Show when={canDecide() && props.run.approvable > 0}>
-              <Button variant="solid" disabled={busy()} onClick={() => void approveAll()}>
-                <Icon name="check" />
-                Approve {props.run.approvable} valid
-              </Button>
-            </Show>
-            <Show when={canDecide()}>
-              <Menu>
-                <MenuTrigger
-                  data-variant="ghost"
-                  data-icon-only=""
-                  aria-label="Run actions"
-                  title="Run actions"
-                >
-                  <Icon name="ellipsis" />
-                </MenuTrigger>
-                <MenuContent align="end" class="min-w-44">
-                  <Show
-                    when={active()}
-                    fallback={
-                      <MenuItem
-                        class="text-red-600 dark:text-red-400"
-                        data-agent-confirm="Deletes this run and its suggestions; approved changes stay in the entries"
-                        onSelect={() =>
-                          void confirmDelete(props.run).then(async (confirmed) => {
-                            if (!confirmed) return;
-                            try {
-                              await remove({ runId: props.run._id });
-                              toast("Run deleted");
-                              void navigate({
-                                to: "/projects/$slug/suggestions",
-                                params: { slug: workspace().project.slug },
-                                search: { env: workspace().environment.apiId },
-                              });
-                            } catch (caught) {
-                              toast("Couldn't delete the run", {
-                                description: toAppError(caught).message,
-                              });
-                            }
-                          })
-                        }
-                      >
-                        <MenuItemIcon>
-                          <Icon name="trash" />
-                        </MenuItemIcon>
-                        Delete run
-                      </MenuItem>
-                    }
-                  >
+          <Show when={canDecide() && props.run.approvable > 0}>
+            <Button variant="solid" disabled={busy()} onClick={() => void approveAll()}>
+              <Icon name="check" />
+              Approve {props.run.approvable} valid
+            </Button>
+          </Show>
+        }
+        trailing={
+          <Show when={canDecide()}>
+            <Menu>
+              <MenuTrigger
+                data-variant="ghost"
+                data-icon-only=""
+                aria-label="Run actions"
+                title="Run actions"
+              >
+                <Icon name="ellipsis" />
+              </MenuTrigger>
+              <MenuContent align="end" class="min-w-44">
+                <Show
+                  when={active()}
+                  fallback={
                     <MenuItem
+                      class="text-red-600 dark:text-red-400"
+                      data-agent-confirm="Deletes this run and its suggestions; approved changes stay in the entries"
                       onSelect={() =>
-                        void cancel({ runId: props.run._id }).catch((caught: unknown) =>
-                          toast("Couldn't cancel", { description: toAppError(caught).message }),
-                        )
+                        void confirmDelete(props.run).then(async (confirmed) => {
+                          if (!confirmed) return;
+                          try {
+                            await remove({ runId: props.run._id });
+                            toast("Run deleted");
+                            void navigate({
+                              to: "/projects/$slug/suggestions",
+                              params: { slug: workspace().project.slug },
+                              search: { env: workspace().environment.apiId },
+                            });
+                          } catch (caught) {
+                            toast("Couldn't delete the run", {
+                              description: toAppError(caught).message,
+                            });
+                          }
+                        })
                       }
                     >
                       <MenuItemIcon>
-                        <Icon name="x" />
+                        <Icon name="trash" />
                       </MenuItemIcon>
-                      Cancel run
+                      Delete run
                     </MenuItem>
-                  </Show>
-                </MenuContent>
-              </Menu>
-            </Show>
-          </>
+                  }
+                >
+                  <MenuItem
+                    onSelect={() =>
+                      void cancel({ runId: props.run._id }).catch((caught: unknown) =>
+                        toast("Couldn't cancel", { description: toAppError(caught).message }),
+                      )
+                    }
+                  >
+                    <MenuItemIcon>
+                      <Icon name="x" />
+                    </MenuItemIcon>
+                    Cancel run
+                  </MenuItem>
+                </Show>
+              </MenuContent>
+            </Menu>
+          </Show>
         }
       />
       <Card>
@@ -246,14 +246,21 @@ function RunView(props: { run: AgentRun }) {
           </div>
           <div class="flex flex-col gap-0.5">
             <dt class="text-xs text-muted">Cost</dt>
-            <dd class="m-0 tabular-nums" title="Tokens in and out, metered against the AI budget">
+            <dd
+              class="m-0 flex flex-col tabular-nums"
+              title="Tokens in and out, metered against the AI budget"
+            >
               <Show
                 when={props.run.usage.calls > 0}
                 fallback={<span class="text-muted">No AI calls</span>}
               >
-                {formatTokens(props.run.usage.inputTokens)} in ·{" "}
-                {formatTokens(props.run.usage.outputTokens)} out
-                <span class="text-xs text-muted"> ({props.run.usage.calls} calls)</span>
+                <span>
+                  {formatTokens(props.run.usage.inputTokens)} in ·{" "}
+                  {formatTokens(props.run.usage.outputTokens)} out
+                </span>
+                <span class="text-xs text-muted">
+                  {props.run.usage.calls} AI {props.run.usage.calls === 1 ? "call" : "calls"}
+                </span>
               </Show>
             </dd>
           </div>

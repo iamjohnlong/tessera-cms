@@ -182,7 +182,7 @@ function InviteCard(props: {
         )}
       </Show>
       <div class="flex flex-col gap-2">
-        <h1 id="invite-title" class="text-xl font-semibold tracking-tight">
+        <h1 id="invite-title" class="text-xl font-semibold tracking-tight text-balance break-words">
           {props.title}
         </h1>
         <p class="text-sm text-muted">{props.description}</p>

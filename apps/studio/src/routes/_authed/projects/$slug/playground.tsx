@@ -1,6 +1,5 @@
 import { json } from "@codemirror/lang-json";
-import type { EditorView } from "@codemirror/view";
-import { keymap } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
@@ -209,7 +208,7 @@ function PlaygroundPage() {
               class="min-h-0 flex-1"
               readOnly
               value={sdl()}
-              extensions={[graphqlLanguageSupport()]}
+              extensions={[graphqlLanguageSupport(), EditorView.lineWrapping]}
             />
           </div>
         </section>
@@ -388,7 +387,7 @@ function ResultView(props: {
         class="min-h-0 flex-1"
         readOnly
         value={pretty()}
-        extensions={[json()]}
+        extensions={[json(), EditorView.lineWrapping]}
       />
     </>
   );

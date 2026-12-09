@@ -100,13 +100,13 @@ function SegmentsTable() {
         />
       }
     >
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table} aria-label="Segments">
           <thead class={tableClasses.head}>
             <tr>
               <th class={tableClasses.headCell}>Segment</th>
-              <th class={tableClasses.headCell}>API ID</th>
-              <th class={tableClasses.headCell}>Description</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>API ID</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Description</th>
               <th class={tableClasses.headCell}>
                 <span class="sr-only">Actions</span>
               </th>
@@ -116,7 +116,7 @@ function SegmentsTable() {
             <For each={segments.data} keyed={(segment) => segment.id}>
               {(segment) => (
                 <tr class={tableClasses.row}>
-                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                  <td class={`${tableClasses.cell} min-w-32 wrap-anywhere`}>
                     <div class="flex items-center gap-2.5">
                       <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-muted">
                         <Icon name="users" class="size-3.5" />
@@ -124,10 +124,12 @@ function SegmentsTable() {
                       <span class="font-medium">{segment().name}</span>
                     </div>
                   </td>
-                  <td class={tableClasses.cell}>
+                  <td class={`${tableClasses.cell} ${tableClasses.hideBelow.sm}`}>
                     <Mono>{segment().apiId}</Mono>
                   </td>
-                  <td class={`${tableClasses.cell} max-w-80 text-[0.8125rem] text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} max-w-80 text-[0.8125rem] text-muted ${tableClasses.hideBelow.md}`}
+                  >
                     <span class="line-clamp-2">{segment().description ?? "—"}</span>
                   </td>
                   <td class={`${tableClasses.cell} w-px`}>

@@ -223,16 +223,16 @@ function TokensTable() {
         />
       }
     >
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table} aria-label="API tokens">
           <thead class={tableClasses.head}>
             <tr>
               <th class={tableClasses.headCell}>Name</th>
-              <th class={tableClasses.headCell}>Token</th>
-              <th class={tableClasses.headCell}>Reads</th>
-              <th class={tableClasses.headCell}>Writes</th>
-              <th class={tableClasses.headCell}>Last used</th>
-              <th class={tableClasses.headCell}>Expires</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Token</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Reads</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Writes</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Last used</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Expires</th>
               <th class={tableClasses.headCell}>
                 <span class="sr-only">Actions</span>
               </th>
@@ -242,7 +242,7 @@ function TokensTable() {
             <For each={environmentTokens()}>
               {(token) => (
                 <tr class={tableClasses.row}>
-                  <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>
+                  <td class={`${tableClasses.cell} font-medium min-w-32 wrap-anywhere`}>
                     <span class="inline-flex items-center gap-2">
                       {token.name}
                       <Show when={token.alias}>
@@ -250,7 +250,7 @@ function TokensTable() {
                       </Show>
                     </span>
                   </td>
-                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                  <td class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}>
                     <span class="inline-flex items-center gap-0.5">
                       <Mono>{token.prefix}••••••••</Mono>
                       <CopyButton
@@ -260,7 +260,7 @@ function TokensTable() {
                       />
                     </span>
                   </td>
-                  <td class={tableClasses.cell}>
+                  <td class={`${tableClasses.cell} ${tableClasses.hideBelow.lg}`}>
                     <div class="flex gap-1">
                       <For each={token.stages}>
                         {(stage) => (
@@ -271,7 +271,7 @@ function TokensTable() {
                       </For>
                     </div>
                   </td>
-                  <td class={tableClasses.cell}>
+                  <td class={`${tableClasses.cell} ${tableClasses.hideBelow.lg}`}>
                     <div class="flex flex-wrap gap-1">
                       <For
                         each={WRITE_OPTIONS.filter((option) =>
@@ -283,12 +283,16 @@ function TokensTable() {
                       </For>
                     </div>
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
+                  >
                     <Show when={token.lastUsedAt} fallback="Never">
                       {(time) => <RelativeTime time={time()} />}
                     </Show>
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
+                  >
                     <Show when={token.expiresAt} fallback="Never">
                       {(time) => (
                         <Show

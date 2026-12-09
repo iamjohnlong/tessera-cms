@@ -51,7 +51,7 @@ export function AppShell(props: {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header class="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md sm:px-4">
+        <header class="@container/header sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md sm:px-4">
           <SidebarTrigger />
           <div class="mr-1 h-4 w-px bg-line" />
           {props.breadcrumbs}

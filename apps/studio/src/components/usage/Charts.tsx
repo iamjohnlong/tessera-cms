@@ -76,8 +76,8 @@ function Frame(props: {
   children: JSX.Element;
 }) {
   return (
-    <div class="flex flex-col gap-1.5">
-      <div class="flex gap-2">
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <div class="flex min-w-0 gap-2">
         <div
           class="flex h-40 w-12 shrink-0 flex-col justify-between text-right text-[11px] text-muted tabular-nums"
           aria-hidden="true"
@@ -86,10 +86,12 @@ function Frame(props: {
           <span>{props.format(props.max / 2)}</span>
           <span class="-mb-1.5">0</span>
         </div>
+        {/* `w-full` makes the plot's min-content width zero: without it the viewBox's 600px
+            intrinsic width stretches narrow cards (and the page) sideways. */}
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"
-          class="h-40 min-w-0 flex-1 overflow-visible"
+          class="h-40 w-full min-w-0 flex-1 overflow-visible"
           role="img"
           aria-label={props.label}
         >

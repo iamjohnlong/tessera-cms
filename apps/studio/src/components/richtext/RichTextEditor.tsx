@@ -108,7 +108,12 @@ function ToolButton(props: {
   );
 }
 
-const Divider = () => <span aria-hidden="true" class="mx-1 h-4 w-px shrink-0 bg-line" />;
+/**
+ * A run of related tools. The toolbar wraps between groups; each group after the first draws a
+ * divider in the gap on its left, which the toolbar clips when the group starts a new row.
+ */
+const TOOL_GROUP =
+  "relative flex items-center gap-0.5 not-first:before:absolute not-first:before:top-1.5 not-first:before:bottom-1.5 not-first:before:-left-[4.5px] not-first:before:w-px not-first:before:bg-line";
 
 /**
  * Edits a rich text field with Tiptap: headings, marks, links, lists, quotes, code, tables and,
@@ -445,179 +450,184 @@ export function RichTextEditor(props: {
         }`}
       >
         {/* Stays in view below the page's bars while long text scrolls. */}
-        <div class="sticky top-[var(--editor-sticky-top,0px)] z-[5] border-b border-line bg-surface/95 backdrop-blur-sm">
+        <div class="@container/toolbar sticky top-[var(--editor-sticky-top,0px)] z-[5] border-b border-line bg-surface/95 backdrop-blur-sm">
           <div
             role="toolbar"
             aria-label={`${props.label} formatting`}
-            class="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1 [scrollbar-width:none]"
+            class="mx-1.5 my-1 flex flex-wrap items-center gap-x-2 gap-y-1 overflow-clip [overflow-clip-margin:3px]"
           >
-            <ToolButton
-              label="Paragraph"
-              active={active("paragraph")}
-              onClick={() => run((e) => e.chain().focus().setParagraph().run())}
-            >
-              <ToolIcon name="paragraph" />
-            </ToolButton>
-            <For each={[1, 2, 3] as const}>
-              {(level) => (
-                <ToolButton
-                  label={`Heading ${level}`}
-                  active={active("heading", { level })}
-                  onClick={() => run((e) => e.chain().focus().toggleHeading({ level }).run())}
-                >
-                  <ToolIcon name={`heading${level}`} />
-                </ToolButton>
-              )}
-            </For>
-            <Divider />
-            <ToolButton
-              label="Bold"
-              active={active("bold")}
-              onClick={() => run((e) => e.chain().focus().toggleBold().run())}
-            >
-              <ToolIcon name="bold" />
-            </ToolButton>
-            <ToolButton
-              label="Italic"
-              active={active("italic")}
-              onClick={() => run((e) => e.chain().focus().toggleItalic().run())}
-            >
-              <ToolIcon name="italic" />
-            </ToolButton>
-            <ToolButton
-              label="Underline"
-              active={active("underline")}
-              onClick={() => run((e) => e.chain().focus().toggleUnderline().run())}
-            >
-              <ToolIcon name="underline" />
-            </ToolButton>
-            <ToolButton
-              label="Strikethrough"
-              active={active("strike")}
-              onClick={() => run((e) => e.chain().focus().toggleStrike().run())}
-            >
-              <ToolIcon name="strike" />
-            </ToolButton>
-            <ToolButton
-              label="Inline code"
-              active={active("code")}
-              onClick={() => run((e) => e.chain().focus().toggleCode().run())}
-            >
-              <ToolIcon name="code" />
-            </ToolButton>
-            <Popover open={linkOpen()} onOpenChange={openLink}>
-              <PopoverTrigger
-                aria-label="Link"
-                title="Link"
-                aria-pressed={active("link") ? "true" : "false"}
-                onMouseDown={(event) => event.preventDefault()}
-                class={TOOL_CLASS}
+            <div class={TOOL_GROUP}>
+              <ToolButton
+                label="Paragraph"
+                active={active("paragraph")}
+                onClick={() => run((e) => e.chain().focus().setParagraph().run())}
               >
-                <Icon name="link" />
-              </PopoverTrigger>
-              <PopoverContent class="w-80">
-                <div class="flex flex-col gap-3">
-                  <PopoverTitle class="text-sm font-semibold">Link</PopoverTitle>
-                  <TextField
-                    label="URL"
-                    type="url"
-                    placeholder="https://"
-                    value={href()}
-                    error={linkError() ?? undefined}
-                    onValueChange={setHref}
-                  />
-                  <div class="flex justify-end gap-2">
-                    <Show when={active("link")}>
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          run((e) => e.chain().focus().extendMarkRange("link").unsetLink().run());
-                          setLinkOpen(false);
-                        }}
-                      >
-                        Remove link
-                      </Button>
-                    </Show>
-                    <Button variant="solid" onClick={applyLink}>
-                      Apply
-                    </Button>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-            <Divider />
-            <ToolButton
-              label="Bulleted list"
-              active={active("bulletList")}
-              onClick={() => run((e) => e.chain().focus().toggleBulletList().run())}
-            >
-              <ToolIcon name="bulletList" />
-            </ToolButton>
-            <ToolButton
-              label="Numbered list"
-              active={active("orderedList")}
-              onClick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
-            >
-              <ToolIcon name="orderedList" />
-            </ToolButton>
-            <ToolButton
-              label="Quote"
-              active={active("blockquote")}
-              onClick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
-            >
-              <ToolIcon name="quote" />
-            </ToolButton>
-            <ToolButton
-              label="Code block"
-              active={active("codeBlock")}
-              onClick={() => run((e) => e.chain().focus().toggleCodeBlock().run())}
-            >
-              <ToolIcon name="codeBlock" />
-            </ToolButton>
-            <ToolButton
-              label="Divider"
-              onClick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
-            >
-              <ToolIcon name="divider" />
-            </ToolButton>
-            <ToolButton
-              label="Table"
-              onClick={() =>
-                run((e) =>
-                  e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-                )
-              }
-            >
-              <ToolIcon name="table" />
-            </ToolButton>
-            <Show when={canEmbed()}>
-              <ToolButton label="Embed entry" onClick={() => setPicking(true)}>
-                <Icon name="layers" />
-                <span class="ml-1">Embed</span>
+                <ToolIcon name="paragraph" />
               </ToolButton>
-            </Show>
-            <span class="ml-auto" />
-            <Divider />
-            <ToolButton
-              label="Undo"
-              disabled={!can((e) => e.can().undo())}
-              onClick={() => run((e) => e.chain().focus().undo().run())}
-            >
-              <ToolIcon name="undo" />
-            </ToolButton>
-            <ToolButton
-              label="Redo"
-              disabled={!can((e) => e.can().redo())}
-              onClick={() => run((e) => e.chain().focus().redo().run())}
-            >
-              <ToolIcon name="redo" />
-            </ToolButton>
+              <For each={[1, 2, 3] as const}>
+                {(level) => (
+                  <ToolButton
+                    label={`Heading ${level}`}
+                    active={active("heading", { level })}
+                    onClick={() => run((e) => e.chain().focus().toggleHeading({ level }).run())}
+                  >
+                    <ToolIcon name={`heading${level}`} />
+                  </ToolButton>
+                )}
+              </For>
+            </div>
+            <div class={TOOL_GROUP}>
+              <ToolButton
+                label="Bold"
+                active={active("bold")}
+                onClick={() => run((e) => e.chain().focus().toggleBold().run())}
+              >
+                <ToolIcon name="bold" />
+              </ToolButton>
+              <ToolButton
+                label="Italic"
+                active={active("italic")}
+                onClick={() => run((e) => e.chain().focus().toggleItalic().run())}
+              >
+                <ToolIcon name="italic" />
+              </ToolButton>
+              <ToolButton
+                label="Underline"
+                active={active("underline")}
+                onClick={() => run((e) => e.chain().focus().toggleUnderline().run())}
+              >
+                <ToolIcon name="underline" />
+              </ToolButton>
+              <ToolButton
+                label="Strikethrough"
+                active={active("strike")}
+                onClick={() => run((e) => e.chain().focus().toggleStrike().run())}
+              >
+                <ToolIcon name="strike" />
+              </ToolButton>
+              <ToolButton
+                label="Inline code"
+                active={active("code")}
+                onClick={() => run((e) => e.chain().focus().toggleCode().run())}
+              >
+                <ToolIcon name="code" />
+              </ToolButton>
+              <Popover open={linkOpen()} onOpenChange={openLink}>
+                <PopoverTrigger
+                  aria-label="Link"
+                  title="Link"
+                  aria-pressed={active("link") ? "true" : "false"}
+                  onMouseDown={(event) => event.preventDefault()}
+                  class={TOOL_CLASS}
+                >
+                  <Icon name="link" />
+                </PopoverTrigger>
+                <PopoverContent class="w-80">
+                  <div class="flex flex-col gap-3">
+                    <PopoverTitle class="text-sm font-semibold">Link</PopoverTitle>
+                    <TextField
+                      label="URL"
+                      type="url"
+                      placeholder="https://"
+                      value={href()}
+                      error={linkError() ?? undefined}
+                      onValueChange={setHref}
+                    />
+                    <div class="flex justify-end gap-2">
+                      <Show when={active("link")}>
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            run((e) => e.chain().focus().extendMarkRange("link").unsetLink().run());
+                            setLinkOpen(false);
+                          }}
+                        >
+                          Remove link
+                        </Button>
+                      </Show>
+                      <Button variant="solid" onClick={applyLink}>
+                        Apply
+                      </Button>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div class={TOOL_GROUP}>
+              <ToolButton
+                label="Bulleted list"
+                active={active("bulletList")}
+                onClick={() => run((e) => e.chain().focus().toggleBulletList().run())}
+              >
+                <ToolIcon name="bulletList" />
+              </ToolButton>
+              <ToolButton
+                label="Numbered list"
+                active={active("orderedList")}
+                onClick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
+              >
+                <ToolIcon name="orderedList" />
+              </ToolButton>
+              <ToolButton
+                label="Quote"
+                active={active("blockquote")}
+                onClick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
+              >
+                <ToolIcon name="quote" />
+              </ToolButton>
+              <ToolButton
+                label="Code block"
+                active={active("codeBlock")}
+                onClick={() => run((e) => e.chain().focus().toggleCodeBlock().run())}
+              >
+                <ToolIcon name="codeBlock" />
+              </ToolButton>
+              <ToolButton
+                label="Divider"
+                onClick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
+              >
+                <ToolIcon name="divider" />
+              </ToolButton>
+              <ToolButton
+                label="Table"
+                onClick={() =>
+                  run((e) =>
+                    e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+                  )
+                }
+              >
+                <ToolIcon name="table" />
+              </ToolButton>
+              <Show when={canEmbed()}>
+                <ToolButton label="Embed entry" onClick={() => setPicking(true)}>
+                  <Icon name="layers" />
+                  {/* Icon only while the toolbar is narrow, so the tools fit on fewer rows. */}
+                  <span class="ml-1 hidden @2xl/toolbar:inline">Embed</span>
+                </ToolButton>
+              </Show>
+            </div>
+            <div class={`${TOOL_GROUP} ml-auto`}>
+              <ToolButton
+                label="Undo"
+                disabled={!can((e) => e.can().undo())}
+                onClick={() => run((e) => e.chain().focus().undo().run())}
+              >
+                <ToolIcon name="undo" />
+              </ToolButton>
+              <ToolButton
+                label="Redo"
+                disabled={!can((e) => e.can().redo())}
+                onClick={() => run((e) => e.chain().focus().redo().run())}
+              >
+                <ToolIcon name="redo" />
+              </ToolButton>
+            </div>
           </div>
           <Show when={active("table")}>
             <div
               role="toolbar"
               aria-label="Table"
-              class="flex items-center gap-0.5 overflow-x-auto border-t border-line bg-canvas/60 px-1.5 py-1 [scrollbar-width:none]"
+              class="flex flex-wrap items-center gap-0.5 border-t border-line bg-canvas/60 px-1.5 py-1"
             >
               <ToolButton
                 label="Add row above"

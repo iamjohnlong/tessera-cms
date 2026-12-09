@@ -335,7 +335,7 @@ function UsageCharts(props: { days: number }) {
               </Show>
             </Card>
 
-            <div class="grid gap-5 lg:grid-cols-2">
+            <div class="grid gap-5 *:min-w-0 lg:grid-cols-2">
               <Card title="Asset storage" description="Files and their kept previous versions.">
                 <Show
                   when={latest(data().storage.assetBytes) !== null}

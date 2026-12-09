@@ -289,13 +289,13 @@ function ActivityTable(props: { filters: ActivityFilters; filtered: boolean }) {
           />
         }
       >
-        <div class="overflow-x-auto">
+        <div class={tableClasses.scroller}>
           <table class={tableClasses.table} aria-label="Activity">
             <thead class={tableClasses.head}>
               <tr>
-                <th class={tableClasses.headCell}>Who</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Who</th>
                 <th class={tableClasses.headCell}>What</th>
-                <th class={tableClasses.headCell}>Target</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Target</th>
                 <th class={tableClasses.headCell}>When</th>
                 <th class={tableClasses.headCell}>
                   <span class="sr-only">Details</span>
@@ -345,7 +345,7 @@ function ActivityRow(props: { entry: ActivityEntry }) {
   return (
     <tbody>
       <tr class={tableClasses.row}>
-        <td class={`${tableClasses.cell} whitespace-nowrap`}>
+        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
           <span class="inline-flex items-center gap-2">
             <Show
               when={props.entry.actor.kind === "token"}
@@ -364,12 +364,12 @@ function ActivityRow(props: { entry: ActivityEntry }) {
         </td>
         <td class={tableClasses.cell}>
           <div class="flex min-w-0 flex-col gap-0.5">
-            <span>{what()}</span>
-            <span class="font-mono text-xs text-muted">{props.entry.action}</span>
+            <span class="wrap-anywhere">{what()}</span>
+            <span class="font-mono text-xs break-all text-muted">{props.entry.action}</span>
           </div>
         </td>
-        <td class={`${tableClasses.cell} whitespace-nowrap`}>
-          <span class="inline-flex items-center gap-1.5 text-[0.8125rem]">
+        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
+          <span class="inline-flex flex-wrap items-center gap-x-1.5 text-[0.8125rem]">
             <span class="text-muted">
               {TARGET_TYPES[props.entry.targetType] ?? props.entry.targetType}
             </span>
@@ -408,13 +408,16 @@ function ActivityRow(props: { entry: ActivityEntry }) {
             <dl class="m-0 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[8rem_minmax(0,1fr)]">
               <dt class="text-muted">Time</dt>
               <dd class="m-0">{new Date(props.entry._creationTime).toLocaleString()}</dd>
-              <dt class="text-muted">Actor id</dt>
-              <dd class="m-0 font-mono break-all">{props.entry.actor.id}</dd>
+              <dt class="text-muted">Actor</dt>
+              <dd class="m-0">
+                {props.entry.actor.name}{" "}
+                <span class="font-mono break-all">{props.entry.actor.id}</span>
+              </dd>
               <dt class="text-muted">Target id</dt>
               <dd class="m-0 font-mono break-all">{props.entry.targetId}</dd>
             </dl>
             <Show when={props.entry.details !== undefined}>
-              <pre class="m-0 mt-3 max-h-64 overflow-auto rounded-md border border-line bg-surface p-2.5 font-mono text-xs leading-5">
+              <pre class="m-0 mt-3 max-h-64 overflow-auto rounded-md border border-line bg-surface p-2.5 font-mono text-xs leading-5 break-all whitespace-pre-wrap">
                 {JSON.stringify(props.entry.details, null, 2)}
               </pre>
             </Show>

@@ -117,7 +117,9 @@ export function AssetField(props: {
                             class="size-12 shrink-0 rounded-md ring-1 ring-line"
                           />
                           <span class="min-w-0 flex-1">
-                            <span class="block truncate font-medium">{current().fileName}</span>
+                            <span class="block truncate font-medium" title={current().fileName}>
+                              {current().fileName}
+                            </span>
                             <span class="block text-xs text-muted">
                               {current().width && current().height
                                 ? `${current().width}×${current().height} · `
@@ -215,7 +217,7 @@ export function AssetPicker(props: {
   return (
     <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DialogBackdrop />
-      <DialogContent class="max-h-[90dvh] w-full max-w-4xl overflow-y-auto">
+      <DialogContent class="w-full max-w-4xl">
         <PickerBody {...props} />
       </DialogContent>
     </Dialog>

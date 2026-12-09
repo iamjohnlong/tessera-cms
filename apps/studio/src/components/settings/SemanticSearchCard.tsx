@@ -74,7 +74,7 @@ function SetupHint(props: { reason: string }) {
             here. OpenAI and Voyage AI work out of the box; any OpenAI-compatible server (such as
             Ollama) works with <Mono>TESSERA_EMBEDDINGS_BASE_URL</Mono>.
           </p>
-          <pre class="overflow-x-auto rounded-lg border border-line bg-canvas px-3.5 py-3 font-mono text-xs leading-5 text-ink">
+          <pre class="rounded-lg whitespace-pre-wrap break-all border border-line bg-canvas px-3.5 py-3 font-mono text-xs leading-5 text-ink">
             {`npx convex env set TESSERA_EMBEDDINGS_PROVIDER openai
 npx convex env set OPENAI_API_KEY sk-…`}
           </pre>
@@ -308,8 +308,12 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                   <span class="sr-only">Indexed</span>
                 </th>
                 <th class={tableClasses.headCell}>Model</th>
-                <th class={`${tableClasses.headCell} text-right`}>Entries indexed</th>
-                <th class={`${tableClasses.headCell} text-right`}>Documents</th>
+                <th class={`${tableClasses.headCell} text-right ${tableClasses.hideBelow.sm}`}>
+                  Entries indexed
+                </th>
+                <th class={`${tableClasses.headCell} text-right ${tableClasses.hideBelow.md}`}>
+                  Documents
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -328,12 +332,16 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                       <span class="font-medium">{model.displayName}</span>{" "}
                       <span class="text-xs text-muted">{model.apiId}</span>
                     </td>
-                    <td class={`${tableClasses.cell} text-right text-muted tabular-nums`}>
+                    <td
+                      class={`${tableClasses.cell} text-right text-muted tabular-nums ${tableClasses.hideBelow.sm}`}
+                    >
                       <Show when={model.selected && props.data.enabled} fallback="—">
                         {model.indexedEntries.toLocaleString()} of {model.entries.toLocaleString()}
                       </Show>
                     </td>
-                    <td class={`${tableClasses.cell} text-right text-muted tabular-nums`}>
+                    <td
+                      class={`${tableClasses.cell} text-right text-muted tabular-nums ${tableClasses.hideBelow.md}`}
+                    >
                       {model.documents.toLocaleString()}
                     </td>
                   </tr>

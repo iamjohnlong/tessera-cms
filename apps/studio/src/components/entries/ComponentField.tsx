@@ -244,7 +244,10 @@ export function ComponentField(props: {
                       </span>
                       <Show when={component()}>
                         {(model) => (
-                          <span class="truncate text-[0.8125rem] text-muted">
+                          <span
+                            class="truncate text-[0.8125rem] text-muted"
+                            title={blockSummary(model(), block().data)}
+                          >
                             {blockSummary(model(), block().data)}
                           </span>
                         )}
@@ -427,7 +430,7 @@ function BlockPicker(props: {
   return (
     <Dialog controller={props.controller}>
       <DialogBackdrop />
-      <DialogContent<number> class="max-h-[90dvh] w-full max-w-3xl overflow-y-auto">
+      <DialogContent<number> class="w-full max-w-3xl">
         {(state) => {
           const pick = (component: ModelDef, data: FormValues) => {
             props.onPick(state.payload, component, data);
@@ -494,7 +497,9 @@ function BlockPicker(props: {
                                 </Show>
                                 <span class="flex flex-col gap-1 p-2">
                                   <span class="flex items-center gap-2">
-                                    <span class="truncate font-medium">{preset.name}</span>
+                                    <span class="truncate font-medium" title={preset.name}>
+                                      {preset.name}
+                                    </span>
                                     <Badge tone="info">{component().displayName}</Badge>
                                   </span>
                                   <Show when={preset.description}>

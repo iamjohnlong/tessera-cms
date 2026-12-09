@@ -18,6 +18,13 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/solid/select";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
@@ -123,11 +130,12 @@ export function AssetLibrary(props: {
           />
         </span>
         <Show when={kindFilters().length > 2}>
+          {/* Phones get a select: the type buttons don't fit beside each other there. */}
           <SegmentedControl<KindFilter>
             aria-label="File type"
             value={filters.kind()}
             onValueChange={(value) => value && filters.setKind(value)}
-            class="text-[0.8125rem]"
+            class="text-[0.8125rem] max-sm:hidden"
           >
             <SegmentedControlIndicator />
             <For each={kindFilters()}>
@@ -136,6 +144,28 @@ export function AssetLibrary(props: {
               )}
             </For>
           </SegmentedControl>
+          <Select<KindFilter>
+            value={filters.kind()}
+            onValueChange={(value) => {
+              if (value && !Array.isArray(value)) filters.setKind(value);
+            }}
+            itemToLabel={(value) =>
+              kindFilters().find((filter) => filter.value === value)?.label ?? String(value)
+            }
+          >
+            <SelectTrigger
+              aria-label="File type"
+              class="h-8 w-32 gap-1.5 text-[0.8125rem] sm:hidden"
+            >
+              <SelectValue />
+              <Icon name="chevronDown" class="size-3.5 shrink-0 text-muted" />
+            </SelectTrigger>
+            <SelectContent>
+              <For each={kindFilters()}>
+                {(filter) => <SelectItem value={filter.value}>{filter.label}</SelectItem>}
+              </For>
+            </SelectContent>
+          </Select>
         </Show>
         {props.toolbar}
         <SegmentedControl<Layout>
@@ -245,7 +275,10 @@ export function AssetLibrary(props: {
                           </Show>
                         </span>
                         <span class="flex min-w-0 flex-col gap-1 border-t border-line px-3 py-2.5">
-                          <span class="truncate text-[0.8125rem] font-medium">
+                          <span
+                            class="truncate text-[0.8125rem] font-medium"
+                            title={asset.fileName}
+                          >
                             {asset.fileName}
                           </span>
                           <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted">
@@ -331,6 +364,7 @@ export function AssetLibrary(props: {
                                 type="button"
                                 aria-pressed={pressed(asset)}
                                 onClick={() => props.onChoose(asset)}
+                                title={asset.fileName}
                                 class="min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset"
                               >
                                 {asset.fileName}

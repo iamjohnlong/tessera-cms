@@ -221,7 +221,13 @@ export function MultiSelectField(
         placeholder={props.placeholder ?? "Choose…"}
         itemToLabel={(value) => props.options.find((o) => o.value === value)?.label ?? value}
       >
-        <SelectTrigger>
+        <SelectTrigger
+          title={
+            props.value
+              .map((value) => props.options.find((o) => o.value === value)?.label ?? value)
+              .join(", ") || undefined
+          }
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -245,7 +251,7 @@ export function DateField(
         onValueChange={(value) => props.onValueChange(typeof value === "string" ? value : null)}
         required={props.required}
       >
-        <div class="flex items-center gap-2">
+        <div class="flex items-center">
           <DatePickerInput />
           <DatePickerTrigger aria-label={`Choose ${props.label}`} />
         </div>

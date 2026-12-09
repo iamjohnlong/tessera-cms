@@ -226,7 +226,7 @@ export function SidebarInset(props: { children: JSX.Element }) {
   return (
     <div
       data-scroll-root=""
-      class="flex min-w-0 flex-1 flex-col bg-surface md:my-2 md:mr-2 md:h-[calc(100svh-1rem)] md:overflow-y-auto md:rounded-xl md:border md:border-line md:shadow-sm dark:md:border-zinc-800/80"
+      class="relative flex min-w-0 flex-1 flex-col bg-surface md:my-2 md:mr-2 md:h-[calc(100svh-1rem)] md:overflow-y-auto md:rounded-xl md:border md:border-line md:shadow-sm dark:md:border-zinc-800/80"
     >
       {props.children}
     </div>

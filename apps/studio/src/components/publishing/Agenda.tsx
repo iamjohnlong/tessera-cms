@@ -55,7 +55,7 @@ export function AgendaList(props: {
 
   return (
     <>
-      <ul class="m-0 flex list-none flex-col divide-y divide-line p-0">
+      <ul class="@container m-0 flex list-none flex-col divide-y divide-line p-0">
         <For each={props.items} fallback={<li>{props.empty}</li>}>
           {(item) => (
             <li class="group/row relative flex items-center gap-3 px-5 py-3 transition-colors hover:bg-canvas/70">
@@ -76,12 +76,17 @@ export function AgendaList(props: {
                           params={{ slug: workspace().project.slug, releaseId: release().id }}
                           search={{ env: workspace().environment.apiId }}
                           class={linkClass}
+                          title={release().name}
                         >
                           {release().name}
                         </Link>
-                        <span class="truncate text-xs text-muted">
+                        <span class="text-xs text-muted">
                           Release · {release().itemCount}{" "}
                           {release().itemCount === 1 ? "entry" : "entries"}
+                          <span class="@xl:hidden">
+                            {" · "}
+                            <RelativeTime time={release().runAt} />
+                          </span>
                         </span>
                       </>
                     )}
@@ -103,15 +108,20 @@ export function AgendaList(props: {
                               }}
                               search={{ env: workspace().environment.apiId }}
                               class={`${linkClass} ${entry().title ? "" : "text-muted italic"}`}
+                              title={entry().title ?? "Untitled"}
                             >
                               {entry().title ?? "Untitled"}
                             </Link>
                           )}
                         </Show>
-                        <span class="truncate text-xs text-muted">
+                        <span class="text-xs text-muted">
                           {describeAction(schedule(), stageName)}
                           {schedule().entry ? ` · ${schedule().entry?.modelName}` : ""}
                           {schedule().createdBy ? ` · by ${schedule().createdBy}` : ""}
+                          <span class="@xl:hidden">
+                            {" · "}
+                            <RelativeTime time={schedule().runAt} />
+                          </span>
                         </span>
                       </>
                     )}
@@ -125,7 +135,7 @@ export function AgendaList(props: {
                   )}
                 </Show>
               </div>
-              <span class="hidden shrink-0 flex-col items-end text-xs sm:flex">
+              <span class="hidden shrink-0 flex-col items-end text-xs @xl:flex">
                 <span class="text-ink tabular-nums">{formatWhen(item.runAt)}</span>
                 <RelativeTime time={item.runAt} class="text-muted" />
               </span>
@@ -248,9 +258,10 @@ export function UpcomingCard() {
           to="/projects/$slug/scheduled"
           params={{ slug: workspace().project.slug }}
           search={{ env: workspace().environment.apiId }}
-          class="text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
+          class="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
         >
           View all
+          <Icon name="arrowRight" class="size-3.5" />
         </Link>
       }
     >

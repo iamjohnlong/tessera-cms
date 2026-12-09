@@ -116,15 +116,17 @@ function ReleasesPage() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Releases">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Release</th>
                     <th class={tableClasses.headCell}>Status</th>
-                    <th class={`${tableClasses.headCell} text-right`}>Entries</th>
-                    <th class={tableClasses.headCell}>Runs</th>
-                    <th class={tableClasses.headCell}>Updated</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md} text-right`}>
+                      Entries
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Runs</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Updated</th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
                     </th>
@@ -134,19 +136,26 @@ function ReleasesPage() {
                   <For each={releases.data}>
                     {(release) => (
                       <tr class={`${tableClasses.row} relative`}>
-                        <td class={`${tableClasses.cell} max-w-80`}>
+                        <td class={`${tableClasses.cell} w-full max-w-0`}>
                           <div class="flex min-w-0 flex-col">
                             <Link
                               to="/projects/$slug/releases/$releaseId"
                               params={{ slug: workspace().project.slug, releaseId: release._id }}
                               search={{ env: workspace().environment.apiId }}
                               class="truncate font-medium hover:text-brand"
+                              title={release.name}
                             >
                               {release.name}
                             </Link>
                             <Show when={release.description}>
-                              <span class="truncate text-xs text-muted">{release.description}</span>
+                              <span class="truncate text-xs text-muted" title={release.description}>
+                                {release.description}
+                              </span>
                             </Show>
+                            <span class="text-xs text-muted @2xl/table:hidden">
+                              {release.itemCount} {release.itemCount === 1 ? "entry" : "entries"}
+                              {release.runAt ? ` · runs ${formatWhen(release.runAt)}` : ""}
+                            </span>
                           </div>
                         </td>
                         <td class={tableClasses.cell}>
@@ -162,10 +171,14 @@ function ReleasesPage() {
                             </Show>
                           </div>
                         </td>
-                        <td class={`${tableClasses.cell} text-right text-muted tabular-nums`}>
+                        <td
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-right text-muted tabular-nums`}
+                        >
                           {release.itemCount}
                         </td>
-                        <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap`}>
+                        <td
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-[0.8125rem] whitespace-nowrap`}
+                        >
                           <Show
                             when={release.runAt}
                             fallback={<span class="text-muted">Not scheduled</span>}
@@ -173,7 +186,9 @@ function ReleasesPage() {
                             {(runAt) => formatWhen(runAt())}
                           </Show>
                         </td>
-                        <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                        <td
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.lg} text-[0.8125rem] whitespace-nowrap text-muted`}
+                        >
                           <RelativeTime time={release.updatedAt} />
                         </td>
                         <td class={`${tableClasses.cell} w-10 text-right`}>

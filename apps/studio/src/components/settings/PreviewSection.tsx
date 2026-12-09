@@ -106,12 +106,12 @@ export function PreviewSection() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Preview URLs">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Model</th>
-                    <th class={tableClasses.headCell}>Name</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Name</th>
                     <th class={tableClasses.headCell}>URL</th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
@@ -122,15 +122,17 @@ export function PreviewSection() {
                   <For each={urls.data}>
                     {(url) => (
                       <tr class={tableClasses.row}>
-                        <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>
+                        <td class={`${tableClasses.cell} font-medium min-w-32 wrap-anywhere`}>
                           {modelName(url.modelId)}
                         </td>
-                        <td class={`${tableClasses.cell} whitespace-nowrap text-muted`}>
+                        <td
+                          class={`${tableClasses.cell} whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
+                        >
                           {url.name}
                         </td>
                         <td class={`${tableClasses.cell} max-w-0 w-full`}>
                           <span
-                            class="block truncate font-mono text-xs text-muted"
+                            class="block font-mono text-xs break-all text-muted"
                             title={url.template}
                           >
                             <For each={url.template.split(/(\{[^}]+\})/)}>
@@ -188,14 +190,14 @@ export function PreviewSection() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Shared preview links">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Name</th>
-                    <th class={tableClasses.headCell}>Token</th>
-                    <th class={tableClasses.headCell}>Created</th>
-                    <th class={tableClasses.headCell}>Expires</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Token</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Created</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Expires</th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
                     </th>
@@ -206,13 +208,17 @@ export function PreviewSection() {
                     {(link) => (
                       <tr class={tableClasses.row}>
                         <td class={`${tableClasses.cell} font-medium`}>{link.name}</td>
-                        <td class={tableClasses.cell}>
+                        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                           <Mono>{link.prefix}••••••••</Mono>
                         </td>
-                        <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                        <td
+                          class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.md}`}
+                        >
                           <RelativeTime time={link._creationTime} />
                         </td>
-                        <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                        <td
+                          class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.sm}`}
+                        >
                           <RelativeTime time={link.expiresAt} />
                         </td>
                         <td class={`${tableClasses.cell} w-px`}>

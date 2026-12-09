@@ -369,7 +369,7 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
             data-size="sm"
             aria-label={`Options for “${props.task.title}”`}
             title="Options"
-            class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+            class="pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-fine:aria-expanded:opacity-100"
           >
             <Icon name="ellipsis" />
           </MenuTrigger>
@@ -496,21 +496,15 @@ export function MyTasksCard() {
       description="Open tasks assigned to you, soonest due first."
       flush
       actions={
-        <Button
-          size="sm"
-          variant="ghost"
-          render={(attributes) => (
-            <Link
-              {...attributes}
-              to="/projects/$slug/tasks"
-              params={{ slug: workspace().project.slug }}
-              search={{ env: workspace().environment.apiId }}
-            />
-          )}
+        <Link
+          to="/projects/$slug/tasks"
+          params={{ slug: workspace().project.slug }}
+          search={{ env: workspace().environment.apiId }}
+          class="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
         >
           All tasks
           <Icon name="arrowRight" class="size-3.5" />
-        </Button>
+        </Link>
       }
     >
       <Loading fallback={<Skeleton class="m-4 h-16" />}>

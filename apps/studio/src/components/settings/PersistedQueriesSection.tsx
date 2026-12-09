@@ -122,13 +122,17 @@ function PersistedQueries() {
             />
           }
         >
-          <div class="overflow-x-auto">
+          <div class={tableClasses.scroller}>
             <table class={tableClasses.table} aria-label="Persisted queries">
               <thead class={tableClasses.head}>
                 <tr>
                   <th class={tableClasses.headCell}>Name</th>
-                  <th class={tableClasses.headCell}>Id (SHA-256)</th>
-                  <th class={tableClasses.headCell}>Registered</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                    Id (SHA-256)
+                  </th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                    Registered
+                  </th>
                   <th class={tableClasses.headCell}>
                     <span class="sr-only">Actions</span>
                   </th>
@@ -149,7 +153,9 @@ function PersistedQueries() {
                           </span>
                         </div>
                       </td>
-                      <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                      <td
+                        class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}
+                      >
                         <span class="inline-flex items-center gap-0.5">
                           <Mono title={row.hash}>{row.hash.slice(0, 12)}…</Mono>
                           <CopyButton
@@ -160,7 +166,7 @@ function PersistedQueries() {
                         </span>
                       </td>
                       <td
-                        class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}
+                        class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
                       >
                         <RelativeTime time={row.createdAt} />
                       </td>

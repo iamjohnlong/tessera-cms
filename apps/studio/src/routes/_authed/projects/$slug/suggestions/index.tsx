@@ -92,34 +92,46 @@ function SuggestionsPage() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Agent runs">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Run</th>
                     <th class={tableClasses.headCell}>Status</th>
                     <th class={`${tableClasses.headCell} text-right`}>To review</th>
-                    <th class={tableClasses.headCell}>Started by</th>
-                    <th class={`${tableClasses.headCell} text-right`}>Tokens</th>
-                    <th class={tableClasses.headCell}>Started</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      Started by
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg} text-right`}>
+                      Tokens
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Started</th>
                   </tr>
                 </thead>
                 <tbody>
                   <For each={runs.data}>
                     {(run) => (
                       <tr class={tableClasses.row}>
-                        <td class={`${tableClasses.cell} max-w-80`}>
+                        <td class={`${tableClasses.cell} w-full max-w-0`}>
                           <div class="flex min-w-0 flex-col">
                             <Link
                               to="/projects/$slug/suggestions/$runId"
                               params={{ slug: workspace().project.slug, runId: run._id }}
                               search={{ env: workspace().environment.apiId }}
                               class="truncate font-medium hover:text-brand"
+                              title={run.agentName}
                             >
                               {run.agentName}
                             </Link>
-                            <span class="truncate text-xs text-muted">
+                            <span
+                              class="truncate text-xs text-muted"
+                              title={`${TRIGGER_LABELS[run.trigger]} · ${run.scope}`}
+                            >
                               {TRIGGER_LABELS[run.trigger]} · {run.scope}
+                            </span>
+                            <span class="text-xs text-muted @2xl/table:hidden">
+                              {run.startedByName ?? "Unknown user"} ·{" "}
+                              <RelativeTime time={run._creationTime} />
                             </span>
                           </div>
                         </td>
@@ -133,25 +145,29 @@ function SuggestionsPage() {
                             </Show>
                           </div>
                         </td>
-                        <td class={`${tableClasses.cell} text-right tabular-nums`}>
+                        <td
+                          class={`${tableClasses.cell} text-right whitespace-nowrap tabular-nums`}
+                        >
                           <Show when={run.pending > 0} fallback={<span class="text-muted">—</span>}>
                             <span class="font-medium">{run.pending}</span>
                           </Show>
                         </td>
-                        <td class={tableClasses.cell}>
-                          <span class="flex items-center gap-2 text-[0.8125rem]">
+                        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
+                          <span class="flex items-center gap-2 text-[0.8125rem] whitespace-nowrap">
                             <Avatar name={run.startedByName ?? "?"} size="xs" />
                             {run.startedByName ?? "Unknown user"}
                           </span>
                         </td>
                         <td
-                          class={`${tableClasses.cell} text-right text-xs text-muted tabular-nums`}
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.lg} text-right text-xs text-muted tabular-nums`}
                         >
                           {run.usage.calls > 0
                             ? formatTokens(run.usage.inputTokens + run.usage.outputTokens)
                             : "—"}
                         </td>
-                        <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                        <td
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-[0.8125rem] whitespace-nowrap text-muted`}
+                        >
                           <RelativeTime time={run._creationTime} />
                         </td>
                       </tr>

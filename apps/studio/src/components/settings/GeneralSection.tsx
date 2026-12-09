@@ -35,10 +35,14 @@ export function GeneralSection() {
       <Card title="Project" flush>
         <dl class="m-0 divide-y divide-line">
           <DetailRow label="Name">
-            <span class="font-medium">{project().name}</span>
+            <span class="min-w-0 truncate font-medium" title={project().name}>
+              {project().name}
+            </span>
           </DetailRow>
           <DetailRow label="Slug">
-            <Mono>{project().slug}</Mono>
+            <Mono class="min-w-0 truncate" title={project().slug}>
+              {project().slug}
+            </Mono>
             <CopyButton value={project().slug} label="Copy the project slug" copied="Slug copied" />
           </DetailRow>
           <Show when={project().description}>
@@ -49,7 +53,9 @@ export function GeneralSection() {
             )}
           </Show>
           <DetailRow label="Project ID">
-            <Mono>{project()._id}</Mono>
+            <Mono class="min-w-0 truncate" title={project()._id}>
+              {project()._id}
+            </Mono>
             <CopyButton value={project()._id} label="Copy the project ID" copied="ID copied" />
           </DetailRow>
         </dl>

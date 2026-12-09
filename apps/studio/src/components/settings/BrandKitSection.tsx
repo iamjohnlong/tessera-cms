@@ -698,11 +698,9 @@ function TermTable<T>(props: {
           <thead class={tableClasses.head}>
             <tr>
               <For each={props.columns}>
-                {(column) => (
-                  <th class={`${tableClasses.headCell} ${column.class}`}>{column.label}</th>
-                )}
+                {(column) => <th class={`${HEAD_CELL} ${column.class}`}>{column.label}</th>}
               </For>
-              <th class={`${tableClasses.headCell} w-10 px-2`}>
+              <th class={`${HEAD_CELL} w-10`}>
                 <span class="sr-only">Actions</span>
               </th>
             </tr>
@@ -733,7 +731,7 @@ function TermTable<T>(props: {
                       ),
                     ),
                   )}
-                  <td class={`${tableClasses.cell} px-1 py-1.5`}>
+                  <td class="px-1 py-1.5 align-middle">
                     <Show when={!props.disabled}>
                       <IconButton
                         icon="x"
@@ -756,7 +754,9 @@ function TermTable<T>(props: {
   );
 }
 
-const CELL = `${tableClasses.cell} px-2 py-1.5`;
+/** Cells of a term table: dense, and without `tableClasses` padding (it would win over ours). */
+const HEAD_CELL = "px-2 py-2.5 font-medium whitespace-nowrap";
+const CELL = "px-2 py-1.5 align-middle";
 
 function BannedTerms(props: {
   rows: Row<BannedTerm>[];
@@ -769,10 +769,10 @@ function BannedTerms(props: {
       description="Never used. Banned terms are errors, and can block publishing."
       addLabel="Add banned term"
       columns={[
-        { label: "Term", class: "w-[30%] px-2" },
-        { label: "Write instead", class: "w-[28%] px-2" },
-        { label: "Why", class: "px-2" },
-        { label: "Match case", class: "w-16 px-2 text-center" },
+        { label: "Term", class: "w-[30%]" },
+        { label: "Write instead", class: "w-[28%]" },
+        { label: "Why", class: tableClasses.hideBelow.sm },
+        { label: "Match case", class: "w-16 text-center whitespace-normal" },
       ]}
       rows={props.rows}
       empty={{ term: "" }}
@@ -800,8 +800,17 @@ function BannedTerms(props: {
               value={row.value.replacement ?? ""}
               onValueChange={(replacement) => update({ replacement })}
             />
+            {/* Narrow tables have no Why column: its input moves under this one. */}
+            <Input
+              class={`${INPUT_CLASS} mt-1.5 @md/table:hidden`}
+              aria-label={`Why ${row.value.term || "the term"} is banned`}
+              placeholder="Why (optional)"
+              disabled={props.disabled}
+              value={row.value.reason ?? ""}
+              onValueChange={(reason) => update({ reason })}
+            />
           </td>
-          <td class={CELL}>
+          <td class={`${CELL} ${tableClasses.hideBelow.sm}`}>
             <Input
               class={INPUT_CLASS}
               aria-label={`Why ${row.value.term || "the term"} is banned`}
@@ -836,9 +845,9 @@ function PreferredTerms(props: {
       description="Use one term, not another."
       addLabel="Add preferred term"
       columns={[
-        { label: "Use", class: "px-2" },
-        { label: "Not", class: "px-2" },
-        { label: "Match case", class: "w-16 px-2 text-center" },
+        { label: "Use", class: "" },
+        { label: "Not", class: "" },
+        { label: "Match case", class: "w-16 text-center whitespace-normal" },
       ]}
       rows={props.rows}
       empty={{ use: "", avoid: "" }}

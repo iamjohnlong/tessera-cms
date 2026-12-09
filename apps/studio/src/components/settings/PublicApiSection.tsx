@@ -116,12 +116,12 @@ function ModelsTable(props: { canWrite: boolean }) {
         />
       }
     >
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table} aria-label="Public models">
           <thead class={tableClasses.head}>
             <tr>
-              <th class={`${tableClasses.headCell} w-[40%]`}>Model</th>
-              <th class={`${tableClasses.headCell} w-40`}>Public</th>
+              <th class={tableClasses.headCell}>Model</th>
+              <th class={`${tableClasses.headCell} w-px`}>Public</th>
               <th class={tableClasses.headCell}>Readable stages</th>
             </tr>
           </thead>
@@ -135,7 +135,7 @@ function ModelsTable(props: { canWrite: boolean }) {
                       <span class="font-mono text-xs text-muted">{model.apiId}</span>
                     </div>
                   </td>
-                  <td class={tableClasses.cell}>
+                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
                     <div class="flex items-center gap-2.5">
                       <Toggle
                         aria-label={`Public access to ${model.displayName}`}
@@ -154,12 +154,15 @@ function ModelsTable(props: { canWrite: boolean }) {
                       >
                         <SwitchThumb />
                       </Toggle>
-                      <Show
-                        when={stagesOf(model.id).length > 0}
-                        fallback={<span class="text-[0.8125rem] text-muted">Private</span>}
-                      >
-                        <Badge tone="warning">Public</Badge>
-                      </Show>
+                      {/* The switch alone says it on narrow tables; the stages column needs the room. */}
+                      <span class="hidden @md/table:inline-flex">
+                        <Show
+                          when={stagesOf(model.id).length > 0}
+                          fallback={<span class="text-[0.8125rem] text-muted">Private</span>}
+                        >
+                          <Badge tone="warning">Public</Badge>
+                        </Show>
+                      </span>
                     </div>
                   </td>
                   <td class={tableClasses.cell}>

@@ -57,7 +57,7 @@ function ActivityPage() {
           >
             <SelectTrigger aria-label="Model" class="h-8 min-w-36 gap-1.5 px-2.5 text-[0.8125rem]">
               <Icon name="filter" class="size-3.5 shrink-0 text-muted" />
-              <SelectValue />
+              <SelectValue class="flex-1 truncate text-start" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="">All models</SelectItem>

@@ -82,7 +82,7 @@ export function EnvironmentsCard() {
         description="Each environment has its own schema, content, locales and API tokens. Clone one to try changes, then promote it with an alias."
         flush
         actions={
-          <div class="flex items-center gap-2">
+          <>
             <Button size="sm" variant="ghost" onClick={() => setComparing(true)}>
               <Icon name="columns" class="size-4" />
               Compare
@@ -93,7 +93,7 @@ export function EnvironmentsCard() {
                 New environment
               </Button>
             </Show>
-          </div>
+          </>
         }
       >
         <Loading fallback={<RowsSkeleton rows={2} />}>
@@ -157,15 +157,15 @@ function EnvironmentsTable(props: {
   };
 
   return (
-    <div class="overflow-x-auto">
+    <div class={tableClasses.scroller}>
       <table class={tableClasses.table} aria-label="Environments">
         <thead class={tableClasses.head}>
           <tr>
             <th class={tableClasses.headCell}>Environment</th>
-            <th class={tableClasses.headCell}>API ID</th>
-            <th class={tableClasses.headCell}>Aliases</th>
-            <th class={tableClasses.headCell}>Locales</th>
-            <th class={tableClasses.headCell}>Schema</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>API ID</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Aliases</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Locales</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Schema</th>
             <th class={tableClasses.headCell}>
               <span class="sr-only">Actions</span>
             </th>
@@ -177,7 +177,7 @@ function EnvironmentsTable(props: {
               <tr class={tableClasses.row}>
                 <td class={tableClasses.cell}>
                   <div class="flex flex-col gap-0.5">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Link
                         to="/projects/$slug/settings"
                         params={{ slug: workspace().project.slug }}
@@ -211,10 +211,10 @@ function EnvironmentsTable(props: {
                     </Show>
                   </div>
                 </td>
-                <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                <td class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}>
                   <Mono>{environment().apiId}</Mono>
                 </td>
-                <td class={tableClasses.cell}>
+                <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                   <div class="flex flex-wrap gap-1">
                     <For
                       each={environment().aliases}
@@ -229,10 +229,14 @@ function EnvironmentsTable(props: {
                     </For>
                   </div>
                 </td>
-                <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                <td
+                  class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.lg}`}
+                >
                   {environment().locales.join(", ")}
                 </td>
-                <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                <td
+                  class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
+                >
                   Version {environment().schemaVersion}
                 </td>
                 <td class={`${tableClasses.cell} w-px`}>

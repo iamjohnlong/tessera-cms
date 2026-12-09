@@ -102,7 +102,9 @@ export function VariantSwitcher(props: {
                 aria-hidden="true"
                 class={`size-1.5 shrink-0 rounded-full ${STATUS_DOTS[variant().status]}`}
               />
-              <span class="truncate">{variantLabel(variant())}</span>
+              <span class="truncate" title={variantLabel(variant())}>
+                {variantLabel(variant())}
+              </span>
             </button>
           )}
         </For>
@@ -617,7 +619,9 @@ export function VariantsCard(props: { entryId: Id<"entries">; locale: string }) 
                     class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8125rem] hover:bg-canvas"
                     onClick={() => showVariant(props.entryId, variant().id)}
                   >
-                    <span class="min-w-0 flex-1 truncate">{variantLabel(variant())}</span>
+                    <span class="min-w-0 flex-1 truncate" title={variantLabel(variant())}>
+                      {variantLabel(variant())}
+                    </span>
                     <StatusBadge status={variant().status} />
                   </button>
                 </li>

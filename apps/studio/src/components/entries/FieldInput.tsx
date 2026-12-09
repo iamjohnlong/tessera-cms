@@ -346,7 +346,9 @@ export function FieldInput(props: {
                 }
                 required={props.field.required}
               >
-                <div class="flex max-w-72 items-center gap-2">
+                {/* No gap: the trigger sits inside the input's end, so the box spans the
+                    whole cap and lines up with a date & time field's. */}
+                <div class="flex max-w-72 items-center">
                   <DatePickerInput />
                   <DatePickerTrigger aria-label={`Choose ${props.field.displayName}`} />
                 </div>

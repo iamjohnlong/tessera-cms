@@ -200,7 +200,10 @@ function StatGrid(props: { overview: Overview }) {
   const slug = () => workspace().project.slug;
   const env = () => workspace().environment.apiId;
   return (
-    <ul aria-label="Overview" class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+    <ul
+      aria-label="Overview"
+      class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
+    >
       <For each={props.overview.models}>
         {(model) => (
           <li class={STAT_CARD}>
@@ -215,7 +218,9 @@ function StatGrid(props: { overview: Overview }) {
                   name={model.kind === "singleton" ? "appWindow" : "fileText"}
                   class="size-4 shrink-0"
                 />
-                <span class="truncate">{model.displayName}</span>
+                <span class="truncate" title={model.displayName}>
+                  {model.displayName}
+                </span>
               </Link>
               <Icon
                 name="arrowRight"
@@ -392,10 +397,17 @@ function RecentlyEdited(props: { overview: Overview }) {
                   params={{ slug: slug(), modelApiId: entry.modelApiId, entryId: entry.id }}
                   search={{ env: env() }}
                   class={`truncate text-sm font-medium ${entry.title ? "" : "text-muted italic"} rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset`}
+                  title={entry.title ?? "Untitled"}
                 >
                   {entry.title ?? "Untitled"}
                 </Link>
-                <span class="truncate text-xs text-muted">{entry.modelName}</span>
+                <span class="text-xs text-muted">
+                  {entry.modelName}
+                  <span class="sm:hidden">
+                    {" · "}
+                    <RelativeTime time={entry.updatedAt} />
+                  </span>
+                </span>
               </div>
               <StatusBadge status={entryStatus(entry)} />
               <span class="hidden w-36 shrink-0 items-center justify-end gap-2 text-xs text-muted sm:flex">
@@ -604,7 +616,7 @@ function DashboardSkeleton() {
   return (
     <div role="status" class="flex flex-col gap-6">
       <span class="sr-only">Loading the overview…</span>
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
         <For each={[0, 1, 2]}>
           {() => (
             <div class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">

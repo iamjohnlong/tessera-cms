@@ -37,10 +37,76 @@ const DOT: Record<AgendaItem["status"], string> = {
 };
 
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const dayHeadingFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
 
-/** A month grid whose days list the scheduled actions and releases due (or run) on them. */
-export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
+/** One scheduled action or release on the calendar: a link to it, with its time and outcome dot. */
+function CalendarItem(props: { item: AgendaItem; class: string }) {
   const workspace = useWorkspace();
+  return (
+    <Show
+      when={props.item.kind === "release" ? props.item : undefined}
+      fallback={
+        <Show
+          when={props.item.kind === "schedule" ? props.item.entry : undefined}
+          fallback={
+            <span class={`${props.class} text-muted italic`}>
+              <span class={`size-1.5 shrink-0 rounded-full ${DOT[props.item.status]}`} />
+              Deleted entry
+            </span>
+          }
+        >
+          {(entry) => (
+            <Link
+              to="/projects/$slug/content/$modelApiId/$entryId"
+              params={{
+                slug: workspace().project.slug,
+                modelApiId: entry().modelApiId,
+                entryId: entry().id,
+              }}
+              search={{ env: workspace().environment.apiId }}
+              class={props.class}
+              title={`${props.item.kind === "schedule" && props.item.action === "unpublish" ? "Unpublish" : "Publish"} ${entry().title ?? "Untitled"}, ${props.item.status}`}
+            >
+              <span class={`size-1.5 shrink-0 rounded-full ${DOT[props.item.status]}`} />
+              <span class="shrink-0 text-muted tabular-nums">{formatTime(props.item.runAt)}</span>
+              <span class="truncate">
+                {props.item.kind === "schedule" && props.item.action === "unpublish"
+                  ? "Unpublish "
+                  : ""}
+                {entry().title ?? "Untitled"}
+              </span>
+            </Link>
+          )}
+        </Show>
+      }
+    >
+      {(release) => (
+        <Link
+          to="/projects/$slug/releases/$releaseId"
+          params={{ slug: workspace().project.slug, releaseId: release().id }}
+          search={{ env: workspace().environment.apiId }}
+          class={props.class}
+          title={`Release ${release().name}, ${release().status}`}
+        >
+          <span class={`size-1.5 shrink-0 rounded-full ${DOT[release().status]}`} />
+          <span class="shrink-0 text-muted tabular-nums">{formatTime(release().runAt)}</span>
+          <span class="truncate font-medium">{release().name}</span>
+        </Link>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * A month grid whose days list the scheduled actions and releases due (or run) on them. Where
+ * the card is narrower than the full grid, it shows a compact month (day numbers with dots) and
+ * the month's busy days as a list, so nothing scrolls sideways.
+ */
+export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
   const grid = () => monthGrid(props.month);
   const byDay = () => {
     const days = new Map<string, AgendaItem[]>();
@@ -50,13 +116,23 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
     }
     return days;
   };
+  const busyDays = () =>
+    grid().days.filter(
+      (day) => day.getMonth() === props.month.getMonth() && byDay().has(dayKey(day)),
+    );
   const today = dayKey(new Date());
-  const linkClass =
-    "flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[11px] leading-4 transition-colors hover:bg-canvas";
+  const dayNumberClass = (day: Date) =>
+    `flex size-6 items-center justify-center rounded-full text-xs tabular-nums ${
+      dayKey(day) === today
+        ? "bg-brand font-semibold text-white"
+        : day.getMonth() === props.month.getMonth()
+          ? "text-ink"
+          : "text-muted/70"
+    }`;
 
   return (
-    <div class="overflow-x-auto">
-      <div class="grid min-w-[42rem] grid-cols-7 border-line">
+    <div class="@container">
+      <div class="hidden grid-cols-7 @2xl:grid">
         <For each={grid().days.slice(0, 7)}>
           {(day) => (
             <div class="border-b border-line px-2 py-1.5 text-[11px] font-medium text-muted uppercase">
@@ -67,78 +143,23 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
         <For each={grid().days}>
           {(day, index) => {
             const items = () => byDay().get(dayKey(day)) ?? [];
-            const inMonth = day.getMonth() === props.month.getMonth();
             return (
               <section
                 aria-label={day.toDateString()}
                 class={`flex min-h-24 min-w-0 flex-col gap-0.5 border-line p-1 ${
                   index() % 7 === 6 ? "" : "border-r"
                 } ${index() < grid().days.length - 7 ? "border-b" : ""} ${
-                  inMonth ? "" : "bg-canvas/60"
+                  day.getMonth() === props.month.getMonth() ? "" : "bg-canvas/60"
                 }`}
               >
-                <span
-                  class={`ml-auto flex size-6 items-center justify-center rounded-full text-xs tabular-nums ${
-                    dayKey(day) === today
-                      ? "bg-brand font-semibold text-white"
-                      : inMonth
-                        ? "text-ink"
-                        : "text-muted/70"
-                  }`}
-                >
-                  {day.getDate()}
-                </span>
+                <span class={`ml-auto ${dayNumberClass(day)}`}>{day.getDate()}</span>
                 <For each={items().slice(0, MAX_PER_DAY)}>
-                  {(item) =>
-                    item.kind === "release" ? (
-                      <Link
-                        to="/projects/$slug/releases/$releaseId"
-                        params={{ slug: workspace().project.slug, releaseId: item.id }}
-                        search={{ env: workspace().environment.apiId }}
-                        class={linkClass}
-                        title={`Release ${item.name}, ${item.status}`}
-                      >
-                        <span class={`size-1.5 shrink-0 rounded-full ${DOT[item.status]}`} />
-                        <span class="shrink-0 text-muted tabular-nums">
-                          {formatTime(item.runAt)}
-                        </span>
-                        <span class="truncate font-medium">{item.name}</span>
-                      </Link>
-                    ) : (
-                      <Show
-                        when={item.entry}
-                        fallback={
-                          <span class={`${linkClass} text-muted italic`}>
-                            <span class={`size-1.5 shrink-0 rounded-full ${DOT[item.status]}`} />
-                            Deleted entry
-                          </span>
-                        }
-                      >
-                        {(entry) => (
-                          <Link
-                            to="/projects/$slug/content/$modelApiId/$entryId"
-                            params={{
-                              slug: workspace().project.slug,
-                              modelApiId: entry().modelApiId,
-                              entryId: entry().id,
-                            }}
-                            search={{ env: workspace().environment.apiId }}
-                            class={linkClass}
-                            title={`${item.action === "publish" ? "Publish" : "Unpublish"} ${entry().title ?? "Untitled"}, ${item.status}`}
-                          >
-                            <span class={`size-1.5 shrink-0 rounded-full ${DOT[item.status]}`} />
-                            <span class="shrink-0 text-muted tabular-nums">
-                              {formatTime(item.runAt)}
-                            </span>
-                            <span class="truncate">
-                              {item.action === "unpublish" ? "Unpublish " : ""}
-                              {entry().title ?? "Untitled"}
-                            </span>
-                          </Link>
-                        )}
-                      </Show>
-                    )
-                  }
+                  {(item) => (
+                    <CalendarItem
+                      item={item}
+                      class="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-[11px] leading-4 transition-colors hover:bg-canvas"
+                    />
+                  )}
                 </For>
                 <Show when={items().length > MAX_PER_DAY}>
                   <span class="px-1 text-[11px] text-muted">
@@ -149,6 +170,68 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
             );
           }}
         </For>
+      </div>
+      <div class="@2xl:hidden">
+        <div class="grid grid-cols-7 gap-y-1 border-b border-line px-2 py-2">
+          <For each={grid().days.slice(0, 7)}>
+            {(day) => (
+              <div class="pb-1 text-center text-[11px] font-medium text-muted uppercase">
+                {weekdayFormat.format(day)}
+              </div>
+            )}
+          </For>
+          <For each={grid().days}>
+            {(day) => (
+              <div
+                class="flex flex-col items-center gap-0.5 py-0.5"
+                title={
+                  byDay().has(dayKey(day))
+                    ? `${day.toDateString()}: ${byDay().get(dayKey(day))?.length} scheduled`
+                    : undefined
+                }
+              >
+                <span class={dayNumberClass(day)}>{day.getDate()}</span>
+                <span
+                  class={`size-1 rounded-full ${
+                    byDay().has(dayKey(day))
+                      ? DOT[byDay().get(dayKey(day))?.[0]?.status ?? "pending"]
+                      : "bg-transparent"
+                  }`}
+                />
+              </div>
+            )}
+          </For>
+        </div>
+        <Show
+          when={busyDays().length > 0}
+          fallback={
+            <p class="px-4 py-6 text-center text-[0.8125rem] text-muted">
+              Nothing scheduled this month.
+            </p>
+          }
+        >
+          <ul class="divide-y divide-line">
+            <For each={busyDays()}>
+              {(day) => (
+                <li class="flex flex-col gap-0.5 px-3 py-2.5">
+                  <span
+                    class={`px-1 text-xs font-medium ${dayKey(day) === today ? "text-brand" : "text-muted"}`}
+                  >
+                    {dayHeadingFormat.format(day)}
+                  </span>
+                  <For each={byDay().get(dayKey(day)) ?? []}>
+                    {(item) => (
+                      <CalendarItem
+                        item={item}
+                        class="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-[0.8125rem] transition-colors hover:bg-canvas"
+                      />
+                    )}
+                  </For>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
       </div>
     </div>
   );

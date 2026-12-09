@@ -45,7 +45,7 @@ export function EntrySidebar(props: {
 }) {
   return (
     <aside
-      class="flex w-full shrink-0 flex-col gap-5 lg:w-80"
+      class="flex w-full shrink-0 flex-col gap-5 @4xl/editor:w-80"
       aria-label="Details, comments and history"
     >
       <EntryDetails entry={props.entry} />
@@ -137,7 +137,9 @@ function EntryDetails(props: { entry: EntryView }) {
         </dd>
         <dt class="text-muted">ID</dt>
         <dd class="m-0 flex min-w-0 items-center gap-1">
-          <code class="min-w-0 truncate font-mono text-xs text-muted">{props.entry.id}</code>
+          <code class="min-w-0 truncate font-mono text-xs text-muted" title={props.entry.id}>
+            {props.entry.id}
+          </code>
           <IconButton
             icon="copy"
             variant="ghost"

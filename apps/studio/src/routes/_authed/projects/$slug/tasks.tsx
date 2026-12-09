@@ -135,7 +135,7 @@ function TasksPage() {
                     class="h-8 min-w-32 gap-1.5 px-2.5 text-[0.8125rem]"
                   >
                     <Icon name="users" class="size-3.5 shrink-0 text-muted" />
-                    <SelectValue />
+                    <SelectValue class="flex-1 truncate text-start" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="">Anyone</SelectItem>
@@ -160,7 +160,7 @@ function TasksPage() {
                 class="h-8 min-w-32 gap-1.5 px-2.5 text-[0.8125rem]"
               >
                 <Icon name="fileText" class="size-3.5 shrink-0 text-muted" />
-                <SelectValue />
+                <SelectValue class="flex-1 truncate text-start" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="">Any model</SelectItem>

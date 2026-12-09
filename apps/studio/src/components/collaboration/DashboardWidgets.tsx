@@ -28,7 +28,7 @@ export const DASHBOARD_WIDGETS = [
   { key: "waiting", label: "Waiting for you" },
   { key: "recent", label: "Recently edited" },
   { key: "activity", label: "Recent activity" },
-  { key: "upcoming", label: "Upcoming" },
+  { key: "upcoming", label: "Scheduled" },
   { key: "translation", label: "Translation status" },
   { key: "health", label: "Content health" },
   { key: "quickActions", label: "Quick actions" },
@@ -74,11 +74,9 @@ export function WidgetsMenu() {
                   )
                 }
               >
-                <span class="flex size-4 items-center justify-center">
-                  <MenuItemIndicator>
-                    <Icon name="check" class="size-3.5" />
-                  </MenuItemIndicator>
-                </span>
+                <MenuItemIndicator>
+                  <Icon name="check" class="size-3.5" />
+                </MenuItemIndicator>
                 {widget.label}
               </MenuCheckboxItem>
             )}

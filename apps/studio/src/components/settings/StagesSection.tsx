@@ -105,13 +105,13 @@ function StagesTable() {
   };
 
   return (
-    <div class="overflow-x-auto">
+    <div class={tableClasses.scroller}>
       <table class={tableClasses.table} aria-label="Stages">
         <thead class={tableClasses.head}>
           <tr>
             <th class={tableClasses.headCell}>Stage</th>
-            <th class={tableClasses.headCell}>API ID</th>
-            <th class={tableClasses.headCell}>Entries</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>API ID</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Entries</th>
             <th class={tableClasses.headCell}>
               <span class="sr-only">Actions</span>
             </th>
@@ -121,8 +121,8 @@ function StagesTable() {
           <For each={stages.data} keyed={(stage) => stage.apiId}>
             {(stage, index) => (
               <tr class={tableClasses.row}>
-                <td class={`${tableClasses.cell} whitespace-nowrap`}>
-                  <div class="flex items-center gap-2.5">
+                <td class={tableClasses.cell}>
+                  <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas">
                       <StageDot color={stage().color} class="size-2.5" />
                     </span>
@@ -132,10 +132,12 @@ function StagesTable() {
                     </Show>
                   </div>
                 </td>
-                <td class={tableClasses.cell}>
+                <td class={`${tableClasses.cell} ${tableClasses.hideBelow.sm}`}>
                   <Mono>{stage().apiId}</Mono>
                 </td>
-                <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                <td
+                  class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
+                >
                   {stage().entries > 100 ? "100+" : stage().entries}
                 </td>
                 <td class={`${tableClasses.cell} w-px`}>

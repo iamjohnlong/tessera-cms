@@ -48,12 +48,12 @@ export function CopilotButton() {
     <>
       <Button
         variant="ghost"
-        class="h-8 gap-1.5 px-2.5 text-[0.8125rem] aria-pressed:bg-brand-soft aria-pressed:text-brand"
+        class="h-8 w-8 gap-1.5 px-0 text-[0.8125rem] aria-pressed:bg-brand-soft aria-pressed:text-brand @2xl/header:w-auto @2xl/header:px-2.5"
         aria-pressed={open() ? "true" : "false"}
         onClick={() => setOpen(!open())}
       >
         <Icon name="sparkles" class="size-4 text-brand" />
-        <span class="hidden sm:inline">Copilot</span>
+        <span class="sr-only @2xl/header:not-sr-only">Copilot</span>
       </Button>
       {/* The header is a containing block for fixed elements (backdrop blur), so this leaves it. */}
       <Show when={open()}>

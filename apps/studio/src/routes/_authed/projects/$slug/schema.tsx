@@ -7,7 +7,7 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { EnumerationDetail, EnumerationDrawer } from "~/components/schema/EnumerationPanel";
 import { ImportSchemaDrawer } from "~/components/schema/ImportSchema";
@@ -92,11 +92,28 @@ function SchemaPage() {
     !models().some(matches) &&
     shownEnumerations().length === 0 &&
     shownTaxonomies().length === 0;
+  // Below lg the list folds away under a toggle; choosing an item folds it again.
+  const [listOpen, setListOpen] = createSignal(false);
+  createEffect(
+    () => [search().model, search().enum, search().taxonomy, search().view],
+    () => {
+      setListOpen(false);
+    },
+  );
+  const selectedName = () =>
+    graph()
+      ? "Graph"
+      : (selectedEnumeration()?.displayName ??
+        selectedTaxonomy()?.displayName ??
+        selectedModel()?.displayName ??
+        "Schema");
 
   return (
     <SchemaEditProvider>
-      <div class="flex min-h-full flex-col md:flex-row">
-        <aside class="flex w-full shrink-0 flex-col border-b border-line bg-canvas/50 md:sticky md:top-12 md:h-[calc(100svh-4rem-2px)] md:w-64 md:self-start md:border-r md:border-b-0 lg:w-72 dark:bg-white/[0.015]">
+      {/* The list runs the page's height beside the model (no scroller of its own); below lg it
+          sits above the model, folded under a toggle. */}
+      <div class="flex min-h-full flex-col lg:flex-row">
+        <aside class="flex w-full shrink-0 flex-col border-b border-line bg-canvas/50 lg:w-64 lg:border-r lg:border-b-0 xl:w-72 dark:bg-white/[0.015]">
           <div class="flex flex-col gap-2 p-3 pb-2">
             <SegmentedControl<"list" | "graph">
               aria-label="Schema view"
@@ -130,198 +147,219 @@ function SchemaPage() {
                 placeholder="Search models and enums"
                 class="h-8 w-full bg-surface pl-8 text-[0.8125rem]"
                 value={query()}
-                onValueChange={(value) => setQuery(value)}
+                onValueChange={(value) => {
+                  setQuery(value);
+                  if (value) setListOpen(true);
+                }}
               />
             </div>
+            <button
+              type="button"
+              aria-expanded={listOpen() ? "true" : "false"}
+              aria-controls="schema-list"
+              class="flex h-8 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[0.8125rem] shadow-xs transition-colors hover:bg-canvas lg:hidden"
+              onClick={() => setListOpen(!listOpen())}
+            >
+              <Icon name="database" class="size-4 shrink-0 text-muted" />
+              <span class="text-muted">Browse</span>
+              <span class="min-w-0 flex-1 truncate text-left font-medium">{selectedName()}</span>
+              <Icon
+                name="chevronDown"
+                class={`size-3.5 shrink-0 text-muted transition-transform ${listOpen() ? "rotate-180" : ""}`}
+              />
+            </button>
           </div>
-          <nav
-            aria-label="Schema"
-            class="flex flex-1 flex-col gap-4 overflow-y-auto px-3 pt-1 pb-4"
-          >
-            <For each={KINDS}>
-              {(kind) => {
-                const items = () => models().filter((model) => model.kind === kind);
-                const shown = () => items().filter(matches);
-                return (
-                  <Show when={!query().trim() || shown().length > 0}>
-                    <section class="flex flex-col gap-0.5">
-                      <div class="flex h-7 items-center justify-between pl-2">
-                        <h2 class="text-xs font-medium text-muted">
-                          {KIND_META[kind].group}
-                          <span class="ml-1.5 font-normal tabular-nums opacity-70">
-                            {items().length}
-                          </span>
-                        </h2>
-                        <Show when={canEdit()}>
-                          <ModelDrawer kind={kind} />
-                        </Show>
-                      </div>
-                      <ul class="flex flex-col gap-px" aria-label={KIND_META[kind].group}>
-                        <For
-                          each={shown()}
-                          fallback={
-                            <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
-                              {KIND_META[kind].empty}
-                            </li>
-                          }
-                        >
-                          {(model) => (
-                            <li>
-                              <Link
-                                to="/projects/$slug/schema"
-                                params={{ slug: params().slug }}
-                                search={(prev) => ({
-                                  ...prev,
-                                  model: model.id,
-                                  enum: undefined,
-                                  view: undefined,
-                                })}
-                                class={ITEM_CLASS}
-                                aria-current={
-                                  !graph() && selectedModel()?.id === model.id ? "page" : undefined
-                                }
-                                title={`${model.displayName} · ${model.fields.length} fields`}
-                              >
-                                <ItemContent
-                                  icon={KIND_META[kind].icon}
-                                  name={model.displayName}
-                                  count={model.fields.length}
-                                  selected={!graph() && selectedModel()?.id === model.id}
-                                />
-                              </Link>
-                            </li>
-                          )}
-                        </For>
-                      </ul>
-                    </section>
-                  </Show>
-                );
-              }}
-            </For>
-            <Show when={!query().trim() || shownEnumerations().length > 0}>
-              <section class="flex flex-col gap-0.5">
-                <div class="flex h-7 items-center justify-between pl-2">
-                  <h2 class="text-xs font-medium text-muted">
-                    Enumerations
-                    <span class="ml-1.5 font-normal tabular-nums opacity-70">
-                      {enumerations().length}
-                    </span>
-                  </h2>
-                  <Show when={canEdit()}>
-                    <EnumerationDrawer compact />
-                  </Show>
-                </div>
-                <ul class="flex flex-col gap-px" aria-label="Enumerations">
-                  <For
-                    each={shownEnumerations()}
-                    fallback={
-                      <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
-                        No enumerations yet
-                      </li>
-                    }
-                  >
-                    {(enumeration) => (
-                      <li>
-                        <Link
-                          to="/projects/$slug/schema"
-                          params={{ slug: params().slug }}
-                          search={(prev) => ({
-                            ...prev,
-                            enum: enumeration.id,
-                            model: undefined,
-                            view: undefined,
-                          })}
-                          class={ITEM_CLASS}
-                          aria-current={
-                            !graph() && selectedEnumeration()?.id === enumeration.id
-                              ? "page"
-                              : undefined
-                          }
-                          title={`${enumeration.displayName} · ${enumeration.values.length} values`}
-                        >
-                          <ItemContent
-                            icon="list"
-                            name={enumeration.displayName}
-                            count={enumeration.values.length}
-                            selected={!graph() && selectedEnumeration()?.id === enumeration.id}
-                          />
-                        </Link>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </section>
-            </Show>
-            {/* Taxonomies (MOD-07): term trees for taxonomy fields. */}
-            <Show when={!query().trim() || shownTaxonomies().length > 0}>
-              <section class="flex flex-col gap-0.5">
-                <div class="flex h-7 items-center justify-between pl-2">
-                  <h2 class="text-xs font-medium text-muted">
-                    Taxonomies
-                    <span class="ml-1.5 font-normal tabular-nums opacity-70">
-                      {taxonomies().length}
-                    </span>
-                  </h2>
-                  <Show when={canEdit()}>
-                    <TaxonomyDrawer compact />
-                  </Show>
-                </div>
-                <ul class="flex flex-col gap-px" aria-label="Taxonomies">
-                  <For
-                    each={shownTaxonomies()}
-                    fallback={
-                      <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
-                        No taxonomies yet
-                      </li>
-                    }
-                  >
-                    {(taxonomy) => (
-                      <li>
-                        <Link
-                          to="/projects/$slug/schema"
-                          params={{ slug: params().slug }}
-                          search={(prev) => ({
-                            ...prev,
-                            taxonomy: taxonomy.id,
-                            enum: undefined,
-                            model: undefined,
-                            view: undefined,
-                          })}
-                          class={ITEM_CLASS}
-                          aria-current={
-                            !graph() && selectedTaxonomy()?.id === taxonomy.id ? "page" : undefined
-                          }
-                          title={taxonomy.displayName}
-                        >
-                          <Icon
-                            name="tag"
-                            class={`size-4 shrink-0 ${
+          <div id="schema-list" class={`${listOpen() ? "flex" : "hidden"} flex-1 flex-col lg:flex`}>
+            <nav aria-label="Schema" class="flex flex-col gap-4 px-3 pt-1 pb-4">
+              <For each={KINDS}>
+                {(kind) => {
+                  const items = () => models().filter((model) => model.kind === kind);
+                  const shown = () => items().filter(matches);
+                  return (
+                    <Show when={!query().trim() || shown().length > 0}>
+                      <section class="flex flex-col gap-0.5">
+                        <div class="flex h-7 items-center justify-between pl-2">
+                          <h2 class="text-xs font-medium text-muted">
+                            {KIND_META[kind].group}
+                            <span class="ml-1.5 font-normal tabular-nums opacity-70">
+                              {items().length}
+                            </span>
+                          </h2>
+                          <Show when={canEdit()}>
+                            <ModelDrawer kind={kind} />
+                          </Show>
+                        </div>
+                        <ul class="flex flex-col gap-px" aria-label={KIND_META[kind].group}>
+                          <For
+                            each={shown()}
+                            fallback={
+                              <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
+                                {KIND_META[kind].empty}
+                              </li>
+                            }
+                          >
+                            {(model) => (
+                              <li>
+                                <Link
+                                  to="/projects/$slug/schema"
+                                  params={{ slug: params().slug }}
+                                  search={(prev) => ({
+                                    ...prev,
+                                    model: model.id,
+                                    enum: undefined,
+                                    view: undefined,
+                                  })}
+                                  class={ITEM_CLASS}
+                                  aria-current={
+                                    !graph() && selectedModel()?.id === model.id
+                                      ? "page"
+                                      : undefined
+                                  }
+                                  title={`${model.displayName} · ${model.fields.length} fields`}
+                                >
+                                  <ItemContent
+                                    icon={KIND_META[kind].icon}
+                                    name={model.displayName}
+                                    count={model.fields.length}
+                                    selected={!graph() && selectedModel()?.id === model.id}
+                                  />
+                                </Link>
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      </section>
+                    </Show>
+                  );
+                }}
+              </For>
+              <Show when={!query().trim() || shownEnumerations().length > 0}>
+                <section class="flex flex-col gap-0.5">
+                  <div class="flex h-7 items-center justify-between pl-2">
+                    <h2 class="text-xs font-medium text-muted">
+                      Enumerations
+                      <span class="ml-1.5 font-normal tabular-nums opacity-70">
+                        {enumerations().length}
+                      </span>
+                    </h2>
+                    <Show when={canEdit()}>
+                      <EnumerationDrawer compact />
+                    </Show>
+                  </div>
+                  <ul class="flex flex-col gap-px" aria-label="Enumerations">
+                    <For
+                      each={shownEnumerations()}
+                      fallback={
+                        <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
+                          No enumerations yet
+                        </li>
+                      }
+                    >
+                      {(enumeration) => (
+                        <li>
+                          <Link
+                            to="/projects/$slug/schema"
+                            params={{ slug: params().slug }}
+                            search={(prev) => ({
+                              ...prev,
+                              enum: enumeration.id,
+                              model: undefined,
+                              view: undefined,
+                            })}
+                            class={ITEM_CLASS}
+                            aria-current={
+                              !graph() && selectedEnumeration()?.id === enumeration.id
+                                ? "page"
+                                : undefined
+                            }
+                            title={`${enumeration.displayName} · ${enumeration.values.length} values`}
+                          >
+                            <ItemContent
+                              icon="list"
+                              name={enumeration.displayName}
+                              count={enumeration.values.length}
+                              selected={!graph() && selectedEnumeration()?.id === enumeration.id}
+                            />
+                          </Link>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </section>
+              </Show>
+              {/* Taxonomies (MOD-07): term trees for taxonomy fields. */}
+              <Show when={!query().trim() || shownTaxonomies().length > 0}>
+                <section class="flex flex-col gap-0.5">
+                  <div class="flex h-7 items-center justify-between pl-2">
+                    <h2 class="text-xs font-medium text-muted">
+                      Taxonomies
+                      <span class="ml-1.5 font-normal tabular-nums opacity-70">
+                        {taxonomies().length}
+                      </span>
+                    </h2>
+                    <Show when={canEdit()}>
+                      <TaxonomyDrawer compact />
+                    </Show>
+                  </div>
+                  <ul class="flex flex-col gap-px" aria-label="Taxonomies">
+                    <For
+                      each={shownTaxonomies()}
+                      fallback={
+                        <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
+                          No taxonomies yet
+                        </li>
+                      }
+                    >
+                      {(taxonomy) => (
+                        <li>
+                          <Link
+                            to="/projects/$slug/schema"
+                            params={{ slug: params().slug }}
+                            search={(prev) => ({
+                              ...prev,
+                              taxonomy: taxonomy.id,
+                              enum: undefined,
+                              model: undefined,
+                              view: undefined,
+                            })}
+                            class={ITEM_CLASS}
+                            aria-current={
                               !graph() && selectedTaxonomy()?.id === taxonomy.id
-                                ? "text-brand"
-                                : "text-zinc-400 dark:text-zinc-500"
-                            }`}
-                          />
-                          <span class="min-w-0 flex-1 truncate">{taxonomy.displayName}</span>
-                          <TermCount taxonomyId={taxonomy.id} />
-                        </Link>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </section>
-            </Show>
-            <Show when={nothingMatches()}>
-              <p class="px-2 py-6 text-center text-xs text-muted">
-                Nothing matches “{query().trim()}”.
-              </p>
-            </Show>
-          </nav>
-          {/* Schema health (MOD-17) and schema import (MOD-12). */}
-          <div class="flex flex-col gap-0.5 border-t border-line p-2">
-            <SchemaHealth />
-            <Show when={canEdit()}>
-              <ImportSchemaDrawer />
-            </Show>
+                                ? "page"
+                                : undefined
+                            }
+                            title={taxonomy.displayName}
+                          >
+                            <Icon
+                              name="tag"
+                              class={`size-4 shrink-0 ${
+                                !graph() && selectedTaxonomy()?.id === taxonomy.id
+                                  ? "text-brand"
+                                  : "text-zinc-400 dark:text-zinc-500"
+                              }`}
+                            />
+                            <span class="min-w-0 flex-1 truncate">{taxonomy.displayName}</span>
+                            <TermCount taxonomyId={taxonomy.id} />
+                          </Link>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </section>
+              </Show>
+              <Show when={nothingMatches()}>
+                <p class="px-2 py-6 text-center text-xs text-muted">
+                  Nothing matches “{query().trim()}”.
+                </p>
+              </Show>
+            </nav>
+            {/* Schema health (MOD-17) and schema import (MOD-12). */}
+            <div class="flex flex-col gap-0.5 border-t border-line p-2">
+              <SchemaHealth />
+              <Show when={canEdit()}>
+                <ImportSchemaDrawer />
+              </Show>
+            </div>
           </div>
         </aside>
         <div class="min-w-0 flex-1">

@@ -224,7 +224,7 @@ function ExternalSearch(props: {
       </Show>
       <Show when={(props.saved.status?.errors.length ?? 0) > 0}>
         <Card title="Recent sync errors" flush>
-          <div class="overflow-x-auto">
+          <div class={tableClasses.scroller}>
             <table class={tableClasses.table} aria-label="Recent sync errors">
               <thead class={tableClasses.head}>
                 <tr>
@@ -593,9 +593,11 @@ function SettingsForm(props: {
                               }}
                             />
                           </td>
-                          <td class={`${tableClasses.cell} whitespace-nowrap`}>
-                            <span class="font-medium">{model.displayName}</span>{" "}
-                            <span class="font-mono text-xs text-muted">{model.apiId}</span>
+                          <td class={tableClasses.cell}>
+                            <span class="block font-medium min-w-32 wrap-anywhere">
+                              {model.displayName}
+                            </span>
+                            <span class="block font-mono text-xs text-muted">{model.apiId}</span>
                             <Show
                               when={
                                 fieldIds() &&

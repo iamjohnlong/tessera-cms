@@ -103,7 +103,7 @@ export function BulkActions(props: {
     // while the list scrolls and rests under the list when the list is short.
     <div class="pointer-events-none sticky bottom-[4.5rem] z-30 -mt-3 flex h-0 items-start justify-center">
       <section
-        class="pointer-events-auto flex max-w-[calc(100vw-2rem)] shrink-0 flex-wrap items-center justify-center gap-0.5 rounded-xl border border-line bg-surface p-1.5 pl-3 text-[0.8125rem] shadow-lg ring-1 ring-black/5 sm:flex-nowrap dark:ring-white/5"
+        class="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border border-line bg-surface p-1.5 pl-3 text-[0.8125rem] shadow-lg ring-1 ring-black/5 dark:ring-white/5"
         aria-label="Bulk actions"
       >
         <span class="flex shrink-0 items-center gap-1.5 pr-1 font-medium whitespace-nowrap">

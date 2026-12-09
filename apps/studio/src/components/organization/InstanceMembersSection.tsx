@@ -70,14 +70,14 @@ function MembersTable() {
       when={data.data.members.length > 0}
       fallback={<EmptyState icon="users" title="No members yet" />}
     >
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table} aria-label="Instance members">
           <thead class={tableClasses.head}>
             <tr>
               <th class={tableClasses.headCell}>Member</th>
               <th class={tableClasses.headCell}>Role</th>
-              <th class={tableClasses.headCell}>Provisioning</th>
-              <th class={tableClasses.headCell}>Last sign-in</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Provisioning</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Last sign-in</th>
               <th class={tableClasses.headCell}>
                 <span class="sr-only">Actions</span>
               </th>
@@ -92,11 +92,12 @@ function MembersTable() {
                   !self && (member.role !== "owner" || data.data.callerRole === "owner");
                 return (
                   <tr class={tableClasses.row}>
-                    <td class={tableClasses.cell}>
+                    <td class={`${tableClasses.cell} w-full max-w-0`}>
                       <div class="flex min-w-0 items-center gap-2.5">
                         <Avatar name={name} size="sm" />
                         <span class="flex min-w-0 flex-col leading-tight">
                           <span
+                            title={name}
                             class={`truncate font-medium ${member.deactivatedAt ? "text-muted line-through decoration-1" : ""}`}
                           >
                             {name}
@@ -105,13 +106,18 @@ function MembersTable() {
                             </Show>
                           </span>
                           <Show when={member.email && member.email !== name}>
-                            <span class="truncate text-xs text-muted">{member.email}</span>
+                            <span
+                              class="truncate text-xs text-muted"
+                              title={member.email ?? undefined}
+                            >
+                              {member.email}
+                            </span>
                           </Show>
                         </span>
                       </div>
                     </td>
-                    <td class={`${tableClasses.cell} whitespace-nowrap`}>
-                      <div class="flex items-center gap-1.5">
+                    <td class={tableClasses.cell}>
+                      <div class="flex flex-wrap items-center gap-1.5">
                         <Badge tone={member.role === "member" ? "neutral" : "info"}>
                           {ROLE_LABELS[member.role]}
                         </Badge>
@@ -120,7 +126,9 @@ function MembersTable() {
                         </Show>
                       </div>
                     </td>
-                    <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                    <td
+                      class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.md}`}
+                    >
                       <div class="flex items-center gap-1.5">
                         <Show when={member.scim}>
                           <Badge>SCIM</Badge>
@@ -134,7 +142,7 @@ function MembersTable() {
                       </div>
                     </td>
                     <td
-                      class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}
+                      class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
                     >
                       <Show when={member.lastSignInAt} fallback="Never">
                         {(time) => <RelativeTime time={time()} />}

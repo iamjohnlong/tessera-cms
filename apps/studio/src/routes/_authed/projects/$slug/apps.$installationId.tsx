@@ -47,7 +47,7 @@ function AppPage() {
                 location={current().location}
                 title={current().location.title ?? current().app.manifest.name}
                 locale={workspace().environment.defaultLocale}
-                class="overflow-hidden rounded-xl border border-line bg-surface shadow-xs"
+                class="overflow-hidden rounded-xl border border-line bg-surface p-4 shadow-xs"
               />
             </>
           )}

@@ -88,7 +88,10 @@ function ProjectsPage() {
               </Card>
             }
           >
-            <ul aria-label="Projects" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul
+              aria-label="Projects"
+              class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4"
+            >
               <For each={projects.data}>
                 {(project) => {
                   const stats = () => cards.data?.find((card) => card.slug === project.slug);
@@ -111,11 +114,14 @@ function ProjectsPage() {
                             to="/projects/$slug"
                             params={{ slug: project.slug }}
                             search={{ env: "main" }}
+                            title={project.name}
                             class="truncate rounded-sm font-semibold after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
                           >
                             {project.name}
                           </Link>
-                          <span class="truncate font-mono text-xs text-muted">{project.slug}</span>
+                          <span class="truncate font-mono text-xs text-muted" title={project.slug}>
+                            {project.slug}
+                          </span>
                         </div>
                         <Icon
                           name="arrowRight"
@@ -157,7 +163,7 @@ function ProjectsPage() {
                                 )}
                               </For>
                             </dl>
-                            <div class="flex items-center justify-between gap-3 border-t border-line px-5 py-2.5 text-xs text-muted">
+                            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-5 py-2.5 text-xs text-muted">
                               <span class="flex min-w-0 items-center gap-3">
                                 <span class="inline-flex items-center gap-1.5">
                                   <Icon name="users" class="size-3.5" />
@@ -174,7 +180,7 @@ function ProjectsPage() {
                                   </span>
                                 </span>
                               </span>
-                              <span class="truncate">
+                              <span class="whitespace-nowrap">
                                 Updated <RelativeTime time={card().updatedAt} />
                               </span>
                             </div>
@@ -215,7 +221,7 @@ function ProjectsSkeleton() {
         <Skeleton class="h-6 w-32 opacity-25" />
         <Skeleton class="h-3 w-56 opacity-15" />
       </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
         <For each={[0, 1, 2]}>
           {() => (
             <div class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">

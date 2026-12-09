@@ -102,13 +102,15 @@ export function LocalesSection() {
       }
     >
       <Card flush>
-        <div class="overflow-x-auto">
+        <div class={tableClasses.scroller}>
           <table class={tableClasses.table} aria-label="Locales">
             <thead class={tableClasses.head}>
               <tr>
                 <th class={tableClasses.headCell}>Locale</th>
-                <th class={tableClasses.headCell}>Code</th>
-                <th class={tableClasses.headCell}>Falls back to</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Code</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  Falls back to
+                </th>
                 <th class={tableClasses.headCell}>
                   <span class="sr-only">Actions</span>
                 </th>
@@ -134,10 +136,12 @@ export function LocalesSection() {
                           </Show>
                         </div>
                       </td>
-                      <td class={tableClasses.cell}>
+                      <td class={`${tableClasses.cell} ${tableClasses.hideBelow.sm}`}>
                         <Mono>{locale.code}</Mono>
                       </td>
-                      <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                      <td
+                        class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.md}`}
+                      >
                         <Show when={locale.fallbacks.length > 0} fallback="—">
                           <span class="inline-flex flex-wrap items-center gap-1">
                             <For each={locale.fallbacks}>

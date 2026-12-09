@@ -155,14 +155,14 @@ function AliasesTable(props: {
         />
       }
     >
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table} aria-label="Aliases">
           <thead class={tableClasses.head}>
             <tr>
               <th class={tableClasses.headCell}>Alias</th>
               <th class={tableClasses.headCell}>Points to</th>
-              <th class={tableClasses.headCell}>Tokens</th>
-              <th class={tableClasses.headCell}>Changed</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Tokens</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Changed</th>
               <th class={tableClasses.headCell}>
                 <span class="sr-only">Actions</span>
               </th>
@@ -186,10 +186,14 @@ function AliasesTable(props: {
                       </Show>
                     </div>
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.md}`}
+                  >
                     {alias().tokens}
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
+                  >
                     <RelativeTime time={alias().updatedAt} />
                   </td>
                   <td class={`${tableClasses.cell} w-px whitespace-nowrap`}>

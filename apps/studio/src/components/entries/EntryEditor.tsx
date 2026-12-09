@@ -688,7 +688,11 @@ export function EntryEditor(props: {
    */
   const renderField = (field: FieldDef, shown: () => FieldDef) => (
     // Beside each field while comparing: its value in the other locale.
-    <div class={compareLocale() ? "grid items-start gap-x-8 gap-y-2 lg:grid-cols-2" : "contents"}>
+    <div
+      class={
+        compareLocale() ? "grid items-start gap-x-8 gap-y-2 @4xl/editor:grid-cols-2" : "contents"
+      }
+    >
       {/* Focus inside a field is shared with the others who have the entry open; hover
                 and focus reveal its actions. */}
       {/* Review workflows: a locked step disables the field's controls. */}
@@ -834,14 +838,22 @@ export function EntryEditor(props: {
   );
 
   return (
-    <div class="flex min-w-0 flex-1 flex-col" style={{ "--editor-sticky-top": layout().stickyTop }}>
+    // The editor's own width (not the window's) decides whether the sidebar fits beside the
+    // form, so it reflows the same in the page, next to the app sidebar and in a sheet.
+    <div
+      class="@container/editor flex min-w-0 flex-1 flex-col"
+      style={{ "--editor-sticky-top": layout().stickyTop }}
+    >
       <div
         class={`sticky z-10 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface/85 px-5 backdrop-blur-md sm:px-8 ${layout().bar}`}
       >
         <div class="flex min-w-0 flex-1 items-center gap-2.5">
           {props.breadcrumb}
           <div class="flex min-w-0 flex-col">
-            <h1 class="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight">
+            <h1
+              class="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight"
+              title={title()}
+            >
               {title()}
             </h1>
             {/* Hierarchies: where the entry sits in its tree (components/hierarchy). */}
@@ -861,21 +873,24 @@ export function EntryEditor(props: {
               }
             />
             {/* Stages: the custom stages the entry is in. */}
-            <span class="hidden items-center gap-1 sm:flex">
+            <span class="hidden items-center gap-1 @2xl/editor:flex">
               <CustomStageBadges stages={props.entry?.documentInStages ?? []} />
             </span>
           </Show>
           {/* Review workflows: the entry's step (the first step for a new entry). */}
           <Show when={workflow.applies()}>
-            <span class="hidden sm:flex">
+            <span class="hidden @2xl/editor:flex">
               <workflow.Pill />
             </span>
           </Show>
           <Show when={autosaving()}>
+            {/* A failed save always shows; "Saving…"/"Saved" only where the bar has room. */}
             <span
               role="status"
-              class={`hidden shrink-0 items-center gap-1 text-xs sm:flex ${
-                saveState() === "failed" ? "text-red-600 dark:text-red-400" : "text-muted"
+              class={`shrink-0 items-center gap-1 text-xs ${
+                saveState() === "failed"
+                  ? "flex text-red-600 dark:text-red-400"
+                  : "hidden text-muted @2xl/editor:flex"
               }`}
             >
               <Show when={saveState() === "saving"}>
@@ -891,7 +906,7 @@ export function EntryEditor(props: {
             <Badge>Read-only</Badge>
             {/* Content permissions: why the rules keep this locale read-only. */}
             <Show when={!access.canUpdate()}>
-              <span class="hidden truncate text-xs text-muted sm:inline">
+              <span class="hidden truncate text-xs text-muted @3xl/editor:inline">
                 You can't edit {languageOf(props.locale)} content of this entry
               </span>
             </Show>
@@ -900,7 +915,7 @@ export function EntryEditor(props: {
         <div class="flex shrink-0 items-center gap-1.5">
           <Show when={savedId()}>
             {(entryId) => (
-              <span class="mr-1 hidden md:flex">
+              <span class="mr-1 hidden @2xl/editor:flex">
                 <PresenceAvatars
                   entryId={entryId()}
                   fieldName={(apiId) =>
@@ -916,7 +931,7 @@ export function EntryEditor(props: {
               variant="ghost"
               label="Compare locale"
               aria-pressed={props.compareLocale ? "true" : "false"}
-              class={props.compareLocale ? "bg-brand-soft text-brand" : ""}
+              class={`@max-xl/editor:hidden ${props.compareLocale ? "bg-brand-soft text-brand" : ""}`}
               onClick={() =>
                 props.onCompareChange?.(
                   props.compareLocale
@@ -1229,7 +1244,7 @@ export function EntryEditor(props: {
           </Show>
         </div>
       </div>
-      <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 lg:flex-row lg:justify-center">
+      <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 @4xl/editor:flex-row @4xl/editor:justify-center">
         <form
           ref={(el) => {
             formElement = el;

@@ -217,9 +217,14 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
         actions={
           <Show when={canPublish()}>
             <Show when={editable()}>
-              <Button disabled={busy() || props.detail.items.length === 0} onClick={runCheck}>
+              <Button
+                disabled={busy() || props.detail.items.length === 0}
+                onClick={runCheck}
+                title="Check the release for problems"
+                class="max-sm:w-8 max-sm:px-0"
+              >
                 <Icon name="circleCheck" />
-                Check
+                <span class="max-sm:sr-only">Check</span>
               </Button>
               <Show
                 when={release().status === "scheduled"}
@@ -429,12 +434,12 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
             />
           }
         >
-          <div class="overflow-x-auto">
+          <div class={tableClasses.scroller}>
             <table class={tableClasses.table} aria-label="Release entries">
               <thead class={tableClasses.head}>
                 <tr>
                   <th class={tableClasses.headCell}>Entry</th>
-                  <th class={tableClasses.headCell}>Action</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Action</th>
                   <th class={tableClasses.headCell}>Status</th>
                   <th class={tableClasses.headCell}>
                     <span class="sr-only">Actions</span>
@@ -445,7 +450,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                 <For each={props.detail.items}>
                   {(item) => (
                     <tr class={tableClasses.row}>
-                      <td class={`${tableClasses.cell} max-w-96`}>
+                      <td class={`${tableClasses.cell} w-full max-w-0`}>
                         <div class="flex min-w-0 flex-col">
                           <Show
                             when={item.entry}
@@ -461,12 +466,20 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                                 }}
                                 search={{ env: workspace().environment.apiId }}
                                 class={`truncate font-medium hover:text-brand ${entry().title ? "" : "text-muted italic"}`}
+                                title={entry().title ?? "Untitled"}
                               >
                                 {entry().title ?? "Untitled"}
                               </Link>
                             )}
                           </Show>
                           <span class="truncate text-xs text-muted">{item.entry?.modelName}</span>
+                          <span class="mt-0.5 flex items-center gap-1.5 text-xs text-muted @2xl/table:hidden">
+                            <Icon
+                              name={item.action === "publish" ? "send" : "eye"}
+                              class="size-3 shrink-0"
+                            />
+                            <span class="truncate">{describeAction(item, stageName)}</span>
+                          </span>
                           <Show when={item.status === "failed" ? item.error : item.problem}>
                             {(issue) => (
                               <span class="mt-0.5 text-xs text-red-600 dark:text-red-400">
@@ -476,7 +489,9 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                           </Show>
                         </div>
                       </td>
-                      <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap`}>
+                      <td
+                        class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-[0.8125rem] whitespace-nowrap`}
+                      >
                         <span class="flex items-center gap-1.5">
                           <Icon
                             name={item.action === "publish" ? "send" : "eye"}

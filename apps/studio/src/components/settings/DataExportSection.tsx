@@ -515,14 +515,16 @@ function ExportStatus(props: {
             />
           }
         >
-          <div class="overflow-x-auto">
+          <div class={tableClasses.scroller}>
             <table class={tableClasses.table} aria-label="Recent export runs">
               <thead class={tableClasses.head}>
                 <tr>
                   <th class={tableClasses.headCell}>Started</th>
-                  <th class={tableClasses.headCell}>Environment</th>
-                  <th class={tableClasses.headCell}>Kind</th>
-                  <th class={tableClasses.headCell}>Rows</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                    Environment
+                  </th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Kind</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Rows</th>
                   <th class={tableClasses.headCell}>Status</th>
                 </tr>
               </thead>
@@ -533,11 +535,19 @@ function ExportStatus(props: {
                       <td class={`${tableClasses.cell} whitespace-nowrap text-muted`}>
                         <RelativeTime time={run.startedAt} />
                       </td>
-                      <td class={`${tableClasses.cell} whitespace-nowrap`}>{run.environment}</td>
-                      <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                      <td
+                        class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.md}`}
+                      >
+                        {run.environment}
+                      </td>
+                      <td
+                        class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}
+                      >
                         {run.kind === "snapshot" ? "Snapshot" : "Changes"}
                       </td>
-                      <td class={`${tableClasses.cell} whitespace-nowrap text-muted tabular-nums`}>
+                      <td
+                        class={`${tableClasses.cell} whitespace-nowrap text-muted tabular-nums ${tableClasses.hideBelow.md}`}
+                      >
                         {run.rows.toLocaleString()} in {run.files}{" "}
                         {run.files === 1 ? "file" : "files"}
                       </td>

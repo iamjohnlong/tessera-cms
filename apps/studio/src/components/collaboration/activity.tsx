@@ -218,21 +218,15 @@ export function RecentActivityCard() {
       description="What your team did lately."
       flush
       actions={
-        <Button
-          size="sm"
-          variant="ghost"
-          render={(attributes) => (
-            <Link
-              {...attributes}
-              to="/projects/$slug/activity"
-              params={{ slug: workspace().project.slug }}
-              search={{ env: workspace().environment.apiId }}
-            />
-          )}
+        <Link
+          to="/projects/$slug/activity"
+          params={{ slug: workspace().project.slug }}
+          search={{ env: workspace().environment.apiId }}
+          class="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
         >
           View all
           <Icon name="arrowRight" class="size-3.5" />
-        </Button>
+        </Link>
       }
     >
       <ActivityFeed

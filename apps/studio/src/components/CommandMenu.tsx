@@ -62,11 +62,11 @@ export function CommandMenu() {
     <Dialog open={open()} onOpenChange={setOpen}>
       <DialogTrigger
         shortcut="mod+k"
-        class="flex h-8 w-8 items-center justify-center gap-2 rounded-lg bg-canvas/60 px-0 text-[0.8125rem] font-normal text-muted sm:w-56 sm:justify-start sm:px-2.5"
+        class="flex h-8 w-8 items-center justify-center gap-2 rounded-lg border-transparent bg-transparent px-0 text-[0.8125rem] font-normal text-muted shadow-none @2xl/header:w-56 @2xl/header:justify-start @2xl/header:border-line @2xl/header:bg-canvas/60 @2xl/header:px-2.5 @2xl/header:shadow-xs"
       >
         <Icon name="search" class="size-4 shrink-0" />
-        <span class="hidden flex-1 text-left sm:inline">Search…</span>
-        <DialogShortcut class="hidden h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-sans text-[11px] font-medium text-muted sm:inline-flex" />
+        <span class="sr-only flex-1 text-left @2xl/header:not-sr-only">Search…</span>
+        <DialogShortcut class="hidden h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-sans text-[11px] font-medium text-muted @2xl/header:inline-flex" />
       </DialogTrigger>
       <DialogBackdrop class="bg-zinc-950/25 backdrop-blur-[2px] dark:bg-black/50" />
       <DialogContent class="mt-[12vh] mb-auto w-[min(40rem,calc(100%-2rem))] max-w-none gap-0 overflow-hidden p-0 shadow-2xl ring-1 ring-black/5 dark:ring-white/5">

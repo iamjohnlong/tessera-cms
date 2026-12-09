@@ -150,14 +150,14 @@ function TrashTable(props: { items: TrashItem[] }) {
 
   return (
     <Card flush>
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table}>
           <thead class={tableClasses.head}>
             <tr>
               <th class={tableClasses.headCell}>Entry</th>
-              <th class={tableClasses.headCell}>Deleted by</th>
-              <th class={tableClasses.headCell}>Deleted</th>
-              <th class={tableClasses.headCell}>Purged</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Deleted by</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Deleted</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Purged</th>
               <th class={tableClasses.headCell}>
                 <span class="sr-only">Actions</span>
               </th>
@@ -171,27 +171,41 @@ function TrashTable(props: { items: TrashItem[] }) {
                 const wasPublished = () => item.stages.length > 0;
                 return (
                   <tr class={tableClasses.row}>
-                    <td class={tableClasses.cell}>
+                    <td class={`${tableClasses.cell} w-full max-w-0`}>
                       <div class="flex min-w-0 flex-col">
-                        <span class="flex items-center gap-2 font-medium">
-                          <span class="truncate">{titleOf(item)}</span>
+                        <span class="flex min-w-0 items-center gap-2 font-medium">
+                          <span class="truncate" title={titleOf(item)}>
+                            {titleOf(item)}
+                          </span>
                           <Show when={wasPublished()}>
-                            <Badge tone="success">Was published</Badge>
+                            <span class="shrink-0">
+                              <Badge tone="success">Was published</Badge>
+                            </span>
                           </Show>
                         </span>
-                        <span class="text-xs text-muted">{item.modelName}</span>
+                        <span class="text-xs text-muted">
+                          {item.modelName}
+                          <span class="@2xl/table:hidden">
+                            {" · deleted "}
+                            <RelativeTime time={item.deletedAt} /> by {deletedBy()}
+                          </span>
+                        </span>
                       </div>
                     </td>
-                    <td class={tableClasses.cell}>
-                      <span class="flex items-center gap-2 text-[0.8125rem]">
+                    <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
+                      <span class="flex items-center gap-2 text-[0.8125rem] whitespace-nowrap">
                         <Avatar name={deletedBy()} size="xs" />
                         {deletedBy()}
                       </span>
                     </td>
-                    <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                    <td
+                      class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-[0.8125rem] whitespace-nowrap text-muted`}
+                    >
                       <RelativeTime time={item.deletedAt} />
                     </td>
-                    <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                    <td
+                      class={`${tableClasses.cell} ${tableClasses.hideBelow.lg} text-[0.8125rem] whitespace-nowrap text-muted`}
+                    >
                       <RelativeTime time={item.purgeAt} />
                     </td>
                     <td class={`${tableClasses.cell} w-0 whitespace-nowrap`}>

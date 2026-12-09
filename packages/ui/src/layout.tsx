@@ -26,34 +26,47 @@ export function Page(props: { children: JSX.Element; width?: keyof typeof PAGE_W
   );
 }
 
-/** A page's title, what it's for, and its actions. `eyebrow` sits above the title (a kind or parent). */
+/**
+ * A page's title, what it's for, and its actions. `eyebrow` sits above the title (a kind or
+ * parent). A long title truncates (full text on hover); actions wrap below it when narrow.
+ * `trailing` is a compact control (a ⋯ menu) that stays top right at every width.
+ */
 export function PageHeader(props: {
   title: JSX.Element;
   description?: JSX.Element;
   eyebrow?: JSX.Element;
   actions?: JSX.Element;
+  trailing?: JSX.Element;
   meta?: JSX.Element;
 }) {
   return (
-    <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div class="flex min-w-0 flex-col gap-1">
-        <Show when={props.eyebrow}>
-          <div class="flex items-center gap-1.5 text-xs font-medium text-muted">
-            {props.eyebrow}
+    <header class="flex items-start gap-3">
+      <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div class="flex min-w-0 flex-col gap-1">
+          <Show when={props.eyebrow}>
+            <div class="flex items-center gap-1.5 text-xs font-medium text-muted">
+              {props.eyebrow}
+            </div>
+          </Show>
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h1
+              title={typeof props.title === "string" ? props.title : undefined}
+              class="truncate text-[1.375rem] leading-8 font-semibold tracking-tight"
+            >
+              {props.title}
+            </h1>
+            {props.meta}
           </div>
-        </Show>
-        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 class="truncate text-[1.375rem] leading-8 font-semibold tracking-tight">
-            {props.title}
-          </h1>
-          {props.meta}
+          <Show when={props.description}>
+            <p class="max-w-2xl text-sm text-muted">{props.description}</p>
+          </Show>
         </div>
-        <Show when={props.description}>
-          <p class="max-w-2xl text-sm text-muted">{props.description}</p>
+        <Show when={props.actions}>
+          <div class="flex min-w-0 flex-wrap items-center gap-2">{props.actions}</div>
         </Show>
       </div>
-      <Show when={props.actions}>
-        <div class="flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
+      <Show when={props.trailing}>
+        <div class="flex shrink-0 items-center">{props.trailing}</div>
       </Show>
     </header>
   );
@@ -61,7 +74,8 @@ export function PageHeader(props: {
 
 /**
  * A raised section. With a `title` it gets a header row (title, description, actions); `flush`
- * drops the body padding for tables and lists that run edge to edge.
+ * drops the body padding for tables and lists that run edge to edge. It clips to its rounded
+ * corners, so it shrinks in flex and grid rows (`min-w-0`) and long unbroken text wraps.
  */
 export function Card(props: {
   children: JSX.Element;
@@ -77,7 +91,7 @@ export function Card(props: {
     <section
       id={props.id}
       aria-labelledby={props.title ? headingId() : undefined}
-      class={`overflow-clip rounded-xl border border-line bg-surface shadow-xs ${props.class ?? ""}`}
+      class={`min-w-0 overflow-clip rounded-xl border border-line bg-surface wrap-break-word shadow-xs ${props.class ?? ""}`}
     >
       <Show when={props.title}>
         <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-4">
@@ -90,7 +104,7 @@ export function Card(props: {
             </Show>
           </div>
           <Show when={props.actions}>
-            <div class="flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
+            <div class="flex min-w-0 flex-wrap items-center gap-2">{props.actions}</div>
           </Show>
         </div>
       </Show>

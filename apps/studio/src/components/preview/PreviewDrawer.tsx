@@ -96,9 +96,10 @@ export function PreviewDrawer(
       snapPoints={SNAP_POINTS}
       modalAbove={SNAP_POINTS[0]}
     >
-      <DrawerTrigger>
+      {/* Icon only while the entry editor's bar is narrow. */}
+      <DrawerTrigger aria-label="Preview" title="Preview" class="@max-2xl/editor:px-2">
         <Icon name="eye" />
-        Preview
+        <span class="@max-2xl/editor:hidden">Preview</span>
       </DrawerTrigger>
       <DrawerBackdrop class="bg-black/30" />
       {/* --drawer-progress is registered with `inherits: false`, so the sheet copies it into a
@@ -221,10 +222,12 @@ function PreviewPanel(props: PreviewProps) {
           </Show>
         </Loading>
         <div class="ml-auto flex items-center gap-1.5">
+          {/* On phones the frame is phone-sized anyway: no device switch, icon-only links. */}
           <SegmentedControl<Device>
             aria-label="Device"
             value={device()}
             onValueChange={(value) => value && setDevice(value)}
+            class="max-sm:hidden"
           >
             <SegmentedControlIndicator />
             <SegmentedControlItem value="desktop">Desktop</SegmentedControlItem>
@@ -232,7 +235,7 @@ function PreviewPanel(props: PreviewProps) {
             <SegmentedControlItem value="mobile">Mobile</SegmentedControlItem>
           </SegmentedControl>
           <Show when={selected() && token()}>
-            <span aria-hidden="true" class="mx-1 h-5 w-px bg-line" />
+            <span aria-hidden="true" class="mx-1 h-5 w-px bg-line max-sm:hidden" />
             <Button variant="ghost" size="sm" onClick={() => setFrameKey(frameKey() + 1)}>
               Reload
             </Button>
@@ -240,10 +243,12 @@ function PreviewPanel(props: PreviewProps) {
               href={urlFor(selected()?.template ?? "", token() ?? "")}
               target="_blank"
               rel="noopener"
-              class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
+              aria-label="Open in new tab"
+              title="Open in new tab"
+              class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap text-muted transition-colors hover:bg-canvas hover:text-ink max-sm:px-2"
             >
               <Icon name="externalLink" class="size-3.5" />
-              Open in new tab
+              <span class="max-sm:hidden">Open in new tab</span>
             </a>
             <Show when={workspace().permissions.includes("content:update")}>
               <Menu onAction={(value) => share(Number(value))}>

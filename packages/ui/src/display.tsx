@@ -60,23 +60,37 @@ export function Badge(props: { tone?: keyof typeof BADGE_TONES; children: JSX.El
 }
 
 /**
- * Class names for plain tables, until TanStack Table supports Solid 2. Put a table in a flush
- * `Card` (or `tableClasses.frame`) so it gets the rounded border.
+ * Class names for plain tables, until TanStack Table supports Solid 2. Put a table in
+ * `tableClasses.frame` (rounded border), or in a flush `Card` inside `tableClasses.scroller`.
+ * Both scroll sideways when the table is wider, with an edge shadow on the side that has more.
+ *
+ * Column priority: put `tableClasses.hideBelow.md` (etc.) on a secondary column's header cell
+ * and body cells to hide it while the table's scroller is narrower than that size. It follows
+ * the table's own width, not the window's, so it works with the sidebar, drawers and split
+ * panes: `sm` < 28rem, `md` < 42rem, `lg` < 56rem, `xl` < 72rem.
  */
 export const tableClasses = {
-  frame: "overflow-x-auto rounded-xl border border-line bg-surface shadow-xs",
+  frame:
+    "@container/table scroll-shadows-x relative overflow-x-auto rounded-xl border border-line bg-surface shadow-xs",
+  scroller: "@container/table scroll-shadows-x relative overflow-x-auto",
   table: "w-full border-collapse text-sm",
   head: "border-b border-line bg-canvas/60 text-left text-xs text-muted",
   headCell: "px-4 py-2.5 font-medium whitespace-nowrap",
   row: "group/row border-b border-line last:border-b-0 transition-colors hover:bg-canvas/70",
   cell: "px-4 py-2.5 align-middle",
+  hideBelow: {
+    sm: "hidden @md/table:table-cell",
+    md: "hidden @2xl/table:table-cell",
+    lg: "hidden @4xl/table:table-cell",
+    xl: "hidden @6xl/table:table-cell",
+  },
 };
 
 /** Renders the toasts queued with ui-sdk's `toast()`. Mount once at the root. */
 export function ToastHost() {
   return (
     // Bottom left: right-side drawers keep their submit buttons bottom right.
-    <ToastRegion class="fixed bottom-4 left-4 z-[60] flex w-80 flex-col gap-2">
+    <ToastRegion class="fixed bottom-4 left-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
       {(item) => (
         <Toast class="rounded-xl border border-line bg-surface p-3.5 pr-8 shadow-lg">
           <ToastTitle class="text-sm font-medium" />

@@ -230,13 +230,217 @@ body {
     border-radius: 0.625rem;
   }
 
+  /* A select shows its value on one line, cut with an ellipsis (several chosen values too). */
+  [data-slot="select-value"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* In a field, date and time inputs fill its width like other inputs; a width class still wins. */
+  [data-slot="field"]
+    :is([data-slot="date-picker"], [data-slot="date-input"], [data-slot="time-input"]) {
+    width: 100%;
+  }
+
+  /*
+   * A date picker's calendar button sits inside the input's end (ui-sdk pulls it back by 7
+   * spacing units, more than its own 6). The same inset at its end keeps the input's right edge
+   * on its row's, so it lines up with the fields above and below.
+   */
+  [data-slot="date-picker-input"] + [data-slot="date-picker-trigger"] {
+    margin-inline-end: calc(var(--ui-spacing) * 1);
+  }
+
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
     border-color: var(--ui-border);
     border-radius: 0.875rem;
   }
 
+  /*
+   * A dialog taller than the window scrolls inside itself (ui-sdk caps it at the window): its
+   * own `header` and `footer` (direct children, or of a direct child `form`) stay pinned, so
+   * the title and the buttons are always in reach. They get the dialog's background unless
+   * they set their own; a tinted footer blurs what scrolls under it.
+   */
+  :where([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    & > :is(header, footer),
+    & > form > :is(header, footer) {
+      position: sticky;
+      z-index: 1;
+      background-color: var(--ui-background);
+    }
+
+    & > header,
+    & > form > header {
+      top: 0;
+    }
+
+    & > footer,
+    & > form > footer {
+      bottom: 0;
+      backdrop-filter: blur(12px);
+    }
+  }
+
   [data-slot="tooltip-content"] {
     border-radius: 0.375rem;
+  }
+
+  /*
+   * A row of segments never pushes its page wider: on a narrow screen it scrolls inside its own
+   * frame (the sliding indicator moves with it), and the cut-off last segment shows there's more.
+   */
+  [data-slot="segmented-control"]:not([data-orientation="vertical"]) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  /*
+   * ui-sdk renders visually hidden native controls (a switch's checkbox, a select's form
+   * textarea) with `position: absolute`. Without a positioned parent their containing block is
+   * the page, so in a long scrolled form they stretch the document below the scroll panel and
+   * the window scrolls into empty space. Keep them next to the control that owns them.
+   */
+  :where(:has(> :is(input, textarea, select)[aria-hidden="true"][tabindex="-1"])):where(
+    :not([data-slot$="-content"], [data-slot$="-viewport"], [data-slot$="-positioner"], [popover])
+  ) {
+    position: relative;
+  }
+
+  /*
+   * The same for scroll containers: a visually hidden label (`sr-only`, absolute) in a wide
+   * table's header cell otherwise sits past the scroller's edge in page coordinates and makes
+   * the whole page scroll sideways. Positioning utilities (`absolute`, `sticky`) still win.
+   * Both rules leave ui-sdk's overlays alone (dialog, drawer, popover and menu contents place
+   * themselves with `fixed`/`absolute`; this layer outranks ui-sdk's, so it would undo that).
+   */
+  :where(
+    .overflow-auto,
+    .overflow-x-auto,
+    .overflow-y-auto,
+    .overflow-scroll,
+    .overflow-x-scroll,
+    .overflow-y-scroll
+  ):where(
+    :not([data-slot$="-content"], [data-slot$="-viewport"], [data-slot$="-positioner"], [popover])
+  ) {
+    position: relative;
+  }
+
+  /*
+   * Sideways scrollers (tables): an inset shadow on each edge that has more content past it.
+   * A scroll-driven animation turns each shadow on only while there's more that way; without
+   * scroll timelines there are no shadows. Inset shadows paint under the content, so cells stay
+   * readable (keep them transparent). `--tw-inset-shadow` carries them through Tailwind's
+   * `shadow-*` utilities, which would otherwise replace `box-shadow`. (No `background-attachment:
+   * local` covers: WebKit stops painting text inside tables that use them.)
+   */
+  .scroll-shadows-x {
+    --scroll-shadow: rgb(24 24 27 / 0.16);
+    --tw-inset-shadow:
+      inset 14px 0 12px -12px
+      color-mix(in srgb, var(--scroll-shadow) calc(var(--scroll-shadow-start) * 100%), transparent),
+      inset -14px 0 12px -12px
+      color-mix(in srgb, var(--scroll-shadow) calc(var(--scroll-shadow-end) * 100%), transparent);
+    box-shadow: var(--tw-inset-shadow);
+    animation: scroll-shadows-x linear both;
+    animation-timeline: scroll(self inline);
+
+    [data-theme="dark"] & {
+      --scroll-shadow: rgb(0 0 0 / 0.85);
+    }
+  }
+
+  /*
+   * Scrolling rows of tabs or chips: the row fades out at each edge that has more past it, so a
+   * cut-off tab reads as "scroll for more". A scroll-driven animation grows each fade only while
+   * there is content past that edge; without scroll timelines the row just scrolls.
+   */
+  .scroll-fade-x {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--scroll-fade-start),
+      #000 calc(100% - var(--scroll-fade-end)),
+      transparent
+    );
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+/*
+ * A full-width dialog (`w-full max-w-md`) is as wide as its cap allows but keeps a 1rem gutter
+ * on each side of a narrow window, like ui-sdk's default width. In the utilities layer, one
+ * class more specific than `w-full`.
+ */
+@layer utilities {
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]).w-full:not(
+    [data-presentation="sheet"]
+  ) {
+    width: calc(100% - 2rem);
+  }
+}
+
+@property --scroll-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-x {
+  0% {
+    --scroll-fade-start: 0px;
+    --scroll-fade-end: 2.5rem;
+  }
+  8% {
+    --scroll-fade-start: 2.5rem;
+  }
+  92% {
+    --scroll-fade-end: 2.5rem;
+  }
+  100% {
+    --scroll-fade-start: 2.5rem;
+    --scroll-fade-end: 0px;
+  }
+}
+
+@property --scroll-shadow-start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --scroll-shadow-end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes scroll-shadows-x {
+  0% {
+    --scroll-shadow-start: 0;
+    --scroll-shadow-end: 1;
+  }
+  4% {
+    --scroll-shadow-start: 1;
+  }
+  96% {
+    --scroll-shadow-end: 1;
+  }
+  100% {
+    --scroll-shadow-start: 1;
+    --scroll-shadow-end: 0;
   }
 }
 

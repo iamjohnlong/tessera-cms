@@ -95,9 +95,14 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
           <Show
             when={props.entry}
             fallback={
-              <Button disabled title="Save the entry to preview it">
+              <Button
+                disabled
+                aria-label="Preview"
+                title="Save the entry to preview it"
+                class="@max-2xl/editor:px-2"
+              >
                 <Icon name="eye" />
-                Preview
+                <span class="@max-2xl/editor:hidden">Preview</span>
               </Button>
             }
           >

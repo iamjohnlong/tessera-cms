@@ -139,13 +139,13 @@ function MembersTable() {
   };
 
   return (
-    <div class="overflow-x-auto">
+    <div class={tableClasses.scroller}>
       <table class={tableClasses.table} aria-label="Members">
         <thead class={tableClasses.head}>
           <tr>
             <th class={tableClasses.headCell}>Member</th>
             <th class={tableClasses.headCell}>Role</th>
-            <th class={tableClasses.headCell}>Joined</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Joined</th>
             <th class={tableClasses.headCell}>
               <span class="sr-only">Actions</span>
             </th>
@@ -162,9 +162,9 @@ function MembersTable() {
               return (
                 <tr class={tableClasses.row}>
                   <td class={tableClasses.cell}>
-                    <div class="flex items-center gap-2.5">
+                    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       <Avatar name={name()} size="md" />
-                      <span class="font-medium">{name()}</span>
+                      <span class="font-medium wrap-anywhere">{name()}</span>
                       <Show when={isMe()}>
                         <Badge>You</Badge>
                       </Show>
@@ -187,7 +187,7 @@ function MembersTable() {
                           grantable().find((role) => role._id === id)?.name ?? member().roleName
                         }
                       >
-                        <SelectTrigger aria-label={`Role of ${name()}`} class="h-8 min-w-36">
+                        <SelectTrigger aria-label={`Role of ${name()}`} class="h-8 min-w-32">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -198,7 +198,9 @@ function MembersTable() {
                       </Select>
                     </Show>
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.sm}`}
+                  >
                     <RelativeTime time={member().joinedAt} />
                   </td>
                   <td class={`${tableClasses.cell} w-px`}>
@@ -243,14 +245,14 @@ function PendingInvitations() {
         description="Links that haven't been used yet. Each adds one person and expires after 7 days."
         flush
       >
-        <div class="overflow-x-auto">
+        <div class={tableClasses.scroller}>
           <table class={tableClasses.table} aria-label="Pending invitations">
             <thead class={tableClasses.head}>
               <tr>
                 <th class={tableClasses.headCell}>Invitation</th>
                 <th class={tableClasses.headCell}>Role</th>
-                <th class={tableClasses.headCell}>Invited by</th>
-                <th class={tableClasses.headCell}>Expires</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Invited by</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Expires</th>
                 <th class={tableClasses.headCell}>
                   <span class="sr-only">Actions</span>
                 </th>
@@ -274,10 +276,14 @@ function PendingInvitations() {
                       <td class={`${tableClasses.cell} text-[0.8125rem]`}>
                         {invitation().roleName}
                       </td>
-                      <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                      <td
+                        class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.md}`}
+                      >
                         {invitation().invitedBy ?? "—"}
                       </td>
-                      <td class={`${tableClasses.cell} text-[0.8125rem] text-muted`}>
+                      <td
+                        class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.sm}`}
+                      >
                         <Show when={!expired()} fallback={<Badge tone="warning">Expired</Badge>}>
                           <RelativeTime time={invitation().expiresAt} />
                         </Show>

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import { Page, PageHeader } from "@tessera/ui";
-import { createSignal, Show } from "solid-js";
+import { Icon, Page, PageHeader } from "@tessera/ui";
+import { createSignal, Loading, Show } from "solid-js";
 import { z } from "zod";
 import { AssetDetail } from "~/components/assets/AssetDetail";
 import { AssetLibrary } from "~/components/assets/AssetLibrary";
@@ -14,7 +14,7 @@ import {
 } from "~/components/assets/AssetUpload";
 import { BulkActions } from "~/components/assets/BulkActions";
 import { DateFilter } from "~/components/assets/DateFilter";
-import { FolderTree } from "~/components/assets/FolderTree";
+import { FolderTree, useFolders } from "~/components/assets/FolderTree";
 import { createLibraryFilters, type FolderFilter } from "~/components/assets/filters";
 import { SavedSearches } from "~/components/assets/SavedSearches";
 import { TagFilter } from "~/components/assets/Tags";
@@ -47,6 +47,8 @@ function AssetsPage() {
   const filters = createLibraryFilters({ folder, setFolder });
   /** Ticked assets for bulk actions, by id. */
   const [checked, setChecked] = createSignal<Record<string, AssetView>>({});
+  const [foldersOpen, setFoldersOpen] = createSignal(false);
+  const folders = useFolders();
   const checkedAssets = () => Object.values(checked());
   const uploadFolder = () => {
     const current = folder();
@@ -77,9 +79,41 @@ function AssetsPage() {
           </Show>
         }
       />
-      <div class="grid items-start gap-6 md:grid-cols-[13.5rem_minmax(0,1fr)]">
-        <aside class="md:sticky md:top-16">
-          <FolderTree value={folder()} onChange={setFolder} />
+      <div class="grid items-start gap-4 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6">
+        {/* Below lg the folders fold into a disclosure above the library, which keeps its width. */}
+        <aside class="lg:sticky lg:top-16">
+          <button
+            type="button"
+            aria-expanded={foldersOpen() ? "true" : "false"}
+            aria-controls="asset-folders"
+            class="flex h-8 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[0.8125rem] shadow-xs transition-colors hover:bg-canvas lg:hidden"
+            onClick={() => setFoldersOpen(!foldersOpen())}
+          >
+            <Icon name="folder" class="size-4 shrink-0 text-muted" />
+            <span class="text-muted">Folder</span>
+            <Loading fallback={<span class="flex-1" />}>
+              <span class="min-w-0 flex-1 truncate text-left font-medium">
+                {folder() === "all"
+                  ? "All assets"
+                  : folder() === "root"
+                    ? "Unfiled"
+                    : (folders.data.find((row) => row._id === folder())?.name ?? "Folder")}
+              </span>
+            </Loading>
+            <Icon
+              name="chevronDown"
+              class={`size-3.5 shrink-0 text-muted transition-transform ${foldersOpen() ? "rotate-180" : ""}`}
+            />
+          </button>
+          <div id="asset-folders" class={`${foldersOpen() ? "mt-2" : "hidden"} lg:mt-0 lg:block`}>
+            <FolderTree
+              value={folder()}
+              onChange={(next) => {
+                setFolder(next);
+                setFoldersOpen(false);
+              }}
+            />
+          </div>
         </aside>
         <div class="flex min-w-0 flex-col gap-3">
           <Show when={checkedAssets().length > 0}>

@@ -198,7 +198,10 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
                           </span>
                         </Show>
                         <span class="min-w-0 flex-1">
-                          <span class="block truncate font-medium">
+                          <span
+                            class="block truncate font-medium"
+                            title={entry.title ?? "Untitled"}
+                          >
                             {entry.title ?? "Untitled"}
                           </span>
                           <span class="block text-xs text-muted">

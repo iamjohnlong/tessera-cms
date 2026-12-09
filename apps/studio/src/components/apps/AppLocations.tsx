@@ -111,7 +111,7 @@ export function DashboardApps() {
             location={widget().location}
             title={widget().location.title ?? widget().app.manifest.name}
             locale={workspace().environment.defaultLocale}
-            class="p-1"
+            class="px-3.5 py-3"
           />
         </Card>
       )}

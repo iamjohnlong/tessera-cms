@@ -356,7 +356,9 @@ export function ModelDetail(props: { model: ModelDef }) {
             />
           }
         >
-          <ul aria-label="Fields" class="divide-y divide-line">
+          {/* Rows follow the list's own width: the type and settings move under the name when
+              their columns don't fit, and the actions stay shown until there's room to hover. */}
+          <ul aria-label="Fields" class="@container/fields divide-y divide-line">
             <For each={rowItems()}>
               {(item, index) => {
                 if (typeof item === "string") return ungroupedHeader();
@@ -421,16 +423,27 @@ export function ModelDetail(props: { model: ModelDef }) {
                       </Show>
                     </div>
                     <TypeChip type={field.type} />
-                    <div class="flex min-w-36 flex-[2] flex-col">
+                    <div class="flex min-w-0 flex-[2] flex-col">
                       <div class="flex min-w-0 items-center gap-2">
-                        <span class="truncate text-sm font-medium">{field.displayName}</span>
+                        <span class="truncate text-sm font-medium" title={field.displayName}>
+                          {field.displayName}
+                        </span>
                         <Show when={props.model.titleFieldId === field.id}>
                           <Badge tone="info">Title</Badge>
                         </Show>
                       </div>
-                      <span class="truncate font-mono text-xs text-muted">{field.apiId}</span>
+                      <span class="truncate font-mono text-xs text-muted" title={field.apiId}>
+                        {field.apiId}
+                      </span>
+                      <div class="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted @3xl/fields:hidden">
+                        <span class="mr-0.5 @xl/fields:hidden">{TYPE_LABELS[field.type]}</span>
+                        <Show when={field.list}>
+                          <span class={`${SETTING_CLASS} @xl/fields:hidden`}>List</span>
+                        </Show>
+                        <FieldSettings field={field} />
+                      </div>
                     </div>
-                    <div class="hidden w-36 shrink-0 items-center gap-1.5 text-[0.8125rem] text-muted sm:flex">
+                    <div class="hidden w-36 shrink-0 items-center gap-1.5 text-[0.8125rem] text-muted @xl/fields:flex">
                       <span class="truncate">{TYPE_LABELS[field.type]}</span>
                       <Show when={field.list}>
                         <span class={SETTING_CLASS} title="Holds several values">
@@ -438,30 +451,11 @@ export function ModelDetail(props: { model: ModelDef }) {
                         </span>
                       </Show>
                     </div>
-                    <div class="hidden min-w-0 flex-[3] flex-wrap justify-end gap-1 lg:flex">
-                      <Show when={field.required}>
-                        <span class={SETTING_CLASS}>Required</span>
-                      </Show>
-                      <Show when={field.unique}>
-                        <span class={SETTING_CLASS}>Unique</span>
-                      </Show>
-                      <Show when={field.localized}>
-                        <span class={SETTING_CLASS}>Localized</span>
-                      </Show>
-                      <Show when={field.filterable}>
-                        <span class={SETTING_CLASS}>Filterable</span>
-                      </Show>
-                      <Show when={field.searchable}>
-                        <span class={SETTING_CLASS}>Searchable</span>
-                      </Show>
-                      <Show when={field.variant}>
-                        <span class={SETTING_CLASS} title="Variants can give it their own value">
-                          Variant
-                        </span>
-                      </Show>
+                    <div class="hidden min-w-0 flex-[3] flex-wrap justify-end gap-1 @3xl/fields:flex">
+                      <FieldSettings field={field} />
                     </div>
                     <Show when={canEdit()}>
-                      <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+                      <div class="flex shrink-0 items-center gap-0.5 transition-opacity @3xl/fields:opacity-0 @3xl/fields:group-focus-within/row:opacity-100 @3xl/fields:group-hover/row:opacity-100">
                         <FieldDrawer
                           model={props.model}
                           field={field}
@@ -488,6 +482,34 @@ export function ModelDetail(props: { model: ModelDef }) {
         </Show>
       </Card>
     </div>
+  );
+}
+
+/** The field's settings as chips: required, unique, localized and so on. */
+function FieldSettings(props: { field: FieldDef }) {
+  return (
+    <>
+      <Show when={props.field.required}>
+        <span class={SETTING_CLASS}>Required</span>
+      </Show>
+      <Show when={props.field.unique}>
+        <span class={SETTING_CLASS}>Unique</span>
+      </Show>
+      <Show when={props.field.localized}>
+        <span class={SETTING_CLASS}>Localized</span>
+      </Show>
+      <Show when={props.field.filterable}>
+        <span class={SETTING_CLASS}>Filterable</span>
+      </Show>
+      <Show when={props.field.searchable}>
+        <span class={SETTING_CLASS}>Searchable</span>
+      </Show>
+      <Show when={props.field.variant}>
+        <span class={SETTING_CLASS} title="Variants can give it their own value">
+          Variant
+        </span>
+      </Show>
+    </>
   );
 }
 

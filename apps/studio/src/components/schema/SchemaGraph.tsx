@@ -167,7 +167,7 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
         ref={(element) => {
           container = element;
         }}
-        class="relative h-[calc(100svh-9.5rem)] min-h-[28rem] overflow-hidden rounded-xl border border-line bg-surface shadow-xs"
+        class="relative h-[70svh] min-h-[24rem] overflow-hidden rounded-xl border border-line bg-surface shadow-xs lg:h-[calc(100svh-9.5rem)] lg:min-h-[28rem]"
       >
         <svg
           ref={(element) => {

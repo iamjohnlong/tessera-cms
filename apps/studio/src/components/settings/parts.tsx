@@ -51,12 +51,17 @@ export function ViewOnlyBadge(props: { permission: string }) {
   );
 }
 
-/** A label and its value, as one row of a `<dl>` inside a flush card. */
+/**
+ * A label and its value, as one row of a `<dl>` inside a flush card. The value moves under the
+ * label once the row is too narrow for both, whatever the viewport (cards sit in columns of any width).
+ */
 export function DetailRow(props: { label: string; children: JSX.Element }) {
   return (
-    <div class="grid gap-1 px-5 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-4">
-      <dt class="text-[0.8125rem] text-muted">{props.label}</dt>
-      <dd class="m-0 flex min-h-7 min-w-0 items-center gap-1.5 text-sm">{props.children}</dd>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+      <dt class="w-44 shrink-0 text-[0.8125rem] text-muted">{props.label}</dt>
+      <dd class="m-0 flex min-h-7 min-w-0 flex-[1_1_14rem] items-center gap-1.5 text-sm">
+        {props.children}
+      </dd>
     </div>
   );
 }

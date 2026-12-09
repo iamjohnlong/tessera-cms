@@ -4,7 +4,7 @@ import { Link } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import type { ModelDef } from "@tessera/core";
 import { CheckboxControl, Icon, Skeleton, tableClasses } from "@tessera/ui";
-import { For, Loading, Show } from "solid-js";
+import { createMemo, For, Loading, Show } from "solid-js";
 import { AppFieldCell } from "~/components/apps/AppLocations";
 import { AssetThumb } from "~/components/assets/AssetThumb";
 import { entryTitle } from "~/components/entries/EntryEditor";
@@ -15,6 +15,22 @@ import { columnLabel, columnOf } from "./ViewControls";
 
 const ROW_CELL = "px-4 py-3 align-middle";
 const CHECK_CELL = "w-11 py-3 pr-0 pl-4 align-middle leading-none *:align-middle";
+const PRIORITY = [tableClasses.hideBelow.md, tableClasses.hideBelow.lg, tableClasses.hideBelow.xl];
+
+/**
+ * Column priority: the title (first) column and the status column always show; the other
+ * columns hide one by one as the table gets narrower, so the table doesn't scroll sideways.
+ */
+const priorityClasses = (columns: string[]): Record<string, string> => {
+  const classes: Record<string, string> = {};
+  let rank = 0;
+  for (const [index, key] of columns.entries()) {
+    if (index === 0 || key === "stages") continue;
+    classes[key] = PRIORITY[Math.min(rank, PRIORITY.length - 1)] ?? "";
+    rank += 1;
+  }
+  return classes;
+};
 
 /**
  * Entries as rows with the view's columns. The first column opens the entry; field cells can
@@ -47,8 +63,9 @@ export function EntryTable(props: {
           ? field.config.allowedMimeTypes.some((type) => type.startsWith("image"))
           : true),
     );
+  const priority = createMemo(() => priorityClasses(props.columns));
   return (
-    <div class="overflow-x-auto">
+    <div class={tableClasses.scroller}>
       <table class={tableClasses.table} aria-label={`${props.model.displayName} entries`}>
         <thead class={tableClasses.head}>
           <tr>
@@ -70,7 +87,11 @@ export function EntryTable(props: {
               </Show>
             </th>
             <For each={props.columns}>
-              {(key) => <th class={tableClasses.headCell}>{columnLabel(props.model, key)}</th>}
+              {(key) => (
+                <th class={`${tableClasses.headCell} ${priority()[key] ?? ""}`}>
+                  {columnLabel(props.model, key)}
+                </th>
+              )}
             </For>
           </tr>
         </thead>
@@ -99,7 +120,7 @@ export function EntryTable(props: {
                     const column = () => columnOf(props.model, key);
                     return (
                       <td
-                        class={`${ROW_CELL} ${index() === 0 ? "min-w-56 max-w-md" : "max-w-80 min-w-24 text-[0.8125rem]"}`}
+                        class={`${ROW_CELL} ${index() === 0 ? "max-w-md min-w-40 @md/table:min-w-56" : `max-w-80 min-w-24 text-[0.8125rem] ${priority()[key] ?? ""}`}`}
                       >
                         <Show
                           when={index() !== 0}
@@ -117,7 +138,11 @@ export function EntryTable(props: {
                               <Show when={imageField()}>
                                 {(field) => <RowThumb value={row.data[field().apiId]} />}
                               </Show>
-                              <span class="truncate group-hover/title:text-brand">
+                              {/* Clamped rather than truncated: the title column can shrink to fit narrow tables. */}
+                              <span
+                                class="line-clamp-1 [overflow-wrap:anywhere] group-hover/title:text-brand"
+                                title={entryTitle(props.model, row.data)}
+                              >
                                 {entryTitle(props.model, row.data)}
                               </span>
                             </Link>
@@ -199,7 +224,7 @@ function RowThumb(props: { value: unknown }) {
 /** Placeholder rows under the real column headings while the first page loads. */
 export function EntryTableSkeleton(props: { labels: string[] }) {
   return (
-    <div class="overflow-x-auto" role="status" aria-label="Loading entries">
+    <div class={tableClasses.scroller} role="status" aria-label="Loading entries">
       <table class={tableClasses.table}>
         <thead class={tableClasses.head}>
           <tr>
@@ -207,7 +232,13 @@ export function EntryTableSkeleton(props: { labels: string[] }) {
               <Skeleton class="size-4 rounded" />
             </th>
             <For each={props.labels}>
-              {(label) => <th class={tableClasses.headCell}>{label}</th>}
+              {(label, index) => (
+                <th
+                  class={`${tableClasses.headCell} ${index() === 0 || index() === props.labels.length - 1 ? "" : tableClasses.hideBelow.md}`}
+                >
+                  {label}
+                </th>
+              )}
             </For>
           </tr>
         </thead>
@@ -220,7 +251,9 @@ export function EntryTableSkeleton(props: { labels: string[] }) {
                 </td>
                 <For each={props.labels}>
                   {(_, index) => (
-                    <td class={ROW_CELL}>
+                    <td
+                      class={`${ROW_CELL} ${index() === 0 || index() === props.labels.length - 1 ? "" : tableClasses.hideBelow.md}`}
+                    >
                       <Skeleton class={index() === 0 ? `h-4 ${width}` : "h-3.5 w-20"} />
                     </td>
                   )}

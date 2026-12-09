@@ -128,14 +128,16 @@ export function RemoteSourcesSection() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Remote sources">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Source</th>
-                    <th class={tableClasses.headCell}>Host</th>
-                    <th class={tableClasses.headCell}>Type prefix</th>
-                    <th class={tableClasses.headCell}>Cache</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Host</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                      Type prefix
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Cache</th>
                     <th class={tableClasses.headCell}>Status</th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
@@ -172,15 +174,17 @@ export function RemoteSourcesSection() {
                               </div>
                             </div>
                           </td>
-                          <td class={tableClasses.cell}>
+                          <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                             <Mono title={source.url} class="max-w-56 truncate">
                               {host}
                             </Mono>
                           </td>
-                          <td class={tableClasses.cell}>
+                          <td class={`${tableClasses.cell} ${tableClasses.hideBelow.lg}`}>
                             <Mono>{source.typePrefix}</Mono>
                           </td>
-                          <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap`}>
+                          <td
+                            class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap ${tableClasses.hideBelow.lg}`}
+                          >
                             {formatSeconds(source.cacheTtlSeconds)}
                           </td>
                           <td class={`${tableClasses.cell} whitespace-nowrap`}>

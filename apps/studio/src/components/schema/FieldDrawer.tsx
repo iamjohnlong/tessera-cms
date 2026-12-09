@@ -349,7 +349,7 @@ export function FieldDrawer(props: {
               {([group, label]) => (
                 <div class="flex flex-col gap-2">
                   <h3 class="text-xs font-medium text-muted">{label}</h3>
-                  <div class="grid grid-cols-2 gap-2">
+                  <div class="grid gap-2 sm:grid-cols-2">
                     <For each={FIELD_TYPES.filter((value) => TYPE_META[value].group === group)}>
                       {(value) => (
                         <button
@@ -367,7 +367,7 @@ export function FieldDrawer(props: {
                             <span class="truncate text-[0.8125rem] font-medium">
                               {TYPE_LABELS[value]}
                             </span>
-                            <span class="truncate text-xs text-muted">
+                            <span class="line-clamp-2 text-xs text-muted">
                               {TYPE_META[value].description}
                             </span>
                           </span>

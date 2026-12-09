@@ -243,14 +243,16 @@ export function AppsSection() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Installed apps">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>App</th>
-                    <th class={tableClasses.headCell}>Shows up in</th>
-                    <th class={tableClasses.headCell}>Token</th>
-                    <th class={tableClasses.headCell}>Updated</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      Shows up in
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Token</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Updated</th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
                     </th>
@@ -260,13 +262,13 @@ export function AppsSection() {
                   <For each={installations.data}>
                     {(installation) => (
                       <tr class={tableClasses.row}>
-                        <td class={`${tableClasses.cell} max-w-80 min-w-56`}>
+                        <td class={`${tableClasses.cell} max-w-80 min-w-44`}>
                           <div class="flex items-center gap-2.5">
                             <AppIcon manifest={installation.manifest} />
                             <div class="flex min-w-0 flex-col">
-                              <span class="flex items-center gap-2">
+                              <span class="flex flex-wrap items-baseline gap-x-2">
                                 <span
-                                  class="truncate font-medium"
+                                  class="font-medium wrap-anywhere"
                                   title={installation.manifest.name}
                                 >
                                   {installation.manifest.name}
@@ -286,7 +288,7 @@ export function AppsSection() {
                             </div>
                           </div>
                         </td>
-                        <td class={tableClasses.cell}>
+                        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                           <div class="flex max-w-72 flex-wrap gap-1">
                             <For each={installation.manifest.locations}>
                               {(location) => (
@@ -301,7 +303,9 @@ export function AppsSection() {
                             </p>
                           </Show>
                         </td>
-                        <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                        <td
+                          class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.lg}`}
+                        >
                           <Show
                             when={installation.tokenPrefix}
                             fallback={<Badge tone="warning">Revoked</Badge>}
@@ -309,7 +313,9 @@ export function AppsSection() {
                             {(prefix) => <Mono>{prefix()}…</Mono>}
                           </Show>
                         </td>
-                        <td class={`${tableClasses.cell} whitespace-nowrap text-xs text-muted`}>
+                        <td
+                          class={`${tableClasses.cell} whitespace-nowrap text-xs text-muted ${tableClasses.hideBelow.sm}`}
+                        >
                           <RelativeTime time={installation.updatedAt} />
                         </td>
                         <td class={`${tableClasses.cell} w-px`}>

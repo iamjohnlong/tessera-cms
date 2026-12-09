@@ -166,13 +166,15 @@ export function WebhooksSection() {
               />
             }
           >
-            <div class="overflow-x-auto">
+            <div class={tableClasses.scroller}>
               <table class={tableClasses.table} aria-label="Webhooks">
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={tableClasses.headCell}>Webhook</th>
-                    <th class={tableClasses.headCell}>Events</th>
-                    <th class={tableClasses.headCell}>Last delivery</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Events</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                      Last delivery
+                    </th>
                     <th class={tableClasses.headCell}>
                       <span class="sr-only">Actions</span>
                     </th>
@@ -221,7 +223,7 @@ export function WebhooksSection() {
                             </div>
                           </div>
                         </td>
-                        <td class={tableClasses.cell}>
+                        <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                           <span
                             class="line-clamp-2 max-w-64 text-xs text-muted"
                             title={webhook.events
@@ -233,7 +235,9 @@ export function WebhooksSection() {
                               .join(", ")}
                           </span>
                         </td>
-                        <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                        <td
+                          class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}
+                        >
                           <Show
                             when={webhook.lastDelivery}
                             fallback={<span class="text-[0.8125rem] text-muted">None yet</span>}
@@ -693,7 +697,7 @@ function PayloadPreview(props: {
           }
         >
           {(body) => (
-            <pre class="m-0 max-h-64 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono text-xs">
+            <pre class="m-0 max-h-64 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono text-xs break-all whitespace-pre-wrap">
               {body()}
             </pre>
           )}
@@ -852,7 +856,7 @@ function DeliveriesBody(props: { webhook: Webhook }) {
                         </Show>
                         <div>
                           <p class="m-0 mb-1.5 font-medium">Request body</p>
-                          <pre class="m-0 max-h-64 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono">
+                          <pre class="m-0 max-h-64 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono break-all whitespace-pre-wrap">
                             {pretty(delivery.body)}
                           </pre>
                         </div>

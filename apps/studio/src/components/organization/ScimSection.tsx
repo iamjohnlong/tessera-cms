@@ -197,14 +197,14 @@ function TokensTable(props: {
         />
       }
     >
-      <div class="overflow-x-auto">
+      <div class={tableClasses.scroller}>
         <table class={tableClasses.table} aria-label="SCIM tokens">
           <thead class={tableClasses.head}>
             <tr>
               <th class={tableClasses.headCell}>Name</th>
-              <th class={tableClasses.headCell}>Token</th>
-              <th class={tableClasses.headCell}>Created</th>
-              <th class={tableClasses.headCell}>Last used</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Token</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Created</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Last used</th>
               <th class={tableClasses.headCell}>
                 <span class="sr-only">Actions</span>
               </th>
@@ -214,14 +214,20 @@ function TokensTable(props: {
             <For each={props.tokens}>
               {(token) => (
                 <tr class={tableClasses.row}>
-                  <td class={`${tableClasses.cell} font-medium whitespace-nowrap`}>{token.name}</td>
-                  <td class={`${tableClasses.cell} whitespace-nowrap`}>
+                  <td class={`${tableClasses.cell} font-medium min-w-32 wrap-anywhere`}>
+                    {token.name}
+                  </td>
+                  <td class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}>
                     <Mono>{token.prefix}••••••••</Mono>
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
+                  >
                     <RelativeTime time={token.createdAt} />
                   </td>
-                  <td class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted`}>
+                  <td
+                    class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
+                  >
                     <Show when={token.lastUsedAt} fallback="Never">
                       {(time) => <RelativeTime time={time()} />}
                     </Show>
