@@ -28,8 +28,10 @@ import {
 import { describeEntry, localeChain } from "./entryView";
 import { fail, failValidation } from "./errors";
 import { assertWritable } from "./freezes";
+import { assertNoChildren } from "./hierarchy";
 import { getModelByApiId, loadSnapshot } from "./snapshot";
 import { assertCanPublishToStage } from "./stages";
+import { resolveTaxonomyTerms } from "./taxonomies";
 import { assertNotTrashed, moveToTrash } from "./trash";
 import { emitWebhookEvent } from "./webhooks";
 import { assertEditable, assertPublishAllowed } from "./workflows";
@@ -233,6 +235,9 @@ export async function createEntry(
   if (!result.ok) failValidation(result.errors);
   const referenceErrors = await checkReferences(ctx, model, environment._id, apiData);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
+  // Taxonomies: terms named by apiId become ids, then leaf-only and subtree rules (lib/taxonomies.ts).
+  const termErrors = await resolveTaxonomyTerms(ctx, model, environment._id, apiData);
+  if (termErrors.length > 0) failValidation(termErrors);
   // Content permissions: the role's rules and field access (lib/contentRules.ts).
   await assertCanEdit(ctx, {
     environment,
@@ -357,6 +362,15 @@ export async function updateDraft(
   if (!result.ok) failValidation(result.errors);
   const referenceErrors = await checkReferences(ctx, model, environment._id, args.data);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
+  // Taxonomies: the changed terms only, so a term deleted since can't block other edits.
+  const termErrors = await resolveTaxonomyTerms(
+    ctx,
+    model,
+    environment._id,
+    apiData,
+    Object.keys(args.data),
+  );
+  if (termErrors.length > 0) failValidation(termErrors);
   // Content permissions: the role's rules and field access (lib/contentRules.ts).
   await assertCanEdit(ctx, {
     environment,
@@ -570,6 +584,8 @@ export async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<
     userId,
     entryId: entry._id,
   });
+  // Hierarchies: an entry with children stays until they move or go (lib/hierarchy.ts).
+  await assertNoChildren(ctx, entry);
   // Trash: deleting moves the entry to the trash; it's purged later (lib/trash.ts).
   await moveToTrash(ctx, args);
   await audit(ctx, {

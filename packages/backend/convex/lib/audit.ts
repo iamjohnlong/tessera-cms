@@ -88,7 +88,19 @@ export type AuditAction =
   // Persisted queries (convex/persistedQueries.ts)
   | "persistedQuery.register"
   | "persistedQuery.delete"
-  | "persistedQuery.lockdown";
+  | "persistedQuery.lockdown"
+  // Remote sources (convex/remoteSources.ts)
+  | "remoteSource.create"
+  | "remoteSource.update"
+  | "remoteSource.delete"
+  | "remoteSource.secret"
+  | "remoteSource.clearCache"
+  // Taxonomy terms and hierarchies (convex/taxonomies.ts, convex/hierarchy.ts)
+  | "term.create"
+  | "term.update"
+  | "term.move"
+  | "term.delete"
+  | "entry.move";
 
 export async function audit(
   ctx: MutationCtx,

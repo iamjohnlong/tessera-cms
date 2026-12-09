@@ -25,4 +25,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "prune remote responses past their stale window",
+  { hours: 1 },
+  internal.remoteSources.pruneCache,
+  {},
+);
+
 export default crons;

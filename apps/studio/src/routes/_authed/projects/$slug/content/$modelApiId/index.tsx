@@ -34,6 +34,11 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { Input } from "@ui-sdk/solid/input";
 import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/solid/segmented-control";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -47,6 +52,7 @@ import { z } from "zod";
 import { useVisibleModel } from "~/components/entries/contentAccess";
 import { EntryTemplatesMenu } from "~/components/entries/EntryTemplatesMenu";
 import { ModelFreezeBanner } from "~/components/freeze/Freeze";
+import { EntryTree } from "~/components/hierarchy/EntryTree";
 import { StageSwitch } from "~/components/stages/StageSwitch";
 import { BulkActions } from "~/components/table/BulkActions";
 import { EntryTable, EntryTableSkeleton } from "~/components/table/EntryTable";
@@ -88,6 +94,8 @@ const searchSchema = z.object({
   view: z.string().optional(),
   /** Settings changed from the view's and not saved yet. */
   cfg: configSchema.optional().catch(undefined),
+  /** Hierarchical models: show the entries as their tree (components/hierarchy/EntryTree.tsx). */
+  tree: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/content/$modelApiId/")({
@@ -160,6 +168,7 @@ function ModelEntries(props: { model: ModelDef }) {
     flags.tableCellEditing &&
     search().stage === "DRAFT" &&
     workspace().permissions.includes("content:update");
+  const treeView = () => props.model.hierarchical === true && search().tree === true;
   const searchable = () => props.model.fields.some((field) => field.searchable);
   const text = () => search().q?.trim() ?? "";
   const groups = () => [
@@ -358,7 +367,30 @@ function ModelEntries(props: { model: ModelDef }) {
 
         <div class="border-b border-line px-3 py-2.5">
           <Toolbar label="Table controls">
-            <Show when={searchable()}>
+            {/* Hierarchies: the table, or the entries as their tree. */}
+            <Show when={props.model.hierarchical}>
+              <SegmentedControl<"table" | "tree">
+                aria-label="Entries view"
+                value={treeView() ? "tree" : "table"}
+                onValueChange={(value) => {
+                  if (value)
+                    void navigate({
+                      search: (prev) => ({ ...prev, tree: value === "tree" ? true : undefined }),
+                    });
+                }}
+              >
+                <SegmentedControlIndicator />
+                <SegmentedControlItem value="table" class="h-[1.625rem] gap-1.5 px-2.5 text-xs">
+                  <Icon name="list" class="size-3.5" />
+                  Table
+                </SegmentedControlItem>
+                <SegmentedControlItem value="tree" class="h-[1.625rem] gap-1.5 px-2.5 text-xs">
+                  <Icon name="gitBranch" class="size-3.5" />
+                  Tree
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </Show>
+            <Show when={searchable() && !treeView()}>
               <div class="relative flex max-w-sm min-w-44 flex-1 items-center">
                 <Icon
                   name="search"
@@ -380,7 +412,7 @@ function ModelEntries(props: { model: ModelDef }) {
                 />
               </div>
             </Show>
-            <div class="ml-auto flex flex-wrap items-center gap-2">
+            <div class={`ml-auto flex-wrap items-center gap-2 ${treeView() ? "hidden" : "flex"}`}>
               <SortControl
                 model={props.model}
                 sort={config().sort}
@@ -400,121 +432,134 @@ function ModelEntries(props: { model: ModelDef }) {
           </Toolbar>
         </div>
 
-        <Loading
+        <Show
+          when={!treeView()}
           fallback={
-            <EntryTableSkeleton
-              labels={config().columns.map((key) => columnLabel(props.model, key))}
+            <EntryTree
+              model={props.model}
+              locale={locale()}
+              canEdit={workspace().permissions.includes("content:update")}
             />
           }
         >
-          <Show
-            when={text() && searchable()}
+          <Loading
             fallback={
-              <>
-                <EntryTable
-                  slug={params().slug}
-                  model={props.model}
-                  rows={rows.results()}
-                  columns={config().columns}
-                  locale={locale()}
-                  editable={editable()}
-                  selected={selected()}
-                  onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
-                  empty={
-                    <Switch
-                      fallback={
-                        <EmptyState
-                          icon={search().stage === "DRAFT" ? "fileText" : "globe"}
-                          title={
-                            search().stage === "DRAFT"
-                              ? `No ${props.model.displayName} entries yet`
-                              : "Nothing published yet"
-                          }
-                          description={
-                            search().stage === "DRAFT"
-                              ? "Entries you create show up here as drafts."
-                              : "Entries appear here once they're published."
-                          }
-                          action={
-                            search().stage === "DRAFT" && canCreate()
-                              ? newEntryLink("outline")
-                              : undefined
-                          }
-                        />
-                      }
-                    >
-                      <Match when={config().filters.length > 0 && rows.status() === "CanLoadMore"}>
-                        <EmptyState
-                          icon="filter"
-                          title="No matches yet"
-                          description="None of the entries read so far match the filters. Load more to keep looking."
-                        />
-                      </Match>
-                      <Match when={config().filters.length > 0}>
-                        <EmptyState
-                          icon="filter"
-                          title="No entries match the filters"
-                          description="Change or clear the filters to see more entries."
-                          action={
-                            <Button
-                              size="sm"
-                              onClick={() => setConfig({ ...config(), filters: [] })}
-                            >
-                              Clear filters
-                            </Button>
-                          }
-                        />
-                      </Match>
-                    </Switch>
-                  }
-                />
-                <Show when={rows.status() === "CanLoadMore" || rows.status() === "LoadingMore"}>
-                  <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5">
-                    <span class="text-xs text-muted">
-                      Showing {rows.results().length}{" "}
-                      {rows.results().length === 1 ? "entry" : "entries"}
-                    </span>
-                    <Button
-                      size="sm"
-                      disabled={rows.status() === "LoadingMore"}
-                      onClick={() => rows.loadMore(PAGE_SIZE)}
-                    >
-                      {rows.status() === "LoadingMore" ? "Loading…" : "Load more"}
-                    </Button>
-                  </div>
-                </Show>
-              </>
+              <EntryTableSkeleton
+                labels={config().columns.map((key) => columnLabel(props.model, key))}
+              />
             }
           >
-            <SearchResults
-              slug={params().slug}
-              model={props.model}
-              columns={config().columns}
-              editable={editable()}
-              selected={selected()}
-              onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
-              args={{
-                environmentId: workspace().environment._id,
-                modelApiId: props.model.apiId,
-                stage: search().stage,
-                locale: locale(),
-                text: text(),
-              }}
-              empty={
-                <EmptyState
-                  icon="search"
-                  title={`No results for “${text()}”`}
-                  description="Try a different word, or clear the search."
-                  action={
-                    <Button size="sm" onClick={clearSearch}>
-                      Clear search
-                    </Button>
-                  }
-                />
+            <Show
+              when={text() && searchable()}
+              fallback={
+                <>
+                  <EntryTable
+                    slug={params().slug}
+                    model={props.model}
+                    rows={rows.results()}
+                    columns={config().columns}
+                    locale={locale()}
+                    editable={editable()}
+                    selected={selected()}
+                    onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
+                    empty={
+                      <Switch
+                        fallback={
+                          <EmptyState
+                            icon={search().stage === "DRAFT" ? "fileText" : "globe"}
+                            title={
+                              search().stage === "DRAFT"
+                                ? `No ${props.model.displayName} entries yet`
+                                : "Nothing published yet"
+                            }
+                            description={
+                              search().stage === "DRAFT"
+                                ? "Entries you create show up here as drafts."
+                                : "Entries appear here once they're published."
+                            }
+                            action={
+                              search().stage === "DRAFT" && canCreate()
+                                ? newEntryLink("outline")
+                                : undefined
+                            }
+                          />
+                        }
+                      >
+                        <Match
+                          when={config().filters.length > 0 && rows.status() === "CanLoadMore"}
+                        >
+                          <EmptyState
+                            icon="filter"
+                            title="No matches yet"
+                            description="None of the entries read so far match the filters. Load more to keep looking."
+                          />
+                        </Match>
+                        <Match when={config().filters.length > 0}>
+                          <EmptyState
+                            icon="filter"
+                            title="No entries match the filters"
+                            description="Change or clear the filters to see more entries."
+                            action={
+                              <Button
+                                size="sm"
+                                onClick={() => setConfig({ ...config(), filters: [] })}
+                              >
+                                Clear filters
+                              </Button>
+                            }
+                          />
+                        </Match>
+                      </Switch>
+                    }
+                  />
+                  <Show when={rows.status() === "CanLoadMore" || rows.status() === "LoadingMore"}>
+                    <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5">
+                      <span class="text-xs text-muted">
+                        Showing {rows.results().length}{" "}
+                        {rows.results().length === 1 ? "entry" : "entries"}
+                      </span>
+                      <Button
+                        size="sm"
+                        disabled={rows.status() === "LoadingMore"}
+                        onClick={() => rows.loadMore(PAGE_SIZE)}
+                      >
+                        {rows.status() === "LoadingMore" ? "Loading…" : "Load more"}
+                      </Button>
+                    </div>
+                  </Show>
+                </>
               }
-            />
-          </Show>
-        </Loading>
+            >
+              <SearchResults
+                slug={params().slug}
+                model={props.model}
+                columns={config().columns}
+                editable={editable()}
+                selected={selected()}
+                onSelect={(ids, on) => setSelected(toggle(selected(), ids, on))}
+                args={{
+                  environmentId: workspace().environment._id,
+                  modelApiId: props.model.apiId,
+                  stage: search().stage,
+                  locale: locale(),
+                  text: text(),
+                }}
+                empty={
+                  <EmptyState
+                    icon="search"
+                    title={`No results for “${text()}”`}
+                    description="Try a different word, or clear the search."
+                    action={
+                      <Button size="sm" onClick={clearSearch}>
+                        Clear search
+                      </Button>
+                    }
+                  />
+                }
+              />
+            </Show>
+          </Loading>
+        </Show>
       </Card>
 
       <Show when={selected().length > 0}>

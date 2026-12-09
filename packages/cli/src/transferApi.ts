@@ -1,5 +1,5 @@
 import type { SchemaSnapshot } from "@tessera/core";
-import type { BundleAsset, BundleEntry, BundleEnvironment } from "@tessera/importers";
+import type { BundleAsset, BundleEntry, BundleEnvironment, BundleTerm } from "@tessera/importers";
 import { ApiError, call, type Remote } from "./api";
 
 /** The management API's export and import endpoints (`lib/transferHttp.ts` in the backend). */
@@ -19,6 +19,7 @@ interface Page<T> {
   isDone: boolean;
   entries?: T[];
   assets?: T[];
+  terms?: T[];
 }
 
 export const fetchExportHeader = (remote: Remote) =>
@@ -28,7 +29,7 @@ export const fetchExportHeader = (remote: Remote) =>
 async function pageThrough<T>(
   remote: Remote,
   path: string,
-  key: "entries" | "assets",
+  key: "entries" | "assets" | "terms",
   onPage?: (count: number) => void,
 ): Promise<T[]> {
   const items: T[] = [];
@@ -48,6 +49,23 @@ export const exportEntries = (remote: Remote, onPage?: (count: number) => void) 
 
 export const exportAssets = (remote: Remote) =>
   pageThrough<BundleAsset & { url: string }>(remote, "/management/v1/export/assets", "assets");
+
+export const exportTerms = (remote: Remote) =>
+  pageThrough<BundleTerm>(remote, "/management/v1/export/terms", "terms");
+
+export interface ImportTermResult {
+  id: string;
+  status: "created" | "matched" | "skipped" | "failed";
+  termId?: string;
+  error?: string;
+}
+
+/** Imports a batch of taxonomy terms, parents first (the token needs schema:write). */
+export const importTerms = (remote: Remote, source: string, terms: BundleTerm[]) =>
+  call<ImportTermResult[]>(remote, "/management/v1/import/terms", {
+    method: "POST",
+    body: JSON.stringify({ source, terms }),
+  });
 
 export interface ImportEntryResult {
   id: string;

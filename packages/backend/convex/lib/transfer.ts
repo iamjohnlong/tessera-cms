@@ -1,8 +1,9 @@
-import { assetKind, type ModelDef, toApi } from "@tessera/core";
+import { API_ID_PATTERN, assetKind, type ModelDef, newId, toApi } from "@tessera/core";
 import {
   type BundleAsset,
   type BundleEntry,
   type BundleEnvironment,
+  type BundleTerm,
   collectLinks,
   type DocumentData,
   mapLinks,
@@ -16,7 +17,9 @@ import type { ContentGuard } from "./contentRules";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { createEntry, DRAFT, publishEntry, updateDraft } from "./entryWrites";
 import { fail } from "./errors";
+import { placeEntry } from "./hierarchy";
 import { loadSnapshot } from "./snapshot";
+import { getTerm } from "./taxonomies";
 import { emitWebhookEvent } from "./webhooks";
 
 /**
@@ -26,8 +29,10 @@ import { emitWebhookEvent } from "./webhooks";
  * CLI applies it with the management API), entries through `entryWrites`, assets deduplicated by
  * SHA-256 like uploads. Entries come in two passes, because they link to each other: `create`
  * makes every entry's draft without its links, `link` sets references and embeds to the entries
- * the first pass made and publishes what was published. `importMappings` remembers what each
- * source id became, so an interrupted import resumes where it stopped.
+ * the first pass made and publishes what was published. Taxonomy terms come before entries
+ * (`importTerms`), so entries' tags point at them from the first pass; an entry's place in a
+ * hierarchy is set in the link pass, once its parent exists. `importMappings` remembers what
+ * each source id became, so an interrupted import resumes where it stopped.
  */
 
 /** Entries per export page and import batch, well inside a transaction's limits. */
@@ -40,6 +45,8 @@ export const bundleEntryV = v.object({
   createdAt: v.optional(v.string()),
   updatedAt: v.optional(v.string()),
   documents: v.record(v.string(), v.record(v.string(), v.record(v.string(), v.any()))),
+  parent: v.optional(v.string()),
+  position: v.optional(v.number()),
 });
 
 export const importAssetV = v.object({
@@ -139,9 +146,45 @@ export async function exportEntries(
       createdAt: new Date(row._creationTime).toISOString(),
       updatedAt: new Date(row.updatedAt).toISOString(),
       documents,
+      // Hierarchies: the parent's id in this export and the place among siblings.
+      ...(row.parentId !== undefined ? { parent: row.parentId } : {}),
+      ...(row.position !== undefined ? { position: row.position } : {}),
     });
   }
   return { entries, continueCursor: page.continueCursor, isDone: page.isDone };
+}
+
+/** One page of the environment's taxonomy terms; their taxonomy is named by apiId. */
+export async function exportTerms(
+  ctx: QueryCtx,
+  args: { environment: Doc<"environments">; cursor: string | null; numItems: number },
+): Promise<{ terms: BundleTerm[]; continueCursor: string; isDone: boolean }> {
+  const snapshot = await loadSnapshot(ctx, args.environment._id);
+  const taxonomies = new Map(
+    (snapshot.taxonomies ?? []).map((taxonomy) => [taxonomy.id, taxonomy.apiId]),
+  );
+  const page = await ctx.db
+    .query("taxonomyTerms")
+    .withIndex("by_env_termId", (q) => q.eq("environmentId", args.environment._id))
+    .paginate({
+      cursor: args.cursor,
+      numItems: Math.min(Math.max(args.numItems, 1), MAX_EXPORT_PAGE),
+    });
+  const terms: BundleTerm[] = [];
+  for (const row of page.page) {
+    const taxonomy = taxonomies.get(row.taxonomyId);
+    if (!taxonomy) continue;
+    terms.push({
+      id: row.termId,
+      taxonomy,
+      apiId: row.apiId,
+      name: row.name,
+      ...(row.names ? { names: row.names } : {}),
+      parent: row.parentId,
+      position: row.position,
+    });
+  }
+  return { terms, continueCursor: page.continueCursor, isDone: page.isDone };
 }
 
 /** Hex from the base64 SHA-256 Convex storage keeps. */
@@ -222,6 +265,125 @@ export interface ImportEntryResult {
   error?: string;
 }
 
+export const bundleTermV = v.object({
+  id: v.string(),
+  taxonomy: v.string(),
+  apiId: v.string(),
+  name: v.string(),
+  names: v.optional(v.record(v.string(), v.string())),
+  parent: v.union(v.string(), v.null()),
+  position: v.number(),
+});
+
+/** Terms per import batch. */
+export const MAX_TERM_BATCH = 200;
+
+export interface ImportTermResult {
+  id: string;
+  /** `matched`: the taxonomy already had a term with the apiId, which the bundle's now names. */
+  status: "created" | "matched" | "skipped" | "failed";
+  termId?: string;
+  error?: string;
+}
+
+/**
+ * Imports a batch of bundle terms, parents before their children (earlier batches count). A
+ * term whose taxonomy already has its apiId is matched to that term and left as it is; a new
+ * term keeps the bundle's id when the environment doesn't use it, so field subtrees
+ * (`rootTermId`) still point at it. What each term became is remembered for the entries.
+ */
+export async function importTerms(
+  ctx: MutationCtx,
+  args: {
+    environment: Doc<"environments">;
+    userId: string;
+    source: string;
+    terms: BundleTerm[];
+  },
+): Promise<ImportTermResult[]> {
+  const { environment, source } = args;
+  if (args.terms.length > MAX_TERM_BATCH) {
+    fail("VALIDATION_FAILED", `Send at most ${MAX_TERM_BATCH} terms at once`);
+  }
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const results: ImportTermResult[] = [];
+  for (const term of args.terms) {
+    try {
+      const existing = await findMapping(ctx, environment._id, source, "term", term.id);
+      if (existing && (await getTerm(ctx, environment._id, existing.targetId))) {
+        results.push({ id: term.id, status: "skipped", termId: existing.targetId });
+        continue;
+      }
+      const taxonomy = snapshot.taxonomies?.find((candidate) => candidate.apiId === term.taxonomy);
+      if (!taxonomy) fail("NOT_FOUND", `There's no taxonomy "${term.taxonomy}"`);
+      const remember = (targetId: string) =>
+        saveMapping(ctx, {
+          environmentId: environment._id,
+          source,
+          kind: "term",
+          sourceId: term.id,
+          targetId,
+        });
+      const same = await ctx.db
+        .query("taxonomyTerms")
+        .withIndex("by_taxonomy_apiId", (q) =>
+          q
+            .eq("environmentId", environment._id)
+            .eq("taxonomyId", taxonomy.id)
+            .eq("apiId", term.apiId),
+        )
+        .first();
+      if (same) {
+        await remember(same.termId);
+        results.push({ id: term.id, status: "matched", termId: same.termId });
+        continue;
+      }
+      if (!API_ID_PATTERN.test(term.apiId)) {
+        fail("VALIDATION_FAILED", `Invalid term apiId "${term.apiId}"`);
+      }
+      const name = term.name.trim();
+      if (!name) fail("VALIDATION_FAILED", "A term needs a name");
+      let parentId: string | null = null;
+      if (term.parent !== null) {
+        const parent = await findMapping(ctx, environment._id, source, "term", term.parent);
+        const row = parent ? await getTerm(ctx, environment._id, parent.targetId) : null;
+        if (!row || row.taxonomyId !== taxonomy.id) {
+          fail("NOT_FOUND", "The parent term wasn't imported: send parents first");
+        }
+        parentId = row.termId;
+      }
+      const keepId =
+        /^trm_[a-z0-9]{1,32}$/.test(term.id) && !(await getTerm(ctx, environment._id, term.id));
+      const termId = keepId ? term.id : newId("trm");
+      await ctx.db.insert("taxonomyTerms", {
+        projectId: environment.projectId,
+        environmentId: environment._id,
+        taxonomyId: taxonomy.id,
+        termId,
+        apiId: term.apiId,
+        name,
+        ...(term.names ? { names: term.names } : {}),
+        parentId,
+        position: term.position,
+      });
+      await remember(termId);
+      await audit(ctx, {
+        projectId: environment.projectId,
+        environmentId: environment._id,
+        actorId: args.userId,
+        action: "term.create",
+        targetType: "taxonomyTerm",
+        targetId: termId,
+        details: { taxonomyId: taxonomy.id, apiId: term.apiId, imported: true },
+      });
+      results.push({ id: term.id, status: "created", termId });
+    } catch (error) {
+      results.push({ id: term.id, status: "failed", error: describeError(error) });
+    }
+  }
+  return results;
+}
+
 /** A failure's words, with the first validation issue's path when there is one. */
 export function describeError(error: unknown): string {
   if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null) {
@@ -280,12 +442,15 @@ export async function importEntries(
       const links = collectLinks(model, snapshot, data);
       for (const id of links.entries) await mapped("entry", id);
       for (const id of links.assets) await mapped("asset", id);
+      for (const id of links.terms) await mapped("term", id);
     }
   };
   const remap = (model: ModelDef, data: DocumentData, withEntries: boolean) =>
     mapLinks(model, snapshot, data, {
       entry: (id) => (withEntries ? cache.get(`entry:${id}`) : undefined),
       asset: (id) => cache.get(`asset:${id}`),
+      // Unknown terms stay: they may be this environment's ids or apiIds, which writes resolve.
+      term: (id) => cache.get(`term:${id}`) ?? id,
     });
   /** The documents' locale codes in this environment, without the ones it doesn't have. */
   const localeDocs = (documents: Record<string, DocumentData>) =>
@@ -356,6 +521,8 @@ export async function importEntries(
         }
         // Remembered right away, so a failure below still leaves the entry known.
         const needsLink =
+          (model.hierarchical === true &&
+            (entry.parent !== undefined || entry.position !== undefined)) ||
           Object.keys(entry.documents).some((stage) => stage !== DRAFT) ||
           allDocs.some((doc) => collectLinks(model, snapshot, doc).entries.length > 0);
         await saveMapping(ctx, {
@@ -389,6 +556,17 @@ export async function importEntries(
       if (existing.linked) {
         results.push({ id: entry.id, status: "skipped", entryId: target._id });
         continue;
+      }
+      // Hierarchies: the entry goes under its parent's copy, where it sat among its siblings.
+      if (model.hierarchical && (entry.parent !== undefined || entry.position !== undefined)) {
+        const parentId = entry.parent ? await mapped("entry", entry.parent) : undefined;
+        await placeEntry(
+          ctx,
+          target,
+          model,
+          (parentId && ctx.db.normalizeId("entries", parentId)) || undefined,
+          entry.position,
+        );
       }
       /**
        * The document's data with every field it lacks set to null, so writing it over the draft

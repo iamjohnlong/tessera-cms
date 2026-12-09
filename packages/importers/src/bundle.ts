@@ -3,21 +3,24 @@ import { validate } from "convex-helpers/validators";
 import { isRecord } from "./guards";
 
 /**
- * The Tessera export bundle, format version 1: a directory or .zip holding
+ * The Tessera export bundle, format version 2: a directory or .zip holding
  *
  * - `manifest.json`: the format and its version, where the content came from, and counts;
  * - `schema.json`: the schema snapshot, with stable model, field and enumeration ids;
  * - `environment.json`: the locales (with fallbacks) and stages;
  * - `entries.jsonl`: one entry per line, with all its documents by stage and locale;
- * - `assets.jsonl`: one asset per line; its file is `assets/<sha256>` (hex) when included.
+ * - `assets.jsonl`: one asset per line; its file is `assets/<sha256>` (hex) when included;
+ * - `terms.jsonl` (version 2): one taxonomy term per line, parents before their children.
  *
  * Entry data is keyed by field apiId, like the content APIs: references and rich text embeds
- * hold the source's entry ids, asset fields its asset ids, enums value apiIds, and components
- * `{ component: <apiId>, data }`. Importing remaps the ids to the entries it creates.
+ * hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enums
+ * value apiIds, and components `{ component: <apiId>, data }`. Importing remaps the ids to the
+ * entries and terms it creates. Version 2 added the terms and the entries' `parent` and
+ * `position` (hierarchies); version 1 bundles read as having neither.
  */
 
 export const BUNDLE_FORMAT = "tessera-bundle";
-export const BUNDLE_VERSION = 1;
+export const BUNDLE_VERSION = 2;
 
 /** The locale of an entry's locale-neutral document, holding its non-localized fields. */
 export const NEUTRAL_LOCALE = "*";
@@ -39,7 +42,14 @@ export interface BundleManifest {
     environment?: string;
     schemaVersion?: number;
   };
-  counts: { models: number; enumerations: number; entries: number; assets: number };
+  counts: {
+    models: number;
+    enumerations: number;
+    entries: number;
+    assets: number;
+    /** Version 2. */
+    terms?: number;
+  };
 }
 
 export interface BundleLocale {
@@ -70,6 +80,10 @@ export interface BundleEntry {
    * stage the entry is in; the locale codes hold the localized fields.
    */
   documents: Record<string, Record<string, DocumentData>>;
+  /** Hierarchical models (version 2): the parent entry's id in the source, absent for a root. */
+  parent?: string;
+  /** Hierarchical models (version 2): the order among siblings. */
+  position?: number;
 }
 
 export interface BundleAsset {
@@ -92,12 +106,31 @@ export interface BundleAsset {
   title: Record<string, string>;
 }
 
+/** A taxonomy term (version 2); entries' taxonomy fields hold its `id`. */
+export interface BundleTerm {
+  /** The term's id in the source. */
+  id: string;
+  /** The taxonomy's apiId. */
+  taxonomy: string;
+  /** Unique within the taxonomy; an import matches existing terms by it. */
+  apiId: string;
+  name: string;
+  /** Translated names by locale code. */
+  names?: Record<string, string>;
+  /** The parent term's id in the source; null for a root term. */
+  parent: string | null;
+  /** The order among siblings. */
+  position: number;
+}
+
 export interface Bundle {
   manifest: BundleManifest;
   schema: SchemaSnapshot;
   environment: BundleEnvironment;
   entries: BundleEntry[];
   assets: BundleAsset[];
+  /** Taxonomy terms, parents first (version 2; absent: none). */
+  terms?: BundleTerm[];
   /** Files by path in the bundle, such as `assets/<sha256>`. */
   files: Record<string, Uint8Array>;
 }
@@ -110,7 +143,7 @@ const decoder = new TextDecoder();
 
 export function makeManifest(
   source: BundleManifest["source"],
-  parts: Pick<Bundle, "schema" | "entries" | "assets">,
+  parts: Pick<Bundle, "schema" | "entries" | "assets" | "terms">,
 ): BundleManifest {
   return {
     format: BUNDLE_FORMAT,
@@ -122,6 +155,7 @@ export function makeManifest(
       enumerations: parts.schema.enumerations.length,
       entries: parts.entries.length,
       assets: parts.assets.length,
+      terms: parts.terms?.length ?? 0,
     },
   };
 }
@@ -137,8 +171,34 @@ export function bundleFiles(bundle: Bundle): Record<string, Uint8Array> {
     "environment.json": encoder.encode(`${JSON.stringify(bundle.environment, null, 2)}\n`),
     "entries.jsonl": encoder.encode(jsonl(bundle.entries)),
     "assets.jsonl": encoder.encode(jsonl(bundle.assets)),
+    "terms.jsonl": encoder.encode(jsonl(orderTerms(bundle.terms ?? []))),
     ...bundle.files,
   };
+}
+
+/**
+ * Terms with every parent before its children (siblings by position), as importing needs them;
+ * terms whose parent isn't among them come first, as roots would.
+ */
+export function orderTerms(terms: readonly BundleTerm[]): BundleTerm[] {
+  const ids = new Set(terms.map((term) => term.id));
+  const children = new Map<string | null, BundleTerm[]>();
+  for (const term of terms) {
+    const parent = term.parent !== null && ids.has(term.parent) ? term.parent : null;
+    const siblings = children.get(parent);
+    if (siblings) siblings.push(term);
+    else children.set(parent, [term]);
+  }
+  const ordered: BundleTerm[] = [];
+  const visit = (parent: string | null) => {
+    const level = (children.get(parent) ?? []).sort((a, b) => a.position - b.position);
+    for (const term of level) {
+      ordered.push(term);
+      visit(term.id);
+    }
+  };
+  visit(null);
+  return ordered;
 }
 
 function parseJson(files: Record<string, Uint8Array>, path: string): unknown {
@@ -216,6 +276,23 @@ export function readBundle(files: Record<string, Uint8Array>): Bundle {
       throw new BundleError(`assets.jsonl line ${index + 1} needs id, fileName and mimeType`);
     }
   }
+  // Version 1 bundles have no terms.jsonl, so no terms.
+  const terms = parseJsonl(files, "terms.jsonl");
+  for (const [index, term] of terms.entries()) {
+    if (
+      !isRecord(term) ||
+      typeof term.id !== "string" ||
+      typeof term.taxonomy !== "string" ||
+      typeof term.apiId !== "string" ||
+      typeof term.name !== "string" ||
+      (term.parent !== null && typeof term.parent !== "string") ||
+      typeof term.position !== "number"
+    ) {
+      throw new BundleError(
+        `terms.jsonl line ${index + 1} needs id, taxonomy, apiId, name, parent and position`,
+      );
+    }
+  }
   const assetFiles = Object.fromEntries(
     Object.entries(files).filter(([path]) => path.startsWith("assets/")),
   );
@@ -225,6 +302,7 @@ export function readBundle(files: Record<string, Uint8Array>): Bundle {
     environment: environment as unknown as BundleEnvironment,
     entries: entries as BundleEntry[],
     assets: assets as BundleAsset[],
+    terms: terms as BundleTerm[],
     files: assetFiles,
   };
 }

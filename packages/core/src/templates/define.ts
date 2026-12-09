@@ -49,6 +49,8 @@ export interface TemplateModel {
   kind?: ModelKind;
   /** apiId of the title field. */
   title?: string;
+  /** Entries nest under a parent entry of the same model (MOD-16). */
+  hierarchical?: boolean;
   fields: TemplateField[];
 }
 
@@ -143,6 +145,7 @@ export function templateSchema(template: ProjectTemplate): SchemaSnapshot {
       kind: spec.kind ?? "model",
       fields,
       ...(spec.title ? { titleFieldId: fieldIds[spec.title] ?? missing(spec.title) } : {}),
+      ...(spec.hierarchical ? { hierarchical: true } : {}),
     };
   });
   return { models, enumerations };

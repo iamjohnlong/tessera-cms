@@ -6,6 +6,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { BrandCard } from "~/components/brand/EntryBrand";
+import { HierarchyCard } from "~/components/hierarchy/HierarchyParts";
 import { EntryScheduleCard } from "~/components/publishing/EntryPublishing";
 import { EntryStageRows } from "~/components/stages/EntryStages";
 import { api, type Id } from "~/lib/convex";
@@ -40,6 +41,10 @@ export function EntrySidebar(props: {
       aria-label="Details, comments and history"
     >
       <EntryDetails entry={props.entry} />
+      {/* Hierarchies: parent and path (components/hierarchy). */}
+      <Show when={props.model.hierarchical}>
+        <HierarchyCard entry={props.entry} model={props.model} />
+      </Show>
       {/* Pending scheduled publishes and releases (components/publishing). */}
       <EntryScheduleCard entryId={props.entry.id} />
       {/* Brand kit issues, quick fixes and "Check with AI" (components/brand). */}

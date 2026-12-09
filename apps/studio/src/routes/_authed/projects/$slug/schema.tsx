@@ -10,11 +10,14 @@ import {
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { EnumerationDetail, EnumerationDrawer } from "~/components/schema/EnumerationPanel";
+import { ImportSchemaDrawer } from "~/components/schema/ImportSchema";
 import { KIND_META } from "~/components/schema/labels";
 import { ModelDetail, ModelDrawer } from "~/components/schema/ModelPanel";
 import { ProposedChanges } from "~/components/schema/ProposedChanges";
 import { SchemaGraph } from "~/components/schema/SchemaGraph";
+import { SchemaHealth } from "~/components/schema/SchemaHealth";
 import { SchemaEditProvider } from "~/components/schema/schemaEdit";
+import { TaxonomyDetail, TaxonomyDrawer, TermCount } from "~/components/taxonomies/TaxonomyPanel";
 import { useWorkspace } from "~/lib/workspace";
 
 /**
@@ -24,6 +27,8 @@ import { useWorkspace } from "~/lib/workspace";
 const searchSchema = z.object({
   model: z.string().optional(),
   enum: z.string().optional(),
+  /** A taxonomy (MOD-07); shown when neither `model` nor `enum` is set. */
+  taxonomy: z.string().optional(),
   view: z.enum(["graph"]).optional(),
 });
 
@@ -63,8 +68,13 @@ function SchemaPage() {
   const models = () => workspace().snapshot.models;
   const enumerations = () => workspace().snapshot.enumerations;
   const selectedEnumeration = () => enumerations().find((e) => e.id === search().enum);
+  const taxonomies = () => workspace().snapshot.taxonomies ?? [];
+  const selectedTaxonomy = () =>
+    search().model || search().enum
+      ? undefined
+      : taxonomies().find((taxonomy) => taxonomy.id === search().taxonomy);
   const selectedModel = () =>
-    selectedEnumeration()
+    selectedEnumeration() || selectedTaxonomy()
       ? undefined
       : (models().find((model) => model.id === search().model) ?? models()[0]);
   const matches = (item: { displayName: string; apiId: string }) => {
@@ -76,8 +86,12 @@ function SchemaPage() {
     );
   };
   const shownEnumerations = () => enumerations().filter(matches);
+  const shownTaxonomies = () => taxonomies().filter(matches);
   const nothingMatches = () =>
-    query().trim() !== "" && !models().some(matches) && shownEnumerations().length === 0;
+    query().trim() !== "" &&
+    !models().some(matches) &&
+    shownEnumerations().length === 0 &&
+    shownTaxonomies().length === 0;
 
   return (
     <SchemaEditProvider>
@@ -238,12 +252,77 @@ function SchemaPage() {
                 </ul>
               </section>
             </Show>
+            {/* Taxonomies (MOD-07): term trees for taxonomy fields. */}
+            <Show when={!query().trim() || shownTaxonomies().length > 0}>
+              <section class="flex flex-col gap-0.5">
+                <div class="flex h-7 items-center justify-between pl-2">
+                  <h2 class="text-xs font-medium text-muted">
+                    Taxonomies
+                    <span class="ml-1.5 font-normal tabular-nums opacity-70">
+                      {taxonomies().length}
+                    </span>
+                  </h2>
+                  <Show when={canEdit()}>
+                    <TaxonomyDrawer compact />
+                  </Show>
+                </div>
+                <ul class="flex flex-col gap-px" aria-label="Taxonomies">
+                  <For
+                    each={shownTaxonomies()}
+                    fallback={
+                      <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
+                        No taxonomies yet
+                      </li>
+                    }
+                  >
+                    {(taxonomy) => (
+                      <li>
+                        <Link
+                          to="/projects/$slug/schema"
+                          params={{ slug: params().slug }}
+                          search={(prev) => ({
+                            ...prev,
+                            taxonomy: taxonomy.id,
+                            enum: undefined,
+                            model: undefined,
+                            view: undefined,
+                          })}
+                          class={ITEM_CLASS}
+                          aria-current={
+                            !graph() && selectedTaxonomy()?.id === taxonomy.id ? "page" : undefined
+                          }
+                          title={taxonomy.displayName}
+                        >
+                          <Icon
+                            name="tag"
+                            class={`size-4 shrink-0 ${
+                              !graph() && selectedTaxonomy()?.id === taxonomy.id
+                                ? "text-brand"
+                                : "text-zinc-400 dark:text-zinc-500"
+                            }`}
+                          />
+                          <span class="min-w-0 flex-1 truncate">{taxonomy.displayName}</span>
+                          <TermCount taxonomyId={taxonomy.id} />
+                        </Link>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </section>
+            </Show>
             <Show when={nothingMatches()}>
               <p class="px-2 py-6 text-center text-xs text-muted">
                 Nothing matches “{query().trim()}”.
               </p>
             </Show>
           </nav>
+          {/* Schema health (MOD-17) and schema import (MOD-12). */}
+          <div class="flex flex-col gap-0.5 border-t border-line p-2">
+            <SchemaHealth />
+            <Show when={canEdit()}>
+              <ImportSchemaDrawer />
+            </Show>
+          </div>
         </aside>
         <div class="min-w-0 flex-1">
           <Page width={graph() ? "full" : "default"}>
@@ -267,6 +346,9 @@ function SchemaPage() {
               </Match>
               <Match when={selectedEnumeration()}>
                 {(enumeration) => <EnumerationDetail enumeration={enumeration()} />}
+              </Match>
+              <Match when={selectedTaxonomy()}>
+                {(taxonomy) => <TaxonomyDetail taxonomy={taxonomy()} />}
               </Match>
               <Match when={selectedModel()}>{(model) => <ModelDetail model={model()} />}</Match>
             </Switch>

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Bundle,
   BundleError,
+  type BundleTerm,
   bundleFiles,
   finalizeAssetFiles,
   readBundle,
@@ -38,7 +39,7 @@ describe("bundles", () => {
     expect(read.files).toEqual({ [`assets/${sha}`]: bytes });
     expect(read.manifest).toMatchObject({
       format: "tessera-bundle",
-      version: 1,
+      version: 2,
       counts: { models: 2, enumerations: 1, entries: 3, assets: 1 },
     });
   });
@@ -52,12 +53,43 @@ describe("bundles", () => {
     const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
     const newer = {
       ...files,
-      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 2 })),
+      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 3 })),
     };
     expect(() => readBundle(newer)).toThrow(BundleError);
     expect(() => readBundle({ ...files, "schema.json": new TextEncoder().encode("{}") })).toThrow(
       "schema.json isn't a Tessera schema snapshot",
     );
+  });
+
+  it("carry taxonomy terms parents first and entries' place in a hierarchy; v1 reads without", () => {
+    const terms: BundleTerm[] = [
+      { id: "t_web", taxonomy: "Topics", apiId: "web", name: "Web", parent: "t_tech", position: 0 },
+      { id: "t_life", taxonomy: "Topics", apiId: "life", name: "Life", parent: null, position: 1 },
+      { id: "t_tech", taxonomy: "Topics", apiId: "tech", name: "Tech", parent: null, position: 0 },
+    ];
+    const [first, ...rest] = contentful.entries;
+    if (!first) throw new Error("fixture has entries");
+    const bundle: Bundle = {
+      ...structuredClone(contentful),
+      entries: [{ ...first, parent: "p1", position: 2 }, ...rest],
+      terms,
+    };
+    const files = bundleFiles(bundle);
+    const read = readBundle(files);
+    expect(read.terms?.map((term) => term.id)).toEqual(["t_tech", "t_web", "t_life"]);
+    expect(read.entries[0]).toMatchObject({ parent: "p1", position: 2 });
+    expect(read.manifest.counts.terms).toBe(3);
+
+    const { "terms.jsonl": _terms, ...v1 } = files;
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
+    const old = readBundle({
+      ...v1,
+      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 1 })),
+    });
+    expect(old.terms).toEqual([]);
+    expect(() =>
+      readBundle({ ...files, "terms.jsonl": new TextEncoder().encode('{"id":"t"}\n') }),
+    ).toThrow("terms.jsonl line 1");
   });
 });
 
@@ -149,6 +181,56 @@ describe("mergeSchemas", () => {
       "BlogPost.title is a text here, but a string in the import",
     ]);
   });
+
+  it("adds taxonomies by apiId and points new taxonomy fields at them", () => {
+    const withTopics: SchemaSnapshot = {
+      ...live,
+      taxonomies: [{ id: "tax_live_topics", apiId: "Topics", displayName: "Topics" }],
+    };
+    const incoming: SchemaSnapshot = {
+      models: [
+        {
+          id: "mdl_doc",
+          apiId: "Doc",
+          pluralApiId: "Docs",
+          displayName: "Doc",
+          kind: "model",
+          hierarchical: true,
+          fields: [
+            {
+              ...field("fld_topic", "topic", "taxonomy"),
+              filterable: true,
+              config: { taxonomyId: "tax_topics", leafOnly: true },
+            },
+            {
+              ...field("fld_region", "region", "taxonomy"),
+              filterable: true,
+              config: { taxonomyId: "tax_regions" },
+            },
+          ],
+        },
+      ],
+      enumerations: [],
+      taxonomies: [
+        { id: "tax_topics", apiId: "Topics", displayName: "Topics" },
+        { id: "tax_regions", apiId: "Regions", displayName: "Regions" },
+      ],
+    };
+    const { desired, ops, conflicts } = mergeSchemas(withTopics, incoming);
+    expect(conflicts).toEqual([]);
+    expect(applyOps(withTopics, ops)).toEqual(desired);
+    expect(desired.taxonomies?.map((taxonomy) => taxonomy.id)).toEqual([
+      "tax_live_topics",
+      "tax_regions",
+    ]);
+    const doc = desired.models.find((model) => model.apiId === "Doc");
+    expect(doc?.hierarchical).toBe(true);
+    expect(doc?.fields.map((candidate) => candidate.config?.taxonomyId)).toEqual([
+      "tax_live_topics",
+      "tax_regions",
+    ]);
+    expect(mergeSchemas(desired, incoming).ops).toEqual([]);
+  });
 });
 
 describe("links", () => {
@@ -204,6 +286,7 @@ describe("links", () => {
     expect(collectLinks(page, schema, data)).toEqual({
       entries: ["a", "a", "gone", "gone", "a"],
       assets: ["img"],
+      terms: [],
     });
     const ids: Record<string, string> = { a: "new_a", img: "new_img" };
     expect(
@@ -218,6 +301,32 @@ describe("links", () => {
       image: "new_img",
       hero: { component: "Hero", data: { link: "new_a" } },
     });
+  });
+
+  it("maps taxonomy term ids when given a term map, and keeps them otherwise", () => {
+    const tagged = {
+      id: "mdl_tagged",
+      apiId: "Tagged",
+      pluralApiId: "Taggeds",
+      displayName: "Tagged",
+      kind: "model" as const,
+      fields: [
+        { ...field("f1", "topic", "taxonomy"), config: { taxonomyId: "tax_t" } },
+        { ...field("f2", "tags", "taxonomy"), list: true, config: { taxonomyId: "tax_t" } },
+      ],
+    };
+    const schema: SchemaSnapshot = { models: [tagged], enumerations: [] };
+    const data = { topic: "t1", tags: ["t1", "t2"] };
+    expect(collectLinks(tagged, schema, data).terms).toEqual(["t1", "t1", "t2"]);
+    const none = () => undefined;
+    expect(mapLinks(tagged, schema, data, { entry: none, asset: none })).toEqual(data);
+    expect(
+      mapLinks(tagged, schema, data, {
+        entry: none,
+        asset: none,
+        term: (id) => (id === "t1" ? "trm_new" : undefined),
+      }),
+    ).toEqual({ topic: "trm_new", tags: ["trm_new"] });
   });
 });
 

@@ -1,5 +1,6 @@
 import {
   applyOps,
+  hierarchySlugField,
   isDestructiveOp,
   SchemaError,
   type SchemaOp,
@@ -10,6 +11,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
 import { fail } from "./errors";
+import { assertRemoteFields } from "./remoteContent";
 import { loadSnapshot, saveSnapshot } from "./snapshot";
 
 /**
@@ -46,7 +48,9 @@ export async function proposeChangeset(
 ): Promise<Id<"schemaChangesets">> {
   const { environment, ops } = args;
   const snapshot = await loadSnapshot(ctx, environment._id);
-  applyOrFail(snapshot, ops);
+  const after = applyOrFail(snapshot, ops);
+  // Remote fields name a source and type of this environment (lib/remoteContent.ts).
+  await assertRemoteFields(ctx, environment._id, after);
   return await ctx.db.insert("schemaChangesets", {
     projectId: environment.projectId,
     environmentId: environment._id,
@@ -155,6 +159,30 @@ async function scheduleMaintenance(
         environmentId,
         modelId: oldModel.id,
         cursor: null,
+      });
+    }
+    // Hierarchies (lib/hierarchy.ts): turned on or off, or a different slug field builds paths.
+    const oldSlug = hierarchySlugField(oldModel);
+    const newSlug = hierarchySlugField(newModel);
+    if (
+      Boolean(oldModel.hierarchical) !== Boolean(newModel.hierarchical) ||
+      (newModel.hierarchical &&
+        (oldSlug?.id !== newSlug?.id || oldSlug?.localized !== newSlug?.localized))
+    ) {
+      await ctx.scheduler.runAfter(0, internal.hierarchy.rebuildModel, {
+        environmentId,
+        modelId: oldModel.id,
+        cursor: null,
+      });
+    }
+  }
+  // A deleted taxonomy's terms go with it (convex/taxonomies.ts).
+  const kept = new Set((after.taxonomies ?? []).map((taxonomy) => taxonomy.id));
+  for (const taxonomy of before.taxonomies ?? []) {
+    if (!kept.has(taxonomy.id)) {
+      await ctx.scheduler.runAfter(0, internal.taxonomies.purgeTaxonomy, {
+        environmentId,
+        taxonomyId: taxonomy.id,
       });
     }
   }

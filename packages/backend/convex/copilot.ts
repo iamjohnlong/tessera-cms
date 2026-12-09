@@ -42,6 +42,7 @@ import { proposeChangeset } from "./lib/changesets";
 import { exportIn, fetchText, inferFromUrl, lastUserText } from "./lib/copilotImport";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
+import { MAX_TERMS } from "./lib/taxonomies";
 
 /**
  * The Copilot: a chat that designs the schema and works the open Studio page. It reads the schema
@@ -56,11 +57,16 @@ const INSTRUCTIONS = `You are the Copilot of Tessera, a headless CMS. You help p
 Schema:
 - Call getSchema before proposing anything. Models have kind "model" (many entries), "singleton" (one entry) or "component" (embedded in other entries). Field types: ${FIELD_TYPES.join(", ")}.
 - Propose changes with proposeChangeset: a title and a list of ops. You never apply them: a person reviews them in the Studio under Schema → Proposed changes. Say so, and summarize what you proposed.
-- Ops: {op:"createModel", model}, {op:"updateModel", modelId, patch}, {op:"deleteModel", modelId}, {op:"addField", modelId, field, position?}, {op:"updateField", modelId, fieldId, patch}, {op:"deleteField", modelId, fieldId}, {op:"reorderFields", modelId, fieldIds}, {op:"createGroup", modelId, group, position?}, {op:"updateGroup", modelId, groupId, patch}, {op:"deleteGroup", modelId, groupId}, {op:"reorderGroups", modelId, groupIds}, {op:"createEnumeration", enumeration}, {op:"updateEnumeration", enumerationId, patch}, {op:"deleteEnumeration", enumerationId}.
-- A model is {id, apiId (PascalCase), pluralApiId, displayName, kind, fields, titleFieldId?, groups?}. A field is {id, apiId (camelCase), displayName, type, list, required, unique, localized, visibility:"readWrite", filterable, searchable, config?, groupId?}. config holds allowedModelIds (reference), allowedComponentIds (component), enumerationId (enum), slugSourceFieldId (slug). An enumeration is {id, apiId, displayName, values:[{id, apiId, displayName}]}.
+- Ops: {op:"createModel", model}, {op:"updateModel", modelId, patch}, {op:"deleteModel", modelId}, {op:"addField", modelId, field, position?}, {op:"updateField", modelId, fieldId, patch}, {op:"deleteField", modelId, fieldId}, {op:"reorderFields", modelId, fieldIds}, {op:"createGroup", modelId, group, position?}, {op:"updateGroup", modelId, groupId, patch}, {op:"deleteGroup", modelId, groupId}, {op:"reorderGroups", modelId, groupIds}, {op:"createEnumeration", enumeration}, {op:"updateEnumeration", enumerationId, patch}, {op:"deleteEnumeration", enumerationId}, {op:"createTaxonomy", taxonomy}, {op:"updateTaxonomy", taxonomyId, patch}, {op:"deleteTaxonomy", taxonomyId}.
+- A model is {id, apiId (PascalCase), pluralApiId, displayName, kind, fields, titleFieldId?, groups?, hierarchical?}. A field is {id, apiId (camelCase), displayName, type, list, required, unique, localized, visibility:"readWrite", filterable, searchable, config?, groupId?}. config holds allowedModelIds (reference), allowedComponentIds (component), enumerationId (enum), slugSourceFieldId (slug), taxonomyId, leafOnly and rootTermId (taxonomy). An enumeration is {id, apiId, displayName, values:[{id, apiId, displayName}]}.
+- Taxonomies are named trees of terms (Topics → Tech → Web) for tagging; prefer them over enumerations when the choices nest or run long. A taxonomy is {id, apiId (PascalCase), displayName, description?}. A "taxonomy" field takes terms of one taxonomy (one, or several when list) and needs config.taxonomyId and filterable: true; config.leafOnly allows only terms without children, config.rootTermId only that term and the ones below it. Deleting a taxonomy deletes its terms. Terms are data, not schema: there are no ops for them. Read them with getTaxonomyTerms; people add, rename and move terms themselves in the Studio's taxonomy editor, so suggest terms in your reply and let them add those.
+- A model with hierarchical: true (kind "model" only) gives its entries a parent entry of the same model and an order among siblings, for page trees and docs; its first single slug field builds paths like /docs/guides. parent, children, ancestors and path are reserved field apiIds there. Turning it off is destructive: every entry goes back to the top level.
 - Field groups arrange the entry editor only (the APIs ignore them): a group is {id, apiId (camelCase), displayName, kind:"tab"|"section", description?, collapsed?}. Put a field in a group with updateField patch {groupId}, take it out with {groupId: null}. Fields without a group come first (in a leading Content tab when the model has tabs); inside components, tabs show as sections. Deleting a group keeps its fields, ungrouped.
-- New ids are a prefix and 12 lowercase letters or digits: mdl_, fld_, enm_, val_, grp_ (e.g. fld_k3j9x0abc123). Existing ids come from getSchema.
+- New ids are a prefix and 12 lowercase letters or digits: mdl_, fld_, enm_, val_, grp_, tax_ (e.g. fld_k3j9x0abc123). Existing ids come from getSchema.
 - If proposeChangeset reports issues, fix them and propose again.
+- Conditional fields: a field's config may hold showWhen (the editor shows the field, and validates it, only when it holds) and requiredWhen (required to publish when it holds). Each is {match:"all"|"any", rules:[{fieldId, op, value?}]}, naming other fields of the same model or component by id; op is "eq", "not" or "in" (value: one value, or a list for in; enum values by apiId) or "isEmpty"/"isNotEmpty" (no value). eq/not/in only compare text, number, boolean, date and enum fields. No field may depend on itself or form a loop.
+- Remote content: a "remote" field stores nothing and is fetched from a remote source at query time; an "externalReference" field stores {source, type, id, label?} picked from a remote source. Both need config remoteSourceId (an existing source's rsc_ id, from Settings → Remote sources) and remoteType (one of its SDL types); a remote field also needs remoteRequest {path (REST) or query + variables (GraphQL), resultPath?}, templated with {{doc.<apiId>}}, {{doc.id}} and {{locale}}. Remote fields can't be required, unique, filterable or localized. If no source exists yet, tell the person to add one in Settings first.
+- lintSchema checks the schema's health: findings with a severity, a hint and sometimes fix ops. When people ask what to improve, or after a big change, call it, explain the findings that matter, and propose fixes with proposeChangeset only when asked.
 - People can paste JSON or CSV samples; infer models and fields from them.
 - inferSchemaFromUrl reads a URL (a JSON feed or API response, or a web page) and returns ops for the models it infers; review them, adjust if needed, and propose them with proposeChangeset. For a page without structured data it returns the page's headings and text: propose models from those.
 - When someone pastes or links an export from another CMS (Contentful, Sanity, WordPress, Strapi, Payload, Hygraph), call importFromExport: it maps the export's content model and proposes it as a draft changeset. It never imports content; for that, point people to Settings → Import & export.
@@ -94,6 +100,33 @@ const serverTools = {
     inputSchema: jsonSchema<Record<string, never>>({ type: "object", properties: {} }),
     execute: async (ctx: ToolCtx & CopilotCtx) =>
       ctx.runQuery(internal.copilot.schemaFor, {
+        environmentId: ctx.environmentId,
+        userId: ctx.userId ?? "",
+      }),
+  }),
+  getTaxonomyTerms: createTool({
+    description:
+      "A taxonomy's terms, flat: id, apiId, name, parentId and position among their siblings (roots have parentId null). Terms are data people edit in the Studio; there are no ops for them.",
+    inputSchema: jsonSchema<{ taxonomyId: string }>({
+      type: "object",
+      properties: {
+        taxonomyId: { type: "string", description: "The taxonomy's id (tax_…), from getSchema." },
+      },
+      required: ["taxonomyId"],
+    }),
+    execute: async (ctx: ToolCtx & CopilotCtx, input) =>
+      ctx.runQuery(internal.copilot.termsFor, {
+        environmentId: ctx.environmentId,
+        userId: ctx.userId ?? "",
+        taxonomyId: input.taxonomyId,
+      }),
+  }),
+  lintSchema: createTool({
+    description:
+      "Checks the schema's health: findings (severity, rule, message, hint, target) about titles, nesting, indexing, uniqueness, unused definitions, naming and conditions, some with fix ops to propose with proposeChangeset.",
+    inputSchema: jsonSchema<Record<string, never>>({ type: "object", properties: {} }),
+    execute: async (ctx: ToolCtx & CopilotCtx) =>
+      ctx.runQuery(internal.schemaHealth.lintFor, {
         environmentId: ctx.environmentId,
         userId: ctx.userId ?? "",
       }),
@@ -420,6 +453,33 @@ function messageOf(error: unknown): string {
   }
   return error instanceof Error ? error.message : String(error);
 }
+
+/** A taxonomy's terms for the Copilot to read; people edit them (docs/TAXONOMIES.md). */
+export const termsFor = internalQuery({
+  args: { environmentId: v.id("environments"), userId: v.string(), taxonomyId: v.string() },
+  handler: async (ctx, { environmentId, userId, taxonomyId }) => {
+    const environment = await ctx.db.get(environmentId);
+    if (!environment) return { error: "Environment not found" };
+    const permissions = await permissionsOf(ctx, environment.projectId, userId);
+    if (!permissions?.includes("content:read")) return { error: "No access to this project" };
+    const rows = await ctx.db
+      .query("taxonomyTerms")
+      .withIndex("by_taxonomy_parent", (q) =>
+        q.eq("environmentId", environmentId).eq("taxonomyId", taxonomyId),
+      )
+      .take(MAX_TERMS);
+    if (rows.length === 0) return { terms: [], note: "No terms yet (or no such taxonomy)." };
+    return {
+      terms: rows.map((row) => ({
+        id: row.termId,
+        apiId: row.apiId,
+        name: row.name,
+        parentId: row.parentId,
+        position: row.position,
+      })),
+    };
+  },
+});
 
 /** The schema for the Copilot, as the person it works for may see it. */
 export const schemaFor = internalQuery({

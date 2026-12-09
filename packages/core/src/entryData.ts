@@ -36,7 +36,9 @@ export type EntryIssueCode =
   | "unknownField"
   | "componentType"
   // Brand kit: a banned term, when the kit blocks publishing on them (brandLint.ts).
-  | "bannedTerm";
+  | "bannedTerm"
+  // Taxonomy fields: a term that isn't in the field's taxonomy, leaf set or subtree (taxonomy.ts).
+  | "taxonomyTerm";
 
 /** Converts API data to stored data. Unknown keys are dropped; validate before converting. */
 export function toStored(model: ModelDef, snapshot: SchemaSnapshot, apiData: ApiData): StoredData {

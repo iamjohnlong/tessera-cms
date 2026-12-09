@@ -20,8 +20,9 @@ export const DOCS_TEMPLATE: ProjectTemplate = {
     {
       apiId: "DocPage",
       displayName: "Doc page",
-      description: "One page of the documentation.",
+      description: "One page of the documentation. Pages nest under parent pages.",
       title: "title",
+      hierarchical: true,
       fields: [
         { apiId: "title", type: "string", required: true, filterable: true, searchable: true },
         {

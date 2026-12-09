@@ -20,27 +20,31 @@ import {
   makeManifest,
   mergeSchemas,
   NEUTRAL_LOCALE,
+  orderTerms,
 } from "@tessera/importers";
 import { applyPlan, fetchSchema, type Remote } from "./api";
 import { readBundlePath, untarGz, writeBundlePath } from "./bundleIo";
 import {
   exportAssets,
   exportEntries,
+  exportTerms,
   fetchExportHeader,
   type ImportEntryResult,
   importEntries,
+  importTerms,
   lookupAssets,
   uploadAsset,
 } from "./transferApi";
 
 export const TRANSFER_USAGE = `Export and import:
   tessera export --out <bundle.zip|dir> [--no-assets]
-      Writes the token's environment (schema, locales, entries in the token's stages, assets)
-      as a bundle. The token needs content:read.
+      Writes the token's environment (schema, locales, taxonomy terms, entries in the token's
+      stages with their place in hierarchies, assets) as a bundle. The token needs content:read.
   tessera import <bundle.zip|dir> [--project <slug>] [--env <apiId>] [--dry-run] [--yes]
-      Adds the bundle's models and fields to the token's environment, then its assets and
-      entries. Importing the same bundle again resumes: what was imported is skipped. The token
-      needs schema:write and every content permission.
+      Adds the bundle's models, fields and taxonomies to the token's environment, then its
+      assets, taxonomy terms (matched by apiId) and entries. Importing the same bundle again
+      resumes: what was imported is skipped. The token needs schema:write and every content
+      permission.
   tessera import --from <source> [<file>] [options]
       Converts another CMS's export and imports it; with --out, only writes the bundle.
       Sources: ${Object.entries(IMPORT_SOURCES)
@@ -128,6 +132,7 @@ export async function runExport(argv: string[]): Promise<number> {
   );
   process.stdout.write("\n");
   const assets: BundleAsset[] = await exportAssets(remote);
+  const terms = await exportTerms(remote);
   const bundle: Bundle = {
     manifest: makeManifest(
       {
@@ -137,18 +142,19 @@ export async function runExport(argv: string[]): Promise<number> {
         environment: header.environment,
         schemaVersion: header.schemaVersion,
       },
-      { schema: header.snapshot, entries, assets },
+      { schema: header.snapshot, entries, assets, terms },
     ),
     schema: header.snapshot,
     environment: header.settings,
     entries,
     assets,
+    terms,
     files: {},
   };
   if (!values["no-assets"]) await embedAssetFiles(bundle, (line) => console.log(line));
   await writeBundlePath(values.out, bundle);
   console.log(
-    `Wrote ${entries.length} entries, ${assets.length} assets and ${header.snapshot.models.length} models to ${values.out}.`,
+    `Wrote ${entries.length} entries, ${assets.length} assets, ${terms.length} taxonomy terms and ${header.snapshot.models.length} models to ${values.out}.`,
   );
   return 0;
 }
@@ -383,6 +389,7 @@ export async function runImport(argv: string[]): Promise<number> {
     `  Published: ${bundle.entries.filter((entry) => Object.keys(entry.documents).some((stage) => stage !== "DRAFT")).length}`,
   );
   log(`  Assets: ${bundle.assets.length}`);
+  if (bundle.terms?.length) log(`  Taxonomy terms: ${bundle.terms.length}`);
   if (missingLocales.length > 0) {
     log(
       `  ! ${where} has no locale ${missingLocales.join(", ")}: content in it is left out. Add the locale under Settings → Locales, or map it with --locale ${missingLocales[0]}=${target.settings.defaultLocale}.`,
@@ -459,6 +466,23 @@ export async function runImport(argv: string[]): Promise<number> {
   log(
     `Assets: ${uploaded} uploaded, ${bundle.assets.length - uploaded - failedAssets} already there${failedAssets ? `, ${failedAssets} without a file` : ""}.`,
   );
+
+  // Taxonomy terms before entries, parents first, so entries' tags point at them.
+  const terms = orderTerms(bundle.terms ?? []);
+  if (terms.length > 0) {
+    const counts = { created: 0, matched: 0, skipped: 0, failed: 0 };
+    const failedTerms: string[] = [];
+    for (let index = 0; index < terms.length; index += 200) {
+      for (const result of await importTerms(remote, source, terms.slice(index, index + 200))) {
+        counts[result.status]++;
+        if (result.status === "failed") failedTerms.push(`${result.id}: ${result.error}`);
+      }
+    }
+    log(
+      `Taxonomy terms: ${counts.created} created, ${counts.matched} matched by apiId, ${counts.skipped} already there, ${counts.failed} failed.`,
+    );
+    for (const failure of failedTerms.slice(0, 20)) log(`  ${failure}`);
+  }
 
   const size = Math.min(Math.max(Number(values.batch) || 25, 1), 50);
   const failures: ImportEntryResult[] = [];

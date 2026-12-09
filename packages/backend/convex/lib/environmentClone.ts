@@ -1,4 +1,4 @@
-import { type SchemaSnapshot, toApi, toStored } from "@tessera/core";
+import { MAX_HIERARCHY_DEPTH, type SchemaSnapshot, toApi, toStored } from "@tessera/core";
 import { collectLinks, mapLinks } from "@tessera/importers";
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "../_generated/api";
@@ -18,6 +18,11 @@ import { loadSnapshot } from "./snapshot";
  * references, embeds and asset links pointing at the clone's own entries and assets. What each
  * source id became is kept in `importMappings` (source `clone:<cloneId>`), so every batch is
  * idempotent and a failed clone resumes where it stopped. Entries in the trash aren't copied.
+ *
+ * Taxonomies and their terms are copied with the schema, keeping their stable ids like models
+ * and fields do: term ids are scoped by environment, so the clone's entries, `@` index rows and
+ * fields' subtrees (`rootTermId`) point at the clone's own terms without rewriting. Hierarchies
+ * keep each entry's position; parents are set to the clone's entries in the documents phase.
  */
 
 /** Rows per batch: assets and entry rows are cheap; documents carry index and reference rows. */
@@ -26,6 +31,8 @@ const ENTRY_BATCH = 100;
 const DOCUMENT_BATCH = 20;
 /** Settings tables are small; more rows than this aren't copied. */
 const SETTINGS_LIMIT = 500;
+/** Terms are copied in the clone's first transaction; more than this can't be. */
+const MAX_CLONE_TERMS = 8000;
 
 type Mapped = "entry" | "asset";
 
@@ -99,6 +106,24 @@ export async function startClone(
   ]);
   await insertCopies(ctx, "models", models, environmentId);
   await insertCopies(ctx, "enumerations", enumerations, environmentId);
+  const [taxonomies, terms] = await Promise.all([
+    ctx.db
+      .query("taxonomies")
+      .withIndex("by_env_taxonomyId", (q) => q.eq("environmentId", source._id))
+      .take(SETTINGS_LIMIT),
+    ctx.db
+      .query("taxonomyTerms")
+      .withIndex("by_env_termId", (q) => q.eq("environmentId", source._id))
+      .take(MAX_CLONE_TERMS + 1),
+  ]);
+  if (terms.length > MAX_CLONE_TERMS) {
+    fail(
+      "VALIDATION_FAILED",
+      `This environment has more than ${MAX_CLONE_TERMS} taxonomy terms, more than a clone copies`,
+    );
+  }
+  await insertCopies(ctx, "taxonomies", taxonomies, environmentId);
+  await insertCopies(ctx, "taxonomyTerms", terms, environmentId);
   const [glossaries, brandKits, publicAccess, workflows, previewUrls, views, freezes] =
     await Promise.all([
       ctx.db
@@ -145,6 +170,18 @@ export async function startClone(
     environmentId,
   );
   await insertCopies(ctx, "contentFreezes", freezes, environmentId);
+  // Remote sources keep their stable ids, so the cloned fields read them; their secrets are
+  // sealed per source id and copy as they are (docs/REMOTE-CONTENT.md). Caches stay behind.
+  const remoteSources = await ctx.db
+    .query("remoteSources")
+    .withIndex("by_env", (q) => q.eq("environmentId", source._id))
+    .take(SETTINGS_LIMIT);
+  await insertCopies(
+    ctx,
+    "remoteSources",
+    remoteSources.map(({ accessToken: _token, ...row }) => row),
+    environmentId,
+  );
 
   const now = Date.now();
   const cloneId = await ctx.db.insert("environmentClones", {
@@ -289,6 +326,8 @@ export async function cloneBatch(
           ? { firstPublishedAt: entry.firstPublishedAt }
           : {}),
         ...(entry.workflowStepId !== undefined ? { workflowStepId: entry.workflowStepId } : {}),
+        // Hierarchies: the parent follows in the documents phase, once every entry is mapped.
+        ...(entry.position !== undefined ? { position: entry.position } : {}),
       });
       await map.save("entry", entry._id, entryId);
       copied.entries += 1;
@@ -310,6 +349,18 @@ export async function cloneBatch(
       if (!entry) continue;
       const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
       if (!model) continue;
+      // Hierarchies: the entry and its ancestors get their parents before documents are
+      // written, so their index rows see the whole chain.
+      let current: Doc<"entries"> | null = source;
+      for (let depth = 0; current?.parentId !== undefined && depth < MAX_HIERARCHY_DEPTH; depth++) {
+        const copyId = await map.load("entry", current._id);
+        const parentCopyId = await map.load("entry", current.parentId);
+        const copy = copyId ? await ctx.db.get(copyId as Id<"entries">) : null;
+        // A copy with a parent was linked with its whole chain already.
+        if (!copy || !parentCopyId || copy.parentId !== undefined) break;
+        await ctx.db.patch(copy._id, { parentId: parentCopyId as Id<"entries"> });
+        current = await ctx.db.get(current.parentId);
+      }
       const docs = await ctx.db
         .query("entryDocuments")
         .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", source._id))

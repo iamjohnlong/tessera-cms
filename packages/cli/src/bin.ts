@@ -20,6 +20,7 @@ import { ENV_USAGE, runEnv, runQueries } from "./environments";
 import { loadConfig, loadMigration } from "./load";
 import { httpMigrationApi, runMigration } from "./migrate";
 import { planSchema } from "./plan";
+import { runLint, runSchema, SCHEMA_USAGE } from "./schemaTools";
 import { planSettings, settingsToConfig } from "./settings";
 import { remoteOf, runExport, runImport, TRANSFER_USAGE } from "./transfer";
 
@@ -34,6 +35,8 @@ Commands:
   queries  Persisted queries: push, list (see below)
   export   Write the environment's schema and content as a bundle
   import   Import a bundle, or another CMS's export, into the environment
+  lint     Check the schema's health (see below)
+  schema   Import models from another environment or a template (see below)
 
 Options:
   --config <path>  The config file (default: tessera.config.ts)
@@ -57,7 +60,9 @@ Migrations:
 
 ${ENV_USAGE}
 
-${TRANSFER_USAGE}`;
+${TRANSFER_USAGE}
+
+${SCHEMA_USAGE}`;
 
 const SETTINGS_KEYS = [
   "locales",
@@ -132,12 +137,19 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
   let schemaPlan = planSchema(live.snapshot, live.snapshot);
   if (config.models) {
     desired = resolveConfig(
-      { models: config.models, enumerations: config.enumerations },
+      {
+        models: config.models,
+        enumerations: config.enumerations,
+        taxonomies: config.taxonomies,
+      },
       live.snapshot,
     );
     schemaPlan = planSchema(live.snapshot, desired);
-  } else if (config.enumerations) {
-    throw new ConfigError("enumerations", "declare `models` too: the schema is managed as a whole");
+  } else if (config.enumerations || config.taxonomies) {
+    throw new ConfigError(
+      config.enumerations ? "enumerations" : "taxonomies",
+      "declare `models` too: the schema is managed as a whole",
+    );
   }
   const managesSettings = SETTINGS_KEYS.some((key) => config[key] !== undefined);
   let settingsRemote: RemoteSettings | null = null;
@@ -276,7 +288,9 @@ async function main(argv: string[]): Promise<number> {
         ? TRANSFER_USAGE
         : command === "env" || command === "queries"
           ? ENV_USAGE
-          : USAGE,
+          : command === "lint" || command === "schema"
+            ? SCHEMA_USAGE
+            : USAGE,
     );
     return 0;
   }
@@ -295,6 +309,10 @@ async function main(argv: string[]): Promise<number> {
       return await runEnv(rest);
     case "queries":
       return await runQueries(rest);
+    case "lint":
+      return await runLint(rest);
+    case "schema":
+      return await runSchema(rest);
     default:
       console.error(`Unknown command "${command}".\n\n${USAGE}`);
       return 1;

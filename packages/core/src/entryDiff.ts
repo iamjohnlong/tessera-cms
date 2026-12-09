@@ -8,6 +8,7 @@ import { isDeepEqual } from "./diff";
 import type { ApiData } from "./entryData";
 import { isComponentValue } from "./entryData";
 import type { FieldType } from "./fieldTypes";
+import { isExternalReferenceValue } from "./remote";
 import { parseRichText, type RichTextNode, richTextEmbeds, richTextToPlainText } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 import { isMissingValue } from "./validateEntry";
@@ -330,6 +331,9 @@ export function describeValue(field: FieldDef, snapshot: SchemaSnapshot, value: 
         ? (snapshot.models.find((model) => model.apiId === value.component)?.displayName ??
             value.component)
         : "Component";
+    case "externalReference":
+      if (isExternalReferenceValue(value)) return value.label ?? `${value.type} ${value.id}`;
+      break;
   }
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);

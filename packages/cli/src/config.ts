@@ -3,6 +3,8 @@ import {
   type ContentAction,
   type EnumerationDef,
   type FieldAccessLevel,
+  type FieldCondition,
+  type FieldConditionOp,
   type FieldConfig,
   type FieldDef,
   type FieldGroupKind,
@@ -13,19 +15,24 @@ import {
   newId,
   type Permission,
   pluralize,
+  type RemoteRequest,
   type SchemaSnapshot,
+  type TaxonomyDef,
   type Validations,
   type Visibility,
   type WebhookEvent,
 } from "@tessera/core";
 
 /**
- * Schema as code: `tessera.config.ts` exports `defineConfig({ models, enumerations })`.
+ * Schema as code: `tessera.config.ts` exports `defineConfig({ models, enumerations, taxonomies })`.
  *
  * Everything is named by apiId. Ids are optional: `tessera pull` writes them so renames stay
  * renames; an element without one is matched to the live schema by apiId, and gets a new id when
  * it's new. Flags default to off, visibility to readWrite, display names to the humanized apiId
  * and plural apiIds to the English plural.
+ *
+ * Taxonomies are declared without their terms: terms are data (docs/TAXONOMIES.md), edited in
+ * the Studio and carried between projects by `tessera export`/`import`, not by the config.
  */
 
 export interface FieldInput {
@@ -51,10 +58,62 @@ export interface FieldInput {
   enumeration?: string;
   /** Slug fields: the field the slug is made from, by apiId. */
   slugSource?: string;
+  /** Taxonomy fields (docs/TAXONOMIES.md): the taxonomy, by apiId. */
+  taxonomy?: string;
+  /** Taxonomy fields: only terms without children may be picked. */
+  leafOnly?: boolean;
+  /** Taxonomy fields: only this term (its id, `trm_…`, from the Studio) and the ones below. */
+  rootTerm?: string;
   /** Asset fields: MIME types an asset may have, like `image/*`. */
   mimeTypes?: string[];
+  /**
+   * Remote and external reference fields (docs/REMOTE-CONTENT.md): the remote source's id
+   * (`rsc_…`, from Settings → Remote sources) and the SDL type the field returns or picks.
+   */
+  remoteSource?: string;
+  remoteType?: string;
+  /** Remote fields: the request, templated with `{{doc.<apiId>}}`, `{{doc.id}}`, `{{locale}}`. */
+  remoteRequest?: RemoteRequest;
   /** The model's field group (tab or section) this field sits in, by apiId. */
   group?: string;
+  /** Conditional fields: shown in the Studio (and validated) only when this holds. */
+  showWhen?: ConditionInput;
+  /** Conditional fields: required to publish when this holds. */
+  requiredWhen?: ConditionInput;
+}
+
+/**
+ * A conditional-field rule on another field of the same model (or component), by apiId: `eq` and
+ * `not` take one value, `in` a list, `isEmpty`/`isNotEmpty` none. Enum values are named by apiId.
+ */
+export interface ConditionRuleInput {
+  field: string;
+  op: FieldConditionOp;
+  value?: unknown;
+}
+
+/** One rule, or rules that must `all` hold, or `any` one of which must. */
+export type ConditionInput =
+  | ConditionRuleInput
+  | { all: ConditionRuleInput[] }
+  | { any: ConditionRuleInput[] };
+
+/** A condition with its field apiIds resolved to ids by `fieldId`. */
+function resolveCondition(
+  input: ConditionInput,
+  fieldId: (apiId: string, path: string) => string,
+  path: string,
+): FieldCondition {
+  const [match, rules]: ["all" | "any", ConditionRuleInput[]] =
+    "all" in input ? ["all", input.all] : "any" in input ? ["any", input.any] : ["all", [input]];
+  return {
+    match,
+    rules: rules.map((rule) => ({
+      fieldId: fieldId(rule.field, path),
+      op: rule.op,
+      ...(rule.value !== undefined ? { value: rule.value } : {}),
+    })),
+  };
 }
 
 /**
@@ -83,6 +142,8 @@ export interface ModelInput {
   titleField?: string;
   /** Field groups in display order; fields name theirs with `group`. */
   groups?: GroupInput[];
+  /** Models only: entries get a parent entry and an order among siblings (docs/TAXONOMIES.md). */
+  hierarchical?: boolean;
   fields: FieldInput[];
 }
 
@@ -98,6 +159,14 @@ export interface EnumerationInput {
   displayName?: string;
   /** Values by apiId, or with an id and display name. */
   values: (string | EnumerationValueInput)[];
+}
+
+/** A taxonomy's definition; its terms are managed in the Studio (see the file comment). */
+export interface TaxonomyInput {
+  id?: string;
+  apiId: string;
+  displayName?: string;
+  description?: string;
 }
 
 /** A locale; `displayName` defaults to the code, `fallbacks` to none. */
@@ -229,6 +298,7 @@ export type PrunableSection =
 export interface TesseraConfig {
   models?: ModelInput[];
   enumerations?: EnumerationInput[];
+  taxonomies?: TaxonomyInput[];
   locales?: LocalesInput;
   stages?: StageInput[];
   roles?: RoleInput[];
@@ -243,16 +313,21 @@ export interface TesseraConfig {
 export interface SchemaConfig {
   models: ModelInput[];
   enumerations?: EnumerationInput[] | undefined;
+  taxonomies?: TaxonomyInput[] | undefined;
 }
 
 /** The settings sections of a config, as `pull` writes them. */
-export type SettingsConfig = Omit<TesseraConfig, "models" | "enumerations" | "prune">;
+export type SettingsConfig = Omit<
+  TesseraConfig,
+  "models" | "enumerations" | "taxonomies" | "prune"
+>;
 
 export const defineConfig = (config: TesseraConfig): TesseraConfig => config;
 export const defineModel = (model: ModelInput): ModelInput => model;
 export const defineField = (field: FieldInput): FieldInput => field;
 export const defineGroup = (group: GroupInput): GroupInput => group;
 export const defineEnumeration = (enumeration: EnumerationInput): EnumerationInput => enumeration;
+export const defineTaxonomy = (taxonomy: TaxonomyInput): TaxonomyInput => taxonomy;
 
 /** A config that names something the schema doesn't have, with where it's named. */
 export class ConfigError extends Error {
@@ -291,6 +366,7 @@ function idFor<T extends { id: string; apiId: string }>(
 export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): SchemaSnapshot {
   assertUnique(config.models, "models");
   assertUnique(config.enumerations ?? [], "enumerations");
+  assertUnique(config.taxonomies ?? [], "taxonomies");
   for (const model of config.models) {
     assertUnique(model.fields, `${model.apiId}.fields`);
     assertUnique(model.groups ?? [], `${model.apiId}.groups`);
@@ -334,6 +410,17 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
     if (!enumeration) throw new ConfigError(path, `no enumeration "${apiId}" in the config`);
     return enumeration.id;
   };
+  const taxonomies: TaxonomyDef[] = (config.taxonomies ?? []).map((input) => ({
+    id: idFor(input, current.taxonomies ?? [], "tax"),
+    apiId: input.apiId,
+    displayName: input.displayName ?? humanizeApiId(input.apiId),
+    ...(input.description !== undefined ? { description: input.description } : {}),
+  }));
+  const taxonomyId = (apiId: string, path: string) => {
+    const taxonomy = taxonomies.find((candidate) => candidate.apiId === apiId);
+    if (!taxonomy) throw new ConfigError(path, `no taxonomy "${apiId}" in the config`);
+    return taxonomy.id;
+  };
 
   const models: ModelDef[] = withIds.map(({ input, id }) => {
     const liveModel = current.models.find((model) => model.id === id);
@@ -365,8 +452,20 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
           ? { allowedComponentIds: field.components.map((c) => modelId(c, path)) }
           : {}),
         ...(field.enumeration ? { enumerationId: enumerationId(field.enumeration, path) } : {}),
+        ...(field.taxonomy ? { taxonomyId: taxonomyId(field.taxonomy, path) } : {}),
+        ...(field.leafOnly ? { leafOnly: true } : {}),
+        ...(field.rootTerm ? { rootTermId: field.rootTerm } : {}),
         ...(field.slugSource ? { slugSourceFieldId: fieldId(field.slugSource, path) } : {}),
+        ...(field.showWhen
+          ? { showWhen: resolveCondition(field.showWhen, fieldId, `${path}.showWhen`) }
+          : {}),
+        ...(field.requiredWhen
+          ? { requiredWhen: resolveCondition(field.requiredWhen, fieldId, `${path}.requiredWhen`) }
+          : {}),
         ...(field.mimeTypes ? { allowedMimeTypes: field.mimeTypes } : {}),
+        ...(field.remoteSource ? { remoteSourceId: field.remoteSource } : {}),
+        ...(field.remoteType ? { remoteType: field.remoteType } : {}),
+        ...(field.remoteRequest ? { remoteRequest: field.remoteRequest } : {}),
       };
       return {
         id: fieldIdOf,
@@ -394,6 +493,7 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
       displayName: input.displayName ?? humanizeApiId(input.apiId),
       ...(input.description !== undefined ? { description: input.description } : {}),
       kind: input.kind ?? "model",
+      ...(input.hierarchical ? { hierarchical: true } : {}),
       fields,
       ...(input.titleField
         ? { titleFieldId: fieldId(input.titleField, `${input.apiId}.titleField`) }
@@ -402,5 +502,6 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
     };
   });
 
-  return { models, enumerations };
+  // A snapshot has no `taxonomies` when there are none.
+  return { models, enumerations, ...(taxonomies.length > 0 ? { taxonomies } : {}) };
 }

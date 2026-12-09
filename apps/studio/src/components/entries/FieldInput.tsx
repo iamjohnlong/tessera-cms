@@ -23,7 +23,13 @@ import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
 import { Textarea } from "@ui-sdk/solid/textarea";
 import { For, Match, Show, Switch } from "solid-js";
 import { AssetField } from "~/components/assets/AssetField";
+import {
+  ExternalReferenceField,
+  RemoteFieldCard,
+  type SavedEntry,
+} from "~/components/remote/RemoteEntryFields";
 import { RichTextEditor } from "~/components/richtext/RichTextEditor";
+import { TaxonomyField } from "~/components/taxonomies/TaxonomyField";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { ComponentField } from "./ComponentField";
@@ -120,6 +126,8 @@ export function FieldInput(props: {
   addon?: JSX.Element;
   /** The value shown is a fallback locale's: this locale has none of its own. */
   inherited?: boolean | undefined;
+  /** The saved entry, for remote fields' previews; absent inside components and for new entries. */
+  entry?: SavedEntry | null;
 }) {
   const workspace = useWorkspace();
   const widget = () => widgetOf(props.field);
@@ -174,6 +182,36 @@ export function FieldInput(props: {
           onValueChange={props.onValueChange}
           addon={props.addon}
           dir={dir()}
+        />
+      </Match>
+      <Match when={widget() === "taxonomy"}>
+        <TaxonomyField
+          {...common()}
+          field={props.field}
+          locale={props.locale}
+          value={props.value}
+          onValueChange={props.onValueChange}
+          addon={props.addon}
+        />
+      </Match>
+      <Match when={widget() === "remote"}>
+        <RemoteFieldCard
+          field={props.field}
+          name={props.path}
+          locale={props.locale}
+          description={props.field.description}
+          entry={props.entry ?? null}
+          addon={props.addon}
+        />
+      </Match>
+      <Match when={widget() === "externalReference"}>
+        <ExternalReferenceField
+          {...common()}
+          field={props.field}
+          locale={props.locale}
+          value={props.value}
+          onValueChange={props.onValueChange}
+          addon={props.addon}
         />
       </Match>
       <Match when={widget() === "component"}>

@@ -12,6 +12,7 @@ import { MembersSection } from "~/components/settings/MembersSection";
 import { PersistedQueriesSection } from "~/components/settings/PersistedQueriesSection";
 import { PreviewSection } from "~/components/settings/PreviewSection";
 import { PublicApiSection } from "~/components/settings/PublicApiSection";
+import { RemoteSourcesSection } from "~/components/settings/RemoteSourcesSection";
 import { RolesSection } from "~/components/settings/RolesSection";
 import { StagesSection } from "~/components/settings/StagesSection";
 import { TransferSection } from "~/components/settings/TransferSection";
@@ -31,6 +32,7 @@ const SECTION_IDS = [
   "roles",
   "api-tokens",
   "webhooks",
+  "remote-sources",
   "public-api",
   "persisted-queries",
   "audit-log",
@@ -98,6 +100,13 @@ const SECTIONS: {
     id: "webhooks",
     label: "Webhooks",
     icon: "zap",
+    group: "Integrations",
+    permission: "settings:read",
+  },
+  {
+    id: "remote-sources",
+    label: "Remote sources",
+    icon: "database",
     group: "Integrations",
     permission: "settings:read",
   },
@@ -237,6 +246,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "webhooks"}>
               <WebhooksSection />
+            </Match>
+            <Match when={active() === "remote-sources"}>
+              <RemoteSourcesSection />
             </Match>
             <Match when={active() === "public-api"}>
               <PublicApiSection />

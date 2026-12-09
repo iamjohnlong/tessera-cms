@@ -12,6 +12,7 @@ export const defineModel = (model) => model;
 export const defineField = (field) => field;
 export const defineGroup = (group) => group;
 export const defineEnumeration = (enumeration) => enumeration;
+export const defineTaxonomy = (taxonomy) => taxonomy;
 export const defineMigration = (migration) => migration;
 `;
 
@@ -57,6 +58,9 @@ export async function loadConfig(path: string): Promise<TesseraConfig> {
     ("models" in config && !Array.isArray(config.models))
   ) {
     throw new Error(`${path} must \`export default defineConfig({ models: [...], ... })\``);
+  }
+  if ("taxonomies" in config && !Array.isArray(config.taxonomies)) {
+    throw new Error(`${path}: \`taxonomies\` must be a list of defineTaxonomy({ apiId, ... })`);
   }
   return config as TesseraConfig;
 }

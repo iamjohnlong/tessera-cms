@@ -69,6 +69,9 @@ export const TYPE_LABELS: Record<FieldType, string> = {
   email: "Email",
   url: "URL",
   asset: "Asset",
+  taxonomy: "Taxonomy",
+  remote: "Remote data",
+  externalReference: "External reference",
 };
 
 /** Colour families for type chips, so related types read as related. */
@@ -131,6 +134,12 @@ export const TYPE_META: Record<
     group: "number",
     description: "One of a fixed set of values",
   },
+  taxonomy: {
+    icon: "tag",
+    tone: "choice",
+    group: "number",
+    description: "Terms from a taxonomy tree",
+  },
   color: { icon: "sparkles", tone: "choice", group: "number", description: "A hex colour" },
   date: { icon: "calendar", tone: "time", group: "time", description: "A calendar day" },
   datetime: { icon: "clock", tone: "time", group: "time", description: "A moment in UTC" },
@@ -154,4 +163,16 @@ export const TYPE_META: Record<
     description: "Embedded groups of fields",
   },
   json: { icon: "braces", tone: "data", group: "data", description: "Any JSON value" },
+  remote: {
+    icon: "database",
+    tone: "data",
+    group: "data",
+    description: "Data fetched from a REST or GraphQL API",
+  },
+  externalReference: {
+    icon: "box",
+    tone: "relation",
+    group: "relation",
+    description: "A record picked from an external API",
+  },
 };

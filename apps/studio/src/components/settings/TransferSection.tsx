@@ -5,6 +5,7 @@ import {
   type Bundle,
   type BundleAsset,
   type BundleEntry,
+  type BundleTerm,
   bundleFiles,
   makeManifest,
   zipFiles,
@@ -106,6 +107,17 @@ export function TransferSection() {
         if (page.isDone) break;
         cursor = page.continueCursor;
       }
+      // Taxonomy terms (docs/TAXONOMIES.md): a few pages at most.
+      const terms: BundleTerm[] = [];
+      for (let cursor: string | null = null; ; ) {
+        const page: FunctionReturnType<typeof api.transfer.exportTermsPage> = await client.query(
+          api.transfer.exportTermsPage,
+          { environmentId, paginationOpts: { cursor, numItems: PAGE } },
+        );
+        terms.push(...page.terms);
+        if (page.isDone) break;
+        cursor = page.continueCursor;
+      }
       const where = `${header.project ?? workspace().project.slug}/${header.environment}`;
       const bundle: Bundle = {
         manifest: makeManifest(
@@ -116,12 +128,13 @@ export function TransferSection() {
             environment: header.environment,
             schemaVersion: header.schemaVersion,
           },
-          { schema: header.snapshot, entries, assets },
+          { schema: header.snapshot, entries, assets, terms },
         ),
         schema: header.snapshot,
         environment: header.settings,
         entries,
         assets,
+        terms,
         files: {},
       };
       if (includeFiles()) {

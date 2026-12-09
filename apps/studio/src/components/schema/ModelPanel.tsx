@@ -8,7 +8,7 @@ import {
   pluralize,
   toModelApiId,
 } from "@tessera/core";
-import { Badge, Card, EmptyState, Icon, SelectField, TextField } from "@tessera/ui";
+import { Badge, Card, EmptyState, Icon, SelectField, SwitchField, TextField } from "@tessera/ui";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";
 import { createForm } from "~/lib/form";
@@ -268,6 +268,9 @@ export function ModelDetail(props: { model: ModelDef }) {
               <Badge tone={props.model.kind === "model" ? "neutral" : "info"}>
                 {KIND_LABELS[props.model.kind]}
               </Badge>
+              <Show when={props.model.hierarchical}>
+                <Badge tone="info">Hierarchical</Badge>
+              </Show>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span class="flex items-center gap-1.5">
@@ -487,6 +490,8 @@ interface ModelFormValues extends Record<string, unknown> {
   description: string;
   kind: ModelKind;
   titleFieldId: string | null;
+  /** Hierarchies (MOD-16): entries nest under a parent entry of the same model. */
+  hierarchical: boolean;
 }
 
 /**
@@ -509,6 +514,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
     description: props.model?.description ?? "",
     kind: props.model?.kind ?? props.kind ?? "model",
     titleFieldId: props.model?.titleFieldId ?? null,
+    hierarchical: props.model?.hierarchical ?? false,
   });
 
   const form = createForm<ModelFormValues>({
@@ -525,6 +531,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
         ...(props.model?.groups ? { groups: props.model.groups } : {}),
         ...(description ? { description } : {}),
         ...(values.titleFieldId ? { titleFieldId: values.titleFieldId } : {}),
+        ...(values.kind === "model" && values.hierarchical ? { hierarchical: true } : {}),
       };
       const snapshot = workspace().snapshot;
       const models = props.model
@@ -671,6 +678,31 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
             </p>
           </FormSection>
         )}
+      </Show>
+      <Show when={kind() === "model"}>
+        <FormSection
+          title="Hierarchy"
+          description="For pages and folders: each entry can sit under a parent entry, with breadcrumbs and a full path in the API."
+        >
+          <div class="rounded-lg border border-line px-3.5 py-3">
+            <SwitchField
+              label="Hierarchical"
+              description="Entries get a parent, an order among their siblings, and a path from their slugs."
+              checked={form.values().hierarchical}
+              onCheckedChange={(checked) => form.setValue("hierarchical", checked)}
+            />
+          </div>
+          <Show when={props.model?.hierarchical && !form.values().hierarchical}>
+            <p
+              role="alert"
+              class="m-0 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              <Icon name="triangleAlert" class="mt-px size-3.5 shrink-0" />
+              Turning the hierarchy off moves every entry back to the top level. Their parents and
+              order are lost; you'll be asked to confirm.
+            </p>
+          </Show>
+        </FormSection>
       </Show>
       <IssueList issues={issues()} />
     </SchemaDrawer>

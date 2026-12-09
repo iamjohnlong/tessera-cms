@@ -18,6 +18,8 @@ import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graph
 import { lockdownRefusal } from "./lib/persistedQueries";
 import { type PublicModels, publicReader, publicStages, publicTargetV } from "./lib/publicAccess";
 import { maxQueryDepth } from "./lib/rateLimits";
+import { type RemoteNeeds, remoteArgs, remoteNeedsV } from "./lib/remoteCalls";
+import { LIVE_UNAVAILABLE, remoteContextFor } from "./lib/remoteContent";
 import { loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
@@ -73,12 +75,14 @@ async function run(
   },
   request: GraphQLRequest,
   writer?: GraphQLContext["writer"],
-): Promise<{ status: number; body: string }> {
+  /** Set by the HTTP endpoint, which fetches remote data: the results so far (JSON text). */
+  remoteFetch?: { results: string | undefined },
+): Promise<{ status: number; body: string; remote: RemoteNeeds | null }> {
   // Persisted queries: under lockdown, tokens and public reads run only registered queries;
   // the Studio's playground (a member) is exempt (lib/persistedQueries.ts).
   if (access.principal?.kind !== "user") {
     const refusal = await lockdownRefusal(ctx, environment._id, request.query);
-    if (refusal) return refusal;
+    if (refusal) return { ...refusal, remote: null };
   }
   let document: DocumentNode | undefined;
   try {
@@ -92,6 +96,7 @@ async function run(
     return {
       status: 400,
       body: errorBody(`The query nests deeper than ${maxDepth} levels`, "QUERY_TOO_DEEP"),
+      remote: null,
     };
   }
   let variableValues: Record<string, unknown> | undefined;
@@ -103,7 +108,11 @@ async function run(
       parsed = undefined;
     }
     if (typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { status: 400, body: errorBody("variables must be a JSON object", "BAD_REQUEST") };
+      return {
+        status: 400,
+        body: errorBody("variables must be a JSON object", "BAD_REQUEST"),
+        remote: null,
+      };
     }
     variableValues = parsed === null ? undefined : Object.fromEntries(Object.entries(parsed));
   }
@@ -111,6 +120,15 @@ async function run(
   const guard = access.principal
     ? await contentGuard(ctx, { environment, principal: access.principal, snapshot })
     : undefined;
+  // Remote sources (docs/REMOTE-CONTENT.md): their types are part of the schema; their data is
+  // fetched only by the HTTP endpoint's action, which runs the request again with the results.
+  const remote = await remoteContextFor(
+    ctx,
+    environment._id,
+    remoteFetch?.results,
+    remoteFetch && !writer ? undefined : LIVE_UNAVAILABLE,
+  );
+  const sources = [...remote.sources.values()];
   const key = JSON.stringify([
     environment._id,
     environment.schemaVersion,
@@ -118,10 +136,16 @@ async function run(
     environment.locales,
     environment.stages.map((stage) => stage.apiId),
     access.publicModels ?? null,
+    sources.map((source) => [source._id, source.updatedAt]),
   ]);
   let schema = schemas.get(key);
   if (!schema) {
-    schema = buildContentSchema(environment, snapshot, access.publicModels);
+    try {
+      schema = buildContentSchema(environment, snapshot, access.publicModels, sources);
+    } catch {
+      // A source's type names clash with the API's own: serve the API without remote types.
+      schema = buildContentSchema(environment, snapshot, access.publicModels);
+    }
     if (schemas.size >= SCHEMA_CACHE_SIZE) {
       const oldest = schemas.keys().next().value;
       if (oldest !== undefined) schemas.delete(oldest);
@@ -142,11 +166,13 @@ async function run(
       ...(writer ? { writer } : {}),
       views: new Map(),
       ...(guard ? { guard } : {}),
+      remote,
     } satisfies GraphQLContext,
   });
   return {
     status: result.data === undefined && result.errors ? 400 : 200,
     body: JSON.stringify(result),
+    remote: remote.needs(),
   };
 }
 
@@ -171,16 +197,19 @@ async function tokenEnvironment(
 
 /** One HTTP request; also reports whether the token's `lastUsedAt` is due for a refresh. */
 export const execute = internalQuery({
-  args: { token: v.string(), ...requestArgs },
+  args: { token: v.string(), ...requestArgs, ...remoteArgs },
   returns: v.object({
     status: v.number(),
     body: v.string(),
     touchTokenId: v.union(v.id("apiTokens"), v.null()),
+    remote: remoteNeedsV,
   }),
-  handler: async (ctx, { token: secret, ...request }) => {
+  handler: async (ctx, { token: secret, remoteResults, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
-    if ("status" in auth) return { ...auth, touchTokenId: null };
-    const result = await run(ctx, auth.environment, tokenAccess(auth.token), request);
+    if ("status" in auth) return { ...auth, touchTokenId: null, remote: null };
+    const result = await run(ctx, auth.environment, tokenAccess(auth.token), request, undefined, {
+      results: remoteResults,
+    });
     return { ...result, touchTokenId: isLastUseStale(auth.token) ? auth.token._id : null };
   },
 });
@@ -190,14 +219,15 @@ export const execute = internalQuery({
  * their public stages. Answers 401 like any tokenless request when nothing there is public.
  */
 export const executePublic = internalQuery({
-  args: { target: publicTargetV, ...requestArgs },
-  returns: v.object({ status: v.number(), body: v.string() }),
-  handler: async (ctx, { target, ...request }) => {
+  args: { target: publicTargetV, ...requestArgs, ...remoteArgs },
+  returns: v.object({ status: v.number(), body: v.string(), remote: remoteNeedsV }),
+  handler: async (ctx, { target, remoteResults, ...request }) => {
     const reader = await publicReader(ctx, target);
     if (!reader) {
       return {
         status: 401,
         body: errorBody("Send an API token as `Authorization: Bearer <token>`", "UNAUTHENTICATED"),
+        remote: null,
       };
     }
     return await run(
@@ -205,6 +235,8 @@ export const executePublic = internalQuery({
       reader.environment,
       { stages: publicStages(reader.models), publicModels: reader.models },
       request,
+      undefined,
+      { results: remoteResults },
     );
   },
 });
@@ -218,13 +250,14 @@ export const executeMutation = internalMutation({
     if ("status" in auth) return auth;
     const { token, environment } = auth;
     if (isLastUseStale(token)) await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
-    return await run(
+    const { status, body } = await run(
       ctx,
       environment,
       tokenAccess(token),
       request,
       writerOf(ctx, `${TOKEN_ACTOR}${token._id}`, token.permissions),
     );
+    return { status, body };
   },
 });
 

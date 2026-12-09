@@ -71,6 +71,7 @@ describe("MCP server", () => {
     const { result } = await rpc("tools/list");
     expect(result.tools.map((tool: { name: string }) => tool.name)).toEqual([
       "get_schema",
+      "list_terms",
       "find_entries",
       "get_entry",
     ]);
@@ -137,5 +138,65 @@ describe("MCP server", () => {
 
     const bad = await call("propose_schema_change", { title: "x", ops: [{ op: "nonsense" }] });
     expect(bad.isError).toBe(true);
+  });
+
+  it("describes taxonomies with their terms and hierarchical models, and lists all terms", async () => {
+    const t = newBackend();
+    const { call, owner, environmentId } = await setupMcp(t, ["content:read"]);
+    await changeSchema(owner, environmentId, [
+      { op: "createTaxonomy", taxonomy: { id: "tax_topics", apiId: "Topics", displayName: "T" } },
+      {
+        op: "createModel",
+        model: {
+          id: "mdl_doc",
+          apiId: "Doc",
+          pluralApiId: "Docs",
+          displayName: "Doc",
+          kind: "model",
+          hierarchical: true,
+          fields: [
+            field({
+              id: "fld_topic",
+              apiId: "topic",
+              type: "taxonomy",
+              filterable: true,
+              config: { taxonomyId: "tax_topics", leafOnly: true },
+            }),
+          ],
+        },
+      },
+    ]);
+    const term = (apiId: string, parentId: string | null) =>
+      owner.mutation(api.taxonomies.createTerm, {
+        environmentId,
+        taxonomyId: "tax_topics",
+        parentId,
+        name: apiId,
+        apiId,
+      });
+    const tech = await term("tech", null);
+    const web = await term("web", tech);
+
+    const schema = (await call("get_schema")).data;
+    const doc = schema.models.find((model: { apiId: string }) => model.apiId === "Doc");
+    expect(doc).toMatchObject({
+      hierarchical: true,
+      fields: [{ apiId: "topic", type: "taxonomy", taxonomy: "Topics", leafOnly: true }],
+    });
+    expect(schema.taxonomies).toEqual([
+      {
+        apiId: "Topics",
+        terms: [
+          { id: tech, apiId: "tech", name: "tech", parentId: null },
+          { id: web, apiId: "web", name: "web", parentId: tech },
+        ],
+        truncated: false,
+      },
+    ]);
+    expect(schema.taxonomyIds).toEqual({ Topics: "tax_topics" });
+
+    const listed = await call("list_terms", { taxonomy: "Topics" });
+    expect(listed.data.terms.map((t2: { apiId: string }) => t2.apiId)).toEqual(["tech", "web"]);
+    expect((await call("list_terms", { taxonomy: "Nope" })).isError).toBe(true);
   });
 });

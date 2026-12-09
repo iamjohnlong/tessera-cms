@@ -73,8 +73,13 @@ Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`
 | Enumeration                                     | the enumeration's enum type                                                                           |
 | Reference, Component                            | the target type, or a union `<Model><Field>Union` when several are allowed                            |
 | Asset                                           | `Asset`                                                                                               |
+| Taxonomy                                        | `TaxonomyTerm { id apiId name taxonomy parent ancestors path }`                                       |
+| Remote data                                     | the source's prefixed type, e.g. `ShopProduct` (fetched, see [Remote content](./REMOTE-CONTENT.md))   |
+| External reference                              | `<Prefix><Type>Reference { id source type label record }`; `record` is fetched by id                  |
 
-List fields are lists. Fields are nullable, since drafts may lack required values.
+List fields are lists. Fields are nullable, since drafts may lack required values. [Conditional fields](./SCHEMA.md#conditional-fields) are returned as stored, whether their condition shows them in the Studio or not.
+
+A [taxonomy](./TAXONOMIES.md#taxonomies-mod-07-ft-17) field returns its terms: `name` follows `locales`, `path` is the term apiIds from the root down (`tech/web/frontend`). Writes take term apiIds or ids. Entries of a [hierarchical](./TAXONOMIES.md#hierarchies-mod-16) model also have `parent`, `children` (in order), `ancestors` (top level first, for breadcrumbs) and `path` (`/docs/guides/install`, from the slugs, in the stage read). Entries are moved in the tree in the Studio; the Content API reads the structure but doesn't change it.
 
 **Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (to http(s) and mailto addresses, or paths starting with `/`, `#` or `?`), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
 
@@ -185,7 +190,7 @@ The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_U
 | `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                              |
 | `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                              |
 
-Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`). Writes take `locale` for localized fields. An entry looks like this:
+Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. An entry looks like this:
 
 ```json
 {
@@ -229,6 +234,11 @@ curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22
 | `field: { … }`                                                                                        | a component field                                                                 | its component matches the nested filter; `field: null` matches an empty field          |
 | `field_some`, `_every`, `_none: { … }`                                                                | a list of components (blocks)                                                     | at least one, every (also true for none), or no component matches                      |
 | `_search`                                                                                             | models with searchable fields                                                     | full-text search, see below                                                            |
+| `field: "web"`, `_not`, `_in`, `_not_in`; `_contains_some`, `_contains_all`, `_contains_none` (lists) | taxonomy fields (terms by apiId or id)                                            | that term exactly, or the listed terms                                                 |
+| `field_descendants_of: "tech"`                                                                        | taxonomy fields                                                                   | the term itself or any term below it                                                   |
+| `parent: "<entry id>"`, `parent: null`                                                                | hierarchical models                                                               | the entry's children, or the top-level entries                                         |
+| `_descendants_of: "<entry id>"`                                                                       | hierarchical models                                                               | every entry below that one (not the entry itself)                                      |
+| `path: "/docs/guides"`                                                                                | hierarchical models                                                               | the entry at that path in the stage read                                               |
 
 ```graphql
 {
@@ -265,9 +275,10 @@ curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKE
 **How filters run, and their limits.** One top-level filter that an index answers picks the candidates: `id`/`id_in`, equality on a unique field, `_search`, then equality, `_in`, `_contains_some`, `_contains_all` or a range on a **filterable** field. Every other filter is checked on the candidates once they're loaded. Text, case-insensitive, rich text, length and component filters never use an index, even on filterable fields. Without an index filter, every entry of the model in the stage is a candidate.
 
 - A request that would check more than 1,000 entries fails with `QUERY_TOO_BROAD` (HTTP 400 over REST) instead of answering with part of the result. So does an index filter matching more than 1,000 entries, or a `_search` whose words appear in more than 1,000 (the search index finds entries holding any of the words; fewer, rarer words find fewer). Add an equality, list or range filter on a filterable field, or a `_search`.
-- Equality, `_in`, range filters and `orderBy` need a **filterable** field: String, Slug, Email, URL, numbers, booleans, dates, date-times and enumerations can be marked filterable (Schema → field).
+- Equality, `_in`, range filters and `orderBy` need a **filterable** field: String, Slug, Email, URL, numbers, booleans, dates, date-times and enumerations can be marked filterable (Schema → field). Taxonomy fields are always filterable.
+- Taxonomy and hierarchy filters are indexed equalities, so they pick candidates like equality on a filterable field: `_descendants_of` looks up one index row per tagged term and ancestor (see [how it stays fast](./TAXONOMIES.md#taxonomies-mod-07-ft-17)).
 - A role's hidden fields can't be filtered on (`BAD_REQUEST`), and entries the role can't read match nothing.
-- Not available yet: `_descendants_of` (taxonomies and hierarchies don't exist yet), `_similar` (semantic search arrives with AI search) and filters through references.
+- Not available yet: `_similar` (semantic search arrives with AI search) and filters through references.
 
 ## JavaScript client and live queries
 

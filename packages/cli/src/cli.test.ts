@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describeOp, EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera/core";
+import { applyOps, describeOp, EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
@@ -173,5 +173,92 @@ describe("schema as code", () => {
         EMPTY_SNAPSHOT,
       ),
     ).toThrow('Post.title: no group "seo" in Post');
+  });
+
+  it("pulls, plans and applies taxonomies, taxonomy fields and hierarchical models", async () => {
+    const field = {
+      list: false,
+      required: false,
+      unique: false,
+      localized: false,
+      visibility: "readWrite" as const,
+      searchable: false,
+    };
+    const snapshot = applyOps(EMPTY_SNAPSHOT, [
+      {
+        op: "createTaxonomy",
+        taxonomy: { id: "tax_topics", apiId: "Topics", displayName: "Subjects" },
+      },
+      {
+        op: "createModel",
+        model: {
+          id: "mdl_doc",
+          apiId: "Doc",
+          pluralApiId: "Docs",
+          displayName: "Doc",
+          kind: "model",
+          hierarchical: true,
+          fields: [
+            {
+              ...field,
+              id: "fld_topic",
+              apiId: "topic",
+              displayName: "Topic",
+              type: "taxonomy",
+              filterable: true,
+              config: { taxonomyId: "tax_topics", leafOnly: true, rootTermId: "trm_tech" },
+            },
+          ],
+        },
+      },
+    ]);
+    const source = printConfig(snapshot);
+    expect(source).toContain('taxonomies: [{ id: "tax_topics", apiId: "Topics"');
+    expect(source).toContain("hierarchical: true");
+    expect(source).toContain('taxonomy: "Topics",\n          leafOnly: true,\n          rootTerm');
+    const config = await load(source);
+    expect(resolveConfig(config, snapshot)).toEqual(snapshot);
+    expect(planSchema(snapshot, resolveConfig(config, snapshot)).ops).toEqual([]);
+
+    // Written by hand, without ids: matched by apiId; changes plan as updates.
+    const handWritten = await load(`
+      import { defineConfig, defineTaxonomy } from "@tessera/cli";
+      export default defineConfig({
+        taxonomies: [defineTaxonomy({ apiId: "Topics", description: "What it's about" })],
+        models: [{
+          apiId: "Doc",
+          fields: [{ apiId: "topic", type: "taxonomy", filterable: true, taxonomy: "Topics" }],
+        }],
+      });
+    `);
+    const desired = resolveConfig(handWritten, snapshot);
+    expect(planSchema(snapshot, desired).ops.map((op) => op.op)).toEqual([
+      "updateTaxonomy",
+      "updateField",
+      "updateModel",
+    ]);
+    expect(desired.taxonomies).toEqual([
+      { id: "tax_topics", apiId: "Topics", displayName: "Topics", description: "What it's about" },
+    ]);
+    expect(desired.models[0]?.hierarchical).toBeUndefined();
+    expect(desired.models[0]?.fields[0]?.config).toEqual({ taxonomyId: "tax_topics" });
+    // Turning the hierarchy off drops every entry's parent, so it's destructive.
+    expect(planSchema(snapshot, desired).destructive).not.toEqual([]);
+  });
+
+  it("names a taxonomy a field refers to but the config doesn't declare", () => {
+    expect(() =>
+      resolveConfig(
+        {
+          models: [
+            {
+              apiId: "Post",
+              fields: [{ apiId: "topic", type: "taxonomy", filterable: true, taxonomy: "Tags" }],
+            },
+          ],
+        },
+        EMPTY_SNAPSHOT,
+      ),
+    ).toThrow('Post.topic: no taxonomy "Tags" in the config');
   });
 });

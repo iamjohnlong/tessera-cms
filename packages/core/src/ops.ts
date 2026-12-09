@@ -8,6 +8,7 @@ import {
   fieldGroupKindV,
   modelDefV,
   modelKindV,
+  taxonomyDefV,
   validationsV,
   visibilityV,
 } from "./schemaTypes";
@@ -50,12 +51,20 @@ export const modelPatchV = v.object({
   displayName: v.optional(v.string()),
   description: v.optional(v.union(v.string(), v.null())),
   titleFieldId: v.optional(v.union(v.string(), v.null())),
+  /** Turning a hierarchy off drops every entry's parent, so it counts as destructive. */
+  hierarchical: v.optional(v.union(v.boolean(), v.null())),
 });
 
 export const enumerationPatchV = v.object({
   apiId: v.optional(v.string()),
   displayName: v.optional(v.string()),
   values: v.optional(v.array(enumerationValueV)),
+});
+
+export const taxonomyPatchV = v.object({
+  apiId: v.optional(v.string()),
+  displayName: v.optional(v.string()),
+  description: v.optional(v.union(v.string(), v.null())),
 });
 
 export const schemaOpV = v.union(
@@ -99,10 +108,15 @@ export const schemaOpV = v.union(
     patch: enumerationPatchV,
   }),
   v.object({ op: v.literal("deleteEnumeration"), enumerationId: v.string() }),
+  /** Taxonomy definitions; their terms are data (docs/TAXONOMIES.md). Deleting one deletes its terms. */
+  v.object({ op: v.literal("createTaxonomy"), taxonomy: taxonomyDefV }),
+  v.object({ op: v.literal("updateTaxonomy"), taxonomyId: v.string(), patch: taxonomyPatchV }),
+  v.object({ op: v.literal("deleteTaxonomy"), taxonomyId: v.string() }),
 );
 
 export type FieldPatch = Infer<typeof fieldPatchV>;
 export type ModelPatch = Infer<typeof modelPatchV>;
 export type GroupPatch = Infer<typeof groupPatchV>;
 export type EnumerationPatch = Infer<typeof enumerationPatchV>;
+export type TaxonomyPatch = Infer<typeof taxonomyPatchV>;
 export type SchemaOp = Infer<typeof schemaOpV>;

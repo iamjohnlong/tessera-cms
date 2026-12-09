@@ -1,18 +1,22 @@
 import { MIME_PATTERN } from "./assets";
+import { checkFieldConditions, pruneConditions, renameConditionValues } from "./conditions";
 import {
   INDEXABLE_TYPES,
   NON_LOCALIZABLE_TYPES,
   SEARCHABLE_TYPES,
   UNIQUE_CAPABLE_TYPES,
 } from "./fieldTypes";
+import { HIERARCHY_FIELD_API_IDS } from "./hierarchy";
 import { API_ID_PATTERN, RESERVED_FIELD_API_IDS, RESERVED_MODEL_API_IDS } from "./ids";
 import type { SchemaOp } from "./ops";
+import { remoteFieldProblems } from "./remote";
 import type {
   EnumerationDef,
   FieldDef,
   FieldGroupDef,
   ModelDef,
   SchemaSnapshot,
+  TaxonomyDef,
 } from "./schemaTypes";
 
 export const MAX_FIELDS_PER_MODEL = 500;
@@ -48,6 +52,7 @@ export interface AppliedOps {
   touchedBy: Map<string, number>;
   deletedModels: Map<string, Deletion>;
   deletedEnumerations: Map<string, Deletion>;
+  deletedTaxonomies: Map<string, Deletion>;
 }
 
 /**
@@ -63,6 +68,7 @@ export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): Sc
       applied.touchedBy,
       applied.deletedModels,
       applied.deletedEnumerations,
+      applied.deletedTaxonomies,
     ),
   ];
   if (issues.length > 0) throw new SchemaError(issues);
@@ -76,6 +82,7 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
   const touchedBy = new Map<string, number>();
   const deletedModels = new Map<string, Deletion>();
   const deletedEnumerations = new Map<string, Deletion>();
+  const deletedTaxonomies = new Map<string, Deletion>();
 
   const applyOp = (op: SchemaOp, opIndex: number) => {
     const fail = (path: string, message: string): void => {
@@ -154,6 +161,8 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
         for (const field of model.fields) {
           if (field.config?.slugSourceFieldId === op.fieldId) delete field.config.slugSourceFieldId;
         }
+        // Conditional fields: rules on the deleted field go (conditions.ts).
+        pruneConditions(model, op.fieldId);
         touchedBy.set(model.id, opIndex);
         return;
       }
@@ -265,7 +274,15 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
             `Enumeration "${op.enumerationId}" not found`,
           );
         }
+        // Conditional fields: conditions follow renamed values (same value id, new apiId).
+        const renamed = new Map(
+          (op.patch.values ?? []).flatMap((value): [string, string][] => {
+            const before = enumeration.values.find((old) => old.id === value.id);
+            return before && before.apiId !== value.apiId ? [[before.apiId, value.apiId]] : [];
+          }),
+        );
         assignPatch(enumeration, op.patch);
+        renameConditionValues(next, enumeration.id, renamed);
         touchedBy.set(enumeration.id, opIndex);
         return;
       }
@@ -282,10 +299,44 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
         deletedEnumerations.set(enumeration.id, { opIndex, apiId: enumeration.apiId });
         return;
       }
+      case "createTaxonomy": {
+        const taxonomies = next.taxonomies ?? [];
+        if (taxonomies.some((taxonomy) => taxonomy.id === op.taxonomy.id)) {
+          return fail(
+            `taxonomies.${op.taxonomy.apiId}`,
+            `Taxonomy id "${op.taxonomy.id}" already exists`,
+          );
+        }
+        taxonomies.push(structuredClone(op.taxonomy));
+        next.taxonomies = taxonomies;
+        touchedBy.set(op.taxonomy.id, opIndex);
+        return;
+      }
+      case "updateTaxonomy": {
+        const taxonomy = next.taxonomies?.find((candidate) => candidate.id === op.taxonomyId);
+        if (!taxonomy) {
+          return fail(`taxonomies.${op.taxonomyId}`, `Taxonomy "${op.taxonomyId}" not found`);
+        }
+        assignPatch(taxonomy, op.patch);
+        touchedBy.set(taxonomy.id, opIndex);
+        return;
+      }
+      case "deleteTaxonomy": {
+        const taxonomies = next.taxonomies ?? [];
+        const index = taxonomies.findIndex((candidate) => candidate.id === op.taxonomyId);
+        const taxonomy = taxonomies[index];
+        if (!taxonomy) {
+          return fail(`taxonomies.${op.taxonomyId}`, `Taxonomy "${op.taxonomyId}" not found`);
+        }
+        taxonomies.splice(index, 1);
+        if (taxonomies.length === 0) delete next.taxonomies;
+        deletedTaxonomies.set(taxonomy.id, { opIndex, apiId: taxonomy.apiId });
+        return;
+      }
     }
   };
   for (const [opIndex, op] of ops.entries()) applyOp(op, opIndex);
-  return { next, issues, touchedBy, deletedModels, deletedEnumerations };
+  return { next, issues, touchedBy, deletedModels, deletedEnumerations, deletedTaxonomies };
 }
 
 /** Validates a whole snapshot. Issues carry opIndex -1 unless attributed to an op. */
@@ -294,10 +345,13 @@ export function checkInvariants(
   touchedBy: ReadonlyMap<string, number> = new Map(),
   deletedModels: ReadonlyMap<string, Deletion> = new Map(),
   deletedEnumerations: ReadonlyMap<string, Deletion> = new Map(),
+  deletedTaxonomies: ReadonlyMap<string, Deletion> = new Map(),
 ): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
   const modelsById = new Map(snapshot.models.map((model) => [model.id, model]));
   const enumerationsById = new Map(snapshot.enumerations.map((e) => [e.id, e]));
+  const taxonomiesById = new Map((snapshot.taxonomies ?? []).map((t) => [t.id, t]));
+  issues.push(...checkTaxonomies(snapshot.taxonomies ?? [], touchedBy));
   const typeNames = new Map<string, string>();
 
   const claimTypeName = (name: string, owner: string, opIndex: number, path: string) => {
@@ -345,6 +399,7 @@ export function checkInvariants(
         deletedModels,
         deletedEnumerations,
         opIndex,
+        { byId: taxonomiesById, deleted: deletedTaxonomies },
       ),
     );
   }
@@ -388,6 +443,7 @@ function checkModel(
   deletedModels: ReadonlyMap<string, Deletion>,
   deletedEnumerations: ReadonlyMap<string, Deletion>,
   opIndex: number,
+  taxonomies: { byId: ReadonlyMap<string, TaxonomyDef>; deleted: ReadonlyMap<string, Deletion> },
 ): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
   const modelPath = `models.${model.apiId}`;
@@ -519,6 +575,8 @@ function checkModel(
         push(path, "The slug source must be a string field of the same model");
       }
     }
+    // Remote content (docs/REMOTE-CONTENT.md): the remote config's shape (remote.ts).
+    for (const problem of remoteFieldProblems(model, field)) push(path, problem);
     if (config.allowedMimeTypes !== undefined) {
       if (field.type !== "asset") push(path, "Only asset fields have allowed file types");
       for (const pattern of config.allowedMimeTypes) {
@@ -527,8 +585,40 @@ function checkModel(
         }
       }
     }
+    if (field.type === "taxonomy") {
+      const taxonomyId = config.taxonomyId;
+      const deleted = taxonomyId ? taxonomies.deleted.get(taxonomyId) : undefined;
+      // Their terms are indexed for `_descendants_of` and for term usage checks.
+      if (!field.filterable) push(path, "A taxonomy field must be filterable");
+      if (!taxonomyId) push(path, "A taxonomy field needs a taxonomy");
+      else if (deleted) {
+        push(
+          path,
+          `Can't delete taxonomy "${deleted.apiId}": field "${model.apiId}.${field.apiId}" still uses it`,
+          deleted.opIndex,
+        );
+      } else if (!taxonomies.byId.has(taxonomyId)) {
+        push(path, `Taxonomy "${taxonomyId}" doesn't exist`);
+      }
+    } else if (
+      config.taxonomyId !== undefined ||
+      config.leafOnly !== undefined ||
+      config.rootTermId !== undefined
+    ) {
+      push(path, "Only taxonomy fields have a taxonomy, leaf-only or subtree setting");
+    }
+    if (model.hierarchical && HIERARCHY_FIELD_API_IDS.includes(field.apiId)) {
+      push(path, `"${field.apiId}" is reserved in hierarchical models`);
+    }
   }
 
+  if (model.hierarchical && model.kind !== "model") {
+    push(modelPath, `A ${model.kind} can't be hierarchical; only models with many entries can`);
+  }
+  // Conditional fields: rules name existing fields with fitting operators, without loops.
+  for (const issue of checkFieldConditions(model, enumerationsById, modelPath)) {
+    push(issue.path, issue.message);
+  }
   if (model.titleFieldId !== undefined) {
     const title = fieldsById.get(model.titleFieldId);
     if (title?.type !== "string" || title.list) {
@@ -586,6 +676,31 @@ function checkComponentCycles(
   return issues;
 }
 
+function checkTaxonomies(
+  taxonomies: readonly TaxonomyDef[],
+  touchedBy: ReadonlyMap<string, number>,
+): SchemaIssue[] {
+  const issues: SchemaIssue[] = [];
+  const ids = new Set<string>();
+  const apiIds = new Set<string>();
+  for (const taxonomy of taxonomies) {
+    const opIndex = touchedBy.get(taxonomy.id) ?? -1;
+    const path = `taxonomies.${taxonomy.apiId}`;
+    if (!API_ID_PATTERN.test(taxonomy.apiId)) {
+      issues.push({ opIndex, path, message: invalidApiId(taxonomy.apiId) });
+    }
+    if (apiIds.has(taxonomy.apiId)) {
+      issues.push({ opIndex, path, message: `Duplicate taxonomy apiId "${taxonomy.apiId}"` });
+    }
+    if (ids.has(taxonomy.id)) {
+      issues.push({ opIndex, path, message: `Duplicate taxonomy id "${taxonomy.id}"` });
+    }
+    ids.add(taxonomy.id);
+    apiIds.add(taxonomy.apiId);
+  }
+  return issues;
+}
+
 /**
  * True when applying `op` to `before` can lose content: deletions, removed enum values, a
  * changed model kind, moving values between locales, or collapsing a list into a single value.
@@ -595,6 +710,7 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
     case "deleteModel":
     case "deleteField":
     case "deleteEnumeration":
+    case "deleteTaxonomy":
       return true;
     case "updateEnumeration": {
       if (!op.patch.values) return false;
@@ -604,7 +720,14 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
     }
     case "updateModel": {
       const model = before.models.find((candidate) => candidate.id === op.modelId);
-      return op.patch.kind !== undefined && model !== undefined && op.patch.kind !== model.kind;
+      if (!model) return false;
+      const changesKind = op.patch.kind !== undefined && op.patch.kind !== model.kind;
+      // Turning a hierarchy off drops every entry's parent.
+      const dropsHierarchy =
+        model.hierarchical === true &&
+        op.patch.hierarchical !== undefined &&
+        op.patch.hierarchical !== true;
+      return changesKind || dropsHierarchy;
     }
     case "updateField": {
       const field = before.models

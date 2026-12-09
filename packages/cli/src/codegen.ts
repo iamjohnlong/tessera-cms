@@ -1,4 +1,5 @@
 import {
+  type FieldCondition,
   type FieldDef,
   humanizeApiId,
   type ModelDef,
@@ -6,23 +7,41 @@ import {
   type SchemaSnapshot,
 } from "@tessera/core";
 import type {
+  ConditionInput,
+  ConditionRuleInput,
   EnumerationInput,
   FieldInput,
   GroupInput,
   ModelInput,
   SettingsConfig,
+  TaxonomyInput,
   TesseraConfig,
 } from "./config";
 
 /**
  * `tessera pull`: the config that describes a snapshot, and the environment's settings when the
  * token may read them, as TypeScript. Defaults are left out (see `resolveConfig`), ids are kept
- * so renames in code stay renames, and references name models, fields and enumerations by apiId.
+ * so renames in code stay renames, and references name models, fields, enumerations and
+ * taxonomies by apiId. Taxonomy terms are data and stay out (see `config.ts`).
  */
 export function printConfig(snapshot: SchemaSnapshot, settings: SettingsConfig = {}): string {
   const config: TesseraConfig = {
     ...(snapshot.enumerations.length > 0
       ? { enumerations: snapshot.enumerations.map(toEnumerationInput) }
+      : {}),
+    ...(snapshot.taxonomies?.length
+      ? {
+          taxonomies: snapshot.taxonomies.map(
+            (taxonomy): TaxonomyInput => ({
+              id: taxonomy.id,
+              apiId: taxonomy.apiId,
+              ...(taxonomy.displayName !== humanizeApiId(taxonomy.apiId)
+                ? { displayName: taxonomy.displayName }
+                : {}),
+              ...(taxonomy.description !== undefined ? { description: taxonomy.description } : {}),
+            }),
+          ),
+        }
       : {}),
     models: snapshot.models.map((model) => toModelInput(model, snapshot)),
     ...settings,
@@ -61,6 +80,7 @@ function toModelInput(model: ModelDef, snapshot: SchemaSnapshot): ModelInput {
     ...(model.displayName !== humanizeApiId(model.apiId) ? { displayName: model.displayName } : {}),
     ...(model.description !== undefined ? { description: model.description } : {}),
     ...(model.kind !== "model" ? { kind: model.kind } : {}),
+    ...(model.hierarchical ? { hierarchical: true } : {}),
     ...(titleField ? { titleField: titleField.apiId } : {}),
     ...(model.groups
       ? {
@@ -87,8 +107,22 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     snapshot.models.find((candidate) => candidate.id === id)?.apiId ?? id;
   const { config } = field;
   const enumeration = snapshot.enumerations.find((e) => e.id === config?.enumerationId);
+  const taxonomy = snapshot.taxonomies?.find((t) => t.id === config?.taxonomyId);
   const slugSource = model.fields.find((f) => f.id === config?.slugSourceFieldId);
   const group = model.groups?.find((candidate) => candidate.id === field.groupId);
+  // Conditional fields: one rule prints bare, several as { all } or { any }; fields by apiId.
+  const condition = (input: FieldCondition): ConditionInput => {
+    const rules = input.rules.map(
+      (rule): ConditionRuleInput => ({
+        field: model.fields.find((f) => f.id === rule.fieldId)?.apiId ?? rule.fieldId,
+        op: rule.op,
+        ...(rule.value !== undefined ? { value: rule.value } : {}),
+      }),
+    );
+    const [only] = rules;
+    if (only && rules.length === 1 && input.match === "all") return only;
+    return input.match === "all" ? { all: rules } : { any: rules };
+  };
   const flags = (["list", "required", "unique", "localized", "filterable", "searchable"] as const)
     .filter((flag) => field[flag])
     .map((flag) => [flag, true]);
@@ -107,9 +141,17 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
       ? { components: config.allowedComponentIds.map(modelApiId) }
       : {}),
     ...(enumeration ? { enumeration: enumeration.apiId } : {}),
+    ...(taxonomy ? { taxonomy: taxonomy.apiId } : {}),
+    ...(config?.leafOnly ? { leafOnly: true } : {}),
+    ...(config?.rootTermId ? { rootTerm: config.rootTermId } : {}),
     ...(slugSource ? { slugSource: slugSource.apiId } : {}),
     ...(config?.allowedMimeTypes ? { mimeTypes: config.allowedMimeTypes } : {}),
+    ...(config?.remoteSourceId ? { remoteSource: config.remoteSourceId } : {}),
+    ...(config?.remoteType ? { remoteType: config.remoteType } : {}),
+    ...(config?.remoteRequest ? { remoteRequest: config.remoteRequest } : {}),
     ...(group ? { group: group.apiId } : {}),
+    ...(config?.showWhen ? { showWhen: condition(config.showWhen) } : {}),
+    ...(config?.requiredWhen ? { requiredWhen: condition(config.requiredWhen) } : {}),
   };
 }
 

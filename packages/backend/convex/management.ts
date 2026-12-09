@@ -14,6 +14,7 @@ import { applyChangeset, proposeChangeset } from "./lib/changesets";
 import { tokenEnvironment } from "./lib/environments";
 import { runErrorOf, startRelease } from "./lib/publishing";
 import { loadSnapshot } from "./lib/snapshot";
+import { MAX_TERMS } from "./lib/taxonomies";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
 /**
@@ -146,9 +147,35 @@ export const applySchema = internalMutation({
   },
 });
 
+/** Terms a session's context carries per taxonomy; `taxonomyTerms` has them all. */
+const CONTEXT_TERMS = 100;
+
+const contextTermV = v.object({
+  id: v.string(),
+  apiId: v.string(),
+  name: v.string(),
+  parentId: v.union(v.string(), v.null()),
+});
+
+/** A taxonomy's terms, siblings in order, up to `limit`. */
+async function termRows(
+  ctx: QueryCtx,
+  environment: Doc<"environments">,
+  taxonomyId: string,
+  limit: number,
+) {
+  return await ctx.db
+    .query("taxonomyTerms")
+    .withIndex("by_taxonomy_parent", (q) =>
+      q.eq("environmentId", environment._id).eq("taxonomyId", taxonomyId),
+    )
+    .take(limit);
+}
+
 /**
- * What an MCP session works with: the token's permissions, its environment's name, and the
- * schema. Errors are a response, like the other management functions.
+ * What an MCP session works with: the token's permissions, its environment's name, the schema,
+ * and each taxonomy's first terms (docs/TAXONOMIES.md). Errors are a response, like the other
+ * management functions.
  */
 export const context = internalQuery({
   args: { token: v.string() },
@@ -160,19 +187,68 @@ export const context = internalQuery({
       /** The environment's stages the token may read and publish to (MCP stage choices). */
       stages: v.array(v.string()),
       snapshot: schemaSnapshotV,
+      /** By taxonomy apiId; `truncated` when it has more than these. */
+      taxonomies: v.array(
+        v.object({ apiId: v.string(), terms: v.array(contextTermV), truncated: v.boolean() }),
+      ),
     }),
   ),
   handler: async (ctx, { token: secret }) => {
     const auth = await caller(ctx, secret);
     if ("status" in auth) return auth;
+    const snapshot = await loadSnapshot(ctx, auth.environment._id);
+    const taxonomies = await Promise.all(
+      (snapshot.taxonomies ?? []).map(async (taxonomy) => {
+        const rows = await termRows(ctx, auth.environment, taxonomy.id, CONTEXT_TERMS + 1);
+        return {
+          apiId: taxonomy.apiId,
+          terms: rows.slice(0, CONTEXT_TERMS).map((row) => ({
+            id: row.termId,
+            apiId: row.apiId,
+            name: row.name,
+            parentId: row.parentId,
+          })),
+          truncated: rows.length > CONTEXT_TERMS,
+        };
+      }),
+    );
     return {
       permissions: auth.token.permissions,
       environment: auth.environment.apiId,
       stages: auth.environment.stages
         .map((stage) => stage.apiId)
         .filter((stage) => auth.token.stages.includes(stage)),
-      snapshot: await loadSnapshot(ctx, auth.environment._id),
+      snapshot,
+      taxonomies,
     };
+  },
+});
+
+/** Every term of a taxonomy (named by apiId), flat with parent ids: MCP's `list_terms`. */
+export const taxonomyTerms = internalQuery({
+  args: { token: v.string(), taxonomy: v.string() },
+  returns: responseV,
+  handler: async (ctx, args) => {
+    const auth = await caller(ctx, args.token);
+    if ("status" in auth) return auth;
+    if (!auth.token.permissions.includes("content:read")) {
+      return error("FORBIDDEN", "This token can't read content: give it content:read");
+    }
+    const snapshot = await loadSnapshot(ctx, auth.environment._id);
+    const taxonomy = snapshot.taxonomies?.find((candidate) => candidate.apiId === args.taxonomy);
+    if (!taxonomy) return error("NOT_FOUND", `There's no taxonomy "${args.taxonomy}"`);
+    const rows = await termRows(ctx, auth.environment, taxonomy.id, MAX_TERMS);
+    return json(200, {
+      taxonomy: taxonomy.apiId,
+      terms: rows.map((row) => ({
+        id: row.termId,
+        apiId: row.apiId,
+        name: row.name,
+        ...(row.names ? { names: row.names } : {}),
+        parentId: row.parentId,
+        position: row.position,
+      })),
+    });
   },
 });
 

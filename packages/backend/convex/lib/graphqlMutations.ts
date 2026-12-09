@@ -133,6 +133,9 @@ export function buildMutationFields(
       base = deps.enumTypes.get(field.config?.enumerationId ?? "") ?? GraphQLString;
     } else if (field.type === "reference" || field.type === "asset") {
       base = GraphQLID;
+    } else if (field.type === "taxonomy") {
+      // A term's apiId or id; the write path turns apiIds into ids (lib/taxonomies.ts).
+      base = GraphQLString;
     } else {
       base = deps.scalars[field.type] ?? deps.jsonScalar;
     }
@@ -313,6 +316,8 @@ export function buildMutationFields(
     if (!type || !filters) continue;
     const inputFields: GraphQLInputFieldConfigMap = {};
     for (const field of model.fields) {
+      // Remote fields are fetched, never written (docs/REMOTE-CONTENT.md).
+      if (field.type === "remote") continue;
       inputFields[field.apiId] = {
         type: inputType(field),
         ...(field.description ? { description: field.description } : {}),

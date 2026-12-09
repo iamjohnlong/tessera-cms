@@ -32,8 +32,9 @@ export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): Sc
       enumeration.id,
       ...enumeration.values.map((value) => value.id),
     ]),
+    ...(live.taxonomies ?? []).map((taxonomy) => taxonomy.id),
   ]);
-  const freshId = (id: string, prefix: "mdl" | "fld" | "enm" | "val") => {
+  const freshId = (id: string, prefix: "mdl" | "fld" | "enm" | "val" | "tax") => {
     const result = usedIds.has(id) ? newId(prefix) : id;
     usedIds.add(result);
     return result;
@@ -66,6 +67,19 @@ export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): Sc
     }
   }
 
+  // Taxonomies match by apiId; their terms are data, imported after the schema.
+  const taxonomyIds = new Map<string, string>();
+  for (const taxonomy of incoming.taxonomies ?? []) {
+    const existing = desired.taxonomies?.find((candidate) => candidate.apiId === taxonomy.apiId);
+    if (existing) {
+      taxonomyIds.set(taxonomy.id, existing.id);
+      continue;
+    }
+    const added = { ...structuredClone(taxonomy), id: freshId(taxonomy.id, "tax") };
+    desired.taxonomies = [...(desired.taxonomies ?? []), added];
+    taxonomyIds.set(taxonomy.id, added.id);
+  }
+
   const modelIds = new Map<string, string>();
   const matched = new Map<ModelDef, ModelDef>();
   for (const model of incoming.models) {
@@ -86,7 +100,8 @@ export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): Sc
 
   const mapConfig = (field: FieldDef, fieldIds: Map<string, string>): FieldDef => {
     if (!field.config) return field;
-    const { allowedModelIds, allowedComponentIds, enumerationId, slugSourceFieldId } = field.config;
+    const { allowedModelIds, allowedComponentIds, enumerationId, slugSourceFieldId, taxonomyId } =
+      field.config;
     const mapModels = (ids: string[] | undefined) =>
       ids?.flatMap((id) => {
         const mapped = modelIds.get(id);
@@ -102,6 +117,8 @@ export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): Sc
       ...(slugSourceFieldId
         ? { slugSourceFieldId: fieldIds.get(slugSourceFieldId) ?? slugSourceFieldId }
         : {}),
+      // A subtree (`rootTermId`) keeps its term id: imported terms keep theirs when free.
+      ...(taxonomyId ? { taxonomyId: taxonomyIds.get(taxonomyId) ?? taxonomyId } : {}),
     };
     return { ...field, config };
   };

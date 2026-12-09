@@ -34,6 +34,8 @@ import {
   publicReader,
   publicTargetV,
 } from "./lib/publicAccess";
+import { remoteArgs, remoteNeedsV } from "./lib/remoteCalls";
+import { remoteContextFor } from "./lib/remoteContent";
 import {
   collectionOf,
   entryJson,
@@ -77,6 +79,8 @@ const readResponseV = v.object({
   status: v.number(),
   body: v.string(),
   touchTokenId: v.union(v.id("apiTokens"), v.null()),
+  /** Remote data the read still needs (docs/REMOTE-CONTENT.md); the HTTP action fetches it. */
+  remote: v.optional(remoteNeedsV),
 });
 const touching = (caller: Reader, response: Response) => ({
   ...response,
@@ -290,9 +294,10 @@ export const read = internalQuery({
     target: v.optional(publicTargetV),
     path: pathV,
     params: paramsV,
+    ...remoteArgs,
   },
   returns: readResponseV,
-  handler: async (ctx, { token, target, path, params }) => {
+  handler: async (ctx, { token, target, path, params, remoteResults }) => {
     let caller: Reader;
     try {
       caller = await authorizeReader(ctx, token, target);
@@ -302,7 +307,17 @@ export const read = internalQuery({
     try {
       const options = readOptions(caller, params);
       if (caller.token) assertCan(caller, "content:read", options.stage);
-      const scope = await scopeOf(ctx, caller, options.stage, options.chain);
+      // Remote fields and external records (lib/remoteContent.ts): the HTTP action runs the read
+      // again with the remote data it asks for.
+      const remote = await remoteContextFor(ctx, caller.environment._id, remoteResults);
+      const scope = { ...(await scopeOf(ctx, caller, options.stage, options.chain)), remote };
+      const respond = (body: Record<string, unknown>) => ({
+        ...touching(
+          caller,
+          ok(200, remote.errors.length > 0 ? { ...body, remoteErrors: remote.errors } : body),
+        ),
+        remote: remote.needs(),
+      });
       const model = modelOfCollection(scope.snapshot, path.collection);
       const publicModels = caller.token ? undefined : caller.publicModels;
       if (!model || (publicModels && !publicModels[model.apiId])) {
@@ -327,7 +342,7 @@ export const read = internalQuery({
       if (path.action) throw new RestError("METHOD_NOT_ALLOWED", `Use POST for ${path.action}`);
       if (path.id !== undefined || model.kind === "singleton") {
         const view = await findEntry(scope, model, path.id);
-        return touching(caller, ok(200, { data: await entryJson(scope, view, output) }));
+        return respond({ data: await entryJson(scope, view, output) });
       }
       const first = numberParam(params, "first");
       const skip = numberParam(params, "skip");
@@ -338,7 +353,7 @@ export const read = internalQuery({
         skip: skip ?? null,
       });
       const data = await Promise.all(views.map((view) => entryJson(scope, view, output)));
-      return touching(caller, ok(200, { data, meta: { first: first ?? 25, skip: skip ?? 0 } }));
+      return respond({ data, meta: { first: first ?? 25, skip: skip ?? 0 } });
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
     }

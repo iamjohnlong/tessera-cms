@@ -39,11 +39,13 @@ import {
   FieldBrandIssues,
 } from "~/components/brand/EntryBrand";
 import { createFreezeGuard } from "~/components/freeze/Freeze";
+import { HierarchyCrumbs } from "~/components/hierarchy/HierarchyParts";
 import { EntryPublishingDialogs } from "~/components/publishing/EntryPublishing";
 import { openEntryPublishing } from "~/components/publishing/shared";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { StageMenuItems, usePublishableStages } from "~/components/stages/EntryStages";
 import { CustomStageBadges } from "~/components/stages/stageParts";
+import { SuggestTags } from "~/components/taxonomies/TaxonomyField";
 import { toastMovedToTrash } from "~/components/trash/trashToast";
 import { createEntryWorkflow } from "~/components/workflows/EntryWorkflow";
 import { api, type Id } from "~/lib/convex";
@@ -53,6 +55,7 @@ import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
 import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
+import { createConditionalField, formConditionStates } from "./conditions";
 import { LockedFields, useContentAccess } from "./contentAccess";
 import { type EntryCopyDialog, EntryCopyDialogs, EntryCopyMenuItems } from "./EntryCopyActions";
 import {
@@ -260,6 +263,12 @@ export function EntryEditor(props: {
     locale: () => props.locale,
     setValue: (apiId, value) => form.setValue(apiId, value),
   });
+  // Conditional fields: which fields show and which are required, live as values change; hidden
+  // fields keep their values (components/entries/conditions.ts).
+  const conditionStates = createMemo(() => formConditionStates(props.model, form.values()));
+  /** Whether a field shows: content permissions don't hide it, and neither do its conditions. */
+  const shows = (field: FieldDef) =>
+    access.field(field.apiId) !== "hidden" && conditionStates()[field.apiId]?.visible !== false;
 
   const isPublished = () => props.entry?.documentInStages.includes("PUBLISHED") ?? false;
   // Stages: where this person may publish. Until that's known, assume Published (the usual case).
@@ -598,8 +607,11 @@ export function EntryEditor(props: {
     },
   );
 
-  /** One field: its input with presence, copy, translate and AI actions, and the compare cell. */
-  const renderField = (field: FieldDef) => (
+  /**
+   * One field: its input with presence, copy, translate and AI actions, and the compare cell.
+   * `shown` is the field as conditions make it (required or not; conditions.ts).
+   */
+  const renderField = (field: FieldDef, shown: () => FieldDef) => (
     // Beside each field while comparing: its value in the other locale.
     <div class={compareLocale() ? "grid items-start gap-x-8 gap-y-2 lg:grid-cols-2" : "contents"}>
       {/* Focus inside a field is shared with the others who have the entry open; hover
@@ -619,13 +631,14 @@ export function EntryEditor(props: {
         }}
       >
         <FieldInput
-          field={field}
+          field={shown()}
           path={field.apiId}
           value={form.values()[field.apiId]}
           onValueChange={(next) => form.setValue(field.apiId, next)}
           errors={form.errors()}
           locale={props.locale}
           inherited={isInherited(field)}
+          entry={props.entry ? { id: props.entry.id, updatedAt: props.entry.updatedAt } : null}
           addon={
             <>
               <Show when={savedId()}>
@@ -674,6 +687,17 @@ export function EntryEditor(props: {
                   }
                 />
               </Show>
+              {/* Taxonomies: AI tag suggestions (components/taxonomies/TaxonomyField.tsx). */}
+              <Show when={field.type === "taxonomy" && canSave()}>
+                <SuggestTags
+                  model={props.model}
+                  field={field}
+                  value={form.values()[field.apiId]}
+                  values={() => form.values()}
+                  locale={props.locale}
+                  onValueChange={(value) => form.setValue(field.apiId, value)}
+                />
+              </Show>
               {props.fieldAddon?.(field)}
             </>
           }
@@ -694,17 +718,22 @@ export function EntryEditor(props: {
   const renderPanel = (panel: FieldPanel) => (
     <EntryBrandContext value={brand}>
       <LockedFields value={fieldLocked}>
-        {/* Content permissions: hidden fields aren't shown at all. */}
-        <For each={panel.fields.filter((field) => access.field(field.apiId) !== "hidden")}>
-          {(field) => renderField(field)}
+        {/* Content permissions and conditions: hidden fields aren't shown at all. */}
+        <For each={panel.fields.filter(shows)}>
+          {(field) => renderField(field, createConditionalField(field, conditionStates))}
         </For>
         <For each={panel.sections}>
           {(section) => (
-            <FieldSection group={section.group} errors={countErrors(form.errors(), section.fields)}>
-              <For each={section.fields.filter((field) => access.field(field.apiId) !== "hidden")}>
-                {(field) => renderField(field)}
-              </For>
-            </FieldSection>
+            <Show when={section.fields.some(shows)}>
+              <FieldSection
+                group={section.group}
+                errors={countErrors(form.errors(), section.fields)}
+              >
+                <For each={section.fields.filter(shows)}>
+                  {(field) => renderField(field, createConditionalField(field, conditionStates))}
+                </For>
+              </FieldSection>
+            </Show>
           )}
         </For>
       </LockedFields>
@@ -718,7 +747,17 @@ export function EntryEditor(props: {
       >
         <div class="flex min-w-0 flex-1 items-center gap-2.5">
           {props.breadcrumb}
-          <h1 class="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight">{title()}</h1>
+          <div class="flex min-w-0 flex-col">
+            <h1 class="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight">
+              {title()}
+            </h1>
+            {/* Hierarchies: where the entry sits in its tree (components/hierarchy). */}
+            <Show when={props.model.hierarchical ? savedId() : null}>
+              {(entryId) => (
+                <HierarchyCrumbs entryId={entryId()} model={props.model} locale={props.locale} />
+              )}
+            </Show>
+          </div>
           <Show when={savedId()}>
             <StatusBadge
               status={props.entry ? entryStatus(props.entry) : "draft"}

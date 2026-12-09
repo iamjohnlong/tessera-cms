@@ -1,4 +1,6 @@
+import { fieldConditionStates } from "./conditions";
 import { type ApiData, type EntryIssue, type EntryIssueCode, isComponentValue } from "./entryData";
+import { isExternalReferenceValue } from "./remote";
 import { parseRichText } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
@@ -16,7 +18,8 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Validates API data (keyed by apiId) against a model. Draft mode checks the types and
- * validations of the fields present; publish mode also enforces `required`.
+ * validations of the fields present; publish mode also enforces `required` and conditional
+ * `requiredWhen`. Fields their `showWhen` hides keep their values but aren't validated.
  */
 export function validateEntryData(
   model: ModelDef,
@@ -57,10 +60,18 @@ function validateObject(
     }
   }
 
+  // Conditional fields (conditions.ts): `requiredWhen` adds required; fields `showWhen` hides keep
+  // their values unvalidated, except that they must still have the field's shape (types, enum
+  // values, components), so stored data stays readable.
+  const states = fieldConditionStates(model, data);
+  const start = errors.length;
+  const hidden: string[] = [];
   for (const field of model.fields) {
     const path = `${prefix}${field.apiId}`;
     const value = data[field.apiId];
-    if (mode === "publish" && field.required && isMissingValue(value)) {
+    const state = states[field.apiId];
+    if (state && !state.visible) hidden.push(path);
+    if (mode === "publish" && (state?.required ?? field.required) && isMissingValue(value)) {
       push(path, "required", `${field.displayName} is required`);
       continue;
     }
@@ -85,7 +96,28 @@ function validateObject(
       validateItem(field, snapshot, item, `${path}[${index}]`, mode, errors);
     });
   }
+  if (hidden.length === 0) return;
+  const kept = errors.filter(
+    (error, index) =>
+      index < start ||
+      SHAPE_CODES[error.code] ||
+      !hidden.some(
+        (path) =>
+          error.path === path ||
+          error.path.startsWith(`${path}.`) ||
+          error.path.startsWith(`${path}[`),
+      ),
+  );
+  errors.splice(0, errors.length, ...kept);
 }
+
+/** Errors about a value's shape, which even a hidden conditional field's value must pass. */
+const SHAPE_CODES: Partial<Record<EntryIssueCode, true>> = {
+  type: true,
+  enumValue: true,
+  componentType: true,
+  unknownField: true,
+};
 
 function validateItem(
   field: FieldDef,
@@ -183,6 +215,28 @@ function validateItem(
     case "asset":
       if (typeof value !== "string" || value.length === 0)
         push("type", `${name} must be an asset id`);
+      return;
+    // Taxonomies: a term id; which terms are allowed is checked against the terms (taxonomy.ts).
+    case "taxonomy":
+      if (typeof value !== "string" || value.length === 0)
+        push("type", `${name} must be a taxonomy term id`);
+      return;
+    // Remote content (docs/REMOTE-CONTENT.md): a remote field is fetched, never stored; an
+    // external reference is checked for its shape only (the source isn't called on save).
+    case "remote":
+      push("type", `${name} is fetched from its remote source and can't be set`);
+      return;
+    case "externalReference":
+      if (
+        !isExternalReferenceValue(value) ||
+        value.source !== field.config?.remoteSourceId ||
+        value.type !== field.config?.remoteType
+      ) {
+        push(
+          "type",
+          `${name} must be {source: "${field.config?.remoteSourceId}", type: "${field.config?.remoteType}", id, label?}`,
+        );
+      }
       return;
     case "richText": {
       const embeds = (field.config?.allowedModelIds?.length ?? 0) > 0;

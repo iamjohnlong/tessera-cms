@@ -2,6 +2,7 @@ import { useConvexMutation } from "@tessera/convex-solid";
 import {
   type FieldDef,
   type FieldType,
+  isExternalReferenceValue,
   type ModelDef,
   parseRichText,
   richTextToPlainText,
@@ -11,6 +12,7 @@ import { CheckboxControl, RelativeTime, StatusBadge } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { CustomStageBadges } from "~/components/stages/stageParts";
+import { TaxonomyCellText } from "~/components/taxonomies/TaxonomyField";
 import { StepCell } from "~/components/workflows/workflowParts";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -44,7 +46,15 @@ export function cellText(
   value: unknown,
   enumLabel: (value: string) => string,
 ): string {
-  if (value === null || value === undefined) return "";
+  // Remote fields are fetched by the Content API only, never for lists: they show a dash.
+  if (value === null || value === undefined || field.type === "remote") return "";
+  // External references show the labels cached when they were picked.
+  if (field.type === "externalReference") {
+    return (Array.isArray(value) ? value : [value])
+      .filter(isExternalReferenceValue)
+      .map((reference) => reference.label ?? reference.id)
+      .join(", ");
+  }
   if (Array.isArray(value)) {
     if (field.type === "reference") return plural(value.length, "entry", "entries");
     if (field.type === "asset") return plural(value.length, "file", "files");
@@ -218,6 +228,10 @@ export function FieldCell(props: {
         </Show>
       }
     >
+      {/* Taxonomies: each term's path, "Guides › Setup". */}
+      <Match when={props.field.type === "taxonomy"}>
+        <TaxonomyCellText field={props.field} value={value()} locale={props.locale} />
+      </Match>
       <Match when={kind() === "boolean"}>
         <CheckboxControl
           label={props.field.displayName}

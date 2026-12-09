@@ -8,8 +8,17 @@ import {
   type SystemColumn,
   type TableFilter,
   type TableSort,
+  TERM_WITHIN_PREFIX,
 } from "@tessera/core";
-import { Button, Icon, IconButton, SelectField, SwitchField, TextField } from "@tessera/ui";
+import {
+  Button,
+  CheckboxControl,
+  Icon,
+  IconButton,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "@tessera/ui";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import {
   Popover,
@@ -26,7 +35,8 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { TermSelectField } from "~/components/taxonomies/TermPicker";
 import { useModelWorkflow } from "~/components/workflows/workflowParts";
 import type { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
@@ -488,10 +498,54 @@ function FilterValue(props: {
     }
     return [];
   };
+  // Taxonomies: a term, or (`@<termId>`) the term and every term below it.
+  const taxonomyField = () => {
+    const current = column();
+    return current && typeof current !== "string" && current.type === "taxonomy"
+      ? current
+      : undefined;
+  };
+  const within = () => text().startsWith(TERM_WITHIN_PREFIX);
+  const termId = () => (within() ? text().slice(TERM_WITHIN_PREFIX.length) : text());
   return (
-    <Show
-      when={options().length > 0}
-      fallback={
+    <Switch>
+      <Match when={taxonomyField()?.config?.taxonomyId}>
+        {(taxonomyId) => (
+          <div class="flex flex-col gap-2">
+            <TermSelectField
+              label="Term"
+              placeholder="Choose a term"
+              taxonomyId={taxonomyId()}
+              locale={workspace().environment.defaultLocale}
+              value={termId() || null}
+              onChange={(id) =>
+                props.onChange(id ? `${within() ? TERM_WITHIN_PREFIX : ""}${id}` : null)
+              }
+            />
+            <span class="flex items-center gap-2 text-[0.8125rem]">
+              <CheckboxControl
+                label="Include terms below it"
+                checked={within()}
+                onCheckedChange={(checked) =>
+                  props.onChange(
+                    termId() ? `${checked ? TERM_WITHIN_PREFIX : ""}${termId()}` : null,
+                  )
+                }
+              />
+              Include terms below it
+            </span>
+          </div>
+        )}
+      </Match>
+      <Match when={options().length > 0}>
+        <SelectField
+          label="Value"
+          options={options()}
+          value={text() || null}
+          onValueChange={(value) => props.onChange(kind() === "boolean" ? value === "true" : value)}
+        />
+      </Match>
+      <Match when>
         <label class="flex flex-col gap-1.5 text-[0.8125rem] font-medium">
           Value
           <input
@@ -504,15 +558,8 @@ function FilterValue(props: {
             }}
           />
         </label>
-      }
-    >
-      <SelectField
-        label="Value"
-        options={options()}
-        value={text() || null}
-        onValueChange={(value) => props.onChange(kind() === "boolean" ? value === "true" : value)}
-      />
-    </Show>
+      </Match>
+    </Switch>
   );
 }
 

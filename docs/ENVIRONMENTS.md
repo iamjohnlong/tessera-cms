@@ -14,13 +14,13 @@ Primary and aliases are separate ideas: _primary_ is the project's home for edit
 
 - **New environment** starts either **empty** (no models or content; the primary environment's locales and stages) or as a **copy** of another environment.
 - **Clone** (an environment's ⋯ menu, or **New environment → Start from: Copy of …**) copies at once:
-  - the schema: models, components, enumerations and field groups, with the same stable IDs (`mdl_…`, `fld_…`), so the two schemas can be compared later;
+  - the schema: models, components, enumerations, field groups and [taxonomies](./TAXONOMIES.md) with all their terms, with the same stable IDs (`mdl_…`, `fld_…`, `trm_…`), so the two schemas can be compared later. Term IDs belong to their environment, so the copy's tags, subtree filters and fields' subtrees point at its own terms, and renaming or moving a term in one environment leaves the other alone. An environment with more than 8,000 terms can't be cloned;
   - the settings: locales, stages, glossary, brand kit, public access, workflows, preview URLs and shared table views, and optionally content freezes.
 
   With **Content** on, a background job then copies, in batches:
   1. the asset library (the copies share the files, so nothing is uploaded again);
-  2. every entry, with new IDs;
-  3. every entry's documents in every stage, so drafts stay drafts and published entries stay published. References, rich-text embeds and asset fields point at the copies, and filter and reference indexes are rebuilt;
+  2. every entry, with new IDs, keeping its position among its siblings in a [hierarchy](./TAXONOMIES.md#hierarchies-mod-16);
+  3. every entry's documents in every stage, so drafts stay drafts and published entries stay published. References, rich-text embeds and asset fields point at the copies, entries sit under their parent's copy, and filter, reference, taxonomy and hierarchy indexes are rebuilt;
   4. optionally (**Version history**) every published version.
 
   Entries in the trash aren't copied. Neither are webhooks (they'd deliver twice), API tokens, personal views, comments, the change feed or persisted queries. A card above the table shows the clone's progress. A clone that failed, or stopped making progress, can be **resumed**; it continues where it stopped and skips what it already copied. Wait for a clone to finish before editing in the copy, and don't change the source's schema meanwhile.

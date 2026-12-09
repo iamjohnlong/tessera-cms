@@ -66,5 +66,17 @@ export function describeOp(op: SchemaOp, before: SchemaSnapshot, after: SchemaSn
     }
     case "deleteEnumeration":
       return `- enumeration ${enumeration(op.enumerationId)?.apiId ?? op.enumerationId}`;
+    case "createTaxonomy":
+      return `+ taxonomy ${op.taxonomy.apiId}`;
+    case "updateTaxonomy": {
+      const current = [...(before.taxonomies ?? []), ...(after.taxonomies ?? [])].find(
+        (t) => t.id === op.taxonomyId,
+      );
+      return `~ taxonomy ${current?.apiId ?? op.taxonomyId}: ${changes(op.patch, current)}`;
+    }
+    case "deleteTaxonomy": {
+      const current = before.taxonomies?.find((t) => t.id === op.taxonomyId);
+      return `- taxonomy ${current?.apiId ?? op.taxonomyId} (deletes its terms)`;
+    }
   }
 }

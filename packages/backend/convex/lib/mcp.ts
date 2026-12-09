@@ -31,6 +31,12 @@ interface Session {
   /** The stages the token may read and publish to. */
   stages: readonly string[];
   snapshot: SchemaSnapshot;
+  /** Each taxonomy's first terms (`list_terms` has them all); see management.context. */
+  taxonomies: readonly {
+    apiId: string;
+    terms: { id: string; apiId: string; name: string; parentId: string | null }[];
+    truncated: boolean;
+  }[];
 }
 
 type Json = Record<string, unknown>;
@@ -119,6 +125,8 @@ function describeSchema(snapshot: SchemaSnapshot) {
     models: snapshot.models.map((model) => ({
       apiId: model.apiId,
       kind: model.kind,
+      // Hierarchies (docs/TAXONOMIES.md): entries have a parent; move them in the Studio.
+      ...(model.hierarchical ? { hierarchical: true } : {}),
       ...(model.description ? { description: model.description } : {}),
       titleField: model.fields.find((field) => field.id === model.titleFieldId)?.apiId,
       // Editor layout only: groups don't change what the content APIs read or write.
@@ -156,6 +164,21 @@ function describeSchema(snapshot: SchemaSnapshot) {
         ...(field.config?.allowedComponentIds
           ? { components: field.config.allowedComponentIds.map(name) }
           : {}),
+        // Remote content (docs/REMOTE-CONTENT.md): what the field reads; remote fields are
+        // read-only, external references take {source, type, id, label?}.
+        ...(field.config?.remoteType
+          ? { remoteSource: field.config.remoteSourceId, remoteType: field.config.remoteType }
+          : {}),
+        // Taxonomy fields take term apiIds (or ids) of their taxonomy; get_schema lists terms.
+        ...(field.type === "taxonomy"
+          ? {
+              taxonomy: snapshot.taxonomies?.find(
+                (taxonomy) => taxonomy.id === field.config?.taxonomyId,
+              )?.apiId,
+              ...(field.config?.leafOnly ? { leafOnly: true } : {}),
+              ...(field.config?.rootTermId ? { rootTermId: field.config.rootTermId } : {}),
+            }
+          : {}),
       })),
     })),
   };
@@ -165,7 +188,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_schema",
     description:
-      "The environment's models and their fields: types, flags, enumeration values and what references point to. `editorGroups` are Studio tabs/sections (layout only). Model, field and group ids are in `ids` for propose_schema_change.",
+      "The environment's models and their fields: types, flags, enumeration values, what references point to and which taxonomy a taxonomy field takes terms of. `taxonomies` lists each taxonomy's terms (the first 100; list_terms has all); a taxonomy field is written as term apiIds, and a `leafOnly` field takes only terms without children, a field with `rootTermId` only that term and the ones below it. Terms are edited by people in the Studio, not by agents. `hierarchical` models have parent entries (filters `parent`, `_descendants_of`, `path`). `editorGroups` are Studio tabs/sections (layout only). Model, field and group ids are in `ids` and taxonomy ids in `taxonomyIds`, for propose_schema_change.",
     permission: "content:read",
     inputSchema: { type: "object", properties: {} },
     run: async (session) => ({
@@ -174,6 +197,7 @@ const TOOLS: Tool[] = [
         environment: session.environment,
         stages: session.stages,
         ...describeSchema(session.snapshot),
+        taxonomies: session.taxonomies,
         ids: session.snapshot.models.map((model) => ({
           model: model.apiId,
           id: model.id,
@@ -182,8 +206,33 @@ const TOOLS: Tool[] = [
             ? { groups: Object.fromEntries(model.groups.map((group) => [group.apiId, group.id])) }
             : {}),
         })),
+        ...(session.snapshot.taxonomies
+          ? {
+              taxonomyIds: Object.fromEntries(
+                session.snapshot.taxonomies.map((taxonomy) => [taxonomy.apiId, taxonomy.id]),
+              ),
+            }
+          : {}),
       }),
     }),
+  },
+  {
+    name: "list_terms",
+    description:
+      "Every term of a taxonomy, flat: id, apiId, name, translated names, parentId and position among its siblings. Use it when get_schema's `taxonomies` says `truncated`.",
+    permission: "content:read",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taxonomy: { type: "string", description: "The taxonomy's apiId, as get_schema lists it." },
+      },
+      required: ["taxonomy"],
+    },
+    run: async (session, args) =>
+      session.ctx.runQuery(internal.management.taxonomyTerms, {
+        token: session.token,
+        taxonomy: text(args.taxonomy) ?? "",
+      }),
   },
   {
     name: "find_entries",
@@ -371,7 +420,7 @@ const TOOLS: Tool[] = [
   {
     name: "propose_schema_change",
     description:
-      "Proposes schema ops (createModel, addField, updateField, …, as Tessera's changeset ops, using ids from get_schema and new ids like fld_xxxxxxxxxxxx) as a draft changeset. A person reviews and applies it in the Studio; nothing changes until then.",
+      "Proposes schema ops (createModel, addField, updateField, createTaxonomy, …, as Tessera's changeset ops, using ids from get_schema and new ids like fld_xxxxxxxxxxxx or tax_xxxxxxxxxxxx) as a draft changeset. A taxonomy field needs `config.taxonomyId` and `filterable: true`; a model's `hierarchical: true` gives its entries parents. A person reviews and applies it in the Studio; nothing changes until then.",
     permission: "schema:write",
     inputSchema: {
       type: "object",

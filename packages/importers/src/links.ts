@@ -6,6 +6,8 @@ import { isRecord } from "./guards";
 export interface LinkMaps {
   entry(id: string): string | undefined;
   asset(id: string): string | undefined;
+  /** Taxonomy term ids; without it, term values stay as they are. */
+  term?(id: string): string | undefined;
 }
 
 function mapRichText(node: RichTextNode, entry: LinkMaps["entry"]): RichTextNode | undefined {
@@ -44,6 +46,8 @@ export function mapLinks(
           return typeof item === "string" ? maps.entry(item) : undefined;
         case "asset":
           return typeof item === "string" ? maps.asset(item) : undefined;
+        case "taxonomy":
+          return typeof item === "string" && maps.term ? maps.term(item) : item;
         case "richText":
           return isRecord(item) && typeof item.type === "string"
             ? mapRichText(item as unknown as RichTextNode, maps.entry)
@@ -72,13 +76,13 @@ export function mapLinks(
   return result;
 }
 
-/** The entry and asset ids document data links to, inside components too, in order. */
+/** The entry, asset and term ids document data links to, inside components too, in order. */
 export function collectLinks(
   model: ModelDef,
   snapshot: SchemaSnapshot,
   data: DocumentData,
-): { entries: string[]; assets: string[] } {
-  const links = { entries: [] as string[], assets: [] as string[] };
+): { entries: string[]; assets: string[]; terms: string[] } {
+  const links = { entries: [] as string[], assets: [] as string[], terms: [] as string[] };
   mapLinks(model, snapshot, data, {
     entry: (id) => {
       links.entries.push(id);
@@ -86,6 +90,10 @@ export function collectLinks(
     },
     asset: (id) => {
       links.assets.push(id);
+      return id;
+    },
+    term: (id) => {
+      links.terms.push(id);
       return id;
     },
   });

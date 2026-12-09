@@ -68,6 +68,9 @@ import type { EntryView } from "./entryView";
 import { buildMutationFields } from "./graphqlMutations";
 import type { PublicModels } from "./publicAccess";
 import { releasePerspective } from "./releasePerspective";
+import type { RemoteContext, RemoteSourceInfo } from "./remoteContent";
+import { buildRemoteParts, remoteFieldConfig } from "./remoteGraphql";
+import { hierarchyFields, TaxonomyTermType, termSource } from "./taxonomyGraphql";
 import { currentStep, workflowOfModel } from "./workflows";
 
 /**
@@ -123,6 +126,8 @@ export interface GraphQLContext {
   views: QueryScope["views"];
   /** The caller's content permissions (lib/contentRules.ts); absent for public reads. */
   guard?: ContentGuard;
+  /** Remote data of the request (lib/remoteContent.ts); absent where it can't be fetched. */
+  remote?: RemoteContext;
 }
 
 /** What a model or component type resolves its fields from. */
@@ -399,6 +404,8 @@ export function buildContentSchema(
    * each readable in its listed stages only, and there are no mutations or asset queries.
    */
   publicModels?: PublicModels,
+  /** The environment's remote sources (docs/REMOTE-CONTENT.md): their types and root fields. */
+  remoteSources: readonly RemoteSourceInfo[] = [],
 ): GraphQLSchema {
   /** Whether a request may see an entry of `modelApiId` in `stage`; references to others are null. */
   const readable = (modelApiId: string, stage: string) =>
@@ -436,6 +443,8 @@ export function buildContentSchema(
     ]),
   );
   const objectTypes = new Map<string, GraphQLObjectType<Source, GraphQLContext>>();
+  // Remote sources' types under their prefixes (lib/remoteGraphql.ts).
+  const remoteParts = buildRemoteParts(remoteSources, snapshot, JsonScalar);
   const unionTypes = new Map<string, GraphQLUnionType>();
 
   /** One type, or a union named after the field when several models are allowed. */
@@ -508,6 +517,10 @@ export function buildContentSchema(
       case "asset":
         base = AssetType;
         break;
+      // Taxonomies: the shared term type (lib/taxonomyGraphql.ts).
+      case "taxonomy":
+        base = TaxonomyTermType;
+        break;
       case "richText":
         base = richTextType(owner, field);
         break;
@@ -544,6 +557,7 @@ export function buildContentSchema(
         scope: source.scope,
       } satisfies Source;
     }
+    if (field.type === "taxonomy") return await termSource(item, source.scope);
     if (field.type === "asset") {
       if (typeof item !== "string") return null;
       const { ctx, environment } = source.scope;
@@ -645,13 +659,32 @@ export function buildContentSchema(
                 },
               };
             }
+            // Hierarchies: parent, children, ancestors and path (lib/taxonomyGraphql.ts).
+            if (model.hierarchical) {
+              Object.assign(
+                fields,
+                hierarchyFields({
+                  model,
+                  type: () =>
+                    objectTypes.get(model.id) as GraphQLObjectType<Source, GraphQLContext>,
+                  view: viewOf,
+                  readable,
+                  toSource,
+                }),
+              );
+            }
           }
           for (const field of model.fields) {
             // A reference only to models this request can't see isn't part of its schema.
             const hidden =
               field.type === "reference" &&
               !(field.config?.allowedModelIds ?? []).some((id) => objectTypes.has(id));
-            if (!hidden) fields[field.apiId] = userField(model, field);
+            if (hidden) continue;
+            // Remote and external reference fields resolve through their source (lib/remoteGraphql.ts).
+            fields[field.apiId] =
+              field.type === "remote" || field.type === "externalReference"
+                ? remoteFieldConfig(remoteParts, field, JsonScalar)
+                : userField(model, field);
           }
           return fields;
         },
@@ -772,8 +805,18 @@ export function buildContentSchema(
     if (LENGTH_OPS[key.op]) return GraphQLInt;
     const { target } = key;
     let type: GraphQLNullableInputType | undefined;
-    if (target.kind === "system") type = target.name === "id" ? GraphQLID : DateTimeScalar;
-    else if (target.field.type === "enum") {
+    if (target.kind === "system") {
+      // Hierarchies: `parent` and `_descendants_of` take entry ids, `path` a path.
+      type =
+        target.name === "id" || target.name === "parent" || target.name === "descendants"
+          ? GraphQLID
+          : target.name === "path"
+            ? GraphQLString
+            : DateTimeScalar;
+    } else if (target.field.type === "taxonomy") {
+      // Taxonomy filters name terms by apiId (or id).
+      type = GraphQLString;
+    } else if (target.field.type === "enum") {
       type = enumTypes.get(target.field.config?.enumerationId ?? "");
     } else {
       // Rich text filters match its plain text.
@@ -977,6 +1020,12 @@ export function buildContentSchema(
   };
   // The change feed (lib/changesGraphql.ts): for tokens and members, not public reads.
   if (!publicModels) queryFields.changes = changesQueryField;
+  // Top-level remote fields (FED-02): for tokens and members; a model's query keeps its name.
+  if (!publicModels) {
+    for (const [name, config] of Object.entries(remoteParts.rootFields)) {
+      if (!(name in queryFields)) queryFields[name] = config;
+    }
+  }
 
   const mutationFields = publicModels
     ? {}
@@ -1005,6 +1054,6 @@ export function buildContentSchema(
       ? { mutation: new GraphQLObjectType({ name: "Mutation", fields: mutationFields }) }
       : {}),
     // Component and union types are reachable only through fields; list them so they all exist.
-    types: [...objectTypes.values()],
+    types: [...objectTypes.values(), ...remoteParts.types],
   });
 }

@@ -1,5 +1,6 @@
 import { type Infer, v } from "convex/values";
 import { FIELD_TYPES } from "./fieldTypes";
+import { remoteRequestV } from "./remote";
 
 export const fieldTypeV = v.union(...FIELD_TYPES.map((type) => v.literal(type)));
 
@@ -19,13 +20,50 @@ export const validationsV = v.object({
   ),
 });
 
+/**
+ * Conditional fields (MOD-14): operators of a condition rule. `eq`/`not`/`in` compare the other
+ * field's value (a list field: whether it contains the value); `isEmpty`/`isNotEmpty` take none.
+ */
+export const FIELD_CONDITION_OPS = ["eq", "not", "in", "isEmpty", "isNotEmpty"] as const;
+export type FieldConditionOp = (typeof FIELD_CONDITION_OPS)[number];
+
+/** One rule: another field of the same model (or component), by id, an operator and a value. */
+export const fieldConditionRuleV = v.object({
+  fieldId: v.string(),
+  op: v.union(...FIELD_CONDITION_OPS.map((op) => v.literal(op))),
+  /** `eq`/`not`: one value; `in`: a list of values; absent for `isEmpty`/`isNotEmpty`. */
+  value: v.optional(v.any()),
+});
+
+/** Rules combined: `all` must hold, or `any` one of them. */
+export const fieldConditionV = v.object({
+  match: v.union(v.literal("all"), v.literal("any")),
+  rules: v.array(fieldConditionRuleV),
+});
+
 export const fieldConfigV = v.object({
   allowedModelIds: v.optional(v.array(v.string())),
   allowedComponentIds: v.optional(v.array(v.string())),
   enumerationId: v.optional(v.string()),
   slugSourceFieldId: v.optional(v.string()),
+  /** Conditional fields: the field shows in the editor (and is validated) only when this holds. */
+  showWhen: v.optional(fieldConditionV),
+  /** Conditional fields: the field is required to publish when this holds (and it's shown). */
+  requiredWhen: v.optional(fieldConditionV),
   /** Asset fields: MIME types an asset may have, exact or with a wildcard subtype (`image/*`). */
   allowedMimeTypes: v.optional(v.array(v.string())),
+  /** Taxonomy fields: the taxonomy (`tax_…`) whose terms the field takes. */
+  taxonomyId: v.optional(v.string()),
+  /** Taxonomy fields: only terms without children may be picked. */
+  leafOnly: v.optional(v.boolean()),
+  /** Taxonomy fields: only this term (`trm_…`) and its descendants may be picked. */
+  rootTermId: v.optional(v.string()),
+  /** Remote and external reference fields: the remote source's stable id (`rsc_…`). */
+  remoteSourceId: v.optional(v.string()),
+  /** Remote and external reference fields: the source's SDL type (without its type prefix). */
+  remoteType: v.optional(v.string()),
+  /** Remote fields: what to ask the source, templated with `{{doc.<apiId>}}` and `{{locale}}`. */
+  remoteRequest: v.optional(remoteRequestV),
 });
 
 export const visibilityV = v.union(
@@ -89,6 +127,11 @@ export const modelDefV = v.object({
   titleFieldId: v.optional(v.string()),
   /** Ordered field groups; absent when the model has none (never an empty array). */
   groups: v.optional(v.array(fieldGroupDefV)),
+  /**
+   * Hierarchies (MOD-16): entries get an optional parent entry of the same model and an order
+   * among siblings. Absent when false.
+   */
+  hierarchical: v.optional(v.boolean()),
 });
 
 export const enumerationValueV = v.object({
@@ -104,9 +147,22 @@ export const enumerationDefV = v.object({
   values: v.array(enumerationValueV),
 });
 
+/**
+ * A taxonomy (MOD-07): a named tree of terms. The definition is schema (ops, diffs, schema as
+ * code); its terms are content-like data managed separately (docs/TAXONOMIES.md).
+ */
+export const taxonomyDefV = v.object({
+  id: v.string(),
+  apiId: v.string(),
+  displayName: v.string(),
+  description: v.optional(v.string()),
+});
+
 export const schemaSnapshotV = v.object({
   models: v.array(modelDefV),
   enumerations: v.array(enumerationDefV),
+  /** Absent when the environment has none (never an empty array). */
+  taxonomies: v.optional(v.array(taxonomyDefV)),
 });
 
 export type Validations = Infer<typeof validationsV>;
@@ -119,6 +175,7 @@ export type ModelKind = Infer<typeof modelKindV>;
 export type ModelDef = Infer<typeof modelDefV>;
 export type EnumerationValue = Infer<typeof enumerationValueV>;
 export type EnumerationDef = Infer<typeof enumerationDefV>;
+export type TaxonomyDef = Infer<typeof taxonomyDefV>;
 export type SchemaSnapshot = Infer<typeof schemaSnapshotV>;
 
 export const EMPTY_SNAPSHOT: SchemaSnapshot = { models: [], enumerations: [] };

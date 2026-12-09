@@ -10,13 +10,17 @@ import {
   parseRichText,
   richTextToPlainText,
   type SchemaSnapshot,
+  TERM_WITHIN_PREFIX,
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { ContentGuard } from "./contentRules";
 import { NEUTRAL_LOCALE } from "./entryStore";
 import { describeEntry, type EntryView } from "./entryView";
+import { hierarchyDriverIds } from "./hierarchy";
 import { describeInRelease, type ReleasePerspective } from "./releasePerspective";
+import type { RemoteContext } from "./remoteContent";
+import { resolveTaxonomyWhere } from "./taxonomies";
 
 /**
  * Reads entries for the content APIs: one stage, one locale chain, filters and ordering. One
@@ -59,6 +63,8 @@ export interface QueryScope {
    * left out of the data and can't be filtered or ordered on.
    */
   guard?: ContentGuard | undefined;
+  /** Remote data of a REST read (lib/remoteContent.ts); absent where it isn't fetched. */
+  remote?: RemoteContext | undefined;
 }
 
 /** The release's items still to run, by entry id; fails when the release doesn't exist. */
@@ -70,7 +76,15 @@ async function releaseItems(release: ReleasePerspective) {
   return items;
 }
 
-export type SystemField = "id" | "createdAt" | "updatedAt" | "publishedAt";
+/** `parent`, `path` and `descendants` (`_descendants_of`): hierarchical models (lib/hierarchy.ts). */
+export type SystemField =
+  | "id"
+  | "createdAt"
+  | "updatedAt"
+  | "publishedAt"
+  | "parent"
+  | "path"
+  | "descendants";
 
 /** Filters that compare one value: a field's, or for list filters the list. */
 export type ValueOp =
@@ -97,7 +111,9 @@ export type ValueOp =
   | "contains_none"
   | "length"
   | "length_gt"
-  | "length_lt";
+  | "length_lt"
+  /** Taxonomy fields: the term or a term below it; `_descendants_of`: entries below an entry. */
+  | "descendants_of";
 
 /** Filters on component fields: `seo: { … }` for one component, `blocks_some: { … }` for lists. */
 export type ComponentOp = "component" | "some" | "every" | "none";
@@ -150,6 +166,8 @@ export const FILTER_DESCRIPTIONS: Partial<Record<FilterOp, string>> = {
   length: "Holds exactly this many items (an empty field holds 0).",
   length_gt: "Holds more than this many items.",
   length_lt: "Holds fewer than this many items.",
+  descendants_of:
+    "Taxonomy fields: this term (by apiId) or any term below it. `_descendants_of`: entries anywhere below this entry.",
   component: "The component matches the filter; null: the field is empty.",
   some: "At least one component matches the filter.",
   every: "Every component matches the filter (true when there are none).",
@@ -186,6 +204,7 @@ const LISTABLE: Partial<Record<FieldType, true>> = {
   datetime: true,
   enum: true,
   color: true,
+  taxonomy: true,
 };
 
 const RANGE_OPS = ["lt", "lte", "gt", "gte"] as const;
@@ -204,11 +223,14 @@ const TEXT_OPS = [
 
 /** The value filters a field offers; `compared` adds equality, `_in` and range filters. */
 function valueOps(field: FieldDef, compared: boolean): readonly ValueOp[] {
+  // Taxonomy terms match their whole subtree (lib/taxonomies.ts).
+  const subtree = field.type === "taxonomy" ? (["descendants_of"] as const) : [];
   if (field.list) {
     return [
       ...(LISTABLE[field.type]
         ? (["contains_some", "contains_all", "contains_none"] as const)
         : []),
+      ...subtree,
       "length",
       "length_gt",
       "length_lt",
@@ -221,6 +243,7 @@ function valueOps(field: FieldDef, compared: boolean): readonly ValueOp[] {
     ...(compared ? (["eq", "not", "in", "not_in"] as const) : []),
     ...(compared && COMPARABLE[field.type] ? RANGE_OPS : []),
     ...(TEXTUAL[field.type] ? TEXT_OPS : []),
+    ...subtree,
   ];
 }
 
@@ -241,6 +264,15 @@ export function whereKeys(model: ModelDef, snapshot: SchemaSnapshot): Map<string
     keys.set("_search", { target: { kind: "search", model }, op: "search" });
   }
   addFieldKeys(keys, model, snapshot, new Map());
+  // Hierarchies: the parent (null: top level), entries below an entry, and the slug path.
+  if (model.hierarchical) {
+    keys.set("parent", { target: { kind: "system", name: "parent" }, op: "eq" });
+    keys.set("_descendants_of", {
+      target: { kind: "system", name: "descendants" },
+      op: "descendants_of",
+    });
+    keys.set("path", { target: { kind: "system", name: "path" }, op: "eq" });
+  }
   return keys;
 }
 
@@ -347,7 +379,7 @@ export async function findEntries(
   if (skip + first > CANDIDATE_LIMIT) {
     throw new ContentQueryError("QUERY_TOO_BROAD", `skip + first can't exceed ${CANDIDATE_LIMIT}`);
   }
-  const where = args.where && Object.keys(args.where).length > 0 ? args.where : null;
+  const given = args.where && Object.keys(args.where).length > 0 ? args.where : null;
   // Content permissions: hidden fields aren't filters (lib/contentRules.ts).
   const limited = scope.guard?.fields(model.id) ?? {};
   const visibleKeys = Object.values(limited).includes("hidden")
@@ -357,7 +389,9 @@ export async function findEntries(
         ),
       )
     : keys;
-  if (where) checkWhere(where, visibleKeys);
+  if (given) checkWhere(given, visibleKeys);
+  // Taxonomy filters name terms by apiId: resolved to term ids and subtrees (lib/taxonomies.ts).
+  const where = given && (await resolveTaxonomyWhere(scope, keys, given));
   const order = parseOrder(model, args.orderBy ?? "updatedAt_DESC");
   if (typeof order.target !== "string" && limited[order.target.apiId] === "hidden") {
     throw new ContentQueryError("BAD_REQUEST", `Can't order by "${order.target.apiId}"`);
@@ -456,6 +490,13 @@ const DRIVER_RANK: Partial<Record<FilterOp, number>> = {
   gte: 3,
   lt: 3,
   lte: 3,
+  descendants_of: 1,
+};
+/** Hierarchy filters (lib/hierarchy.ts): a path names one entry; parents and subtrees, a few. */
+const HIERARCHY_RANK: Partial<Record<SystemField, number>> = {
+  path: 0,
+  parent: 1,
+  descendants: 1,
 };
 /** `_search` drives ahead of every index filter but equality on a unique field. */
 const SEARCH_RANK = 0.5;
@@ -482,6 +523,8 @@ async function driverIds(
         const ids = (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
         return { ids, ranked: false };
       }
+      const rank = HIERARCHY_RANK[target.name];
+      if (rank !== undefined && (!best || rank < best.rank)) best = { key, value, rank };
       continue;
     }
     if (target.kind === "search") {
@@ -499,6 +542,22 @@ async function driverIds(
   if (search.length > 0 && (!best || best.rank > SEARCH_RANK)) {
     return { ids: await searchIds(scope, model, search), ranked: true };
   }
+  if (best?.key.target.kind === "system") {
+    const ids = await hierarchyDriverIds(
+      scope,
+      model,
+      best.key.target.name,
+      best.value,
+      CANDIDATE_LIMIT + 1,
+    );
+    if (ids.length > CANDIDATE_LIMIT) {
+      throw new ContentQueryError(
+        "QUERY_TOO_BROAD",
+        `More than ${CANDIDATE_LIMIT} ${model.pluralApiId} match: narrow the filter`,
+      );
+    }
+    return { ids, ranked: false };
+  }
   if (best?.key.target.kind !== "field") return null;
   const { field } = best.key.target;
   const op = best.key.op;
@@ -509,7 +568,13 @@ async function driverIds(
   const locales = field.localized ? scope.chain : [NEUTRAL_LOCALE];
   const ids = new Set<string>();
   for (const locale of locales) {
-    const lookups = op === "contains_all" ? values.slice(0, 1) : values;
+    // `_descendants_of` reads the `@` rows of the subtree's root term (lib/taxonomies.ts).
+    const lookups =
+      op === "contains_all"
+        ? values.slice(0, 1)
+        : op === "descendants_of"
+          ? values.slice(0, 1).map((value) => `${TERM_WITHIN_PREFIX}${String(value)}`)
+          : values;
     for (const value of lookups) {
       const rows = await scope.ctx.db
         .query("fieldIndex")
@@ -630,7 +695,7 @@ function toIndexValue(snapshot: SchemaSnapshot, field: FieldDef, value: unknown)
     : null;
 }
 
-function systemValue(view: EntryView, name: SystemField): string | null {
+function systemValue(view: EntryView, name: SystemField): string | string[] | null {
   switch (name) {
     case "id":
       return view.id;
@@ -640,6 +705,12 @@ function systemValue(view: EntryView, name: SystemField): string | null {
       return new Date(view.updatedAt).toISOString();
     case "publishedAt":
       return view.publishedAt === null ? null : new Date(view.publishedAt).toISOString();
+    case "parent":
+      return view.hierarchy?.parentId ?? null;
+    case "path":
+      return view.hierarchy?.path ?? null;
+    case "descendants":
+      return view.hierarchy?.ancestorIds ?? [];
   }
 }
 
@@ -831,6 +902,9 @@ function test(op: ValueOp, actual: unknown, expected: unknown): boolean {
       return Array.isArray(actual) && list.every((item) => actual.includes(item));
     case "contains_none":
       return !Array.isArray(actual) || !list.some((item) => actual.includes(item));
+    // The value (an entry's ancestors, or terms) holds one of the subtree's ids.
+    case "descendants_of":
+      return (Array.isArray(actual) ? actual : [actual]).some((item) => list.includes(item));
     // A null count filters nothing.
     case "length":
       return expected === null || length === expected;

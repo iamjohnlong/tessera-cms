@@ -14,6 +14,7 @@ import {
 } from "./lib/entryStore";
 import { deleteFileIfUnused } from "./lib/environments";
 import { loadModel } from "./lib/snapshot";
+import { insertTaxonomyWithinRows } from "./lib/taxonomies";
 
 /**
  * Content clean-up after schema changes and project deletion. Each mutation handles one batch
@@ -127,6 +128,8 @@ export const reindexField = internalMutation({
           entryId: doc.entryId,
         });
       }
+      // Taxonomies: the `@` rows of each term and its ancestors (lib/taxonomies.ts).
+      await insertTaxonomyWithinRows(ctx, doc, field);
     }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.maintenance.reindexField, {
@@ -319,6 +322,23 @@ export const purgeEnvironment = internalMutation({
       budget -= enumerations.length;
     }
     if (budget > 0) {
+      // Taxonomies and their terms (docs/TAXONOMIES.md).
+      const taxonomies = await ctx.db
+        .query("taxonomies")
+        .withIndex("by_env_taxonomyId", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of taxonomies) await ctx.db.delete(row._id);
+      budget -= taxonomies.length;
+    }
+    if (budget > 0) {
+      const terms = await ctx.db
+        .query("taxonomyTerms")
+        .withIndex("by_env_termId", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      for (const row of terms) await ctx.db.delete(row._id);
+      budget -= terms.length;
+    }
+    if (budget > 0) {
       const changesets = await ctx.db
         .query("schemaChangesets")
         .withIndex("by_env_status", (q) => q.eq("environmentId", environmentId))
@@ -351,6 +371,20 @@ export const purgeEnvironment = internalMutation({
         .take(budget);
       for (const row of previewUrls) await ctx.db.delete(row._id);
       budget -= previewUrls.length;
+    }
+    if (budget > 0) {
+      // Remote sources (docs/REMOTE-CONTENT.md); their cache and debug log go in batches.
+      const sources = await ctx.db
+        .query("remoteSources")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(Math.min(budget, 10));
+      for (const row of sources) {
+        await ctx.db.delete(row._id);
+        await ctx.scheduler.runAfter(0, internal.remoteSources.purgeSource, {
+          sourceRowId: row._id,
+        });
+      }
+      budget -= sources.length;
     }
     if (budget > 0) {
       const presets = await ctx.db

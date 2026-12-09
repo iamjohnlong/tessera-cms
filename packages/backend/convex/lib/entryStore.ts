@@ -10,6 +10,13 @@ import { getConvexSize, type Value } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fail } from "./errors";
+import {
+  afterDocumentRemoved,
+  afterPathChange,
+  indexedPath,
+  insertHierarchyRows,
+} from "./hierarchy";
+import { insertTaxonomyWithinRows } from "./taxonomies";
 
 /** Stays under Convex's 1 MiB document limit with room for the other columns. */
 export const MAX_DOCUMENT_DATA_BYTES = 900_000;
@@ -31,6 +38,8 @@ export async function reindexDocument(
   doc: Doc<"entryDocuments">,
   model: ModelDef,
 ): Promise<void> {
+  // Hierarchies: the path before, so descendants follow when it changes (lib/hierarchy.ts).
+  const pathBefore = model.hierarchical ? await indexedPath(ctx, doc) : null;
   await clearDocumentRows(ctx, doc);
 
   for (const field of model.fields) {
@@ -47,6 +56,8 @@ export async function reindexDocument(
         entryId: doc.entryId,
       });
     }
+    // Taxonomies: `@` rows for each term and its ancestors (lib/taxonomies.ts).
+    await insertTaxonomyWithinRows(ctx, doc, field);
     // References and rich text embeds both become reference rows (reverse lookups, "where used").
     for (const [position, target] of referencedEntryIds(field, value).entries()) {
       const toEntryId = ctx.db.normalizeId("entries", target);
@@ -62,6 +73,9 @@ export async function reindexDocument(
         position,
       });
     }
+  }
+  if (model.hierarchical) {
+    await afterPathChange(ctx, doc, pathBefore, await insertHierarchyRows(ctx, doc, model));
   }
 }
 
@@ -97,6 +111,8 @@ export async function clearDocumentRows(
 export async function deleteDocument(ctx: MutationCtx, doc: Doc<"entryDocuments">): Promise<void> {
   await clearDocumentRows(ctx, doc);
   await ctx.db.delete(doc._id);
+  // Hierarchies: children lose their path in this stage (lib/hierarchy.ts).
+  await afterDocumentRemoved(ctx, doc);
 }
 
 /** Replaces a document's data, refreshing its search text and index rows. */

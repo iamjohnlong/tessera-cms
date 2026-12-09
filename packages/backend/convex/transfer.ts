@@ -13,12 +13,15 @@ import { loadSnapshot } from "./lib/snapshot";
 import {
   bundleEntryV,
   bundleEnvironment,
+  bundleTermV,
   commitAsset,
   environmentSettingsV,
   exportAssets,
   exportEntries,
+  exportTerms,
   importAssetV,
   importEntries,
+  importTerms,
   lookupAssets,
 } from "./lib/transfer";
 import { TOKEN_ACTOR } from "./lib/webhooks";
@@ -104,6 +107,19 @@ export const exportAssetsPage = query({
   },
 });
 
+/** A page of taxonomy terms, for a bundle's terms.jsonl. */
+export const exportTermsPage = query({
+  args: { environmentId: v.id("environments"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { environmentId, paginationOpts }) => {
+    const environment = await memberEnvironment(ctx, environmentId);
+    return await exportTerms(ctx, {
+      environment,
+      cursor: paginationOpts.cursor,
+      numItems: paginationOpts.numItems,
+    });
+  },
+});
+
 /** The token's row and environment, when the token has every permission in `needs`. */
 async function tokenAccess(ctx: QueryCtx, secret: string, needs: readonly string[]) {
   const token = await authenticateToken(ctx, secret);
@@ -146,6 +162,14 @@ export const tokenExportAssets = internalQuery({
   },
 });
 
+export const tokenExportTerms = internalQuery({
+  args: { token: v.string(), ...pageV },
+  handler: async (ctx, args) => {
+    const { environment } = await tokenAccess(ctx, args.token, ["content:read"]);
+    return await exportTerms(ctx, { environment, ...args });
+  },
+});
+
 /**
  * Imports a batch of bundle entries in one pass: `create` needs content:create and
  * content:update, `link` content:update and, to publish, content:publish.
@@ -174,6 +198,23 @@ export const tokenImportEntries = internalMutation({
       pass: args.pass,
       entries: args.entries,
       locales: args.locales,
+    });
+  },
+});
+
+/**
+ * Imports a batch of taxonomy terms, parents first; terms are edited by people who may change
+ * the schema, so this needs schema:write.
+ */
+export const tokenImportTerms = internalMutation({
+  args: { token: v.string(), source: v.string(), terms: v.array(bundleTermV) },
+  handler: async (ctx, args) => {
+    const { environment, userId } = await tokenAccess(ctx, args.token, ["schema:write"]);
+    return await importTerms(ctx, {
+      environment,
+      userId,
+      source: args.source,
+      terms: args.terms,
     });
   },
 });

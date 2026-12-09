@@ -1,5 +1,6 @@
 import {
   FIELD_TYPES,
+  type FieldCondition,
   type FieldConfig,
   type FieldDef,
   type FieldType,
@@ -22,8 +23,11 @@ import {
   TextField,
 } from "@tessera/ui";
 import { createSignal, For, Show } from "solid-js";
+import { type RemoteConfigValues, RemoteFieldConfig } from "~/components/remote/RemoteFieldConfig";
+import { TermSelectField } from "~/components/taxonomies/TermPicker";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { ConditionsSection } from "./ConditionBuilder";
 import { GROUP_KIND_META, TYPE_GROUPS, TYPE_LABELS, TYPE_META } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
@@ -31,7 +35,8 @@ import { FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
 /** The group select's value for a field without a group (group ids start with `grp_`). */
 const NO_GROUP = "none";
 
-interface FieldFormValues extends Record<string, unknown> {
+/** `RemoteConfigValues`: a remote or external reference field's source, type and request. */
+interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   type: FieldType;
   displayName: string;
   apiId: string;
@@ -48,12 +53,19 @@ interface FieldFormValues extends Record<string, unknown> {
   allowedMimeTypes: string[];
   enumerationId: string | null;
   slugSourceFieldId: string | null;
+  /** Taxonomy fields (docs/TAXONOMIES.md). */
+  taxonomyId: string | null;
+  leafOnly: boolean;
+  rootTermId: string | null;
   minLength: number | null;
   maxLength: number | null;
   min: number | null;
   max: number | null;
   pattern: string;
   groupId: string;
+  /** Conditional fields (ConditionBuilder.tsx). */
+  showWhen: FieldCondition | null;
+  requiredWhen: FieldCondition | null;
 }
 
 /** File types an asset field can be limited to. */
@@ -91,12 +103,20 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     allowedMimeTypes: field?.config?.allowedMimeTypes ?? [],
     enumerationId: field?.config?.enumerationId ?? null,
     slugSourceFieldId: field?.config?.slugSourceFieldId ?? null,
+    taxonomyId: field?.config?.taxonomyId ?? null,
+    leafOnly: field?.config?.leafOnly ?? false,
+    rootTermId: field?.config?.rootTermId ?? null,
     minLength: field?.validations?.minLength ?? null,
     maxLength: field?.validations?.maxLength ?? null,
     min: field?.validations?.min ?? null,
     max: field?.validations?.max ?? null,
     pattern: field?.validations?.pattern?.regex ?? "",
     groupId: field?.groupId ?? NO_GROUP,
+    showWhen: field?.config?.showWhen ?? null,
+    requiredWhen: field?.config?.requiredWhen ?? null,
+    remoteSourceId: field?.config?.remoteSourceId ?? null,
+    remoteType: field?.config?.remoteType ?? null,
+    remoteRequest: field?.config?.remoteRequest ?? null,
   };
 }
 
@@ -133,6 +153,20 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
   if (values.type === "slug" && values.slugSourceFieldId) {
     config.slugSourceFieldId = values.slugSourceFieldId;
   }
+  if (values.type === "taxonomy" && values.taxonomyId) {
+    config.taxonomyId = values.taxonomyId;
+    if (values.leafOnly) config.leafOnly = true;
+    if (values.rootTermId) config.rootTermId = values.rootTermId;
+  }
+  if (values.type === "remote" || values.type === "externalReference") {
+    if (values.remoteSourceId) config.remoteSourceId = values.remoteSourceId;
+    if (values.remoteType) config.remoteType = values.remoteType;
+    if (values.type === "remote" && values.remoteRequest) {
+      config.remoteRequest = values.remoteRequest;
+    }
+  }
+  if (values.showWhen) config.showWhen = values.showWhen;
+  if (values.requiredWhen) config.requiredWhen = values.requiredWhen;
   const description = values.description.trim();
   return {
     id: base?.id ?? newId("fld"),
@@ -144,7 +178,8 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     unique: values.unique,
     localized: values.localized,
     visibility: base?.visibility ?? "readWrite",
-    filterable: values.filterable || values.unique,
+    // Taxonomy fields are always filterable: their terms are indexed for `_descendants_of`.
+    filterable: values.filterable || values.unique || values.type === "taxonomy",
     searchable: values.searchable,
     ...(description ? { description } : {}),
     ...(base && "initialValue" in base ? { initialValue: base.initialValue } : {}),
@@ -164,6 +199,9 @@ const CONFIGURABLE: Partial<Record<FieldType, true>> = {
   component: true,
   enum: true,
   slug: true,
+  taxonomy: true,
+  remote: true,
+  externalReference: true,
 };
 
 /**
@@ -433,19 +471,95 @@ export function FieldDrawer(props: {
                 onValueChange={(value) => form.setValue("slugSourceFieldId", value)}
               />
             </Show>
+            <Show when={type() === "taxonomy"}>
+              <SelectField
+                label="Taxonomy"
+                description="Editors tag entries with this taxonomy's terms."
+                placeholder={
+                  (workspace().snapshot.taxonomies ?? []).length > 0
+                    ? "Choose a taxonomy"
+                    : "Create a taxonomy in the schema list first"
+                }
+                options={(workspace().snapshot.taxonomies ?? []).map((taxonomy) => ({
+                  value: taxonomy.id,
+                  label: taxonomy.displayName,
+                }))}
+                value={form.values().taxonomyId}
+                onValueChange={(value) => {
+                  if (value !== form.values().taxonomyId) form.setValue("rootTermId", null);
+                  form.setValue("taxonomyId", value);
+                }}
+              />
+              <Show when={form.values().taxonomyId}>
+                {(taxonomyId) => (
+                  <>
+                    <TermSelectField
+                      label="Limit to a subtree"
+                      description="Only this term and the terms below it can be picked."
+                      placeholder="Any term"
+                      taxonomyId={taxonomyId()}
+                      locale={workspace().environment.defaultLocale}
+                      value={form.values().rootTermId}
+                      onChange={(value) => form.setValue("rootTermId", value)}
+                    />
+                    <div class="rounded-lg border border-line px-3.5 py-3">
+                      <SwitchField
+                        label="Only leaf terms"
+                        description="Terms with terms below them can't be picked, only the most specific ones."
+                        checked={form.values().leafOnly}
+                        onCheckedChange={(checked) => form.setValue("leafOnly", checked)}
+                      />
+                    </div>
+                  </>
+                )}
+              </Show>
+            </Show>
+            <Show when={type() === "remote" || type() === "externalReference"}>
+              <RemoteFieldConfig
+                type={type() === "remote" ? "remote" : "externalReference"}
+                model={props.model}
+                list={form.values().list}
+                remoteSourceId={form.values().remoteSourceId}
+                remoteType={form.values().remoteType}
+                remoteRequest={form.values().remoteRequest}
+                onChange={(patch) => {
+                  if ("remoteSourceId" in patch) {
+                    form.setValue("remoteSourceId", patch.remoteSourceId ?? null);
+                  }
+                  if ("remoteType" in patch) form.setValue("remoteType", patch.remoteType ?? null);
+                  if ("remoteRequest" in patch) {
+                    form.setValue("remoteRequest", patch.remoteRequest ?? null);
+                  }
+                }}
+              />
+            </Show>
           </FormSection>
         </Show>
         <FormSection title="Settings">
           <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
-            {flag("required", "Required", "Must have a value to publish")}
+            {/* A remote field is fetched, not entered: it can't be required. */}
+            <Show when={type() !== "remote"}>
+              {flag("required", "Required", "Must have a value to publish")}
+            </Show>
             <Show when={UNIQUE_CAPABLE_TYPES[type()]}>
               {flag("unique", "Unique", "No two published entries share a value")}
             </Show>
             <Show when={!NON_LOCALIZABLE_TYPES[type()]}>
               {flag("localized", "Localized", "A value per locale")}
             </Show>
-            <Show when={INDEXABLE_TYPES[type()]}>
+            <Show when={INDEXABLE_TYPES[type()] && type() !== "taxonomy"}>
               {flag("filterable", "Filterable", "Can be filtered and sorted in the API")}
+            </Show>
+            <Show when={type() === "taxonomy"}>
+              <div class="px-3.5 py-3">
+                <SwitchField
+                  label="Filterable"
+                  description="Always on for taxonomy fields: their terms are indexed, so the API can filter by a term and everything below it (_descendants_of)."
+                  disabled
+                  checked
+                  onCheckedChange={() => undefined}
+                />
+              </div>
             </Show>
             <Show when={SEARCHABLE_TYPES[type()]}>
               {flag("searchable", "Searchable", "Included in full-text search")}
@@ -456,6 +570,15 @@ export function FieldDrawer(props: {
             </Show>
           </div>
         </FormSection>
+        <ConditionsSection
+          model={props.model}
+          fieldId={props.field?.id}
+          showWhen={form.values().showWhen}
+          requiredWhen={form.values().requiredWhen}
+          onShowWhenChange={(condition) => form.setValue("showWhen", condition)}
+          onRequiredWhenChange={(condition) => form.setValue("requiredWhen", condition)}
+          alwaysRequired={form.values().required}
+        />
         <Show when={STRING_LIKE[type()]}>
           <FormSection title="Validation">
             <div class="grid grid-cols-2 gap-3">

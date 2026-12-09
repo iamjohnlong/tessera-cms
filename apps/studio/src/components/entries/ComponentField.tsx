@@ -22,6 +22,7 @@ import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { createConditionalField, formConditionStates } from "./conditions";
 import { countErrors, type FieldPanel, FieldSection, fieldPanels } from "./FieldGroups";
 import { FieldFooter, FieldHeading, FieldInput, FieldName } from "./FieldInput";
 import {
@@ -320,9 +321,15 @@ export function ComponentField(props: {
                           const panel = createMemo(
                             () => fieldPanels(model(), true).panels[0] as FieldPanel,
                           );
-                          const renderField = (field: FieldDef) => (
+                          // Conditional fields read the block's sibling fields (conditions.ts).
+                          const states = createMemo(() =>
+                            formConditionStates(model(), block().data),
+                          );
+                          const shows = (field: FieldDef) =>
+                            states()[field.apiId]?.visible !== false;
+                          const renderField = (field: FieldDef, shown: () => FieldDef) => (
                             <FieldInput
-                              field={field}
+                              field={shown()}
                               path={`${pathOf(index())}.${field.apiId}`}
                               value={block().data[field.apiId]}
                               onValueChange={(value) =>
@@ -339,7 +346,11 @@ export function ComponentField(props: {
                                 <p class="m-0 text-sm text-muted">This component has no fields.</p>
                               }
                             >
-                              <For each={panel().fields}>{(field) => renderField(field)}</For>
+                              <For each={panel().fields.filter(shows)}>
+                                {(field) =>
+                                  renderField(field, createConditionalField(field, states))
+                                }
+                              </For>
                               <For each={panel().sections}>
                                 {(section) => (
                                   <FieldSection
@@ -351,7 +362,11 @@ export function ComponentField(props: {
                                       `${pathOf(index())}.`,
                                     )}
                                   >
-                                    <For each={section.fields}>{(field) => renderField(field)}</For>
+                                    <For each={section.fields.filter(shows)}>
+                                      {(field) =>
+                                        renderField(field, createConditionalField(field, states))
+                                      }
+                                    </For>
                                   </FieldSection>
                                 )}
                               </For>

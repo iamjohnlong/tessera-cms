@@ -1,6 +1,7 @@
 import {
   isSortable,
   matchesFilter,
+  TERM_WITHIN_PREFIX,
   tableFilterV,
   tableSortV,
   viewConfigProblems,
@@ -15,6 +16,7 @@ import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
+import { getTerm, subtreeTerms } from "./lib/taxonomies";
 import { currentStep, workflowOfModel } from "./lib/workflows";
 
 const MAX_PAGE_SIZE = 100;
@@ -108,6 +110,15 @@ export const rows = query({
       result = { ...page, page: page.page.map((doc) => doc.entryId) };
     }
 
+    // Taxonomy filters on `@<termId>`: the term and every term below it.
+    const within = new Map<string, Set<string>>();
+    for (const filter of args.filters) {
+      const value = filter.value;
+      if (typeof value !== "string" || !value.startsWith(TERM_WITHIN_PREFIX)) continue;
+      const term = await getTerm(ctx, environment._id, value.slice(TERM_WITHIN_PREFIX.length));
+      const subtree = term ? await subtreeTerms(ctx, term) : [];
+      within.set(value, new Set(subtree.map((row) => row.termId)));
+    }
     const chain = localeChain(environment, args.locale);
     // Review workflows: each row's step, for the Step column and filter (lib/workflows.ts).
     const workflow = await workflowOfModel(ctx, environment._id, model.id);
@@ -126,7 +137,9 @@ export const rows = query({
     return {
       ...result,
       page: views.flatMap((view) =>
-        view && args.filters.every((filter) => matchesFilter(model, view, filter)) ? [view] : [],
+        view && args.filters.every((filter) => matchesFilter(model, view, filter, within))
+          ? [view]
+          : [],
       ),
     };
   },

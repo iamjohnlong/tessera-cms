@@ -11,6 +11,7 @@ import { handleMcp } from "./lib/mcp";
 import { HASH_PATTERN, sha256Hex } from "./lib/persistedQueries";
 import type { PublicTarget } from "./lib/publicAccess";
 import { limitContentRequest, maxRequestBytes } from "./lib/rateLimits";
+import { withRemoteData } from "./lib/remoteResolve";
 import { registerScimRoutes } from "./lib/scimHttp";
 import { registerSsoRoutes } from "./lib/ssoHttp";
 import { registerTransferRoutes } from "./lib/transferHttp";
@@ -206,12 +207,26 @@ const graphqlHandler = httpAction(async (ctx, request) => {
     const result = await ctx.runMutation(internal.graphql.executeMutation, { token, ...args });
     return json(result.status, result.body);
   }
+  // Remote fields (docs/REMOTE-CONTENT.md): the query runs again with the remote data it asked
+  // for, fetched here (lib/remoteResolve.ts).
   if (target) {
-    const result = await ctx.runQuery(internal.graphql.executePublic, { target, ...args });
+    const result = await withRemoteData(ctx, "graphql", (remoteResults) =>
+      ctx.runQuery(internal.graphql.executePublic, {
+        target,
+        ...args,
+        ...(remoteResults ? { remoteResults } : {}),
+      }),
+    );
     return json(result.status, result.body);
   }
 
-  const result = await ctx.runQuery(internal.graphql.execute, { token, ...args });
+  const result = await withRemoteData(ctx, "graphql", (remoteResults) =>
+    ctx.runQuery(internal.graphql.execute, {
+      token,
+      ...args,
+      ...(remoteResults ? { remoteResults } : {}),
+    }),
+  );
   if (result.touchTokenId) {
     await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
   }
@@ -321,7 +336,15 @@ const restHandler = httpAction(async (ctx, request) => {
     ...params
   } = Object.fromEntries(url.searchParams);
   if (request.method === "GET") {
-    const result = await ctx.runQuery(internal.rest.read, { ...caller, path, params });
+    // Remote fields and external records: fetched here, then the read runs again with them.
+    const result = await withRemoteData(ctx, "rest", (remoteResults) =>
+      ctx.runQuery(internal.rest.read, {
+        ...caller,
+        path,
+        params,
+        ...(remoteResults ? { remoteResults } : {}),
+      }),
+    );
     if (result.touchTokenId) {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
     }
@@ -399,6 +422,31 @@ http.route({
       ops: body.ops,
       title: "title" in body && typeof body.title === "string" ? body.title : "Schema as code",
       confirmDestructive: "confirmDestructive" in body && body.confirmDestructive === true,
+    });
+    return json(result.status, result.body);
+  }),
+});
+
+/** Schema health and schema import for the CLI (`tessera lint`, `tessera schema import`). */
+http.route({
+  path: "/management/v1/schema/lint",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runQuery(internal.schemaHealth.managementLint, { token });
+    return json(result.status, result.body);
+  }),
+});
+http.route({
+  path: "/management/v1/schema/import",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request);
+    if (!token) return unauthenticated();
+    const result = await ctx.runMutation(internal.schemaImport.managementImport, {
+      token,
+      body: await request.text(),
     });
     return json(result.status, result.body);
   }),

@@ -3,6 +3,7 @@ import {
   isDeepEqual,
   type ModelDef,
   type SchemaSnapshot,
+  type TaxonomyDef,
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -19,6 +20,7 @@ export function modelFromRow(row: Doc<"models">): ModelDef {
     fields,
     titleFieldId,
     groups,
+    hierarchical,
   } = row;
   return {
     id: modelId,
@@ -30,6 +32,7 @@ export function modelFromRow(row: Doc<"models">): ModelDef {
     ...(description === undefined ? {} : { description }),
     ...(titleFieldId === undefined ? {} : { titleFieldId }),
     ...(groups === undefined ? {} : { groups }),
+    ...(hierarchical === undefined ? {} : { hierarchical }),
   };
 }
 
@@ -37,12 +40,21 @@ function enumerationFromRow(row: Doc<"enumerations">): EnumerationDef {
   return { id: row.enumId, apiId: row.apiId, displayName: row.displayName, values: row.values };
 }
 
+function taxonomyFromRow(row: Doc<"taxonomies">): TaxonomyDef {
+  return {
+    id: row.taxonomyId,
+    apiId: row.apiId,
+    displayName: row.displayName,
+    ...(row.description === undefined ? {} : { description: row.description }),
+  };
+}
+
 /** The environment's schema as the core snapshot type. */
 export async function loadSnapshot(
   ctx: QueryCtx | MutationCtx,
   environmentId: Id<"environments">,
 ): Promise<SchemaSnapshot> {
-  const [models, enumerations] = await Promise.all([
+  const [models, enumerations, taxonomies] = await Promise.all([
     ctx.db
       .query("models")
       .withIndex("by_env_modelId", (q) => q.eq("environmentId", environmentId))
@@ -51,8 +63,17 @@ export async function loadSnapshot(
       .query("enumerations")
       .withIndex("by_env_enumId", (q) => q.eq("environmentId", environmentId))
       .collect(),
+    ctx.db
+      .query("taxonomies")
+      .withIndex("by_env_taxonomyId", (q) => q.eq("environmentId", environmentId))
+      .collect(),
   ]);
-  return { models: models.map(modelFromRow), enumerations: enumerations.map(enumerationFromRow) };
+  return {
+    models: models.map(modelFromRow),
+    enumerations: enumerations.map(enumerationFromRow),
+    // Absent when there are none, as `applyOps` leaves it.
+    ...(taxonomies.length > 0 ? { taxonomies: taxonomies.map(taxonomyFromRow) } : {}),
+  };
 }
 
 export async function loadModel(
@@ -113,4 +134,21 @@ export async function saveSnapshot(
     enumerationRowsById.delete(id);
   }
   for (const row of enumerationRowsById.values()) await ctx.db.delete(row._id);
+
+  // Taxonomy definitions; a deleted taxonomy's terms are purged by taxonomies.purgeTaxonomy.
+  const taxonomyRows = await ctx.db
+    .query("taxonomies")
+    .withIndex("by_env_taxonomyId", (q) => q.eq("environmentId", environmentId))
+    .collect();
+  const taxonomyRowsById = new Map(taxonomyRows.map((row) => [row.taxonomyId, row]));
+  for (const taxonomy of after.taxonomies ?? []) {
+    const { id, ...rest } = taxonomy;
+    const row = taxonomyRowsById.get(id);
+    if (!row) await ctx.db.insert("taxonomies", { ...scope, taxonomyId: id, ...rest });
+    else if (!isDeepEqual(taxonomyFromRow(row), taxonomy)) {
+      await ctx.db.replace(row._id, { ...scope, taxonomyId: id, ...rest });
+    }
+    taxonomyRowsById.delete(id);
+  }
+  for (const row of taxonomyRowsById.values()) await ctx.db.delete(row._id);
 }

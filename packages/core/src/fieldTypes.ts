@@ -18,6 +18,12 @@ export const FIELD_TYPES = [
   "email",
   "url",
   "asset",
+  // Taxonomies (MOD-07/FT-17): a term (or terms) of one taxonomy, stored as term ids.
+  "taxonomy",
+  // Remote content (FT-18/FT-21, docs/REMOTE-CONTENT.md): `remote` stores nothing and resolves
+  // through a remote source at query time; `externalReference` stores `{ source, type, id }`.
+  "remote",
+  "externalReference",
 ] as const;
 
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -36,6 +42,7 @@ export const INDEXABLE_TYPES: TypeFlags = {
   date: true,
   datetime: true,
   enum: true,
+  taxonomy: true,
 };
 
 export const UNIQUE_CAPABLE_TYPES: TypeFlags = {
@@ -60,4 +67,6 @@ export const SEARCHABLE_TYPES: TypeFlags = {
 export const NON_LOCALIZABLE_TYPES: TypeFlags = {
   reference: true,
   component: true,
+  // A remote field has no stored value; `{{locale}}` in its request reads per locale instead.
+  remote: true,
 };

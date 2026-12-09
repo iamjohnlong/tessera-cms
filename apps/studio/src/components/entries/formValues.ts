@@ -14,6 +14,9 @@ export type Widget =
   | "asset"
   | "richText"
   | "component"
+  | "taxonomy"
+  | "remote"
+  | "externalReference"
   | "json";
 
 const WIDGETS: Record<FieldType, Widget> = {
@@ -36,6 +39,12 @@ const WIDGETS: Record<FieldType, Widget> = {
   reference: "reference",
   asset: "asset",
   component: "component",
+  // Taxonomies: a term picker; values are term ids (components/taxonomies/TaxonomyField.tsx).
+  taxonomy: "taxonomy",
+  // Remote content (docs/REMOTE-CONTENT.md): a read-only card of the fetched data (never sent),
+  // and a picker of records found by the source's search (components/remote/RemoteEntryFields.tsx).
+  remote: "remote",
+  externalReference: "externalReference",
 };
 
 /** These widgets edit lists themselves; other lists are edited as JSON. */
@@ -44,6 +53,9 @@ const LIST_WIDGETS: Partial<Record<FieldType, true>> = {
   reference: true,
   asset: true,
   component: true,
+  taxonomy: true,
+  remote: true,
+  externalReference: true,
 };
 
 export const widgetOf = (field: FieldDef): Widget =>
@@ -110,6 +122,8 @@ function toFormValue(field: FieldDef, snapshot: SchemaSnapshot, value: unknown):
     case "enum":
     case "reference":
     case "asset":
+    case "taxonomy":
+    case "externalReference":
       return value ?? (field.list ? [] : null);
     case "component": {
       const items = (Array.isArray(value) ? value : value === null ? [] : [value]).flatMap(
@@ -161,6 +175,8 @@ export function toData(
   for (const field of model.fields) {
     const path = `${prefix}${field.apiId}`;
     const value = values[field.apiId];
+    // Remote fields are fetched, never stored.
+    if (field.type === "remote") continue;
     const widget = widgetOf(field);
     if (widget === "json" && typeof value === "string") {
       if (!value.trim()) {

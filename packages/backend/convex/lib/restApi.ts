@@ -11,6 +11,8 @@ import {
 } from "./contentQuery";
 import type { EntryView } from "./entryView";
 import type { PublicModels } from "./publicAccess";
+import { remoteJson } from "./remoteContent";
+import { getTerm, termAncestors } from "./taxonomies";
 
 /**
  * The REST Content API's shapes: how an entry is written out (with `select` and `populate`),
@@ -42,6 +44,8 @@ export interface EntryJson {
   localizations: string[];
   documentInStages: string[];
   fields: Record<string, unknown>;
+  /** Hierarchical models (docs/TAXONOMIES.md): where the entry sits. */
+  hierarchy?: { parent: string | null; ancestors: string[]; path: string | null };
 }
 
 /** An asset as `populate` writes it: its file and, in the first locale that has them, texts. */
@@ -88,6 +92,19 @@ async function populateValue(
       return view ? await entryJson(scope, view, { populate: depth - 1, readable }) : null;
     }
     if (field.type === "asset") return await assetJson(scope, item);
+    // Taxonomies: the term, with its path of apiIds (docs/TAXONOMIES.md).
+    if (field.type === "taxonomy") {
+      const term =
+        typeof item === "string" ? await getTerm(scope.ctx, scope.environment._id, item) : null;
+      if (!term) return null;
+      const ancestors = await termAncestors(scope.ctx, term);
+      return {
+        id: term.termId,
+        apiId: term.apiId,
+        name: scope.chain.map((code) => term.names?.[code]).find(Boolean) ?? term.name,
+        path: [...ancestors, term].map((row) => row.apiId).join("/"),
+      };
+    }
     if (field.type === "component" && isComponentValue(item)) {
       const component = scope.snapshot.models.find((model) => model.apiId === item.component);
       return component
@@ -101,7 +118,7 @@ async function populateValue(
   };
   if (field.list && Array.isArray(value)) {
     const items = await Promise.all(value.map(each));
-    return field.type === "reference" || field.type === "asset"
+    return field.type === "reference" || field.type === "asset" || field.type === "taxonomy"
       ? items.filter((item) => item !== null)
       : items;
   }
@@ -115,12 +132,19 @@ async function populateFields(
   depth: number,
   readable: Readable,
   select?: ReadonlySet<string>,
+  /** The entry's id, for remote fields' `{{doc.id}}`; absent inside components. */
+  entryId?: string,
 ): Promise<Record<string, unknown>> {
   const fields: Record<string, unknown> = {};
   for (const field of model.fields) {
     if (select && !select.has(field.apiId)) continue;
     // Content permissions: hidden fields aren't in the output at all (lib/contentRules.ts).
     if (scope.guard?.fields(model.id)[field.apiId] === "hidden") continue;
+    // Remote content (docs/REMOTE-CONTENT.md): fetched through the read's remote data.
+    if (field.type === "remote" || field.type === "externalReference") {
+      fields[field.apiId] = remoteJson(scope, field, data, depth, entryId);
+      continue;
+    }
     fields[field.apiId] = await populateValue(
       scope,
       field,
@@ -162,8 +186,18 @@ export async function entryJson(
           options.populate ?? 0,
           options.readable,
           options.select,
+          view.id,
         )
       : view.data,
+    ...(view.hierarchy
+      ? {
+          hierarchy: {
+            parent: view.hierarchy.parentId,
+            ancestors: view.hierarchy.ancestorIds,
+            path: view.hierarchy.path,
+          },
+        }
+      : {}),
   };
 }
 
@@ -207,6 +241,9 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
     case "asset":
       schema = { type: "string", description: "An asset id; the asset with `populate`." };
       break;
+    case "taxonomy":
+      schema = { type: "string", description: "A term id; the term with `populate`." };
+      break;
     case "location":
       schema = {
         type: "object",
@@ -226,6 +263,26 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
       break;
     case "json":
       schema = {};
+      break;
+    // Remote content (docs/REMOTE-CONTENT.md).
+    case "remote":
+      schema = {
+        description: `Fetched from a remote source (${field.config?.remoteType ?? "JSON"}); null when it fails, with a line in \`remoteErrors\`.`,
+      };
+      break;
+    case "externalReference":
+      schema = {
+        type: "object",
+        description: "A record of a remote source; `record` holds it with `populate`.",
+        properties: {
+          source: { type: "string" },
+          type: { type: "string" },
+          id: { type: "string" },
+          label: { type: "string" },
+          record: { description: "The remote record (with `populate`)." },
+        },
+        required: ["source", "type", "id"],
+      };
       break;
     default:
       schema = { type: "string" };
@@ -347,7 +404,15 @@ export function openApiDocument(
     const { target } = key;
     let item: Schema;
     if (target.kind === "system") {
-      item = target.name === "id" ? { type: "string" } : { type: "string", format: "date-time" };
+      // Hierarchies: `parent` (null: the top level) and `_descendants_of` take entry ids.
+      item =
+        target.name === "parent"
+          ? { type: ["string", "null"] }
+          : target.name === "id" || target.name === "descendants" || target.name === "path"
+            ? { type: "string" }
+            : { type: "string", format: "date-time" };
+    } else if (target.field.type === "taxonomy") {
+      item = { type: "string", description: "A term's apiId or id." };
     } else if (target.field.type === "richText") {
       // Rich text filters match its plain text.
       item = { type: "string" };
@@ -369,7 +434,27 @@ export function openApiDocument(
       ),
     };
     schemas[`${name}Entry`] = {
-      allOf: [ref("Entry"), { type: "object", properties: { fields: ref(`${name}Fields`) } }],
+      allOf: [
+        ref("Entry"),
+        {
+          type: "object",
+          properties: {
+            fields: ref(`${name}Fields`),
+            ...(model.hierarchical
+              ? {
+                  hierarchy: {
+                    type: "object",
+                    properties: {
+                      parent: { type: ["string", "null"] },
+                      ancestors: { type: "array", items: { type: "string" } },
+                      path: { type: ["string", "null"] },
+                    },
+                  },
+                }
+              : {}),
+          },
+        },
+      ],
     };
     const one = json({ type: "object", properties: { data: ref(`${name}Entry`) } });
     const body = { required: true, content: json(ref(`${name}Fields`)) };

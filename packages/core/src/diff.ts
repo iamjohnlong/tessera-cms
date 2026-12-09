@@ -1,5 +1,12 @@
 import { applyOpsUnchecked } from "./applyOps";
-import type { EnumerationPatch, FieldPatch, GroupPatch, ModelPatch, SchemaOp } from "./ops";
+import type {
+  EnumerationPatch,
+  FieldPatch,
+  GroupPatch,
+  ModelPatch,
+  SchemaOp,
+  TaxonomyPatch,
+} from "./ops";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 const ENUMERATION_PATCH_KEYS = ["apiId", "displayName", "values"] as const;
@@ -10,6 +17,7 @@ const MODEL_PATCH_KEYS = [
   "displayName",
   "description",
   "titleFieldId",
+  "hierarchical",
 ] as const;
 const FIELD_PATCH_KEYS = [
   "apiId",
@@ -28,6 +36,7 @@ const FIELD_PATCH_KEYS = [
   "groupId",
 ] as const;
 const GROUP_PATCH_KEYS = ["apiId", "displayName", "kind", "description", "collapsed"] as const;
+const TAXONOMY_PATCH_KEYS = ["apiId", "displayName", "description"] as const;
 
 /**
  * Ops that turn `from` into `to`. Models, fields and enumerations are matched by id, so an
@@ -54,6 +63,17 @@ export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[
     if (patch) {
       emit({ op: "updateEnumeration", enumerationId: target.id, patch: patch as EnumerationPatch });
     }
+  }
+
+  // Taxonomies before models, so new taxonomy fields find theirs; deletions come last.
+  for (const target of to.taxonomies ?? []) {
+    const current = state.taxonomies?.find((taxonomy) => taxonomy.id === target.id);
+    if (!current) {
+      emit({ op: "createTaxonomy", taxonomy: target });
+      continue;
+    }
+    const patch = patchOf(current, target, TAXONOMY_PATCH_KEYS);
+    if (patch) emit({ op: "updateTaxonomy", taxonomyId: target.id, patch: patch as TaxonomyPatch });
   }
 
   const existingModelIds = new Set(from.models.map((model) => model.id));
@@ -139,6 +159,12 @@ export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[
   for (const enumeration of from.enumerations) {
     if (!targetEnumerationIds.has(enumeration.id)) {
       emit({ op: "deleteEnumeration", enumerationId: enumeration.id });
+    }
+  }
+  const targetTaxonomyIds = new Set((to.taxonomies ?? []).map((taxonomy) => taxonomy.id));
+  for (const taxonomy of from.taxonomies ?? []) {
+    if (!targetTaxonomyIds.has(taxonomy.id)) {
+      emit({ op: "deleteTaxonomy", taxonomyId: taxonomy.id });
     }
   }
   return ops;

@@ -23,7 +23,9 @@ import {
   runErrorV,
   scheduleStatusV,
 } from "./lib/publishingSchema";
+import { remoteTables } from "./lib/remoteSchema";
 import { ssoTables } from "./lib/ssoSchema";
+import { taxonomyTables } from "./lib/taxonomiesSchema";
 import { workflowStepV } from "./lib/workflowsSchema";
 
 /**
@@ -38,6 +40,10 @@ export default defineSchema({
   ...apiExtrasTables,
   /** Content migrations run by `tessera migrate` (lib/migrationsSchema.ts). */
   ...migrationTables,
+  /** Taxonomy definitions and their terms (lib/taxonomiesSchema.ts, docs/TAXONOMIES.md). */
+  ...taxonomyTables,
+  /** Remote sources, their response cache and debug log (lib/remoteSchema.ts). */
+  ...remoteTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -206,6 +212,8 @@ export default defineSchema({
     fields: v.array(fieldDefV),
     titleFieldId: v.optional(v.string()),
     groups: v.optional(v.array(fieldGroupDefV)),
+    /** Hierarchies (MOD-16): entries have a parent entry and a position (docs/TAXONOMIES.md). */
+    hierarchical: v.optional(v.boolean()),
   })
     .index("by_env_modelId", ["environmentId", "modelId"])
     .index("by_env_apiId", ["environmentId", "apiId"]),
@@ -256,9 +264,16 @@ export default defineSchema({
     deletedBy: v.optional(v.string()),
     /** Review workflows: the entry's current step (lib/workflows.ts); absent: the first step. */
     workflowStepId: v.optional(v.string()),
+    /**
+     * Hierarchical models (lib/hierarchy.ts): the parent entry (same model), absent for a root,
+     * and the order among siblings. Structure isn't staged: a move shows in every stage.
+     */
+    parentId: v.optional(v.id("entries")),
+    position: v.optional(v.number()),
   })
     .index("by_env_model", ["environmentId", "modelId"])
-    .index("by_env_workflowStep", ["environmentId", "workflowStepId"]),
+    .index("by_env_workflowStep", ["environmentId", "workflowStepId"])
+    .index("by_env_parent", ["environmentId", "modelId", "parentId", "position"]),
 
   /**
    * One document per (entry, stage, locale). Locale `"*"` holds the non-localized fields; an
@@ -662,7 +677,8 @@ export default defineSchema({
   importMappings: defineTable({
     environmentId: v.id("environments"),
     source: v.string(),
-    kind: v.union(v.literal("entry"), v.literal("asset")),
+    /** `term`: taxonomy terms of a bundle (lib/transfer.ts `importTerms`). */
+    kind: v.union(v.literal("entry"), v.literal("asset"), v.literal("term")),
     sourceId: v.string(),
     targetId: v.string(),
     /** Entries: whether the second pass (links, publishing) is done. */

@@ -3,7 +3,7 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
 import { type ActionCtx, httpAction } from "../_generated/server";
-import { bundleEntryV, importAssetV } from "./transfer";
+import { bundleEntryV, bundleTermV, importAssetV } from "./transfer";
 
 /**
  * The management API's export and import endpoints, for `tessera export` and `tessera import`.
@@ -97,6 +97,17 @@ export function registerTransferRoutes(http: HttpRouter): void {
   route("GET", "export/assets", (ctx, token, request) =>
     ctx.runQuery(internal.transfer.tokenExportAssets, { token, ...pageOf(request) }),
   );
+  route("GET", "export/terms", (ctx, token, request) =>
+    ctx.runQuery(internal.transfer.tokenExportTerms, { token, ...pageOf(request) }),
+  );
+  route("POST", "import/terms", async (ctx, token, request) => {
+    const body = await bodyOf(
+      request,
+      v.object({ source: v.string(), terms: v.array(bundleTermV) }),
+      "{ source, terms: [{ id, taxonomy, apiId, name, names?, parent, position }] }",
+    );
+    return await ctx.runMutation(internal.transfer.tokenImportTerms, { token, ...body });
+  });
   route("POST", "import/entries", async (ctx, token, request) => {
     const body = await bodyOf(
       request,

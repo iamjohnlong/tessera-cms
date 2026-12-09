@@ -47,10 +47,70 @@ export default defineConfig({
 });
 ```
 
-- Models, fields and enumerations refer to each other by apiId: `models` and `components` (reference and component fields), `enumeration`, `slugSource`, `titleField`.
+- Models, fields, enumerations and taxonomies refer to each other by apiId: `models` and `components` (reference and component fields), `enumeration`, `taxonomy`, `slugSource`, `titleField`.
 - Left out, flags are off, `visibility` is `readWrite`, `kind` is `model`, display names come from the apiId (`publishedOn` → "Published on") and `pluralApiId` is the English plural.
 - **Ids.** `pull` writes an `id` on everything. With ids, changing an apiId in the config is a rename that keeps content. Without one, an element is matched to the live schema by apiId, and a changed apiId reads as a delete and an add. One config can describe several projects: elements without ids match each project's schema by apiId.
-- A config that names something it doesn't define, or names a model, field, enumeration or value twice, is refused before anything is sent, as is a schema the changeset engine rejects.
+- A config that names something it doesn't define, or names a model, field, enumeration, taxonomy or value twice, is refused before anything is sent, as is a schema the changeset engine rejects.
+
+## Taxonomies and hierarchies
+
+[Taxonomies](./TAXONOMIES.md) are declared with `defineTaxonomy` (or a plain object in `taxonomies`), and a `type: "taxonomy"` field names its taxonomy by apiId. A model with `hierarchical: true` gives its entries a parent and an order among siblings.
+
+```ts
+import { defineConfig, defineTaxonomy } from "@tessera/cli";
+
+export default defineConfig({
+  taxonomies: [defineTaxonomy({ apiId: "Topics", description: "What a page is about" })],
+  models: [
+    {
+      apiId: "DocPage",
+      hierarchical: true,
+      titleField: "title",
+      fields: [
+        { apiId: "title", type: "string", required: true },
+        { apiId: "slug", type: "slug", unique: true, filterable: true, slugSource: "title" },
+        { apiId: "topic", type: "taxonomy", taxonomy: "Topics", filterable: true, leafOnly: true },
+      ],
+    },
+  ],
+});
+```
+
+| Key                                                   | On              | Means                                                                                                             |
+| ----------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `taxonomies: [{ apiId, displayName?, description? }]` | the config      | taxonomy definitions; like `enumerations`, the list is the whole set, so a live taxonomy it leaves out is deleted |
+| `taxonomy: "Topics"`                                  | taxonomy fields | the taxonomy whose terms the field takes (required); the field must be `filterable`                               |
+| `leafOnly: true`                                      | taxonomy fields | only terms without children may be picked                                                                         |
+| `rootTerm: "trm_…"`                                   | taxonomy fields | only this term and the ones below it: the term's id, from the Studio (terms are data)                             |
+| `hierarchical: true`                                  | models          | entries get a parent; turning it off is destructive (every entry goes back to the top level)                      |
+
+**Terms aren't in the config.** Terms are data: they change often, a taxonomy can hold thousands, and entries point at them by id, so they're edited in the Studio without a changeset (see [Taxonomies](./TAXONOMIES.md)). `pull` writes the taxonomies without their terms, and `plan`/`apply` only touch terms when a taxonomy is deleted (its terms go with it). To move terms between projects, use `tessera export` and `tessera import`, which carry them ([bundle format](./IMPORT-EXPORT.md)); a [clone](./ENVIRONMENTS.md) copies them too. Likewise, which entry sits under which is content, not config.
+
+## Remote data and external references
+
+A `type: "remote"` field is fetched from a [remote source](./REMOTE-CONTENT.md) when the entry is read; a `type: "externalReference"` field stores a record picked from one. Sources hold secrets, so they aren't in the config: create them under **Settings → Remote sources** and copy the source's id into the field.
+
+```ts
+fields: [
+  { apiId: "sku", type: "string" },
+  {
+    apiId: "details",
+    type: "remote",
+    remoteSource: "rsc_…",
+    remoteType: "Product",
+    remoteRequest: { path: "/products/{{doc.sku}}" },
+  },
+  { apiId: "related", type: "externalReference", list: true, remoteSource: "rsc_…", remoteType: "Product" },
+],
+```
+
+| Key                                                                         | On                                   | Means                                                                                                                                                             |
+| --------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remoteSource: "rsc_…"`                                                     | remote and external reference fields | the source's id (required)                                                                                                                                        |
+| `remoteType: "Product"`                                                     | remote and external reference fields | a type of the source's SDL, without its prefix (required); an external reference's type needs a search in the source                                              |
+| `remoteRequest: { method?, path?, body?, query?, variables?, resultPath? }` | remote fields                        | the request, templated with `{{doc.<apiId>}}`, `{{doc.id}}` and `{{locale}}` (required); see [Requests and templates](./REMOTE-CONTENT.md#requests-and-templates) |
+
+A remote field can't be `required`, `unique`, `filterable`, `searchable` or `localized`, and has no `initialValue`.
 
 ## Field groups
 
@@ -81,6 +141,46 @@ export default defineConfig({
 - A field names its group by apiId with `group`. Fields without a group come first: above the sections, or in a leading **Content** tab when the model has tabs.
 - Inside a component field, the component's groups always render as sections, so tabs never nest.
 - Removing a group ungroups its fields; it isn't destructive, so `apply` doesn't ask for confirmation.
+
+## Conditional fields
+
+`showWhen` shows a field in the Studio only when a condition on other fields of the same model (inside a component: its sibling fields) holds; `requiredWhen` makes it required to publish when one holds. See [SCHEMA.md](./SCHEMA.md#conditional-fields) for how they behave.
+
+```ts
+defineModel({
+  apiId: "Item",
+  fields: [
+    defineField({ apiId: "kind", type: "enum", enumeration: "Kind" }),
+    defineField({ apiId: "isEvent", type: "boolean" }),
+    defineField({
+      apiId: "videoUrl",
+      type: "url",
+      showWhen: { field: "kind", op: "eq", value: "video" },
+    }),
+    defineField({
+      apiId: "endDate",
+      type: "date",
+      requiredWhen: {
+        any: [
+          { field: "isEvent", op: "eq", value: true },
+          { field: "kind", op: "in", value: ["event", "webinar"] },
+        ],
+      },
+    }),
+  ],
+});
+```
+
+- A condition is one rule, or `{ all: [...] }` (every rule holds) or `{ any: [...] }` (one does). A rule names a field by apiId, an operator and, except for `isEmpty`/`isNotEmpty`, a value: one for `eq` and `not`, a list for `in`. Enum values are named by apiId.
+- In the config, conditions name fields by apiId: when you rename a field there, rename it in its conditions too. The schema itself refers to fields by id, so a rename in the Studio keeps conditions intact, and `pull` writes the new names.
+- A condition on a missing field, on the field itself, in a loop, or with an operator or value that doesn't fit the other field's type is refused, like any invalid schema.
+
+## Linting and importing
+
+| Command                 | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tessera lint`          | Lints the schema the config describes (see [SCHEMA.md](./SCHEMA.md#schema-health) for the rules): one line per finding with a hint. With `--live`, or without a config file, it lints the environment's schema with its entry counts (`GET /management/v1/schema/lint`). Exits with 1 when there are errors, so CI can stop on them.                                                                                                                                                               |
+| `tessera schema import` | Copies models, components, enumerations and taxonomies into the token's environment as a draft changeset: `--template blog --items Post,Author`, or `--from demo/main --from-token tsr_… --items Post` to copy from another environment (the CLI reads it with that token). `--rename Author=Writer` and `--merge Seo` resolve taken names; `--dry-run` only prints the plan. Review and apply the result in the Studio under **Schema → Proposed changes** (`POST /management/v1/schema/import`). |
 
 ## Settings
 

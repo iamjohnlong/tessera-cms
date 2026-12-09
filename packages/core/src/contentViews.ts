@@ -96,6 +96,12 @@ const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   reference: PRESENCE_OPS,
   asset: PRESENCE_OPS,
   component: PRESENCE_OPS,
+  // Taxonomies: by term; a `@<termId>` value matches the term or any term below it (the
+  // caller resolves those subtrees, see `matchesFilter`).
+  taxonomy: ["eq", "neq", "empty", "notEmpty"],
+  // Remote fields have no stored value to filter on (docs/REMOTE-CONTENT.md).
+  remote: [],
+  externalReference: PRESENCE_OPS,
 };
 
 /** Lists of these types can be filtered by whether they hold a value. */
@@ -106,6 +112,7 @@ const LIST_MATCH_TYPES: Partial<Record<FieldType, true>> = {
   url: true,
   color: true,
   enum: true,
+  taxonomy: true,
 };
 
 /** The filters a field (or system column) supports. Lists check whether they hold a value. */
@@ -128,7 +135,8 @@ export function filterOpsFor(field: FieldDef | SystemColumn): FilterOp[] {
 export const isSortable = (field: FieldDef | SystemColumn): boolean =>
   typeof field === "string"
     ? field === "updatedAt" || field === "createdAt"
-    : field.filterable && !field.list;
+    : // A taxonomy field's index also holds its terms' ancestors (`@` rows), so it can't sort.
+      field.filterable && !field.list && field.type !== "taxonomy";
 
 /** The row's values that views read: its fields by apiId, and its own properties. */
 export interface TableRow {
@@ -164,8 +172,16 @@ function compareDay(op: FilterOp, day: string | null, target: unknown): boolean 
   return false;
 }
 
-/** Whether a row passes a filter. Unknown fields and incomplete filters pass. */
-export function matchesFilter(model: ModelDef, row: TableRow, filter: TableFilter): boolean {
+/**
+ * Whether a row passes a filter. Unknown fields and incomplete filters pass. `within` maps a
+ * taxonomy filter's `@<termId>` value to that term's subtree (the term and every term below it).
+ */
+export function matchesFilter(
+  model: ModelDef,
+  row: TableRow,
+  filter: TableFilter,
+  within?: ReadonlyMap<string, ReadonlySet<string>>,
+): boolean {
   const { op } = filter;
   const target = filter.value ?? null;
   if (isSystemColumn(filter.field)) {
@@ -187,6 +203,12 @@ export function matchesFilter(model: ModelDef, row: TableRow, filter: TableFilte
   if (op === "notEmpty") return !isMissingValue(value);
   if (target === null || target === "") return true;
 
+  if (field.type === "taxonomy") {
+    const terms = Array.isArray(value) ? value : [value];
+    const subtree = typeof target === "string" ? within?.get(target) : undefined;
+    const has = terms.some((term) => (subtree ? subtree.has(String(term)) : term === target));
+    return op === "neq" || op === "notContains" ? !has : has;
+  }
   if (field.list) {
     const has = Array.isArray(value) && value.some((item) => lower(item) === lower(target));
     return op === "notContains" ? !has : op === "contains" ? has : true;

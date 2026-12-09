@@ -23,7 +23,8 @@ The token decides what the agent may do. A read-only token lists only the read t
 
 | Tool                               | Needs   | Does                                                                                                                                                                 |
 | ---------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_schema`                       | read    | Models, fields, enumeration values, reference targets, and the ids schema proposals use                                                                              |
+| `get_schema`                       | read    | Models, fields, enumeration values, reference targets, taxonomies with their first 100 terms, hierarchical models, and the ids schema proposals use                  |
+| `list_terms`                       | read    | Every term of a [taxonomy](TAXONOMIES.md); agents read terms and tag entries with them, but people edit terms in the Studio                                          |
 | `find_entries`                     | read    | Lists a model's entries, with `where`, `orderBy`, `first`, `skip`, `stage`, `locale`, `select` and `populate`, as in the [REST API](CONTENT-API.md#rest-api)         |
 | `get_entry`                        | read    | Reads one entry, or a singleton's                                                                                                                                    |
 | `create_entry`                     | create  | Creates a draft (a singleton's entry is created or changed)                                                                                                          |
