@@ -4,7 +4,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
-import { aiModel, withModel } from "./lib/ai";
+import { aiModel, meteredModel } from "./lib/ai";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { actorGuard } from "./lib/contentRules";
 import { describeEntry } from "./lib/entryView";
@@ -32,6 +32,10 @@ const TRANSLATED_TYPES: Partial<Record<FieldDef["type"], true>> = {
 const MAX_SOURCE_CHARACTERS = 40_000;
 
 const sourceV = v.object({
+  /** Who and where the AI usage counts (lib/ai.ts `meteredModel`). */
+  projectId: v.id("projects"),
+  environmentId: v.id("environments"),
+  userId: v.string(),
   model: v.string(),
   sourceLanguage: v.string(),
   targetLanguage: v.string(),
@@ -123,6 +127,9 @@ export const sourceFor = internalQuery({
       .withIndex("by_environment", (q) => q.eq("environmentId", environment._id))
       .unique();
     return {
+      projectId: environment.projectId,
+      environmentId: environment._id,
+      userId,
       model: model.displayName,
       sourceLanguage,
       targetLanguage,
@@ -266,7 +273,13 @@ export const fields = action({
       ].join(""),
     );
 
-    const { output } = await withModel(() =>
+    const use = {
+      projectId: source.projectId,
+      environmentId: source.environmentId,
+      userId: source.userId,
+      feature: "translate",
+    };
+    const { output } = await meteredModel(ctx, use, () =>
       generateText({
         model: aiModel("assist"),
         output: TRANSLATIONS_OUTPUT,

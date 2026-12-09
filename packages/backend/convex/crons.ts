@@ -32,5 +32,35 @@ crons.interval(
   {},
 );
 crons.interval("prune the CDN purge log", { hours: 24 }, internal.delivery.pruneLog, {});
+// External search engines (convex/externalSearch.ts): restarts syncs whose run was lost.
+crons.interval("restart stalled search syncs", { minutes: 1 }, internal.externalSearch.sweep, {});
+
+// Usage metering (convex/usage.ts, convex/aiUsage.ts, docs/USAGE.md).
+crons.interval(
+  "purge AI usage events past retention",
+  { hours: 1 },
+  internal.aiUsage.purgeEvents,
+  {},
+);
+crons.daily(
+  "fold past days' usage counter shards",
+  { hourUTC: 0, minuteUTC: 15 },
+  internal.usage.compactCounters,
+  {},
+);
+crons.daily(
+  "snapshot storage usage",
+  { hourUTC: 0, minuteUTC: 30 },
+  internal.usage.snapshotStorage,
+  { phase: "assets", cursor: null, totals: {} },
+);
+
+// Semantic search (convex/semantic.ts): restarts lost index syncs and backfills.
+crons.interval(
+  "restart stalled semantic index syncs",
+  { minutes: 10 },
+  internal.semantic.sweep,
+  {},
+);
 
 export default crons;

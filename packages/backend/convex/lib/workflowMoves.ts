@@ -1,5 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { runStepAgents } from "./agentRuns";
 import { audit } from "./audit";
 import { assertContentAccess } from "./contentRules";
 import { describeEntry, localeChain } from "./entryView";
@@ -147,6 +148,8 @@ export async function moveEntryToStep(
     },
     ...(draft ? { loadData: async () => draft.data } : {}),
   });
+  // Content agents: a step can run agents on entries entering it (lib/agentRuns.ts).
+  await runStepAgents(ctx, { entry, environment, step: target, actorId });
 
   // Tell whoever acts on the entry in its new step.
   const titleField = model.fields.find((field) => field.id === model.titleFieldId);

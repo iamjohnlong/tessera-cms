@@ -247,6 +247,24 @@ export const actorGuard = (
   snapshot?: SchemaSnapshot,
 ) => contentGuard(ctx, { environment, principal: principalOf(actorId), snapshot });
 
+/**
+ * The guard of a custom role itself, for server-side readers that follow one (the search
+ * sync, lib/searchSync.ts). A role that's gone or from another project fails closed.
+ */
+export async function roleGuard(
+  ctx: QueryCtx | MutationCtx,
+  environment: Doc<"environments">,
+  roleId: Id<"roles">,
+  snapshot: SchemaSnapshot,
+): Promise<ContentGuard> {
+  const role = await ctx.db.get(roleId);
+  if (!role || role.projectId !== environment.projectId) {
+    return compileGuard(DENY_ALL, environment, snapshot);
+  }
+  const restrictions = roleRestrictions(role);
+  return restrictions ? compileGuard(restrictions, environment, snapshot) : OPEN_GUARD;
+}
+
 /** Fails for an action the rules don't allow: NOT_FOUND for reads, FORBIDDEN otherwise. */
 function deny(
   action: ContentAction,

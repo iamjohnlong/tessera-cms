@@ -13,9 +13,11 @@ import {
 } from "@tessera/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { agentTables } from "./lib/agentsSchema";
 import { apiExtrasTables } from "./lib/apiExtrasSchema";
 import { assetTables, assetVisibilityV, previousFileV } from "./lib/assetsSchema";
 import { deliveryTables } from "./lib/deliverySchema";
+import { searchTables } from "./lib/externalSearchSchema";
 import { glossaryTermV } from "./lib/glossary";
 import { migrationTables } from "./lib/migrationsSchema";
 import {
@@ -26,8 +28,10 @@ import {
   scheduleStatusV,
 } from "./lib/publishingSchema";
 import { remoteTables } from "./lib/remoteSchema";
+import { semanticTables } from "./lib/semanticSchema";
 import { ssoTables } from "./lib/ssoSchema";
 import { taxonomyTables } from "./lib/taxonomiesSchema";
+import { usageTables } from "./lib/usageSchema";
 import { workflowStepV } from "./lib/workflowsSchema";
 
 /**
@@ -44,12 +48,20 @@ export default defineSchema({
   ...migrationTables,
   /** Taxonomy definitions and their terms (lib/taxonomiesSchema.ts, docs/TAXONOMIES.md). */
   ...taxonomyTables,
+  /** AI budgets, AI and API usage metering (lib/usageSchema.ts, docs/USAGE.md). */
+  ...usageTables,
   /** Remote sources, their response cache and debug log (lib/remoteSchema.ts). */
   ...remoteTables,
   /** Asset folders, tags, saved searches, usage and URL signing (lib/assetsSchema.ts). */
   ...assetTables,
   /** CDN delivery settings and the purge log (lib/deliverySchema.ts, docs/CACHING.md). */
   ...deliveryTables,
+  /** Content agents, their runs and suggestions (lib/agentsSchema.ts, docs/AGENTS.md). */
+  ...agentTables,
+  /** Semantic search: settings and what's indexed (lib/semanticSchema.ts, docs/SEMANTIC-SEARCH.md). */
+  ...semanticTables,
+  /** External search engine sync (lib/externalSearchSchema.ts, docs/SEARCH.md). */
+  ...searchTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -408,12 +420,19 @@ export default defineSchema({
   /**
    * In-app notifications: someone mentioned you, or replied in a thread you're in, or moved an
    * entry into a workflow step you act on (`workflow`, with `message` instead of a comment).
+   * `aiBudget` warns project owners that AI usage passed 80% of the monthly budget; it has a
+   * `message` and no entry (lib/aiBudgets.ts).
    */
   notifications: defineTable({
     userId: v.string(),
     projectId: v.id("projects"),
-    kind: v.union(v.literal("mention"), v.literal("reply"), v.literal("workflow")),
-    entryId: v.id("entries"),
+    kind: v.union(
+      v.literal("mention"),
+      v.literal("reply"),
+      v.literal("workflow"),
+      v.literal("aiBudget"),
+    ),
+    entryId: v.optional(v.id("entries")),
     commentId: v.optional(v.id("comments")),
     message: v.optional(v.string()),
     actorId: v.string(),

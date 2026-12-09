@@ -24,6 +24,52 @@ export const MAX_TERMS = 5000;
 type Ctx = QueryCtx | MutationCtx;
 type TermRow = Doc<"taxonomyTerms">;
 
+/** A term a taxonomy field may take, with its name and path (`Parent › Child`) in a locale. */
+export interface TermChoice {
+  id: string;
+  apiId: string;
+  name: string;
+  path: string;
+}
+
+/**
+ * The terms a taxonomy field may take (its taxonomy, its leaf-only and subtree rules), named in
+ * `locale`. No access checks: AI tag suggestions and the Tagger agent check access themselves.
+ */
+export async function fieldTermChoices(
+  ctx: Ctx,
+  environmentId: Id<"environments">,
+  field: FieldDef,
+  locale: string,
+): Promise<TermChoice[]> {
+  const taxonomyId = field.config?.taxonomyId;
+  if (field.type !== "taxonomy" || !taxonomyId) return [];
+  const rows = await ctx.db
+    .query("taxonomyTerms")
+    .withIndex("by_taxonomy_parent", (q) =>
+      q.eq("environmentId", environmentId).eq("taxonomyId", taxonomyId),
+    )
+    .take(MAX_TERMS);
+  const byId = new Map(rows.map((row) => [row.termId, row]));
+  const parents = new Set(rows.map((row) => row.parentId));
+  const nameOf = (row: TermRow) => row.names?.[locale] ?? row.name;
+  const { leafOnly, rootTermId } = field.config ?? {};
+  return rows.flatMap((row) => {
+    const chain: TermRow[] = [row];
+    for (let parent = row.parentId; parent !== null && chain.length < 32; ) {
+      const next = byId.get(parent);
+      if (!next) break;
+      chain.unshift(next);
+      parent = next.parentId;
+    }
+    if (leafOnly && parents.has(row.termId)) return [];
+    if (rootTermId && !chain.some((ancestor) => ancestor.termId === rootTermId)) return [];
+    return [
+      { id: row.termId, apiId: row.apiId, name: nameOf(row), path: chain.map(nameOf).join(" › ") },
+    ];
+  });
+}
+
 export async function getTerm(
   ctx: Ctx,
   environmentId: Id<"environments">,

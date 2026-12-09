@@ -267,7 +267,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 
 - **SRCH-01 (P0):** full-text search per model, stage and locale via the Convex search index (prefix/typeahead). Origin: N.
 - **SRCH-02 (P1):** global Studio search across models (CmdK). Origin: H.
-- **SRCH-03 (P2):** external search adapters (Meilisearch, Typesense, Algolia) fed by the CDC feed, for typo tolerance, facets and CJK. Origin: N.
+- **SRCH-03 (P2):** external search adapters (Meilisearch, Typesense, Algolia) fed by the CDC feed, for typo tolerance, facets and CJK, with a full reindex on demand and a `GET /rest/v1/search` proxy that uses a search-only key. See [SEARCH.md](./SEARCH.md). Origin: N.
 - **SRCH-04 (P3):** a site-search API for frontends, with facets, highlighting and synonyms. Origin: DA.
 
 ## 17. Extensibility

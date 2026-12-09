@@ -126,7 +126,10 @@ export function FieldInput(props: {
   addon?: JSX.Element;
   /** The value shown is a fallback locale's: this locale has none of its own. */
   inherited?: boolean | undefined;
-  /** The saved entry, for remote fields' previews; absent inside components and for new entries. */
+  /**
+   * The saved entry, for remote fields' previews and suggested references; absent inside
+   * components and for new entries.
+   */
   entry?: SavedEntry | null;
 }) {
   const workspace = useWorkspace();
@@ -160,6 +163,7 @@ export function FieldInput(props: {
           value={props.value}
           onValueChange={props.onValueChange}
           addon={props.addon}
+          entryId={props.entry?.id ?? null}
         />
       </Match>
       <Match when={widget() === "asset"}>

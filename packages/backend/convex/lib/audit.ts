@@ -50,6 +50,13 @@ export type AuditAction =
   // CDN delivery settings and manual purges (convex/delivery.ts)
   | "delivery.update"
   | "delivery.purge"
+  // External search engine sync (convex/externalSearch.ts, docs/SEARCH.md)
+  | "externalSearch.update"
+  | "externalSearch.remove"
+  | "externalSearch.reindex"
+  // Semantic search settings and reindexing (convex/semantic.ts, docs/SEMANTIC-SEARCH.md)
+  | "semanticSearch.update"
+  | "semanticSearch.reindex"
   // Stages (convex/stages.ts)
   | "stage.create"
   | "stage.update"
@@ -106,7 +113,16 @@ export type AuditAction =
   | "term.update"
   | "term.move"
   | "term.delete"
-  | "entry.move";
+  | "entry.move"
+  // AI budgets (convex/aiUsage.ts)
+  | "aiBudget.update"
+  // Content agents (convex/contentAgents.ts, agentRuns.ts, agentSuggestions.ts)
+  | "agent.configure"
+  | "agent.run"
+  | "agent.cancel"
+  | "agent.deleteRun"
+  | "agent.approve"
+  | "agent.reject";
 
 export async function audit(
   ctx: MutationCtx,

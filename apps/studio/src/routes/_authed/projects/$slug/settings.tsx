@@ -2,6 +2,8 @@ import { createFileRoute, Link, useLocation } from "@tanstack/solid-router";
 import { Badge, Icon, type IconName, Page, PageHeader } from "@tessera/ui";
 import { createEffect, For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
+import { AgentsSection } from "~/components/agents/AgentsSection";
+import { AiSection } from "~/components/settings/AiSection";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { AuditSection } from "~/components/settings/AuditSection";
 import { BrandKitSection } from "~/components/settings/BrandKitSection";
@@ -15,8 +17,10 @@ import { PreviewSection } from "~/components/settings/PreviewSection";
 import { PublicApiSection } from "~/components/settings/PublicApiSection";
 import { RemoteSourcesSection } from "~/components/settings/RemoteSourcesSection";
 import { RolesSection } from "~/components/settings/RolesSection";
+import { SearchSection } from "~/components/settings/SearchSection";
 import { StagesSection } from "~/components/settings/StagesSection";
 import { TransferSection } from "~/components/settings/TransferSection";
+import { UsageSection } from "~/components/settings/UsageSection";
 import { WebhooksSection } from "~/components/settings/WebhooksSection";
 import { WorkflowsSection } from "~/components/settings/WorkflowsSection";
 import { useWorkspace } from "~/lib/workspace";
@@ -35,10 +39,14 @@ const SECTION_IDS = [
   "webhooks",
   "remote-sources",
   "delivery",
+  "search",
   "public-api",
   "persisted-queries",
   "audit-log",
   "import-export",
+  "ai",
+  "usage",
+  "ai-agents",
 ] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
@@ -53,6 +61,8 @@ const SECTIONS: {
   { id: "general", label: "General", icon: "settings", group: "Project" },
   { id: "locales", label: "Locales", icon: "globe", group: "Project", permission: "settings:read" },
   { id: "stages", label: "Stages", icon: "layers", group: "Project", permission: "settings:read" },
+  // AI budgets and limits (components/settings/AiSection.tsx).
+  { id: "ai", label: "AI", icon: "sparkles", group: "Project", permission: "settings:read" },
   {
     id: "brand-kit",
     label: "Brand kit",
@@ -64,6 +74,14 @@ const SECTIONS: {
     id: "workflows",
     label: "Workflows",
     icon: "gitBranch",
+    group: "Content",
+    permission: "settings:read",
+  },
+  // Content agents (components/agents/AgentsSection.tsx, docs/AGENTS.md).
+  {
+    id: "ai-agents",
+    label: "AI agents",
+    icon: "sparkles",
     group: "Content",
     permission: "settings:read",
   },
@@ -120,6 +138,13 @@ const SECTIONS: {
     permission: "settings:read",
   },
   {
+    id: "search",
+    label: "Search",
+    icon: "search",
+    group: "Integrations",
+    permission: "settings:read",
+  },
+  {
     id: "import-export",
     label: "Import & export",
     icon: "upload",
@@ -132,6 +157,14 @@ const SECTIONS: {
     icon: "history",
     group: "Monitoring",
     permission: "audit:read",
+  },
+  // Usage dashboard (components/settings/UsageSection.tsx).
+  {
+    id: "usage",
+    label: "Usage",
+    icon: "zap",
+    group: "Monitoring",
+    permission: "settings:read",
   },
 ];
 
@@ -262,6 +295,9 @@ function SettingsPage() {
             <Match when={active() === "delivery"}>
               <DeliverySection />
             </Match>
+            <Match when={active() === "search"}>
+              <SearchSection />
+            </Match>
             <Match when={active() === "public-api"}>
               <PublicApiSection />
             </Match>
@@ -279,6 +315,15 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "workflows"}>
               <WorkflowsSection />
+            </Match>
+            <Match when={active() === "ai-agents"}>
+              <AgentsSection />
+            </Match>
+            <Match when={active() === "ai"}>
+              <AiSection />
+            </Match>
+            <Match when={active() === "usage"}>
+              <UsageSection />
             </Match>
           </Switch>
         </div>

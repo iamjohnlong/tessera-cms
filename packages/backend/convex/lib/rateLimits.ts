@@ -1,7 +1,8 @@
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
-import { components } from "../_generated/api";
-import type { ActionCtx } from "../_generated/server";
+import { components, internal } from "../_generated/api";
+import type { ActionCtx, MutationCtx } from "../_generated/server";
 import { hashToken } from "./apiTokens";
+import type { ApiKind } from "./usageSchema";
 
 /**
  * Limits of the Content API (GraphQL, REST and MCP), read from the deployment's environment
@@ -40,22 +41,51 @@ function clientIp(request: Request): string {
   );
 }
 
+/** A metered Content API request: its kind and, without a token, the project it reads. */
+export interface MeteredRequest {
+  kind: ApiKind;
+  project?: string | undefined;
+}
+
 /**
  * Counts one Content API request against its token's limit, or its client IP's when it has no
  * token. Returns how long to wait when the limit is used up, else null. Tokens are keyed by
- * their hash, so the limiter's table never holds a secret.
+ * their hash, so the limiter's table never holds a secret. With `metered`, the same mutation
+ * also adds the request to the usage dashboard's counters (convex/usage.ts `admitRequest`), so
+ * metering costs no extra transaction.
  */
 export async function limitContentRequest(
   ctx: ActionCtx,
   request: Request,
   token: string,
+  metered?: MeteredRequest,
 ): Promise<{ retryAfterMs: number } | null> {
   const perMinute = token
     ? envNumber("TESSERA_RATE_LIMIT_TOKEN", 600)
     : envNumber("TESSERA_RATE_LIMIT_PUBLIC", 120);
+  const bucket = token ? "contentApiToken" : "contentApiPublic";
+  if (metered) {
+    return await ctx.runMutation(internal.usage.admitRequest, {
+      kind: metered.kind,
+      bucket,
+      perMinute,
+      ...(perMinute > 0 ? { key: token ? await hashToken(token) : clientIp(request) } : {}),
+      ...(token ? { token } : metered.project ? { project: metered.project } : {}),
+    });
+  }
   if (perMinute === 0) return null;
   const key = token ? await hashToken(token) : clientIp(request);
-  const status = await rateLimiter.limit(ctx, token ? "contentApiToken" : "contentApiPublic", {
+  return await limitBucket(ctx, bucket, key, perMinute);
+}
+
+/** Takes one request from a limiter bucket; from an action or inside a mutation. */
+export async function limitBucket(
+  ctx: ActionCtx | MutationCtx,
+  bucket: "contentApiToken" | "contentApiPublic",
+  key: string,
+  perMinute: number,
+): Promise<{ retryAfterMs: number } | null> {
+  const status = await rateLimiter.limit(ctx, bucket, {
     key,
     config: { kind: "token bucket", rate: perMinute, period: MINUTE, capacity: perMinute },
   });

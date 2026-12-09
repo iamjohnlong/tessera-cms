@@ -5,8 +5,9 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/s
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { SuggestionBrandIssues } from "~/components/brand/EntryBrand";
 import { SpinnerIcon } from "~/components/Spinner";
+import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
 import { api } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
+import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 
 type AssistAction =
@@ -59,7 +60,7 @@ export function AssistMenu(props: {
   const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [suggestion, setSuggestion] = createSignal<string | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
+  const [error, setError] = createSignal<AppError | null>(null);
   const backToMenu = () => {
     setSuggestion(null);
     setError(null);
@@ -100,7 +101,7 @@ export function AssistMenu(props: {
       });
       setSuggestion(text);
     } catch (cause) {
-      setError(toAppError(cause).message);
+      setError(toAppError(cause));
     } finally {
       setBusy(false);
     }
@@ -139,11 +140,10 @@ export function AssistMenu(props: {
             </p>
           </Match>
           <Match when={error()}>
-            {(message) => (
+            {(failure) => (
               <>
-                <p class="px-1.5 text-sm text-red-600 dark:text-red-400" role="alert">
-                  {message()}
-                </p>
+                {/* AI budgets (components/usage): a used-up budget says when it resets. */}
+                <AiLimitNotice error={failure()} class="mx-1.5" />
                 <div class="flex justify-end">
                   <Button variant="outline" size="sm" onClick={backToMenu}>
                     Back

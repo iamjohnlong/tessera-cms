@@ -11,6 +11,8 @@ npx convex env set TESSERA_AI_FAST_MODEL claude-sonnet-5-5
 
 Without a key, the Studio says AI isn't set up wherever you try it.
 
+Every AI call is metered per project. Budgets, per-person allowances and rate limits are set under **Settings → AI**; see [USAGE.md](./USAGE.md).
+
 ## Copilot
 
 **✦ Copilot** in a project's header opens a chat beside the page you're on. Each member has one conversation per environment; **New chat** starts over.

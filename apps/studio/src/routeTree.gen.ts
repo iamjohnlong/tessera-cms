@@ -28,6 +28,8 @@ import { Route as AuthedProjectsSlugSettingsRouteImport } from './routes/_authed
 import { Route as AuthedProjectsSlugTrashRouteImport } from './routes/_authed/projects/$slug/trash'
 import { Route as AuthedProjectsSlugReleasesIndexRouteImport } from './routes/_authed/projects/$slug/releases/index'
 import { Route as AuthedProjectsSlugReleasesReleaseIdRouteImport } from './routes/_authed/projects/$slug/releases/$releaseId'
+import { Route as AuthedProjectsSlugSuggestionsIndexRouteImport } from './routes/_authed/projects/$slug/suggestions/index'
+import { Route as AuthedProjectsSlugSuggestionsRunIdRouteImport } from './routes/_authed/projects/$slug/suggestions/$runId'
 import { Route as AuthedProjectsSlugContentModelApiIdIndexRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/index'
 import { Route as AuthedProjectsSlugContentModelApiIdEntryIdRouteImport } from './routes/_authed/projects/$slug/content/$modelApiId/$entryId'
 
@@ -133,6 +135,18 @@ const AuthedProjectsSlugReleasesReleaseIdRoute =
     path: '/releases/$releaseId',
     getParentRoute: () => AuthedProjectsSlugRoute,
   } as any)
+const AuthedProjectsSlugSuggestionsIndexRoute =
+  AuthedProjectsSlugSuggestionsIndexRouteImport.update({
+    id: '/suggestions/',
+    path: '/suggestions/',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
+const AuthedProjectsSlugSuggestionsRunIdRoute =
+  AuthedProjectsSlugSuggestionsRunIdRouteImport.update({
+    id: '/suggestions/$runId',
+    path: '/suggestions/$runId',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
 const AuthedProjectsSlugContentModelApiIdIndexRoute =
   AuthedProjectsSlugContentModelApiIdIndexRouteImport.update({
     id: '/content/$modelApiId/',
@@ -164,7 +178,9 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/trash': typeof AuthedProjectsSlugTrashRoute
   '/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
   '/projects/$slug/releases/$releaseId': typeof AuthedProjectsSlugReleasesReleaseIdRoute
+  '/projects/$slug/suggestions/$runId': typeof AuthedProjectsSlugSuggestionsRunIdRoute
   '/projects/$slug/releases/': typeof AuthedProjectsSlugReleasesIndexRoute
+  '/projects/$slug/suggestions/': typeof AuthedProjectsSlugSuggestionsIndexRoute
   '/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   '/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
@@ -185,7 +201,9 @@ export interface FileRoutesByTo {
   '/projects/$slug/trash': typeof AuthedProjectsSlugTrashRoute
   '/projects/$slug': typeof AuthedProjectsSlugIndexRoute
   '/projects/$slug/releases/$releaseId': typeof AuthedProjectsSlugReleasesReleaseIdRoute
+  '/projects/$slug/suggestions/$runId': typeof AuthedProjectsSlugSuggestionsRunIdRoute
   '/projects/$slug/releases': typeof AuthedProjectsSlugReleasesIndexRoute
+  '/projects/$slug/suggestions': typeof AuthedProjectsSlugSuggestionsIndexRoute
   '/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   '/projects/$slug/content/$modelApiId': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
@@ -209,7 +227,9 @@ export interface FileRoutesById {
   '/_authed/projects/$slug/trash': typeof AuthedProjectsSlugTrashRoute
   '/_authed/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
   '/_authed/projects/$slug/releases/$releaseId': typeof AuthedProjectsSlugReleasesReleaseIdRoute
+  '/_authed/projects/$slug/suggestions/$runId': typeof AuthedProjectsSlugSuggestionsRunIdRoute
   '/_authed/projects/$slug/releases/': typeof AuthedProjectsSlugReleasesIndexRoute
+  '/_authed/projects/$slug/suggestions/': typeof AuthedProjectsSlugSuggestionsIndexRoute
   '/_authed/projects/$slug/content/$modelApiId/$entryId': typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   '/_authed/projects/$slug/content/$modelApiId/': typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
@@ -233,7 +253,9 @@ export interface FileRouteTypes {
     | '/projects/$slug/trash'
     | '/projects/$slug/'
     | '/projects/$slug/releases/$releaseId'
+    | '/projects/$slug/suggestions/$runId'
     | '/projects/$slug/releases/'
+    | '/projects/$slug/suggestions/'
     | '/projects/$slug/content/$modelApiId/$entryId'
     | '/projects/$slug/content/$modelApiId/'
   fileRoutesByTo: FileRoutesByTo
@@ -254,7 +276,9 @@ export interface FileRouteTypes {
     | '/projects/$slug/trash'
     | '/projects/$slug'
     | '/projects/$slug/releases/$releaseId'
+    | '/projects/$slug/suggestions/$runId'
     | '/projects/$slug/releases'
+    | '/projects/$slug/suggestions'
     | '/projects/$slug/content/$modelApiId/$entryId'
     | '/projects/$slug/content/$modelApiId'
   id:
@@ -277,7 +301,9 @@ export interface FileRouteTypes {
     | '/_authed/projects/$slug/trash'
     | '/_authed/projects/$slug/'
     | '/_authed/projects/$slug/releases/$releaseId'
+    | '/_authed/projects/$slug/suggestions/$runId'
     | '/_authed/projects/$slug/releases/'
+    | '/_authed/projects/$slug/suggestions/'
     | '/_authed/projects/$slug/content/$modelApiId/$entryId'
     | '/_authed/projects/$slug/content/$modelApiId/'
   fileRoutesById: FileRoutesById
@@ -423,6 +449,20 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedProjectsSlugReleasesReleaseIdRouteImport
       parentRoute: typeof AuthedProjectsSlugRoute
     }
+    '/_authed/projects/$slug/suggestions/': {
+      id: '/_authed/projects/$slug/suggestions/'
+      path: '/suggestions'
+      fullPath: '/projects/$slug/suggestions/'
+      preLoaderRoute: typeof AuthedProjectsSlugSuggestionsIndexRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
+    '/_authed/projects/$slug/suggestions/$runId': {
+      id: '/_authed/projects/$slug/suggestions/$runId'
+      path: '/suggestions/$runId'
+      fullPath: '/projects/$slug/suggestions/$runId'
+      preLoaderRoute: typeof AuthedProjectsSlugSuggestionsRunIdRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
     '/_authed/projects/$slug/content/$modelApiId/': {
       id: '/_authed/projects/$slug/content/$modelApiId/'
       path: '/content/$modelApiId'
@@ -450,7 +490,9 @@ interface AuthedProjectsSlugRouteChildren {
   AuthedProjectsSlugTrashRoute: typeof AuthedProjectsSlugTrashRoute
   AuthedProjectsSlugIndexRoute: typeof AuthedProjectsSlugIndexRoute
   AuthedProjectsSlugReleasesReleaseIdRoute: typeof AuthedProjectsSlugReleasesReleaseIdRoute
+  AuthedProjectsSlugSuggestionsRunIdRoute: typeof AuthedProjectsSlugSuggestionsRunIdRoute
   AuthedProjectsSlugReleasesIndexRoute: typeof AuthedProjectsSlugReleasesIndexRoute
+  AuthedProjectsSlugSuggestionsIndexRoute: typeof AuthedProjectsSlugSuggestionsIndexRoute
   AuthedProjectsSlugContentModelApiIdEntryIdRoute: typeof AuthedProjectsSlugContentModelApiIdEntryIdRoute
   AuthedProjectsSlugContentModelApiIdIndexRoute: typeof AuthedProjectsSlugContentModelApiIdIndexRoute
 }
@@ -466,7 +508,11 @@ const AuthedProjectsSlugRouteChildren: AuthedProjectsSlugRouteChildren = {
   AuthedProjectsSlugIndexRoute: AuthedProjectsSlugIndexRoute,
   AuthedProjectsSlugReleasesReleaseIdRoute:
     AuthedProjectsSlugReleasesReleaseIdRoute,
+  AuthedProjectsSlugSuggestionsRunIdRoute:
+    AuthedProjectsSlugSuggestionsRunIdRoute,
   AuthedProjectsSlugReleasesIndexRoute: AuthedProjectsSlugReleasesIndexRoute,
+  AuthedProjectsSlugSuggestionsIndexRoute:
+    AuthedProjectsSlugSuggestionsIndexRoute,
   AuthedProjectsSlugContentModelApiIdEntryIdRoute:
     AuthedProjectsSlugContentModelApiIdEntryIdRoute,
   AuthedProjectsSlugContentModelApiIdIndexRoute:

@@ -3,7 +3,8 @@
   "compilerOptions": {
     "allowJs": true,
     "allowImportingTsExtensions": true,
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "paths": { "@convex-dev/rag/test": ["../test/ragTest.d.ts"] }
   },
   "include": ["./**/*", "../test/**/*"],
   "exclude": ["./_generated"]

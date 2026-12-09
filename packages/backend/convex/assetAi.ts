@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
-import { aiModel, withModel } from "./lib/ai";
+import { aiModel, meteredModel } from "./lib/ai";
 import { MAX_TAGS, normalizeTag } from "./lib/assetLibrary";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { fail } from "./lib/errors";
@@ -30,6 +30,8 @@ const VOCABULARY = 100;
 
 /** What `imageFor` returns; spelled out, since this file's actions call it. */
 interface ImageTarget {
+  projectId: Id<"projects">;
+  environmentId: Id<"environments">;
   storageId: Id<"_storage">;
   mimeType: string;
   size: number;
@@ -44,6 +46,8 @@ export const imageFor = internalQuery({
   returns: v.union(
     v.null(),
     v.object({
+      projectId: v.id("projects"),
+      environmentId: v.id("environments"),
       storageId: v.id("_storage"),
       mimeType: v.string(),
       size: v.number(),
@@ -64,6 +68,8 @@ export const imageFor = internalQuery({
     const counts = new Map<string, number>();
     for (const link of links) counts.set(link.tag, (counts.get(link.tag) ?? 0) + 1);
     return {
+      projectId: asset.projectId,
+      environmentId: asset.environmentId,
       storageId: asset.storageId,
       mimeType: asset.mimeType,
       size: asset.size,
@@ -107,7 +113,8 @@ export const suggestTags = action({
   handler: async (ctx, { assetId }): Promise<string[]> => {
     const found: ImageTarget | null = await ctx.runQuery(internal.assetAi.imageFor, { assetId });
     const { target, image } = await imageBytes(ctx, found);
-    const { output } = await withModel(() =>
+    const use = { projectId: target.projectId, environmentId: target.environmentId };
+    const { output } = await meteredModel(ctx, { ...use, feature: "assetTags" }, () =>
       generateText({
         model: aiModel("assist"),
         output: TAGS_OUTPUT,
@@ -161,7 +168,8 @@ export const suggestFocalPoint = action({
   handler: async (ctx, { assetId }): Promise<{ x: number; y: number }> => {
     const found: ImageTarget | null = await ctx.runQuery(internal.assetAi.imageFor, { assetId });
     const { target, image } = await imageBytes(ctx, found);
-    const { output } = await withModel(() =>
+    const use = { projectId: target.projectId, environmentId: target.environmentId };
+    const { output } = await meteredModel(ctx, { ...use, feature: "focalPoint" }, () =>
       generateText({
         model: aiModel("assist"),
         output: POINT_OUTPUT,

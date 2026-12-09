@@ -26,7 +26,10 @@
     "graphql": "catalog:",
     "jose": "catalog:",
     "@convex-dev/rate-limiter": "catalog:",
-    "@convex-dev/resend": "catalog:"
+    "@convex-dev/resend": "catalog:",
+    "@convex-dev/rag": "catalog:",
+    "@ai-sdk/openai": "catalog:",
+    "voyage-ai-provider": "catalog:"
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",

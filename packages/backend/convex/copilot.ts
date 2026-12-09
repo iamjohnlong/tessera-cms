@@ -6,6 +6,7 @@ import {
   saveMessage,
   stepCountIs,
   type ToolCtx,
+  type UsageHandler,
 } from "@convex-dev/agent";
 import {
   applyOps,
@@ -37,10 +38,12 @@ import {
   query,
 } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
-import { aiModel } from "./lib/ai";
+import { admitAiUse, aiModel, aiUsageHandler } from "./lib/ai";
+import { assertWithinBudget } from "./lib/aiBudgets";
 import { proposeChangeset } from "./lib/changesets";
 import { exportIn, fetchText, inferFromUrl, lastUserText } from "./lib/copilotImport";
 import { fail } from "./lib/errors";
+import { searchContentFor } from "./lib/semanticSearch";
 import { loadSnapshot } from "./lib/snapshot";
 import { MAX_TERMS } from "./lib/taxonomies";
 
@@ -76,6 +79,9 @@ The page:
 - Only act on the page when the person asks for it. Pressing buttons asks the person first; if they refuse, say so and don't retry.
 - The entry editor saves drafts by itself a moment after a change; don't ask people to save. Publishing is a separate step.
 - Rich text fields (like a body) aren't visible to the page tools; ask the person to paste text you need from them.
+
+Content:
+- searchContent finds entries by meaning (semantic search). When people ask what the content says, covers or where something is mentioned, call it and answer from the excerpts, naming the entries; say when nothing relevant came back. If it reports that semantic search isn't available, tell the person.
 
 Be brief.`;
 
@@ -220,13 +226,35 @@ const serverTools = {
       });
     },
   }),
+  searchContent: createTool({
+    description:
+      "Semantic search over the environment's content (drafts): the entries closest in meaning to a question or topic, with id, model, title, whether published, similarity (0-1) and an excerpt. Use it to answer questions about what the content says or covers.",
+    inputSchema: jsonSchema<{ query: string }>({
+      type: "object",
+      properties: {
+        query: { type: "string", description: "What to look for, in natural language." },
+      },
+      required: ["query"],
+    }),
+    execute: async (ctx: ToolCtx & CopilotCtx, input) =>
+      searchContentFor(ctx, {
+        environmentId: ctx.environmentId,
+        userId: ctx.userId ?? "",
+        query: input.query,
+      }),
+  }),
 };
 
 /**
  * The agent for one turn: the server's tools plus the page tools the Studio declared. `brand` is
- * the brand kit as instructions, for the content the Copilot writes into entries' fields.
+ * the brand kit as instructions, for the content the Copilot writes into entries' fields;
+ * `usageHandler` records each step's tokens (lib/ai.ts `aiUsageHandler`).
  */
-function copilotAgent(pageTools: Doc<"copilotThreads">["pageTools"], brand = "") {
+function copilotAgent(
+  pageTools: Doc<"copilotThreads">["pageTools"],
+  brand = "",
+  usageHandler?: UsageHandler,
+) {
   const page: ToolSet = Object.fromEntries(
     pageTools.map(({ name, description, inputSchema }) => [
       name,
@@ -242,6 +270,7 @@ function copilotAgent(pageTools: Doc<"copilotThreads">["pageTools"], brand = "")
       : INSTRUCTIONS,
     tools: { ...serverTools, ...page },
     stopWhen: stepCountIs(12),
+    ...(usageHandler ? { usageHandler } : {}),
   });
 }
 
@@ -266,7 +295,8 @@ async function environmentAccess(
 ) {
   const environment = await ctx.db.get(environmentId);
   if (!environment) fail("NOT_FOUND", "Environment not found");
-  return await requirePermission(ctx, environment.projectId, "content:read");
+  const access = await requirePermission(ctx, environment.projectId, "content:read");
+  return { ...access, projectId: environment.projectId };
 }
 
 /** The caller's conversation: its status and messages, oldest first. Null before the first. */
@@ -312,7 +342,9 @@ export const send = mutation({
   args: { environmentId: v.id("environments"), prompt: v.string(), pageTools: v.array(pageToolV) },
   returns: v.null(),
   handler: async (ctx, { environmentId, prompt, pageTools }) => {
-    const { userId } = await environmentAccess(ctx, environmentId);
+    const { userId, projectId } = await environmentAccess(ctx, environmentId);
+    // AI budgets (lib/aiBudgets.ts): refuse up front, so the Studio shows why right away.
+    await assertWithinBudget(ctx, { projectId, userId, feature: "copilot" });
     const text = prompt.trim();
     if (!text) fail("VALIDATION_FAILED", "Write a message first");
     let row = await conversation(ctx, userId, environmentId);
@@ -387,7 +419,11 @@ export const reset = mutation({
 
 export const load = internalQuery({
   args: { conversationId: v.id("copilotThreads") },
-  handler: async (ctx, { conversationId }) => await ctx.db.get(conversationId),
+  handler: async (ctx, { conversationId }) => {
+    const row = await ctx.db.get(conversationId);
+    const environment = row && (await ctx.db.get(row.environmentId));
+    return row && environment ? { ...row, projectId: environment.projectId } : null;
+  },
 });
 
 export const finish = internalMutation({
@@ -421,7 +457,18 @@ export const respond = internalAction({
       const brand = await ctx.runQuery(internal.brandKit.instructionsFor, {
         environmentId: row.environmentId,
       });
-      const result = await copilotAgent(row.pageTools, brand).generateText(
+      // AI budgets and metering (lib/ai.ts): checked before the turn, recorded per step.
+      const use = await admitAiUse(ctx, {
+        projectId: row.projectId,
+        environmentId: row.environmentId,
+        userId: row.userId,
+        feature: "copilot",
+      });
+      const result = await copilotAgent(
+        row.pageTools,
+        brand,
+        aiUsageHandler(ctx, use),
+      ).generateText(
         { ...ctx, environmentId: row.environmentId },
         { threadId: row.threadId, userId: row.userId },
         { promptMessageId: row.promptMessageId },

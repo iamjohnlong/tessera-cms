@@ -32,8 +32,8 @@ import {
 import type { FormValues } from "~/components/entries/formValues";
 import { BRAND_SELECT_EVENT } from "~/components/richtext/brandLint";
 import { SpinnerIcon } from "~/components/Spinner";
+import { useAiErrorToast } from "~/components/usage/AiLimitNotice";
 import { api } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 
 /**
@@ -227,6 +227,8 @@ export function BrandCard() {
 function BrandCardBody(props: { brand: EntryBrand }) {
   const workspace = useWorkspace();
   const check = useConvexAction(api.brandKit.checkWithAi);
+  // AI budgets (components/usage): refusals say when they reset.
+  const aiError = useAiErrorToast();
   const [checking, setChecking] = createSignal(false);
   const [suggestions, setSuggestions] = createSignal<AiSuggestion[] | null>(null);
   const canWrite = () => workspace().permissions.includes("content:update");
@@ -265,7 +267,7 @@ function BrandCardBody(props: { brand: EntryBrand }) {
       setSuggestions(found);
       if (found.length === 0) toast("The AI found nothing to change");
     } catch (cause) {
-      toast("Couldn't check the entry", { description: toAppError(cause).message });
+      aiError("Couldn't check the entry", cause);
     } finally {
       setChecking(false);
     }

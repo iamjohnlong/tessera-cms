@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
-import { Icon, type IconName, Kbd } from "@tessera/ui";
+import { convexQuery, useConvexAction } from "@tessera/convex-solid";
+import { Button, Icon, type IconName, Kbd } from "@tessera/ui";
 import {
   Command,
   CommandEmpty,
@@ -22,6 +22,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { api, type Id } from "~/lib/convex";
+import { toAppError } from "~/lib/errors";
 import { recentEntries } from "~/lib/recent";
 import { useWorkspace } from "~/lib/workspace";
 import { SpinnerIcon } from "./Spinner";
@@ -91,6 +92,11 @@ function CommandBody(props: { onDone: () => void }) {
     const timer = window.setTimeout(() => setQuery(value.trim()), SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   });
+  const semanticStatus = useQuery(() =>
+    convexQuery(api.semantic.status, { environmentId: workspace().environment._id }),
+  );
+  const semanticAvailable = () => semanticStatus.isSuccess && semanticStatus.data.enabled;
+  const [semantic, setSemantic] = createSignal(false);
 
   const models = () => workspace().snapshot.models.filter((model) => model.kind !== "component");
   const pages = createMemo((): PageCommand[] => [
@@ -217,6 +223,20 @@ function CommandBody(props: { onDone: () => void }) {
           placeholder="Search entries, or jump to a page…"
           class="h-14 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
         />
+        {/* Semantic search (docs/SEMANTIC-SEARCH.md): by meaning instead of words, when it's on. */}
+        <Show when={semanticAvailable()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="gap-1.5 text-[0.8125rem] aria-pressed:bg-brand-soft aria-pressed:text-brand"
+            aria-pressed={semantic() ? "true" : "false"}
+            title="Search by meaning instead of words"
+            onClick={() => setSemantic(!semantic())}
+          >
+            <Icon name="sparkles" class="size-3.5" />
+            Semantic
+          </Button>
+        </Show>
         <Kbd>Esc</Kbd>
       </div>
       <CommandList class="max-h-[min(26rem,55vh)] scroll-py-2 overflow-y-auto p-2">
@@ -237,7 +257,14 @@ function CommandBody(props: { onDone: () => void }) {
                 </p>
               }
             >
-              <FoundEntries text={current()} remember={remember} onResults={setHighlighted} />
+              <Show
+                when={semantic()}
+                fallback={
+                  <FoundEntries text={current()} remember={remember} onResults={setHighlighted} />
+                }
+              >
+                <SemanticEntries text={current()} remember={remember} onResults={setHighlighted} />
+              </Show>
             </Loading>
           )}
         </Show>
@@ -433,5 +460,52 @@ function FoundEntries(props: {
       entries={results.data}
       remember={props.remember}
     />
+  );
+}
+
+/**
+ * Semantic mode (docs/SEMANTIC-SEARCH.md): drafts closest in meaning to the text, across every
+ * indexed model. Runs as an action, so its results are cached per text rather than live.
+ */
+function SemanticEntries(props: {
+  text: string;
+  remember: Remember;
+  onResults: (value: string) => void;
+}) {
+  const workspace = useWorkspace();
+  const search = useConvexAction(api.semantic.search);
+  const results = useQuery(() => ({
+    queryKey: ["semanticSearch", workspace().environment._id, props.text],
+    queryFn: () =>
+      search({
+        environmentId: workspace().environment._id,
+        text: props.text,
+        locale: workspace().environment.defaultLocale,
+      }),
+    staleTime: 60_000,
+  }));
+  createEffect(
+    () => (results.isSuccess ? results.data[0]?.id : undefined),
+    (first) => {
+      if (first) props.onResults(`semantic:${first}`);
+    },
+  );
+  return (
+    <Show
+      when={!results.isError}
+      fallback={
+        <p class="px-2.5 py-2 text-xs text-muted" role="status">
+          Semantic search failed: {toAppError(results.error).message}
+        </p>
+      }
+    >
+      <EntryItems
+        label="Closest in meaning"
+        icon="sparkles"
+        prefix="semantic"
+        entries={results.data ?? []}
+        remember={props.remember}
+      />
+    </Show>
   );
 }

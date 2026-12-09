@@ -43,8 +43,17 @@ const ACTIONS = {
   reply: "replied to your comment",
   // Review workflows: an entry moved into a step you act on next.
   workflow: "moved an entry for you to act on",
+  // AI budgets (convex/lib/aiBudgets.ts): 80% of the month's budget is used.
+  aiBudget: "is almost used up",
 } as const;
-const KIND_ICONS = { mention: "hash", reply: "messageSquare", workflow: "gitBranch" } as const;
+const KIND_ICONS = {
+  mention: "hash",
+  reply: "messageSquare",
+  workflow: "gitBranch",
+  aiBudget: "sparkles",
+} as const;
+/** Who a notification is from: its actor, or what it's about when nobody acted. */
+const SUBJECTS: Partial<Record<keyof typeof ACTIONS, string>> = { aiBudget: "AI budget" };
 
 function NotificationList(props: { onDone: () => void }) {
   const navigate = useNavigate();
@@ -112,19 +121,27 @@ function NotificationList(props: { onDone: () => void }) {
                   onClick={() => {
                     void markRead({ notificationId: item()._id });
                     props.onDone();
-                    void navigate({
-                      to: "/projects/$slug/content/$modelApiId/$entryId",
-                      params: {
-                        slug: item().projectSlug,
-                        modelApiId: item().modelApiId,
-                        entryId: item().entryId,
-                      },
-                      search: { env: item().environmentApiId },
-                    });
+                    const current = item();
+                    // Entry notifications lead to the entry; project-wide ones (AI budget) to settings.
+                    void ("entryId" in current
+                      ? navigate({
+                          to: "/projects/$slug/content/$modelApiId/$entryId",
+                          params: {
+                            slug: current.projectSlug,
+                            modelApiId: current.modelApiId,
+                            entryId: current.entryId,
+                          },
+                          search: { env: current.environmentApiId },
+                        })
+                      : navigate({
+                          to: "/projects/$slug/settings",
+                          params: { slug: current.projectSlug },
+                          search: { env: current.environmentApiId, section: "ai" },
+                        }));
                   }}
                 >
                   <span class="relative mt-0.5">
-                    <Avatar name={item().actor ?? "Someone"} size="md" />
+                    <Avatar name={item().actor ?? SUBJECTS[item().kind] ?? "Someone"} size="md" />
                     <span class="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-surface text-muted ring-1 ring-line">
                       <Icon name={KIND_ICONS[item().kind]} class="size-2.5" />
                     </span>
@@ -132,7 +149,9 @@ function NotificationList(props: { onDone: () => void }) {
                   <span class="flex min-w-0 flex-1 flex-col gap-1">
                     <span class="flex items-baseline gap-2 text-[0.8125rem] leading-snug">
                       <span class={`min-w-0 flex-1 ${item().read ? "text-muted" : ""}`}>
-                        <span class="font-semibold text-ink">{item().actor ?? "Someone"}</span>{" "}
+                        <span class="font-semibold text-ink">
+                          {item().actor ?? SUBJECTS[item().kind] ?? "Someone"}
+                        </span>{" "}
                         {ACTIONS[item().kind]}
                       </span>
                       <RelativeTime time={item().createdAt} class="shrink-0 text-xs text-muted" />

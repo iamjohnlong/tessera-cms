@@ -204,6 +204,7 @@ The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_U
 | `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                             |
 | `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                              |
 | `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                              |
+| `GET /search?q=…`                                                  | searches the environment's [external search engine](./SEARCH.md#search-proxy), when one is set up  |
 
 Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. An entry looks like this:
 
@@ -293,7 +294,9 @@ curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKE
 - Equality, `_in`, range filters and `orderBy` need a **filterable** field: String, Slug, Email, URL, numbers, booleans, dates, date-times and enumerations can be marked filterable (Schema → field). Taxonomy fields are always filterable.
 - Taxonomy and hierarchy filters are indexed equalities, so they pick candidates like equality on a filterable field: `_descendants_of` looks up one index row per tagged term and ancestor (see [how it stays fast](./TAXONOMIES.md#taxonomies-mod-07-ft-17)).
 - A role's hidden fields can't be filtered on (`BAD_REQUEST`), and entries the role can't read match nothing.
-- Not available yet: `_similar` (semantic search arrives with AI search) and filters through references.
+- Not available yet: filters through references.
+
+**Semantic search.** `_similar: { text: "…" }` (or `_similar: "…"` over REST) finds the entries closest in meaning; `_similar: { id: "…" }` finds entries like that one, which is left out. `threshold` (-1 to 1) drops weaker matches and `limit` (default 50, at most 200) caps how many of the closest the other filters see. Without `orderBy` the closest come first. Entries of searchable models also have `related(first:, models:)` in GraphQL. Both need semantic search set up and turned on (`SEMANTIC_SEARCH_DISABLED`, HTTP 409, otherwise), work at the top level of a filter only, and run over the HTTP endpoints only: live queries answer `SEMANTIC_SEARCH_UNAVAILABLE`. See [SEMANTIC-SEARCH.md](./SEMANTIC-SEARCH.md).
 
 ## JavaScript client and live queries
 

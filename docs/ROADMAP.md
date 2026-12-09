@@ -45,7 +45,7 @@ Everything below is built, except email notifications (COL-05 email), which are 
 
 ## P2 — Hygraph parity (and past it)
 
-In progress. Done: the publishing line below (PUB-02, 04, 05, 07; ED-08..12; the dashboard so far covers entries, recent edits, scheduled items and entries waiting for review), workflows & governance except RLS (WF-01, 02, 06; SEC-03, 04, 10), the API extensions except `_similar`, which waits for semantic search (API-03, 07, 10, 12), environments with config-as-code and migrations (ENV-01..03, 05..07), the modeling line (MOD-07, 12, 14, 16, 17; FT-17, 18, 21), remote sources (FED-01..03), caching and the edge Worker (CDN-01..03), assets (AST-04..06) and visual editing (PRV-04, 05).
+In progress. Done: the publishing line below (PUB-02, 04, 05, 07; ED-08..12; the dashboard so far covers entries, recent edits, scheduled items and entries waiting for review), workflows & governance except RLS (WF-01, 02, 06; SEC-03, 04, 10), the API extensions (API-03, 07, 10, 12, with `_similar`), environments with config-as-code and migrations (ENV-01..03, 05..07), the modeling line (MOD-07, 12, 14, 16, 17; FT-17, 18, 21), remote sources (FED-01..03), caching and the edge Worker (CDN-01..03), assets (AST-04..06), visual editing (PRV-04, 05), AI agents, guardrails, semantic search and budgets (AI-03, 05, 06, 08), external search engines (SRCH-03) and the usage dashboard (OPS-03).
 
 - **Modeling:** taxonomies, hierarchies, conditional fields, schema import, schema lint (MOD-07, 12, 14, 16, 17). Remote fields and external references (FT-18, FT-21).
 - **Publishing:** custom stages, scheduling, releases, scheduled view, version diff/restore, trash, Content Freeze, find/replace, dashboard (PUB-02, 04, 05, 07; ED-08..13).

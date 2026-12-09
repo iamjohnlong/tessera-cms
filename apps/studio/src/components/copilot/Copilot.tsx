@@ -27,8 +27,9 @@ import {
   Switch,
 } from "solid-js";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
+import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
 import { api } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
+import { type AppError, toAppError } from "~/lib/errors";
 import { PAGE_TOOLS, runPageTool, setPageAgentAsk } from "~/lib/pageAgent";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -105,6 +106,8 @@ function CopilotChat(props: { onClose: () => void }) {
   const pageResults = useConvexMutation(api.copilot.pageResults);
   const confirm = createConfirm<{ question: string }>();
   const [text, setText] = createSignal("");
+  // AI budgets (components/usage): a refused message says why above the composer.
+  const [limited, setLimited] = createSignal<AppError | null>(null);
   let list: HTMLDivElement | undefined;
 
   // The page agent asks here before it presses a button or touches something marked for people.
@@ -167,8 +170,12 @@ function CopilotChat(props: { onClose: () => void }) {
     try {
       await send({ environmentId: environmentId(), prompt, pageTools: PAGE_TOOLS });
       setText("");
+      setLimited(null);
     } catch (error) {
-      toast("Couldn't send it", { description: toAppError(error).message });
+      const failure = toAppError(error);
+      if (failure.code === "BUDGET_EXCEEDED" || failure.code === "RATE_LIMITED") {
+        setLimited(failure);
+      } else toast("Couldn't send it", { description: failure.message });
     }
   };
 
@@ -313,6 +320,9 @@ function CopilotChat(props: { onClose: () => void }) {
         </Show>
       </div>
       <div class="shrink-0 border-t border-line p-3">
+        <Show when={limited()}>
+          {(failure) => <AiLimitNotice error={failure()} class="mb-2.5" />}
+        </Show>
         <div class="flex items-end gap-2 rounded-xl border border-line bg-surface p-1.5 pl-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15">
           <textarea
             ref={(el) => {

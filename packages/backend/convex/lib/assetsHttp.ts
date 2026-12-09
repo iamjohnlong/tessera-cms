@@ -41,6 +41,12 @@ export function registerAssetRoutes(http: HttpRouter) {
         }
         const blob = await ctx.storage.get(file.storageId);
         if (!blob) return text(404, "The file is gone");
+        // Usage dashboard (convex/usage.ts): streamed here, so the bytes are exact.
+        await ctx.runMutation(internal.usage.recordBandwidth, {
+          projectId: file.projectId,
+          bytes: blob.size,
+          exact: true,
+        });
         return new Response(blob, {
           headers: {
             "Content-Type": file.mimeType,
@@ -55,6 +61,12 @@ export function registerAssetRoutes(http: HttpRouter) {
       const assetId = url.pathname.slice("/assets/".length).split("/")[0] ?? "";
       const file = await ctx.runQuery(internal.assetFiles.publicFile, { assetId });
       if (!file) return text(404, "No such asset");
+      // Served by storage after the redirect: estimated at the file's size.
+      await ctx.runMutation(internal.usage.recordBandwidth, {
+        projectId: file.projectId,
+        bytes: file.size,
+        exact: false,
+      });
       return new Response(null, {
         status: 302,
         headers: {

@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
-import { aiModel, withModel } from "./lib/ai";
+import { aiModel, meteredModel } from "./lib/ai";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
@@ -45,7 +45,13 @@ export const fieldFor = internalQuery({
   },
   returns: v.union(
     v.null(),
-    v.object({ model: v.string(), field: fieldDefV, language: v.string(), brand: v.string() }),
+    v.object({
+      projectId: v.id("projects"),
+      model: v.string(),
+      field: fieldDefV,
+      language: v.string(),
+      brand: v.string(),
+    }),
   ),
   handler: async (ctx, args) => {
     const environment = await ctx.db.get(args.environmentId);
@@ -59,6 +65,7 @@ export const fieldFor = internalQuery({
       (candidate) => candidate.code === environment.defaultLocale,
     );
     return {
+      projectId: environment.projectId,
       model: model.displayName,
       field,
       language: locale?.displayName ?? "English",
@@ -69,6 +76,7 @@ export const fieldFor = internalQuery({
 
 /** What `fieldFor` and `assetFor` return; spelled out, since this file's actions call them. */
 interface FieldTarget {
+  projectId: Id<"projects">;
   model: string;
   field: FieldDef;
   language: string;
@@ -76,6 +84,8 @@ interface FieldTarget {
   brand: string;
 }
 interface ImageTarget {
+  projectId: Id<"projects">;
+  environmentId: Id<"environments">;
   storageId: Id<"_storage">;
   mimeType: string;
   size: number;
@@ -144,7 +154,8 @@ export const suggest = action({
       .filter(([, text]) => text.trim())
       .map(([name, text]) => `${name}: ${text.slice(0, 2000)}`)
       .join("\n");
-    const { output } = await withModel(() =>
+    const use = { projectId: target.projectId, environmentId: args.environmentId };
+    const { output } = await meteredModel(ctx, { ...use, feature: "assist" }, () =>
       generateText({
         model: aiModel("assist"),
         output: VALUE_OUTPUT,
@@ -187,6 +198,8 @@ export const assetFor = internalQuery({
   returns: v.union(
     v.null(),
     v.object({
+      projectId: v.id("projects"),
+      environmentId: v.id("environments"),
       storageId: v.id("_storage"),
       mimeType: v.string(),
       size: v.number(),
@@ -202,6 +215,8 @@ export const assetFor = internalQuery({
     const language =
       environment?.locales.find((candidate) => candidate.code === locale)?.displayName ?? locale;
     return {
+      projectId: asset.projectId,
+      environmentId: asset.environmentId,
       storageId: asset.storageId,
       mimeType: asset.mimeType,
       size: asset.size,
@@ -238,7 +253,8 @@ export const altText = action({
     const blob = await ctx.storage.get(asset.storageId);
     if (!blob) fail("NOT_FOUND", "The file is gone");
     const image = new Uint8Array(await blob.arrayBuffer());
-    const { output } = await withModel(() =>
+    const use = { projectId: asset.projectId, environmentId: asset.environmentId };
+    const { output } = await meteredModel(ctx, { ...use, feature: "altText" }, () =>
       generateText({
         model: aiModel("assist"),
         output: VALUE_OUTPUT,

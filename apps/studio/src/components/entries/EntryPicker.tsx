@@ -14,6 +14,7 @@ import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
+import { SuggestedEntries } from "./SuggestedEntries";
 
 const SEARCH_DELAY_MS = 200;
 
@@ -56,6 +57,8 @@ export function EntryPicker(props: {
   multiple: boolean;
   excludeIds: readonly string[];
   onPick: (entryIds: Id<"entries">[]) => void;
+  /** The entry being edited: its closest entries are suggested (semantic search, when on). */
+  suggestFor?: string | null | undefined;
 }) {
   return (
     <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
@@ -124,6 +127,20 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
         />
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto border-y border-line">
+        {/* Semantic search: entries like the one being edited, before any search is typed. */}
+        <Show when={!query() ? props.suggestFor : undefined}>
+          {(entryId) => (
+            <SuggestedEntries
+              entryId={entryId()}
+              modelIds={props.modelIds}
+              locale={props.locale}
+              excludeIds={props.excludeIds}
+              multiple={props.multiple}
+              isChecked={(id) => checked().includes(id)}
+              onChoose={(id) => (props.multiple ? toggle(id) : choose([id]))}
+            />
+          )}
+        </Show>
         <Loading
           fallback={
             <div class="flex flex-col gap-3 p-4">

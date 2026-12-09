@@ -41,6 +41,8 @@ import {
   onSettled,
   Show,
 } from "solid-js";
+import { EntryRunAgentDialog } from "~/components/agents/RunAgentDialog";
+import { openRunAgent } from "~/components/agents/shared";
 import {
   BrandKitFeed,
   createEntryBrand,
@@ -1118,6 +1120,19 @@ export function EntryEditor(props: {
                     disabled={busy()}
                     onOpenDialog={setCopyDialog}
                   />
+                  {/* Content agents: suggestions for this entry (components/agents). */}
+                  <Show when={can("content:update")}>
+                    <MenuItem
+                      onSelect={() =>
+                        openRunAgent({ modelApiId: props.model.apiId, entryIds: [entryId()] })
+                      }
+                    >
+                      <MenuItemIcon>
+                        <Icon name="sparkles" />
+                      </MenuItemIcon>
+                      Run agent…
+                    </MenuItem>
+                  </Show>
                   <MenuItem
                     onSelect={() =>
                       void navigator.clipboard
@@ -1151,7 +1166,13 @@ export function EntryEditor(props: {
           </Show>
           {props.end}
           <Show when={savedId()}>
-            {(entryId) => <EntryPublishingDialogs entryId={entryId()} />}
+            {(entryId) => (
+              <>
+                <EntryPublishingDialogs entryId={entryId()} />
+                {/* Content agents (components/agents). */}
+                <EntryRunAgentDialog entryId={entryId()} />
+              </>
+            )}
           </Show>
         </div>
       </div>

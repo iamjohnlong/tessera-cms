@@ -28,6 +28,7 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, Match, Show, Switch } from "solid-js";
+import { RunAgentButton } from "~/components/agents/RunAgentDialog";
 import { BulkDuplicateButton } from "~/components/entries/BulkDuplicate";
 import { AddToReleaseButton } from "~/components/publishing/AddToReleaseDialog";
 import { BulkStageActions } from "~/components/stages/BulkStageActions";
@@ -123,6 +124,12 @@ export function BulkActions(props: {
             locale={props.locale}
             disabled={busy()}
             onSet={run}
+          />
+          {/* Content agents: suggestions for the selection (components/agents). */}
+          <RunAgentButton
+            modelApiId={props.model.apiId}
+            entryIds={props.selectedIds}
+            disabled={busy()}
           />
         </Show>
         <BulkDuplicateButton

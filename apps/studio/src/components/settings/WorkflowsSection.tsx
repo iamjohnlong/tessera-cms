@@ -406,6 +406,7 @@ interface StepValues extends Record<string, unknown> {
   editable: boolean;
   returnToStepId: string | null;
   publishStages: string[];
+  agentIds: string[];
 }
 
 /** No return step, as a select value. */
@@ -419,6 +420,16 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
   const tokens = useQuery(() =>
     convexQuery(api.apiTokens.list, { projectId: workspace().project._id }),
   );
+  const agents = useQuery(() =>
+    convexQuery(api.contentAgents.list, { environmentId: workspace().environment._id }),
+  );
+  /** The environment's configured agents, for "Run AI agents". */
+  const configuredAgents = () =>
+    (agents.isSuccess ? agents.data.presets : []).flatMap((preset) =>
+      preset.agent
+        ? [{ agentId: preset.agent._id, name: preset.name, enabled: preset.agent.enabled }]
+        : [],
+    );
   const [open, setOpen] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   // The API ID follows the name until it's edited by hand.
@@ -433,6 +444,7 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
     editable: props.step?.editable ?? false,
     returnToStepId: props.step?.returnToStepId ?? null,
     publishStages: props.step?.publishStages ?? [],
+    agentIds: props.step?.agentIds ?? [],
   });
 
   const form = createForm<StepValues>({
@@ -452,6 +464,13 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           ? { returnToStepId: values.returnToStepId }
           : {}),
         publishStages: values.publishStages,
+        ...(values.agentIds.length > 0
+          ? {
+              agentIds: values.agentIds.flatMap(
+                (id) => configuredAgents().find((preset) => preset.agentId === id)?.agentId ?? [],
+              ),
+            }
+          : {}),
       };
       const steps = props.step
         ? props.workflow.steps.map((candidate) => (candidate.id === step.id ? step : candidate))
@@ -623,6 +642,19 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           value={form.values().publishStages}
           error={form.errors().publishStages}
           onValueChange={(value) => form.setValue("publishStages", value)}
+        />
+        {/* Content agents (components/agents): run on entries entering this step. */}
+        <MultiSelectField
+          label="Run AI agents"
+          description="Entering this step runs these agents on the entry; their suggestions wait in its sidebar for review. Set agents up in AI agents."
+          placeholder="No agents"
+          options={configuredAgents().map((preset) => ({
+            value: preset.agentId,
+            label: preset.enabled ? preset.name : `${preset.name} (off)`,
+          }))}
+          value={form.values().agentIds}
+          error={form.errors().agentIds}
+          onValueChange={(value) => form.setValue("agentIds", value)}
         />
       </FormGroup>
       <FormError message={error()} />

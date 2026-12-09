@@ -4,6 +4,7 @@ import { register as registerAgent } from "@convex-dev/agent/test";
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerUsername } from "@convex-dev/auth/components/username/test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
+import { register as registerRag } from "@convex-dev/rag/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import type { FieldDef, ModelDef, SchemaOp } from "@tessera/core";
 import { ConvexError } from "convex/values";
@@ -31,6 +32,7 @@ export function newBackend(): Backend {
   registerUsername(t);
   registerAgent(t);
   registerRateLimiter(t);
+  registerRag(t);
   return t;
 }
 

@@ -2,9 +2,10 @@ import { type BrandKit, brandInstructions, brandKitV, resolveBrandKit } from "@t
 import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { action, internalQuery, mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
-import { aiModel, withModel } from "./lib/ai";
+import { aiModel, meteredModel } from "./lib/ai";
 import { audit } from "./lib/audit";
 import { brandInstructionsFor, loadBrandKit } from "./lib/brandKit";
 import { fail } from "./lib/errors";
@@ -186,7 +187,12 @@ export const instructionsFor = internalQuery({
 /** What "Check with AI" needs, when the caller may write entries (actions pass identity on). */
 export const checkSource = internalQuery({
   args: { environmentId: v.id("environments"), locale: v.string() },
-  returns: v.object({ instructions: v.string(), language: v.string(), hasRules: v.boolean() }),
+  returns: v.object({
+    projectId: v.id("projects"),
+    instructions: v.string(),
+    language: v.string(),
+    hasRules: v.boolean(),
+  }),
   handler: async (ctx, { environmentId, locale }) => {
     const environment = await ctx.db.get(environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
@@ -194,6 +200,7 @@ export const checkSource = internalQuery({
     const kit = await loadBrandKit(ctx, environmentId);
     const brand = resolveBrandKit(kit, locale);
     return {
+      projectId: environment.projectId,
       instructions: brandInstructions(kit, locale),
       language:
         environment.locales.find((candidate) => candidate.code === locale)?.displayName ?? locale,
@@ -257,11 +264,15 @@ export const checkWithAi = action({
     ctx,
     args,
   ): Promise<{ path: string; quote: string; message: string; suggestion: string }[]> => {
-    const source: { instructions: string; language: string; hasRules: boolean } =
-      await ctx.runQuery(internal.brandKit.checkSource, {
-        environmentId: args.environmentId,
-        locale: args.locale,
-      });
+    const source: {
+      projectId: Id<"projects">;
+      instructions: string;
+      language: string;
+      hasRules: boolean;
+    } = await ctx.runQuery(internal.brandKit.checkSource, {
+      environmentId: args.environmentId,
+      locale: args.locale,
+    });
     if (!source.hasRules) {
       fail("VALIDATION_FAILED", "The brand kit has no voice or style rules to check against");
     }
@@ -270,7 +281,8 @@ export const checkWithAi = action({
     if (texts.reduce((total, item) => total + item.text.length, 0) > 40_000) {
       fail("VALIDATION_FAILED", "That's too much text to check at once");
     }
-    const { output } = await withModel(() =>
+    const use = { projectId: source.projectId, environmentId: args.environmentId };
+    const { output } = await meteredModel(ctx, { ...use, feature: "brandKit" }, () =>
       generateText({
         model: aiModel("assist"),
         output: REVIEW_OUTPUT,

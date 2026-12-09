@@ -20,6 +20,7 @@ import { describeEntry, type EntryView } from "./entryView";
 import { hierarchyDriverIds } from "./hierarchy";
 import { describeInRelease, type ReleasePerspective } from "./releasePerspective";
 import type { RemoteContext } from "./remoteContent";
+import { isSearchableModel, lookupSimilar, parseSimilar, type SemanticErrorCode } from "./semantic";
 import { resolveTaxonomyWhere } from "./taxonomies";
 
 /**
@@ -40,7 +41,7 @@ export const MAX_SEARCH_WORDS = 16;
 
 export class ContentQueryError extends Error {
   constructor(
-    readonly code: "QUERY_TOO_BROAD" | "BAD_REQUEST",
+    readonly code: "QUERY_TOO_BROAD" | "BAD_REQUEST" | SemanticErrorCode,
     message: string,
   ) {
     super(message);
@@ -118,7 +119,7 @@ export type ValueOp =
 /** Filters on component fields: `seo: { … }` for one component, `blocks_some: { … }` for lists. */
 export type ComponentOp = "component" | "some" | "every" | "none";
 
-export type FilterOp = ValueOp | ComponentOp | "search";
+export type FilterOp = ValueOp | ComponentOp | "search" | "similar";
 
 type FieldTarget = { kind: "field"; field: FieldDef };
 
@@ -127,6 +128,8 @@ export type FilterKey =
   | { target: FieldTarget | { kind: "system"; name: SystemField }; op: ValueOp }
   /** `_search`: full-text search over the model's searchable fields. */
   | { target: { kind: "search"; model: ModelDef }; op: "search" }
+  /** `_similar`: semantic search, driven by the vector index (lib/semantic.ts). */
+  | { target: { kind: "similar"; model: ModelDef }; op: "similar" }
   | {
       target: FieldTarget;
       op: ComponentOp;
@@ -159,6 +162,8 @@ export const LENGTH_OPS: Partial<Record<FilterOp, true>> = {
 export const FILTER_DESCRIPTIONS: Partial<Record<FilterOp, string>> = {
   search:
     "Full-text search over the searchable fields: entries holding every word (the last may be the start of a word), ignoring case. Without orderBy the best matches come first.",
+  similar:
+    'Semantic search: the entries closest in meaning to `text`, or to the entry `id` ("more like this"; it is left out). `limit` (default 50, at most 200) caps how many of the closest are considered before the other filters; `threshold` (-1 to 1) drops weaker matches. Without orderBy the closest come first. Top level only; HTTP API only (not live queries).',
   contains_i: "Contains the text, ignoring case.",
   not_contains_i: "Doesn't contain the text, ignoring case.",
   starts_with_i: "Starts with the text, ignoring case.",
@@ -262,6 +267,10 @@ export function whereKeys(model: ModelDef, snapshot: SchemaSnapshot): Map<string
   }
   if (model.fields.some((field) => field.searchable)) {
     keys.set("_search", { target: { kind: "search", model }, op: "search" });
+  }
+  // Semantic search (docs/SEMANTIC-SEARCH.md): models whose searchable text is indexed.
+  if (isSearchableModel(model)) {
+    keys.set("_similar", { target: { kind: "similar", model }, op: "similar" });
   }
   addFieldKeys(keys, model, snapshot, new Map());
   // Hierarchies: the parent (null: top level), entries below an entry, and the slug path.
@@ -515,6 +524,10 @@ async function driverIds(
   let best: { key: FilterKey; value: unknown; rank: number } | null = null;
   let search: string[] = [];
   for (const [name, value] of Object.entries(where)) {
+    // `_similar` always drives: it restricts the result to the closest entries.
+    if (keys.get(name)?.op === "similar" && value !== undefined && value !== null) {
+      return await similarIds(scope, model, value);
+    }
     const key = keys.get(name);
     if (!key || value === undefined) continue;
     const { target } = key;
@@ -531,6 +544,7 @@ async function driverIds(
       if (typeof value === "string") search = searchWords(value);
       continue;
     }
+    if (target.kind === "similar") continue;
     // Only filterable fields have index rows; other filters are checked on the loaded entries.
     const base = DRIVER_RANK[key.op];
     if (base === undefined || !target.field.filterable || !INDEXABLE_TYPES[target.field.type]) {
@@ -619,6 +633,29 @@ async function driverIds(
     }
   }
   return { ids: [...ids], ranked: false };
+}
+
+/**
+ * `_similar`'s candidates, closest first, from the vector index through the request's HTTP
+ * action (lib/semantic.ts): none on the run that asks for them. "More like this" needs an entry
+ * the reader can read in this stage.
+ */
+async function similarIds(
+  scope: QueryScope,
+  model: ModelDef,
+  value: unknown,
+): Promise<{ ids: string[]; ranked: boolean }> {
+  const request = parseSimilar(value);
+  if ("error" in request) throw new ContentQueryError("BAD_REQUEST", request.error);
+  if (request.id !== undefined && !(await loadView(scope, request.id))) {
+    throw new ContentQueryError(
+      "BAD_REQUEST",
+      `_similar.id: no entry "${request.id}" in ${scope.stage} to compare with`,
+    );
+  }
+  const found = await lookupSimilar(scope, [model], request);
+  if (found.status === "error") throw new ContentQueryError(found.code, found.message);
+  return { ids: found.status === "ready" ? found.hits.map((hit) => hit.id) : [], ranked: true };
 }
 
 /**
@@ -727,11 +764,11 @@ function whereOf(value: unknown, name: string): Where {
  * Rejects a filter with keys the model doesn't offer, or values they can't take, even when
  * there is nothing to match.
  */
-function checkWhere(where: Where, keys: ReadonlyMap<string, FilterKey>) {
+function checkWhere(where: Where, keys: ReadonlyMap<string, FilterKey>, inLogical = false) {
   for (const [name, value] of Object.entries(where)) {
     if (name === "AND" || name === "OR" || name === "NOT") {
       for (const item of Array.isArray(value) ? value : [value]) {
-        checkWhere(whereOf(item, name), keys);
+        checkWhere(whereOf(item, name), keys, true);
       }
       continue;
     }
@@ -753,6 +790,12 @@ function checkWhere(where: Where, keys: ReadonlyMap<string, FilterKey>) {
           checkWhere(whereOf(nested, `${name}.${component}`), componentKeys);
         }
       }
+    } else if (key.op === "similar") {
+      if (inLogical) {
+        throw new ContentQueryError("BAD_REQUEST", `${name} can't be inside AND, OR or NOT`);
+      }
+      const request = parseSimilar(value);
+      if ("error" in request) throw new ContentQueryError("BAD_REQUEST", request.error);
     } else if (key.op === "search") {
       if (typeof value !== "string")
         throw new ContentQueryError("BAD_REQUEST", `${name} takes text`);
@@ -798,6 +841,8 @@ function satisfies(
   expected: unknown,
   view: EntryView | null,
 ): boolean {
+  // `_similar` matched when it drove the lookup (`similarIds`).
+  if (key.op === "similar") return true;
   if (key.op === "search") {
     return typeof expected !== "string" || matchesSearch(key.target.model, data, expected);
   }

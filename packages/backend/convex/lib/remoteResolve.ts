@@ -14,6 +14,8 @@ import {
 } from "./remoteCalls";
 import { RemoteFetchError, safeFetch } from "./remoteFetch";
 import { canSealSecrets, openSecret, sealSecret } from "./secrets";
+import { isSimilarCall } from "./semantic";
+import { resolveSimilarCalls } from "./semanticSearch";
 
 /**
  * Making remote calls from actions (docs/REMOTE-CONTENT.md): responses are cached per
@@ -451,7 +453,14 @@ export async function withRemoteData<T extends { status: number; remote?: Remote
   for (let round = 0; round < 2; round++) {
     const needs = result.remote;
     if (!needs || needs.calls.length === 0) break;
-    Object.assign(results, await resolveCalls(ctx, needs.environmentId, needs.calls, origin));
+    // Semantic lookups (`_similar`, `related`) are vector searches, not fetches (lib/semantic.ts).
+    const similar = needs.calls.filter(isSimilarCall);
+    const fetches = needs.calls.filter((call) => !isSimilarCall(call));
+    Object.assign(
+      results,
+      await resolveCalls(ctx, needs.environmentId, fetches, origin),
+      await resolveSimilarCalls(ctx, needs.environmentId, similar),
+    );
     result = await run(resultsText(results));
   }
   return result;

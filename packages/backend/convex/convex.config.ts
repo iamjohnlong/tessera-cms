@@ -8,6 +8,7 @@ import authPasskey from "@convex-dev/auth/components/passkey/convex.config.js";
 import authPassword from "@convex-dev/auth/components/password/convex.config.js";
 import authUsername from "@convex-dev/auth/components/username/convex.config.js";
 import auth from "@convex-dev/auth/convex.config.js";
+import rag from "@convex-dev/rag/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
 import resend from "@convex-dev/resend/convex.config.js";
 import { defineApp } from "convex/server";
@@ -59,5 +60,7 @@ app.use(authApple, {
 });
 app.use(agent);
 app.use(rateLimiter);
+// Semantic search: entries' vectors, by environment, stage and locale (lib/semantic.ts).
+app.use(rag);
 
 export default app;

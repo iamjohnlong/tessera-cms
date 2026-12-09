@@ -72,6 +72,9 @@ const STATUS: Record<string, number> = {
   CONTENT_FROZEN: 423,
   WORKFLOW_LOCKED: 423,
   WORKFLOW_REQUIRED: 409,
+  // Semantic search (docs/SEMANTIC-SEARCH.md): not set up or off; the provider failed.
+  SEMANTIC_SEARCH_DISABLED: 409,
+  SEMANTIC_SEARCH_FAILED: 502,
 };
 
 const responseV = v.object({ status: v.number(), body: v.string() });

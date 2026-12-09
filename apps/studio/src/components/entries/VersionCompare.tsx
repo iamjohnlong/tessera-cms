@@ -384,7 +384,7 @@ function ChangeRow(props: {
 }
 
 /** A word diff: insertions highlighted green, deletions red and struck through. */
-function Segments(props: { segments: TextSegment[] }) {
+export function Segments(props: { segments: TextSegment[] }) {
   return (
     <p class="m-0 text-[0.8125rem] leading-6 break-words whitespace-pre-wrap">
       <For each={props.segments}>
@@ -406,7 +406,7 @@ function Segments(props: { segments: TextSegment[] }) {
   );
 }
 
-function Notes(props: { notes: string[] }) {
+export function Notes(props: { notes: string[] }) {
   return (
     <ul class="m-0 flex list-none flex-col gap-1 p-0 text-xs text-muted">
       <For each={props.notes}>
@@ -422,7 +422,12 @@ function Notes(props: { notes: string[] }) {
 }
 
 /** Items one side has: entries by title, assets by file name, anything else as text. */
-function ItemList(props: { field: FieldDef; items: unknown[]; sign: "+" | "−"; locale: string }) {
+export function ItemList(props: {
+  field: FieldDef;
+  items: unknown[];
+  sign: "+" | "−";
+  locale: string;
+}) {
   const workspace = useWorkspace();
   const ids = () => props.items.filter((item): item is string => typeof item === "string");
   const kind = () =>

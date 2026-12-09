@@ -9,6 +9,7 @@ import { registerAssetRoutes } from "./lib/assetsHttp";
 import { registerConfigRoutes } from "./lib/configHttp";
 import { deliveryResponse } from "./lib/delivery";
 import { registerEnvironmentRoutes } from "./lib/environmentsHttp";
+import { searchProxy } from "./lib/externalSearchHttp";
 import { handleMcp } from "./lib/mcp";
 import { HASH_PATTERN, sha256Hex } from "./lib/persistedQueries";
 import type { PublicTarget } from "./lib/publicAccess";
@@ -117,7 +118,11 @@ const graphqlHandler = httpAction(async (ctx, request) => {
       "Send an API token as `Authorization: Bearer <token>`",
     );
   }
-  const limited = await limitContentRequest(ctx, request, token);
+  // Usage dashboard (convex/usage.ts): counted in the rate limiter's mutation.
+  const limited = await limitContentRequest(ctx, request, token, {
+    kind: "graphql",
+    project: target?.project,
+  });
   if (limited) {
     return rateLimited(limited.retryAfterMs, (message) => ({
       errors: [{ message, extensions: { code: "RATE_LIMITED" } }],
@@ -276,7 +281,10 @@ const restHandler = httpAction(async (ctx, request) => {
         : "Writes need an API token: send it as `Authorization: Bearer <token>`",
     );
   }
-  const limited = await limitContentRequest(ctx, request, token);
+  const limited = await limitContentRequest(ctx, request, token, {
+    kind: "rest",
+    project: target?.project,
+  });
   if (limited) {
     return rateLimited(limited.retryAfterMs, (message) => ({
       error: { code: "RATE_LIMITED", message },
@@ -325,6 +333,13 @@ const restHandler = httpAction(async (ctx, request) => {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
     }
     return await deliveryResponse(request, result, CORS_HEADERS);
+  }
+
+  // External search engine proxy (lib/externalSearchHttp.ts, docs/SEARCH.md).
+  if (collection === "search" && segments.length === 1) {
+    if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
+    const result = await searchProxy(ctx, url.searchParams, caller);
+    return json(result.status, result.body);
   }
 
   // A singleton's actions come straight after it: `/siteSettings/publish`, `/siteSettings/transition`.
@@ -517,7 +532,7 @@ http.route({
   handler: httpAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
-    const limited = await limitContentRequest(ctx, request, token);
+    const limited = await limitContentRequest(ctx, request, token, { kind: "mcp" });
     if (limited) {
       return rateLimited(limited.retryAfterMs, (message) => ({
         jsonrpc: "2.0",

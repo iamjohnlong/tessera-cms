@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { mutation, type QueryCtx, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { usernamesOf } from "./lib/users";
 
@@ -9,12 +10,18 @@ export const list = query({
   returns: v.array(
     v.object({
       _id: v.id("notifications"),
-      kind: v.union(v.literal("mention"), v.literal("reply"), v.literal("workflow")),
+      kind: v.union(
+        v.literal("mention"),
+        v.literal("reply"),
+        v.literal("workflow"),
+        v.literal("aiBudget"),
+      ),
       actor: v.union(v.string(), v.null()),
       projectSlug: v.string(),
       environmentApiId: v.string(),
-      modelApiId: v.string(),
-      entryId: v.id("entries"),
+      /** Absent on project-wide notifications (`aiBudget`), which lead to the project's settings. */
+      modelApiId: v.optional(v.string()),
+      entryId: v.optional(v.id("entries")),
       excerpt: v.string(),
       createdAt: v.number(),
       read: v.boolean(),
@@ -29,13 +36,16 @@ export const list = query({
       .take(30);
     const names = await usernamesOf(
       ctx,
-      rows.map((row) => row.actorId),
+      rows.flatMap((row) => (row.kind === "aiBudget" ? [] : [row.actorId])),
     );
     const items = await Promise.all(
       rows.map(async (row) => {
+        const { entryId } = row;
+        // AI budget warnings (lib/aiBudgets.ts) belong to the project, not an entry.
+        if (row.kind === "aiBudget" || !entryId) return await projectNotice(ctx, row, userId);
         const [comment, entry, project] = await Promise.all([
           row.commentId ? ctx.db.get(row.commentId) : null,
-          ctx.db.get(row.entryId),
+          ctx.db.get(entryId),
           ctx.db.get(row.projectId),
         ]);
         // Someone who left the project no longer sees where its notifications lead.
@@ -65,7 +75,7 @@ export const list = query({
           projectSlug: project.slug,
           environmentApiId: environment.apiId,
           modelApiId: model.apiId,
-          entryId: row.entryId,
+          entryId,
           excerpt: body.length > 140 ? `${body.slice(0, 140)}…` : body,
           createdAt: row._creationTime,
           read: row.readAt !== undefined,
@@ -75,6 +85,33 @@ export const list = query({
     return items.filter((item) => item !== null);
   },
 });
+
+/** A project-wide notification (an AI budget warning), for a member of the project. */
+async function projectNotice(ctx: QueryCtx, row: Doc<"notifications">, userId: string) {
+  const [project, member, environments] = await Promise.all([
+    ctx.db.get(row.projectId),
+    ctx.db
+      .query("projectMembers")
+      .withIndex("by_project_user", (q) => q.eq("projectId", row.projectId).eq("userId", userId))
+      .unique(),
+    ctx.db
+      .query("environments")
+      .withIndex("by_project_apiId", (q) => q.eq("projectId", row.projectId))
+      .collect(),
+  ]);
+  const environment = environments.find((candidate) => candidate.isPrimary) ?? environments[0];
+  if (!project || !member || !environment || row.message === undefined) return null;
+  return {
+    _id: row._id,
+    kind: row.kind,
+    actor: null,
+    projectSlug: project.slug,
+    environmentApiId: environment.apiId,
+    excerpt: row.message,
+    createdAt: row._creationTime,
+    read: row.readAt !== undefined,
+  };
+}
 
 export const unreadCount = query({
   args: {},

@@ -204,6 +204,14 @@ async function checkFields(
     ) {
       issue(`${path}.publishStages`, "Choose published stages of this environment");
     }
+    // Content agents run on entering the step (lib/agentRuns.ts): agents of this environment.
+    for (const agentId of step.agentIds ?? []) {
+      const agent = await ctx.db.get(agentId);
+      if (!agent || agent.environmentId !== environment._id) {
+        issue(`${path}.agentIds`, "Choose AI agents of this environment");
+        break;
+      }
+    }
   }
   if (steps[0] && !steps[0].editable) {
     issue("steps.0.editable", "New entries start in the first step, so it must allow editing");

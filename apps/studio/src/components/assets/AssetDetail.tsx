@@ -30,6 +30,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
+import { useAiErrorToast } from "~/components/usage/AiLimitNotice";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useReplacer } from "~/lib/upload";
@@ -144,6 +145,8 @@ function AssetForm(props: {
   // A suggestion only fills the field; saving is still the person's call.
   const suggestAlt = useConvexAction(api.assist.altText);
   const suggestTags = useConvexAction(api.assetAi.suggestTags);
+  // AI budgets (components/usage): refusals say when they reset.
+  const aiError = useAiErrorToast();
   const suggestFocalPoint = useConvexAction(api.assetAi.suggestFocalPoint);
   const [suggesting, setSuggesting] = createSignal<"alt" | "tags" | "focal" | null>(null);
   const [tagSuggestions, setTagSuggestions] = createSignal<string[]>([]);
@@ -263,7 +266,7 @@ function AssetForm(props: {
         toast("Focal point set", { description: "Click the image to move it." });
       }
     } catch (cause) {
-      toast("Couldn't get a suggestion", { description: toAppError(cause).message });
+      aiError("Couldn't get a suggestion", cause);
     } finally {
       setSuggesting(null);
     }

@@ -5,6 +5,8 @@ import type { ChangeAction } from "./apiExtrasSchema";
 import type { ContentGuard } from "./contentRules";
 import { purgeForChange } from "./delivery";
 import { NEUTRAL_LOCALE } from "./entryStore";
+import { kickSearchSync } from "./externalSearch";
+import { queueSemanticSync } from "./semantic";
 import { loadModel, loadSnapshot } from "./snapshot";
 
 /**
@@ -47,6 +49,10 @@ async function record(
   await ctx.db.insert("contentChanges", { ...change, sequence });
   // CDN purges (lib/delivery.ts): a published change purges the cached reads that hold it.
   await purgeForChange(ctx, change);
+  // External search engines (lib/externalSearch.ts): an entry change wakes the syncer.
+  if (change.type === "entry") await kickSearchSync(ctx, environmentId);
+  // Semantic search (lib/semantic.ts): an entry change queues a sync of the vector index.
+  if (change.type === "entry") await queueSemanticSync(ctx, environmentId);
 }
 
 /** The stages a trashed entry was in: its draft and the trash row's published stages. */

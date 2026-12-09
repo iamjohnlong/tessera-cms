@@ -15,7 +15,11 @@ export type ErrorCode =
   | "DOCUMENT_TOO_LARGE"
   | "CONTENT_FROZEN"
   | "WORKFLOW_LOCKED"
-  | "WORKFLOW_REQUIRED";
+  | "WORKFLOW_REQUIRED"
+  /** AI budgets (lib/aiBudgets.ts): details `{scope, limit, used, resetsAt}`. */
+  | "BUDGET_EXCEEDED"
+  /** Too many AI requests a minute: details `{scope: "rate", retryAfterMs, resetsAt}`. */
+  | "RATE_LIMITED";
 
 export interface ErrorData {
   code: ErrorCode;

@@ -11,8 +11,9 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
+import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
 import { api, type Id } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
+import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 import { ValuePreview } from "./LocaleCompare";
 import { textDirection } from "./locales";
@@ -69,7 +70,7 @@ function ReviewBody(
 ) {
   const translate = useConvexAction(api.translate.fields);
   const [results, setResults] = createSignal<Suggestion[] | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
+  const [error, setError] = createSignal<AppError | null>(null);
   // Field apiId → accepted; every suggestion starts accepted.
   const [accepted, setAccepted] = createSignal<Partial<Record<string, boolean>>>({});
   const fieldOf = (apiId: string) => props.model.fields.find((field) => field.apiId === apiId);
@@ -82,7 +83,7 @@ function ReviewBody(
       sourceLocale: props.sourceLocale,
       targetLocale: props.targetLocale,
       fieldApiIds: props.fieldApiIds,
-    }).then(setResults, (cause: unknown) => setError(toAppError(cause).message));
+    }).then(setResults, (cause: unknown) => setError(toAppError(cause)));
   });
 
   return (
@@ -90,11 +91,8 @@ function ReviewBody(
       <div class="min-h-0 flex-1 overflow-y-auto border-y border-line">
         <Switch>
           <Match when={error()}>
-            {(message) => (
-              <p class="m-0 px-5 py-6 text-sm text-red-600 dark:text-red-400" role="alert">
-                {message()}
-              </p>
-            )}
+            {/* AI budgets (components/usage): a used-up budget says when it resets. */}
+            {(failure) => <AiLimitNotice error={failure()} class="mx-5 my-6" />}
           </Match>
           <Match when={results()}>
             {(list) => (

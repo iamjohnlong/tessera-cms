@@ -80,6 +80,7 @@ It checks the deploy key and the host login first, then prints the Studio URL an
 - [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
 - [MCP server](docs/MCP.md)
 - [AI: Copilot and AI Assist](docs/AI.md)
+- [Usage and AI budgets](docs/USAGE.md)
 - [Self-hosting](docs/SELF-HOSTING.md)
 - [Deploying to Convex Cloud](docs/DEPLOY.md)
 - [Backups and restore](docs/BACKUPS.md)

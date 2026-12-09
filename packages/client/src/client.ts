@@ -21,6 +21,12 @@ const feed = makeFunctionReference<
   string
 >("changes:feed");
 
+/**
+ * The `usage:countLive` mutation: live reads run as Convex queries, which can't count
+ * themselves, so the SDK reports each one for the project's usage dashboard.
+ */
+const countLive = makeFunctionReference<"mutation", { token: string }, null>("usage:countLive");
+
 export type Variables = Record<string, unknown>;
 
 export interface GraphQLErrorShape {
@@ -186,11 +192,19 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
     ...(options.stega ? { stega: true } : {}),
   });
 
+  // Fire and forget: counting never slows or fails a read.
+  const report = (client: ConvexClient | ConvexHttpClient) => {
+    client.mutation(countLive, { token: options.token }).catch(() => undefined);
+  };
+
   return {
-    request: async (query, variables) =>
-      parseResponse(await http.query(live, args(query, variables))),
+    request: async (query, variables) => {
+      report(http);
+      return parseResponse(await http.query(live, args(query, variables)));
+    },
     subscribe: (query, variables, onData, onError) => {
       socket ??= new ConvexClient(options.url);
+      report(socket);
       const unsubscribe = socket.onUpdate(
         live,
         args(query, variables),

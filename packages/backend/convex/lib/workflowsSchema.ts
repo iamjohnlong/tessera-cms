@@ -23,5 +23,7 @@ export const workflowStepV = v.object({
   returnToStepId: v.optional(v.string()),
   /** Moving an entry into this step publishes its draft to these stages, in the same transaction. */
   publishStages: v.array(v.string()),
+  /** Content agents (docs/AGENTS.md) that run on an entry when it enters this step. */
+  agentIds: v.optional(v.array(v.id("contentAgents"))),
 });
 export type WorkflowStep = Infer<typeof workflowStepV>;

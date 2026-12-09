@@ -20,13 +20,20 @@ import {
   query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
-import { aiModel, withModel } from "./lib/ai";
+import { aiModel, meteredModel } from "./lib/ai";
 import { audit } from "./lib/audit";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
-import { childTerms, getTerm, MAX_TERMS, subtreeTerms, termAncestors } from "./lib/taxonomies";
+import {
+  childTerms,
+  fieldTermChoices,
+  getTerm,
+  MAX_TERMS,
+  subtreeTerms,
+  termAncestors,
+} from "./lib/taxonomies";
 
 /**
  * Taxonomy terms (MOD-07, docs/TAXONOMIES.md): the tree editor's queries and mutations, the
@@ -410,6 +417,7 @@ export const purgeTaxonomy = internalMutation({
 
 /** What a tag suggestion needs; spelled out, since this file's action calls it. */
 interface TagTarget {
+  projectId: Id<"projects">;
   model: string;
   field: FieldDef;
   taxonomy: string;
@@ -442,6 +450,7 @@ export const tagTarget = internalQuery({
   returns: v.union(
     v.null(),
     v.object({
+      projectId: v.id("projects"),
       model: v.string(),
       field: fieldDefV,
       taxonomy: v.string(),
@@ -462,37 +471,10 @@ export const tagTarget = internalQuery({
     const taxonomyId = field?.config?.taxonomyId;
     const taxonomy = snapshot.taxonomies?.find((candidate) => candidate.id === taxonomyId);
     if (!model || !field || field.type !== "taxonomy" || !taxonomy) return null;
-    const rows = await ctx.db
-      .query("taxonomyTerms")
-      .withIndex("by_taxonomy_parent", (q) =>
-        q.eq("environmentId", environment._id).eq("taxonomyId", taxonomy.id),
-      )
-      .take(MAX_TERMS);
-    const byId = new Map(rows.map((row) => [row.termId, row]));
-    const parents = new Set(rows.map((row) => row.parentId));
     const locale = args.locale ?? environment.defaultLocale;
-    const nameOf = (row: Doc<"taxonomyTerms">) => row.names?.[locale] ?? row.name;
-    const terms = rows.flatMap((row) => {
-      const chain: Doc<"taxonomyTerms">[] = [row];
-      for (let parent = row.parentId; parent !== null && chain.length < 32; ) {
-        const next = byId.get(parent);
-        if (!next) break;
-        chain.unshift(next);
-        parent = next.parentId;
-      }
-      const { leafOnly, rootTermId } = field.config ?? {};
-      if (leafOnly && parents.has(row.termId)) return [];
-      if (rootTermId && !chain.some((ancestor) => ancestor.termId === rootTermId)) return [];
-      return [
-        {
-          id: row.termId,
-          apiId: row.apiId,
-          name: nameOf(row),
-          path: chain.map(nameOf).join(" › "),
-        },
-      ];
-    });
+    const terms = await fieldTermChoices(ctx, environment._id, field, locale);
     return {
+      projectId: environment.projectId,
       model: model.displayName,
       field,
       taxonomy: taxonomy.displayName,
@@ -576,7 +558,8 @@ export const suggestTags = action({
       .join("\n");
     if (!context) fail("VALIDATION_FAILED", "Write some text in the entry first");
     const limit = target.field.list ? 5 : 3;
-    const { output } = await withModel(() =>
+    const use = { projectId: target.projectId, environmentId: args.environmentId };
+    const { output } = await meteredModel(ctx, { ...use, feature: "suggestTags" }, () =>
       generateText({
         model: aiModel("assist"),
         output: TAGS_OUTPUT,

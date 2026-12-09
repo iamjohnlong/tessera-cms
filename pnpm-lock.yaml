@@ -186,6 +186,9 @@ catalogs:
     '@ai-sdk/anthropic':
       specifier: 4.0.115
       version: 4.0.115
+    '@ai-sdk/openai':
+      specifier: 4.0.130
+      version: 4.0.130
     '@ai-sdk/provider':
       specifier: 4.0.40
       version: 4.0.40
@@ -225,6 +228,9 @@ catalogs:
     '@convex-dev/auth':
       specifier: 2.1.0
       version: 2.1.0
+    '@convex-dev/rag':
+      specifier: 0.7.10
+      version: 0.7.10
     '@convex-dev/rate-limiter':
       specifier: 0.4.3
       version: 0.4.3
@@ -360,6 +366,9 @@ catalogs:
     vitest:
       specifier: 5.2.0-beta.1
       version: 5.2.0-beta.1
+    voyage-ai-provider:
+      specifier: 5.0.0
+      version: 5.0.0
     wrangler:
       specifier: 4.171.1
       version: 4.171.1
@@ -632,6 +641,9 @@ importers:
       '@ai-sdk/anthropic':
         specifier: 'catalog:'
         version: 4.0.115(zod@4.6.7)
+      '@ai-sdk/openai':
+        specifier: 'catalog:'
+        version: 4.0.130(zod@4.6.7)
       '@ai-sdk/provider':
         specifier: 'catalog:'
         version: 4.0.40
@@ -644,6 +656,9 @@ importers:
       '@convex-dev/auth':
         specifier: 'catalog:'
         version: 2.1.0(@convex-dev/resend@0.2.10(@standard-schema/spec@1.1.0)(convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
+      '@convex-dev/rag':
+        specifier: 'catalog:'
+        version: 0.7.10(@standard-schema/spec@1.1.0)(ai@7.1.1(zod@4.6.7))(convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
       '@convex-dev/rate-limiter':
         specifier: 'catalog:'
         version: 0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
@@ -674,6 +689,9 @@ importers:
       jose:
         specifier: 'catalog:'
         version: 6.3.0
+      voyage-ai-provider:
+        specifier: 'catalog:'
+        version: 5.0.0(zod@4.6.7)
     devDependencies:
       '@edge-runtime/vm':
         specifier: 'catalog:'
@@ -870,6 +888,12 @@ packages:
 
   '@ai-sdk/gateway@4.0.163':
     resolution: {integrity: sha512-ueAF0MX1UqYHilDIXWjnNkwJBrMu8xHU7rCFGgm7zt1r1soxYETQ8HQybl+9oVQSXNSvWKZ3RgHKJFeLOPE6Qg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/openai@4.0.130':
+    resolution: {integrity: sha512-F4eB6wRZ0df4lJhlvZGXZRWeSRI/2bSyQj7KiklBEzeXD4uYz7Q+HbveYf2nWuwhlmxX8eX5rXfCldvBqNMH9w==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1148,6 +1172,13 @@ packages:
     peerDependencies:
       convex: ^1.43.0
 
+  '@convex-dev/rag@0.7.10':
+    resolution: {integrity: sha512-BD5/gn7idZenZakILSXhDC2xq8jelnVEQDJ62It0O8zBKKl/vIw0pZYPGH4xLYh2eeaio8ZBEN4wvlZHJizQHQ==}
+    peerDependencies:
+      ai: ^7.0.0
+      convex: ^1.47.0
+      convex-helpers: ^0.1.127
+
   '@convex-dev/rate-limiter@0.3.2':
     resolution: {integrity: sha512-+oBPsBfFbzdxiF/9XaaTQmVnvDlvEfg/c69/v8LxTbw4VLuiflIKlfnPQL8OS0azXQQ11hcPWHmU8ytFmHKDXA==}
     peerDependencies:
@@ -1176,6 +1207,12 @@ packages:
     resolution: {integrity: sha512-QtR9lEidys0yGtjlbtJzhcC6RGxs4uICnewWZmiolDnUlX4Y8z5v4hGwDzON3TRDIzL3Pd/WPY/jXRKZnQW4Bg==}
     peerDependencies:
       convex: ^1.43.0
+      convex-helpers: ^0.1.94
+
+  '@convex-dev/workpool@0.5.1':
+    resolution: {integrity: sha512-qpvLpBnbJBvxHWgcTrf39KLeaPgC5RiPO9JeNOpuTWjvxS2uZ0JFOtbZ7+75KqPYGkk0rLiVi15z1kA2ZPqi9g==}
+    peerDependencies:
+      convex: ^1.47.0
       convex-helpers: ^0.1.94
 
   '@cspotcode/source-map-support@0.8.1':
@@ -3757,6 +3794,15 @@ packages:
       jsdom:
         optional: true
 
+  voyage-ai-provider@5.0.0:
+    resolution: {integrity: sha512-zlPsDr8R3IkECM+rQoXVSFjpypXQ2YPMgZxnKjXb1bs7lwMw/OrFJFYKvP5TLvkXE2GwgUF2lQaK27lXrneRCg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
   vscode-languageserver-types@3.18.6:
     resolution: {integrity: sha512-DEDtik4YupS+nOg4JxqJ2H5ec/m4tTD9a5mGcBVGYkQKZQo1AIF3ZToiP8+A0kUzyhyqX5dMnPDEnhtmzts7GA==}
 
@@ -3849,6 +3895,12 @@ snapshots:
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
       '@vercel/oidc': 3.2.0
+      zod: 4.6.7
+
+  '@ai-sdk/openai@4.0.130(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.40
+      '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
       zod: 4.6.7
 
   '@ai-sdk/provider-utils@5.0.88(zod@4.6.7)':
@@ -4158,6 +4210,20 @@ snapshots:
       - typescript
       - zod
 
+  '@convex-dev/rag@0.7.10(@standard-schema/spec@1.1.0)(ai@7.1.1(zod@4.6.7))(convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)':
+    dependencies:
+      '@convex-dev/workpool': 0.5.1(@standard-schema/spec@1.1.0)(convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
+      ai: 7.1.1(zod@4.6.7)
+      convex: 1.51.1
+      convex-helpers: 0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
+    transitivePeerDependencies:
+      - '@standard-schema/spec'
+      - hono
+      - prettier
+      - react
+      - typescript
+      - zod
+
   '@convex-dev/rate-limiter@0.3.2(convex@1.51.1)':
     dependencies:
       convex: 1.51.1
@@ -4192,6 +4258,19 @@ snapshots:
       - zod
 
   '@convex-dev/workpool@0.4.16(@standard-schema/spec@1.1.0)(convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)':
+    dependencies:
+      '@convex-dev/batch-worker': 0.3.7(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
+      convex: 1.51.1
+      convex-helpers: 0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
+    transitivePeerDependencies:
+      - '@standard-schema/spec'
+      - hono
+      - prettier
+      - react
+      - typescript
+      - zod
+
+  '@convex-dev/workpool@0.5.1(@standard-schema/spec@1.1.0)(convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7))(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)':
     dependencies:
       '@convex-dev/batch-worker': 0.3.7(@standard-schema/spec@1.1.0)(convex@1.51.1)(prettier@3.10.2)(typescript@7.1.1-rc)(zod@4.6.7)
       convex: 1.51.1
@@ -6364,6 +6443,13 @@ snapshots:
       '@types/node': 26.6.11
     transitivePeerDependencies:
       - msw
+
+  voyage-ai-provider@5.0.0(zod@4.6.7):
+    dependencies:
+      '@ai-sdk/provider': 4.0.40
+      '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
+    optionalDependencies:
+      zod: 4.6.7
 
   vscode-languageserver-types@3.18.6: {}
 

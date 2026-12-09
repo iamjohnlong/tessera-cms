@@ -12,16 +12,22 @@ import {
  * public asset behind its stable URL, and any asset's file behind a valid signed URL.
  */
 
-/** The current file's storage URL of a publicly served asset; null for others. */
+/**
+ * The current file's storage URL of a publicly served asset; null for others. `projectId` and
+ * `size` meter the bandwidth (convex/usage.ts).
+ */
 export const publicFile = internalQuery({
   args: { assetId: v.string() },
-  returns: v.union(v.object({ url: v.string() }), v.null()),
+  returns: v.union(
+    v.object({ url: v.string(), projectId: v.id("projects"), size: v.number() }),
+    v.null(),
+  ),
   handler: async (ctx, args) => {
     const assetId = ctx.db.normalizeId("assets", args.assetId);
     const asset = assetId ? await ctx.db.get(assetId) : null;
     if (!asset || !(await isPubliclyServable(ctx, asset))) return null;
     const url = await ctx.storage.getUrl(asset.storageId);
-    return url ? { url } : null;
+    return url ? { url, projectId: asset.projectId, size: asset.size } : null;
   },
 });
 
@@ -44,6 +50,7 @@ export const signedFile = internalQuery({
       storageId: v.id("_storage"),
       mimeType: v.string(),
       fileName: v.string(),
+      projectId: v.id("projects"),
     }),
     v.object({ kind: v.literal("redirect"), url: v.string() }),
   ),
@@ -61,6 +68,7 @@ export const signedFile = internalQuery({
       storageId: asset.storageId,
       mimeType: asset.mimeType,
       fileName: asset.fileName,
+      projectId: asset.projectId,
     };
   },
 });

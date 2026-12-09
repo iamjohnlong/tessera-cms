@@ -228,6 +228,19 @@ export function ProjectNavigation() {
         />
       </SidebarGroup>
       <SidebarGroup label="Tools">
+        {/* Content agents' suggestions inbox (components/agents, docs/AGENTS.md). */}
+        <SidebarItem
+          label="Suggestions"
+          icon={<Icon name="sparkles" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/suggestions"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
         <SidebarItem
           label="Find & replace"
           icon={<Icon name="search" />}
@@ -307,6 +320,8 @@ const PAGE_LABELS: Record<string, string> = {
   "/_authed/projects/$slug/scheduled": "Scheduled",
   "/_authed/projects/$slug/releases/": "Releases",
   "/_authed/projects/$slug/releases/$releaseId": "Release",
+  "/_authed/projects/$slug/suggestions/": "Suggestions",
+  "/_authed/projects/$slug/suggestions/$runId": "Agent run",
 };
 const CRUMB_LINK = "truncate transition-colors hover:text-ink";
 

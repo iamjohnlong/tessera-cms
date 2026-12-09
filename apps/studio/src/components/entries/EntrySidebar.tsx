@@ -5,6 +5,7 @@ import { Avatar, Badge, Card, IconButton, RelativeTime, Skeleton, StatusBadge } 
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { EntrySuggestionsCard } from "~/components/agents/EntrySuggestionsCard";
 import { BrandCard } from "~/components/brand/EntryBrand";
 import { HierarchyCard } from "~/components/hierarchy/HierarchyParts";
 import { EntryScheduleCard } from "~/components/publishing/EntryPublishing";
@@ -47,6 +48,8 @@ export function EntrySidebar(props: {
       </Show>
       {/* Pending scheduled publishes and releases (components/publishing). */}
       <EntryScheduleCard entryId={props.entry.id} />
+      {/* AI agents' suggestions waiting for this entry (components/agents). */}
+      <EntrySuggestionsCard entryId={props.entry.id} />
       {/* Brand kit issues, quick fixes and "Check with AI" (components/brand). */}
       <BrandCard />
       <Tabs<"comments" | "history">

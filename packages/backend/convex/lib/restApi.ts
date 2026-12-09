@@ -391,6 +391,24 @@ export function openApiDocument(
   /** The JSON Schema of the value one where key of `owner` (a model or component) takes. */
   const keySchema = (owner: string, key: FilterKey): Schema => {
     if (key.op === "search") return { type: "string" };
+    // Semantic search (docs/SEMANTIC-SEARCH.md): text, or `{ text | id, threshold?, limit? }`.
+    if (key.op === "similar") {
+      return {
+        oneOf: [
+          { type: "string", maxLength: 2000 },
+          {
+            type: "object",
+            properties: {
+              text: { type: "string", maxLength: 2000 },
+              id: { type: "string", description: "Entries like this one (it is left out)." },
+              threshold: { type: "number", minimum: -1, maximum: 1 },
+              limit: { type: "integer", minimum: 1, maximum: 200 },
+            },
+            additionalProperties: false,
+          },
+        ],
+      };
+    }
     if ("components" in key) {
       const refs = [...key.components].map(
         ([apiId, keys]) => [apiId, whereSchema(`${apiId}Where`, apiId, keys)] as const,

@@ -71,6 +71,8 @@ import type { PublicModels } from "./publicAccess";
 import { releasePerspective } from "./releasePerspective";
 import type { RemoteContext, RemoteSourceInfo } from "./remoteContent";
 import { buildRemoteParts, remoteFieldConfig } from "./remoteGraphql";
+import { isSearchableModel } from "./semantic";
+import { relatedEntryUnion, relatedField, similarInput } from "./semanticGraphql";
 import { fieldPath, originOf, type SourceMaps, type ValueOrigin } from "./stega";
 import { hierarchyFields, TaxonomyTermType, termSource } from "./taxonomyGraphql";
 import { currentStep, workflowOfModel } from "./workflows";
@@ -453,6 +455,14 @@ export function buildContentSchema(
   // Remote sources' types under their prefixes (lib/remoteGraphql.ts).
   const remoteParts = buildRemoteParts(remoteSources, snapshot, JsonScalar);
   const unionTypes = new Map<string, GraphQLUnionType>();
+  // Semantic search (lib/semanticGraphql.ts): the `_similar` input and `related`'s entry union.
+  const SimilarInputType = similarInput();
+  const RelatedEntryType = relatedEntryUnion(() =>
+    snapshot.models.flatMap((model) => {
+      const type = model.kind === "component" ? undefined : objectTypes.get(model.id);
+      return type ? [type] : [];
+    }),
+  );
 
   /** One type, or a union named after the field when several models are allowed. */
   const targetType = (owner: ModelDef, field: FieldDef, modelIds: readonly string[]) => {
@@ -705,6 +715,16 @@ export function buildContentSchema(
                 }),
               );
             }
+            // Semantic search: the entries closest in meaning (docs/SEMANTIC-SEARCH.md).
+            if (isSearchableModel(model)) {
+              fields.related = relatedField({
+                snapshot,
+                type: RelatedEntryType,
+                view: viewOf,
+                readable,
+                toSource,
+              });
+            }
           }
           for (const field of model.fields) {
             // A reference only to models this request can't see isn't part of its schema.
@@ -785,6 +805,8 @@ export function buildContentSchema(
       chain,
       views: context.views,
       guard: context.guard,
+      // `_similar` and `related` look up through the request's remote data (lib/semantic.ts).
+      ...(context.remote ? { remote: context.remote } : {}),
       ...(args.release
         ? {
             release: releasePerspective(
@@ -834,6 +856,7 @@ export function buildContentSchema(
   /** The input type of one where key of `owner` (a model or component apiId). */
   const keyType = (owner: string, key: FilterKey): GraphQLNullableInputType | undefined => {
     if (key.op === "search") return GraphQLString;
+    if (key.op === "similar") return SimilarInputType;
     if ("components" in key) return componentInput(owner, key.target.field, key.components);
     if (LENGTH_OPS[key.op]) return GraphQLInt;
     const { target } = key;

@@ -8,8 +8,9 @@ import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { SpinnerIcon } from "~/components/Spinner";
+import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
 import { api } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
+import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 import { TermPicker } from "./TermPicker";
 import { type TermTree, termName, termPathText, useTermTree } from "./terms";
@@ -214,7 +215,7 @@ export function SuggestTags(props: {
   const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [suggestions, setSuggestions] = createSignal<Suggestion[] | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
+  const [error, setError] = createSignal<AppError | null>(null);
   const current = () => termIdsOf(props.value);
 
   const run = async () => {
@@ -239,7 +240,7 @@ export function SuggestTags(props: {
         }),
       );
     } catch (cause) {
-      setError(toAppError(cause).message);
+      setError(toAppError(cause));
     } finally {
       setBusy(false);
     }
@@ -284,11 +285,8 @@ export function SuggestTags(props: {
               </p>
             </Match>
             <Match when={error()}>
-              {(message) => (
-                <p class="m-0 px-1.5 text-sm text-red-600 dark:text-red-400" role="alert">
-                  {message()}
-                </p>
-              )}
+              {/* AI budgets (components/usage): a used-up budget says when it resets. */}
+              {(failure) => <AiLimitNotice error={failure()} class="mx-1.5" />}
             </Match>
             <Match when={suggestions()}>
               {(list) => (

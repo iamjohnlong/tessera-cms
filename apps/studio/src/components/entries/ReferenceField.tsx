@@ -36,6 +36,8 @@ export function ReferenceField(props: {
   onValueChange: (value: string | string[] | null) => void;
   /** The field's actions, beside its label. */
   addon?: JSX.Element;
+  /** The entry being edited, for suggested references (semantic search); null when new. */
+  entryId?: string | null;
 }) {
   const workspace = useWorkspace();
   const modelName = useModelName();
@@ -246,6 +248,7 @@ export function ReferenceField(props: {
         multiple={props.field.list}
         excludeIds={ids()}
         onPick={add}
+        suggestFor={props.entryId}
       />
       <Show when={editing()}>
         {(target) => (
