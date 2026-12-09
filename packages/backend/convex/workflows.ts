@@ -1,10 +1,11 @@
 import { newId, STAGE_API_ID_PATTERN } from "@tessera/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { entrySummaryV, summarizeEntries } from "./lib/publishing";
 import { loadSnapshot } from "./lib/snapshot";
 import { usernamesOf } from "./lib/users";

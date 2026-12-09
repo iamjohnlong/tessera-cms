@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /** The caller's starred entries in an environment, newest first. */
 export const list = query({

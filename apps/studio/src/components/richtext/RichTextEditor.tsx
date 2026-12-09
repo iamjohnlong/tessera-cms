@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import { type FieldDef, isDeepEqual, isSafeLinkHref, type ModelDef } from "@tessera/core";
 import { Button, Icon, TextField } from "@tessera/ui";
-import { Editor, type JSONContent } from "@tiptap/core";
+import { type AnyExtension, Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
@@ -14,10 +14,12 @@ import { LockedFields } from "~/components/entries/contentAccess";
 import { EntryDrawer } from "~/components/entries/EntryDrawer";
 import { EntryPicker } from "~/components/entries/EntryPicker";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
+import { CoEditingContext } from "~/components/entries/liveEditing";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { BrandLint, refreshBrandLint } from "./brandLint";
 import { Embed, type SlashItem, type SlashMenuState, slashCommands } from "./extensions";
+import { RichTextSync } from "./RichTextSync";
 
 const TOOL_CLASS =
   "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent px-1.5 text-xs font-medium whitespace-nowrap text-muted transition-colors hover:bg-canvas hover:text-ink disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-brand-soft aria-pressed:text-brand";
@@ -255,9 +257,28 @@ export function RichTextEditor(props: {
       : []),
   ];
 
-  onSettled(() => {
+  // Co-editing (docs/COLLABORATION.md): a saved entry's top-level rich text field, for someone
+  // who can edit it, is synced through its document (RichTextSync.tsx), merging everyone's
+  // typing; otherwise the editor holds the form's value. Fields inside components stay local.
+  const coEdit = useContext(CoEditingContext);
+  const synced =
+    coEdit &&
+    props.name === props.field.apiId &&
+    untrack(() => coEdit.entryId() !== null && coEdit.canEdit())
+      ? coEdit
+      : undefined;
+  // The text was replaced from outside while synced: the editor reloaded it.
+  const [replaced, setReplaced] = createSignal(false);
+  // The value this editor last handed the form, so its echo isn't loaded back in.
+  let emitted: unknown;
+
+  /**
+   * Starts the editor on `content`, replacing one that's running. A synced document may be
+   * ahead of the draft the form loaded, so with `adopt` the form takes the editor's value.
+   */
+  const mount = (content: JSONContent | undefined, extra: AnyExtension[], adopt: boolean) => {
     if (!host) return;
-    const initial = untrack(() => props.value);
+    editor()?.destroy();
     const instance = new Editor({
       element: host,
       extensions: [
@@ -290,8 +311,9 @@ export function RichTextEditor(props: {
         }),
         slashCommands({ items: slashItems, onChange: setSlash }),
         ...(brand ? [BrandLint.configure({ linter: brand.linter, path: props.name })] : []),
+        ...extra,
       ],
-      content: typeof initial === "object" && initial !== null ? initial : undefined,
+      content,
       editorProps: {
         attributes: {
           role: "textbox",
@@ -301,12 +323,33 @@ export function RichTextEditor(props: {
           class: "rich-text min-h-40 px-3 py-2 outline-none",
         },
       },
-      onUpdate: ({ editor: current }) =>
-        props.onValueChange(current.isEmpty ? null : current.getJSON()),
+      onUpdate: ({ editor: current }) => {
+        const value = current.isEmpty ? null : current.getJSON();
+        emitted = value;
+        props.onValueChange(value);
+      },
       onTransaction: () => setRevision(revision() + 1),
     });
     setEditor(instance);
-    return () => instance.destroy();
+    const value = instance.isEmpty ? null : instance.getJSON();
+    if (
+      adopt &&
+      !isDeepEqual(
+        value,
+        untrack(() => props.value),
+      )
+    ) {
+      emitted = value;
+      props.onValueChange(value);
+    }
+  };
+
+  onSettled(() => {
+    if (!synced) {
+      const initial = untrack(() => props.value);
+      mount(typeof initial === "object" && initial !== null ? initial : undefined, [], false);
+    }
+    return () => editor()?.destroy();
   });
 
   // Content permissions and workflow locks: a locked field's text can't be edited
@@ -324,15 +367,23 @@ export function RichTextEditor(props: {
     },
   );
 
-  // A value replaced from outside (copied from another locale, or a translation) is loaded into
-  // the editor; the editor's own changes come back equal and are skipped.
+  // A value replaced from outside (copied from another locale, a translation, others' changes
+  // merged into the form) is loaded into the editor; the editor's own changes come back as
+  // `emitted` and are skipped. Synced, the replacement is an edit everyone receives.
   createEffect(
     () => props.value,
     (value) => {
       const current = editor();
-      if (!current || isDeepEqual(value, current.isEmpty ? null : current.getJSON())) return;
+      if (
+        !current ||
+        isDeepEqual(value, emitted) ||
+        isDeepEqual(value, current.isEmpty ? null : current.getJSON())
+      ) {
+        return;
+      }
+      emitted = value;
       current.commands.setContent(typeof value === "object" && value !== null ? value : null, {
-        emitUpdate: false,
+        emitUpdate: Boolean(synced),
       });
     },
   );
@@ -621,11 +672,38 @@ export function RichTextEditor(props: {
         </div>
         <div
           dir={props.dir}
+          class={editor() ? "" : "min-h-40"}
           ref={(element) => {
             host = element;
           }}
         />
       </div>
+      <Show when={replaced()}>
+        <p
+          role="status"
+          class="m-0 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <Icon name="history" class="mt-px size-3.5 shrink-0" />
+          <span class="min-w-0 flex-1">
+            This text was changed outside the editor (an API write, a restored version or an
+            approved suggestion) and has been reloaded. Typing that hadn't synced yet was dropped.
+          </span>
+          <button type="button" class="link shrink-0 text-xs" onClick={() => setReplaced(false)}>
+            Dismiss
+          </button>
+        </p>
+      </Show>
+      <Show when={synced}>
+        {(coEditing) => (
+          <RichTextSync
+            coEdit={coEditing()}
+            field={props.field}
+            editor={editor}
+            mount={(content, extensions) => mount(content, extensions, true)}
+            onReset={() => setReplaced(true)}
+          />
+        )}
+      </Show>
       <FieldFooter id={props.name} description={props.description} error={props.error} />
       <div
         ref={(element) => {

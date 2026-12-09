@@ -49,6 +49,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
+import { ModelActivityButton } from "~/components/collaboration/activity";
 import { useVisibleModel } from "~/components/entries/contentAccess";
 import { EntryTemplatesMenu } from "~/components/entries/EntryTemplatesMenu";
 import { ModelFreezeBanner } from "~/components/freeze/Freeze";
@@ -272,6 +273,8 @@ function ModelEntries(props: { model: ModelDef }) {
         }
         actions={
           <>
+            {/* The model's activity feed in a sheet (components/collaboration). */}
+            <ModelActivityButton model={props.model} />
             <StageSwitch
               value={search().stage}
               onChange={(stage) => void navigate({ search: (prev) => ({ ...prev, stage }) })}

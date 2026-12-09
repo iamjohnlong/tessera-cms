@@ -11,12 +11,19 @@ export const WEBHOOK_EVENTS = [
   "entry.unpublish",
   "entry.delete",
   "entry.transition",
+  /** An entry's variant was published to, or removed from, a stage, or deleted (PERS-01). */
+  "variant.publish",
+  "variant.unpublish",
+  "variant.delete",
   "asset.create",
   /** An asset's file was replaced, keeping its id and URL (docs/ASSETS.md). */
   "asset.replace",
   "asset.delete",
   /** An environment alias was promoted or rolled back to another environment (ENV-02). */
   "environment.promote",
+  /** A task was created, or marked done (COL-04, docs/COLLABORATION.md). */
+  "task.create",
+  "task.complete",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

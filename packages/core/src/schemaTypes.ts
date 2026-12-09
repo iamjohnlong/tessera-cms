@@ -96,6 +96,11 @@ export const fieldDefV = v.object({
   config: v.optional(fieldConfigV),
   /** The id of the model's field group this field sits in; absent means ungrouped. */
   groupId: v.optional(v.string()),
+  /**
+   * Variants (PERS-01, docs/VARIANTS.md): the field's value can differ per variant of an entry.
+   * Only in models with `variants`; absent when false.
+   */
+  variant: v.optional(v.boolean()),
 });
 
 /**
@@ -137,6 +142,11 @@ export const modelDefV = v.object({
    * among siblings. Absent when false.
    */
   hierarchical: v.optional(v.boolean()),
+  /**
+   * Variants (PERS-01, docs/VARIANTS.md): entries can have variants for segments, which override
+   * the fields marked `variant`. Absent when false.
+   */
+  variants: v.optional(v.boolean()),
 });
 
 export const enumerationValueV = v.object({

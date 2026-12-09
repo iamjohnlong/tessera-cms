@@ -1,5 +1,11 @@
 import type { SchemaSnapshot } from "@tessera/core";
-import type { BundleAsset, BundleEntry, BundleEnvironment, BundleTerm } from "@tessera/importers";
+import type {
+  BundleAsset,
+  BundleEntry,
+  BundleEnvironment,
+  BundleSegment,
+  BundleTerm,
+} from "@tessera/importers";
 import { ApiError, call, type Remote } from "./api";
 
 /** The management API's export and import endpoints (`lib/transferHttp.ts` in the backend). */
@@ -65,6 +71,16 @@ export const importTerms = (remote: Remote, source: string, terms: BundleTerm[])
   call<ImportTermResult[]>(remote, "/management/v1/import/terms", {
     method: "POST",
     body: JSON.stringify({ source, terms }),
+  });
+
+/** Adds the bundle's segments the environment lacks, and its variant limit if none is set. */
+export const importSegments = (
+  remote: Remote,
+  body: { segments: BundleSegment[]; maxVariantsPerEntry?: number },
+) =>
+  call<{ created: number; matched: number }>(remote, "/management/v1/import/segments", {
+    method: "POST",
+    body: JSON.stringify(body),
   });
 
 export interface ImportEntryResult {

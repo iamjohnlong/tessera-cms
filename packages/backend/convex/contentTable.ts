@@ -9,12 +9,12 @@ import {
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { actorGuard } from "./lib/contentRules";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { getTerm, subtreeTerms } from "./lib/taxonomies";
 import { currentStep, workflowOfModel } from "./lib/workflows";

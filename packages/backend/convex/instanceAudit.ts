@@ -2,8 +2,9 @@ import { type PaginationResult, paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { api } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, type QueryCtx, query } from "./_generated/server";
+import { action, type QueryCtx } from "./_generated/server";
 import { requireInstanceAdmin, SCIM_ACTOR } from "./lib/directory";
+import { query } from "./lib/functions";
 import { usernamesOf } from "./lib/users";
 
 /**

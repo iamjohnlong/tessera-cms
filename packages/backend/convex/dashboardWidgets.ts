@@ -1,0 +1,272 @@
+import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
+import { requirePermission } from "./lib/access";
+import { allowedLocales, contentGuard } from "./lib/contentRules";
+import { NEUTRAL_LOCALE } from "./lib/entryStore";
+import { DRAFT } from "./lib/entryWrites";
+import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
+import { loadSnapshot } from "./lib/snapshot";
+
+/**
+ * The project home's widgets beyond `dashboard.overview` (ED-13, docs/DASHBOARD.md):
+ * translation status, content health, and which widgets each member hid. Both counts are
+ * bounded reads, cheap enough for a live dashboard; their accuracy is documented with them.
+ */
+
+/** How many recently edited entries translation status looks at, over every model. */
+export const TRANSLATION_SAMPLE = 100;
+/** Counts stop here (as in convex/dashboard.ts); a count at the cap reads "N+". */
+const COUNT_CAP = 500;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Content health's default for "stale", as the Content health agent's (lib/agentWork.ts). */
+const DEFAULT_STALE_DAYS = 180;
+
+async function loadEnvironment(ctx: QueryCtx, environmentId: Id<"environments">) {
+  const environment = await ctx.db.get(environmentId);
+  if (!environment) fail("NOT_FOUND", "Environment not found");
+  return environment;
+}
+
+/**
+ * Per locale other than the default: how many entries of the models with localized fields
+ * have content in it (translated), how many of those the default locale's draft was saved
+ * after (outdated), and how many have none (missing), as the Details card's locale statuses
+ * count them. Looks at the `TRANSLATION_SAMPLE` most recently edited drafts, shared across the
+ * models; `sampled < total` says the numbers are a sample. Entries the caller can't read are
+ * skipped.
+ */
+export const translationStatus = query({
+  args: { environmentId: v.id("environments") },
+  returns: v.object({
+    models: v.array(v.object({ apiId: v.string(), displayName: v.string() })),
+    sampled: v.number(),
+    /** Draft entries of those models, capped at 500. */
+    total: v.number(),
+    locales: v.array(
+      v.object({
+        code: v.string(),
+        displayName: v.string(),
+        translated: v.number(),
+        outdated: v.number(),
+        missing: v.number(),
+      }),
+    ),
+  }),
+  handler: async (ctx, { environmentId }) => {
+    const environment = await loadEnvironment(ctx, environmentId);
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const models = snapshot.models.filter(
+      (model) => model.kind !== "component" && model.fields.some((field) => field.localized),
+    );
+    const targets = environment.locales.filter(
+      (locale) => locale.code !== environment.defaultLocale,
+    );
+    const empty = { models: [], sampled: 0, total: 0, locales: [] };
+    if (models.length === 0 || targets.length === 0) return empty;
+    const guard = await contentGuard(ctx, {
+      environment,
+      principal: { kind: "user", userId },
+      snapshot,
+    });
+    const perModel = Math.ceil(TRANSLATION_SAMPLE / models.length);
+    const drafts = (modelId: string) =>
+      ctx.db
+        .query("entryDocuments")
+        .withIndex("by_list", (q) =>
+          q
+            .eq("environmentId", environment._id)
+            .eq("modelId", modelId)
+            .eq("stage", DRAFT)
+            .eq("locale", NEUTRAL_LOCALE),
+        );
+    let total = 0;
+    const sample: Doc<"entryDocuments">[] = [];
+    for (const model of models) {
+      // The total stops at the cap (as the overview's counts do); the sample takes the newest.
+      total += (await drafts(model.id).take(COUNT_CAP)).length;
+      sample.push(...(await drafts(model.id).order("desc").take(perModel)));
+    }
+    sample.sort((a, b) => b.updatedAt - a.updatedAt);
+    const counts = new Map(targets.map((locale) => [locale.code, { translated: 0, outdated: 0 }]));
+    let sampled = 0;
+    for (const neutral of sample.slice(0, TRANSLATION_SAMPLE)) {
+      if (guard.limitsRead) {
+        const entry = await ctx.db.get(neutral.entryId);
+        const readable =
+          entry && (await allowedLocales(ctx, guard, { entry, action: "read", stage: DRAFT }));
+        if (!readable || readable.length === 0) continue;
+      }
+      sampled += 1;
+      const docOf = (locale: string) =>
+        ctx.db
+          .query("entryDocuments")
+          .withIndex("by_entry_stage_locale", (q) =>
+            q.eq("entryId", neutral.entryId).eq("stage", DRAFT).eq("locale", locale),
+          )
+          .unique();
+      const source = await docOf(environment.defaultLocale);
+      for (const locale of targets) {
+        const doc = await docOf(locale.code);
+        const count = counts.get(locale.code);
+        if (!doc || !count) continue;
+        count.translated += 1;
+        if (source && source.updatedAt > doc.updatedAt) count.outdated += 1;
+      }
+    }
+    return {
+      models: models.map((model) => ({ apiId: model.apiId, displayName: model.displayName })),
+      sampled,
+      // Restricted readers get no total of entries they may not read.
+      total: guard.limitsRead ? sampled : total,
+      locales: targets.map((locale) => {
+        const count = counts.get(locale.code) ?? { translated: 0, outdated: 0 };
+        return {
+          code: locale.code,
+          displayName: locale.displayName,
+          translated: count.translated,
+          outdated: count.outdated,
+          missing: sampled - count.translated,
+        };
+      }),
+    };
+  },
+});
+
+/**
+ * Content health at a glance: the open findings of the latest finished Content health agent
+ * run (by severity, and the most common kinds), plus two checks that need no agent: drafts not
+ * edited for the agent's stale limit (180 days unless configured; per model, capped at 500) and
+ * open tasks past due.
+ */
+export const contentHealth = query({
+  args: { environmentId: v.id("environments") },
+  returns: v.object({
+    run: v.union(
+      v.object({
+        id: v.id("agentRuns"),
+        finishedAt: v.number(),
+        processed: v.number(),
+        open: v.number(),
+        errors: v.number(),
+        warnings: v.number(),
+        info: v.number(),
+        top: v.array(v.object({ title: v.string(), count: v.number() })),
+      }),
+      v.null(),
+    ),
+    agentEnabled: v.boolean(),
+    stale: v.object({ count: v.number(), days: v.number() }),
+    overdueTasks: v.number(),
+  }),
+  handler: async (ctx, { environmentId }) => {
+    const environment = await loadEnvironment(ctx, environmentId);
+    await requirePermission(ctx, environment.projectId, "content:read");
+    const now = Date.now();
+    const agent = await ctx.db
+      .query("contentAgents")
+      .withIndex("by_env_preset", (q) =>
+        q.eq("environmentId", environment._id).eq("preset", "contentHealth"),
+      )
+      .unique();
+    let run: Doc<"agentRuns"> | null = null;
+    if (agent) {
+      const runs = await ctx.db
+        .query("agentRuns")
+        .withIndex("by_agent", (q) => q.eq("agentId", agent._id))
+        .order("desc")
+        .take(10);
+      run = runs.find((candidate) => candidate.status === "done") ?? null;
+    }
+    let summary = null;
+    if (run?.finishedAt !== undefined) {
+      const runId = run._id;
+      const pending = await ctx.db
+        .query("agentSuggestions")
+        .withIndex("by_run_status", (q) => q.eq("runId", runId).eq("status", "pending"))
+        .take(1000);
+      const titles = new Map<string, number>();
+      for (const row of pending) titles.set(row.title, (titles.get(row.title) ?? 0) + 1);
+      summary = {
+        id: run._id,
+        finishedAt: run.finishedAt,
+        processed: run.processed,
+        open: pending.length,
+        errors: pending.filter((row) => row.severity === "error").length,
+        warnings: pending.filter((row) => row.severity === "warning").length,
+        info: pending.filter((row) => row.severity === "info").length,
+        top: [...titles]
+          .map(([title, count]) => ({ title, count }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 4),
+      };
+    }
+
+    const days = agent?.staleAfterDays ?? DEFAULT_STALE_DAYS;
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    let stale = 0;
+    for (const model of snapshot.models) {
+      if (model.kind === "component") continue;
+      const rows = await ctx.db
+        .query("entryDocuments")
+        .withIndex("by_list", (q) =>
+          q
+            .eq("environmentId", environment._id)
+            .eq("modelId", model.id)
+            .eq("stage", DRAFT)
+            .eq("locale", NEUTRAL_LOCALE)
+            .lt("updatedAt", now - days * DAY_MS),
+        )
+        .take(COUNT_CAP);
+      stale += rows.length;
+    }
+    const overdue = await ctx.db
+      .query("tasks")
+      .withIndex("by_env_status_due", (q) =>
+        q.eq("environmentId", environment._id).eq("status", "open").gt("dueAt", 0).lt("dueAt", now),
+      )
+      .take(COUNT_CAP);
+    return {
+      run: summary,
+      agentEnabled: agent?.enabled ?? false,
+      stale: { count: Math.min(stale, COUNT_CAP), days },
+      overdueTasks: overdue.length,
+    };
+  },
+});
+
+/** The widgets the caller hid on this project's home. */
+export const preferences = query({
+  args: { projectId: v.id("projects") },
+  returns: v.object({ hidden: v.array(v.string()) }),
+  handler: async (ctx, { projectId }) => {
+    const { userId } = await requirePermission(ctx, projectId, "content:read");
+    const row = await ctx.db
+      .query("dashboardPreferences")
+      .withIndex("by_user_project", (q) => q.eq("userId", userId).eq("projectId", projectId))
+      .unique();
+    return { hidden: row?.hidden ?? [] };
+  },
+});
+
+/** Hides or shows one widget on the caller's project home. */
+export const setHidden = mutation({
+  args: { projectId: v.id("projects"), widget: v.string(), hidden: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { projectId, widget, hidden }) => {
+    const { userId } = await requirePermission(ctx, projectId, "content:read");
+    if (!/^[a-zA-Z][\w-]{0,63}$/.test(widget)) fail("VALIDATION_FAILED", "Unknown widget");
+    const row = await ctx.db
+      .query("dashboardPreferences")
+      .withIndex("by_user_project", (q) => q.eq("userId", userId).eq("projectId", projectId))
+      .unique();
+    const next = new Set(row?.hidden ?? []);
+    if (hidden) next.add(widget);
+    else next.delete(widget);
+    if (row) await ctx.db.patch(row._id, { hidden: [...next] });
+    else await ctx.db.insert("dashboardPreferences", { userId, projectId, hidden: [...next] });
+    return null;
+  },
+});

@@ -51,17 +51,18 @@ Single-entry queries (`post(where: { id | unique field })`, a singleton, REST `/
 
 Tessera queues a purge in the same transaction as the change:
 
-| Change                                                                        | Keys purged                                                     |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Publish, unpublish, delete, restore or purge of an entry in a published stage | `entry:<id>`, `m:<modelId>`                                     |
-| Draft edits                                                                   | nothing (drafts are never cached)                               |
-| Asset uploaded                                                                | `assets:<envId>`                                                |
-| Asset changed (file, texts, privacy) or deleted                               | `a:<assetId>`, `assets:<envId>`, `e:<envId>` (entries embed it) |
-| Schema change applied                                                         | `e:<envId>`                                                     |
-| Public API access changed, alias promoted or rolled back                      | `e:<envId>`                                                     |
-| API token revoked                                                             | `t:<tokenId>`                                                   |
-| Caching or token caching turned off                                           | `e:<envId>`                                                     |
-| **Purge everything** (Settings → Delivery, ⋯)                                 | `e:<envId>`                                                     |
+| Change                                                                                   | Keys purged                                                     |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Publish, unpublish, delete, restore or purge of an entry in a published stage            | `entry:<id>`, `m:<modelId>`                                     |
+| Publish or unpublish of an entry's [variant](./VARIANTS.md), or deleting a published one | `entry:<id>`, `m:<modelId>`                                     |
+| Draft edits                                                                              | nothing (drafts are never cached)                               |
+| Asset uploaded                                                                           | `assets:<envId>`                                                |
+| Asset changed (file, texts, privacy) or deleted                                          | `a:<assetId>`, `assets:<envId>`, `e:<envId>` (entries embed it) |
+| Schema change applied                                                                    | `e:<envId>`                                                     |
+| Public API access changed, alias promoted or rolled back                                 | `e:<envId>`                                                     |
+| API token revoked                                                                        | `t:<tokenId>`                                                   |
+| Caching or token caching turned off                                                      | `e:<envId>`                                                     |
+| **Purge everything** (Settings → Delivery, ⋯)                                            | `e:<envId>`                                                     |
 
 Purges made within a second of each other go out together (more than 300 keys become `e:<envId>`). A background job sends each purge to every configured target:
 
@@ -71,6 +72,8 @@ Purges made within a second of each other go out together (more than 300 keys be
 A failed purge is retried after 10 s, 1 min, 5 min, 30 min and 2 h, then marked failed. **Recent purges** in Settings → Delivery lists the last 20 with their keys and outcome; **Test purge** sends a key nothing carries, to check the targets answer. The purge log keeps a week.
 
 Secrets (the purge secret, the Cloudflare API token) are sealed with the deployment's `TESSERA_ENCRYPTION_KEY` (32+ random characters), like the other secrets Tessera stores, and never shown again.
+
+Reads for [segments](./VARIANTS.md#caching-and-the-change-feed) (`segments: [...]`, REST `?segments=`) name them in the URL, so each set of segments is cached on its own; they carry the same keys as other reads. Renaming a segment's API ID or deleting a segment purges `e:<envId>`.
 
 Remote data (remote fields and sources) isn't purged when the remote changes: it's fresh for `s-maxage`. Lists filtered on a referenced entry's fields are purged when their own model's entries change, and otherwise refresh after `s-maxage`.
 

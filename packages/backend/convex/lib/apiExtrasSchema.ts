@@ -42,6 +42,8 @@ export const apiExtrasTables = {
     stages: v.array(v.string()),
     /** The locales it touched; absent: all of them (or not localized). */
     locales: v.optional(v.array(v.string())),
+    /** Variants (docs/VARIANTS.md): the entry's variant the change was to; absent: the entry. */
+    variantId: v.optional(v.string()),
   }).index("by_env_sequence", ["environmentId", "sequence"]),
 
   /** GraphQL queries registered by their SHA-256 hash, per environment. */

@@ -13,9 +13,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import {
@@ -29,6 +27,7 @@ import {
 import { appConfigValueV, appManifestV, appScopeV } from "./lib/appsSchema";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { RemoteFetchError, safeFetch } from "./lib/remoteFetch";
 import { loadSnapshot } from "./lib/snapshot";
 

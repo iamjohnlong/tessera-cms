@@ -1,8 +1,8 @@
 import { schemaSnapshotV } from "@tessera/core";
 import { v } from "convex/values";
-import { query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 
 export const getSnapshot = query({

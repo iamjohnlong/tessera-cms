@@ -39,7 +39,8 @@ export interface EntryAppsBridge {
   locked: (apiId: string) => boolean;
 }
 
-export const EntryAppsContext = createContext<EntryAppsBridge>();
+/** Absent (null) outside an entry editor's fields, e.g. in a variant's form. */
+export const EntryAppsContext = createContext<EntryAppsBridge | null>(null);
 
 export function createEntryApps(options: {
   model: () => ModelDef;

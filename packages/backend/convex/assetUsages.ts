@@ -2,13 +2,14 @@ import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type QueryCtx, query } from "./_generated/server";
+import { internalMutation, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { clearAssetUsage, insertAssetUsage } from "./lib/assetUsage";
 import { contentGuard } from "./lib/contentRules";
 import { fieldLivesIn, mergeLocales } from "./lib/entryStore";
 import { localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**

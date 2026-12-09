@@ -1,7 +1,8 @@
 import { v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { usernamesOf } from "./lib/users";
 
 /** Editors send a heartbeat this often while an entry is open. */

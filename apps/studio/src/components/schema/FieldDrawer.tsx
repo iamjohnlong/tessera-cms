@@ -11,6 +11,7 @@ import {
   SEARCHABLE_TYPES,
   toFieldApiId,
   UNIQUE_CAPABLE_TYPES,
+  VARIANT_CAPABLE_TYPES,
   type Validations,
 } from "@tessera/core";
 import {
@@ -48,6 +49,8 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   localized: boolean;
   filterable: boolean;
   searchable: boolean;
+  /** Variants (docs/VARIANTS.md): the value can differ per variant. */
+  variant: boolean;
   list: boolean;
   isTitle: boolean;
   allowedModelIds: string[];
@@ -100,6 +103,7 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     localized: field?.localized ?? false,
     filterable: field?.filterable ?? false,
     searchable: field?.searchable ?? false,
+    variant: field?.variant ?? false,
     list: field?.list ?? false,
     isTitle,
     allowedModelIds: field?.config?.allowedModelIds ?? [],
@@ -192,10 +196,19 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     ...(Object.keys(validations).length > 0 ? { validations } : {}),
     ...(Object.keys(config).length > 0 ? { config } : {}),
     ...(values.groupId !== NO_GROUP ? { groupId: values.groupId } : {}),
+    ...(values.variant && !values.unique ? { variant: true } : {}),
   };
 }
 
-type Flag = "required" | "unique" | "localized" | "filterable" | "searchable" | "list" | "isTitle";
+type Flag =
+  | "required"
+  | "unique"
+  | "localized"
+  | "filterable"
+  | "searchable"
+  | "list"
+  | "isTitle"
+  | "variant";
 
 /** Types whose fields have a "Configuration" section. */
 const CONFIGURABLE: Partial<Record<FieldType, true>> = {
@@ -277,7 +290,11 @@ export function FieldDrawer(props: {
         checked={form.values()[name]}
         onCheckedChange={(checked) => {
           form.setValue(name, checked);
-          if (name === "unique" && checked) form.setValue("filterable", true);
+          if (name === "unique" && checked) {
+            form.setValue("filterable", true);
+            form.setValue("variant", false);
+          }
+          if (name === "variant" && checked) form.setValue("unique", false);
         }}
       />
     </div>
@@ -569,6 +586,10 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={SEARCHABLE_TYPES[type()]}>
               {flag("searchable", "Searchable", "Included in full-text search")}
+            </Show>
+            {/* Variants (docs/VARIANTS.md): models with variants mark the fields that vary. */}
+            <Show when={props.model.variants && VARIANT_CAPABLE_TYPES[type()]}>
+              {flag("variant", "Variant field", "Variants of an entry can give it their own value")}
             </Show>
             <Show when={isStegaField({ type: type() })}>
               <div class="px-3.5 py-3">

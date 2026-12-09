@@ -11,13 +11,18 @@ Webhooks send an HTTP `POST` to your service when content changes, for example t
 | `entry.publish`       | An entry (or some of its locales) is published to a stage                                                                                                          |
 | `entry.unpublish`     | An entry (or some of its locales) is removed from a stage                                                                                                          |
 | `entry.delete`        | An entry is deleted                                                                                                                                                |
+| `variant.publish`     | An entry's [variant](./VARIANTS.md) (or some of its locales) is published to a stage; the payload has the `entry` and `variant: { id, name, segments }`            |
+| `variant.unpublish`   | A variant (or some of its locales) is removed from a stage; same `entry` and `variant`                                                                             |
+| `variant.delete`      | A variant is deleted (its `entry.stage` is `null`); deleting the entry doesn't send it                                                                             |
 | `asset.create`        | A file is uploaded or imported (not when it was already there)                                                                                                     |
 | `asset.replace`       | An asset's file is replaced (same id and URL); carries both files' SHA-256                                                                                         |
 | `asset.delete`        | An asset is deleted                                                                                                                                                |
 | `environment.promote` | An [alias](./ENVIRONMENTS.md#aliases-and-promotion) was promoted or rolled back to or from this environment; the payload has `alias: { name, from, to, rollback }` |
+| `task.create`         | A [task](./COLLABORATION.md#tasks) is created; the payload has `task: { id, title, status, dueAt, assignees, entry }`                                              |
+| `task.complete`       | A task is marked done; same `task` payload                                                                                                                         |
 | `webhook.test`        | **Send test** in the webhook's deliveries                                                                                                                          |
 
-A webhook can be limited to some **models** and some **stages**. Model and stage filters only apply to entry events; deletes match every stage.
+A webhook can be limited to some **models** and some **stages**. Model and stage filters apply to entry and variant events; deletes match every stage. Task events aren't filtered by model or stage.
 
 It can also be limited to the **sources** that caused the event (**Caused by**):
 
@@ -29,6 +34,8 @@ It can also be limited to the **sources** that caused the event (**Caused by**):
 | `public` | A request without a token (public API access, which is read-only today)   |
 
 The event's `actor.type` is its source.
+
+Variant events are their own types rather than `entry.publish`/`entry.unpublish`, so a site that rebuilds on entry events doesn't treat a variant change as the entry's. `variant.segments` lists the segment apiIds the variant targets. `includePayload` adds no `data` to variant events; read the entry with `segments` to see the merge.
 
 ## Presets
 

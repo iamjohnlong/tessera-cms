@@ -98,6 +98,34 @@ export async function recordEntryChange(
   });
 }
 
+/**
+ * Records a change to one of an entry's variants (lib/variants.ts). It's a change of the entry,
+ * with the variant's id: readers and CDN purges keyed by the entry see it (docs/VARIANTS.md).
+ */
+export async function recordVariantChange(
+  ctx: MutationCtx,
+  args: {
+    action: "create" | "update" | "publish" | "unpublish" | "delete";
+    entry: Doc<"entries">;
+    model: ModelDef;
+    variantId: Id<"entryVariants">;
+    stages: string[];
+    locales?: string[] | undefined;
+  },
+): Promise<void> {
+  await record(ctx, {
+    environmentId: args.entry.environmentId,
+    type: "entry",
+    action: args.action,
+    targetId: args.entry._id,
+    modelId: args.model.id,
+    modelApiId: args.model.apiId,
+    stages: args.stages,
+    ...(args.locales ? { locales: args.locales } : {}),
+    variantId: args.variantId,
+  });
+}
+
 /** Records a restore from the trash into `stages` (lib/trash.ts). */
 export async function recordRestore(
   ctx: MutationCtx,
@@ -162,6 +190,8 @@ export interface ChangeJson {
   locales: string[] | null;
   /** When it happened (ISO 8601). */
   at: string;
+  /** The entry's variant it changed (docs/VARIANTS.md); absent for changes to the entry itself. */
+  variant?: string;
 }
 
 export interface ChangePage {
@@ -333,6 +363,7 @@ export async function listChanges(
       stages,
       locales: row.locales ?? null,
       at: new Date(row._creationTime).toISOString(),
+      ...(row.variantId ? { variant: row.variantId } : {}),
     });
   }
   return {

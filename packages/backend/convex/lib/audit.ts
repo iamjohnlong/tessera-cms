@@ -1,6 +1,7 @@
 import type { Value } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { activityFromAudit } from "./activity";
 
 export type AuditAction =
   | "project.create"
@@ -134,7 +135,22 @@ export type AuditAction =
   | "project.clone"
   | "projectTemplate.save"
   // Studio theming (convex/branding.ts, docs/THEMING.md)
-  | "branding.update";
+  | "branding.update"
+  // Segments and variants (convex/segments.ts, convex/variants.ts, docs/VARIANTS.md)
+  | "segment.create"
+  | "segment.update"
+  | "segment.delete"
+  | "variants.settings"
+  | "variant.create"
+  | "variant.publish"
+  | "variant.unpublish"
+  | "variant.delete"
+  // Tasks (convex/tasks.ts, docs/COLLABORATION.md)
+  | "task.create"
+  | "task.update"
+  | "task.complete"
+  | "task.reopen"
+  | "task.delete";
 
 export async function audit(
   ctx: MutationCtx,
@@ -148,5 +164,7 @@ export async function audit(
     details?: Value;
   },
 ): Promise<void> {
-  await ctx.db.insert("auditLog", entry);
+  const auditId = await ctx.db.insert("auditLog", entry);
+  // Activity feed: entry actions also show on the entry's, model's and project's timelines.
+  await activityFromAudit(ctx, entry, { id: auditId });
 }

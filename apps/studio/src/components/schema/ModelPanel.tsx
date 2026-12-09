@@ -271,6 +271,9 @@ export function ModelDetail(props: { model: ModelDef }) {
               <Show when={props.model.hierarchical}>
                 <Badge tone="info">Hierarchical</Badge>
               </Show>
+              <Show when={props.model.variants}>
+                <Badge tone="info">Variants</Badge>
+              </Show>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span class="flex items-center gap-1.5">
@@ -451,6 +454,11 @@ export function ModelDetail(props: { model: ModelDef }) {
                       <Show when={field.searchable}>
                         <span class={SETTING_CLASS}>Searchable</span>
                       </Show>
+                      <Show when={field.variant}>
+                        <span class={SETTING_CLASS} title="Variants can give it their own value">
+                          Variant
+                        </span>
+                      </Show>
                     </div>
                     <Show when={canEdit()}>
                       <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100">
@@ -492,6 +500,8 @@ interface ModelFormValues extends Record<string, unknown> {
   titleFieldId: string | null;
   /** Hierarchies (MOD-16): entries nest under a parent entry of the same model. */
   hierarchical: boolean;
+  /** Variants (PERS-01): entries can have variants for segments. */
+  variants: boolean;
 }
 
 /**
@@ -515,6 +525,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
     kind: props.model?.kind ?? props.kind ?? "model",
     titleFieldId: props.model?.titleFieldId ?? null,
     hierarchical: props.model?.hierarchical ?? false,
+    variants: props.model?.variants ?? false,
   });
 
   const form = createForm<ModelFormValues>({
@@ -527,11 +538,17 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
         pluralApiId: values.pluralApiId,
         displayName: values.displayName.trim(),
         kind: values.kind,
-        fields: props.model?.fields ?? [],
+        // Variants off: fields stop varying too (docs/VARIANTS.md).
+        fields: (props.model?.fields ?? []).map((field) => {
+          if (values.variants || !field.variant) return field;
+          const { variant: _variant, ...rest } = field;
+          return rest;
+        }),
         ...(props.model?.groups ? { groups: props.model.groups } : {}),
         ...(description ? { description } : {}),
         ...(values.titleFieldId ? { titleFieldId: values.titleFieldId } : {}),
         ...(values.kind === "model" && values.hierarchical ? { hierarchical: true } : {}),
+        ...(values.kind !== "component" && values.variants ? { variants: true } : {}),
       };
       const snapshot = workspace().snapshot;
       const models = props.model
@@ -700,6 +717,31 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
               <Icon name="triangleAlert" class="mt-px size-3.5 shrink-0" />
               Turning the hierarchy off moves every entry back to the top level. Their parents and
               order are lost; you'll be asked to confirm.
+            </p>
+          </Show>
+        </FormSection>
+      </Show>
+      <Show when={kind() !== "component"}>
+        <FormSection
+          title="Variants"
+          description="Personalization: an entry can have variants for segments like VIP customers, each with its own values for the fields you mark as variant fields."
+        >
+          <div class="rounded-lg border border-line px-3.5 py-3">
+            <SwitchField
+              label="Variants"
+              description="Entries get variants, drafted and published on their own. Mark fields as variant fields in their settings."
+              checked={form.values().variants}
+              onCheckedChange={(checked) => form.setValue("variants", checked)}
+            />
+          </div>
+          <Show when={props.model?.variants && !form.values().variants}>
+            <p
+              role="alert"
+              class="m-0 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              <Icon name="triangleAlert" class="mt-px size-3.5 shrink-0" />
+              Turning variants off deletes every entry's variants, published ones too; you'll be
+              asked to confirm.
             </p>
           </Show>
         </FormSection>

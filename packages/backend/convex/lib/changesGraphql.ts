@@ -36,6 +36,10 @@ const ContentChangeType = new GraphQLObjectType({
       description: "The locales it touched; null when all of them.",
     },
     at: { type: requiredString, description: "When it happened (ISO 8601)." },
+    variant: {
+      type: GraphQLString,
+      description: "The entry's variant it changed (docs/VARIANTS.md); null for the entry itself.",
+    },
   },
 });
 

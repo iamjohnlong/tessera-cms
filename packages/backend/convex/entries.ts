@@ -9,7 +9,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { actorGuard, type ContentGuard } from "./lib/contentRules";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
@@ -23,6 +23,7 @@ import {
   updateDraft,
 } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 

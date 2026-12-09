@@ -2,17 +2,19 @@ import { schemaSnapshotV } from "@tessera/core";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, type QueryCtx, query } from "./_generated/server";
+import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { MAX_ASSET_BYTES } from "./assets";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
 import { contentGuard } from "./lib/contentRules";
 import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import {
   bundleEntryV,
   bundleEnvironment,
+  bundleSegmentV,
   bundleTermV,
   commitAsset,
   environmentSettingsV,
@@ -21,6 +23,7 @@ import {
   exportTerms,
   importAssetV,
   importEntries,
+  importSegments,
   importTerms,
   lookupAssets,
 } from "./lib/transfer";
@@ -49,7 +52,7 @@ async function header(ctx: QueryCtx, environment: Doc<"environments">, stages: s
     environment: environment.apiId,
     schemaVersion: environment.schemaVersion,
     snapshot: await loadSnapshot(ctx, environment._id),
-    settings: bundleEnvironment(environment),
+    settings: await bundleEnvironment(ctx, environment),
     stages,
   };
 }
@@ -215,6 +218,27 @@ export const tokenImportTerms = internalMutation({
       userId,
       source: args.source,
       terms: args.terms,
+    });
+  },
+});
+
+/**
+ * Adds a bundle's segments (and variant limit) before its entries, whose variants target them;
+ * segments are settings, so this needs settings:write.
+ */
+export const tokenImportSegments = internalMutation({
+  args: {
+    token: v.string(),
+    segments: v.array(bundleSegmentV),
+    maxVariantsPerEntry: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const { environment, userId } = await tokenAccess(ctx, args.token, ["settings:write"]);
+    return await importSegments(ctx, {
+      environment,
+      userId,
+      segments: args.segments,
+      maxVariantsPerEntry: args.maxVariantsPerEntry,
     });
   },
 });

@@ -1,4 +1,10 @@
-import { type FieldDef, isComponentValue, type ModelDef, type SchemaSnapshot } from "@tessera/core";
+import {
+  type FieldDef,
+  isComponentValue,
+  type ModelDef,
+  type SchemaSnapshot,
+  variantFields,
+} from "@tessera/core";
 import type { Doc } from "../_generated/dataModel";
 import { folderPath } from "./assetLibrary";
 import { assetFileUrl, SIGNED_ASSET_PATH } from "./assetUrls";
@@ -15,6 +21,7 @@ import type { EntryView } from "./entryView";
 import type { PublicModels } from "./publicAccess";
 import { remoteJson } from "./remoteContent";
 import { getTerm, termAncestors } from "./taxonomies";
+import { appliedVariant, matchingVariants, type VariantView } from "./variants";
 
 /**
  * The REST Content API's shapes: how an entry is written out (with `select` and `populate`),
@@ -48,7 +55,31 @@ export interface EntryJson {
   fields: Record<string, unknown>;
   /** Hierarchical models (docs/TAXONOMIES.md): where the entry sits. */
   hierarchy?: { parent: string | null; ancestors: string[]; path: string | null };
+  /**
+   * Variants (docs/VARIANTS.md), on models with variants: the variant a read for `segments`
+   * shows (null: none matched), and with `variants` the entry's variants with their fields.
+   */
+  variant?: VariantJson | null;
+  variants?: (VariantJson & { fields: Record<string, unknown> })[];
 }
+
+export interface VariantJson {
+  id: string;
+  name: string | null;
+  segments: string[];
+  updatedAt: string | null;
+  publishedAt: string | null;
+  localizations: string[];
+}
+
+const variantJson = (variant: VariantView): VariantJson => ({
+  id: variant.id,
+  name: variant.name,
+  segments: variant.segments,
+  updatedAt: iso(variant.updatedAt),
+  publishedAt: iso(variant.publishedAt),
+  localizations: variant.localizations,
+});
 
 /** An asset as `populate` writes it: its file and, in the first locale that has them, texts. */
 async function assetJson(scope: QueryScope, id: unknown) {
@@ -173,9 +204,19 @@ export async function entryJson(
     populate?: number;
     /** Set for a request without a token: references to other models aren't expanded. */
     readable?: Readable;
+    /**
+     * Variants (docs/VARIANTS.md): list the entry's variants, those targeting any of
+     * `segments` (all of them when null), best match first.
+     */
+    variants?: { segments: readonly string[] | null } | undefined;
   },
 ): Promise<EntryJson> {
   const model = scope.snapshot.models.find((candidate) => candidate.apiId === view.modelApiId);
+  // Variants: a read for segments shows its variant's values (lib/variants.ts).
+  const varying = model ? variantFields(model) : [];
+  const applied = varying.length > 0 ? await appliedVariant(scope, view) : null;
+  const data = applied ? { ...view.data, ...applied.data } : view.data;
+  const populate = options.populate ?? 0;
   return {
     id: view.id,
     model: view.modelApiId,
@@ -190,8 +231,8 @@ export async function entryJson(
       ? await populateFields(
           scope,
           model,
-          view.data,
-          options.populate ?? 0,
+          data,
+          populate,
           options.readable,
           options.select,
           view.id,
@@ -204,6 +245,28 @@ export async function entryJson(
             ancestors: view.hierarchy.ancestorIds,
             path: view.hierarchy.path,
           },
+        }
+      : {}),
+    ...(varying.length > 0 && scope.segments
+      ? { variant: applied ? variantJson(applied) : null }
+      : {}),
+    ...(model && varying.length > 0 && options.variants
+      ? {
+          variants: await Promise.all(
+            (await matchingVariants(scope, view, options.variants.segments)).map(
+              async (variant) => ({
+                ...variantJson(variant),
+                fields: await populateFields(
+                  scope,
+                  { ...model, fields: varying },
+                  variant.data,
+                  populate,
+                  options.readable,
+                  options.select,
+                ),
+              }),
+            ),
+          ),
         }
       : {}),
   };
@@ -309,6 +372,8 @@ export function openApiDocument(
   baseUrl: string,
   publicModels?: PublicModels,
 ): Record<string, unknown> {
+  // Variants (docs/VARIANTS.md): reads take segments once a model has variants.
+  const hasVariants = snapshot.models.some((model) => variantFields(model).length > 0);
   const schemas: Record<string, Schema> = {
     Entry: {
       type: "object",
@@ -339,6 +404,19 @@ export function openApiDocument(
       },
     },
   };
+  if (hasVariants) {
+    schemas.Variant = {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        name: { type: ["string", "null"] },
+        segments: { type: "array", items: { type: "string" }, description: "Segment apiIds." },
+        updatedAt: { type: "string", format: "date-time" },
+        publishedAt: { type: ["string", "null"], format: "date-time" },
+        localizations: { type: "array", items: { type: "string" } },
+      },
+    };
+  }
   const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
   const errors = Object.fromEntries(
     ["400", "401", "403", "404", "409", "422"].map((status) => [
@@ -364,6 +442,19 @@ export function openApiDocument(
       minimum: 0,
       maximum: MAX_POPULATE,
     }),
+    // Variants (docs/VARIANTS.md): every read takes them once a model has variants.
+    ...(hasVariants
+      ? [
+          param(
+            "segments",
+            "The reader's segments by apiId, comma-separated, most specific first: entries with a variant targeting one of them show its values.",
+          ),
+          param(
+            "variants",
+            "List entries' variants: those targeting any of these segments (comma-separated apiIds), or `*` for all.",
+          ),
+        ]
+      : []),
   ];
   const json = (schema: Schema) => ({ "application/json": { schema } });
 
@@ -474,6 +565,27 @@ export function openApiDocument(
                       parent: { type: ["string", "null"] },
                       ancestors: { type: "array", items: { type: "string" } },
                       path: { type: ["string", "null"] },
+                    },
+                  },
+                }
+              : {}),
+            ...(variantFields(model).length > 0
+              ? {
+                  variant: {
+                    description: "The variant shown, with `segments`; null when none matched.",
+                    oneOf: [ref("Variant"), { type: "null" }],
+                  },
+                  variants: {
+                    description: "The entry's variants, with `variants`.",
+                    type: "array",
+                    items: {
+                      allOf: [
+                        ref("Variant"),
+                        {
+                          type: "object",
+                          properties: { fields: { type: "object", description: "Its values." } },
+                        },
+                      ],
                     },
                   },
                 }

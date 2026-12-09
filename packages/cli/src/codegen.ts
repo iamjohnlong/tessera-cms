@@ -81,6 +81,7 @@ function toModelInput(model: ModelDef, snapshot: SchemaSnapshot): ModelInput {
     ...(model.description !== undefined ? { description: model.description } : {}),
     ...(model.kind !== "model" ? { kind: model.kind } : {}),
     ...(model.hierarchical ? { hierarchical: true } : {}),
+    ...(model.variants ? { variants: true } : {}),
     ...(titleField ? { titleField: titleField.apiId } : {}),
     ...(model.groups
       ? {
@@ -123,7 +124,9 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     if (only && rules.length === 1 && input.match === "all") return only;
     return input.match === "all" ? { all: rules } : { any: rules };
   };
-  const flags = (["list", "required", "unique", "localized", "filterable", "searchable"] as const)
+  const flags = (
+    ["list", "required", "unique", "localized", "filterable", "searchable", "variant"] as const
+  )
     .filter((flag) => field[flag])
     .map((flag) => [flag, true]);
   return {

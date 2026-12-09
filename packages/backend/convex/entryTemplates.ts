@@ -1,7 +1,6 @@
 import { toApi, UNIQUE_CAPABLE_TYPES } from "@tessera/core";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { actorGuard, writableData } from "./lib/contentRules";
@@ -9,6 +8,7 @@ import { mapEntryData } from "./lib/entryCopy";
 import { getDocument, NEUTRAL_LOCALE } from "./lib/entryStore";
 import { assertLocale, createEntry, DRAFT, modelById } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { assertNotTrashed } from "./lib/trash";
 

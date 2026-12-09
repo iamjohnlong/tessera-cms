@@ -10,6 +10,7 @@ import { writeDocument } from "./entryStore";
 import { assertNameFree } from "./environments";
 import { fail } from "./errors";
 import { loadSnapshot } from "./snapshot";
+import { copyEntryVariants, segmentIdMap } from "./variantStore";
 
 /**
  * Environment clones (ENV-01; docs/ENVIRONMENTS.md). `startClone` makes the new environment
@@ -194,6 +195,20 @@ export async function startClone(
     environmentId,
     projectId,
   );
+  // Variants (docs/VARIANTS.md): segments and the variant limit are setup; variants follow
+  // their entries in the documents phase, with segment ids matched by apiId.
+  const [segments, variantSettings] = await Promise.all([
+    ctx.db
+      .query("segments")
+      .withIndex("by_env_apiId", (q) => q.eq("environmentId", source._id))
+      .take(SETTINGS_LIMIT),
+    ctx.db
+      .query("variantSettings")
+      .withIndex("by_env", (q) => q.eq("environmentId", source._id))
+      .take(1),
+  ]);
+  await insertCopies(ctx, "segments", segments, environmentId, projectId);
+  await insertCopies(ctx, "variantSettings", variantSettings, environmentId, projectId);
 
   const now = Date.now();
   const cloneId = await ctx.db.insert("environmentClones", {
@@ -366,6 +381,7 @@ export async function cloneBatch(
 
   if (clone.phase === "documents") {
     const snapshot = await loadSnapshot(ctx, target);
+    const segments = await segmentIdMap(ctx, clone.sourceEnvironmentId, target);
     const page = await ctx.db
       .query("entries")
       .withIndex("by_env_model", (q) => q.eq("environmentId", clone.sourceEnvironmentId))
@@ -432,6 +448,14 @@ export async function cloneBatch(
           copied.versions += 1;
         }
       }
+      const variantCopies = await copyEntryVariants(ctx, {
+        sourceEntryId: source._id,
+        target: entry,
+        segments,
+        includeVersions: clone.includeVersions,
+      });
+      copied.documents += variantCopies.documents;
+      copied.versions += variantCopies.versions;
     }
     if (!page.isDone) return { cursor: page.continueCursor, copied };
 

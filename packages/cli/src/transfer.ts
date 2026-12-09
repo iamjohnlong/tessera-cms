@@ -31,6 +31,7 @@ import {
   fetchExportHeader,
   type ImportEntryResult,
   importEntries,
+  importSegments,
   importTerms,
   lookupAssets,
   uploadAsset,
@@ -466,6 +467,18 @@ export async function runImport(argv: string[]): Promise<number> {
   log(
     `Assets: ${uploaded} uploaded, ${bundle.assets.length - uploaded - failedAssets} already there${failedAssets ? `, ${failedAssets} without a file` : ""}.`,
   );
+
+  // Segments before entries, whose variants target them (bundle version 3).
+  const segments = bundle.environment.segments ?? [];
+  if (segments.length > 0 || bundle.environment.maxVariantsPerEntry !== undefined) {
+    const counts = await importSegments(remote, {
+      segments,
+      ...(bundle.environment.maxVariantsPerEntry !== undefined
+        ? { maxVariantsPerEntry: bundle.environment.maxVariantsPerEntry }
+        : {}),
+    });
+    log(`Segments: ${counts.created} created, ${counts.matched} already there.`);
+  }
 
   // Taxonomy terms before entries, parents first, so entries' tags point at them.
   const terms = orderTerms(bundle.terms ?? []);

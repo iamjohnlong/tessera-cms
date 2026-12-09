@@ -16,6 +16,7 @@ import {
   richTextToMarkdown,
   richTextToPlainText,
   type SchemaSnapshot,
+  variantFields,
 } from "@tessera/core";
 import {
   type DocumentNode,
@@ -24,6 +25,7 @@ import {
   type GraphQLEnumValueConfigMap,
   GraphQLError,
   type GraphQLFieldConfig,
+  type GraphQLFieldConfigArgumentMap,
   type GraphQLFieldConfigMap,
   GraphQLFloat,
   GraphQLID,
@@ -75,6 +77,7 @@ import { isSearchableModel } from "./semantic";
 import { relatedEntryUnion, relatedField, similarInput } from "./semanticGraphql";
 import { fieldPath, originOf, type SourceMaps, type ValueOrigin } from "./stega";
 import { hierarchyFields, TaxonomyTermType, termSource } from "./taxonomyGraphql";
+import { appliedVariant, matchingVariants, type VariantView, variantData } from "./variants";
 import { currentStep, workflowOfModel } from "./workflows";
 
 /**
@@ -146,6 +149,8 @@ export interface Source {
   view?: EntryView;
   /** Visual editing (lib/stega.ts): where a component sits in its entry. */
   origin?: ValueOrigin;
+  /** Variants (lib/variants.ts): set on a variant's own type (`PostVariant`). */
+  variant?: VariantView;
 }
 
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
@@ -608,7 +613,12 @@ export function buildContentSchema(
     type: outputType(owner, field),
     ...(field.description ? { description: field.description } : {}),
     resolve: async (source, _args, context, info) => {
-      const value = source.data[field.apiId];
+      // Variants (lib/variants.ts): a read for segments shows its variant's value of the field.
+      const data =
+        field.variant && source.view && source.scope.segments
+          ? await variantData(source.scope, source.view)
+          : source.data;
+      const value = data[field.apiId];
       let resolved: unknown;
       if (value === undefined || value === null) {
         resolved = field.list ? [] : null;
@@ -651,6 +661,50 @@ export function buildContentSchema(
       workflow: { type: nonNull(GraphQLString), description: "The workflow's name." },
     },
   });
+
+  // Variants (lib/variants.ts, docs/VARIANTS.md): each model with variants gets a type for them,
+  // holding the fields that vary.
+  const variantTypes = new Map<string, GraphQLObjectType<Source, GraphQLContext>>();
+  const variantOf = (source: Source): VariantView => {
+    if (!source.variant) throw new GraphQLError("Not a variant");
+    return source.variant;
+  };
+  const toVariantSource = (variant: VariantView, model: ModelDef, scope: QueryScope): Source => ({
+    typeName: `${model.apiId}Variant`,
+    data: variant.data,
+    scope,
+    variant,
+  });
+  for (const model of snapshot.models) {
+    if (model.kind === "component" || variantFields(model).length === 0) continue;
+    if (publicModels && !publicModels[model.apiId]) continue;
+    variantTypes.set(
+      model.id,
+      new GraphQLObjectType<Source, GraphQLContext>({
+        name: `${model.apiId}Variant`,
+        description: `A variant of a ${model.apiId} entry for some segments: its values of the fields that vary. Fields it doesn't set are null.`,
+        fields: () => {
+          const fields: GraphQLFieldConfigMap<Source, GraphQLContext> = {
+            id: { type: nonNull(GraphQLID), resolve: (s) => variantOf(s).id },
+            name: { type: GraphQLString, resolve: (s) => variantOf(s).name },
+            segments: {
+              type: nonNull(new GraphQLList(nonNull(GraphQLID))),
+              description: "The segments it targets, by apiId.",
+              resolve: (s) => variantOf(s).segments,
+            },
+            updatedAt: { type: nonNull(DateTimeScalar), resolve: (s) => variantOf(s).updatedAt },
+            publishedAt: { type: DateTimeScalar, resolve: (s) => variantOf(s).publishedAt },
+            localizations: {
+              type: nonNull(new GraphQLList(nonNull(localeEnum))),
+              resolve: (s) => variantOf(s).localizations,
+            },
+          };
+          for (const field of variantFields(model)) fields[field.apiId] = userField(model, field);
+          return fields;
+        },
+      }),
+    );
+  }
 
   for (const model of snapshot.models) {
     if (publicModels && model.kind !== "component" && !publicModels[model.apiId]) continue;
@@ -725,6 +779,29 @@ export function buildContentSchema(
                 toSource,
               });
             }
+            // Variants: the variant this read shows, and the entry's variants (lib/variants.ts).
+            const variantType = variantTypes.get(model.id);
+            if (variantType) {
+              fields.variant = {
+                type: variantType,
+                description:
+                  "The variant whose values this read shows: the first one targeting the `segments` the query asked for. Null when it shows the entry's own values.",
+                resolve: async (s) => {
+                  const variant = await appliedVariant(s.scope, viewOf(s));
+                  return variant ? toVariantSource(variant, model, s.scope) : null;
+                },
+              };
+              fields.variants = {
+                type: nonNull(new GraphQLList(nonNull(variantType))),
+                description:
+                  "The entry's variants in this stage: with `segments`, those targeting any of them, best match first; without, all of them in order.",
+                args: { segments: { type: new GraphQLList(new GraphQLNonNull(GraphQLID)) } },
+                resolve: async (s, args: { segments?: string[] | null }) =>
+                  (await matchingVariants(s.scope, viewOf(s), args.segments ?? null)).map(
+                    (variant) => toVariantSource(variant, model, s.scope),
+                  ),
+              };
+            }
           }
           for (const field of model.fields) {
             // A reference only to models this request can't see isn't part of its schema.
@@ -761,10 +838,27 @@ export function buildContentSchema(
         "Read the stage as it will be once this release runs: its publishes read from DRAFT, its unpublishes are hidden. Needs a token that can read DRAFT.",
     },
   };
+  // Variants (lib/variants.ts): every entry query takes segments once a model has variants.
+  const segmentArgs: GraphQLFieldConfigArgumentMap = snapshot.models.some(
+    (model) => variantFields(model).length > 0,
+  )
+    ? {
+        segments: {
+          type: new GraphQLList(new GraphQLNonNull(GraphQLID)),
+          description:
+            "The reader's segments by apiId, most specific first: entries with a variant targeting one of them show its values (docs/VARIANTS.md).",
+        },
+      }
+    : {};
 
   const scopeOf = (
     context: GraphQLContext,
-    args: { stage?: string | null; locales?: string[] | null; release?: string | null },
+    args: {
+      stage?: string | null;
+      locales?: string[] | null;
+      release?: string | null;
+      segments?: string[] | null;
+    },
     model?: ModelDef,
   ): QueryScope => {
     const stage =
@@ -807,6 +901,7 @@ export function buildContentSchema(
       guard: context.guard,
       // `_similar` and `related` look up through the request's remote data (lib/semantic.ts).
       ...(context.remote ? { remote: context.remote } : {}),
+      ...(args.segments && args.segments.length > 0 ? { segments: args.segments } : {}),
       ...(args.release
         ? {
             release: releasePerspective(
@@ -928,7 +1023,7 @@ export function buildContentSchema(
     if (model.kind === "singleton") {
       queryFields[lowerFirst(model.apiId)] = {
         type,
-        args: scopeArgs,
+        args: { ...scopeArgs, ...segmentArgs },
         resolve: async (_root, args, context) => {
           const scope = scopeOf(context, args, model);
           try {
@@ -944,7 +1039,7 @@ export function buildContentSchema(
     }
     queryFields[lowerFirst(model.apiId)] = {
       type,
-      args: { where: { type: new GraphQLNonNull(uniqueInput) }, ...scopeArgs },
+      args: { where: { type: new GraphQLNonNull(uniqueInput) }, ...scopeArgs, ...segmentArgs },
       resolve: async (_root, args, context) => {
         const scope = scopeOf(context, args, model);
         const where: Where = args.where;
@@ -972,6 +1067,7 @@ export function buildContentSchema(
         first: { type: GraphQLInt, description: "Page size: 25 by default, at most 100." },
         skip: { type: GraphQLInt },
         ...scopeArgs,
+        ...segmentArgs,
       },
       resolve: async (_root, args, context) => {
         const scope = scopeOf(context, args, model);

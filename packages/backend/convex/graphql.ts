@@ -5,9 +5,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
@@ -15,6 +13,7 @@ import { contentGuard, type Principal } from "./lib/contentRules";
 import { type CachePlan, cachePlanV, DeliveryTrace, planCache } from "./lib/delivery";
 import { tokenEnvironment as environmentOfToken } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graphqlSchema";
 import { lockdownRefusal } from "./lib/persistedQueries";
 import { type PublicModels, publicReader, publicStages, publicTargetV } from "./lib/publicAccess";

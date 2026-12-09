@@ -8,6 +8,8 @@ import { createSignal, For, Loading, Show } from "solid-js";
 import { EntrySuggestionsCard } from "~/components/agents/EntrySuggestionsCard";
 import { EntryAppPanels } from "~/components/apps/EntryApps";
 import { BrandCard } from "~/components/brand/EntryBrand";
+import { EntryActivity } from "~/components/collaboration/activity";
+import { EntryTasksCard } from "~/components/collaboration/tasks";
 import { HierarchyCard } from "~/components/hierarchy/HierarchyParts";
 import { EntryScheduleCard } from "~/components/publishing/EntryPublishing";
 import { EntryStageRows } from "~/components/stages/EntryStages";
@@ -17,6 +19,7 @@ import { useWorkspace } from "~/lib/workspace";
 import { CommentsPanel, OpenCommentCount } from "./CommentsPanel";
 import type { EntryView } from "./EntryEditor";
 import { LocaleStatusList } from "./LocalePublishing";
+import { VariantsCard } from "./Variants";
 import { VersionCompare } from "./VersionCompare";
 
 /** "*" is the backend's document for the fields that aren't localized. */
@@ -25,15 +28,18 @@ const localeLabel = (locale: string) => (locale === "*" ? "Shared fields" : loca
 const TAB_CLASS =
   "-mb-px inline-flex items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 pb-2.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink aria-selected:border-brand aria-selected:text-ink";
 
+/** The side column's tabs; the Activity tab is the entry's timeline (COL-06). */
+export type EntryPanel = "comments" | "activity" | "history";
+
 /**
- * The entry page's side column: the entry's details, then its comments and history in tabs.
- * `field` narrows the comments to one field; the page sets it from a field's comment button.
+ * The entry page's side column: the entry's details, then its comments, activity and history in
+ * tabs. `field` narrows the comments to one field; the page sets it from a field's comment button.
  */
 export function EntrySidebar(props: {
   entry: EntryView;
   model: ModelDef;
-  panel: "comments" | "history";
-  onPanelChange: (panel: "comments" | "history") => void;
+  panel: EntryPanel;
+  onPanelChange: (panel: EntryPanel) => void;
   field: string | null;
   onFieldChange: (field: string | null) => void;
 }) {
@@ -47,6 +53,10 @@ export function EntrySidebar(props: {
       <Show when={props.model.hierarchical}>
         <HierarchyCard entry={props.entry} model={props.model} />
       </Show>
+      {/* Variants: how many the entry has, and their status (Variants.tsx, docs/VARIANTS.md). */}
+      <Show when={props.model.variants}>
+        <VariantsCard entryId={props.entry.id} locale={props.entry.locale} />
+      </Show>
       {/* Pending scheduled publishes and releases (components/publishing). */}
       <EntryScheduleCard entryId={props.entry.id} />
       {/* AI agents' suggestions waiting for this entry (components/agents). */}
@@ -55,14 +65,22 @@ export function EntrySidebar(props: {
       <BrandCard />
       {/* Apps' sidebar panels (components/apps, docs/APPS.md). */}
       <EntryAppPanels model={props.model} />
-      <Tabs<"comments" | "history">
+      {/* Tasks on this entry (components/collaboration, docs/COLLABORATION.md). */}
+      <EntryTasksCard entryId={props.entry.id} model={props.model} />
+      <Tabs<EntryPanel>
         value={props.panel}
         onValueChange={(value) => value && props.onPanelChange(value)}
       >
-        <TabsList aria-label="Comments and history" class="flex gap-5 border-b border-line">
+        <TabsList
+          aria-label="Comments, activity and history"
+          class="flex gap-5 border-b border-line"
+        >
           <TabsTab value="comments" class={TAB_CLASS}>
             Comments
             <OpenCommentCount entryId={props.entry.id} />
+          </TabsTab>
+          <TabsTab value="activity" class={TAB_CLASS}>
+            Activity
           </TabsTab>
           <TabsTab value="history" class={TAB_CLASS}>
             History
@@ -75,6 +93,9 @@ export function EntrySidebar(props: {
             field={props.field}
             onFieldChange={props.onFieldChange}
           />
+        </TabsPanel>
+        <TabsPanel value="activity" class="pt-4">
+          <EntryActivity entryId={props.entry.id} />
         </TabsPanel>
         <TabsPanel value="history" class="flex flex-col gap-5 pt-4">
           <VersionCompare entry={props.entry} model={props.model} />

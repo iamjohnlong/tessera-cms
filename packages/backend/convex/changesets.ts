@@ -1,9 +1,9 @@
 import { schemaOpV } from "@tessera/core";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { applyChangeset, proposeChangeset } from "./lib/changesets";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 const sourceV = v.union(v.literal("ui"), v.literal("code"), v.literal("agent"));
 const statusV = v.union(v.literal("draft"), v.literal("applied"), v.literal("discarded"));

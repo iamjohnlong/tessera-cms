@@ -63,6 +63,7 @@ A singleton `Settings` gets one field, `settings(stage, locales, release)`.
 - **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. It defaults to the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`).
 - **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000.
 - **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`, or with a [`_search`](#filters) filter the best matches first.
+- **`segments`** (once a model has [variants](./VARIANTS.md)) is the reader's segments by API ID, most specific first: entries with a published variant for one of them show its values. Entries of models with variants also have `variant` (the variant shown) and `variants(segments:)`.
 
 Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`, `localizations` and `documentInStages`, plus its fields:
 
@@ -206,7 +207,7 @@ The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_U
 | `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                              |
 | `GET /search?q=…`                                                  | searches the environment's [external search engine](./SEARCH.md#search-proxy), when one is set up  |
 
-Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. An entry looks like this:
+Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. Once a model has [variants](./VARIANTS.md#rest), reads also take `segments` (the matching variant's values in `fields`, plus `variant`) and `variants` (the entries' variants, `*` for all). An entry looks like this:
 
 ```json
 {
@@ -364,6 +365,8 @@ for await (const change of tessera.changes({ since: savedCursor })) {
 }
 // Keep listening: tessera.changes({ since, follow: true, pollIntervalMs: 5000, signal })
 ```
+
+A change to one of an entry's [variants](./VARIANTS.md#caching-and-the-change-feed) is a change of the entry with `variant` set to the variant's id (also in GraphQL's `ContentChange.variant`); other changes don't have the key.
 
 Schema changes aren't in the feed, and neither is content that a schema change deletes (a deleted model or field); copying an environment doesn't fill the copy's feed.
 

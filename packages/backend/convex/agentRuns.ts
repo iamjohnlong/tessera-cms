@@ -13,13 +13,7 @@ import { generateText, jsonSchema, Output } from "ai";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  internalAction,
-  internalMutation,
-  type MutationCtx,
-  mutation,
-  query,
-} from "./_generated/server";
+import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
 import { agentFields, PRESETS } from "./lib/agentPresets";
 import {
@@ -53,6 +47,7 @@ import { actorGuard } from "./lib/contentRules";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { EMPTY_GLOSSARY } from "./lib/glossary";
 import { logEvent } from "./lib/log";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";

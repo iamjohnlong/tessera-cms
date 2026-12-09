@@ -1,11 +1,12 @@
 import { lintSchema, type SchemaLintFinding } from "@tessera/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "./_generated/server";
+import { internalQuery, type QueryCtx } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
 import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**

@@ -1,6 +1,6 @@
 import { PERMISSIONS, type Permission } from "@tessera/core";
 import { v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import {
   generateSecret,
@@ -15,6 +15,7 @@ import { assertNotBroader, roleRestrictions } from "./lib/contentRules";
 import { cacheTag, enqueuePurge } from "./lib/delivery";
 import { findAlias } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Tokens act on content and, for the CLI, on the schema, settings (config as code) and custom

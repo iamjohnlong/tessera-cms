@@ -1,9 +1,21 @@
-import { API_ID_PATTERN, assetKind, type ModelDef, newId, toApi } from "@tessera/core";
+import {
+  API_ID_PATTERN,
+  assetKind,
+  MAX_VARIANTS_LIMIT,
+  type ModelDef,
+  newId,
+  type SchemaSnapshot,
+  toApi,
+  variantFields,
+  variantModel,
+} from "@tessera/core";
 import {
   type BundleAsset,
   type BundleEntry,
   type BundleEnvironment,
+  type BundleSegment,
   type BundleTerm,
+  type BundleVariant,
   collectLinks,
   type DocumentData,
   mapLinks,
@@ -22,6 +34,8 @@ import { fail } from "./errors";
 import { placeEntry } from "./hierarchy";
 import { loadSnapshot } from "./snapshot";
 import { getTerm } from "./taxonomies";
+import { allVariantDocs, entryVariants } from "./variantStore";
+import { createVariant, publishVariant, segmentsById, updateVariantDraft } from "./variants";
 import { emitWebhookEvent } from "./webhooks";
 
 /**
@@ -49,6 +63,17 @@ export const bundleEntryV = v.object({
   documents: v.record(v.string(), v.record(v.string(), v.record(v.string(), v.any()))),
   parent: v.optional(v.string()),
   position: v.optional(v.number()),
+  /** Variants (bundle version 3; docs/VARIANTS.md). */
+  variants: v.optional(
+    v.array(
+      v.object({
+        id: v.string(),
+        name: v.optional(v.string()),
+        segments: v.array(v.string()),
+        documents: v.record(v.string(), v.record(v.string(), v.record(v.string(), v.any()))),
+      }),
+    ),
+  ),
 });
 
 export const importAssetV = v.object({
@@ -59,6 +84,12 @@ export const importAssetV = v.object({
   focalPoint: v.optional(v.object({ x: v.number(), y: v.number() })),
 });
 
+export const bundleSegmentV = v.object({
+  apiId: v.string(),
+  name: v.string(),
+  description: v.optional(v.string()),
+});
+
 export const environmentSettingsV = v.object({
   defaultLocale: v.string(),
   locales: v.array(
@@ -67,10 +98,26 @@ export const environmentSettingsV = v.object({
   stages: v.array(
     v.object({ apiId: v.string(), displayName: v.string(), color: v.optional(v.string()) }),
   ),
+  /** Bundle version 3: segments and the variant limit (docs/VARIANTS.md). */
+  segments: v.optional(v.array(bundleSegmentV)),
+  maxVariantsPerEntry: v.optional(v.number()),
 });
 
-/** The environment as a bundle's `environment.json`. */
-export function bundleEnvironment(environment: Doc<"environments">): BundleEnvironment {
+/** The environment as a bundle's `environment.json`, with its segments and variant limit. */
+export async function bundleEnvironment(
+  ctx: QueryCtx,
+  environment: Doc<"environments">,
+): Promise<BundleEnvironment> {
+  const [segments, settings] = await Promise.all([
+    ctx.db
+      .query("segments")
+      .withIndex("by_env_apiId", (q) => q.eq("environmentId", environment._id))
+      .collect(),
+    ctx.db
+      .query("variantSettings")
+      .withIndex("by_env", (q) => q.eq("environmentId", environment._id))
+      .unique(),
+  ]);
   return {
     defaultLocale: environment.defaultLocale,
     locales: environment.locales.map(({ code, displayName, fallbacks }) => ({
@@ -83,6 +130,16 @@ export function bundleEnvironment(environment: Doc<"environments">): BundleEnvir
       displayName,
       color,
     })),
+    ...(segments.length > 0
+      ? {
+          segments: segments.map(({ apiId, name, description }) => ({
+            apiId,
+            name,
+            ...(description ? { description } : {}),
+          })),
+        }
+      : {}),
+    ...(settings ? { maxVariantsPerEntry: settings.maxVariantsPerEntry } : {}),
   };
 }
 
@@ -142,6 +199,13 @@ export async function exportEntries(
       documents[stageName] = stage;
     }
     if (Object.keys(documents).length === 0) continue;
+    const variants = await exportVariants(ctx, {
+      entry: row,
+      model,
+      snapshot,
+      documents,
+      guard,
+    });
     entries.push({
       id: row._id,
       model: model.apiId,
@@ -151,9 +215,50 @@ export async function exportEntries(
       // Hierarchies: the parent's id in this export and the place among siblings.
       ...(row.parentId !== undefined ? { parent: row.parentId } : {}),
       ...(row.position !== undefined ? { position: row.position } : {}),
+      ...(variants.length > 0 ? { variants } : {}),
     });
   }
   return { entries, continueCursor: page.continueCursor, isDone: page.isDone };
+}
+
+/**
+ * An exported entry's variants in order, by apiId: each one's documents in the stages and
+ * locales the entry was exported in, its segments by apiId.
+ */
+async function exportVariants(
+  ctx: QueryCtx,
+  args: {
+    entry: Doc<"entries">;
+    model: ModelDef;
+    snapshot: SchemaSnapshot;
+    documents: BundleEntry["documents"];
+    guard: ContentGuard;
+  },
+): Promise<BundleVariant[]> {
+  const { model, snapshot, documents, guard } = args;
+  const rows = await entryVariants(ctx, args.entry._id);
+  if (rows.length === 0) return [];
+  const segments = await segmentsById(ctx, args.entry.environmentId);
+  const values = variantModel(model, new Set());
+  const variants: BundleVariant[] = [];
+  for (const row of rows) {
+    const variant: BundleVariant = {
+      id: row._id,
+      ...(row.name ? { name: row.name } : {}),
+      segments: row.segmentIds.flatMap((id) => segments.get(id)?.apiId ?? []),
+      documents: {},
+    };
+    for (const doc of await allVariantDocs(ctx, row._id)) {
+      // Only where the entry itself was exported (stage and locale), so permissions carry over.
+      if (!documents[doc.stage]?.[doc.locale]) continue;
+      const stage = variant.documents[doc.stage] ?? {};
+      stage[doc.locale] = guard.strip(model.id, toApi(values, snapshot, doc.data));
+      variant.documents[doc.stage] = stage;
+    }
+    // The import recreates it from its draft, or its first exported stage.
+    if (Object.keys(variant.documents).length > 0) variants.push(variant);
+  }
+  return variants;
 }
 
 /** One page of the environment's taxonomy terms; their taxonomy is named by apiId. */
@@ -525,7 +630,8 @@ export async function importEntries(
           (model.hierarchical === true &&
             (entry.parent !== undefined || entry.position !== undefined)) ||
           Object.keys(entry.documents).some((stage) => stage !== DRAFT) ||
-          allDocs.some((doc) => collectLinks(model, snapshot, doc).entries.length > 0);
+          allDocs.some((doc) => collectLinks(model, snapshot, doc).entries.length > 0) ||
+          (entry.variants?.length ?? 0) > 0;
         await saveMapping(ctx, {
           environmentId: environment._id,
           source,
@@ -617,6 +723,16 @@ export async function importEntries(
       }
       const draft = entry.documents[DRAFT];
       if (draft) await writeDraft(draft);
+      if (entry.variants?.length) {
+        await importVariants(ctx, {
+          entryId: target._id,
+          environment,
+          userId,
+          model,
+          variants: entry.variants,
+          localeDocs,
+        });
+      }
       await ctx.db.patch(existing._id, { linked: true });
       results.push({ id: entry.id, status: "linked", entryId: target._id });
     } catch (error) {
@@ -624,6 +740,183 @@ export async function importEntries(
     }
   }
   return results;
+}
+
+/**
+ * Recreates an imported entry's variants (bundle version 3) through the variant write path, as
+ * entries are: each stage's content is drafted and published in turn, the draft's own last.
+ * Their segments must exist by apiId (`importSegments` first). An entry that has variants
+ * already keeps them, so a resumed import doesn't duplicate them.
+ */
+async function importVariants(
+  ctx: MutationCtx,
+  args: {
+    entryId: Id<"entries">;
+    environment: Doc<"environments">;
+    userId: string;
+    model: ModelDef;
+    variants: BundleVariant[];
+    localeDocs: (documents: Record<string, DocumentData>) => [string, DocumentData][];
+  },
+): Promise<void> {
+  const { entryId, environment, userId, model } = args;
+  if ((await entryVariants(ctx, entryId)).length > 0) return;
+  const byApiId = new Map(
+    [...(await segmentsById(ctx, environment._id)).values()].map((row) => [row.apiId, row._id]),
+  );
+  const fields = variantFields(model);
+  /** The document's values with every variant field it lacks set to null (removed). */
+  const complete = (data: DocumentData, localized: boolean) => {
+    const full = { ...data };
+    for (const field of fields) {
+      if (field.localized === localized && !(field.apiId in full)) full[field.apiId] = null;
+    }
+    return full;
+  };
+  const current = async () => {
+    const entry = await ctx.db.get(entryId);
+    if (!entry) fail("NOT_FOUND", "The entry was deleted during the import");
+    return entry;
+  };
+  for (const source of args.variants) {
+    const segmentIds = source.segments.map((apiId) => {
+      const id = byApiId.get(apiId);
+      if (!id) fail("NOT_FOUND", `There's no segment "${apiId}": import the bundle's segments`);
+      return id;
+    });
+    const stages = Object.entries(source.documents).filter(
+      ([stage]) =>
+        stage !== DRAFT && environment.stages.some((candidate) => candidate.apiId === stage),
+    );
+    const draft = source.documents[DRAFT] ?? stages[0]?.[1] ?? {};
+    const neutral = draft[NEUTRAL_LOCALE] ?? {};
+    const [first, ...others] = args.localeDocs(draft);
+    const variantId = await createVariant(ctx, {
+      entry: await current(),
+      environment,
+      userId,
+      segmentIds,
+      name: source.name,
+      locale: first?.[0] ?? environment.defaultLocale,
+      data: { ...neutral, ...first?.[1] },
+    });
+    const variant = async () => {
+      const row = await ctx.db.get(variantId);
+      if (!row) fail("NOT_FOUND", "The variant was deleted during the import");
+      return row;
+    };
+    for (const [locale, data] of others) {
+      await updateVariantDraft(ctx, {
+        entry: await current(),
+        environment,
+        userId,
+        variant: await variant(),
+        locale,
+        data,
+      });
+    }
+    const writeDraft = async (documents: Record<string, DocumentData>) => {
+      const neutralData = complete(documents[NEUTRAL_LOCALE] ?? {}, false);
+      const locales = args.localeDocs(documents);
+      const targets: [string, DocumentData][] =
+        locales.length > 0 ? locales : [[environment.defaultLocale, {}]];
+      for (const [locale, data] of targets) {
+        await updateVariantDraft(ctx, {
+          entry: await current(),
+          environment,
+          userId,
+          variant: await variant(),
+          locale,
+          data: { ...neutralData, ...complete(data, true) },
+        });
+      }
+      return targets.map(([locale]) => locale);
+    };
+    if (stages.length === 0) continue;
+    for (const [stage, documents] of stages) {
+      const locales = await writeDraft(documents);
+      await publishVariant(ctx, {
+        entry: await current(),
+        environment,
+        userId,
+        variant: await variant(),
+        locales,
+        toStage: stage,
+      });
+    }
+    const ownDraft = source.documents[DRAFT];
+    if (ownDraft) await writeDraft(ownDraft);
+  }
+}
+
+export interface ImportSegmentsResult {
+  created: number;
+  matched: number;
+}
+
+/**
+ * Adds a bundle's segments (version 3) the environment doesn't have by apiId, and its variant
+ * limit when the environment has none set. Existing segments are kept as they are.
+ */
+export async function importSegments(
+  ctx: MutationCtx,
+  args: {
+    environment: Doc<"environments">;
+    userId: string;
+    segments: BundleSegment[];
+    maxVariantsPerEntry?: number | undefined;
+  },
+): Promise<ImportSegmentsResult> {
+  const { environment, userId } = args;
+  const existing = new Set(
+    [...(await segmentsById(ctx, environment._id)).values()].map((row) => row.apiId),
+  );
+  const result: ImportSegmentsResult = { created: 0, matched: 0 };
+  for (const segment of args.segments) {
+    if (existing.has(segment.apiId)) {
+      result.matched++;
+      continue;
+    }
+    const name = segment.name.trim().slice(0, 80);
+    if (!API_ID_PATTERN.test(segment.apiId) || !name) {
+      fail("VALIDATION_FAILED", `The segment "${segment.apiId}" needs a valid apiId and a name`);
+    }
+    const description = segment.description?.trim().slice(0, 500);
+    const segmentId = await ctx.db.insert("segments", {
+      projectId: environment.projectId,
+      environmentId: environment._id,
+      apiId: segment.apiId,
+      name,
+      ...(description ? { description } : {}),
+      createdBy: userId,
+      updatedAt: Date.now(),
+    });
+    existing.add(segment.apiId);
+    result.created++;
+    await audit(ctx, {
+      projectId: environment.projectId,
+      environmentId: environment._id,
+      actorId: userId,
+      action: "segment.create",
+      targetType: "segment",
+      targetId: segmentId,
+      details: { apiId: segment.apiId, name, import: true },
+    });
+  }
+  const limit = args.maxVariantsPerEntry;
+  if (limit !== undefined && Number.isInteger(limit) && limit >= 1 && limit <= MAX_VARIANTS_LIMIT) {
+    const settings = await ctx.db
+      .query("variantSettings")
+      .withIndex("by_env", (q) => q.eq("environmentId", environment._id))
+      .unique();
+    if (!settings) {
+      await ctx.db.insert("variantSettings", {
+        environmentId: environment._id,
+        maxVariantsPerEntry: limit,
+      });
+    }
+  }
+  return result;
 }
 
 /**

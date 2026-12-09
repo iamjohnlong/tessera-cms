@@ -16,14 +16,13 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
 import { canSealSecrets, openSecret, sealSecret } from "./lib/secrets";
 import { loadSnapshot } from "./lib/snapshot";

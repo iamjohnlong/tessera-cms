@@ -235,6 +235,31 @@ export function ProjectNavigation() {
         />
       </SidebarGroup>
       <SidebarGroup label="Tools">
+        {/* Tasks and the activity feed (components/collaboration, docs/COLLABORATION.md). */}
+        <SidebarItem
+          label="Tasks"
+          icon={<Icon name="circleCheck" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/tasks"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
+        <SidebarItem
+          label="Activity"
+          icon={<Icon name="history" />}
+          render={(attributes) => (
+            <Link
+              {...attributes}
+              to="/projects/$slug/activity"
+              params={{ slug: slug() }}
+              search={{ env: env() }}
+            />
+          )}
+        />
         {/* Content agents' suggestions inbox (components/agents, docs/AGENTS.md). */}
         <SidebarItem
           label="Suggestions"
@@ -332,6 +357,8 @@ const PAGE_LABELS: Record<string, string> = {
   "/_authed/projects/$slug/suggestions/": "Suggestions",
   "/_authed/projects/$slug/suggestions/$runId": "Agent run",
   "/_authed/projects/$slug/apps/$installationId": "App",
+  "/_authed/projects/$slug/tasks": "Tasks",
+  "/_authed/projects/$slug/activity": "Activity",
 };
 const CRUMB_LINK = "truncate transition-colors hover:text-ink";
 

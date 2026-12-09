@@ -8,11 +8,12 @@ import {
 } from "@tessera/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { type Access, requireAll, requirePermission, rolePermissions } from "./lib/access";
 import { audit } from "./lib/audit";
 import { assertNotBroader, checkRoleAccess, roleRestrictions } from "./lib/contentRules";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { projectRoles } from "./lib/roles";
 import { checkPublishStages, rolePublishStages } from "./lib/stages";
 

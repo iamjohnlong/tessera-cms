@@ -133,7 +133,8 @@ stateDiagram-v2
   - Project roles: 6 system roles plus custom roles holding permission strings (`@tessera/core` `PERMISSIONS`). Every role reads content.
   - Members join through invitation links: single-use, valid 7 days, stored hashed. There's no mail provider; the Studio offers the link and a `mailto:` draft.
   - Nobody grants, changes or removes a role holding permissions they lack, and a project always keeps a member with the owner role.
-  - Content conditions and field-level rules are added in P2.
+  - Content conditions and field-level rules (SEC-03, SEC-04): `lib/contentRules.ts`.
+- Row-level security (SEC-13): every public query and mutation is built with `lib/functions.ts`, whose `ctx.db` enforces per-table rules (`lib/rlsRules.ts`) as defense in depth. See [SECURITY.md](./SECURITY.md).
 
 ## Tenancy & deployment
 

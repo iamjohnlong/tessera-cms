@@ -1,7 +1,7 @@
 import { isDeepEqual, type SchemaSnapshot } from "@tessera/core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { PRESETS } from "./lib/agentPresets";
 import { collectInRelease, isApprovable } from "./lib/agentRuns";
@@ -17,6 +17,7 @@ import { actorGuard, type ContentGuard } from "./lib/contentRules";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { DRAFT, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import { usernamesOf } from "./lib/users";
 

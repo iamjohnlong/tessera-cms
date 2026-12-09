@@ -32,6 +32,8 @@ export const fieldPatchV = v.object({
   validations: v.optional(v.union(validationsV, v.null())),
   config: v.optional(v.union(fieldConfigV, v.null())),
   groupId: v.optional(v.union(v.string(), v.null())),
+  /** Turning it off drops the field's variant values, so it counts as destructive. */
+  variant: v.optional(v.union(v.boolean(), v.null())),
 });
 
 /** Every group property except `id`. */
@@ -53,6 +55,8 @@ export const modelPatchV = v.object({
   titleFieldId: v.optional(v.union(v.string(), v.null())),
   /** Turning a hierarchy off drops every entry's parent, so it counts as destructive. */
   hierarchical: v.optional(v.union(v.boolean(), v.null())),
+  /** Turning variants off deletes every entry's variants, so it counts as destructive. */
+  variants: v.optional(v.union(v.boolean(), v.null())),
 });
 
 export const enumerationPatchV = v.object({

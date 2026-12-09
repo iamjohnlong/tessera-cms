@@ -1,11 +1,11 @@
 import { isDeepEqual, toApi } from "@tessera/core";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { getDocument, NEUTRAL_LOCALE } from "./lib/entryStore";
 import { DRAFT, modelById, PUBLISHED, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { EMPTY_GLOSSARY, type Glossary, glossaryV } from "./lib/glossary";
 import { loadSnapshot } from "./lib/snapshot";
 

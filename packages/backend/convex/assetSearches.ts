@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, type QueryCtx, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { normalizeTag } from "./lib/assetLibrary";
 import { type AssetFilters, assetFiltersV } from "./lib/assetsSchema";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Saved searches of the asset library (AST-04, docs/ASSETS.md): a name for a filter state

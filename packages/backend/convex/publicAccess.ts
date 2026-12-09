@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { cacheTag, enqueuePurge } from "./lib/delivery";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**

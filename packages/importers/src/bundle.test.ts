@@ -39,7 +39,7 @@ describe("bundles", () => {
     expect(read.files).toEqual({ [`assets/${sha}`]: bytes });
     expect(read.manifest).toMatchObject({
       format: "tessera-bundle",
-      version: 2,
+      version: 3,
       counts: { models: 2, enumerations: 1, entries: 3, assets: 1 },
     });
   });
@@ -53,7 +53,7 @@ describe("bundles", () => {
     const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
     const newer = {
       ...files,
-      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 3 })),
+      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 4 })),
     };
     expect(() => readBundle(newer)).toThrow(BundleError);
     expect(() => readBundle({ ...files, "schema.json": new TextEncoder().encode("{}") })).toThrow(
@@ -90,6 +90,46 @@ describe("bundles", () => {
     expect(() =>
       readBundle({ ...files, "terms.jsonl": new TextEncoder().encode('{"id":"t"}\n') }),
     ).toThrow("terms.jsonl line 1");
+  });
+
+  it("carry segments and entries' variants (v3); v2 bundles read without", () => {
+    const [first, ...rest] = contentful.entries;
+    if (!first) throw new Error("fixture has entries");
+    const variant = {
+      id: "v1",
+      name: "VIP",
+      segments: ["vip", "eu"],
+      documents: { DRAFT: { "*": { headline: "Hi VIP" } }, PUBLISHED: { "*": { headline: "Hi" } } },
+    };
+    const bundle: Bundle = {
+      ...structuredClone(contentful),
+      environment: {
+        ...contentful.environment,
+        segments: [
+          { apiId: "vip", name: "VIP" },
+          { apiId: "eu", name: "EU", description: "Europe" },
+        ],
+        maxVariantsPerEntry: 5,
+      },
+      entries: [{ ...first, variants: [variant] }, ...rest],
+    };
+    const files = bundleFiles(bundle);
+    const read = readBundle(files);
+    expect(read.entries[0]?.variants).toEqual([variant]);
+    expect(read.environment.segments?.map((segment) => segment.apiId)).toEqual(["vip", "eu"]);
+    expect(read.environment.maxVariantsPerEntry).toBe(5);
+
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
+    const v2 = readBundle({
+      ...bundleFiles(contentful),
+      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...manifest, version: 2 })),
+    });
+    expect(v2.entries.every((entry) => entry.variants === undefined)).toBe(true);
+    expect(v2.environment.segments).toBeUndefined();
+    const broken = JSON.stringify({ ...first, variants: [{ id: "v", documents: {} }] });
+    expect(() =>
+      readBundle({ ...files, "entries.jsonl": new TextEncoder().encode(`${broken}\n`) }),
+    ).toThrow("entries.jsonl line 1 has variants");
   });
 });
 

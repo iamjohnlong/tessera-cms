@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { normalizeTag, setAssetTags } from "./lib/assetLibrary";
 import { recordAssetChange } from "./lib/changes";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Asset tags (AST-04, docs/ASSETS.md): free-form, many per asset. Tags exist through the assets

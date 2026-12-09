@@ -18,6 +18,7 @@ import {
   insertHierarchyRows,
 } from "./hierarchy";
 import { insertTaxonomyWithinRows } from "./taxonomies";
+import { deleteEntryVariants } from "./variantStore";
 
 /** Stays under Convex's 1 MiB document limit with room for the other columns. */
 export const MAX_DOCUMENT_DATA_BYTES = 900_000;
@@ -278,6 +279,8 @@ export async function deleteEntryEverywhere(
     .withIndex("by_entry_revision", (q) => q.eq("entryId", entryId))
     .collect();
   for (const version of versions) await ctx.db.delete(version._id);
+  // Variants: their documents and versions (lib/variantStore.ts).
+  await deleteEntryVariants(ctx, entryId);
   // Everything else that hangs off the entry goes with it.
   const [history, favorites, comments, notifications, presence] = await Promise.all([
     ctx.db

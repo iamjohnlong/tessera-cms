@@ -87,10 +87,12 @@ import { FieldInput } from "./FieldInput";
 import { type FormValues, toData, toFormValues } from "./formValues";
 import { CompareCell } from "./LocaleCompare";
 import { LocalePublishDialog, LocaleStatusFeed, type LocaleStatusRow } from "./LocalePublishing";
+import { CoEditingContext, createLiveEditing, DraftFeed, RemoteEditBadge } from "./liveEditing";
 import { isTranslatable } from "./locales";
 import { FieldPresence, PresenceAvatars, usePresence } from "./Presence";
 import { restoredValues } from "./restoredValues";
 import { TranslationReview } from "./TranslationReview";
+import { openVariant, VariantEditor, VariantSwitcher } from "./Variants";
 
 export type EntryView = NonNullable<FunctionReturnType<typeof api.entries.get>>;
 
@@ -345,14 +347,28 @@ export function EntryEditor(props: {
     toFormValues(props.model, workspace().snapshot, props.entry?.data ?? {}),
   );
   let savedData: Record<string, unknown> = "data" in loaded ? loaded.data : {};
+  // Live editing (liveEditing.tsx, docs/COLLABORATION.md): saves send only the fields changed
+  // here, others' saved changes come into fields this person isn't in, and top-level rich text
+  // is co-edited through sync documents.
+  const live = createLiveEditing({
+    model: () => props.model,
+    snapshot: () => workspace().snapshot,
+    entryId: () => savedId(),
+    locale: () => props.locale,
+    values: () => form.values(),
+    setValue: (apiId, value) => form.setValue(apiId, value),
+    saved: () => savedData,
+    setSaved: (data) => {
+      savedData = data;
+    },
+    canEdit: () => canSave(),
+    onError: (error) => reportError(error, true),
+  });
 
   /** Whether the form holds something the server doesn't: changed or invalid values. */
   const isDirty = () => {
     const result = toData(props.model, workspace().snapshot, form.values());
-    return (
-      "errors" in result ||
-      Object.entries(result.data).some(([key, value]) => !isDeepEqual(value, savedData[key]))
-    );
+    return "errors" in result || Object.keys(live.patch(result.data)).length > 0;
   };
 
   const [saveState, setSaveState] = createSignal<"saved" | "pending" | "saving" | "failed">(
@@ -370,12 +386,13 @@ export function EntryEditor(props: {
     try {
       const existingId = props.entry?.id ?? createdId();
       if (existingId) {
-        const changed = Object.fromEntries(
-          Object.entries(result.data).filter(([key, value]) => !isDeepEqual(value, savedData[key])),
-        );
+        // Co-edited rich text is written into the draft first.
+        await live.flush();
+        const changed = live.patch(result.data);
         if (Object.keys(changed).length > 0) {
-          await update({ entryId: existingId, locale: props.locale, data: changed });
-          savedData = { ...savedData, ...changed };
+          await live.save(changed, () =>
+            update({ entryId: existingId, locale: props.locale, data: changed }),
+          );
         }
         if (!isDirty()) setSaveState("saved");
         return existingId;
@@ -398,6 +415,11 @@ export function EntryEditor(props: {
   // Autosave: a saved entry's draft is saved once editing pauses, and when the editor closes.
   // A new entry waits for its first explicit save, so typing doesn't create entries.
   const savedId = () => props.entry?.id ?? createdId();
+  /** Variants (Variants.tsx): the variant shown in place of the entry's fields, if any. */
+  const shownVariant = () => {
+    const entryId = savedId();
+    return props.model.variants && entryId ? openVariant(entryId) : null;
+  };
   const setFocusField = usePresence(savedId);
   // Review workflows: the step pill, moves in place of Publish, and locked steps.
   const workflow = createEntryWorkflow(() => props.model.id, savedId);
@@ -443,7 +465,10 @@ export function EntryEditor(props: {
       if (!restored || restored.at < openedAt) return;
       if (restored.entryId !== savedId() || restored.locale !== props.locale) return;
       const values = toFormValues(props.model, workspace().snapshot, restored.data);
-      for (const apiId of Object.keys(restored.data)) form.setValue(apiId, values[apiId]);
+      for (const apiId of Object.keys(restored.data)) {
+        // Co-edited rich text reloads from the draft by itself (components/richtext).
+        if (!live.isCoEdited(apiId)) form.setValue(apiId, values[apiId]);
+      }
       savedData = { ...savedData, ...restored.data };
     },
   );
@@ -674,12 +699,14 @@ export function EntryEditor(props: {
         class="group/field m-0 min-w-0 border-0 p-0"
         onFocusIn={(event) => {
           setFocusField(field.apiId);
+          live.focus(field.apiId);
           props.visualEditing?.fieldFocused(focusedPath(event.target, field.apiId));
         }}
         onFocusOut={(event) => {
           const next = event.relatedTarget;
           if (!(next instanceof Node && event.currentTarget.contains(next))) {
             setFocusField(null);
+            live.focus(null);
           }
         }}
       >
@@ -695,7 +722,13 @@ export function EntryEditor(props: {
           addon={
             <>
               <Show when={savedId()}>
-                {(entryId) => <FieldPresence entryId={entryId()} field={field.apiId} />}
+                {(entryId) => (
+                  <>
+                    <FieldPresence entryId={entryId()} field={field.apiId} />
+                    {/* Live editing: someone else just changed this field (liveEditing.tsx). */}
+                    <RemoteEditBadge entryId={entryId()} mark={live.marks()[field.apiId]} />
+                  </>
+                )}
               </Show>
               <Show when={fromDefault() && field.localized}>
                 <IconButton
@@ -772,24 +805,29 @@ export function EntryEditor(props: {
     <EntryAppsContext value={entryApps}>
       <EntryBrandContext value={brand}>
         <LockedFields value={fieldLocked}>
-          {/* Content permissions and conditions: hidden fields aren't shown at all. */}
-          <For each={panel.fields.filter(shows)}>
-            {(field) => renderField(field, createConditionalField(field, conditionStates))}
-          </For>
-          <For each={panel.sections}>
-            {(section) => (
-              <Show when={section.fields.some(shows)}>
-                <FieldSection
-                  group={section.group}
-                  errors={countErrors(form.errors(), section.fields)}
-                >
-                  <For each={section.fields.filter(shows)}>
-                    {(field) => renderField(field, createConditionalField(field, conditionStates))}
-                  </For>
-                </FieldSection>
-              </Show>
-            )}
-          </For>
+          {/* Co-editing: top-level rich text syncs through its document (liveEditing.tsx). */}
+          <CoEditingContext value={live.context}>
+            {/* Content permissions and conditions: hidden fields aren't shown at all. */}
+            <For each={panel.fields.filter(shows)}>
+              {(field) => renderField(field, createConditionalField(field, conditionStates))}
+            </For>
+            <For each={panel.sections}>
+              {(section) => (
+                <Show when={section.fields.some(shows)}>
+                  <FieldSection
+                    group={section.group}
+                    errors={countErrors(form.errors(), section.fields)}
+                  >
+                    <For each={section.fields.filter(shows)}>
+                      {(field) =>
+                        renderField(field, createConditionalField(field, conditionStates))
+                      }
+                    </For>
+                  </FieldSection>
+                </Show>
+              )}
+            </For>
+          </CoEditingContext>
         </LockedFields>
       </EntryBrandContext>
     </EntryAppsContext>
@@ -1280,47 +1318,68 @@ export function EntryEditor(props: {
               </span>
             </div>
           </Show>
-          <Show
-            when={props.model.fields.length > 0}
-            fallback={
-              <p class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-muted dark:border-zinc-700">
-                This model has no fields yet.
-              </p>
-            }
-          >
+          {/* Variants (Variants.tsx, docs/VARIANTS.md): the entry, or one of its variants. */}
+          <Show when={props.model.variants ? savedId() : null}>
+            {(entryId) => (
+              <>
+                <VariantSwitcher entryId={entryId()} model={props.model} locale={props.locale} />
+                <Show when={shownVariant()}>
+                  {(variantId) => (
+                    <VariantEditor
+                      entryId={entryId()}
+                      variantId={variantId()}
+                      model={props.model}
+                      locale={props.locale}
+                      baseValues={() => form.values()}
+                    />
+                  )}
+                </Show>
+              </>
+            )}
+          </Show>
+          <Show when={!shownVariant()}>
             <Show
-              when={fieldLayout().tabs}
-              fallback={renderPanel(fieldLayout().panels[0] as FieldPanel)}
+              when={props.model.fields.length > 0}
+              fallback={
+                <p class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-muted dark:border-zinc-700">
+                  This model has no fields yet.
+                </p>
+              }
             >
-              <Tabs<string>
-                value={shownTab()}
-                onValueChange={(value) => value && setActiveTab(value)}
-                class="flex flex-col"
+              <Show
+                when={fieldLayout().tabs}
+                fallback={renderPanel(fieldLayout().panels[0] as FieldPanel)}
               >
-                <TabsList
-                  aria-label="Field groups"
-                  class="flex gap-5 overflow-x-auto border-b border-line"
+                <Tabs<string>
+                  value={shownTab()}
+                  onValueChange={(value) => value && setActiveTab(value)}
+                  class="flex flex-col"
                 >
+                  <TabsList
+                    aria-label="Field groups"
+                    class="flex gap-5 overflow-x-auto border-b border-line"
+                  >
+                    <For each={fieldLayout().panels}>
+                      {(panel) => (
+                        <TabsTab value={panel.value} class={FIELD_TAB_CLASS}>
+                          {panel.label}
+                          <ErrorCount count={countErrors(form.errors(), panelFields(panel))} />
+                        </TabsTab>
+                      )}
+                    </For>
+                  </TabsList>
                   <For each={fieldLayout().panels}>
                     {(panel) => (
-                      <TabsTab value={panel.value} class={FIELD_TAB_CLASS}>
-                        {panel.label}
-                        <ErrorCount count={countErrors(form.errors(), panelFields(panel))} />
-                      </TabsTab>
+                      <TabsPanel value={panel.value} keepMounted class="flex flex-col gap-6 pt-6">
+                        <Show when={panel.description}>
+                          <p class="-mt-2 text-[0.8125rem] text-muted">{panel.description}</p>
+                        </Show>
+                        {renderPanel(panel)}
+                      </TabsPanel>
                     )}
                   </For>
-                </TabsList>
-                <For each={fieldLayout().panels}>
-                  {(panel) => (
-                    <TabsPanel value={panel.value} keepMounted class="flex flex-col gap-6 pt-6">
-                      <Show when={panel.description}>
-                        <p class="-mt-2 text-[0.8125rem] text-muted">{panel.description}</p>
-                      </Show>
-                      {renderPanel(panel)}
-                    </TabsPanel>
-                  )}
-                </For>
-              </Tabs>
+                </Tabs>
+              </Show>
             </Show>
           </Show>
         </form>
@@ -1336,6 +1395,8 @@ export function EntryEditor(props: {
             <Loading fallback={null}>
               <LocaleStatusFeed entryId={entryId()} onChange={setLocaleRows} />
             </Loading>
+            {/* Live editing: others' saved changes come into the form (liveEditing.tsx). */}
+            <DraftFeed entryId={entryId()} locale={props.locale} onChange={live.merge} />
             <LocalePublishDialog
               entryId={entryId()}
               mode={localeMode()}

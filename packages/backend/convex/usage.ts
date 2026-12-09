@@ -1,16 +1,11 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  internalMutation,
-  type MutationCtx,
-  mutation,
-  type QueryCtx,
-  query,
-} from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { utcDay } from "./lib/aiBudgets";
 import { authenticateToken } from "./lib/apiTokens";
+import { mutation, query } from "./lib/functions";
 import { limitBucket } from "./lib/rateLimits";
 import { type ApiKind, apiKindV } from "./lib/usageSchema";
 import { usernamesOf } from "./lib/users";

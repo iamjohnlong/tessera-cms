@@ -18,15 +18,14 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { loadView, type QueryScope } from "./lib/contentQuery";
 import { localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import {
   callKey,
   type RemoteCall,

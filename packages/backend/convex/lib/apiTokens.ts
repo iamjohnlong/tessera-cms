@@ -1,5 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { DatabaseReader, QueryCtx } from "../_generated/server";
+import { rlsOf } from "./rls";
 
 /** Tokens look like `tsr_` + 43 base64url characters (256 random bits). */
 export const TOKEN_PREFIX = "tsr_";
@@ -24,13 +25,21 @@ export async function hashToken(token: string): Promise<string> {
 export const isLastUseStale = (token: Doc<"apiTokens">, now = Date.now()) =>
   (token.lastUsedAt ?? 0) < now - 60_000;
 
-/** The token's row when the secret matches, it hasn't expired and its project still exists. */
-export async function authenticateToken(
-  ctx: QueryCtx,
+/**
+ * The token's row when the secret matches, it hasn't expired and its project still exists. In a
+ * wrapped function (lib/functions.ts) a valid token also lets the call reach its project's rows.
+ */
+export function authenticateToken(ctx: QueryCtx, token: string): Promise<Doc<"apiTokens"> | null> {
+  return rlsOf(ctx)?.authenticateToken(token) ?? findToken(ctx.db, token);
+}
+
+/** `authenticateToken`'s lookup, on any database reader. */
+export async function findToken(
+  db: DatabaseReader,
   token: string,
 ): Promise<Doc<"apiTokens"> | null> {
   if (!token.startsWith(TOKEN_PREFIX) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
-  const candidates = await ctx.db
+  const candidates = await db
     .query("apiTokens")
     .withIndex("by_prefix", (q) => q.eq("prefix", token.slice(0, TOKEN_LOOKUP_LENGTH)))
     .take(10);
@@ -39,6 +48,6 @@ export async function authenticateToken(
   const row = candidates.find((candidate) => candidate.hash === hash);
   if (!row) return null;
   if (row.expiresAt !== undefined && row.expiresAt <= Date.now()) return null;
-  if (!(await ctx.db.get(row.projectId))) return null;
+  if (!(await db.get(row.projectId))) return null;
   return row;
 }

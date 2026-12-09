@@ -19,7 +19,9 @@ export type ErrorCode =
   /** AI budgets (lib/aiBudgets.ts): details `{scope, limit, used, resetsAt}`. */
   | "BUDGET_EXCEEDED"
   /** Too many AI requests a minute: details `{scope: "rate", retryAfterMs, resetsAt}`. */
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  /** Variants (lib/variants.ts): the entry has as many variants as its environment allows. */
+  | "VARIANT_LIMIT";
 
 export interface ErrorData {
   code: ErrorCode;

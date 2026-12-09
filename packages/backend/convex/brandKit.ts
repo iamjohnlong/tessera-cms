@@ -3,12 +3,13 @@ import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalQuery, mutation, query } from "./_generated/server";
+import { action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { aiModel, meteredModel } from "./lib/ai";
 import { audit } from "./lib/audit";
 import { brandInstructionsFor, loadBrandKit } from "./lib/brandKit";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * The Brand Kit (WF-06), per environment like the schema and the glossary: read by everyone who

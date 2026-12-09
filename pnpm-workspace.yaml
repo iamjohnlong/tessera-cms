@@ -75,6 +75,10 @@ catalog:
   "@convex-dev/rag": 0.7.10
   "@ai-sdk/openai": 4.0.130
   voyage-ai-provider: 5.0.0
+  # Real-time co-editing of rich text (docs/COLLABORATION.md): ProseMirror steps synced by OT
+  "@convex-dev/prosemirror-sync": 0.3.0
+  # The collab plugin the sync extension uses; the Studio reads its version and unsent steps
+  prosemirror-collab: 1.3.1
 
   # CLI: bundles the command, and loads tessera.config.ts
   esbuild: 0.27.0

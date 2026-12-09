@@ -222,7 +222,18 @@ function readOptions(caller: Reader, params: Record<string, string>) {
     : undefined;
   const chain =
     locales && locales.length > 0 ? locales : localeChain(environment, environment.defaultLocale);
-  return { stage, chain, populate, select };
+  // Variants (docs/VARIANTS.md): `segments` picks the variant shown, `variants` lists them.
+  const [segments, listed] = [params.segments, params.variants].map((value) =>
+    value
+      ?.split(",")
+      .map((segment) => segment.trim())
+      .filter(Boolean),
+  );
+  const variants =
+    params.variants === undefined
+      ? undefined
+      : { segments: params.variants.trim() === "*" ? null : (listed ?? []) };
+  return { stage, chain, populate, select, segments, variants };
 }
 
 const numberParam = (params: Record<string, string>, name: string) => {
@@ -317,7 +328,12 @@ export const read = internalQuery({
       // Remote fields and external records (lib/remoteContent.ts): the HTTP action runs the read
       // again with the remote data it asks for.
       const remote = await remoteContextFor(ctx, caller.environment._id, remoteResults);
-      const scope = { ...(await scopeOf(ctx, caller, options.stage, options.chain)), remote };
+      const scope = {
+        ...(await scopeOf(ctx, caller, options.stage, options.chain)),
+        remote,
+        // Variants (lib/variants.ts): the reader's segments pick the variant each entry shows.
+        ...(options.segments && options.segments.length > 0 ? { segments: options.segments } : {}),
+      };
       // What the read touches, for its cache headers and surrogate keys (lib/delivery.ts).
       const trace = new DeliveryTrace();
       trace.read(options.stage, false);

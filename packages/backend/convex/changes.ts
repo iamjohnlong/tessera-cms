@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, internalQuery, type QueryCtx, query } from "./_generated/server";
+import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import { ChangeFeedError, changesRetentionMs, listChanges } from "./lib/changes";
 import { contentGuard } from "./lib/contentRules";
 import { tokenEnvironment } from "./lib/environments";
+import { query } from "./lib/functions";
 
 /**
  * The change feed's entry points (lib/changes.ts): `read` serves `GET /rest/v1/changes`, and

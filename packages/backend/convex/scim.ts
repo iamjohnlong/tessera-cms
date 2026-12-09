@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation, query } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { generateSecret, hashToken, TOKEN_LOOKUP_LENGTH } from "./lib/apiTokens";
 import {
   deactivateUser,
@@ -14,6 +14,7 @@ import {
   syncGroupAccess,
 } from "./lib/directory";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import {
   asRecord,
   GROUP_SCHEMA,

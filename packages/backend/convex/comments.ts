@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import { commentActivity, forgetActivity } from "./lib/activity";
 import { assertEntryAccess, contentGuard } from "./lib/contentRules";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { usernamesOf } from "./lib/users";
 
 /**
@@ -87,6 +89,9 @@ export const add = mutation({
       authorId: access.userId,
       mentions,
     });
+    // Activity feed (lib/activity.ts): the comment shows on the entry's timeline.
+    const comment = await ctx.db.get(commentId);
+    if (comment) await commentActivity(ctx, comment, entry);
 
     const notify = new Map<string, "mention" | "reply">();
     if (parent) {
@@ -155,6 +160,7 @@ export const remove = mutation({
         .withIndex("by_comment", (q) => q.eq("commentId", doomed._id))
         .collect();
       for (const note of notes) await ctx.db.delete(note._id);
+      await forgetActivity(ctx, doomed._id);
       await ctx.db.delete(doomed._id);
     }
     return null;

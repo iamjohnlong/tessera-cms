@@ -1,10 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { getInstanceRole, permissionsOf, requirePermission } from "./lib/access";
 import { requireUserId } from "./lib/auth";
 import { copyEntryTo, duplicateEntry } from "./lib/entryCopy";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 async function loadEntry(ctx: MutationCtx, entryId: Id<"entries">) {
   const entry = await ctx.db.get(entryId);

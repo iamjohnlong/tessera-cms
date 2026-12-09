@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
 import {
   deactivateUser,
   instanceMember,
@@ -8,6 +7,7 @@ import {
   requireInstanceAdmin,
 } from "./lib/directory";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * The Organization page's member list (docs/SSO.md): everyone in the install, their instance

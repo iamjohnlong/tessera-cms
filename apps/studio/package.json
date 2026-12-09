@@ -41,8 +41,10 @@
     "@ui-sdk/solid": "catalog:",
     "cm6-graphql": "catalog:",
     "codemirror": "catalog:",
+    "@convex-dev/prosemirror-sync": "catalog:",
     "convex": "catalog:",
     "graphql": "catalog:",
+    "prosemirror-collab": "catalog:",
     "solid-js": "catalog:",
     "zod": "catalog:"
   },

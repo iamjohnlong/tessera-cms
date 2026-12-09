@@ -87,10 +87,15 @@ const EVENT_LABELS: Record<WebhookEvent, string> = {
   "entry.unpublish": "Entry unpublished",
   "entry.delete": "Entry deleted",
   "entry.transition": "Entry moved to a workflow step",
+  "variant.publish": "Variant published",
+  "variant.unpublish": "Variant unpublished",
+  "variant.delete": "Variant deleted",
   "asset.create": "Asset uploaded",
   "asset.replace": "Asset file replaced",
   "asset.delete": "Asset deleted",
   "environment.promote": "Environment alias promoted or rolled back",
+  "task.create": "Task created",
+  "task.complete": "Task completed",
 };
 
 const STATUSES: Record<

@@ -50,7 +50,7 @@ export function useContentAccess(
  * the whole entry locked in this locale. Widgets that aren't form controls, like the rich text
  * editor, read it; form controls are disabled by their fieldset.
  */
-export const LockedFields = createContext<(apiId: string) => boolean>();
+export const LockedFields = createContext<((apiId: string) => boolean) | null>(null);
 
 /**
  * `model` without the fields hidden from the member, for lists: the content table's columns,

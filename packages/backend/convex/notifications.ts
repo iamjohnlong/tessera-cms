@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { mutation, type QueryCtx, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import { mutation, query } from "./lib/functions";
 import { usernamesOf } from "./lib/users";
 
 /** The caller's latest notifications, newest first, with what to show and where they lead. */
@@ -15,6 +16,11 @@ export const list = query({
         v.literal("reply"),
         v.literal("workflow"),
         v.literal("aiBudget"),
+        // Tasks (convex/tasks.ts): assigned, due within a day, overdue, completed.
+        v.literal("taskAssigned"),
+        v.literal("taskDue"),
+        v.literal("taskOverdue"),
+        v.literal("taskCompleted"),
       ),
       actor: v.union(v.string(), v.null()),
       projectSlug: v.string(),
@@ -22,6 +28,8 @@ export const list = query({
       /** Absent on project-wide notifications (`aiBudget`), which lead to the project's settings. */
       modelApiId: v.optional(v.string()),
       entryId: v.optional(v.id("entries")),
+      /** The task a task notification is about; one without an entry leads to the Tasks page. */
+      taskId: v.optional(v.id("tasks")),
       excerpt: v.string(),
       createdAt: v.number(),
       read: v.boolean(),
@@ -34,9 +42,10 @@ export const list = query({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(30);
+    // AI budget warnings and due-date reminders aren't from anyone.
     const names = await usernamesOf(
       ctx,
-      rows.flatMap((row) => (row.kind === "aiBudget" ? [] : [row.actorId])),
+      rows.flatMap((row) => (UNSIGNED[row.kind] ? [] : [row.actorId])),
     );
     const items = await Promise.all(
       rows.map(async (row) => {
@@ -71,11 +80,12 @@ export const list = query({
         return {
           _id: row._id,
           kind: row.kind,
-          actor: names.get(row.actorId) ?? null,
+          actor: UNSIGNED[row.kind] ? null : (names.get(row.actorId) ?? null),
           projectSlug: project.slug,
           environmentApiId: environment.apiId,
           modelApiId: model.apiId,
           entryId,
+          ...(row.taskId ? { taskId: row.taskId } : {}),
           excerpt: body.length > 140 ? `${body.slice(0, 140)}…` : body,
           createdAt: row._creationTime,
           read: row.readAt !== undefined,
@@ -86,7 +96,14 @@ export const list = query({
   },
 });
 
-/** A project-wide notification (an AI budget warning), for a member of the project. */
+/** Kinds nobody in particular sent: shown with what they're about instead of a person. */
+const UNSIGNED: Partial<Record<Doc<"notifications">["kind"], true>> = {
+  aiBudget: true,
+  taskDue: true,
+  taskOverdue: true,
+};
+
+/** A project-wide notification (an AI budget warning, a task without an entry), for a member. */
 async function projectNotice(ctx: QueryCtx, row: Doc<"notifications">, userId: string) {
   const [project, member, environments] = await Promise.all([
     ctx.db.get(row.projectId),
@@ -104,9 +121,12 @@ async function projectNotice(ctx: QueryCtx, row: Doc<"notifications">, userId: s
   return {
     _id: row._id,
     kind: row.kind,
-    actor: null,
+    actor: UNSIGNED[row.kind]
+      ? null
+      : ((await usernamesOf(ctx, [row.actorId])).get(row.actorId) ?? null),
     projectSlug: project.slug,
     environmentApiId: environment.apiId,
+    ...(row.taskId ? { taskId: row.taskId } : {}),
     excerpt: row.message,
     createdAt: row._creationTime,
     read: row.readAt !== undefined,

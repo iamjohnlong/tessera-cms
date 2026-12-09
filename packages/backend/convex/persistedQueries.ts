@@ -1,17 +1,12 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import {
-  internalMutation,
-  internalQuery,
-  mutation,
-  type QueryCtx,
-  query,
-} from "./_generated/server";
+import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import {
   findPersisted,
   isLockedDown,

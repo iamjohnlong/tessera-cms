@@ -1,0 +1,66 @@
+# Security model
+
+How the backend decides what a caller may do. There are three layers, and each assumes the ones above it might have a bug.
+
+1. **Permissions** (`lib/access.ts` `requirePermission`). Every public function checks the caller's project permission first: instance owners and admins pass every check, non-members get `NOT_FOUND` (so private projects don't leak), members without the permission get `FORBIDDEN`. See [PERMISSIONS.md](./PERMISSIONS.md).
+2. **Content rules and field access** (`lib/contentRules.ts`). A custom role, or a token following one, is limited to the entries, locales, stages and fields its rules allow. Every read and write of content goes through these guards.
+3. **Row-level security (SEC-13)**, described below. It's defense in depth: correct code never trips it, and code that forgot a check still can't reach another project's rows.
+
+## Row-level security
+
+Every public query and mutation is built with `query`/`mutation` from `convex/lib/functions.ts`, not from `_generated/server`. Their `ctx.db` checks the rules in `convex/lib/rlsRules.ts` on every row the function reads or writes (convex-helpers `wrapDatabaseReader`/`wrapDatabaseWriter`):
+
+- A row the caller can't reach is left out of reads: `db.get` returns `null`, and queries and pages skip it.
+- Inserting, patching, replacing or deleting a row the caller can't reach throws.
+- A table without a rule is unreachable.
+
+The caller reaches a project when they are a member of it, when they are an instance owner or admin, or when the function verified an API token of that project (`authenticateToken` in `lib/apiTokens.ts`). The live client, the change feed and `tessera listen` use tokens this way.
+
+`ctx.rls` (`lib/rls.ts`) remembers who the caller is and the answer for each project during the call. A page of rows therefore costs one membership lookup per project, not one per row. On a 25-entry list it adds one read for an instance owner and two for a project member, and the signed-in user is resolved once per call instead of once per check. Access the caller had stays for the rest of the call: someone who leaves a project can still write the audit entry that records it. Access the call gains, by joining, being promoted or verifying a token, takes effect at once.
+
+### Rules
+
+Most tables need no rule of their own. Their rule follows from the column that ties their rows to a project, most direct first:
+
+| Column          | A row is reachable when the caller reaches… |
+| --------------- | ------------------------------------------- |
+| `projectId`     | that project                                |
+| `environmentId` | the project of that environment             |
+| `entryId`       | the project of that entry                   |
+
+Tables scoped differently have an explicit rule:
+
+| Table                                                                                           | Rule                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects`                                                                                      | the project itself; only instance owners and admins create projects                                                                         |
+| `projectMembers`, `notifications`                                                               | your own rows, plus every row of projects you reach                                                                                         |
+| `branding`                                                                                      | a project's theme: that project; the install's theme: readable by anyone (the sign-in page), changed by instance owners and admins          |
+| `instanceMembers`                                                                               | anyone signed in (or holding a token) reads it; you join as a member, or as owner of an empty install; instance owners and admins change it |
+| `users`, `authIdentities`                                                                       | anyone signed in (or holding a token) reads them; you change your own, instance owners and admins anyone's                                  |
+| `ssoConnections`, `scimTokens`, `scimUsers`, `scimGroups`, `scimGroupMembers`, `savedTemplates` | instance owners and admins                                                                                                                  |
+| `ssoAccounts`                                                                                   | your own, and instance owners and admins                                                                                                    |
+| `ssoAuthRequests`, `telemetrySpans`                                                             | no public function (internal functions and `sso.start` only)                                                                                |
+| `instanceAuditLog`                                                                              | read by instance owners and admins; written by the person acting; never changed                                                             |
+| `projectClones`                                                                                 | the source or the target project                                                                                                            |
+| `remoteCache`, `remoteDebugLogs`, `freezeOverrides`, `coEditCursors`                            | the project of their remote source, content freeze or co-edited document                                                                    |
+| `assetUrlKeys`                                                                                  | the install's URL signing secret: any query that signs an asset URL reads it; never returned to clients                                     |
+| `activitySources`                                                                               | the activity feed's dedupe keys (opaque source ids): open to the writes that record activity                                                |
+| `cronHeartbeats`, `telemetryExporter`                                                           | readable by anyone signed in (project health pages); written by internal jobs only                                                          |
+
+### What isn't wrapped
+
+- **Internal functions.** Clients can't call them. Their callers authorized the work: an HTTP route that verified a token (GraphQL, REST, MCP, SCIM), a mutation that scheduled a job, or the auth callbacks.
+- **Actions.** They have no `ctx.db`; whatever they read or write goes through queries and mutations.
+- **Library-built functions.** Convex Auth's sign-in endpoints in `convex/auth.ts` (`setupUsernamePassword` and the others) run before anyone is signed in. The rich text sync API in `convex/richTextSync.ts` is built by the ProseMirror Sync component; its permission callbacks wrap their own `ctx` with row-level security (`secureQueryCtx`/`secureMutationCtx`).
+- **Exemptions.** These public functions build with `unguardedQuery`/`unguardedMutation`, listed with their reasons in `RLS_EXEMPTIONS` (`lib/functions.ts`):
+
+| Function                                    | Why                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `auth.methods`, `sso.lookup`, `sso.start`   | the sign-in page calls them signed out                                |
+| `invitations.preview`, `invitations.accept` | the invitee isn't a member yet: the invitation's secret grants access |
+
+## Adding a table or a function
+
+- **A table** with a required `projectId`, `environmentId` or `entryId` column needs nothing more. Any other table needs a rule in `EXPLICIT` (`lib/rlsRules.ts`), with a comment saying why. `rls.test.ts` fails for a table without a rule.
+- **A public function** imports `query`/`mutation` from `./lib/functions`, and still calls `requirePermission` first. `rls.test.ts` fails for a module that imports them from `_generated/server`. A function that must run without row-level security uses `unguardedQuery`/`unguardedMutation` and gets an `RLS_EXEMPTIONS` entry; the test checks that the two match.
+- **A token-authenticated function** verifies its token with `authenticateToken` before reading project rows. The verification is what lets the call reach the token's project.

@@ -66,6 +66,12 @@ export interface QueryScope {
   guard?: ContentGuard | undefined;
   /** Remote data of a REST read (lib/remoteContent.ts); absent where it isn't fetched. */
   remote?: RemoteContext | undefined;
+  /**
+   * Variants (lib/variants.ts, docs/VARIANTS.md): the reader's segments by apiId, in priority
+   * order. Entries of models with variants are read with their first matching variant's
+   * fields over their own; filters, ordering and search still use the entries' own values.
+   */
+  segments?: readonly string[] | undefined;
 }
 
 /** The release's items still to run, by entry id; fails when the release doesn't exist. */

@@ -21,6 +21,7 @@ export function modelFromRow(row: Doc<"models">): ModelDef {
     titleFieldId,
     groups,
     hierarchical,
+    variants,
   } = row;
   return {
     id: modelId,
@@ -33,6 +34,7 @@ export function modelFromRow(row: Doc<"models">): ModelDef {
     ...(titleFieldId === undefined ? {} : { titleFieldId }),
     ...(groups === undefined ? {} : { groups }),
     ...(hierarchical === undefined ? {} : { hierarchical }),
+    ...(variants === undefined ? {} : { variants }),
   };
 }
 

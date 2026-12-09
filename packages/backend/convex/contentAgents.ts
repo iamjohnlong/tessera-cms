@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { agentFields, fieldFits, PRESETS } from "./lib/agentPresets";
 import { rescheduleAgent } from "./lib/agentRuns";
 import { AGENT_PRESETS, agentPresetV, agentSettingsV } from "./lib/agentsSchema";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**

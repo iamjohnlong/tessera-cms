@@ -9,9 +9,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import {
@@ -34,6 +32,7 @@ import { audit } from "./lib/audit";
 import { recordAssetChange } from "./lib/changes";
 import { deleteFileIfUnused } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { emitWebhookEvent } from "./lib/webhooks";
 
 /**

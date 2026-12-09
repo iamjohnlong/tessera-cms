@@ -1,9 +1,10 @@
 import { type ModelDef, type ViewConfig, viewConfigProblems, viewConfigV } from "@tessera/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, type QueryCtx, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { type Access, requirePermission } from "./lib/access";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 
 /**

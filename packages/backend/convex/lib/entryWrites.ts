@@ -14,6 +14,7 @@ import {
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { recordEdit } from "./activity";
 import { audit } from "./audit";
 import { assertNoBannedTerms } from "./brandKit";
 import { recordEntryChange } from "./changes";
@@ -76,7 +77,7 @@ function fillSlugs(model: ModelDef, data: ApiData): void {
  * allowed model in the same environment; every asset must be in the environment's library and
  * have a file type the field allows.
  */
-async function checkReferences(
+export async function checkReferences(
   ctx: MutationCtx,
   model: ModelDef,
   environmentId: Id<"environments">,
@@ -392,6 +393,8 @@ export async function updateDraft(
   await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
   await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
   await recordDraft(ctx, { entryId: entry._id, locale: args.locale, data: stored, userId, now });
+  // Activity feed: consecutive saves by one person count on one row (lib/activity.ts).
+  await recordEdit(ctx, { entry, locale: args.locale, actorId: userId });
   await ctx.db.patch(entry._id, { updatedAt: now, updatedBy: userId });
   await emitEntryEvent(ctx, {
     event: "entry.update",

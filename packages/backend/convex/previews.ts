@@ -2,18 +2,13 @@ import { checkPreviewTemplate } from "@tessera/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  internalMutation,
-  type MutationCtx,
-  mutation,
-  type QueryCtx,
-  query,
-} from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { generateSecret, hashToken, TOKEN_LOOKUP_LENGTH, TOKEN_PREFIX } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { restrictingRoleId } from "./lib/contentRules";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**

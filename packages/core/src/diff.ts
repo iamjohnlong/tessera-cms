@@ -18,6 +18,7 @@ const MODEL_PATCH_KEYS = [
   "description",
   "titleFieldId",
   "hierarchical",
+  "variants",
 ] as const;
 const FIELD_PATCH_KEYS = [
   "apiId",
@@ -34,6 +35,7 @@ const FIELD_PATCH_KEYS = [
   "validations",
   "config",
   "groupId",
+  "variant",
 ] as const;
 const GROUP_PATCH_KEYS = ["apiId", "displayName", "kind", "description", "collapsed"] as const;
 const TAXONOMY_PATCH_KEYS = ["apiId", "displayName", "description"] as const;

@@ -1,12 +1,13 @@
 import { toApi } from "@tessera/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { actorGuard } from "./lib/contentRules";
 import { assertLocale, modelById, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import { loadVersionData, versionRefV } from "./lib/versions";
 

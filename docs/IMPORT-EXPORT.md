@@ -70,17 +70,17 @@ Importing a bundle into the environment it was exported from makes copies of its
 
 Every importer reports what it couldn't carry over, such as images inside rich text (Tessera's rich text holds text and entry embeds; images belong in asset fields), and field names Tessera reserves (`publishedAt` becomes `sourcePublishedAt`).
 
-## The bundle format (version 2)
+## The bundle format (version 3)
 
-| File               | Holds                                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest.json`    | `format: "tessera-bundle"`, `version: 2`, `createdAt`, `source` and `counts` (models, enumerations, entries, assets, terms).   |
-| `schema.json`      | The schema snapshot: models (with components), enumerations and taxonomies, with their stable ids, as `tessera pull` knows it. |
-| `environment.json` | `defaultLocale`, `locales` (`code`, `displayName`, `fallbacks`) and `stages` (`apiId`, `displayName`, `color`).                |
-| `entries.jsonl`    | One entry per line (below).                                                                                                    |
-| `assets.jsonl`     | One asset per line (below).                                                                                                    |
-| `terms.jsonl`      | One [taxonomy](./TAXONOMIES.md) term per line, parents before their children (below).                                          |
-| `assets/<sha256>`  | The asset files, named by the hex SHA-256 of their content.                                                                    |
+| File               | Holds                                                                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`    | `format: "tessera-bundle"`, `version: 3`, `createdAt`, `source` and `counts` (models, enumerations, entries, assets, terms).                                                                          |
+| `schema.json`      | The schema snapshot: models (with components), enumerations and taxonomies, with their stable ids, as `tessera pull` knows it.                                                                        |
+| `environment.json` | `defaultLocale`, `locales` (`code`, `displayName`, `fallbacks`) and `stages` (`apiId`, `displayName`, `color`); version 3 adds `segments` (`apiId`, `name`, `description`) and `maxVariantsPerEntry`. |
+| `entries.jsonl`    | One entry per line (below).                                                                                                                                                                           |
+| `assets.jsonl`     | One asset per line (below).                                                                                                                                                                           |
+| `terms.jsonl`      | One [taxonomy](./TAXONOMIES.md) term per line, parents before their children (below).                                                                                                                 |
+| `assets/<sha256>`  | The asset files, named by the hex SHA-256 of their content.                                                                                                                                           |
 
 `source.id` names where the bundle came from (`tessera:demo/main`, `contentful:<space>`, `wordpress:<site>`); with an entry's or asset's id it is the key an import remembers what it created under.
 
@@ -102,6 +102,8 @@ An entry:
 ```
 
 `documents` maps stage → locale → data. Locale `*` holds the fields that aren't localized and is there for every stage the entry is in; locale codes hold the localized fields. Data is keyed by field apiId, in the shapes the content APIs use: references and rich text embeds (`{ "type": "embed", "attrs": { "entryId": … } }`) hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enumerations value apiIds, components `{ "component": "<apiId>", "data": { … } }`, rich text ProseMirror JSON. Entries of hierarchical models have `parent` (the parent entry's id in the source; absent at the top level) and `position` (the order among siblings).
+
+Version 3 adds `variants` to entries that have [variants](./VARIANTS.md), in their order: `{ "id", "name"?, "segments": ["vip"], "documents" }`, where `segments` are segment apiIds and `documents` has the entry's shape with only variant fields. Tessera reads bundles of versions 1 to 3; older ones have no segments or variants.
 
 A taxonomy term:
 
@@ -142,16 +144,17 @@ Instead of `file`, an asset may have a `url` to download it from at import time.
 
 The CLI uses these endpoints; send the token as `Authorization: Bearer <token>`. Errors are `{ "error": { "code", "message", "details"? } }`.
 
-| Endpoint                                           | Does                                                                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /management/v1/export`                        | The environment's schema, schema version, settings, and the stages the token exports.                                                      |
-| `GET /management/v1/export/entries?limit=&cursor=` | A page of entries (up to 100) as bundle entries, with `continueCursor` and `isDone`.                                                       |
-| `GET /management/v1/export/assets?limit=&cursor=`  | A page of assets with a `url` to download each file: its stable asset URL, or a signed URL (15 minutes) for private assets.                |
-| `GET /management/v1/export/terms?limit=&cursor=`   | A page of taxonomy terms as bundle terms.                                                                                                  |
-| `POST /management/v1/import/assets/lookup`         | `{ source, assets: [{ id, sha256? }] }` → the assets the environment already has, by bundle id.                                            |
-| `POST /management/v1/import/assets/upload-url`     | A URL to upload one file to; it answers with a `storageId`.                                                                                |
-| `POST /management/v1/import/assets`                | `{ source, asset: { id, fileName, alt?, title?, focalPoint? }, storageId }` adds the upload.                                               |
-| `POST /management/v1/import/entries`               | `{ source, pass: "create" \| "link", entries, locales? }` → a result per entry: `created`, `linked`, `skipped` or `failed` with the error. |
-| `POST /management/v1/import/terms`                 | `{ source, terms }` (up to 200, parents first; needs `schema:write`) → a result per term: `created`, `matched`, `skipped` or `failed`.     |
+| Endpoint                                           | Does                                                                                                                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /management/v1/export`                        | The environment's schema, schema version, settings, and the stages the token exports.                                                                                                        |
+| `GET /management/v1/export/entries?limit=&cursor=` | A page of entries (up to 100) as bundle entries, with `continueCursor` and `isDone`.                                                                                                         |
+| `GET /management/v1/export/assets?limit=&cursor=`  | A page of assets with a `url` to download each file: its stable asset URL, or a signed URL (15 minutes) for private assets.                                                                  |
+| `GET /management/v1/export/terms?limit=&cursor=`   | A page of taxonomy terms as bundle terms.                                                                                                                                                    |
+| `POST /management/v1/import/assets/lookup`         | `{ source, assets: [{ id, sha256? }] }` → the assets the environment already has, by bundle id.                                                                                              |
+| `POST /management/v1/import/assets/upload-url`     | A URL to upload one file to; it answers with a `storageId`.                                                                                                                                  |
+| `POST /management/v1/import/assets`                | `{ source, asset: { id, fileName, alt?, title?, focalPoint? }, storageId }` adds the upload.                                                                                                 |
+| `POST /management/v1/import/segments`              | `{ segments, maxVariantsPerEntry? }` (needs `settings:write`) → `{ created, matched }`: adds segments missing by apiId, and the limit when none is set. Run it before entries with variants. |
+| `POST /management/v1/import/entries`               | `{ source, pass: "create" \| "link", entries, locales? }` → a result per entry: `created`, `linked`, `skipped` or `failed` with the error.                                                   |
+| `POST /management/v1/import/terms`                 | `{ source, terms }` (up to 200, parents first; needs `schema:write`) → a result per term: `created`, `matched`, `skipped` or `failed`.                                                       |
 
 Schema changes go through `POST /management/v1/schema/apply`, as for [schema as code](./SCHEMA-AS-CODE.md).

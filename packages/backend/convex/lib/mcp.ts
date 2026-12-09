@@ -127,6 +127,8 @@ function describeSchema(snapshot: SchemaSnapshot) {
       kind: model.kind,
       // Hierarchies (docs/TAXONOMIES.md): entries have a parent; move them in the Studio.
       ...(model.hierarchical ? { hierarchical: true } : {}),
+      // Variants (docs/VARIANTS.md): `variant` fields differ per segment; read with `segments`.
+      ...(model.variants ? { variants: true } : {}),
       ...(model.description ? { description: model.description } : {}),
       titleField: model.fields.find((field) => field.id === model.titleFieldId)?.apiId,
       // Editor layout only: groups don't change what the content APIs read or write.
@@ -151,6 +153,7 @@ function describeSchema(snapshot: SchemaSnapshot) {
         ...(field.unique ? { unique: true } : {}),
         ...(field.localized ? { localized: true } : {}),
         ...(field.filterable ? { filterable: true } : {}),
+        ...(field.variant ? { variant: true } : {}),
         ...(field.config?.enumerationId
           ? {
               values: snapshot.enumerations

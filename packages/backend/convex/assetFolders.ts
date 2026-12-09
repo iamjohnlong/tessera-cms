@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { MAX_FOLDER_DEPTH } from "./lib/assetLibrary";
 import { recordAssetChange } from "./lib/changes";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Folders of an environment's asset library (AST-04, docs/ASSETS.md): a tree, where each asset

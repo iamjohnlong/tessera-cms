@@ -15,9 +15,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { aiModel, meteredModel } from "./lib/ai";
@@ -25,6 +23,7 @@ import { audit } from "./lib/audit";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import {
   childTerms,

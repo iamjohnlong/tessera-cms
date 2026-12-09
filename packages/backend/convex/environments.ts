@@ -2,7 +2,7 @@ import { schemaOpV } from "@tessera/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, type QueryCtx, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { startClone } from "./lib/environmentClone";
@@ -17,6 +17,7 @@ import {
   setLocales,
 } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Environments (ENV-01..03; docs/ENVIRONMENTS.md): create, clone, rename and delete them; point

@@ -10,12 +10,13 @@ import {
 import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
 import { proposeChangeset } from "./lib/changesets";
 import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
+import { mutation } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 

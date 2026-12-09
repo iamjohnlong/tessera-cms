@@ -146,7 +146,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **SEC-10 (P2):** enterprise SSO. OIDC (authorization code + PKCE, id_token checked against the issuer's JWKS) with just-in-time provisioning and optional per-domain enforcement; sessions come from Convex Auth's core. SAML uses a self-hosted SAML-to-OIDC bridge (e.g. Ory Polis / SAML Jackson). SCIM 2.0 user and group provisioning, with groups mapped to project roles. See [SSO.md](./SSO.md). Origin: H, C.
 - **SEC-11 (P1):** member invitations by email, with role and project assignment. Origin: H.
 - **SEC-12 (P1):** rate limiting per token and IP via the Convex Rate Limiter component. Query complexity budget. Origin: H, D.
-- **SEC-13 (P2):** row-level security wrappers on every Convex function (convex-helpers RLS) as defense in depth. Origin: N.
+- **SEC-13 (P2):** row-level security wrappers on every Convex function (convex-helpers RLS) as defense in depth: per-table rules limit every public query and mutation to the projects the caller reaches. See [SECURITY.md](./SECURITY.md). Origin: N.
 
 ## 10. Content APIs
 

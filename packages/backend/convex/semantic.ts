@@ -7,9 +7,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
@@ -18,6 +16,7 @@ import { actorGuard } from "./lib/contentRules";
 import { embeddingConfig } from "./lib/embeddings";
 import { localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
 import {
   type HitSummary,

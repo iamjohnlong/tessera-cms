@@ -1,12 +1,13 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, mutation, type QueryCtx, query } from "./_generated/server";
+import { internalMutation, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { generateSecret, hashToken } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { mutation, query, unguardedMutation, unguardedQuery } from "./lib/functions";
 import { grantableRole } from "./lib/roles";
 
 /**
@@ -114,7 +115,7 @@ async function bySecret(ctx: QueryCtx, secret: string): Promise<Doc<"invitations
 }
 
 /** What an invitation link offers, for the signed-in person who opened it; null when unknown. */
-export const preview = query({
+export const preview = unguardedQuery({
   args: { secret: v.string() },
   returns: v.union(
     v.null(),
@@ -151,7 +152,7 @@ export const preview = query({
  * Joins the project with the invitation's role and uses the invitation up. Someone already a
  * member keeps their role. Returns the project's slug.
  */
-export const accept = mutation({
+export const accept = unguardedMutation({
   args: { secret: v.string() },
   returns: v.string(),
   handler: async (ctx, { secret }) => {

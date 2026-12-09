@@ -10,7 +10,7 @@ import {
   type EntryView,
   entryTitle,
 } from "~/components/entries/EntryEditor";
-import { EntrySidebar } from "~/components/entries/EntrySidebar";
+import { type EntryPanel, EntrySidebar } from "~/components/entries/EntrySidebar";
 import { FavoriteButton } from "~/components/entries/FavoriteButton";
 import { PreviewDrawer } from "~/components/preview/PreviewDrawer";
 import { createVisualEditingLink } from "~/components/preview/visualEditing";
@@ -71,7 +71,7 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
   const params = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [panel, setPanel] = createSignal<"comments" | "history">("comments");
+  const [panel, setPanel] = createSignal<EntryPanel>("comments");
   const [commentField, setCommentField] = createSignal<string | null>(null);
   const previewOpen = () => search().preview === true && props.entry !== null;
   // Visual editing (components/preview/visualEditing.ts): the preview and the editor, linked.

@@ -7,9 +7,7 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
@@ -35,6 +33,7 @@ import {
   syncEntry,
 } from "./lib/externalSearch";
 import { searchModelV, searchProviderV, searchReindexV } from "./lib/externalSearchSchema";
+import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
 import { publicReader, publicTargetV } from "./lib/publicAccess";
 import { checkRemoteUrl, RemoteFetchError } from "./lib/remoteFetch";

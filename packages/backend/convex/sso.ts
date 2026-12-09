@@ -1,10 +1,11 @@
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { action, internalMutation, internalQuery } from "./_generated/server";
 import { generateSecret, hashToken } from "./lib/apiTokens";
 import { instanceAudit, requireInstanceAdmin } from "./lib/directory";
 import { fail } from "./lib/errors";
+import { mutation, query, unguardedMutation, unguardedQuery } from "./lib/functions";
 import {
   base64url,
   type Discovery,
@@ -275,7 +276,7 @@ export const removeConnection = mutation({
 });
 
 /** Whether `email`'s domain signs in with SSO. Public: the sign-in page routes by it. */
-export const lookup = query({
+export const lookup = unguardedQuery({
   args: { email: v.string() },
   returns: v.union(v.object({ name: v.string() }), v.null()),
   handler: async (ctx, { email }) => {
@@ -290,7 +291,7 @@ export const lookup = query({
  * kept server-side, a nonce for the id_token) and returns the IdP URL plus the state the tab
  * keeps. Same shape as Convex Auth's `startSignInWith…`, so the Studio finishes it the same way.
  */
-export const start = mutation({
+export const start = unguardedMutation({
   args: { email: v.string(), redirectTo: v.string() },
   returns: v.object({ redirect: v.string(), state: v.string() }),
   handler: async (ctx, { email, redirectTo }) => {

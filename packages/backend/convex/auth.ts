@@ -8,8 +8,8 @@ import { setupUsernamePassword } from "@convex-dev/auth/methods/username-passwor
 import { setupConvexAuth } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import { mutation, query, unguardedQuery } from "./lib/functions";
 import { setupSso } from "./lib/sso";
 
 /**
@@ -98,7 +98,7 @@ const methodsV = v.object({
 });
 
 /** Which sign-in methods the deployment has configured. Public: the sign-in page reads it. */
-export const methods = query({
+export const methods = unguardedQuery({
   args: {},
   returns: methodsV,
   handler: async (ctx) => {

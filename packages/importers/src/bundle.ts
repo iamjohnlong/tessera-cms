@@ -3,11 +3,11 @@ import { validate } from "convex-helpers/validators";
 import { isRecord } from "./guards";
 
 /**
- * The Tessera export bundle, format version 2: a directory or .zip holding
+ * The Tessera export bundle, format version 3: a directory or .zip holding
  *
  * - `manifest.json`: the format and its version, where the content came from, and counts;
  * - `schema.json`: the schema snapshot, with stable model, field and enumeration ids;
- * - `environment.json`: the locales (with fallbacks) and stages;
+ * - `environment.json`: the locales (with fallbacks), stages and (version 3) segments;
  * - `entries.jsonl`: one entry per line, with all its documents by stage and locale;
  * - `assets.jsonl`: one asset per line; its file is `assets/<sha256>` (hex) when included;
  * - `terms.jsonl` (version 2): one taxonomy term per line, parents before their children.
@@ -16,11 +16,12 @@ import { isRecord } from "./guards";
  * hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enums
  * value apiIds, and components `{ component: <apiId>, data }`. Importing remaps the ids to the
  * entries and terms it creates. Version 2 added the terms and the entries' `parent` and
- * `position` (hierarchies); version 1 bundles read as having neither.
+ * `position` (hierarchies); version 3 the environment's `segments` and `maxVariantsPerEntry` and
+ * the entries' `variants` (docs/VARIANTS.md). Older bundles read as having none of them.
  */
 
 export const BUNDLE_FORMAT = "tessera-bundle";
-export const BUNDLE_VERSION = 2;
+export const BUNDLE_VERSION = 3;
 
 /** The locale of an entry's locale-neutral document, holding its non-localized fields. */
 export const NEUTRAL_LOCALE = "*";
@@ -62,6 +63,28 @@ export interface BundleEnvironment {
   defaultLocale: string;
   locales: BundleLocale[];
   stages: { apiId: string; displayName: string; color?: string }[];
+  /** Audience segments variants target (version 3; absent: none). */
+  segments?: BundleSegment[];
+  /** How many variants one entry may have (version 3; absent: the default). */
+  maxVariantsPerEntry?: number;
+}
+
+/** A segment (version 3); variants name it by `apiId`. */
+export interface BundleSegment {
+  apiId: string;
+  name: string;
+  description?: string;
+}
+
+/** One variant of an entry (version 3), in the entry's order: the first one wins a segment. */
+export interface BundleVariant {
+  /** The variant's id in the source. */
+  id: string;
+  name?: string;
+  /** The segments it targets, by apiId. */
+  segments: string[];
+  /** Stage → locale → data of its variant fields, as an entry's `documents`. */
+  documents: Record<string, Record<string, DocumentData>>;
 }
 
 /** Data of one document, keyed by field apiId. */
@@ -84,6 +107,8 @@ export interface BundleEntry {
   parent?: string;
   /** Hierarchical models (version 2): the order among siblings. */
   position?: number;
+  /** Variants (version 3): the entry's variants, in order. */
+  variants?: BundleVariant[];
 }
 
 export interface BundleAsset {
@@ -263,6 +288,23 @@ export function readBundle(files: Record<string, Uint8Array>): Bundle {
       !isRecord(entry.documents)
     ) {
       throw new BundleError(`entries.jsonl line ${index + 1} needs id, model and documents`);
+    }
+    // Version 3: variants, each with its segments and documents.
+    if (
+      entry.variants !== undefined &&
+      (!Array.isArray(entry.variants) ||
+        !entry.variants.every(
+          (variant) =>
+            isRecord(variant) &&
+            typeof variant.id === "string" &&
+            Array.isArray(variant.segments) &&
+            variant.segments.every((segment) => typeof segment === "string") &&
+            isRecord(variant.documents),
+        ))
+    ) {
+      throw new BundleError(
+        `entries.jsonl line ${index + 1} has variants without id, segments and documents`,
+      );
     }
   }
   const assets = parseJsonl(files, "assets.jsonl");

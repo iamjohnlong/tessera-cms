@@ -1,11 +1,12 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { getInstanceRole, requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { contentGuard } from "./lib/contentRules";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
 import { captureTemplate, SAVED_TEMPLATE_PREFIX } from "./lib/savedTemplates";
 import { importEntries, importTerms, MAX_IMPORT_BATCH, MAX_TERM_BATCH } from "./lib/transfer";

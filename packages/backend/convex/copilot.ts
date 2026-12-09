@@ -30,19 +30,14 @@ import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  internalAction,
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
 import { admitAiUse, aiModel, aiUsageHandler } from "./lib/ai";
 import { assertWithinBudget } from "./lib/aiBudgets";
 import { proposeChangeset } from "./lib/changesets";
 import { exportIn, fetchText, inferFromUrl, lastUserText } from "./lib/copilotImport";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { searchContentFor } from "./lib/semanticSearch";
 import { loadSnapshot } from "./lib/snapshot";
 import { MAX_TERMS } from "./lib/taxonomies";

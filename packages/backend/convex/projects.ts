@@ -1,10 +1,10 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
 import { getInstanceRole, requirePermission } from "./lib/access";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { createProjectShell, insertMainEnvironment } from "./lib/projectSetup";
 import { applySavedTemplate, SAVED_TEMPLATE_PREFIX, savedTemplateOf } from "./lib/savedTemplates";
 import { loadSnapshot } from "./lib/snapshot";

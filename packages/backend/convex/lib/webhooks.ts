@@ -27,6 +27,8 @@ export interface WebhookEventInput {
     stage: string | null;
     locales?: string[];
   };
+  /** `variant.*` (lib/variants.ts): the variant, with the segments it targets by apiId. */
+  variant?: { id: Id<"entryVariants">; name: string | null; segments: string[] };
   asset?: {
     id: Id<"assets">;
     fileName: string;
@@ -45,6 +47,15 @@ export interface WebhookEventInput {
     to: { apiId: string; name: string };
     comment: string | null;
     publishedTo: string[];
+  };
+  /** `task.create`, `task.complete` (convex/tasks.ts): the task, and the entry it's about. */
+  task?: {
+    id: Id<"tasks">;
+    title: string;
+    status: "open" | "done";
+    dueAt: string | null;
+    assignees: string[];
+    entry: { id: Id<"entries">; model: string } | null;
   };
   /** The entry's data in the event's stage, loaded only when a webhook wants it. */
   loadData?: () => Promise<unknown>;
@@ -214,8 +225,10 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
         }
       : {}),
     ...(input.asset ? { asset: input.asset } : {}),
+    ...(input.variant ? { variant: input.variant } : {}),
     ...(input.transition ? { transition: input.transition } : {}),
     ...(input.alias ? { alias: input.alias } : {}),
+    ...(input.task ? { task: input.task } : {}),
   };
   const links = eventLinks(
     projectSlug,

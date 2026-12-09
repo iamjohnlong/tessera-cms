@@ -19,12 +19,14 @@ import { Route as AuthedInviteSecretRouteImport } from './routes/_authed/invite.
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
 import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
 import { Route as AuthedProjectsSlugIndexRouteImport } from './routes/_authed/projects/$slug/index'
+import { Route as AuthedProjectsSlugActivityRouteImport } from './routes/_authed/projects/$slug/activity'
 import { Route as AuthedProjectsSlugAssetsRouteImport } from './routes/_authed/projects/$slug/assets'
 import { Route as AuthedProjectsSlugFindReplaceRouteImport } from './routes/_authed/projects/$slug/find-replace'
 import { Route as AuthedProjectsSlugPlaygroundRouteImport } from './routes/_authed/projects/$slug/playground'
 import { Route as AuthedProjectsSlugScheduledRouteImport } from './routes/_authed/projects/$slug/scheduled'
 import { Route as AuthedProjectsSlugSchemaRouteImport } from './routes/_authed/projects/$slug/schema'
 import { Route as AuthedProjectsSlugSettingsRouteImport } from './routes/_authed/projects/$slug/settings'
+import { Route as AuthedProjectsSlugTasksRouteImport } from './routes/_authed/projects/$slug/tasks'
 import { Route as AuthedProjectsSlugTrashRouteImport } from './routes/_authed/projects/$slug/trash'
 import { Route as AuthedProjectsSlugAppsInstallationIdRouteImport } from './routes/_authed/projects/$slug/apps.$installationId'
 import { Route as AuthedProjectsSlugReleasesIndexRouteImport } from './routes/_authed/projects/$slug/releases/index'
@@ -83,6 +85,12 @@ const AuthedProjectsSlugIndexRoute = AuthedProjectsSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedProjectsSlugRoute,
 } as any)
+const AuthedProjectsSlugActivityRoute =
+  AuthedProjectsSlugActivityRouteImport.update({
+    id: '/activity',
+    path: '/activity',
+    getParentRoute: () => AuthedProjectsSlugRoute,
+  } as any)
 const AuthedProjectsSlugAssetsRoute =
   AuthedProjectsSlugAssetsRouteImport.update({
     id: '/assets',
@@ -119,6 +127,11 @@ const AuthedProjectsSlugSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthedProjectsSlugRoute,
   } as any)
+const AuthedProjectsSlugTasksRoute = AuthedProjectsSlugTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AuthedProjectsSlugRoute,
+} as any)
 const AuthedProjectsSlugTrashRoute = AuthedProjectsSlugTrashRouteImport.update({
   id: '/trash',
   path: '/trash',
@@ -176,12 +189,14 @@ export interface FileRoutesByFullPath {
   '/invite/$secret': typeof AuthedInviteSecretRoute
   '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
+  '/projects/$slug/activity': typeof AuthedProjectsSlugActivityRoute
   '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/projects/$slug/find-replace': typeof AuthedProjectsSlugFindReplaceRoute
   '/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
   '/projects/$slug/scheduled': typeof AuthedProjectsSlugScheduledRoute
   '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
   '/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
+  '/projects/$slug/tasks': typeof AuthedProjectsSlugTasksRoute
   '/projects/$slug/trash': typeof AuthedProjectsSlugTrashRoute
   '/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
   '/projects/$slug/apps/$installationId': typeof AuthedProjectsSlugAppsInstallationIdRoute
@@ -200,12 +215,14 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/invite/$secret': typeof AuthedInviteSecretRoute
   '/projects': typeof AuthedProjectsIndexRoute
+  '/projects/$slug/activity': typeof AuthedProjectsSlugActivityRoute
   '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/projects/$slug/find-replace': typeof AuthedProjectsSlugFindReplaceRoute
   '/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
   '/projects/$slug/scheduled': typeof AuthedProjectsSlugScheduledRoute
   '/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
   '/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
+  '/projects/$slug/tasks': typeof AuthedProjectsSlugTasksRoute
   '/projects/$slug/trash': typeof AuthedProjectsSlugTrashRoute
   '/projects/$slug': typeof AuthedProjectsSlugIndexRoute
   '/projects/$slug/apps/$installationId': typeof AuthedProjectsSlugAppsInstallationIdRoute
@@ -227,12 +244,14 @@ export interface FileRoutesById {
   '/_authed/invite/$secret': typeof AuthedInviteSecretRoute
   '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/_authed/projects/': typeof AuthedProjectsIndexRoute
+  '/_authed/projects/$slug/activity': typeof AuthedProjectsSlugActivityRoute
   '/_authed/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
   '/_authed/projects/$slug/find-replace': typeof AuthedProjectsSlugFindReplaceRoute
   '/_authed/projects/$slug/playground': typeof AuthedProjectsSlugPlaygroundRoute
   '/_authed/projects/$slug/scheduled': typeof AuthedProjectsSlugScheduledRoute
   '/_authed/projects/$slug/schema': typeof AuthedProjectsSlugSchemaRoute
   '/_authed/projects/$slug/settings': typeof AuthedProjectsSlugSettingsRoute
+  '/_authed/projects/$slug/tasks': typeof AuthedProjectsSlugTasksRoute
   '/_authed/projects/$slug/trash': typeof AuthedProjectsSlugTrashRoute
   '/_authed/projects/$slug/': typeof AuthedProjectsSlugIndexRoute
   '/_authed/projects/$slug/apps/$installationId': typeof AuthedProjectsSlugAppsInstallationIdRoute
@@ -254,12 +273,14 @@ export interface FileRouteTypes {
     | '/invite/$secret'
     | '/projects/$slug'
     | '/projects/'
+    | '/projects/$slug/activity'
     | '/projects/$slug/assets'
     | '/projects/$slug/find-replace'
     | '/projects/$slug/playground'
     | '/projects/$slug/scheduled'
     | '/projects/$slug/schema'
     | '/projects/$slug/settings'
+    | '/projects/$slug/tasks'
     | '/projects/$slug/trash'
     | '/projects/$slug/'
     | '/projects/$slug/apps/$installationId'
@@ -278,12 +299,14 @@ export interface FileRouteTypes {
     | '/'
     | '/invite/$secret'
     | '/projects'
+    | '/projects/$slug/activity'
     | '/projects/$slug/assets'
     | '/projects/$slug/find-replace'
     | '/projects/$slug/playground'
     | '/projects/$slug/scheduled'
     | '/projects/$slug/schema'
     | '/projects/$slug/settings'
+    | '/projects/$slug/tasks'
     | '/projects/$slug/trash'
     | '/projects/$slug'
     | '/projects/$slug/apps/$installationId'
@@ -304,12 +327,14 @@ export interface FileRouteTypes {
     | '/_authed/invite/$secret'
     | '/_authed/projects/$slug'
     | '/_authed/projects/'
+    | '/_authed/projects/$slug/activity'
     | '/_authed/projects/$slug/assets'
     | '/_authed/projects/$slug/find-replace'
     | '/_authed/projects/$slug/playground'
     | '/_authed/projects/$slug/scheduled'
     | '/_authed/projects/$slug/schema'
     | '/_authed/projects/$slug/settings'
+    | '/_authed/projects/$slug/tasks'
     | '/_authed/projects/$slug/trash'
     | '/_authed/projects/$slug/'
     | '/_authed/projects/$slug/apps/$installationId'
@@ -399,6 +424,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AuthedProjectsSlugIndexRouteImport
       parentRoute: typeof AuthedProjectsSlugRoute
     }
+    '/_authed/projects/$slug/activity': {
+      id: '/_authed/projects/$slug/activity'
+      path: '/activity'
+      fullPath: '/projects/$slug/activity'
+      preLoaderRoute: typeof AuthedProjectsSlugActivityRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
     '/_authed/projects/$slug/assets': {
       id: '/_authed/projects/$slug/assets'
       path: '/assets'
@@ -439,6 +471,13 @@ declare module '@tanstack/solid-router' {
       path: '/settings'
       fullPath: '/projects/$slug/settings'
       preLoaderRoute: typeof AuthedProjectsSlugSettingsRouteImport
+      parentRoute: typeof AuthedProjectsSlugRoute
+    }
+    '/_authed/projects/$slug/tasks': {
+      id: '/_authed/projects/$slug/tasks'
+      path: '/tasks'
+      fullPath: '/projects/$slug/tasks'
+      preLoaderRoute: typeof AuthedProjectsSlugTasksRouteImport
       parentRoute: typeof AuthedProjectsSlugRoute
     }
     '/_authed/projects/$slug/trash': {
@@ -501,12 +540,14 @@ declare module '@tanstack/solid-router' {
 }
 
 interface AuthedProjectsSlugRouteChildren {
+  AuthedProjectsSlugActivityRoute: typeof AuthedProjectsSlugActivityRoute
   AuthedProjectsSlugAssetsRoute: typeof AuthedProjectsSlugAssetsRoute
   AuthedProjectsSlugFindReplaceRoute: typeof AuthedProjectsSlugFindReplaceRoute
   AuthedProjectsSlugPlaygroundRoute: typeof AuthedProjectsSlugPlaygroundRoute
   AuthedProjectsSlugScheduledRoute: typeof AuthedProjectsSlugScheduledRoute
   AuthedProjectsSlugSchemaRoute: typeof AuthedProjectsSlugSchemaRoute
   AuthedProjectsSlugSettingsRoute: typeof AuthedProjectsSlugSettingsRoute
+  AuthedProjectsSlugTasksRoute: typeof AuthedProjectsSlugTasksRoute
   AuthedProjectsSlugTrashRoute: typeof AuthedProjectsSlugTrashRoute
   AuthedProjectsSlugIndexRoute: typeof AuthedProjectsSlugIndexRoute
   AuthedProjectsSlugAppsInstallationIdRoute: typeof AuthedProjectsSlugAppsInstallationIdRoute
@@ -519,12 +560,14 @@ interface AuthedProjectsSlugRouteChildren {
 }
 
 const AuthedProjectsSlugRouteChildren: AuthedProjectsSlugRouteChildren = {
+  AuthedProjectsSlugActivityRoute: AuthedProjectsSlugActivityRoute,
   AuthedProjectsSlugAssetsRoute: AuthedProjectsSlugAssetsRoute,
   AuthedProjectsSlugFindReplaceRoute: AuthedProjectsSlugFindReplaceRoute,
   AuthedProjectsSlugPlaygroundRoute: AuthedProjectsSlugPlaygroundRoute,
   AuthedProjectsSlugScheduledRoute: AuthedProjectsSlugScheduledRoute,
   AuthedProjectsSlugSchemaRoute: AuthedProjectsSlugSchemaRoute,
   AuthedProjectsSlugSettingsRoute: AuthedProjectsSlugSettingsRoute,
+  AuthedProjectsSlugTasksRoute: AuthedProjectsSlugTasksRoute,
   AuthedProjectsSlugTrashRoute: AuthedProjectsSlugTrashRoute,
   AuthedProjectsSlugIndexRoute: AuthedProjectsSlugIndexRoute,
   AuthedProjectsSlugAppsInstallationIdRoute:

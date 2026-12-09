@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
 import { getInstanceRole } from "./lib/access";
 import { requireUserId } from "./lib/auth";
+import { mutation, query } from "./lib/functions";
 
 const instanceRoleV = v.union(v.literal("owner"), v.literal("admin"), v.literal("member"));
 

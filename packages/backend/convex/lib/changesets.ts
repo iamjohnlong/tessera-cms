@@ -5,6 +5,7 @@ import {
   SchemaError,
   type SchemaOp,
   type SchemaSnapshot,
+  variantFields,
 } from "@tessera/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -173,6 +174,18 @@ async function scheduleMaintenance(
         (oldSlug?.id !== newSlug?.id || oldSlug?.localized !== newSlug?.localized))
     ) {
       await ctx.scheduler.runAfter(0, internal.hierarchy.rebuildModel, {
+        environmentId,
+        modelId: oldModel.id,
+        cursor: null,
+      });
+    }
+    // Variants (convex/variants.ts): turned off, or fields stopped varying or changed locale.
+    const varying = (model: typeof oldModel) =>
+      variantFields(model)
+        .map((field) => `${field.id}:${field.type}:${field.localized}`)
+        .join(",");
+    if (oldModel.variants && varying(oldModel) !== varying(newModel)) {
+      await ctx.scheduler.runAfter(0, internal.variants.cleanModel, {
         environmentId,
         modelId: oldModel.id,
         cursor: null,

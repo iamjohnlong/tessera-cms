@@ -18,6 +18,7 @@ import type {
   SchemaSnapshot,
   TaxonomyDef,
 } from "./schemaTypes";
+import { VARIANT_CAPABLE_TYPES, VARIANT_FIELD_API_IDS } from "./variants";
 
 export const MAX_FIELDS_PER_MODEL = 500;
 export const MAX_FILTERABLE_FIELDS_PER_MODEL = 64;
@@ -614,10 +615,26 @@ function checkModel(
     if (model.hierarchical && HIERARCHY_FIELD_API_IDS.includes(field.apiId)) {
       push(path, `"${field.apiId}" is reserved in hierarchical models`);
     }
+    // Variants (docs/VARIANTS.md): self-contained values of a model with variants, never unique.
+    if (model.variants && VARIANT_FIELD_API_IDS.includes(field.apiId)) {
+      push(path, `"${field.apiId}" is reserved in models with variants`);
+    }
+    if (field.variant) {
+      if (!model.variants) {
+        push(path, `Turn on variants for "${model.apiId}" before marking fields as variant fields`);
+      }
+      if (!VARIANT_CAPABLE_TYPES[field.type]) {
+        push(path, `Fields of type ${field.type} can't vary by variant`);
+      }
+      if (field.unique) push(path, "A unique field can't vary by variant");
+    }
   }
 
   if (model.hierarchical && model.kind !== "model") {
     push(modelPath, `A ${model.kind} can't be hierarchical; only models with many entries can`);
+  }
+  if (model.variants && model.kind === "component") {
+    push(modelPath, "A component can't have variants; the models that use it can");
   }
   // Conditional fields: rules name existing fields with fitting operators, without loops.
   for (const issue of checkFieldConditions(model, enumerationsById, modelPath)) {
@@ -731,7 +748,10 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
         model.hierarchical === true &&
         op.patch.hierarchical !== undefined &&
         op.patch.hierarchical !== true;
-      return changesKind || dropsHierarchy;
+      // Turning variants off deletes every entry's variants.
+      const dropsVariants =
+        model.variants === true && op.patch.variants !== undefined && op.patch.variants !== true;
+      return changesKind || dropsHierarchy || dropsVariants;
     }
     case "updateField": {
       const field = before.models
@@ -741,7 +761,10 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
       const togglesLocalized =
         op.patch.localized !== undefined && op.patch.localized !== field.localized;
       const collapsesList = op.patch.list === false && field.list;
-      return togglesLocalized || collapsesList;
+      // A field that stops being a variant field loses its variant values.
+      const dropsVariantValues =
+        field.variant === true && op.patch.variant !== undefined && op.patch.variant !== true;
+      return togglesLocalized || collapsesList || dropsVariantValues;
     }
     default:
       return false;

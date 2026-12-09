@@ -1,7 +1,6 @@
 import type { ModelDef } from "@tessera/core";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { query } from "./_generated/server";
 import { getInstanceRole, requirePermission } from "./lib/access";
 import { requireUserId } from "./lib/auth";
 import { actorGuard, allowedLocales } from "./lib/contentRules";
@@ -9,6 +8,7 @@ import { NEUTRAL_LOCALE } from "./lib/entryStore";
 import { describeEntry, localeChain } from "./lib/entryView";
 import { DRAFT, PUBLISHED } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import { usernamesOf } from "./lib/users";
 

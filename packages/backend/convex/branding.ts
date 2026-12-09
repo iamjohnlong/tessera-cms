@@ -1,11 +1,12 @@
 import { HEX_COLOR, PRODUCT_NAME_MAX_LENGTH } from "@tessera/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { currentUserId } from "./lib/auth";
 import { instanceAudit, requireInstanceAdmin } from "./lib/directory";
+import { mutation, query } from "./lib/functions";
 
 /**
  * Studio theming (EXT-07, docs/THEMING.md): the install's product name, logo, favicon and

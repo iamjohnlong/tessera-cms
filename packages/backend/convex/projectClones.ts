@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { generateSecret } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { startClone } from "./lib/environmentClone";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { createProjectShell } from "./lib/projectSetup";
 
 /**

@@ -2,7 +2,7 @@ import { MAX_HIERARCHY_DEPTH } from "@tessera/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, type QueryCtx, query } from "./_generated/server";
+import { internalMutation, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { actorGuard } from "./lib/contentRules";
@@ -10,6 +10,7 @@ import { describeEntry, localeChain } from "./lib/entryView";
 import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { assertWritable } from "./lib/freezes";
+import { mutation, query } from "./lib/functions";
 import {
   ANCESTOR_FIELD,
   childEntries,

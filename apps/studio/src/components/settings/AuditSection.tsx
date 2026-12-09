@@ -308,6 +308,39 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     label: "Theme changed",
     describe: (d) => (d.reset ? "reset the project's theme" : "changed the project's theme"),
   },
+  // Segments and variants (docs/VARIANTS.md)
+  "segment.create": {
+    label: "Segment added",
+    describe: (d) => `added the segment${quoted(d.name)}`,
+  },
+  "segment.update": {
+    label: "Segment changed",
+    describe: (d) => `changed the segment${quoted(d.apiId)}`,
+  },
+  "segment.delete": {
+    label: "Segment deleted",
+    describe: (d) => `deleted the segment${quoted(d.name)}`,
+  },
+  "variants.settings": {
+    label: "Variant limit changed",
+    describe: (d) => `allowed ${Number(d.maxVariantsPerEntry ?? 0)} variants per entry`,
+  },
+  "variant.create": {
+    label: "Variant added",
+    describe: (d) => `added a variant${quoted(d.name)} to an entry`,
+  },
+  "variant.publish": {
+    label: "Variant published",
+    describe: (d) => `published a variant${d.stage ? ` to ${text(d.stage)}` : ""}`,
+  },
+  "variant.unpublish": {
+    label: "Variant unpublished",
+    describe: (d) => `unpublished a variant${d.stage ? ` from ${text(d.stage)}` : ""}`,
+  },
+  "variant.delete": {
+    label: "Variant deleted",
+    describe: (d) => `deleted a variant${quoted(d.name)}`,
+  },
 };
 
 /** The target types audit entries use, with the label the Studio shows. */
@@ -330,6 +363,7 @@ const TARGET_TYPES: Record<string, string> = {
   workflow: "Workflow",
   migration: "Migration",
   branding: "Theme",
+  segment: "Segment",
 };
 
 const RANGES = [

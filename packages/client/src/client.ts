@@ -76,6 +76,8 @@ export interface ContentChange {
   locales: string[] | null;
   /** ISO 8601. */
   at: string;
+  /** The entry's variant it changed (docs/VARIANTS.md); absent for changes to the entry itself. */
+  variant?: string;
 }
 
 export interface ChangePage {

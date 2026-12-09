@@ -22,6 +22,7 @@ import { PublicApiSection } from "~/components/settings/PublicApiSection";
 import { RemoteSourcesSection } from "~/components/settings/RemoteSourcesSection";
 import { RolesSection } from "~/components/settings/RolesSection";
 import { SearchSection } from "~/components/settings/SearchSection";
+import { SegmentsSection } from "~/components/settings/SegmentsSection";
 import { StagesSection } from "~/components/settings/StagesSection";
 import { TransferSection } from "~/components/settings/TransferSection";
 import { UsageSection } from "~/components/settings/UsageSection";
@@ -55,6 +56,7 @@ const SECTION_IDS = [
   "apps",
   "data-export",
   "health",
+  "segments",
 ] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
@@ -109,6 +111,8 @@ const SECTIONS: {
     permission: "settings:read",
   },
   { id: "previews", label: "Previews", icon: "eye", group: "Content", permission: "settings:read" },
+  // Segments and the variant limit (components/settings/SegmentsSection.tsx, docs/VARIANTS.md).
+  { id: "segments", label: "Segments", icon: "users", group: "Content" },
   { id: "members", label: "Members", icon: "users", group: "Access" },
   { id: "roles", label: "Roles", icon: "shield", group: "Access", permission: "settings:read" },
   {
@@ -376,6 +380,9 @@ function SettingsPage() {
             </Match>
             <Match when={active() === "health"}>
               <HealthSection />
+            </Match>
+            <Match when={active() === "segments"}>
+              <SegmentsSection />
             </Match>
           </Switch>
         </div>

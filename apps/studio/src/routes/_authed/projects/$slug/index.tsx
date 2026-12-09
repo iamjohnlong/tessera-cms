@@ -26,6 +26,14 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show } from "solid-js";
 import { DashboardApps } from "~/components/apps/AppLocations";
+import { RecentActivityCard } from "~/components/collaboration/activity";
+import {
+  ContentHealthCard,
+  TranslationStatusCard,
+  useHiddenWidgets,
+  WidgetsMenu,
+} from "~/components/collaboration/DashboardWidgets";
+import { MyTasksCard } from "~/components/collaboration/tasks";
 import { UpcomingCard } from "~/components/publishing/Agenda";
 import { WaitingCard } from "~/components/workflows/WaitingCard";
 import { api } from "~/lib/convex";
@@ -52,6 +60,8 @@ function ProjectHome() {
     convexQuery(api.dashboard.overview, { environmentId: workspace().environment._id }),
   );
   const can = (permission: Permission) => workspace().permissions.includes(permission);
+  // Widgets each person hid with Customize (components/collaboration/DashboardWidgets.tsx).
+  const hidden = useHiddenWidgets();
   const hour = new Date().getHours();
   const greeting =
     hour < 5
@@ -82,9 +92,12 @@ function ProjectHome() {
         }
         description="Here's what's happening in your project."
         actions={
-          <Show when={can("content:create") && creatable().length > 0}>
-            <NewEntryMenu models={creatable()} />
-          </Show>
+          <>
+            <WidgetsMenu />
+            <Show when={can("content:create") && creatable().length > 0}>
+              <NewEntryMenu models={creatable()} />
+            </Show>
+          </>
         }
       />
       <Loading fallback={<DashboardSkeleton />}>
@@ -92,16 +105,38 @@ function ProjectHome() {
         <div class="grid gap-6 lg:grid-cols-3">
           <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
             {/* Review workflows: entries waiting for this person (components/workflows). */}
-            <WaitingCard />
-            <RecentlyEdited overview={overview.data} />
+            <Show when={!hidden("waiting")}>
+              <WaitingCard />
+            </Show>
+            {/* Tasks and the activity feed (components/collaboration). */}
+            <Show when={!hidden("tasks")}>
+              <MyTasksCard />
+            </Show>
+            <Show when={!hidden("recent")}>
+              <RecentlyEdited overview={overview.data} />
+            </Show>
+            <Show when={!hidden("activity")}>
+              <RecentActivityCard />
+            </Show>
             {/* The next scheduled publishes and releases (components/publishing). */}
-            <UpcomingCard />
+            <Show when={!hidden("upcoming")}>
+              <UpcomingCard />
+            </Show>
             {/* Apps' dashboard widgets (components/apps, docs/APPS.md). */}
             <DashboardApps />
           </div>
           <div class="flex min-w-0 flex-col gap-6">
             <GettingStarted overview={overview.data} />
-            <QuickActions />
+            {/* Translation status and content health (components/collaboration). */}
+            <Show when={!hidden("translation")}>
+              <TranslationStatusCard />
+            </Show>
+            <Show when={!hidden("health")}>
+              <ContentHealthCard />
+            </Show>
+            <Show when={!hidden("quickActions")}>
+              <QuickActions />
+            </Show>
           </div>
         </div>
       </Loading>

@@ -45,15 +45,28 @@ const ACTIONS = {
   workflow: "moved an entry for you to act on",
   // AI budgets (convex/lib/aiBudgets.ts): 80% of the month's budget is used.
   aiBudget: "is almost used up",
+  // Tasks (components/collaboration, convex/tasks.ts).
+  taskAssigned: "assigned you a task",
+  taskDue: "is due within a day",
+  taskOverdue: "is overdue",
+  taskCompleted: "completed your task",
 } as const;
 const KIND_ICONS = {
   mention: "hash",
   reply: "messageSquare",
   workflow: "gitBranch",
   aiBudget: "sparkles",
+  taskAssigned: "circleCheck",
+  taskDue: "clock",
+  taskOverdue: "clock",
+  taskCompleted: "circleCheck",
 } as const;
 /** Who a notification is from: its actor, or what it's about when nobody acted. */
-const SUBJECTS: Partial<Record<keyof typeof ACTIONS, string>> = { aiBudget: "AI budget" };
+const SUBJECTS: Partial<Record<keyof typeof ACTIONS, string>> = {
+  aiBudget: "AI budget",
+  taskDue: "A task",
+  taskOverdue: "A task",
+};
 
 function NotificationList(props: { onDone: () => void }) {
   const navigate = useNavigate();
@@ -105,7 +118,7 @@ function NotificationList(props: { onDone: () => void }) {
           <EmptyState
             icon="inbox"
             title="You're all caught up"
-            description="Mentions, replies and entries waiting for you in a workflow show up here."
+            description="Mentions, replies, your tasks and entries waiting for you in a workflow show up here."
           />
         }
       >
@@ -122,7 +135,8 @@ function NotificationList(props: { onDone: () => void }) {
                     void markRead({ notificationId: item()._id });
                     props.onDone();
                     const current = item();
-                    // Entry notifications lead to the entry; project-wide ones (AI budget) to settings.
+                    // Entry notifications lead to the entry; tasks without one to the Tasks
+                    // page; other project-wide ones (AI budget) to settings.
                     void ("entryId" in current
                       ? navigate({
                           to: "/projects/$slug/content/$modelApiId/$entryId",
@@ -133,11 +147,17 @@ function NotificationList(props: { onDone: () => void }) {
                           },
                           search: { env: current.environmentApiId },
                         })
-                      : navigate({
-                          to: "/projects/$slug/settings",
-                          params: { slug: current.projectSlug },
-                          search: { env: current.environmentApiId, section: "ai" },
-                        }));
+                      : current.taskId
+                        ? navigate({
+                            to: "/projects/$slug/tasks",
+                            params: { slug: current.projectSlug },
+                            search: { env: current.environmentApiId },
+                          })
+                        : navigate({
+                            to: "/projects/$slug/settings",
+                            params: { slug: current.projectSlug },
+                            search: { env: current.environmentApiId, section: "ai" },
+                          }));
                   }}
                 >
                   <span class="relative mt-0.5">

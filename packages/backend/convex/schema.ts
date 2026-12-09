@@ -18,6 +18,7 @@ import { apiExtrasTables } from "./lib/apiExtrasSchema";
 import { appTables } from "./lib/appsSchema";
 import { assetTables, assetVisibilityV, previousFileV } from "./lib/assetsSchema";
 import { brandingTables } from "./lib/brandingSchema";
+import { collaborationTables } from "./lib/collaborationSchema";
 import { deliveryTables } from "./lib/deliverySchema";
 import { searchTables } from "./lib/externalSearchSchema";
 import { glossaryTermV } from "./lib/glossary";
@@ -36,6 +37,7 @@ import { semanticTables } from "./lib/semanticSchema";
 import { ssoTables } from "./lib/ssoSchema";
 import { taxonomyTables } from "./lib/taxonomiesSchema";
 import { usageTables } from "./lib/usageSchema";
+import { variantTables } from "./lib/variantsSchema";
 import { workflowStepV } from "./lib/workflowsSchema";
 
 /**
@@ -74,6 +76,10 @@ export default defineSchema({
   ...brandingTables,
   /** Installed apps and the fields they edit (lib/appsSchema.ts, docs/APPS.md). */
   ...appTables,
+  /** Segments and entry variants (lib/variantsSchema.ts, docs/VARIANTS.md). */
+  ...variantTables,
+  /** Tasks, the activity feed and dashboard preferences (lib/collaborationSchema.ts). */
+  ...collaborationTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -244,6 +250,8 @@ export default defineSchema({
     groups: v.optional(v.array(fieldGroupDefV)),
     /** Hierarchies (MOD-16): entries have a parent entry and a position (docs/TAXONOMIES.md). */
     hierarchical: v.optional(v.boolean()),
+    /** Variants (PERS-01): entries can have variants for segments (docs/VARIANTS.md). */
+    variants: v.optional(v.boolean()),
   })
     .index("by_env_modelId", ["environmentId", "modelId"])
     .index("by_env_apiId", ["environmentId", "apiId"]),
@@ -414,6 +422,41 @@ export default defineSchema({
     .index("by_session", ["session"])
     .index("by_lastSeen", ["lastSeen"]),
 
+  /**
+   * Rich text co-editing (convex/coEditing.ts, docs/COLLABORATION.md): the ProseMirror Sync
+   * document a draft's rich text field is edited in, by entry, locale ("*" for a field that
+   * isn't localized) and field id. `draftHash` is the draft value the document last matched;
+   * when the draft holds something else (an API write, a restore), the document is replaced by a
+   * new `generation`. `writtenVersion` is the document version last written into the draft.
+   */
+  coEditDocs: defineTable({
+    projectId: v.id("projects"),
+    environmentId: v.id("environments"),
+    entryId: v.id("entries"),
+    scope: v.string(),
+    fieldId: v.string(),
+    docId: v.string(),
+    generation: v.number(),
+    draftHash: v.string(),
+    writtenVersion: v.number(),
+    resetAt: v.optional(v.number()),
+  })
+    .index("by_field", ["entryId", "scope", "fieldId"])
+    .index("by_doc", ["docId"]),
+
+  /** Where each co-editing session's caret and selection are in a rich text document. */
+  coEditCursors: defineTable({
+    docId: v.string(),
+    session: v.string(),
+    userId: v.string(),
+    from: v.number(),
+    to: v.number(),
+    lastSeen: v.number(),
+  })
+    .index("by_doc", ["docId", "lastSeen"])
+    .index("by_session", ["session"])
+    .index("by_lastSeen", ["lastSeen"]),
+
   /** Comments on an entry or one of its fields (by apiId); replies point at their thread. */
   comments: defineTable({
     projectId: v.id("projects"),
@@ -433,7 +476,8 @@ export default defineSchema({
    * In-app notifications: someone mentioned you, or replied in a thread you're in, or moved an
    * entry into a workflow step you act on (`workflow`, with `message` instead of a comment).
    * `aiBudget` warns project owners that AI usage passed 80% of the monthly budget; it has a
-   * `message` and no entry (lib/aiBudgets.ts).
+   * `message` and no entry (lib/aiBudgets.ts). Task kinds (`taskAssigned`, `taskDue`,
+   * `taskOverdue`, `taskCompleted`; convex/tasks.ts) carry the task and its title as `message`.
    */
   notifications: defineTable({
     userId: v.string(),
@@ -443,17 +487,23 @@ export default defineSchema({
       v.literal("reply"),
       v.literal("workflow"),
       v.literal("aiBudget"),
+      v.literal("taskAssigned"),
+      v.literal("taskDue"),
+      v.literal("taskOverdue"),
+      v.literal("taskCompleted"),
     ),
     entryId: v.optional(v.id("entries")),
     commentId: v.optional(v.id("comments")),
     message: v.optional(v.string()),
     actorId: v.string(),
+    taskId: v.optional(v.id("tasks")),
     readAt: v.optional(v.number()),
   })
     .index("by_user", ["userId"])
     .index("by_user_unread", ["userId", "readAt"])
     .index("by_comment", ["commentId"])
-    .index("by_entry", ["entryId"]),
+    .index("by_entry", ["entryId"])
+    .index("by_task", ["taskId"]),
 
   /**
    * A member's Copilot conversation in an environment: its Agent thread, the turn being answered

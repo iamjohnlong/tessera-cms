@@ -7,14 +7,13 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-  mutation,
   type QueryCtx,
-  query,
 } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { ChangeFeedError, type ChangePage, listChanges } from "./lib/changes";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { errorMessage, logEvent } from "./lib/log";
 import { exportKindV } from "./lib/opsSchema";
 import { checkRemoteUrl, RemoteFetchError } from "./lib/remoteFetch";

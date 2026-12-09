@@ -12,8 +12,10 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { TaskSheet } from "~/components/collaboration/tasks";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
+import { useWorkspace } from "~/lib/workspace";
 
 const MENTION_AT_END = /(^|\s)@([\w.-]*)$/;
 /** Splits text around mentions (the capture keeps them); `IS_MENTION` tells the parts apart. */
@@ -237,6 +239,7 @@ export function CommentsPanel(props: {
                   entryId={props.entryId}
                   myId={me.data.userId}
                   fieldName={fieldName}
+                  model={props.model}
                 />
               )}
             </For>
@@ -263,6 +266,7 @@ export function CommentsPanel(props: {
                       entryId={props.entryId}
                       myId={me.data.userId}
                       fieldName={fieldName}
+                      model={props.model}
                     />
                   )}
                 </For>
@@ -280,7 +284,10 @@ function ThreadItem(props: {
   entryId: Id<"entries">;
   myId: string;
   fieldName: (apiId: string) => string;
+  model: ModelDef;
 }) {
+  const workspace = useWorkspace();
+  const [tasking, setTasking] = createSignal(false);
   const add = useConvexMutation(api.comments.add);
   const resolve = useConvexMutation(api.comments.resolve);
   const remove = useConvexMutation(api.comments.remove);
@@ -349,6 +356,24 @@ function ThreadItem(props: {
               <Icon name={props.thread.resolvedAt === null ? "circleCheck" : "history"} />
               {props.thread.resolvedAt === null ? "Resolve" : "Reopen"}
             </Button>
+            {/* Tasks (components/collaboration): the thread becomes a to-do on the entry. */}
+            <Show when={workspace().permissions.includes("content:update")}>
+              <Button variant="ghost" size="sm" onClick={() => setTasking(true)}>
+                <Icon name="plus" />
+                Turn into task
+              </Button>
+              <TaskSheet
+                open={tasking()}
+                onOpenChange={setTasking}
+                entry={{ id: props.entryId, model: props.model }}
+                initial={{
+                  title: (props.thread.body.split("\n")[0] ?? "").slice(0, 120),
+                  description: props.thread.body,
+                  field: props.thread.field,
+                  commentId: props.thread._id,
+                }}
+              />
+            </Show>
             <Show when={props.thread.authorId === props.myId}>
               <span class="ml-auto opacity-0 transition-opacity group-hover/thread:opacity-100 focus-within:opacity-100">
                 <IconButton

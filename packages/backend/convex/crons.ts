@@ -5,6 +5,8 @@ const crons = cronJobs();
 
 crons.interval("purge expired preview tokens", { hours: 1 }, internal.previews.purgeExpired, {});
 crons.interval("purge stale presence", { minutes: 5 }, internal.presence.purgeStale, {});
+// Co-editing (convex/coEditing.ts): quiet carets, and documents of entries that are gone.
+crons.interval("purge co-editing leftovers", { hours: 1 }, internal.coEditing.purge, {});
 crons.interval("purge expired invitations", { hours: 24 }, internal.invitations.purgeExpired, {});
 crons.interval(
   "purge old webhook deliveries",
@@ -69,5 +71,12 @@ crons.interval("health heartbeat", { minutes: 1 }, internal.health.heartbeat, {}
 crons.interval("start due warehouse exports", { minutes: 5 }, internal.warehouseExports.sweep, {});
 // Apps (convex/apps.ts, docs/APPS.md): session tokens of people using apps expire.
 crons.interval("purge expired app sessions", { hours: 1 }, internal.apps.purgeExpiredSessions, {});
+// Tasks (convex/tasks.ts, docs/COLLABORATION.md): due-within-a-day and overdue reminders.
+crons.daily(
+  "remind of due and overdue tasks",
+  { hourUTC: 7, minuteUTC: 0 },
+  internal.tasks.notifyDue,
+  {},
+);
 
 export default crons;

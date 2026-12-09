@@ -10,7 +10,6 @@ import {
 } from "@tessera/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, type Infer, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { actorGuard, allowedLocales } from "./lib/contentRules";
@@ -18,6 +17,7 @@ import { getDocument, NEUTRAL_LOCALE } from "./lib/entryStore";
 import { DRAFT, modelById, updateDraft } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { blockingFreezes } from "./lib/freezes";
+import { mutation, query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 
 /**

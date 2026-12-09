@@ -82,6 +82,8 @@ export interface FieldInput {
   showWhen?: ConditionInput;
   /** Conditional fields: required to publish when this holds. */
   requiredWhen?: ConditionInput;
+  /** Variants: the field's value can differ per variant (models with `variants`, docs/VARIANTS.md). */
+  variant?: boolean;
 }
 
 /**
@@ -146,6 +148,8 @@ export interface ModelInput {
   groups?: GroupInput[];
   /** Models only: entries get a parent entry and an order among siblings (docs/TAXONOMIES.md). */
   hierarchical?: boolean;
+  /** Entries can have variants for segments, overriding their `variant` fields (docs/VARIANTS.md). */
+  variants?: boolean;
   fields: FieldInput[];
 }
 
@@ -487,6 +491,7 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
         ...(field.validations ? { validations: field.validations } : {}),
         ...(Object.keys(config).length > 0 ? { config } : {}),
         ...(field.group !== undefined ? { groupId: groupId(field.group, path) } : {}),
+        ...(field.variant ? { variant: true } : {}),
       };
     });
     return {
@@ -497,6 +502,7 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
       ...(input.description !== undefined ? { description: input.description } : {}),
       kind: input.kind ?? "model",
       ...(input.hierarchical ? { hierarchical: true } : {}),
+      ...(input.variants ? { variants: true } : {}),
       fields,
       ...(input.titleField
         ? { titleFieldId: fieldId(input.titleField, `${input.apiId}.titleField`) }

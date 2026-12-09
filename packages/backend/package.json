@@ -28,6 +28,8 @@
     "@convex-dev/rate-limiter": "catalog:",
     "@convex-dev/resend": "catalog:",
     "@convex-dev/rag": "catalog:",
+    "@convex-dev/prosemirror-sync": "catalog:",
+    "@tiptap/pm": "catalog:",
     "@ai-sdk/openai": "catalog:",
     "voyage-ai-provider": "catalog:",
     "@tessera/app-sdk": "workspace:*"

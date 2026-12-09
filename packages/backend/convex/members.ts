@@ -1,11 +1,12 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { requireAll, requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { mutation, query } from "./lib/functions";
 import { grantableRole, keepAnOwner } from "./lib/roles";
 
 /** A project's members, with their usernames and roles; every member may see them. */

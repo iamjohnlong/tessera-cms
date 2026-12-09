@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { fail } from "./lib/errors";
+import { query } from "./lib/functions";
 import {
   type HealthFacts,
   healthChecks,
