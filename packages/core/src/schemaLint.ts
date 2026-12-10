@@ -2,6 +2,8 @@ import { applyOps, MAX_FILTERABLE_FIELDS_PER_MODEL } from "./applyOps";
 import { conditionFieldIds } from "./conditions";
 import type { FieldType } from "./fieldTypes";
 import { hierarchySlugField } from "./hierarchy";
+import { newId } from "./ids";
+import { isInverseField } from "./inverse";
 import { humanizeApiId, toFieldApiId, toModelApiId } from "./naming";
 import type { SchemaOp } from "./ops";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
@@ -205,18 +207,54 @@ export function lintSchema(
       for (const targetId of field.config?.allowedModelIds ?? []) {
         const target = modelsById.get(targetId);
         if (!target || target.id === model.id || reported.has(target.id)) continue;
+        // A two-way reference's inverse field leads back, like any reference to the model.
         const pointsBack = target.fields.some(
           (other) =>
             other.type === "reference" && other.config?.allowedModelIds?.includes(model.id),
         );
         if (pointsBack) continue;
         reported.add(target.id);
+        const inverseApiId = toFieldApiId(humanizeApiId(model.pluralApiId));
+        const free =
+          !isInverseField(field) &&
+          inverseApiId !== "" &&
+          !target.fields.some((other) => other.apiId === inverseApiId);
         add("one-way-reference", {
           message: `${fieldTarget(field)} points at ${target.apiId}, but nothing on ${target.apiId} leads back to ${model.pluralApiId}`,
-          hint: `Find them by filtering ${model.pluralApiId} on ${field.apiId}; add a reference on ${target.apiId} only if editors need to manage the link from there`,
+          hint: `Find them by filtering ${model.pluralApiId} on ${field.apiId}; make the reference two-way (an inverse field on ${target.apiId}) only if editors or queries need the link from there`,
           target: fieldTarget(field),
           modelId,
           fieldId: field.id,
+          ...(free
+            ? {
+                fix: {
+                  title: `Add ${target.apiId}.${inverseApiId} as the inverse of ${fieldTarget(field)}`,
+                  ops: [
+                    {
+                      op: "addField",
+                      modelId: target.id,
+                      field: {
+                        id: newId("fld"),
+                        apiId: inverseApiId,
+                        displayName: humanizeApiId(model.pluralApiId),
+                        type: "reference",
+                        list: true,
+                        required: false,
+                        unique: false,
+                        localized: false,
+                        visibility: "readWrite",
+                        filterable: false,
+                        searchable: false,
+                        config: {
+                          allowedModelIds: [model.id],
+                          inverseOf: { modelId: model.id, fieldId: field.id },
+                        },
+                      },
+                    },
+                  ],
+                },
+              }
+            : {}),
         });
       }
     }

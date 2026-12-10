@@ -48,6 +48,8 @@ Tables scoped differently have an explicit rule:
 | `assetUrlKeys`                                                                                  | the install's URL signing secret: any query that signs an asset URL reads it; never returned to clients                                     |
 | `activitySources`                                                                               | the activity feed's dedupe keys (opaque source ids): open to the writes that record activity                                                |
 | `cronHeartbeats`, `telemetryExporter`                                                           | readable by anyone signed in (project health pages); written by internal jobs only                                                          |
+| `savedQueries`, `savedQueryVersions`                                                            | the playground's saved queries: shared ones for the project, personal ones for their owner alone                                            |
+| `playgroundTokens`                                                                              | who created a temporary token in the playground: its creator alone                                                                          |
 
 ### What isn't wrapped
 

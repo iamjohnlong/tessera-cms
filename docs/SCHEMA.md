@@ -1,6 +1,75 @@
-# Schema: conditional fields, health and import
+# Schema: two-way references, conditional fields, health and import
 
-This page covers three schema tools: fields that show or are required only under a condition (MOD-14), the schema health check (MOD-17), and importing models from another project or a starter template (MOD-12). For the basics (models, fields, components, enumerations and changesets) see [ARCHITECTURE.md](./ARCHITECTURE.md#schema-changesets); for doing all of it in code see [SCHEMA-AS-CODE.md](./SCHEMA-AS-CODE.md).
+This page covers two-way references (MOD-06) and three schema tools: fields that show or are required only under a condition (MOD-14), the schema health check (MOD-17), and importing models from another project or a starter template (MOD-12). For the basics (models, fields, components, enumerations and changesets) see [ARCHITECTURE.md](./ARCHITECTURE.md#schema-changesets); for doing all of it in code see [SCHEMA-AS-CODE.md](./SCHEMA-AS-CODE.md).
+
+## Two-way references
+
+A reference field is one-way by default: `Post.author` points at an Author, and nothing on Author leads back. Make it **two-way** and the referenced model gets an **inverse field** (`Author.posts`) that lists the entries pointing at each of its entries, in the editor and in every API.
+
+### One side stores the links
+
+The reference field you started from is the **owning side**: it stores the entry ids, as before. The inverse field **stores nothing**. Its value is read from the owning entries (through the reference index every write maintains), so the two sides can't disagree, and nothing needs syncing when entries are copied, imported, trashed or restored.
+
+- **Per stage.** An inverse field shows the owning entries that point at the entry _in the stage being read_. A draft link shows in DRAFT reads; it shows in PUBLISHED once the **owning** entry is published, and stops when that entry is unpublished, deleted, or published again without the link. Publishing the entry on the inverse side changes nothing about its links, since it holds none; like any reference, a link shows in a stage only when both entries are in it.
+- **In every locale.** References aren't localized, so every locale of a stage reads the same links.
+- **Order.** The entry whose document in the stage was written last comes first. GraphQL lists take `orderBy`.
+
+### Cardinality
+
+Each side is single or a list, which gives the four shapes, read from the owning side:
+
+| Owning field | Inverse field | Shape | Example                              |
+| ------------ | ------------- | ----- | ------------------------------------ |
+| single       | list          | n:1   | `Post.author` ⇄ `Author.posts`       |
+| list         | list          | n:m   | `Post.tags` ⇄ `Tag.posts`            |
+| single       | single        | 1:1   | `Author.profile` ⇄ `Profile.author`  |
+| list         | single        | 1:n   | `Playlist.tracks` ⇄ `Track.playlist` |
+
+A **single inverse field** means an entry takes one link. The API enforces it on drafts: saving an owning entry that points at an entry already linked from another one fails with a `cardinality` validation error naming the field ("remove it there first"). From the inverse side, choosing another entry _replaces_ the one before (both owning entries are saved). In a published stage two entries published at different times can still both point at one entry; the single field then shows the one published last.
+
+As in Hygraph, the inverse ("reverse") field is declared with the reference and has its own display name and API ID. Unlike Hygraph, a union reference may stay one-way, the inverse field can be added, renamed, switched between single and list, or deleted later, and the pair has one stored side.
+
+A field that references **several models** (a union) can have an inverse on each of them, each with its own name and cardinality; each reads only the links to its own model's entries. Fields of components can't be two-way, and a component can't have an inverse field.
+
+### Editing from the inverse side
+
+The inverse field in the entry editor is a picker for entries of the owning model. Its changes are **not part of the entry's own save**: linking and unlinking changes the _other_ entries, so the field collects the changes, lists which entries will be saved and what happens to their field, and saves them with its own button. The entry you're on isn't written.
+
+Every API can write an inverse field too (a plain list of ids in REST, MCP and the Studio's mutations replaces what it holds; GraphQL takes the nested operations). However it arrives, an edit from the inverse side:
+
+- saves the **draft of each owning entry** it connects or disconnects, as the caller, through the normal write path: validation (the owning field's `maxItems`, custom validators), content rules and field access, content freezes, workflow locks, the activity feed, the change feed and webhooks;
+- also passes the checks of the entry it's made on (trash, freeze, workflow lock, and the role's access to the inverse field);
+- runs in **one transaction**: when any owning entry refuses (frozen, locked in review, read-only for the role, invalid), nothing is saved and the error names that entry;
+- changes at most **50 entries** per edit (`MAX_INVERSE_EDIT_ENTRIES`). A bigger change fails before anything is written: make it in steps, or edit the owning entries;
+- connecting an entry whose single owning field already points elsewhere **moves** it (`Post.author` is replaced).
+
+An inverse field that holds more than 1,000 entries can't be replaced wholesale from its side; filter the owning model on its field instead.
+
+### In the APIs
+
+- **GraphQL.** The inverse field is a field of the type like any reference: a single one returns the entry, a list takes the owning model's `where`, `orderBy`, `first`, `skip`, `after`, `before` and `last` and has a `<field>Connection` beside it (`author { posts(where: { … }, first: 5) { title } postsConnection { aggregate { count } } }`). Reference filters work on it (`authors(where: { posts_some: { title_contains: "x" } })`, `_every`, `_none`, and `profile: null` on a single one), and so do nested mutation operations (`connect`, `disconnect`, `set`, `create`, `update`, `upsert`, `delete`), which save the owning entries. See [CONTENT-API.md](./CONTENT-API.md).
+- **REST.** The field holds ids, or the entries with `populate`: up to the latest 100 for a list (page the owning model with `where` for more). `PATCH` and `POST` take ids for it.
+- **Content rules.** Entries the reader's role can't read are left out of the inverse side everywhere, filters and counts included; a role for which the owning field is hidden reads the inverse as empty.
+- **Caching and webhooks.** A read through an inverse field is tagged with the owning model (`m:<modelId>`), and a publish, unpublish, delete or restore of an owning entry also purges, and lists in its webhook's `cacheTags`, `entry:<id>` of each entry whose inverse side it changed. The change feed records the change on the owning entry.
+- **MCP.** `get_schema` lists `inverseOf` on inverse fields and `inverses` on owning ones.
+- **Typegen** notes what an inverse field reads in its TSDoc.
+
+### In the schema
+
+In the Studio, open a reference field (**Schema → model → field**) and use **Two-way reference**: per referenced model, switch on **Show on …**, and give the inverse field its name, API ID and whether an entry is linked from many entries or one. The pair is created in one changeset. The model panel marks both sides (`⇄ Author.posts`, `Inverse of Post.author`), and the schema graph draws the reference with arrows at both ends.
+
+An inverse field is a `reference` field whose `config.inverseOf` names the owning field by ids (`{ modelId, fieldId }`), with the owning model as its only allowed model. The changeset engine checks that the owning field exists, is a stored reference field of a model (not a component), references the inverse field's model, and has one inverse per model; that the inverse field isn't required, unique, localized, filterable, searchable or a variant field, and has no validations, initial value or required-when condition. Which field a field is the inverse of can't be changed afterwards: delete it and add another.
+
+| Change                                                     | Effect                                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Delete the inverse field                                   | The pair becomes a one-way reference. No content changes: the links stay on the owning entries.    |
+| Delete the owning field (or its model)                     | Its inverse fields are deleted with it, and the links, like any deleted field's values.            |
+| The owning field stops referencing a model                 | That model's inverse field is deleted.                                                             |
+| Rename either side, change the inverse field's single/list | Schema only; the links are untouched. List → single shows the latest link where there are several. |
+
+The first three count as destructive and ask for confirmation, in the Studio, the CLI and the management API; the Studio says when a deletion removes no content. In [schema as code](./SCHEMA-AS-CODE.md) an inverse field is `{ apiId: "posts", type: "reference", list: true, inverseOf: "Post.author" }`. Schema health's "Reference without a way back" offers to add the inverse.
+
+Because only the owning side is stored, everything that copies entries keeps pairs intact without doing anything special: environment and project clones, export bundles and imports (an inverse field follows its owning field through id changes), the trash and restores, releases, duplicates (a duplicate of an owning entry links to the same entries; a duplicate of an entry on the inverse side starts with none), and variants (references aren't variant fields).
 
 ## Conditional fields
 
@@ -39,7 +108,7 @@ How they behave:
 | Unique field that isn't an identifier     | warning                  | `unique` on a field that isn't a slug, email or URL and isn't named like one (`sku`, `code`, `handle`…)                            | make it not unique                 |
 | Localized unique field                    | warning                  | a unique field that's also localized (unique per locale)                                                                           | —                                  |
 | Unused component / enumeration / taxonomy | warning                  | a definition nothing uses                                                                                                          | delete it                          |
-| Reference without a way back              | note                     | a reference to a model with nothing pointing back                                                                                  | —                                  |
+| Reference without a way back              | note                     | a reference to a model with nothing pointing back                                                                                  | add the inverse field (two-way)    |
 | Very wide model                           | warning                  | more than 60 fields                                                                                                                | —                                  |
 | Inconsistent apiId casing                 | warning                  | model and enumeration apiIds that aren't PascalCase, field apiIds that aren't camelCase, enumeration values mixing styles          | rename (API clients need updating) |
 | Rich text without embeds                  | note                     | a rich text field that can't embed entries on a model that references other models                                                 | allow embedding those models       |

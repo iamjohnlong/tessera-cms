@@ -29,6 +29,7 @@ import { glossaryTermV } from "./lib/glossary";
 import { migrationTables } from "./lib/migrationsSchema";
 import { oauthGrantV, oauthTables } from "./lib/oauthSchema";
 import { opsTables } from "./lib/opsSchema";
+import { playgroundTables } from "./lib/playgroundSchema";
 import { projectCopyTables } from "./lib/projectCopiesSchema";
 import {
   entryActionV,
@@ -62,6 +63,8 @@ export default defineSchema({
   ...oauthTables,
   /** The change feed and persisted queries (lib/apiExtrasSchema.ts). */
   ...apiExtrasTables,
+  /** The API playground's saved queries and temporary tokens (lib/playgroundSchema.ts). */
+  ...playgroundTables,
   /** Content migrations run by `tessera migrate` (lib/migrationsSchema.ts). */
   ...migrationTables,
   /** Taxonomy definitions and their terms (lib/taxonomiesSchema.ts, docs/TAXONOMIES.md). */
@@ -593,7 +596,9 @@ export default defineSchema({
     position: v.number(),
   })
     .index("by_from", ["fromEntryId", "stage", "locale"])
-    .index("by_to", ["toEntryId", "stage"]),
+    .index("by_to", ["toEntryId", "stage"])
+    // Two-way references (lib/inverseRefs.ts): an inverse field reads its owning field's rows.
+    .index("by_to_field", ["toEntryId", "stage", "fieldId"]),
 
   auditLog: defineTable({
     projectId: v.id("projects"),

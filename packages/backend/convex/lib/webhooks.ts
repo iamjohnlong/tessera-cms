@@ -8,7 +8,7 @@ import {
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { cacheTag, enqueuePurge } from "./delivery";
+import { cacheTag, enqueuePurge, staleTags } from "./delivery";
 
 /** The actor id prefix of changes made with an API token. */
 export const TOKEN_ACTOR = "token:";
@@ -27,6 +27,11 @@ export interface WebhookEventInput {
     stage: string | null;
     locales?: string[];
   };
+  /**
+   * Other entries whose reads this change makes stale (e.g. the targets of a two-way
+   * reference, whose inverse field now shows something else): their keys join `cacheTags`.
+   */
+  affectedEntryIds?: Id<"entries">[];
   /** `variant.*` (lib/variants.ts): the variant, with the segments it targets by apiId. */
   variant?: { id: Id<"entryVariants">; name: string | null; segments: string[] };
   asset?: {
@@ -181,6 +186,45 @@ export async function logTemplateFailure(
 }
 
 /**
+ * An entry, variant or asset event's `cacheTags`: the surrogate keys of the cached reads it
+ * makes stale, exactly as `purgeForChange` purges them. Draft-stage events list none.
+ */
+export function eventCacheTags(input: {
+  environment: Doc<"environments">;
+  event: string;
+  entry?: { id: string; modelId: string; stage: string | null } | undefined;
+  asset?: { id: string } | undefined;
+  affectedEntryIds?: readonly string[] | undefined;
+}): string[] {
+  const environmentId = input.environment._id;
+  if (input.asset) {
+    return staleTags({
+      environmentId,
+      type: "asset",
+      action: input.event === "asset.create" ? "create" : "update",
+      targetId: input.asset.id,
+      stages: null,
+    });
+  }
+  if (!input.entry) return [];
+  const { id, modelId, stage } = input.entry;
+  const tags = staleTags({
+    environmentId,
+    type: "entry",
+    action: input.event,
+    targetId: id,
+    modelId,
+    stages: stage === null ? null : [stage],
+  });
+  if (tags.length === 0) return tags;
+  for (const affected of input.affectedEntryIds ?? []) {
+    const tag = cacheTag.entry(affected);
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return tags;
+}
+
+/**
  * Sends an event to the environment's webhooks that listen for it. Deliveries are queued in
  * the same transaction as the change, so an event goes out exactly when the change commits.
  */
@@ -230,6 +274,9 @@ export async function emitWebhookEvent(ctx: MutationCtx, input: WebhookEventInpu
     ...(input.variant ? { variant: input.variant } : {}),
     ...(input.transition ? { transition: input.transition } : {}),
     ...(input.alias ? { alias: input.alias } : {}),
+    // The surrogate keys the change makes stale (docs/CACHING.md), for frontends that cache by
+    // tag: the same keys the CDN purge sends (lib/delivery.ts).
+    ...(input.entry || input.asset ? { cacheTags: eventCacheTags(input) } : {}),
     ...(input.task ? { task: input.task } : {}),
   };
   const links = eventLinks(

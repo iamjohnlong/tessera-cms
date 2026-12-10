@@ -292,7 +292,7 @@ The playground runs mutations too, once per run, as you and with your permission
 
 ### Nested operations
 
-Reference and component fields take operations on what they hold, in Hygraph's input shapes, so one mutation can create an entry with its related entries and blocks:
+Reference and component fields take operations on what they hold, in Hygraph's input shapes, so one mutation can create an entry with its related entries and blocks. The inverse field of a [two-way reference](./SCHEMA.md#two-way-references) takes the same operations: `updateAuthor(data: { posts: { connect: [{ where: { id: "…" } }], disconnect: [{ id: "…" }] } })` saves the posts it names, in the same transaction, at most 50 of them.
 
 ```graphql
 mutation {
@@ -381,6 +381,37 @@ Lists add `"meta": { "first": 25, "skip": 0, "pageInfo": { "hasNextPage", "hasPr
 curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22%3A%22H%22%7D" \
   -H "Authorization: Bearer $TESSERA_TOKEN"
 ```
+
+## Two-way references
+
+The inverse field of a [two-way reference](./SCHEMA.md#two-way-references) (`Author.posts` for `Post.author`) reads the entries of the owning model that point at the entry, in the stage and locales of the entry it's read on:
+
+```graphql
+{
+  authors {
+    name
+    posts(where: { category: news }, orderBy: publishedOn_DESC, first: 3) {
+      title
+    }
+    postsConnection(first: 10) {
+      aggregate {
+        count
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          title
+        }
+      }
+    }
+  }
+}
+```
+
+A list takes the owning model's `where`, `orderBy`, `first`, `skip`, `after`, `before` and `last` (25 entries by default, most recently updated first) and has a `<field>Connection`; a single inverse field returns one entry or null. Reference filters (`posts_some`, `_every`, `_none`) and nested operations work on it. In REST the field holds ids (the latest 100 of a list), or entries with `populate`. Entries the token can't read aren't there, and a published read shows a link only once the entry holding it is published.
 
 ## Filters
 
@@ -564,7 +595,7 @@ Register the queries a frontend sends, and it can send just their id: the SHA-25
 
 - **Register** them under **Settings → Persisted queries** (_Change settings_), with `tessera queries push ./queries/*.graphql`, or with the management API: `POST /management/v1/persisted-queries` with `{ "queries": [{ "query": "…", "name"?: "…", "hash"?: "…" }], "prune"?: true }` and a token with _Change settings_. A `hash` that doesn't match its query answers `HASH_MISMATCH`; registering a query again only renames it; `prune` deletes the environment's other queries. `GET /management/v1/persisted-queries` lists them.
 - **Run** one with `GET /graphql?id=<sha256>&variables=…` (or `id` in a POST body), or Apollo's persisted-query extension: `extensions: { persistedQuery: { version: 1, sha256Hash } }`, as JSON in a GET's `extensions` parameter or in a POST body. An id nobody registered answers `PERSISTED_QUERY_NOT_FOUND` (HTTP 404, message `PersistedQueryNotFound`, which Apollo's link answers by resending the full query). Sent along with a query, the id must be that query's hash, else `PERSISTED_QUERY_HASH_MISMATCH` (400).
-- **Lockdown** (a switch per environment, under Settings → Persisted queries) lets API tokens and public requests run only registered queries, queries and mutations alike: sent by id, or as the exact registered text. Anything else answers `PERSISTED_QUERY_REQUIRED` (HTTP 403). The Studio's playground isn't affected, and neither are the REST API, the MCP server and the change feed. Turning it on or off is recorded in the audit log.
+- **Lockdown** (a switch per environment, under Settings → Persisted queries) lets API tokens and public requests run only registered queries, queries and mutations alike: sent by id, or as the exact registered text. Anything else answers `PERSISTED_QUERY_REQUIRED` (HTTP 403). The Studio's playground isn't affected while it runs as you (as a token or as the public it is, like any other client), and neither are the REST API, the MCP server and the change feed. Turning it on or off is recorded in the audit log.
 
 ```bash
 curl "$CONVEX_SITE_URL/graphql?id=42d021f1…397a" -H "Authorization: Bearer $TESSERA_TOKEN"
@@ -598,7 +629,25 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 
 ## Playground
 
-**API playground** in the Studio runs queries as the signed-in member (every stage is readable), with completion and errors from the live schema, a variables editor, the schema as SDL, and results that update as content changes.
+**API playground** in the Studio is a GraphiQL-style console for every API of a project. It's built on the Studio's own editor rather than GraphiQL itself, which is a React app.
+
+**Endpoints.** Two switches choose the API: **Content** or **Management**, as **GraphQL** or **REST**. The Management GraphQL tab runs against [`/management/graphql`](./MANAGEMENT-API.md#graphql). The REST consoles take a method, a path, query parameters, headers and a body; the Content one suggests the environment's paths and their parameters from its OpenAPI document (as the chosen identity sees it), the Management one from the endpoints in [MANAGEMENT-API.md](./MANAGEMENT-API.md#rest), which publishes no OpenAPI document.
+
+**Editors.** The query editor completes and checks against the schema of the chosen identity, shows a field's type, description and deprecation on hover, and opens it in the docs with a ⌘/Ctrl-click. Variables complete the query's declared variables; headers complete the API's own. **Prettify** (⇧⌘P / Ctrl+Shift+P) reprints the query and the JSON. A document with several operations gets a picker for the one to run. **Run** is ⌘↵ / Ctrl+Enter, anywhere on the page.
+
+**Docs.** The right panel switches between the response, a docs explorer (root types, every type with its fields, arguments, enum values and deprecations, and a search over types and fields) and the schema as SDL, with the **Endpoints** menu of [schema downloads](#schema-downloads-and-llmstxt).
+
+**Run as.** Requests run as one of three identities, and the picker shows what the chosen one may do:
+
+- **You**: your Studio session, over the WebSocket. Every stage is readable, query results update as content changes, and mutations run once with your role's permissions. Content GraphQL only: the Management and REST APIs take API tokens, not sessions.
+- **API token**: over HTTP, exactly as a client would. Paste a token (it stays in the tab's memory), or create a **temporary token** on the spot: choose a scope (read published content, read every stage, read and write content, or everything you can do, for the Management API) and an expiry from 15 minutes to 24 hours. Creating one takes _Change settings_, like every token, and it never holds more than your own role does. It's an ordinary API token: listed and revocable under Settings → API tokens, recorded in the audit log, and deleted once expired. Existing tokens can't be picked from a list, because their secrets are stored hashed.
+- **Public**: over HTTP without a token, limited to what the environment [makes public](#public-access-without-a-token); the schema and docs shrink to match.
+
+**Read context.** The controls beside the identity set what a Content API read asks for, as the argument or header the API takes: the **environment or alias** (your session reads it directly; public requests send `X-Tessera-Environment`; a token always reads its own), the **stage**, **segments** and **release perspective** (added as `stage`, `segments` and `release` arguments to root fields that don't set them; `stage` and `segments` parameters in the REST console), the **locale chain** (the `Tessera-Locales` header) and **stega** (`X-Tessera-Stega`, GraphQL reads with a token or as you).
+
+**Response.** The body is JSON with folding (collapse all, expand all, copy), with the status, timing and size. HTTP runs also show the response headers, with what the caching headers mean, the surrogate keys, and the edge cache's `X-Tessera-Cache` status when the request went through the [edge Worker](./CACHING.md#the-edge-worker). Queries go as `GET`, so they're cacheable like a frontend's. **Copy as** gives the request as cURL, `fetch` or `@tessera/client` code, with `$TESSERA_TOKEN` in place of the secret.
+
+**Saved queries and history.** The sidebar lists the project's saved queries, with search, folders and tags, and this browser's last 50 runs. A saved query holds the request, its variables, headers and read context, for any of the four endpoints; it never holds who runs it, and a request carrying an `Authorization` header or an API token anywhere is refused. Everyone who can read content keeps personal ones; **shared** ones are listed for the whole project and take _Change settings_ to create, change, share or delete. Each change of the request keeps the earlier one (the newest 20) under **Versions…**, to restore. **Copy link** gives a URL that opens the query: for anyone in the project when it's shared, for you alone otherwise. **Save as persisted query** registers the open query as a [persisted query](#persisted-queries) and copies its id.
 
 ## Errors
 

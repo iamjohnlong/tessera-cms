@@ -4,6 +4,7 @@ import {
   componentItemOf,
   type FieldDef,
   isComponentValue,
+  isInverseField,
   type ModelDef,
   type SchemaSnapshot,
   variantFields,
@@ -21,6 +22,7 @@ import {
   whereKeys,
 } from "./contentQuery";
 import type { EntryView } from "./entryView";
+import { INVERSE_LIST_LIMIT, inverseValue } from "./inverseRead";
 import type { PublicModels } from "./publicAccess";
 import { remoteJson } from "./remoteContent";
 import { getTerm, termAncestors } from "./taxonomies";
@@ -294,6 +296,12 @@ async function populateFields(
       fields[field.apiId] = remoteJson(scope, field, data, depth, entryId);
       continue;
     }
+    // Two-way references: an inverse field reads the entries pointing at this one (lib/inverseRead.ts).
+    if (isInverseField(field)) {
+      const held = entryId === undefined ? null : await inverseValue(scope, model, field, entryId);
+      fields[field.apiId] = await populateValue(scope, field, held, depth, readable);
+      continue;
+    }
     fields[field.apiId] = await populateValue(
       scope,
       field,
@@ -509,6 +517,17 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
       schema = { type: "string" };
   }
   if (field.description) schema.description = field.description;
+  // Two-way references: what an inverse field reads, and that writing it saves other entries.
+  const owning = snapshot.models.find((model) => model.id === field.config?.inverseOf?.modelId);
+  if (isInverseField(field)) {
+    const owner = owning?.fields.find((other) => other.id === field.config?.inverseOf?.fieldId);
+    schema.description = [
+      schema.description,
+      `The inverse of ${owning?.apiId}.${owner?.apiId}: the ${owning?.pluralApiId} whose ${owner?.apiId} references this entry${field.list ? ` (the latest ${INVERSE_LIST_LIMIT}; filter ${owning?.pluralApiId} on ${owner?.apiId} for more)` : ""}. Writing it saves those entries.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   // Deprecation (FS-08): OpenAPI's flag, with the reason in the description.
   if (field.deprecated) {
     schema.deprecated = true;

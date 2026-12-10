@@ -102,7 +102,13 @@ function resolve(
         break;
       }
       const targets: string[] = field.config?.allowedModelIds ?? [];
-      if (field.type !== "reference" || field.list || targets.length !== 1) {
+      // An inverse field (inverse.ts) stores no value to follow.
+      if (
+        field.type !== "reference" ||
+        field.list ||
+        targets.length !== 1 ||
+        field.config?.inverseOf
+      ) {
         return {
           problem: `${shown}: only a single reference to one model can be followed in a slug template`,
         };

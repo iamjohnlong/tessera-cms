@@ -125,6 +125,7 @@ catalog:
   "@codemirror/view": 6.44.2
   "@lezer/highlight": 1.2.5
   cm6-graphql: 1.0.0
+  graphql-language-service: 6.0.1
   # Rich text editor
   "@tiptap/core": 3.35.1
   "@tiptap/pm": 3.35.1

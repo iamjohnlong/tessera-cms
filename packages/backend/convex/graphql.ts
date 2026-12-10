@@ -440,15 +440,22 @@ export const live = query({
 
 /** A request as the signed-in member, who may read every stage: the Studio's playground. */
 export const studio = query({
-  args: { environmentId: v.id("environments"), ...requestArgs },
+  args: {
+    environmentId: v.id("environments"),
+    ...requestArgs,
+    ...sourceMapArgs,
+    /** The locale chain of reads that don't pass `locales`, like the `tessera-locales` header. */
+    locales: v.optional(v.string()),
+  },
   returns: v.string(),
-  handler: async (ctx, { environmentId, ...request }) => {
+  handler: async (ctx, { environmentId, stega, sourceMap, locales, ...request }) => {
     const environment = await ctx.db.get(environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
     const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
     const stages = environment.stages.map((stage) => stage.apiId);
     const principal = { kind: "user", userId } as const;
-    return (await run(ctx, environment, { stages, principal }, request)).body;
+    const access = { stages, principal, sourceMaps: { stega, sourceMap }, locales };
+    return (await run(ctx, environment, access, request)).body;
   },
 });
 

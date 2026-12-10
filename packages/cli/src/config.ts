@@ -64,6 +64,12 @@ export interface FieldInput {
   validations?: Validations;
   /** Reference fields: the models an entry may point to, by apiId; rich text: entries it embeds. */
   models?: string[];
+  /**
+   * Two-way references (docs/SCHEMA.md): this reference field is the inverse of another model's
+   * reference field, as `Model.field` (`"Post.author"`). It stores nothing and reads the entries
+   * whose field points at the entry; `models` is then the owning model and can be left out.
+   */
+  inverseOf?: string;
   /** Component fields: the components a value may be, by apiId; rich text: components it embeds. */
   components?: string[];
   /** Rich text fields (docs/RICH-TEXT.md): library assets may be embedded (`mimeTypes` limits). */
@@ -615,6 +621,24 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
     const model = models.find((candidate) => candidate.apiId === input.apiId);
     for (const fieldInput of input.fields) {
       const def = model?.fields.find((candidate) => candidate.apiId === fieldInput.apiId);
+      // Two-way references: so does an inverse field's owning field (`Model.field`).
+      if (def && fieldInput.inverseOf !== undefined) {
+        const path = `${input.apiId}.${fieldInput.apiId}.inverseOf`;
+        const [ownerApiId, fieldApiId, ...rest] = fieldInput.inverseOf.split(".");
+        const owner = models.find((candidate) => candidate.apiId === ownerApiId);
+        const owning = owner?.fields.find((candidate) => candidate.apiId === fieldApiId);
+        if (!owner || !owning || rest.length > 0) {
+          throw new ConfigError(
+            path,
+            `no field "${fieldInput.inverseOf}" in the config; name the owning field as Model.field`,
+          );
+        }
+        def.config = {
+          allowedModelIds: [owner.id],
+          ...def.config,
+          inverseOf: { modelId: owner.id, fieldId: owning.id },
+        };
+      }
       if (!model || !def || fieldInput.slugTemplate === undefined) continue;
       const resolved = slugTemplateFromApiIds(model, snapshot, fieldInput.slugTemplate);
       if ("problem" in resolved) {

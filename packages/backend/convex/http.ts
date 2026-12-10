@@ -37,7 +37,9 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map, Tessera-Locales",
-  "Access-Control-Expose-Headers": "Retry-After, ETag",
+  // Also what the Studio's playground shows of a response's caching (docs/CACHING.md).
+  "Access-Control-Expose-Headers":
+    "Retry-After, ETag, Surrogate-Key, Cache-Tag, Tessera-Edge-Cache, X-Tessera-Cache, Age, Vary",
   "Access-Control-Max-Age": "86400",
 };
 

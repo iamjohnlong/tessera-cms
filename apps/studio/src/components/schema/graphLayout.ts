@@ -43,6 +43,8 @@ export interface GraphEdge {
   points: GraphPoint[];
   labelAt: GraphPoint;
   selfLoop: boolean;
+  /** A two-way reference is behind the edge: the target has an inverse field (`author ⇄ posts[]`). */
+  twoWay: boolean;
 }
 
 export interface GraphLayout {
@@ -100,15 +102,21 @@ export function layoutSchemaGraph(snapshot: SchemaSnapshot): GraphLayout {
   ];
   if (nodes.length === 0) return { nodes, edges: [], width: 0, height: 0 };
   const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]));
+  const nodeModels = Object.fromEntries(snapshot.models.map((model) => [model.id, model]));
 
   // One edge per (source, target, kind), labelled with every field behind it.
   const grouped: Record<
     string,
-    { source: string; target: string; kind: GraphEdgeKind; fields: string[] }
+    { source: string; target: string; kind: GraphEdgeKind; fields: string[]; twoWay: boolean }
   > = {};
+  const named = (field: { apiId: string; list: boolean }) =>
+    field.list ? `${field.apiId}[]` : field.apiId;
   for (const model of snapshot.models) {
     for (const field of model.fields) {
       const config = field.config ?? {};
+      // Two-way references: an inverse field isn't an edge of its own; it shows on its owning
+      // field's edge, which then points both ways.
+      if (config.inverseOf) continue;
       const targets: [GraphEdgeKind, string[]] | undefined =
         field.type === "reference" || field.type === "richText"
           ? ["reference", config.allowedModelIds ?? []]
@@ -122,8 +130,17 @@ export function layoutSchemaGraph(snapshot: SchemaSnapshot): GraphLayout {
       for (const target of ids) {
         if (!nodeById[target]) continue;
         const key = `${model.id}>${target}>${kind}`;
-        grouped[key] ??= { source: model.id, target, kind, fields: [] };
-        grouped[key].fields.push(field.list ? `${field.apiId}[]` : field.apiId);
+        const inverse =
+          field.type === "reference"
+            ? nodeModels[target]?.fields.find(
+                (other) =>
+                  other.config?.inverseOf?.modelId === model.id &&
+                  other.config.inverseOf.fieldId === field.id,
+              )
+            : undefined;
+        grouped[key] ??= { source: model.id, target, kind, fields: [], twoWay: false };
+        grouped[key].fields.push(inverse ? `${named(field)} ⇄ ${named(inverse)}` : named(field));
+        if (inverse) grouped[key].twoWay = true;
       }
     }
   }
@@ -337,7 +354,15 @@ export function layoutSchemaGraph(snapshot: SchemaSnapshot): GraphLayout {
     const dy = lane * 18;
     const source = items[edge.source] as LayoutItem;
     const label = edge.fields.join(", ");
-    const base = { id: edge.id, source: edge.source, target: edge.target, kind: edge.kind, label };
+    const { twoWay } = edge;
+    const base = {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      kind: edge.kind,
+      label,
+      twoWay,
+    };
     if (edge.source === edge.target) {
       const x = xOf(source.rank) + NODE_WIDTH;
       const top = source.y;

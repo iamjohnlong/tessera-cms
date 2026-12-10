@@ -33,14 +33,25 @@ export function describeOp(op: SchemaOp, before: SchemaSnapshot, after: SchemaSn
     case "deleteModel":
       return `- model ${modelName(op.modelId)} (deletes its entries)`;
     // Migration values (FS-05): existing entries without a value get it.
-    case "addField":
-      return `+ field ${modelName(op.modelId)}.${op.field.apiId} (${op.field.type}${op.field.list ? " list" : ""})${fills(op.migrationValue)}`;
+    case "addField": {
+      // Two-way references (inverse.ts): an inverse field names the field that stores the links.
+      const inverseOf = op.field.config?.inverseOf;
+      const owner = inverseOf
+        ? `, inverse of ${modelName(inverseOf.modelId)}.${fieldOf(inverseOf.modelId, inverseOf.fieldId)?.apiId ?? inverseOf.fieldId}`
+        : "";
+      return `+ field ${modelName(op.modelId)}.${op.field.apiId} (${op.field.type}${op.field.list ? " list" : ""}${owner})${fills(op.migrationValue)}`;
+    }
     case "updateField": {
       const field = fieldOf(op.modelId, op.fieldId);
       return `~ field ${modelName(op.modelId)}.${field?.apiId ?? op.fieldId}: ${changes(op.patch, field)}${fills(op.migrationValue)}`;
     }
-    case "deleteField":
-      return `- field ${modelName(op.modelId)}.${fieldOf(op.modelId, op.fieldId)?.apiId ?? op.fieldId} (deletes its values)`;
+    case "deleteField": {
+      const field = fieldOf(op.modelId, op.fieldId);
+      const effect = field?.config?.inverseOf
+        ? "an inverse field: the links stay on the owning field"
+        : "deletes its values";
+      return `- field ${modelName(op.modelId)}.${field?.apiId ?? op.fieldId} (${effect})`;
+    }
     case "reorderFields":
       return `~ fields of ${modelName(op.modelId)} reordered`;
     case "createGroup":

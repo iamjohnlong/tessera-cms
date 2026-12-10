@@ -19,6 +19,7 @@ import { GroupDrawer } from "./GroupDrawer";
 import { GROUP_KIND_META, KIND_LABELS, KIND_META, TYPE_LABELS } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { CopyValue, FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
+import { PairBadge } from "./TwoWayReference";
 
 /** A field setting, quieter than a badge: settings repeat on every row. */
 const SETTING_CLASS =
@@ -498,6 +499,8 @@ export function ModelDetail(props: { model: ModelDef }) {
 function FieldSettings(props: { field: FieldDef }) {
   return (
     <>
+      {/* Two-way references: the other side of the field's pair. */}
+      <PairBadge field={props.field} class={SETTING_CLASS} />
       <Show when={props.field.required}>
         <span class={SETTING_CLASS}>Required</span>
       </Show>

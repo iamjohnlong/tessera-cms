@@ -11,6 +11,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
 import { recordPurge, recordRestore } from "./changes";
+import { cacheTag, enqueuePurge } from "./delivery";
 import {
   assertUnique,
   deleteDocument,
@@ -22,6 +23,7 @@ import {
 } from "./entryStore";
 import type { EntryAction } from "./entryWrites";
 import { fail } from "./errors";
+import { pairedTargets } from "./inverseRefs";
 import { forgetPurgedEntry } from "./publishing";
 import { loadSnapshot } from "./snapshot";
 import { emitWebhookEvent } from "./webhooks";
@@ -344,11 +346,17 @@ export async function restoreFromTrash(
   await recordRestore(ctx, { entry, model, stages });
   // To the APIs' consumers a restore is the entry appearing again in each stage.
   for (const stage of stages) {
+    // Two-way references: the entries whose inverse fields show it again (lib/inverseRefs.ts).
+    const affected = await pairedTargets(ctx, { snapshot, model, entryId: entry._id, stage });
+    if (affected.length > 0) {
+      await enqueuePurge(ctx, environment._id, affected.map(cacheTag.entry), "entry.restore");
+    }
     await emitWebhookEvent(ctx, {
       environment,
       event: stage === DRAFT ? "entry.create" : "entry.publish",
       actorId: userId,
       entry: { id: entry._id, modelId: model.id, modelApiId: model.apiId, stage },
+      ...(affected.length > 0 ? { affectedEntryIds: affected } : {}),
     });
   }
   return { conflicts, droppedLocales, stages };

@@ -1,6 +1,7 @@
 import {
   type FieldDef,
   type FieldType,
+  isInverseField,
   type ModelDef,
   newId,
   type SchemaSnapshot,
@@ -192,6 +193,9 @@ export function toFormValues(
 ): FormValues {
   const values: FormValues = {};
   for (const field of model.fields) {
+    // Two-way references: an inverse field isn't part of the entry's values; it has its own
+    // editor, which saves the owning entries (InverseReferenceField).
+    if (isInverseField(field)) continue;
     values[field.apiId] = toFormValue(field, snapshot, data[field.apiId] ?? null);
   }
   return values;
@@ -212,8 +216,8 @@ export function toData(
   for (const field of model.fields) {
     const path = `${prefix}${field.apiId}`;
     const value = values[field.apiId];
-    // Remote fields are fetched, never stored.
-    if (field.type === "remote") continue;
+    // Remote fields are fetched, never stored; nor are inverse fields (two-way references).
+    if (field.type === "remote" || isInverseField(field)) continue;
     const widget = widgetOf(field);
     if (widget === "json" && typeof value === "string") {
       if (!value.trim()) {

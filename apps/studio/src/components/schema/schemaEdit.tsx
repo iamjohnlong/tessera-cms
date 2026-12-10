@@ -1,5 +1,11 @@
 import type { JSX } from "@solidjs/web";
-import { diffSchemas, isDestructiveOp, type SchemaOp, type SchemaSnapshot } from "@tessera/core";
+import {
+  diffSchemas,
+  isDestructiveOp,
+  pairsOfOwner,
+  type SchemaOp,
+  type SchemaSnapshot,
+} from "@tessera/core";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -37,6 +43,8 @@ interface Confirmation {
   effects: string[];
   /** Other changes remove content (deleted fields, models, enumeration values). */
   removes: boolean;
+  /** Some effects change existing content (the others, like deleting an inverse field, don't). */
+  changes: boolean;
 }
 
 /**
@@ -73,6 +81,38 @@ function localizedEffects(
     );
   }
   return { effects, toggles };
+}
+
+/**
+ * Two-way references (docs/SCHEMA.md): what deleting one side of a pair does. Deleting an
+ * inverse field removes no content, so it's listed here instead of counting as a removal.
+ */
+function inverseEffects(
+  current: SchemaSnapshot,
+  ops: SchemaOp[],
+): { effects: string[]; harmless: SchemaOp[] } {
+  const effects: string[] = [];
+  const harmless: SchemaOp[] = [];
+  for (const op of ops) {
+    if (op.op !== "deleteField") continue;
+    const model = current.models.find((candidate) => candidate.id === op.modelId);
+    const field = model?.fields.find((candidate) => candidate.id === op.fieldId);
+    if (!model || !field) continue;
+    const name = `${model.displayName} › ${field.displayName}`;
+    if (field.config?.inverseOf) {
+      harmless.push(op);
+      effects.push(
+        `${name} is an inverse field: deleting it removes no content. The links stay on the entries that hold them, as a one-way reference.`,
+      );
+      continue;
+    }
+    for (const pair of pairsOfOwner(current, model.id, field.id)) {
+      effects.push(
+        `${name} is a two-way reference: its inverse field ${pair.inverseModel.displayName} › ${pair.inverse.displayName} is deleted with it.`,
+      );
+    }
+  }
+  return { effects, harmless };
 }
 
 export function useSchemaEdit(): SchemaEdit {
@@ -120,10 +160,18 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
       environment.locales.find((locale) => locale.code === environment.defaultLocale)
         ?.displayName ?? environment.defaultLocale,
     );
-    const removes = ops.some((op) => !toggles.includes(op) && isDestructiveOp(op, current));
+    const pairs = inverseEffects(current, ops);
+    const removes = ops.some(
+      (op) => !toggles.includes(op) && !pairs.harmless.includes(op) && isDestructiveOp(op, current),
+    );
     if (
       (destructive || fillEffects.length > 0) &&
-      !(await confirm({ title, effects: [...effects, ...fillEffects], removes }))
+      !(await confirm({
+        title,
+        effects: [...effects, ...pairs.effects, ...fillEffects],
+        removes,
+        changes: effects.length + fillEffects.length > 0,
+      }))
     ) {
       return null;
     }
@@ -155,7 +203,7 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
                 {state.payload?.title}?
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                {(state.payload?.effects.length ?? 0) > 0
+                {state.payload?.changes
                   ? "Existing content changes in every stage (versions keep theirs)."
                   : ""}{" "}
                 {state.payload?.removes !== false

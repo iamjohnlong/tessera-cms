@@ -1,4 +1,5 @@
 import { colorInput } from "./colors";
+import { isInverseField } from "./inverse";
 import { mapRichTextComponents } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
@@ -48,14 +49,19 @@ export type EntryIssueCode =
   | "jsonSchema"
   // Asset fields: the file breaks the field's size or dimension rules (assetRules.ts).
   | "assetRule"
+  // Two-way references: the entry already has the one entry its single inverse field takes.
+  | "cardinality"
   // Custom validators (FS-07): the value failed one, or the validator itself failed.
   | "custom";
 
-/** Converts API data to stored data. Unknown keys are dropped; validate before converting. */
+/**
+ * Converts API data to stored data. Unknown keys are dropped; validate before converting.
+ * Inverse fields (inverse.ts) store nothing, so their values are dropped too.
+ */
 export function toStored(model: ModelDef, snapshot: SchemaSnapshot, apiData: ApiData): StoredData {
   const stored: StoredData = {};
   for (const field of model.fields) {
-    if (!(field.apiId in apiData)) continue;
+    if (!(field.apiId in apiData) || isInverseField(field)) continue;
     const value = apiData[field.apiId];
     if (value === undefined) continue;
     stored[field.id] = mapValue(field, value, (item) => storedItem(field, snapshot, item));
@@ -67,7 +73,7 @@ export function toStored(model: ModelDef, snapshot: SchemaSnapshot, apiData: Api
 export function toApi(model: ModelDef, snapshot: SchemaSnapshot, storedData: StoredData): ApiData {
   const api: ApiData = {};
   for (const field of model.fields) {
-    if (!(field.id in storedData)) continue;
+    if (!(field.id in storedData) || isInverseField(field)) continue;
     const value = storedData[field.id];
     if (value === undefined) continue;
     api[field.apiId] = mapValue(field, value, (item) => apiItem(field, snapshot, item));

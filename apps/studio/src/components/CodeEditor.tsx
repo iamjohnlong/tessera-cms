@@ -88,7 +88,7 @@ const highlight = HighlightStyle.define([
 ]);
 
 /** Syntax colours for light and dark, as variables the highlight style reads. */
-const PALETTE =
+export const CODE_PALETTE =
   "[--cm-keyword:#7c3aed] [--cm-string:#047857] [--cm-number:#c2410c] [--cm-property:#4338ca] [--cm-type:#0e7490] [--cm-variable:#be185d] [--cm-comment:#a1a1aa] [--cm-punctuation:#71717a] [--cm-active-line:rgb(24_24_27/0.03)] [--cm-selection:rgb(99_102_241/0.18)] [--cm-search:rgb(250_204_21/0.35)] dark:[--cm-keyword:#c4b5fd] dark:[--cm-string:#6ee7b7] dark:[--cm-number:#fdba74] dark:[--cm-property:#a5b4fc] dark:[--cm-type:#67e8f9] dark:[--cm-variable:#f9a8d4] dark:[--cm-comment:#71717a] dark:[--cm-punctuation:#a1a1aa] dark:[--cm-active-line:rgb(255_255_255/0.03)] dark:[--cm-selection:rgb(129_140_248/0.28)] dark:[--cm-search:rgb(250_204_21/0.25)]";
 
 /**
@@ -147,7 +147,7 @@ export function CodeEditor(props: {
       ref={(element) => {
         host = element;
       }}
-      class={`overflow-hidden ${PALETTE} ${props.class ?? ""}`}
+      class={`overflow-hidden ${CODE_PALETTE} ${props.class ?? ""}`}
     />
   );
 }

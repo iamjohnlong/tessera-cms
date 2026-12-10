@@ -26,7 +26,13 @@ import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
 import { canSealSecrets, openSecret, sealSecret } from "./lib/secrets";
 import { loadSnapshot } from "./lib/snapshot";
-import { eventLinks, logTemplateFailure, queueDelivery, webhookBody } from "./lib/webhooks";
+import {
+  eventCacheTags,
+  eventLinks,
+  logTemplateFailure,
+  queueDelivery,
+  webhookBody,
+} from "./lib/webhooks";
 
 /**
  * Webhooks: an environment's subscriptions to content events, and their deliveries. Each
@@ -504,7 +510,8 @@ async function sampleEvent(
   };
   if (args.event.startsWith("asset.")) {
     const asset = { id: "sample-asset", fileName: "sample.jpg", mimeType: "image/jpeg" };
-    return { event: { ...base, asset }, links: eventLinks(slug, environment.apiId) };
+    const cacheTags = eventCacheTags({ environment, event: args.event, asset });
+    return { event: { ...base, asset, cacheTags }, links: eventLinks(slug, environment.apiId) };
   }
   if (args.event === "environment.promote") {
     const alias = { name: "production", from: null, to: environment.apiId, rollback: false };
@@ -539,8 +546,18 @@ async function sampleEvent(
     id: entryInfo.id,
     modelApiId: entryInfo.model,
   });
+  // `cacheTags` as the real event lists them (lib/webhooks.ts), so templates preview with them.
+  const entryBase = {
+    ...base,
+    entry: entryInfo,
+    cacheTags: eventCacheTags({
+      environment,
+      event: args.event,
+      entry: { id: entryInfo.id, modelId: model?.id ?? "sample-model", stage },
+    }),
+  };
   if (!args.includePayload || stage === null || args.event === "entry.unpublish") {
-    return { event: { ...base, entry: entryInfo }, links };
+    return { event: entryBase, links };
   }
   const view = entry
     ? await describeEntry(ctx, {
@@ -550,12 +567,12 @@ async function sampleEvent(
         chain: localeChain(environment, environment.defaultLocale),
       })
     : null;
-  const withData = { ...base, entry: entryInfo, data: view?.data ?? null };
+  const withData = { ...entryBase, data: view?.data ?? null };
   return {
     event:
       JSON.stringify(withData).length <= WEBHOOK_BODY_MAX_LENGTH
         ? withData
-        : { ...base, entry: entryInfo, dataTruncated: true },
+        : { ...entryBase, dataTruncated: true },
     links,
   };
 }

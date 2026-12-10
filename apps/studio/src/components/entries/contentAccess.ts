@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import type { FieldAccessLevel, ModelDef } from "@tessera/core";
+import { type FieldAccessLevel, isInverseField, type ModelDef } from "@tessera/core";
 import { type Accessor, createContext, createMemo } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
@@ -70,10 +70,11 @@ export function useVisibleModel(
   return createMemo(() => {
     const current = model();
     const fields = access.isSuccess ? access.data.fields : {};
-    if (!current || !Object.values(fields).includes("hidden")) return current;
-    return {
-      ...current,
-      fields: current.fields.filter((field) => fields[field.apiId] !== "hidden"),
-    };
+    if (!current) return current;
+    // Two-way references: an inverse field has no value of its own to list, filter or sort by.
+    const kept = current.fields.filter(
+      (field) => fields[field.apiId] !== "hidden" && !isInverseField(field),
+    );
+    return kept.length === current.fields.length ? current : { ...current, fields: kept };
   });
 }

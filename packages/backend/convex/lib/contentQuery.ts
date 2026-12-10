@@ -7,8 +7,10 @@ import {
   INDEXABLE_TYPES,
   isComponentValue,
   isDeepEqual,
+  isInverseField,
   type ModelDef,
   mergeLocalized,
+  pairOfInverse,
   parseRichText,
   richTextToPlainText,
   type SchemaSnapshot,
@@ -34,6 +36,7 @@ import {
   parsePoint,
 } from "./geo";
 import { hierarchyDriverIds } from "./hierarchy";
+import { inverseOwners } from "./inverseRefs";
 import { describeInRelease, type ReleasePerspective } from "./releasePerspective";
 import type { RemoteContext } from "./remoteContent";
 import { isSearchableModel, lookupSimilar, parseSimilar, type SemanticErrorCode } from "./semantic";
@@ -989,6 +992,20 @@ async function referrerIds(
   }
   const { field } = key.target;
   const ids = new Set<string>();
+  // Two-way references: an inverse field's referrers are what the matching owning entries
+  // point at (their own, stored side of the pair).
+  const pair = pairOfInverse(scope.snapshot, model, field);
+  if (pair) {
+    for (const id of targets) {
+      const owner = await loadView(scope, id);
+      for (const target of referenceIds(owner?.data[pair.owner.apiId] ?? null)) {
+        const entryId = scope.ctx.db.normalizeId("entries", target);
+        const entry = entryId ? await scope.ctx.db.get(entryId) : null;
+        if (entry?.modelId === model.id) ids.add(entry._id);
+      }
+    }
+    return { ids: [...ids], ranked: false };
+  }
   let rows = 0;
   for (const id of targets) {
     const toEntryId = scope.ctx.db.normalizeId("entries", id);
@@ -1389,14 +1406,15 @@ async function satisfies(
       matchesComponent(item, filter, components, context),
     );
   }
-  if ("references" in key) return await satisfiesReference(key, data, expected, context);
+  if ("references" in key) return await satisfiesReference(key, data, expected, view, context);
   if (key.op === "empty") {
     if (typeof expected !== "boolean") return true;
     const { field } = key.target;
     const actual = data[field.apiId] ?? null;
     const empty =
       field.type === "reference"
-        ? (await loadTargets(context, referenceIds(actual))).length === 0
+        ? (await loadTargets(context, await heldIds(field, actual, view, context.scope))).length ===
+          0
         : Array.isArray(actual)
           ? actual.length === 0
           : actual === null;
@@ -1429,6 +1447,56 @@ function referenceIds(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 }
 
+/** Inverse fields read during a request, keyed by its shared views. */
+const inverseReads = new WeakMap<QueryScope["views"], Map<string, Promise<string[]>>>();
+
+/**
+ * Two-way references (lib/inverseRefs.ts): the entries the inverse field `field` of `view`
+ * reads in the scope's stage, the latest link first. The field stores nothing: they're the
+ * entries whose owning field points at the entry.
+ */
+export function inverseIds(
+  scope: QueryScope,
+  view: Pick<EntryView, "id" | "modelApiId">,
+  field: FieldDef,
+): Promise<string[]> {
+  let cache = inverseReads.get(scope.views);
+  if (!cache) {
+    cache = new Map();
+    inverseReads.set(scope.views, cache);
+  }
+  const key = `${view.id}|${scope.stage}|${field.id}`;
+  let ids = cache.get(key);
+  if (!ids) {
+    ids = (async () => {
+      const model = scope.snapshot.models.find((candidate) => candidate.apiId === view.modelApiId);
+      const pair = model ? pairOfInverse(scope.snapshot, model, field) : null;
+      if (!pair) return [];
+      const owners = await inverseOwners(scope.ctx, { entryId: view.id, stage: scope.stage, pair });
+      if (owners.more) {
+        throw new ContentQueryError(
+          "QUERY_TOO_BROAD",
+          `${view.modelApiId}.${field.apiId} holds too many entries to read at once: read ${pair.ownerModel.pluralApiId} filtered on ${pair.owner.apiId} instead`,
+        );
+      }
+      return owners.ids;
+    })();
+    cache.set(key, ids);
+  }
+  return ids;
+}
+
+/** The entry ids a reference field holds for `view`: its stored value, or an inverse field's read. */
+async function heldIds(
+  field: FieldDef,
+  value: unknown,
+  view: EntryView | null,
+  scope: QueryScope,
+): Promise<string[]> {
+  if (!isInverseField(field)) return referenceIds(value);
+  return view ? await inverseIds(scope, view, field) : [];
+}
+
 /**
  * The referenced entries as the reader sees them in the stage: ones missing from it, or that
  * the reader can't read, are left out (the API reads them as null), so filters can't reveal them.
@@ -1451,11 +1519,16 @@ async function satisfiesReference(
   key: ReferenceKey,
   data: ApiData,
   expected: unknown,
+  view: EntryView | null,
   context: MatchContext,
 ): Promise<boolean> {
   // A null filter filters nothing, but `author: null` asks for no reference.
   if (!isWhere(expected) && (key.op !== "reference" || expected !== null)) return true;
-  const targets = await loadTargets(context, referenceIds(data[key.target.field.apiId] ?? null));
+  const { field } = key.target;
+  const targets = await loadTargets(
+    context,
+    await heldIds(field, data[field.apiId] ?? null, view, context.scope),
+  );
   if (!isWhere(expected)) return targets.length === 0;
   const filter: Where = expected;
   const hit = (target: EntryView) => matchesTarget(target, filter, key.references, context);

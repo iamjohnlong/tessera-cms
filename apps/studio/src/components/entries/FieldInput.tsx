@@ -36,6 +36,7 @@ import { useWorkspace } from "~/lib/workspace";
 import { CodeField } from "./CodeField";
 import { ComponentField } from "./ComponentField";
 import { widgetOf } from "./formValues";
+import { InverseReferenceField } from "./InverseReferenceField";
 import { textDirection } from "./locales";
 import { ReferenceField } from "./ReferenceField";
 
@@ -241,6 +242,18 @@ export function FieldInput(props: {
             inherited={props.inherited}
           />
         )}
+      </Match>
+      {/* Two-way references: the inverse side lists, and saves, the owning entries. */}
+      <Match when={props.field.config?.inverseOf}>
+        <InverseReferenceField
+          label={props.field.displayName}
+          name={props.path}
+          description={props.field.description}
+          field={props.field}
+          locale={props.locale}
+          entryId={props.entry?.id ?? null}
+          addon={props.addon}
+        />
       </Match>
       <Match when={widget() === "reference"}>
         <ReferenceField

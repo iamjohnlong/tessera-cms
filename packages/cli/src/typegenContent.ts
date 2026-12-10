@@ -231,6 +231,16 @@ export function addContentTypes(
     }
   };
 
+  const inverseNote = (field: FieldDef) => {
+    const owner = models.get(field.config?.inverseOf?.modelId ?? "");
+    const owning = owner?.fields.find((other) => other.id === field.config?.inverseOf?.fieldId);
+    return (
+      owner &&
+      owning &&
+      `Inverse of ${owner.apiId}.${owning.apiId}: the ${owner.pluralApiId} whose ${owning.apiId} references this entry.`
+    );
+  };
+
   const fieldLines = (fields: readonly FieldDef[]) =>
     fields
       .map((field) => {
@@ -241,6 +251,8 @@ export function addContentTypes(
             field.unique && "Unique.",
             field.localized && "Localized: read in the requested locale chain.",
             field.type === "code" && `Code (${field.config?.codeLanguage ?? "plaintext"}).`,
+            // Two-way references: read from the owning entries; writing it saves them.
+            inverseNote(field),
           ]
             .filter(Boolean)
             .join(" "),

@@ -218,6 +218,23 @@ const EXPLICIT: Rules<RowLevelSecurity, DataModel> = {
   emailQueue: always(deny),
   emailThrottles: always(deny),
   emailSigningKeys: always(deny),
+  // The API playground (convex/savedQueries.ts, convex/playground.ts): shared saved queries
+  // are the project's, personal ones their owner's alone; a temporary token's record is its
+  // creator's.
+  savedQueries: always(
+    async (rls, doc: Pick<Doc<"savedQueries">, "projectId" | "ownerId" | "shared">) =>
+      (await rls.canAccessProject(doc.projectId)) &&
+      (doc.shared || (await rls.isCaller(doc.ownerId))),
+  ),
+  savedQueryVersions: always(
+    async (rls, doc: Pick<Doc<"savedQueryVersions">, "projectId" | "ownerId" | "shared">) =>
+      (await rls.canAccessProject(doc.projectId)) &&
+      (doc.shared || (await rls.isCaller(doc.ownerId))),
+  ),
+  playgroundTokens: always(
+    async (rls, doc: Pick<Doc<"playgroundTokens">, "projectId" | "userId">) =>
+      (await rls.canAccessProject(doc.projectId)) && (await rls.isCaller(doc.userId)),
+  ),
 };
 
 /** Every table's rule: the explicit one, else the one its scope column gives. */

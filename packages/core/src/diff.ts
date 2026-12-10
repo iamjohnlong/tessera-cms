@@ -119,10 +119,14 @@ export function diffSchemas(from: SchemaSnapshot, to: SchemaSnapshot): SchemaOp[
       emit({ op: "reorderGroups", modelId, groupIds });
     }
 
-    // A field's type can't be patched: replace it.
+    // A field's type can't be patched, nor which field it's the inverse of: replace it.
     for (const field of current().fields) {
       const targetField = targetFields.get(field.id);
-      if (targetField && targetField.type !== field.type) {
+      if (
+        targetField &&
+        (targetField.type !== field.type ||
+          !isDeepEqual(targetField.config?.inverseOf, field.config?.inverseOf))
+      ) {
         emit({ op: "deleteField", modelId, fieldId: field.id });
         emit({ op: "addField", modelId, field: targetField });
       }

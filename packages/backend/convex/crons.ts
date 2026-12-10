@@ -87,5 +87,12 @@ crons.daily(
   internal.notificationEmails.sendDigests,
   {},
 );
+// The API playground (convex/playground.ts): temporary tokens created there expire.
+crons.interval(
+  "purge expired playground tokens",
+  { hours: 1 },
+  internal.playground.purgeExpired,
+  {},
+);
 
 export default crons;

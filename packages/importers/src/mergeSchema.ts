@@ -123,6 +123,10 @@ export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): Sc
     return { ...field, config };
   };
 
+  // Two-way references: incoming `model.field` → the field's id here, and the inverse fields
+  // added, whose owning field may sit in a model merged later.
+  const fieldIdsByModel = new Map<string, string>();
+  const addedInverses: { model: ModelDef; field: FieldDef }[] = [];
   for (const model of incoming.models) {
     const id = modelIds.get(model.id);
     if (!id) continue;
@@ -150,13 +154,29 @@ export function mergeSchemas(live: SchemaSnapshot, incoming: SchemaSnapshot): Sc
       fieldIds.set(field.id, newField.id);
       added.push(newField);
     }
-    target.fields.push(...added.map((field) => mapConfig(field, fieldIds)));
+    const mapped = added.map((field) => mapConfig(field, fieldIds));
+    target.fields.push(...mapped);
+    for (const [incomingId, fieldId] of fieldIds) {
+      fieldIdsByModel.set(`${model.id}.${incomingId}`, fieldId);
+    }
+    for (const field of mapped) {
+      if (field.config?.inverseOf) addedInverses.push({ model: target, field });
+    }
     if (!existing) {
       const titleFieldId = model.titleFieldId ? fieldIds.get(model.titleFieldId) : undefined;
       if (titleFieldId) target.titleFieldId = titleFieldId;
       else delete target.titleFieldId;
       desired.models.push(target);
     }
+  }
+  // An inverse field names its owning field by the ids here; without one it isn't added.
+  for (const { model, field } of addedInverses) {
+    const inverseOf = field.config?.inverseOf;
+    if (!field.config || !inverseOf) continue;
+    const modelId = modelIds.get(inverseOf.modelId);
+    const fieldId = fieldIdsByModel.get(`${inverseOf.modelId}.${inverseOf.fieldId}`);
+    if (modelId && fieldId) field.config.inverseOf = { modelId, fieldId };
+    else model.fields = model.fields.filter((candidate) => candidate !== field);
   }
   return { desired, ops: conflicts.length > 0 ? [] : diffSchemas(live, desired), conflicts };
 }

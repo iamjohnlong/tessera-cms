@@ -50,6 +50,7 @@ export default defineConfig({
 ```
 
 - Models, fields, enumerations and taxonomies refer to each other by apiId: `models` and `components` (reference and component fields), `enumeration`, `taxonomy`, `slugSource`, `titleField`.
+- **Two-way references** ([SCHEMA.md](./SCHEMA.md#two-way-references)): give the referenced model a reference field with `inverseOf: "Post.author"` (the owning field as `Model.field`); its `models` follow from it. `pull` writes it that way. Removing the owning field from the config removes its inverse fields too, so remove both lines.
 - Left out, flags are off, `visibility` is `readWrite`, `kind` is `model`, display names come from the apiId (`publishedOn` → "Published on") and `pluralApiId` is the English plural.
 - **Ids.** `pull` writes an `id` on everything. With ids, changing an apiId in the config is a rename that keeps content. Without one, an element is matched to the live schema by apiId, and a changed apiId reads as a delete and an add. One config can describe several projects: elements without ids match each project's schema by apiId.
 - A config that names something it doesn't define, or names a model, field, enumeration, taxonomy or value twice, is refused before anything is sent, as is a schema the changeset engine rejects.

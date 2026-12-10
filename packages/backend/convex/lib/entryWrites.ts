@@ -28,6 +28,7 @@ import { audit } from "./audit";
 import { bannedTermIssues } from "./brandKit";
 import { recordEntryChange } from "./changes";
 import { assertCanActOnEntry, assertCanEdit } from "./contentRules";
+import { cacheTag, enqueuePurge } from "./delivery";
 import {
   deleteDocument,
   getDocument,
@@ -41,6 +42,8 @@ import { describeEntry, localeChain } from "./entryView";
 import { fail, failValidation } from "./errors";
 import { assertWritable } from "./freezes";
 import { assertNoChildren } from "./hierarchy";
+import { changedTargets, pairedTargets } from "./inverseRefs";
+import { editInverseFields, inverseCardinalityIssues, splitInverseInput } from "./inverseWrites";
 import { PublishIssues } from "./publishIssues";
 import { richTextEmbedIssues } from "./richTextEmbeds";
 import { fillTemplatedSlugs } from "./slugTemplates";
@@ -241,11 +244,18 @@ async function emitEntryEvent(
     stage: string | null;
     locales?: string[];
     actorId: string;
+    /** Two-way references: the entries whose inverse fields the write changed (lib/inverseRefs.ts). */
+    affected?: Id<"entries">[];
   },
 ) {
   const { environment, snapshot, entry, stage } = args;
   // Change feed: every write is also a numbered change of the environment (lib/changes.ts).
   await recordEntryChange(ctx, args);
+  // Two-way references: cached reads of the entries on the inverse side are stale too.
+  const affected = args.affected ?? [];
+  if (affected.length > 0) {
+    await enqueuePurge(ctx, environment._id, affected.map(cacheTag.entry), args.event);
+  }
   // The default locale's view, unless the event concerns only other locales.
   const locale =
     !args.locales || args.locales.includes(environment.defaultLocale)
@@ -262,6 +272,7 @@ async function emitEntryEvent(
       stage,
       ...(args.locales ? { locales: args.locales } : {}),
     },
+    ...(affected.length > 0 ? { affectedEntryIds: affected } : {}),
     ...(stage && args.event !== "entry.unpublish"
       ? {
           loadData: async () =>
@@ -317,11 +328,14 @@ export async function createEntry(
   const locale = args.locale ?? environment.defaultLocale;
   assertLocale(environment, locale);
 
+  // Two-way references: inverse fields store nothing; their values link the owning entries to
+  // the new entry once it exists (lib/inverseWrites.ts).
+  const { own: input, edits: inverseEdits } = splitInverseInput(model, args.data);
   const apiData: ApiData = {};
   for (const field of model.fields) {
     if (field.initialValue !== undefined) apiData[field.apiId] = field.initialValue;
   }
-  Object.assign(apiData, args.data);
+  Object.assign(apiData, input);
   fillSlugs(model, apiData);
   // Slug templates, through references too (lib/slugTemplates.ts).
   const slugOutputs = await fillTemplatedSlugs(ctx, {
@@ -346,6 +360,14 @@ export async function createEntry(
   if (customErrors.length > 0) failValidation(customErrors);
   const referenceErrors = await checkReferences(ctx, model, environment._id, apiData);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
+  // Two-way references: an entry whose inverse field takes one entry can't get a second.
+  const cardinalityErrors = await inverseCardinalityIssues(ctx, {
+    snapshot,
+    model,
+    entryId: null,
+    data: apiData,
+  });
+  if (cardinalityErrors.length > 0) failValidation(cardinalityErrors);
   // Taxonomies: terms named by apiId become ids, then leaf-only and subtree rules (lib/taxonomies.ts).
   const termErrors = await resolveTaxonomyTerms(ctx, model, environment._id, apiData);
   if (termErrors.length > 0) failValidation(termErrors);
@@ -359,7 +381,7 @@ export async function createEntry(
     locale,
     current: null,
     after: apiData,
-    input: args.data,
+    input,
   });
 
   const now = Date.now();
@@ -409,6 +431,15 @@ export async function createEntry(
     stage: DRAFT,
     locales: [locale],
     actorId: userId,
+  });
+  await editInverseFields(ctx, {
+    entry,
+    environment,
+    userId,
+    snapshot,
+    model,
+    locale,
+    edits: inverseEdits,
   });
   return entryId;
 }
@@ -490,6 +521,19 @@ export async function updateDraft(
   assertLocale(environment, args.locale);
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
+  // Two-way references: inverse fields store nothing; their values save the owning entries
+  // instead (lib/inverseWrites.ts). A save of inverse fields alone leaves this entry as it is.
+  const { own: input, edits: inverseEdits } = splitInverseInput(model, args.data);
+  await editInverseFields(ctx, {
+    entry,
+    environment,
+    userId,
+    snapshot,
+    model,
+    locale: args.locale,
+    edits: inverseEdits,
+  });
+  if (inverseEdits.length > 0 && Object.keys(input).length === 0) return [];
 
   const neutralDoc = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
   const localeDoc = await getDocument(ctx, entry._id, DRAFT, args.locale);
@@ -505,8 +549,8 @@ export async function updateDraft(
     ),
   );
   const { data, conflicts } = args.bases
-    ? mergeComponentEdits(model, snapshot, { data: args.data, bases: args.bases, current })
-    : { data: args.data, conflicts: [] };
+    ? mergeComponentEdits(model, snapshot, { data: input, bases: args.bases, current })
+    : { data: input, conflicts: [] };
   const apiData: ApiData = { ...current, ...data };
   fillSlugs(model, apiData);
   // Slug templates: kept in step while they hold the template's last output (lib/slugTemplates.ts).
@@ -536,6 +580,15 @@ export async function updateDraft(
   // Only what this save changed, so old data that broke a rule since can't block other edits.
   const referenceErrors = await checkReferences(ctx, model, environment._id, data, "", current);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
+  // Two-way references: an entry whose inverse field takes one entry can't get a second.
+  const cardinalityErrors = await inverseCardinalityIssues(ctx, {
+    snapshot,
+    model,
+    entryId: entry._id,
+    data,
+    before: current,
+  });
+  if (cardinalityErrors.length > 0) failValidation(cardinalityErrors);
   // Taxonomies: the changed terms only, so a term deleted since can't block other edits.
   const termErrors = await resolveTaxonomyTerms(
     ctx,
@@ -692,6 +745,9 @@ export async function publishEntry(
 
   const now = Date.now();
   const revision = entry.revision + 1;
+  // Two-way references: what the stage links to before and after (lib/inverseRefs.ts).
+  const linked = { snapshot, model, entryId: entry._id, stage: toStage };
+  const linkedBefore = await pairedTargets(ctx, linked);
   for (const doc of [neutral, ...selected]) {
     await writeDocument(ctx, {
       entry,
@@ -743,6 +799,7 @@ export async function publishEntry(
     stage: toStage,
     locales,
     actorId: userId,
+    affected: changedTargets(linkedBefore, await pairedTargets(ctx, linked)),
   });
   return revision;
 }
@@ -776,6 +833,11 @@ export async function unpublishEntry(
     .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", fromStage))
     .collect();
   const { locales } = args;
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+  // Two-way references: the entries the stage stops linking to (lib/inverseRefs.ts).
+  const linked = model ? { snapshot, model, entryId: entry._id, stage: fromStage } : null;
+  const linkedBefore = linked ? await pairedTargets(ctx, linked) : [];
   for (const doc of docs) {
     if (!locales || locales.includes(doc.locale)) await deleteDocument(ctx, doc);
   }
@@ -788,9 +850,7 @@ export async function unpublishEntry(
     targetId: entry._id,
     details: { stage: fromStage, ...(locales ? { locales } : {}) },
   });
-  const snapshot = await loadSnapshot(ctx, environment._id);
-  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
-  if (model) {
+  if (model && linked) {
     await emitEntryEvent(ctx, {
       event: "entry.unpublish",
       environment,
@@ -800,6 +860,7 @@ export async function unpublishEntry(
       stage: fromStage,
       ...(locales ? { locales } : {}),
       actorId: userId,
+      affected: changedTargets(linkedBefore, await pairedTargets(ctx, linked)),
     });
   }
 }
@@ -818,6 +879,12 @@ export async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<
   });
   // Hierarchies: an entry with children stays until they move or go (lib/hierarchy.ts).
   await assertNoChildren(ctx, entry);
+  const snapshot = await loadSnapshot(ctx, environment._id);
+  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
+  // Two-way references: the entries its published stages link to lose it (lib/inverseRefs.ts).
+  const affected = model
+    ? await pairedTargets(ctx, { snapshot, model, entryId: entry._id, stage: null })
+    : [];
   // Trash: deleting moves the entry to the trash; it's purged later (lib/trash.ts).
   await moveToTrash(ctx, args);
   await audit(ctx, {
@@ -829,8 +896,6 @@ export async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<
     targetId: entry._id,
     details: { modelId: entry.modelId },
   });
-  const snapshot = await loadSnapshot(ctx, environment._id);
-  const model = snapshot.models.find((candidate) => candidate.id === entry.modelId);
   if (model) {
     await emitEntryEvent(ctx, {
       event: "entry.delete",
@@ -840,6 +905,7 @@ export async function removeEntry(ctx: MutationCtx, args: EntryAction): Promise<
       model,
       stage: null,
       actorId: userId,
+      affected,
     });
   }
 }

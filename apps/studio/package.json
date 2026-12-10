@@ -52,6 +52,7 @@
     "@convex-dev/prosemirror-sync": "catalog:",
     "convex": "catalog:",
     "graphql": "catalog:",
+    "graphql-language-service": "catalog:",
     "prosemirror-collab": "catalog:",
     "solid-js": "catalog:",
     "zod": "catalog:"

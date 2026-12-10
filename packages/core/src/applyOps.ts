@@ -10,6 +10,7 @@ import {
 } from "./fieldTypes";
 import { HIERARCHY_FIELD_API_IDS } from "./hierarchy";
 import { API_ID_PATTERN, RESERVED_FIELD_API_IDS, RESERVED_MODEL_API_IDS } from "./ids";
+import { inverseFieldProblems } from "./inverse";
 import { migrationValueIssues } from "./migrationValue";
 import type { SchemaOp } from "./ops";
 import { remoteFieldProblems } from "./remote";
@@ -118,6 +119,8 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
         if (!model) return fail(`models.${op.modelId}`, `Model "${op.modelId}" not found`);
         next.models.splice(index, 1);
         deletedModels.set(model.id, { opIndex, apiId: model.apiId });
+        // Two-way references: the inverses of the model's fields go with it (inverse.ts).
+        dropInverses(next, touchedBy, opIndex, (inverseOf) => inverseOf.modelId === model.id);
         return;
       }
       case "addField": {
@@ -147,7 +150,26 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
             `Field "${op.fieldId}" not found`,
           );
         }
+        // Two-way references: which field a field is the inverse of is fixed (inverse.ts).
+        const inverseBefore = JSON.stringify(field.config?.inverseOf ?? null);
         assignPatch(field, op.patch);
+        if (JSON.stringify(field.config?.inverseOf ?? null) !== inverseBefore) {
+          fail(
+            `models.${model.apiId}.fields.${field.apiId}`,
+            "A field can't become, or stop being, the inverse of another field: delete it and add a new one",
+          );
+        }
+        // A model the field no longer references loses its inverse of the field.
+        const allowed = field.config?.allowedModelIds ?? [];
+        dropInverses(
+          next,
+          touchedBy,
+          opIndex,
+          (inverseOf, holder) =>
+            inverseOf.modelId === model.id &&
+            inverseOf.fieldId === field.id &&
+            !allowed.includes(holder.id),
+        );
         touchedBy.set(model.id, opIndex);
         return;
       }
@@ -170,6 +192,13 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
         // Conditional fields: rules on the deleted field go (conditions.ts).
         pruneConditions(model, op.fieldId);
         touchedBy.set(model.id, opIndex);
+        // Two-way references: deleting the owning field deletes its inverses (inverse.ts).
+        dropInverses(
+          next,
+          touchedBy,
+          opIndex,
+          (inverseOf) => inverseOf.modelId === model.id && inverseOf.fieldId === op.fieldId,
+        );
         return;
       }
       case "reorderFields": {
@@ -343,6 +372,27 @@ export function applyOpsUnchecked(snapshot: SchemaSnapshot, ops: readonly Schema
   };
   for (const [opIndex, op] of ops.entries()) applyOp(op, opIndex);
   return { next, issues, touchedBy, deletedModels, deletedEnumerations, deletedTaxonomies };
+}
+
+/**
+ * Two-way references (inverse.ts): removes the inverse fields `gone` picks, each given what it's
+ * the inverse of and the model that holds it. They store nothing, so no content goes with them.
+ */
+function dropInverses(
+  next: SchemaSnapshot,
+  touchedBy: Map<string, number>,
+  opIndex: number,
+  gone: (inverseOf: { modelId: string; fieldId: string }, holder: ModelDef) => boolean,
+): void {
+  for (const holder of next.models) {
+    const kept = holder.fields.filter((field) => {
+      const inverseOf = field.type === "reference" ? field.config?.inverseOf : undefined;
+      return !inverseOf || !gone(inverseOf, holder);
+    });
+    if (kept.length === holder.fields.length) continue;
+    holder.fields = kept;
+    touchedBy.set(holder.id, opIndex);
+  }
 }
 
 /** Validates a whole snapshot. Issues carry opIndex -1 unless attributed to an op. */
@@ -590,6 +640,10 @@ function checkModel(
         push(path, "The slug source must be a string field of the same model");
       }
     }
+    // Two-way references: an inverse field fits its owning field (inverse.ts).
+    for (const problem of inverseFieldProblems(model, field, modelsById, deletedModels)) {
+      push(path, problem);
+    }
     // Remote content (docs/REMOTE-CONTENT.md): the remote config's shape (remote.ts).
     for (const problem of remoteFieldProblems(model, field)) push(path, problem);
     if (config.allowAssetEmbeds !== undefined && field.type !== "richText") {
@@ -750,6 +804,8 @@ function checkTaxonomies(
 /**
  * True when applying `op` to `before` can lose content: deletions, removed enum values, a
  * changed model kind, moving values between locales, or collapsing a list into a single value.
+ * Deleting an owning reference field deletes its inverse fields with it; deleting an inverse
+ * field leaves a one-way reference (inverse.ts).
  */
 export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
   switch (op.op) {
@@ -789,7 +845,21 @@ export function isDestructiveOp(op: SchemaOp, before: SchemaSnapshot): boolean {
       // A field that stops being a variant field loses its variant values.
       const dropsVariantValues =
         field.variant === true && op.patch.variant !== undefined && op.patch.variant !== true;
-      return togglesLocalized || collapsesList || dropsVariantValues;
+      // Two-way references: a model the field stops referencing loses its inverse field.
+      const allowed =
+        op.patch.config === undefined ? null : (op.patch.config?.allowedModelIds ?? []);
+      const dropsInverse =
+        allowed !== null &&
+        before.models.some(
+          (holder) =>
+            !allowed.includes(holder.id) &&
+            holder.fields.some(
+              (other) =>
+                other.config?.inverseOf?.modelId === op.modelId &&
+                other.config.inverseOf.fieldId === op.fieldId,
+            ),
+        );
+      return togglesLocalized || collapsesList || dropsVariantValues || dropsInverse;
     }
     default:
       return false;

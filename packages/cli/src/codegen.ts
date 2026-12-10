@@ -132,6 +132,8 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
   const slugSource = model.fields.find((f) => f.id === config?.slugSourceFieldId);
   const codeLanguage = CODE_LANGUAGES.find((language) => language === config?.codeLanguage);
   const group = model.groups?.find((candidate) => candidate.id === field.groupId);
+  const inverseOwner = snapshot.models.find((m) => m.id === config?.inverseOf?.modelId);
+  const inverseField = inverseOwner?.fields.find((f) => f.id === config?.inverseOf?.fieldId);
   // Conditional fields: one rule prints bare, several as { all } or { any }; fields by apiId.
   const condition = (input: FieldCondition): ConditionInput => {
     const rules = input.rules.map(
@@ -166,7 +168,12 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     ...(field.visibility !== "readWrite" ? { visibility: field.visibility } : {}),
     ...(field.initialValue !== undefined ? { initialValue: field.initialValue } : {}),
     ...(field.validations ? { validations: field.validations } : {}),
-    ...(config?.allowedModelIds ? { models: config.allowedModelIds.map(modelApiId) } : {}),
+    // Two-way references: an inverse field names its owning field; its model follows from it.
+    ...(inverseOwner && inverseField
+      ? { inverseOf: `${inverseOwner.apiId}.${inverseField.apiId}` }
+      : config?.allowedModelIds
+        ? { models: config.allowedModelIds.map(modelApiId) }
+        : {}),
     ...(config?.allowedComponentIds
       ? { components: config.allowedComponentIds.map(modelApiId) }
       : {}),

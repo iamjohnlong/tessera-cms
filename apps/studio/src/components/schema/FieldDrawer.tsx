@@ -44,6 +44,13 @@ import { CustomValidatorsSection } from "./CustomValidatorsField";
 import { GROUP_KIND_META, TYPE_GROUPS, TYPE_LABELS, TYPE_META } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
+import {
+  InverseFieldNote,
+  type InverseSettings,
+  inverseSettingsOf,
+  TwoWaySection,
+  withInverseFields,
+} from "./TwoWayReference";
 
 /** The group select's value for a field without a group (group ids start with `grp_`). */
 const NO_GROUP = "none";
@@ -109,6 +116,8 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   /** Conditional fields (ConditionBuilder.tsx). */
   showWhen: FieldCondition | null;
   requiredWhen: FieldCondition | null;
+  /** Two-way references (TwoWayReference.tsx): the field's inverse on each referenced model. */
+  inverses: InverseSettings;
 }
 
 /** File types an asset field can be limited to. */
@@ -134,6 +143,7 @@ function toFormValues(
   isTitle: boolean,
   /** The field's slug template by apiId (slugTemplateToApiIds). */
   slugTemplate = "",
+  inverses: InverseSettings = {},
 ): FieldFormValues {
   const rules = field?.config?.assetRules;
   return {
@@ -186,6 +196,7 @@ function toFormValues(
     remoteSourceId: field?.config?.remoteSourceId ?? null,
     remoteType: field?.config?.remoteType ?? null,
     remoteRequest: field?.config?.remoteRequest ?? null,
+    inverses,
   };
 }
 
@@ -244,6 +255,8 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
   if (values.customValidators.length > 0) validations.custom = values.customValidators;
   const config: FieldConfig = {};
   if (values.type === "reference") config.allowedModelIds = values.allowedModelIds;
+  // Two-way references: what a field is the inverse of never changes.
+  if (base?.config?.inverseOf) config.inverseOf = base.config.inverseOf;
   if (values.type === "richText" && values.allowedModelIds.length > 0) {
     config.allowedModelIds = values.allowedModelIds;
   }
@@ -371,8 +384,11 @@ export function FieldDrawer(props: {
     const template = props.field?.config?.slugTemplate;
     return template ? slugTemplateToApiIds(props.model, workspace().snapshot, template) : "";
   };
+  /** Two-way references: the field is the inverse side, which stores nothing. */
+  const isInverse = () => props.field?.config?.inverseOf !== undefined;
+  const inverses = () => inverseSettingsOf(workspace().snapshot, props.model, props.field);
   const form = createForm<FieldFormValues>({
-    defaultValues: toFormValues(props.field, isTitleField(), templateText()),
+    defaultValues: toFormValues(props.field, isTitleField(), templateText(), inverses()),
     onSubmit: async (values) => {
       const field = fromFormValues(values, props.field);
       const { titleFieldId, ...rest } = props.model;
@@ -385,10 +401,13 @@ export function FieldDrawer(props: {
         ...(values.isTitle ? { titleFieldId: field.id } : keepsTitle ? { titleFieldId } : {}),
       };
       const snapshot = workspace().snapshot;
-      const next = {
-        ...snapshot,
-        models: snapshot.models.map((m) => (m.id === model.id ? model : m)),
-      };
+      // Two-way references: the field's inverse fields on the models it references go with it.
+      const next = withInverseFields(
+        { ...snapshot, models: snapshot.models.map((m) => (m.id === model.id ? model : m)) },
+        model.id,
+        field,
+        values.inverses,
+      );
       if (values.type === "slug" && values.slugTemplate.trim()) {
         const resolved = slugTemplateFromApiIds(model, next, values.slugTemplate.trim());
         if ("problem" in resolved) return void setIssues([resolved.problem]);
@@ -435,7 +454,7 @@ export function FieldDrawer(props: {
 
   const onOpenChange = (next: boolean) => {
     if (next) {
-      form.reset(toFormValues(props.field, isTitleField(), templateText()));
+      form.reset(toFormValues(props.field, isTitleField(), templateText(), inverses()));
       setIssues([]);
       setApiIdEdited(props.field !== undefined);
       setPicking(props.field === undefined);
@@ -621,13 +640,16 @@ export function FieldDrawer(props: {
         </FormSection>
         <Show when={CONFIGURABLE[type()]}>
           <FormSection title="Configuration">
-            <Show when={type() === "reference"}>
+            <Show when={type() === "reference" && !isInverse()}>
               <MultiSelectField
                 label="Allowed models"
                 options={modelOptions((model) => model.kind !== "component")}
                 value={form.values().allowedModelIds}
                 onValueChange={(value) => form.setValue("allowedModelIds", value)}
               />
+            </Show>
+            <Show when={props.field}>
+              {(field) => <InverseFieldNote model={props.model} field={field()} />}
             </Show>
             <Show when={type() === "richText"}>
               <MultiSelectField
@@ -841,10 +863,20 @@ export function FieldDrawer(props: {
             </Show>
           </FormSection>
         </Show>
+        {/* Two-way references: an entry's reference field can show on the models it points at. */}
+        <Show when={type() === "reference" && !isInverse() && props.model.kind !== "component"}>
+          <TwoWaySection
+            model={props.model}
+            list={form.values().list}
+            allowedModelIds={form.values().allowedModelIds}
+            value={form.values().inverses}
+            onValueChange={(value) => form.setValue("inverses", value)}
+          />
+        </Show>
         <FormSection title="Settings">
           <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
-            {/* A remote field is fetched, not entered: it can't be required. */}
-            <Show when={type() !== "remote"}>
+            {/* A remote field is fetched, not entered: it can't be required; nor an inverse field. */}
+            <Show when={type() !== "remote" && !isInverse()}>
               {flag("required", "Required", "Must have a value to publish")}
               {/* Migration value (FS-05): fills entries that exist when the field becomes required. */}
               <Show when={fillsEntries()}>
@@ -925,15 +957,18 @@ export function FieldDrawer(props: {
             </Show>
           </div>
         </FormSection>
-        <ConditionsSection
-          model={props.model}
-          fieldId={props.field?.id}
-          showWhen={form.values().showWhen}
-          requiredWhen={form.values().requiredWhen}
-          onShowWhenChange={(condition) => form.setValue("showWhen", condition)}
-          onRequiredWhenChange={(condition) => form.setValue("requiredWhen", condition)}
-          alwaysRequired={form.values().required}
-        />
+        {/* An inverse field has no value of its own to require. */}
+        <Show when={!isInverse()}>
+          <ConditionsSection
+            model={props.model}
+            fieldId={props.field?.id}
+            showWhen={form.values().showWhen}
+            requiredWhen={form.values().requiredWhen}
+            onShowWhenChange={(condition) => form.setValue("showWhen", condition)}
+            onRequiredWhenChange={(condition) => form.setValue("requiredWhen", condition)}
+            alwaysRequired={form.values().required}
+          />
+        </Show>
         {/* Apps: a field app instead of the built-in editor (components/apps). */}
         <Show when={props.field}>
           {(field) => <FieldAppearance model={props.model} field={field()} />}

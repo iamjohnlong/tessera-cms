@@ -21,6 +21,8 @@ Every call sends an API token, created under **Settings → API tokens**, as `Au
 
 Members, the audit log and the project itself are managed in the Studio, by a signed-in member. Every change made with a token is recorded in the audit log as `token:<id>`.
 
+Both APIs answer cross-origin requests, so a browser can call them with a token: [apps](./APPS.md) do, and so does the Studio's [API playground](./CONTENT-API.md#playground), which has a tab for each and can create a short-lived token to try them with.
+
 **Tokens managing tokens.** A token with `settings:write` can create tokens, but never one stronger than itself: the new token gets only permissions and stages the caller has, follows the caller's alias, expires no later than the caller (and inherits its expiry by default), and stays within the caller's [IP allowlist](#ip-allowlists) (inheriting it by default). A token also can't be given a custom role broader than the caller's own content rules. It can list, revoke and restrict only tokens of its own environment that have no permission it lacks; it can revoke itself.
 
 ## IP allowlists

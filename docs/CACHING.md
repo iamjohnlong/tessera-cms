@@ -53,18 +53,19 @@ Single-entry queries (`post(where: { id | unique field })`, a singleton, REST `/
 
 Tessera queues a purge in the same transaction as the change:
 
-| Change                                                                                   | Keys purged                                                     |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Publish, unpublish, delete, restore or purge of an entry in a published stage            | `entry:<id>`, `m:<modelId>`                                     |
-| Publish or unpublish of an entry's [variant](./VARIANTS.md), or deleting a published one | `entry:<id>`, `m:<modelId>`                                     |
-| Draft edits                                                                              | nothing (drafts are never cached)                               |
-| Asset uploaded                                                                           | `assets:<envId>`                                                |
-| Asset changed (file, texts, privacy) or deleted                                          | `a:<assetId>`, `assets:<envId>`, `e:<envId>` (entries embed it) |
-| Schema change applied                                                                    | `e:<envId>`                                                     |
-| Public API access changed, alias promoted or rolled back                                 | `e:<envId>`                                                     |
-| API token revoked                                                                        | `t:<tokenId>`                                                   |
-| Caching or token caching turned off                                                      | `e:<envId>`                                                     |
-| **Purge everything** (Settings → Delivery, ⋯)                                            | `e:<envId>`                                                     |
+| Change                                                                                          | Keys purged                                                     |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Publish, unpublish, delete, restore or purge of an entry in a published stage                   | `entry:<id>`, `m:<modelId>`                                     |
+| A publish, unpublish, delete or restore that changes a [two-way reference](./SCHEMA.md)'s links | also `entry:<id>` of each entry on its inverse side             |
+| Publish or unpublish of an entry's [variant](./VARIANTS.md), or deleting a published one        | `entry:<id>`, `m:<modelId>`                                     |
+| Draft edits                                                                                     | nothing (drafts are never cached)                               |
+| Asset uploaded                                                                                  | `assets:<envId>`                                                |
+| Asset changed (file, texts, privacy) or deleted                                                 | `a:<assetId>`, `assets:<envId>`, `e:<envId>` (entries embed it) |
+| Schema change applied                                                                           | `e:<envId>`                                                     |
+| Public API access changed, alias promoted or rolled back                                        | `e:<envId>`                                                     |
+| API token revoked                                                                               | `t:<tokenId>`                                                   |
+| Caching or token caching turned off                                                             | `e:<envId>`                                                     |
+| **Purge everything** (Settings → Delivery, ⋯)                                                   | `e:<envId>`                                                     |
 
 Purges made within a second of each other go out together (more than 300 keys become `e:<envId>`). A background job sends each purge to every configured target:
 

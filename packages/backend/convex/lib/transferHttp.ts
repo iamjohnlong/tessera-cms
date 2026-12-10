@@ -31,7 +31,9 @@ const STATUS: Record<string, number> = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    // Called with tokens, never cookies, so any origin may read the answer: apps and the
+    // Studio's playground call the Management API from the browser (preflights: convex/http.ts).
+    headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
   });
 
 class BadRequest extends Error {}

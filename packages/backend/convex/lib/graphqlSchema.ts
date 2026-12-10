@@ -10,7 +10,9 @@ import {
   IMAGE_FORMATS,
   type ImageTransform,
   isComponentValue,
+  isInverseField,
   type ModelDef,
+  pairOfInverse,
   parseRichText,
   type RichTextNode,
   richTextComponents,
@@ -90,6 +92,7 @@ import {
   versionFields,
   versionTypes,
 } from "./graphqlConnections";
+import { inverseFields } from "./graphqlInverse";
 import { buildMutationFields } from "./graphqlMutations";
 import type { PublicModels } from "./publicAccess";
 import { releasePerspective } from "./releasePerspective";
@@ -1015,6 +1018,29 @@ export function buildContentSchema(
               field.type === "reference" &&
               !(field.config?.allowedModelIds ?? []).some((id) => objectTypes.has(id));
             if (hidden) continue;
+            // Two-way references: an inverse field reads the owning model (lib/graphqlInverse.ts).
+            const pair = pairOfInverse(snapshot, model, field);
+            const owning = pair && filtersByModel.get(pair.ownerModel.id);
+            const owningType = pair && objectTypes.get(pair.ownerModel.id);
+            if (pair && owning && owningType) {
+              Object.assign(
+                fields,
+                inverseFields({
+                  pair,
+                  field,
+                  type: owningType,
+                  keys: owning.keys,
+                  whereInput: owning.whereInput,
+                  orderByEnum: owning.orderByEnum,
+                  connection:
+                    queryFields[`${lowerFirst(pair.ownerModel.pluralApiId)}Connection`]?.type,
+                  view: viewOf,
+                  toSource,
+                }),
+              );
+              continue;
+            }
+            if (isInverseField(field)) continue;
             // Remote and external reference fields resolve through their source (lib/remoteGraphql.ts).
             fields[field.apiId] =
               field.type === "remote" || field.type === "externalReference"

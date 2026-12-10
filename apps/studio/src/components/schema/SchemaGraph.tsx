@@ -241,7 +241,7 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
                 const width = text.length * 6.4 + 16;
                 return (
                   <g class={`transition-opacity ${active() ? "opacity-100" : "opacity-15"}`}>
-                    <title>{`${edge.label}: ${EDGE_STYLE[edge.kind].label.toLowerCase()}`}</title>
+                    <title>{`${edge.label}: ${edge.twoWay ? "two-way reference" : EDGE_STYLE[edge.kind].label.toLowerCase()}`}</title>
                     <path
                       d={edgePath(edge)}
                       fill="none"
@@ -249,6 +249,9 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
                       stroke-dasharray={EDGE_STYLE[edge.kind].dash}
                       class={EDGE_STYLE[edge.kind].stroke}
                       marker-end={`url(#schema-graph-arrow-${edge.kind})`}
+                      marker-start={
+                        edge.twoWay ? `url(#schema-graph-arrow-${edge.kind})` : undefined
+                      }
                     />
                     <g transform={`translate(${edge.labelAt.x} ${edge.labelAt.y})`}>
                       <rect
@@ -379,6 +382,9 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
           </For>
           <li class="flex items-center gap-1.5">
             <span class="font-mono text-[11px] text-ink">field[]</span>a list
+          </li>
+          <li class="flex items-center gap-1.5">
+            <span class="font-mono text-[11px] text-ink">a ⇄ b</span>two-way
           </li>
           <li class="hidden items-center gap-1.5 sm:flex">
             <Icon name="search" class="size-3.5" />

@@ -98,7 +98,7 @@ function PersistedQueries() {
       <Card>
         <SwitchField
           label="Lockdown: run only persisted queries"
-          description="API tokens and public requests may then run only the queries registered here. The Studio's playground isn't affected."
+          description="API tokens and public requests may then run only the queries registered here. The Studio's playground isn't affected while it runs as you."
           checked={list.data.lockdown}
           disabled={!canWrite()}
           onCheckedChange={async (enabled) => {

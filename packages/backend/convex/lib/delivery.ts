@@ -355,11 +355,38 @@ export async function enqueuePurge(
 }
 
 /**
- * Queues the purge a content change implies (called where lib/changes.ts records it). Draft
- * edits purge nothing: drafts are never cached. A publish, unpublish, delete, restore or purge
- * in a cached stage purges the entry and its model's lists. Asset changes purge asset lists;
- * changing or deleting an asset also purges the environment, since entries embed it.
+ * The surrogate keys a content change makes stale: what `purgeForChange` purges, and what the
+ * change's webhook event lists as `cacheTags` (lib/webhooks.ts). Draft edits make nothing stale:
+ * drafts are never cached. A publish, unpublish, delete, restore or purge in a cached stage
+ * covers the entry and its model's lists. Asset changes cover asset lists; changing or deleting
+ * an asset also covers the environment, since entries embed it. `stages: null` is every stage.
  */
+export function staleTags(change: {
+  environmentId: Id<"environments">;
+  type: "entry" | "asset";
+  action: string;
+  targetId: string;
+  modelId?: string | undefined;
+  stages: readonly string[] | null;
+}): string[] {
+  const { environmentId } = change;
+  if (change.type === "asset") {
+    return change.action === "create"
+      ? [cacheTag.assetList(environmentId)]
+      : [
+          cacheTag.asset(change.targetId),
+          cacheTag.assetList(environmentId),
+          cacheTag.environment(environmentId),
+        ];
+  }
+  if (change.stages && !change.stages.some((stage) => stage !== DRAFT)) return [];
+  return [
+    cacheTag.entry(change.targetId),
+    ...(change.modelId ? [cacheTag.model(change.modelId)] : []),
+  ];
+}
+
+/** Queues the purge a content change implies (called where lib/changes.ts records it). */
 export async function purgeForChange(
   ctx: MutationCtx,
   change: {
@@ -371,25 +398,9 @@ export async function purgeForChange(
     stages: readonly string[];
   },
 ): Promise<void> {
-  const { environmentId } = change;
-  let tags: string[];
-  if (change.type === "asset") {
-    tags =
-      change.action === "create"
-        ? [cacheTag.assetList(environmentId)]
-        : [
-            cacheTag.asset(change.targetId),
-            cacheTag.assetList(environmentId),
-            cacheTag.environment(environmentId),
-          ];
-  } else {
-    if (!change.stages.some((stage) => stage !== DRAFT)) return;
-    tags = [
-      cacheTag.entry(change.targetId),
-      ...(change.modelId ? [cacheTag.model(change.modelId)] : []),
-    ];
-  }
-  await enqueuePurge(ctx, environmentId, tags, `${change.type}.${change.action}`);
+  const tags = staleTags(change);
+  if (tags.length === 0) return;
+  await enqueuePurge(ctx, change.environmentId, tags, `${change.type}.${change.action}`);
 }
 
 /** Where a purge goes and with which credentials (still sealed). */

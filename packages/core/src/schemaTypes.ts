@@ -63,6 +63,12 @@ export const assetRulesV = v.object({
 
 export const fieldConfigV = v.object({
   allowedModelIds: v.optional(v.array(v.string())),
+  /**
+   * Two-way references (MOD-06, inverse.ts): this reference field is the inverse of another
+   * model's reference field (the owning side, by stable ids). It stores nothing: its value is
+   * the entries whose owning field points at the entry. `allowedModelIds` is the owning model.
+   */
+  inverseOf: v.optional(v.object({ modelId: v.string(), fieldId: v.string() })),
   allowedComponentIds: v.optional(v.array(v.string())),
   enumerationId: v.optional(v.string()),
   slugSourceFieldId: v.optional(v.string()),

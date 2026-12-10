@@ -2,6 +2,7 @@ import {
   type ApiData,
   type ComponentValue,
   type FieldDef,
+  inversePairsOf,
   isComponentValue,
   type ModelDef,
   mergeLocalized,
@@ -27,13 +28,15 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { getDocument, NEUTRAL_LOCALE } from "./entryStore";
 import { createEntry, DRAFT, removeEntry, updateDraft } from "./entryWrites";
+import { inverseOwners } from "./inverseRefs";
 
 /**
  * Nested operations of the GraphQL Content API's mutations (API-04), in Hygraph's input shapes:
  * a reference field takes `create`, `connect`, `update`, `upsert`, `disconnect` and `delete`
  * (lists also `set`, and a `position` for each `connect`); a component field takes `create`,
  * `update`, `upsert` and `delete` of its items, by item id. A field that allows several models
- * or components names one per value (`{ Author: { … } }`).
+ * or components names one per value (`{ Author: { … } }`). An inverse field of a two-way
+ * reference takes the same operations: they save the owning entries (lib/inverseWrites.ts).
  *
  * Related entries are created, changed and deleted through lib/entryWrites.ts, as the caller and
  * in the mutation's locale: they're validated, checked against content rules, freezes and
@@ -496,7 +499,19 @@ export class NestedWrites {
     const neutral = await getDocument(ctx, entry._id, DRAFT, NEUTRAL_LOCALE);
     const own = await getDocument(ctx, entry._id, DRAFT, locale);
     const layers = own ? [{ locale, data: own.data }] : [];
-    return toApi(model, snapshot, mergeLocalized(model, snapshot, neutral?.data ?? {}, layers));
+    const data = toApi(
+      model,
+      snapshot,
+      mergeLocalized(model, snapshot, neutral?.data ?? {}, layers),
+    );
+    // Two-way references: inverse fields hold the entries pointing at this one, so their
+    // operations start from those; what they leave is saved through the owning entries
+    // (lib/inverseWrites.ts).
+    for (const pair of inversePairsOf(snapshot, model)) {
+      const { ids } = await inverseOwners(ctx, { entryId: entry._id, stage: DRAFT, pair });
+      data[pair.inverse.apiId] = pair.inverse.list ? ids : (ids[0] ?? null);
+    }
+    return data;
   }
 
   /** Deletes the entries the operations asked to delete (they move to the trash). */

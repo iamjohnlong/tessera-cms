@@ -1,75 +1,194 @@
 import { json } from "@codemirror/lang-json";
+import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, EmptyState, Icon, type IconName, Kbd, PageHeader } from "@tessera/ui";
+import { Badge, Button, Icon, IconButton, PageHeader } from "@tessera/ui";
+import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/solid/resizable";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/solid/select";
+import { toast } from "@ui-sdk/solid/toast";
 import { graphql, graphqlLanguageSupport, updateSchema } from "cm6-graphql";
 import {
   buildClientSchema,
+  buildSchema,
   type ExecutionResult,
-  GraphQLError,
   type GraphQLSchema,
   getIntrospectionQuery,
-  getOperationAST,
   type IntrospectionQuery,
-  parse,
   printSchema,
 } from "graphql";
-import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { z } from "zod";
 import { AgentEndpointsMenu } from "~/components/AgentEndpointsMenu";
-import { CodeEditor } from "~/components/CodeEditor";
-import { SpinnerIcon } from "~/components/Spinner";
+import { CODE_PALETTE, CodeEditor } from "~/components/CodeEditor";
+import { ContextBar } from "~/components/playground/ContextBar";
+import { DocsExplorer, type DocsTarget } from "~/components/playground/DocsExplorer";
+import {
+  graphqlHover,
+  headersExtensions,
+  variablesExtensions,
+} from "~/components/playground/editors";
+import { IdentityPicker } from "~/components/playground/IdentityPicker";
+import { Library, SaveQueryDialog } from "~/components/playground/Library";
+import {
+  applyContext,
+  buildRequest,
+  clearHistory,
+  clientCodeOf,
+  contextOf,
+  curlOf,
+  type Draft,
+  draftOf,
+  EMPTY_CONTEXT,
+  type Endpoint,
+  fetchCodeOf,
+  type HistoryItem,
+  type Identity,
+  isGraphql,
+  MANAGEMENT_REST_ENDPOINTS,
+  operationsOf,
+  pickOperation,
+  prettify,
+  prettifyJson,
+  REST_METHODS,
+  type ReadContext,
+  type RequestInput,
+  readHistory,
+  recordHistory,
+  type SavedQuery,
+  type SavedRequest,
+  sameRequest,
+  savedRequestOf,
+  titleOf,
+} from "~/components/playground/model";
+import { IS_MAC, PanelHeader, ResponsePanel, type Run } from "~/components/playground/Response";
+import { RestConsole, type RestSuggestion } from "~/components/playground/RestConsole";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 
+const ENDPOINTS = ["content", "management", "rest", "managementRest"] as const;
+
+/** `endpoint` picks the API; `saved` opens a saved query (a shareable link). */
+const searchSchema = z.object({
+  endpoint: z.enum(ENDPOINTS).optional().catch(undefined),
+  saved: z.string().optional().catch(undefined),
+});
+
 export const Route = createFileRoute("/_authed/projects/$slug/playground")({
   ssr: false,
+  validateSearch: searchSchema,
   component: PlaygroundPage,
 });
 
+/** Where the deployment serves HTTP actions (the APIs), and its WebSocket URL for the client. */
+const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
+const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
+
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
-interface PlaygroundRequest {
-  query: string;
-  variables: string;
-  /** `performance.now()` when Run was pressed, to time the first answer. */
-  startedAt: number;
+const PANEL_CLASS =
+  "flex h-[30rem] min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xs lg:h-auto";
+const EDITOR_TAB_CLASS =
+  "rounded-md px-1.5 py-0.5 text-xs font-medium text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-zinc-200/70 aria-pressed:text-ink dark:aria-pressed:bg-white/10";
+
+const MANAGEMENT_EXAMPLE = `query Viewer {
+  viewer {
+    project
+    environment
+    schemaVersion
+    token {
+      name
+      permissions
+      stages
+    }
+  }
+}
+`;
+
+interface OpenApiOperation {
+  summary?: string;
+  parameters?: { name: string; in: string }[];
 }
 
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
-const PANEL_CLASS =
-  "flex h-[30rem] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xs lg:h-auto";
+/** A path of an OpenAPI document: its operations by method, and the parameters they share. */
+interface OpenApiPath {
+  parameters?: { name: string; in: string }[];
+  get?: OpenApiOperation;
+  post?: OpenApiOperation;
+  put?: OpenApiOperation;
+  patch?: OpenApiOperation;
+  delete?: OpenApiOperation;
+}
+
+const OPENAPI_KEYS = {
+  GET: "get",
+  POST: "post",
+  PUT: "put",
+  PATCH: "patch",
+  DELETE: "delete",
+} as const;
+
+/** A value fetched over HTTP for `key`, refetched when the key changes; null without a key. */
+function createFetched<T>(key: () => string | null, load: () => Promise<T>) {
+  const [state, setState] = createSignal<{ key: string; value?: T; failed?: boolean } | null>(null);
+  createEffect(key, (current) => {
+    if (current === null) {
+      setState(null);
+      return;
+    }
+    setState({ key: current });
+    const settle = (result: { value?: T; failed?: boolean }) => {
+      if (untrack(state)?.key === current) setState({ key: current, ...result });
+    };
+    load().then(
+      (value) => settle({ value }),
+      () => settle({ failed: true }),
+    );
+  });
+  return state;
+}
 
 function PlaygroundPage() {
   const workspace = useWorkspace();
-  const environmentId = () => workspace().environment._id;
-  const storageKey = () => `tessera:playground:${environmentId()}`;
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const projectId = () => workspace().project._id;
+  const storageKey = (part: string) => `tessera:playground:${projectId()}:${part}`;
 
-  // The schema comes from introspection, through the same query the playground runs, so the
-  // editor's completions update as soon as the schema changes.
-  const introspection = useQuery(() =>
-    convexQuery(api.graphql.studio, {
-      environmentId: environmentId(),
-      query: getIntrospectionQuery(),
-    }),
+  const endpoint = (): Endpoint => search().endpoint ?? "content";
+
+  // The environment requests read: the workspace's, until another is chosen here.
+  const [environmentId, setEnvironmentId] = createSignal(workspace().environment._id);
+  const [environment, setEnvironment] = createSignal(workspace().environment.apiId);
+  const playground = useQuery(() =>
+    convexQuery(api.playground.context, { environmentId: environmentId() }),
   );
-  const schema = createMemo((): GraphQLSchema | undefined => {
-    const body: ExecutionResult<IntrospectionQuery> = JSON.parse(introspection.data);
-    return body.data ? buildClientSchema(body.data) : undefined;
-  });
-  const sdl = createMemo(() => {
-    const current = schema();
-    return current ? printSchema(current) : "";
-  });
+  const saved = useQuery(() => convexQuery(api.savedQueries.list, { projectId: projectId() }));
+  const alias = () =>
+    playground.data.aliases.find((candidate) => candidate.name === environment())?.name ?? null;
+  const chooseEnvironment = (name: string) => {
+    const target =
+      playground.data.environments.find((candidate) => candidate.apiId === name)?._id ??
+      playground.data.aliases.find((candidate) => candidate.name === name)?.environmentId;
+    if (!target) return false;
+    setEnvironment(name);
+    setEnvironmentId(target);
+    return true;
+  };
 
   const example = () => {
     const model = workspace().snapshot.models.find((candidate) => candidate.kind === "model");
@@ -77,51 +196,522 @@ function PlaygroundPage() {
     const title = model.fields.find((field) => field.id === model.titleFieldId);
     return `query Latest${model.pluralApiId} {\n  ${lowerFirst(model.pluralApiId)}(first: 5) {\n    id\n${title ? `    ${title.apiId}\n` : ""}    updatedAt\n  }\n}\n`;
   };
-  const [query, setQuery] = createSignal(
-    localStorage.getItem(`${storageKey()}:query`) ?? example(),
-  );
-  const [variables, setVariables] = createSignal(
-    localStorage.getItem(`${storageKey()}:variables`) ?? "{}",
-  );
-  const [request, setRequest] = createSignal<PlaygroundRequest | null>(null);
-  const [panel, setPanel] = createSignal<"result" | "schema">("result");
-  const [queryView, setQueryView] = createSignal<EditorView>();
-
-  const run = () => {
-    setPanel("result");
-    setRequest({ query: query(), variables: variables(), startedAt: performance.now() });
-    return true;
+  const initialDrafts = (): Record<Endpoint, Draft> => {
+    const rest = (path: string) => ({ method: "GET", path, params: [], body: "" });
+    const model = workspace().snapshot.models.find((candidate) => candidate.kind === "model");
+    const defaults: Record<Endpoint, Draft> = {
+      content: {
+        // The query the playground kept per environment before it kept drafts per project.
+        query:
+          localStorage.getItem(`tessera:playground:${workspace().environment._id}:query`) ??
+          example(),
+        variables: "",
+        headers: "",
+        rest: rest("/"),
+      },
+      management: { query: MANAGEMENT_EXAMPLE, variables: "", headers: "", rest: rest("/") },
+      rest: {
+        query: "",
+        variables: "",
+        headers: "",
+        rest: rest(`/${lowerFirst(model?.pluralApiId ?? "")}`),
+      },
+      managementRest: { query: "", variables: "", headers: "", rest: rest("/viewer") },
+    };
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(storageKey("drafts")) ?? "null");
+      return typeof stored === "object" && stored !== null ? { ...defaults, ...stored } : defaults;
+    } catch {
+      return defaults;
+    }
+  };
+  const [drafts, setDrafts] = createSignal(initialDrafts());
+  const draft = () => drafts()[endpoint()];
+  const patchDraft = (patch: Partial<Draft>) => {
+    const next = { ...drafts(), [endpoint()]: { ...draft(), ...patch } };
+    setDrafts(next);
+    localStorage.setItem(storageKey("drafts"), JSON.stringify(next));
   };
 
-  // Completions and linting follow the schema once both the editor and the schema are ready.
+  const [identity, setIdentity] = createSignal<Identity>({ kind: "session" });
+  const [context, setContext] = createSignal<ReadContext>(EMPTY_CONTEXT);
+  const [activeId, setActiveId] = createSignal<string | null>(null);
+  const [operationName, setOperationName] = createSignal<string | null>(null);
+  const [run, setRun] = createSignal<Run | null>(null);
+  const [panel, setPanel] = createSignal<"response" | "docs" | "schema">("response");
+  const [docsTarget, setDocsTarget] = createSignal<DocsTarget | null>(null);
+  const [editorTab, setEditorTab] = createSignal<"variables" | "headers">("variables");
+  const [queryView, setQueryView] = createSignal<EditorView>();
+  const [libraryOpen, setLibraryOpen] = createSignal(
+    (localStorage.getItem("tessera:playground:library") ?? String(window.innerWidth >= 1280)) ===
+      "true",
+  );
+  // The link names the open saved query only while its own endpoint is shown.
+  const setEndpoint = (next: Endpoint) => {
+    const opened = saved.data.find((query) => query._id === activeId());
+    void navigate({
+      search: (previous) => ({
+        ...previous,
+        endpoint: next,
+        saved: opened?.request.endpoint === next ? opened._id : undefined,
+      }),
+      replace: true,
+    });
+  };
+  const [history, setHistory] = createSignal<HistoryItem[]>(readHistory(projectId()));
+  const [saving, setSaving] = createSignal(false);
+  // The open saved query, while the endpoint it's for is the one shown.
+  const active = () =>
+    saved.data.find((query) => query._id === activeId() && query.request.endpoint === endpoint()) ??
+    null;
+
+  // The schema as the signed-in member sees it: the same live query the playground runs, so
+  // completions follow schema changes at once.
+  const introspection = useQuery(() =>
+    convexQuery(api.graphql.studio, {
+      environmentId: environmentId(),
+      query: getIntrospectionQuery(),
+    }),
+  );
+  const sessionSchema = createMemo((): GraphQLSchema | undefined => {
+    const body: ExecutionResult<IntrospectionQuery> = JSON.parse(introspection.data);
+    return body.data ? buildClientSchema(body.data) : undefined;
+  });
+
+  const requestInput = (as: Identity = identity()): RequestInput => ({
+    site: SITE_URL ?? "",
+    endpoint: endpoint(),
+    draft: draft(),
+    identity: as,
+    context: context(),
+    project: workspace().project.slug,
+    environment: environment(),
+    schema: schema(),
+    operationName: operationName(),
+  });
+
+  // A token and the public see their own schema: fewer stages, or only the public models.
+  const remoteSchema = createFetched(
+    () => {
+      const who = identity();
+      if (!SITE_URL || endpoint() !== "content" || who.kind === "session") return null;
+      return who.kind === "token" ? `token:${who.secret}` : `public:${environment()}`;
+    },
+    async () => {
+      const built = buildRequest({
+        ...requestInput(),
+        draft: { ...draft(), query: getIntrospectionQuery(), variables: "", headers: "" },
+        context: EMPTY_CONTEXT,
+        schema: undefined,
+        operationName: null,
+      });
+      if ("error" in built) throw new Error(built.error);
+      const response = await fetch(built.request.url, {
+        method: "POST",
+        headers: { ...built.request.headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ query: getIntrospectionQuery() }),
+      });
+      const body: ExecutionResult<IntrospectionQuery> = await response.json();
+      if (!body.data) throw new Error("No schema");
+      return buildClientSchema(body.data);
+    },
+  );
+  const managementSchema = createFetched(
+    () => (SITE_URL && endpoint() === "management" ? "management" : null),
+    async () =>
+      buildSchema(await (await fetch(`${SITE_URL}/management/graphql/schema.graphql`)).text()),
+  );
+  const schema = createMemo((): GraphQLSchema | undefined => {
+    if (endpoint() === "management") return managementSchema()?.value;
+    if (endpoint() !== "content") return undefined;
+    if (identity().kind === "session") return sessionSchema();
+    // Under lockdown a token can't introspect: write against the member's schema instead.
+    return remoteSchema()?.value ?? (playground.data.lockdown ? sessionSchema() : undefined);
+  });
+  const sdl = createMemo(() => {
+    const current = schema();
+    return current ? printSchema(current) : "";
+  });
   createEffect(
     () => ({ view: queryView(), current: schema() }),
     ({ view, current }) => {
-      if (view && current) updateSchema(view, current);
+      if (view) updateSchema(view, current);
     },
+  );
+
+  // The Content REST API's paths, from the environment's OpenAPI document as the identity sees it.
+  const openapi = createFetched(
+    () => {
+      const who = identity();
+      if (!SITE_URL || endpoint() !== "rest" || who.kind === "session") return null;
+      return who.kind === "token" ? `token:${who.secret}` : `public:${environment()}`;
+    },
+    async (): Promise<RestSuggestion[]> => {
+      const built = buildRequest({
+        ...requestInput(),
+        draft: {
+          ...draft(),
+          headers: "",
+          rest: { method: "GET", path: "/openapi.json", params: [], body: "" },
+        },
+        context: EMPTY_CONTEXT,
+      });
+      if ("error" in built) throw new Error(built.error);
+      const response = await fetch(built.request.url, { headers: built.request.headers });
+      if (!response.ok) throw new Error("No OpenAPI document");
+      const document: { paths?: Record<string, OpenApiPath> } = await response.json();
+      return Object.entries(document.paths ?? {}).flatMap(([path, item]) =>
+        REST_METHODS.flatMap((method) => {
+          const operation = item[OPENAPI_KEYS[method]];
+          return operation
+            ? [
+                {
+                  method,
+                  path,
+                  summary: operation.summary ?? "",
+                  // Parameters of the path apply to each of its operations.
+                  params: [...(item.parameters ?? []), ...(operation.parameters ?? [])]
+                    .filter((parameter) => parameter.in === "query")
+                    .map((parameter) => parameter.name),
+                },
+              ]
+            : [];
+        }),
+      );
+    },
+  );
+  const restSuggestions = (): RestSuggestion[] =>
+    endpoint() === "managementRest" ? MANAGEMENT_REST_ENDPOINTS : (openapi()?.value ?? []);
+  const restNote = () =>
+    endpoint() !== "rest"
+      ? undefined
+      : identity().kind === "session"
+        ? "Choose an API token or public access to load this environment's paths from its OpenAPI document."
+        : openapi()?.failed
+          ? "The OpenAPI document didn't load for this identity."
+          : undefined;
+
+  const operations = createMemo(() => (isGraphql(endpoint()) ? operationsOf(draft().query) : []));
+  const sessionAllowed = () => endpoint() === "content";
+
+  const send = () => {
+    const target = endpoint();
+    const who = identity();
+    const startedAt = performance.now();
+    const id = (run()?.id ?? 0) + 1;
+    setPanel("response");
+    setHistory(
+      recordHistory(projectId(), {
+        id: `${Date.now()}`,
+        at: Date.now(),
+        endpoint: target,
+        title: titleOf(target, draft()),
+        ranAs: who.kind,
+        draft: draft(),
+        context: context(),
+      }),
+    );
+    if (who.kind === "session") {
+      if (target !== "content") {
+        setRun({
+          id,
+          startedAt,
+          transport: "refused",
+          title: "This API takes API tokens",
+          message:
+            "The Management and REST APIs don't take Studio sessions. Under Run as, choose API token and create a temporary one.",
+        });
+        return true;
+      }
+      const query = applyContext(draft().query, schema(), context());
+      const operation = pickOperation(query, operationName());
+      setRun({
+        id,
+        startedAt,
+        transport: "session",
+        mutation: operation?.kind === "mutation",
+        environmentId: environmentId(),
+        query,
+        variables: draft().variables,
+        operationName: operations().length > 1 ? (operation?.name ?? null) : null,
+        locales: context().locales,
+        stega: context().stega,
+      });
+      return true;
+    }
+    if (!SITE_URL) {
+      setRun({
+        id,
+        startedAt,
+        transport: "refused",
+        title: "The API's address isn't configured",
+        message: "Set VITE_CONVEX_SITE_URL so the Studio knows where the HTTP APIs are served.",
+      });
+      return true;
+    }
+    const built = buildRequest(requestInput());
+    setRun(
+      "error" in built
+        ? {
+            id,
+            startedAt,
+            transport: "refused",
+            title: "The request isn't valid",
+            message: built.error,
+          }
+        : { id, startedAt, transport: "http", request: built.request, graphql: isGraphql(target) },
+    );
+    return true;
+  };
+
+  const tidy = () => {
+    if (isGraphql(endpoint())) {
+      patchDraft({
+        query: prettify(draft().query),
+        variables: prettifyJson(draft().variables),
+        headers: prettifyJson(draft().headers),
+      });
+    } else {
+      patchDraft({
+        headers: prettifyJson(draft().headers),
+        rest: { ...draft().rest, body: prettifyJson(draft().rest.body) },
+      });
+    }
+    return true;
+  };
+
+  const open = (request: SavedRequest, savedId: string | null) => {
+    const target = request.endpoint;
+    const next = { ...drafts(), [target]: draftOf(request, drafts()[target]) };
+    setDrafts(next);
+    localStorage.setItem(storageKey("drafts"), JSON.stringify(next));
+    setContext(contextOf(request));
+    if (request.context?.environment && identity().kind !== "token") {
+      chooseEnvironment(request.context.environment);
+    }
+    setActiveId(savedId);
+    setOperationName(null);
+    void navigate({
+      search: (previous) => ({ ...previous, endpoint: target, saved: savedId ?? undefined }),
+      replace: true,
+    });
+  };
+
+  // A link to a saved query opens it once the list has it.
+  let linked: string | undefined;
+  createEffect(
+    () => ({ id: search().saved, queries: saved.data }),
+    ({ id, queries }) => {
+      if (!id || id === linked) return;
+      linked = id;
+      if (id === activeId()) return;
+      const query = queries.find((candidate) => candidate._id === id);
+      if (query) open(query.request, query._id);
+      else {
+        toast("That saved query isn't available", {
+          description: "It was deleted, or it's personal to someone else.",
+        });
+      }
+    },
+  );
+
+  const update = useConvexMutation(api.savedQueries.update);
+  const persist = useConvexMutation(api.persistedQueries.register);
+  const currentRequest = () => savedRequestOf(endpoint(), draft(), context(), environment());
+  const dirty = () => {
+    const current = active();
+    return current !== null && !sameRequest(current.request, currentRequest());
+  };
+  const save = () => {
+    const current = active();
+    if (!current?.editable) {
+      setSaving(true);
+      return true;
+    }
+    void update({ savedQueryId: current._id, request: currentRequest() }).then(
+      () => toast("Saved", { description: current.name }),
+      (cause) => toast("Couldn't save it", { description: toAppError(cause).message }),
+    );
+    return true;
+  };
+  const linkOf = (query: SavedQuery) =>
+    `${location.origin}/projects/${workspace().project.slug}/playground?saved=${query._id}`;
+
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard.writeText(text);
+    toast(what, { description: "The token is $TESSERA_TOKEN, never the secret." });
+  };
+  /** The request as HTTP for copies: a member's session becomes a token placeholder. */
+  const copyable = () => {
+    const who = identity();
+    const built = buildRequest(
+      requestInput(who.kind === "session" ? { kind: "token", secret: "", label: "" } : who),
+      "$TESSERA_TOKEN",
+    );
+    if ("error" in built) {
+      toast("The request isn't valid", { description: built.error });
+      return null;
+    }
+    return built.request;
+  };
+
+  // Ahead of the editors' own bindings: ⌘↵ is "insert a blank line" in CodeMirror's defaults.
+  const shortcuts = Prec.highest(
+    keymap.of([
+      { key: "Mod-Enter", run: send },
+      { key: "Shift-Mod-p", run: tidy },
+      { key: "Mod-s", run: save },
+    ]),
   );
 
   return (
     // On lg+ the page fills the raised panel exactly: the viewport less the panel's margins and
-    // border (1rem + 2px) and the 3rem header, so only the editors scroll.
-    <div class="flex flex-col gap-5 px-5 pt-7 pb-5 sm:px-8 lg:h-[calc(100svh-4rem-2px)]">
+    // border (1rem + 2px) and the 3rem header, so only the panels scroll.
+    // biome-ignore lint/a11y/noStaticElementInteractions: page-wide shortcuts, also outside the editors
+    <div
+      class={`flex flex-col gap-4 px-5 pt-7 pb-5 sm:px-8 lg:h-[calc(100svh-4rem-2px)] ${CODE_PALETTE}`}
+      onKeyDown={(event) => {
+        // The editors' own keymaps handle these first.
+        if (event.defaultPrevented || !(IS_MAC ? event.metaKey : event.ctrlKey)) return;
+        const handled =
+          event.key === "Enter" ? send() : event.key.toLowerCase() === "s" ? save() : false;
+        if (handled) event.preventDefault();
+      }}
+    >
       <PageHeader
         title="API playground"
-        description="Run GraphQL against this environment as you, so every stage is readable. Query results stay live as content changes."
+        description="Run the Content and Management APIs as you, as an API token or as the public, and keep the queries worth keeping."
         actions={
           <>
-            <SegmentedControl<"result" | "schema">
-              aria-label="Right panel"
-              value={panel()}
-              onValueChange={(next) => next && setPanel(next)}
-            >
-              <SegmentedControlIndicator />
-              <SegmentedControlItem value="result">Result</SegmentedControlItem>
-              <SegmentedControlItem value="schema">Schema</SegmentedControlItem>
-            </SegmentedControl>
+            <Menu>
+              <MenuTrigger data-size="sm" aria-label="Copy as" class="shrink-0">
+                <Icon name="copy" class="size-3.5" />
+                <span class="hidden sm:inline">Copy as</span>
+              </MenuTrigger>
+              <MenuContent align="end" class="min-w-52">
+                <MenuItem
+                  onSelect={() => {
+                    const request = copyable();
+                    if (request) copy(curlOf(request), "cURL command copied");
+                  }}
+                >
+                  <MenuItemIcon>
+                    <Icon name="terminal" class="size-4" />
+                  </MenuItemIcon>
+                  cURL
+                </MenuItem>
+                <MenuItem
+                  onSelect={() => {
+                    const request = copyable();
+                    if (request) copy(fetchCodeOf(request), "fetch code copied");
+                  }}
+                >
+                  <MenuItemIcon>
+                    <Icon name="braces" class="size-4" />
+                  </MenuItemIcon>
+                  JavaScript fetch
+                </MenuItem>
+                <Show when={endpoint() === "content"}>
+                  <MenuItem
+                    onSelect={() =>
+                      copy(
+                        clientCodeOf(requestInput(), CONVEX_URL ?? ""),
+                        "@tessera/client code copied",
+                      )
+                    }
+                  >
+                    <MenuItemIcon>
+                      <Icon name="box" class="size-4" />
+                    </MenuItemIcon>
+                    @tessera/client
+                  </MenuItem>
+                </Show>
+              </MenuContent>
+            </Menu>
+            <div class="flex shrink-0 items-center">
+              <Button
+                size="sm"
+                class="rounded-r-none"
+                onClick={save}
+                aria-keyshortcuts={IS_MAC ? "Meta+S" : "Control+S"}
+              >
+                <Icon name="star" class="size-3.5" />
+                Save
+              </Button>
+              <Menu>
+                <MenuTrigger
+                  data-size="sm"
+                  aria-label="More ways to save"
+                  class="-ml-px w-7 shrink-0 rounded-l-none px-0"
+                >
+                  <Icon name="chevronDown" class="size-3.5" />
+                </MenuTrigger>
+                <MenuContent align="end" class="min-w-56">
+                  <MenuItem onSelect={() => setSaving(true)}>
+                    <MenuItemIcon>
+                      <Icon name="plus" class="size-4" />
+                    </MenuItemIcon>
+                    Save as a new query…
+                  </MenuItem>
+                  <Show when={active()}>
+                    {(current) => (
+                      <MenuItem
+                        onSelect={() => {
+                          void navigator.clipboard.writeText(linkOf(current()));
+                          toast("Link copied", {
+                            description: current().shared
+                              ? "Anyone in the project can open it."
+                              : "Only you can open it: share the query to let others.",
+                          });
+                        }}
+                      >
+                        <MenuItemIcon>
+                          <Icon name="link" class="size-4" />
+                        </MenuItemIcon>
+                        Copy link
+                      </MenuItem>
+                    )}
+                  </Show>
+                  <Show when={endpoint() === "content"}>
+                    <MenuItem
+                      disabled={!playground.data.canPersist}
+                      title={
+                        playground.data.canPersist
+                          ? "Register the query by its SHA-256, so clients can send its id"
+                          : "Registering persisted queries takes the Change settings permission"
+                      }
+                      onSelect={() =>
+                        void persist({
+                          environmentId: environmentId(),
+                          query: draft().query,
+                          name: active()?.name ?? titleOf("content", draft()),
+                        }).then(
+                          (hash) => {
+                            void navigator.clipboard.writeText(hash);
+                            toast("Saved as a persisted query", {
+                              description:
+                                "Its id is copied. Manage it under Settings → Persisted queries.",
+                            });
+                          },
+                          (cause) =>
+                            toast("Couldn't persist it", {
+                              description: toAppError(cause).message,
+                            }),
+                        )
+                      }
+                    >
+                      <MenuItemIcon>
+                        <Icon name="hash" class="size-4" />
+                      </MenuItemIcon>
+                      Save as persisted query
+                    </MenuItem>
+                  </Show>
+                </MenuContent>
+              </Menu>
+            </div>
             <Button
               variant="solid"
-              onClick={run}
+              onClick={send}
               aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}
               aria-label="Run"
             >
@@ -133,76 +723,318 @@ function PlaygroundPage() {
           </>
         }
       />
-      <div class="grid min-h-0 flex-1 gap-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
-        <section aria-label="Request" class={PANEL_CLASS}>
-          <Resizable
-            orientation="vertical"
-            autoSaveId="tessera-playground-request"
-            class="min-h-0 flex-1 rounded-none border-0"
-          >
-            <ResizablePanel id="playground-query" minSize="96px" class="flex min-h-0 flex-col p-0">
-              <PanelHeader icon="braces" title="Query">
-                <span class="text-xs text-muted">GraphQL</span>
-              </PanelHeader>
-              <CodeEditor
-                label="Query"
-                class="min-h-0 flex-1"
-                value={query()}
-                onChange={(next) => {
-                  setQuery(next);
-                  localStorage.setItem(`${storageKey()}:query`, next);
-                }}
-                extensions={[keymap.of([{ key: "Mod-Enter", run }]), graphql()]}
-                onView={setQueryView}
-              />
-            </ResizablePanel>
-            <ResizableHandle
-              aria-label="Resize the variables pane"
-              tabindex="0"
-              class="bg-line hover:bg-brand focus-visible:bg-brand data-[dragging]:bg-brand"
-            />
-            <ResizablePanel
-              id="playground-variables"
-              defaultSize="200px"
-              minSize="96px"
-              collapsible
-              collapsedSize="36px"
-              class="flex min-h-0 flex-col p-0"
-            >
-              <PanelHeader icon="braces" title="Variables">
-                <span class="text-xs text-muted">JSON</span>
-              </PanelHeader>
-              <CodeEditor
-                label="Variables"
-                class="min-h-0 flex-1"
-                value={variables()}
-                onChange={(next) => {
-                  setVariables(next);
-                  localStorage.setItem(`${storageKey()}:variables`, next);
-                }}
-                extensions={[keymap.of([{ key: "Mod-Enter", run }]), json()]}
-              />
-            </ResizablePanel>
-          </Resizable>
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
+        <IconButton
+          icon="panelLeft"
+          label={
+            libraryOpen() ? "Hide saved queries and history" : "Show saved queries and history"
+          }
+          size="sm"
+          class="hidden lg:inline-flex"
+          aria-pressed={libraryOpen() ? "true" : "false"}
+          onClick={() => {
+            const next = !libraryOpen();
+            setLibraryOpen(next);
+            localStorage.setItem("tessera:playground:library", String(next));
+          }}
+        />
+        <SegmentedControl<"content" | "management">
+          aria-label="API"
+          value={endpoint() === "content" || endpoint() === "rest" ? "content" : "management"}
+          onValueChange={(next) =>
+            next &&
+            setEndpoint(
+              next === "content"
+                ? isGraphql(endpoint())
+                  ? "content"
+                  : "rest"
+                : isGraphql(endpoint())
+                  ? "management"
+                  : "managementRest",
+            )
+          }
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="content">Content</SegmentedControlItem>
+          <SegmentedControlItem value="management">Management</SegmentedControlItem>
+        </SegmentedControl>
+        <SegmentedControl<"graphql" | "rest">
+          aria-label="Protocol"
+          value={isGraphql(endpoint()) ? "graphql" : "rest"}
+          onValueChange={(next) =>
+            next &&
+            setEndpoint(
+              next === "graphql"
+                ? endpoint() === "rest" || endpoint() === "content"
+                  ? "content"
+                  : "management"
+                : endpoint() === "content" || endpoint() === "rest"
+                  ? "rest"
+                  : "managementRest",
+            )
+          }
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="graphql">GraphQL</SegmentedControlItem>
+          <SegmentedControlItem value="rest">REST</SegmentedControlItem>
+        </SegmentedControl>
+        <IdentityPicker
+          identity={identity()}
+          onChange={setIdentity}
+          context={playground.data}
+          projectId={projectId()}
+          projectSlug={workspace().project.slug}
+          environmentId={environmentId()}
+          environment={environment()}
+          alias={alias()}
+          permissions={workspace().permissions}
+          sessionAllowed={sessionAllowed()}
+          site={SITE_URL}
+        />
+        <Show when={endpoint() === "content" || endpoint() === "rest"}>
+          <ContextBar
+            endpoint={endpoint()}
+            identity={identity()}
+            playground={playground.data}
+            environment={environment()}
+            onEnvironment={chooseEnvironment}
+            context={context()}
+            onContext={setContext}
+          />
+        </Show>
+      </div>
+      <div
+        class={`grid min-h-0 flex-1 gap-4 ${
+          libraryOpen()
+            ? "lg:grid-cols-[16rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]"
+            : "lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]"
+        }`}
+      >
+        <section
+          aria-label="Saved queries and history"
+          class={`${PANEL_CLASS} order-last h-[26rem] lg:order-none lg:row-span-2 xl:row-span-1 ${libraryOpen() ? "" : "lg:hidden"}`}
+        >
+          <Library
+            saved={saved.data}
+            activeId={active()?._id ?? null}
+            history={history()}
+            canShare={playground.data.canShare}
+            onOpenSaved={(query) => open(query.request, query._id)}
+            onOpenHistory={(item) => {
+              open(savedRequestOf(item.endpoint, item.draft, item.context, environment()), null);
+            }}
+            onClearHistory={() => {
+              clearHistory(projectId());
+              setHistory([]);
+            }}
+            onRestore={(request) => open(request, activeId())}
+            linkOf={linkOf}
+          />
         </section>
-        <section aria-label={panel() === "schema" ? "Schema" : "Result"} class={PANEL_CLASS}>
-          {/* Both stay mounted, so switching panels neither reruns a mutation nor loses timing. */}
-          <div class={panel() === "result" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <ResultPanel request={request()} />
-          </div>
-          <div class={panel() === "schema" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <PanelHeader icon="fileText" title="Schema">
-              <span class="text-xs text-muted">
-                SDL ·{" "}
-                {
-                  Object.keys(schema()?.getTypeMap() ?? {}).filter((name) => !name.startsWith("__"))
-                    .length
-                }{" "}
-                types
-              </span>
+        <section aria-label="Request" class={PANEL_CLASS}>
+          {/* Keyed by the endpoint: each API has its own editors and undo history. */}
+          <For each={[endpoint()]}>
+            {(target) => (
+              <Show
+                when={isGraphql(target)}
+                fallback={
+                  <>
+                    <PanelHeader icon="send" title="Request">
+                      <SavedName query={active()} dirty={dirty()} />
+                      <IconButton
+                        icon="alignLeft"
+                        label="Prettify"
+                        variant="ghost"
+                        size="sm"
+                        onClick={tidy}
+                      />
+                    </PanelHeader>
+                    <RestConsole
+                      base={target === "rest" ? "/rest/v1" : "/management/v1"}
+                      rest={draft().rest}
+                      onChange={(rest) => patchDraft({ rest })}
+                      headers={draft().headers}
+                      onHeaders={(headers) => patchDraft({ headers })}
+                      suggestions={restSuggestions()}
+                      suggestionsNote={restNote()}
+                      onRun={send}
+                      shortcuts={shortcuts}
+                    />
+                  </>
+                }
+              >
+                <Resizable
+                  orientation="vertical"
+                  autoSaveId="tessera-playground-request"
+                  class="min-h-0 flex-1 rounded-none border-0"
+                >
+                  <ResizablePanel
+                    id="playground-query"
+                    minSize="96px"
+                    class="flex min-h-0 flex-col p-0"
+                  >
+                    <PanelHeader icon="braces" title="Query">
+                      <SavedName query={active()} dirty={dirty()} />
+                      <Show when={operations().length > 1}>
+                        <Select<string>
+                          value={pickOperation(draft().query, operationName())?.name ?? ""}
+                          onValueChange={(next) =>
+                            typeof next === "string" && setOperationName(next || null)
+                          }
+                          itemToLabel={(value) => value || "Unnamed operation"}
+                        >
+                          <SelectTrigger
+                            aria-label="Operation to run"
+                            title="Operation to run"
+                            class="h-6 max-w-40 min-w-0 gap-1 px-1.5 text-xs"
+                          >
+                            <SelectValue class="min-w-0 truncate" />
+                            <Icon name="chevronDown" class="size-3 shrink-0 text-muted" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <For each={operations()}>
+                              {(operation) => (
+                                <SelectItem value={operation.name ?? ""}>
+                                  {operation.name ?? "Unnamed operation"}
+                                </SelectItem>
+                              )}
+                            </For>
+                          </SelectContent>
+                        </Select>
+                      </Show>
+                      <IconButton
+                        icon="alignLeft"
+                        label="Prettify"
+                        variant="ghost"
+                        size="sm"
+                        aria-keyshortcuts={IS_MAC ? "Shift+Meta+P" : "Shift+Control+P"}
+                        onClick={tidy}
+                      />
+                    </PanelHeader>
+                    <CodeEditor
+                      label="Query"
+                      class="min-h-0 flex-1"
+                      value={draft().query}
+                      onChange={(query) => patchDraft({ query })}
+                      extensions={[
+                        shortcuts,
+                        graphql(undefined, {
+                          onShowInDocs: (field, type, parentType) => {
+                            const owner = field ? (parentType ?? type) : type;
+                            if (!owner) return;
+                            setDocsTarget(field ? { type: owner, field } : { type: owner });
+                            setPanel("docs");
+                          },
+                        }),
+                        graphqlHover,
+                      ]}
+                      onView={setQueryView}
+                    />
+                  </ResizablePanel>
+                  <ResizableHandle
+                    aria-label="Resize the variables and headers pane"
+                    tabindex="0"
+                    class="bg-line hover:bg-brand focus-visible:bg-brand data-[dragging]:bg-brand"
+                  />
+                  <ResizablePanel
+                    id="playground-variables"
+                    defaultSize="180px"
+                    minSize="96px"
+                    collapsible
+                    collapsedSize="36px"
+                    class="flex min-h-0 flex-col p-0"
+                  >
+                    <div class="flex h-9 shrink-0 items-center gap-1 border-b border-line bg-canvas/50 px-2">
+                      <button
+                        type="button"
+                        class={EDITOR_TAB_CLASS}
+                        aria-pressed={editorTab() === "variables" ? "true" : "false"}
+                        onClick={() => setEditorTab("variables")}
+                      >
+                        Variables
+                      </button>
+                      <button
+                        type="button"
+                        class={EDITOR_TAB_CLASS}
+                        aria-pressed={editorTab() === "headers" ? "true" : "false"}
+                        onClick={() => setEditorTab("headers")}
+                      >
+                        Headers
+                      </button>
+                      <span class="ml-auto text-xs text-muted">JSON</span>
+                    </div>
+                    <div
+                      class={
+                        editorTab() === "variables" ? "flex min-h-0 flex-1 flex-col" : "hidden"
+                      }
+                    >
+                      <CodeEditor
+                        label="Variables"
+                        class="min-h-0 flex-1"
+                        value={draft().variables}
+                        onChange={(variables) => patchDraft({ variables })}
+                        extensions={[
+                          shortcuts,
+                          json(),
+                          ...variablesExtensions(() => untrack(() => draft().query)),
+                        ]}
+                      />
+                    </div>
+                    <div
+                      class={editorTab() === "headers" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
+                    >
+                      <CodeEditor
+                        label="Headers"
+                        class="min-h-0 flex-1"
+                        value={draft().headers}
+                        onChange={(headers) => patchDraft({ headers })}
+                        extensions={[shortcuts, json(), ...headersExtensions]}
+                      />
+                    </div>
+                  </ResizablePanel>
+                </Resizable>
+              </Show>
+            )}
+          </For>
+        </section>
+        <section aria-label="Response and docs" class={PANEL_CLASS}>
+          <div class="flex h-9 shrink-0 items-center gap-2 border-b border-line px-2">
+            <SegmentedControl<"response" | "docs" | "schema">
+              aria-label="Right panel"
+              value={panel()}
+              onValueChange={(next) => next && setPanel(next)}
+              data-size="sm"
+              class="shrink-0"
+            >
+              <SegmentedControlIndicator />
+              <SegmentedControlItem value="response">Response</SegmentedControlItem>
+              <SegmentedControlItem value="docs">Docs</SegmentedControlItem>
+              <SegmentedControlItem value="schema">Schema</SegmentedControlItem>
+            </SegmentedControl>
+            <div class="ml-auto flex min-w-0 items-center gap-2">
+              <Show when={panel() !== "response" && schema()}>
+                {(current) => (
+                  <span class="hidden truncate text-xs text-muted 2xl:inline">
+                    {
+                      Object.keys(current().getTypeMap()).filter((name) => !name.startsWith("__"))
+                        .length
+                    }{" "}
+                    types
+                  </span>
+                )}
+              </Show>
               {/* API-12: copyable SDL, OpenAPI, llms.txt and change feed URLs. */}
               <AgentEndpointsMenu />
-            </PanelHeader>
+            </div>
+          </div>
+          {/* All stay mounted, so switching panels neither reruns a mutation nor loses timing. */}
+          <div class={panel() === "response" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+            <ResponsePanel run={run()} />
+          </div>
+          <div class={panel() === "docs" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+            <DocsExplorer schema={schema()} target={docsTarget()} />
+          </div>
+          <div class={panel() === "schema" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
             <CodeEditor
               label="Schema"
               class="min-h-0 flex-1"
@@ -213,182 +1045,42 @@ function PlaygroundPage() {
           </div>
         </section>
       </div>
-    </div>
-  );
-}
-
-/** The strip at the top of a panel: what it holds, and its status on the right. */
-function PanelHeader(props: { icon: IconName; title: string; children?: JSX.Element }) {
-  return (
-    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-line bg-canvas/50 px-3">
-      <Icon name={props.icon} class="size-3.5 text-muted" />
-      <span class="text-xs font-medium">{props.title}</span>
-      <div class="ml-auto flex min-w-0 items-center gap-2">{props.children}</div>
-    </div>
-  );
-}
-
-function ResultPanel(props: { request: PlaygroundRequest | null }) {
-  return (
-    <Show
-      when={props.request}
-      fallback={
-        <>
-          <PanelHeader icon="terminal" title="Result" />
-          <div class="flex flex-1 items-center justify-center">
-            <EmptyState
-              icon="terminal"
-              title="Run a query to see its result"
-              description="The JSON response shows up here. Query results stay live; mutations run once."
-              action={
-                <span class="flex items-center gap-1 text-xs text-muted">
-                  Press <Kbd>{IS_MAC ? "⌘" : "Ctrl"}</Kbd>
-                  <Kbd>↵</Kbd> in the editor
-                </span>
-              }
-            />
-          </div>
-        </>
-      }
-    >
-      {(request) => (
-        <Loading fallback={<RunningResult />}>
-          <Show when={isMutation(request().query)} fallback={<LiveResult request={request()} />}>
-            {/* Keyed by the request, so each run of a mutation writes once. */}
-            <For each={[request()]}>{(current) => <MutationResult request={current} />}</For>
-          </Show>
-        </Loading>
-      )}
-    </Show>
-  );
-}
-
-function RunningResult() {
-  return (
-    <>
-      <PanelHeader icon="terminal" title="Result">
-        <span class="flex items-center gap-1.5 text-xs text-muted" role="status">
-          <SpinnerIcon class="size-3.5 text-brand" />
-          Running…
-        </span>
-      </PanelHeader>
-      <div class="flex-1" />
-    </>
-  );
-}
-
-/** Whether the request's operation is a mutation; one that doesn't parse runs as a query. */
-function isMutation(query: string): boolean {
-  try {
-    return getOperationAST(parse(query))?.operation === "mutation";
-  } catch {
-    return false;
-  }
-}
-
-/** Runs a mutation once, as the signed-in member, and shows its result. */
-function MutationResult(props: { request: PlaygroundRequest }) {
-  const workspace = useWorkspace();
-  const mutate = useConvexMutation(api.graphql.studioMutate);
-  const [answer, setAnswer] = createSignal<{ body: ExecutionResult; ms: number } | null>(null);
-  onSettled(() => {
-    const { query, variables, startedAt } = props.request;
-    const settle = (body: ExecutionResult) =>
-      setAnswer({ body, ms: Math.round(performance.now() - startedAt) });
-    void mutate({
-      environmentId: workspace().environment._id,
-      query,
-      ...(variables.trim() ? { variables } : {}),
-    })
-      .then((text) => settle(JSON.parse(text)))
-      .catch((error) => settle({ errors: [new GraphQLError(toAppError(error).message)] }));
-  });
-  return (
-    <Show when={answer()} fallback={<RunningResult />}>
-      {(result) => (
-        <ResultView
-          body={result().body}
-          ms={result().ms}
-          note="Mutations run once, as you, with your permissions."
-        />
-      )}
-    </Show>
-  );
-}
-
-function LiveResult(props: { request: PlaygroundRequest }) {
-  const workspace = useWorkspace();
-  const result = useQuery(() =>
-    convexQuery(api.graphql.studio, {
-      environmentId: workspace().environment._id,
-      query: props.request.query,
-      ...(props.request.variables.trim() ? { variables: props.request.variables } : {}),
-    }),
-  );
-  const body = createMemo((): ExecutionResult => JSON.parse(result.data));
-  // The time to the first answer of each run; live updates after it don't change it.
-  const [timing, setTiming] = createSignal<{ startedAt: number; ms: number } | null>(null);
-  createEffect(
-    () => ({ answered: body(), startedAt: props.request.startedAt }),
-    ({ startedAt }) => {
-      if (timing()?.startedAt !== startedAt) {
-        setTiming({ startedAt, ms: Math.round(performance.now() - startedAt) });
-      }
-    },
-  );
-  return (
-    <ResultView
-      body={body()}
-      ms={timing()?.ms}
-      note="Updates when the content it reads changes."
-      live
-    />
-  );
-}
-
-function ResultView(props: {
-  body: ExecutionResult;
-  note: string;
-  ms: number | undefined;
-  live?: boolean;
-}) {
-  const pretty = () => JSON.stringify(props.body, null, 2);
-  const errorCount = () => props.body.errors?.length ?? 0;
-  return (
-    <>
-      <PanelHeader icon="terminal" title="Result">
-        <span class="hidden truncate text-xs text-muted xl:inline">
-          {errorCount() > 0 ? "" : props.note}
-        </span>
-        <Show when={props.ms !== undefined}>
-          <span class="text-xs whitespace-nowrap text-muted tabular-nums">{props.ms} ms</span>
-        </Show>
-        <Show
-          when={errorCount() === 0}
-          fallback={
-            <Badge tone="danger">
-              {errorCount()} {errorCount() === 1 ? "error" : "errors"}
-            </Badge>
-          }
-        >
-          <Badge tone="success">
-            <Show when={props.live} fallback="OK">
-              <span class="relative flex size-1.5">
-                <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                <span class="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-              </span>
-              Live
-            </Show>
-          </Badge>
-        </Show>
-      </PanelHeader>
-      <CodeEditor
-        label="Result"
-        class="min-h-0 flex-1"
-        readOnly
-        value={pretty()}
-        extensions={[json(), EditorView.lineWrapping]}
+      <SaveQueryDialog
+        open={saving()}
+        onOpenChange={setSaving}
+        existing={null}
+        canShare={playground.data.canShare}
+        projectId={projectId()}
+        request={currentRequest}
+        suggestedName={
+          isGraphql(endpoint()) ? (operations()[0]?.name ?? "") : titleOf(endpoint(), draft())
+        }
+        onSaved={(savedQueryId) => {
+          setActiveId(savedQueryId);
+          linked = savedQueryId;
+          void navigate({
+            search: (previous) => ({ ...previous, saved: savedQueryId }),
+            replace: true,
+          });
+        }}
       />
-    </>
+    </div>
+  );
+}
+
+/** The open saved query's name in a panel header, marked when the editors differ from it. */
+function SavedName(props: { query: SavedQuery | null; dirty: boolean }) {
+  return (
+    <Show when={props.query}>
+      {(query) => (
+        <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted" title={query().name}>
+          <Icon name="star" class="size-3 shrink-0" />
+          <span class="min-w-0 truncate">{query().name}</span>
+          <Show when={props.dirty}>
+            <Badge tone="warning">Edited</Badge>
+          </Show>
+        </span>
+      )}
+    </Show>
   );
 }

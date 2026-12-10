@@ -1,5 +1,5 @@
 import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera/core";
-import { ASSET_KINDS, DRAFT_STAGE, schemaOpV } from "@tessera/core";
+import { ASSET_KINDS, DRAFT_STAGE, pairsOfOwner, schemaOpV } from "@tessera/core";
 import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
@@ -176,6 +176,25 @@ function describeSchema(snapshot: SchemaSnapshot) {
           : {}),
         ...(field.config?.allowedComponentIds
           ? { components: field.config.allowedComponentIds.map(name) }
+          : {}),
+        // Two-way references (docs/SCHEMA.md): an inverse field names the field that stores the
+        // links; a field with inverse fields lists them. Writing an inverse field saves the
+        // entries of the owning model.
+        ...(field.config?.inverseOf
+          ? {
+              inverseOf: `${name(field.config.inverseOf.modelId)}.${
+                snapshot.models
+                  .find((other) => other.id === field.config?.inverseOf?.modelId)
+                  ?.fields.find((other) => other.id === field.config?.inverseOf?.fieldId)?.apiId
+              }`,
+            }
+          : {}),
+        ...(pairsOfOwner(snapshot, model.id, field.id).length > 0
+          ? {
+              inverses: pairsOfOwner(snapshot, model.id, field.id).map(
+                (pair) => `${pair.inverseModel.apiId}.${pair.inverse.apiId}`,
+              ),
+            }
           : {}),
         // Remote content (docs/REMOTE-CONTENT.md): what the field reads; remote fields are
         // read-only, external references take {source, type, id, label?}.

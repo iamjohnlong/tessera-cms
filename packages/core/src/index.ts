@@ -24,6 +24,7 @@ export * from "./hierarchy";
 export * from "./ids";
 export * from "./imageUrl";
 export * from "./indexing";
+export * from "./inverse";
 export * from "./ipAllowlist";
 export * from "./jsonSchema";
 export * from "./localizedData";

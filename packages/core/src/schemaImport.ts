@@ -281,13 +281,35 @@ export function planSchemaImport(
     }
   }
 
+  // Every copied field's id first: an inverse field (inverse.ts) names a field of another model.
+  const fieldIdsByModel = new Map<string, Map<string, string>>();
+  for (const element of chosen) {
+    if (element.kind !== "model") continue;
+    const merged =
+      items.get(element.def.id)?.action === "merge"
+        ? target.models.find((candidate) => candidate.id === idMap.get(element.def.id))
+        : undefined;
+    fieldIdsByModel.set(
+      element.def.id,
+      new Map(
+        element.def.fields.map((field) => [
+          field.id,
+          merged?.fields.find((other) => other.apiId === field.apiId)?.id ?? newId("fld"),
+        ]),
+      ),
+    );
+  }
+  for (const [sourceModelId, ids] of fieldIdsByModel) {
+    for (const [sourceFieldId, id] of ids) idMap.set(`${sourceModelId}.${sourceFieldId}`, id);
+  }
+
   for (const element of chosen) {
     if (element.kind !== "model") continue;
     const item = items.get(element.def.id) as SchemaImportItem;
     const modelId = idMap.get(element.def.id) as string;
     const model = element.def;
+    const fieldIds = fieldIdsByModel.get(model.id) as Map<string, string>;
     if (item.action !== "merge") {
-      const fieldIds = new Map(model.fields.map((field) => [field.id, newId("fld")]));
       const groupIds = new Map((model.groups ?? []).map((group) => [group.id, newId("grp")]));
       const suffix = suffixes.get(model.id);
       const { titleFieldId, groups, ...rest } = model;
@@ -313,12 +335,6 @@ export function planSchemaImport(
     }
     // Merge: shared fields keep the existing ones; missing fields (and their groups) are added.
     const current = target.models.find((candidate) => candidate.id === modelId) as ModelDef;
-    const fieldIds = new Map(
-      model.fields.map((field) => [
-        field.id,
-        current.fields.find((other) => other.apiId === field.apiId)?.id ?? newId("fld"),
-      ]),
-    );
     const groupIds = new Map<string, string>();
     for (const group of model.groups ?? []) {
       const match = current.groups?.find((other) => other.apiId === group.apiId);
@@ -417,6 +433,11 @@ function copyField(
     const { rootTermId: _term, ...kept } = config;
     copied = { ...kept };
     if (config.allowedModelIds) copied.allowedModelIds = config.allowedModelIds.map(mapId);
+    // Two-way references: the owning field's copy (ids of other models' fields: `model.field`).
+    if (config.inverseOf) {
+      const { modelId, fieldId } = config.inverseOf;
+      copied.inverseOf = { modelId: mapId(modelId), fieldId: mapId(`${modelId}.${fieldId}`) };
+    }
     if (config.allowedComponentIds) {
       copied.allowedComponentIds = config.allowedComponentIds.map(mapId);
     }

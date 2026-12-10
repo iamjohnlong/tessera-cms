@@ -82,7 +82,7 @@ const AggregateType = new GraphQLObjectType({
 });
 
 /** A connection as its resolvers see it: the page and the count, each loaded when asked for. */
-interface ConnectionSource {
+export interface ConnectionSource {
   scope: QueryScope;
   page: () => Promise<EntryPage>;
   count: () => Promise<{ count: number; capped: boolean }>;
@@ -96,6 +96,23 @@ function lazy<T>(load: () => Promise<T>): () => Promise<T> {
       throw toGraphQLError(error);
     });
     return value;
+  };
+}
+
+/**
+ * What a field of a `<Model>Connection` type resolves to: `model`'s entries matching `args` in
+ * `scope`. The root connections use it, and inverse reference fields (lib/graphqlInverse.ts).
+ */
+export function connectionSource(
+  scope: QueryScope,
+  model: ModelDef,
+  keys: ReadonlyMap<string, FilterKey>,
+  args: PageArgs,
+): ConnectionSource {
+  return {
+    scope,
+    page: lazy(() => findPage(scope, model, keys, args)),
+    count: lazy(() => countEntries(scope, model, keys, args)),
   };
 }
 
@@ -159,11 +176,7 @@ export function connectionField(deps: {
     resolve: (_root, args: PageArgs & Record<string, unknown>, context): ConnectionSource => {
       const scope = deps.scopeOf(context, args);
       context.delivery?.list(model.id);
-      return {
-        scope,
-        page: lazy(() => findPage(scope, model, keys, args)),
-        count: lazy(() => countEntries(scope, model, keys, args)),
-      };
+      return connectionSource(scope, model, keys, args);
     },
   };
 }
