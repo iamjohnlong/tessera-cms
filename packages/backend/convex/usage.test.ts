@@ -217,7 +217,7 @@ describe("usage dashboard", () => {
     const kinds = Object.fromEntries(
       usage.api.kinds.map((kind) => [kind.kind, today(kind.values)]),
     );
-    expect(kinds).toEqual({ graphql: 2, rest: 0, mcp: 0, live: 1 });
+    expect(kinds).toEqual({ graphql: 2, rest: 0, mcp: 0, live: 1, management: 0 });
     expect(usage.api.tokens).toEqual([expect.objectContaining({ label: "Site", total: 3 })]);
     expect(usage.ai.features).toEqual([expect.objectContaining({ key: "assist", total: 13 })]);
     expect(usage.ai.users).toEqual([expect.objectContaining({ label: "owner", total: 13 })]);

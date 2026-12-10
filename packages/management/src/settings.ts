@@ -1,73 +1,5 @@
-import type { ContentRule, FieldAccess, SchemaOp, SchemaSnapshot } from "@tessera/core";
-
-/** Where the CLI talks to: the deployment's HTTP actions URL and an API token. */
-export interface Remote {
-  url: string;
-  token: string;
-}
-
-export interface RemoteSchema {
-  project: string | null;
-  environment: string;
-  schemaVersion: number;
-  snapshot: SchemaSnapshot;
-}
-
-/** An error the management API answered with: its code, message and details. */
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly details?: unknown,
-  ) {
-    super(message);
-  }
-}
-
-/** Calls the management API as the token; answers that aren't 2xx throw an ApiError. */
-export async function call<T>(remote: Remote, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(new URL(path, remote.url), {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${remote.token}`,
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
-  });
-  const text = await response.text();
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    body = undefined;
-  }
-  if (!response.ok) {
-    const error =
-      typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
-    if (typeof error === "object" && error !== null && "code" in error && "message" in error) {
-      throw new ApiError(
-        response.status,
-        String(error.code),
-        String(error.message),
-        "details" in error ? error.details : undefined,
-      );
-    }
-    throw new ApiError(response.status, "HTTP_ERROR", `${response.status} ${text.slice(0, 200)}`);
-  }
-  return body as T;
-}
-
-export const fetchSchema = (remote: Remote) => call<RemoteSchema>(remote, "/management/v1/schema");
-
-export const applyPlan = (
-  remote: Remote,
-  plan: { baseSchemaVersion: number; ops: SchemaOp[]; title: string; confirmDestructive: boolean },
-) =>
-  call<{ changesetId: string; schemaVersion: number }>(remote, "/management/v1/schema/apply", {
-    method: "POST",
-    body: JSON.stringify(plan),
-  });
+import type { ContentRule, FieldAccess } from "@tessera/core";
+import { call, type Remote } from "./http";
 
 /** Settings sections config as code manages, in the order changes are applied. */
 export const SETTINGS_SECTIONS = [
@@ -77,6 +9,7 @@ export const SETTINGS_SECTIONS = [
   "webhooks",
   "workflows",
   "previewUrls",
+  "validators",
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
@@ -121,6 +54,8 @@ export interface RemoteWorkflowStep {
   editable: boolean;
   returnToStepId?: string;
   publishStages: string[];
+  /** Per-locale workflows: the locales the step applies to; absent: every locale. */
+  locales?: string[];
 }
 export interface RemoteWorkflow {
   id: string;
@@ -128,12 +63,24 @@ export interface RemoteWorkflow {
   modelIds: string[];
   overrideRoleKeys: string[];
   steps: RemoteWorkflowStep[];
+  /** The locales the workflow governs; absent: every locale (docs/WORKFLOWS.md). */
+  locales?: string[];
+  /** Whether each locale moves through the steps on its own. */
+  perLocale?: boolean;
 }
 export interface RemotePreviewUrl {
   id: string;
   modelId: string;
   name: string;
   template: string;
+}
+/** A custom validator (docs/CUSTOM-VALIDATORS.md); its id is `cvl_` and 12 of a-z0-9. */
+export interface RemoteValidator {
+  id: string;
+  name: string;
+  description?: string;
+  source: string;
+  runOn: { draft: boolean; publish: boolean };
 }
 
 /** The environment's settings (`GET /management/v1/settings`), with a hash per section. */
@@ -148,6 +95,7 @@ export interface RemoteSettings {
     webhooks: RemoteWebhook[];
     workflows: RemoteWorkflow[];
     previewUrls: RemotePreviewUrl[];
+    validators: RemoteValidator[];
   };
   /** The project's system role keys (owner, editor…). */
   systemRoles: string[];
@@ -178,7 +126,10 @@ export type SettingsChange =
   | { section: "workflows"; action: "remove"; id: string }
   | { section: "previewUrls"; action: "create"; modelId: string; name: string; template: string }
   | { section: "previewUrls"; action: "update"; id: string; name: string; template: string }
-  | { section: "previewUrls"; action: "remove"; id: string };
+  | { section: "previewUrls"; action: "remove"; id: string }
+  // A create names the new validator's id, so the schema of the same plan can refer to it.
+  | ({ section: "validators"; action: "create" | "update" } & RemoteValidator)
+  | { section: "validators"; action: "remove"; id: string };
 
 export const fetchSettings = (remote: Remote) =>
   call<RemoteSettings>(remote, "/management/v1/settings");

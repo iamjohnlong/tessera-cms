@@ -74,9 +74,13 @@ describe("MCP server", () => {
       "list_terms",
       "find_entries",
       "get_entry",
+      "list_releases",
+      "list_assets",
+      "get_asset",
     ]);
+    // A tool beyond the token's permissions: 403 insufficient_scope (docs/MCP.md).
     const denied = await rpc("tools/call", { name: "create_entry", arguments: {} });
-    expect(denied.error.code).toBe(-32602);
+    expect(denied.error.code).toBe(-32003);
   });
 
   it("reads and writes content through the same rules as the APIs", async () => {

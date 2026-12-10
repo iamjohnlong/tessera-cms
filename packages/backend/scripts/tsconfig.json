@@ -5,5 +5,5 @@
     "rewriteRelativeImportExtensions": false,
     "types": ["node"]
   },
-  "include": ["./**/*"]
+  "include": ["./**/*", "../convex/lib/wasm.d.ts"]
 }

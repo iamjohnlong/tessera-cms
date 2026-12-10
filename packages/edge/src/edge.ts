@@ -23,6 +23,11 @@ export interface Env {
   /** Purge bookkeeping; without it the purge endpoint answers 501. */
   PURGE_TAGS?: KVNamespace;
   ORIGIN_TIMEOUT_MS?: string;
+  /**
+   * Shared with the deployment's `TESSERA_PROXY_SECRET`: with it, the Worker tells the origin
+   * each client's address (`X-Tessera-Client-IP`), which API tokens' IP allowlists check.
+   */
+  PROXY_SECRET?: string;
 }
 
 /** The Cache API surface the Worker uses (`caches.default`). */
@@ -46,6 +51,8 @@ const KEY_HEADERS = [
   "X-Tessera-Environment",
   "X-Tessera-Stega",
   "X-Tessera-Source-Map",
+  // The locale chain of reads without a `locale(s)` argument (L10N-02).
+  "Tessera-Locales",
 ];
 /** Statuses worth keeping: content, and the redirects of stable asset URLs. */
 const STORABLE = new Set([200, 301, 302, 307, 308]);
@@ -199,6 +206,15 @@ async function toOrigin(
   const headers = new Headers(request.headers);
   headers.delete("Host");
   headers.set("X-Forwarded-Host", incoming.host);
+  // IP allowlists (backend lib/tokenIp.ts): the client's address, vouched for by the shared
+  // secret; whatever the client sent under these names is dropped.
+  headers.delete("X-Tessera-Client-IP");
+  headers.delete("X-Tessera-Proxy-Secret");
+  const clientIp = request.headers.get("CF-Connecting-IP");
+  if (env.PROXY_SECRET && clientIp) {
+    headers.set("X-Tessera-Client-IP", clientIp);
+    headers.set("X-Tessera-Proxy-Secret", env.PROXY_SECRET);
+  }
   // A copy to store needs the whole body; the client's own conditional is answered here.
   if (request.method === "GET") {
     headers.delete("If-None-Match");

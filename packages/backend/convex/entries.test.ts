@@ -106,9 +106,11 @@ describe("entries", () => {
     const first = await createPost({ title: "One", slug: "same" });
     const second = await createPost({ title: "Two", slug: "same" });
     await owner.mutation(api.entries.publish, { entryId: first });
-    expect(await errorCode(owner.mutation(api.entries.publish, { entryId: second }))).toBe(
-      "UNIQUE_VIOLATION",
-    );
+    const taken = await owner.mutation(api.entries.publish, { entryId: second }).catch((e) => e);
+    expect(taken instanceof ConvexError ? taken.data : taken).toMatchObject({
+      code: "VALIDATION_FAILED",
+      details: { errors: [{ path: "slug", code: "unique" }] },
+    });
 
     const filtered = await listPosts("PUBLISHED", { field: "slug", op: "eq", value: "same" });
     expect(filtered.page.map((item) => item.id)).toEqual([first]);

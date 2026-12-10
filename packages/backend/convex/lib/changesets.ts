@@ -11,8 +11,10 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
+import { assertValidatorsExist } from "./customValidators";
 import { cacheTag, enqueuePurge } from "./delivery";
 import { fail } from "./errors";
+import { assertMigrationTargets, scheduleMigrationFills } from "./migrationValues";
 import { assertRemoteFields } from "./remoteContent";
 import { loadSnapshot, saveSnapshot } from "./snapshot";
 
@@ -53,6 +55,10 @@ export async function proposeChangeset(
   const after = applyOrFail(snapshot, ops);
   // Remote fields name a source and type of this environment (lib/remoteContent.ts).
   await assertRemoteFields(ctx, environment._id, after);
+  // Custom validators: fields name ones this environment has (lib/customValidators.ts).
+  await assertValidatorsExist(ctx, environment._id, after);
+  // Migration values (FS-05): entries and assets they name exist (lib/migrationValues.ts).
+  await assertMigrationTargets(ctx, environment._id, after, ops);
   return await ctx.db.insert("schemaChangesets", {
     projectId: environment.projectId,
     environmentId: environment._id,
@@ -112,6 +118,8 @@ export async function applyChangeset(
     details: { title: changeset.title, opCount: changeset.ops.length, schemaVersion },
   });
   await scheduleMaintenance(ctx, environment._id, before, after);
+  // Migration values (FS-05): fill existing entries without a value (convex/fieldMigrations.ts).
+  await scheduleMigrationFills(ctx, environment._id, after, changeset.ops);
   // CDN purges (lib/delivery.ts): the API's shape changed, so every cached read may have.
   await enqueuePurge(ctx, environment._id, [cacheTag.environment(environment._id)], "schema.apply");
   return { schemaVersion };

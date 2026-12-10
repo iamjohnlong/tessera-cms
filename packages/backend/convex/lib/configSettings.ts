@@ -12,10 +12,13 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { createPreviewUrl, removePreviewUrl, updatePreviewUrl } from "../previews";
 import { createRole, removeRole, updateRole } from "../roles";
 import { createStage, removeStage, reorderStages, updateStage } from "../stages";
+import { removeValidator, saveValidator } from "../validators";
 import { createWebhook, removeWebhook, updateWebhook } from "../webhooks";
 import { createWorkflow, removeWorkflow, updateWorkflow } from "../workflows";
 import type { Access } from "./access";
 import { hashToken } from "./apiTokens";
+import { loadValidators } from "./customValidators";
+import { validatorRunOnV } from "./customValidatorsSchema";
 import { setLocales } from "./environments";
 import { fail } from "./errors";
 import { projectRoles } from "./roles";
@@ -35,6 +38,8 @@ export const SETTINGS_SECTIONS = [
   "webhooks",
   "workflows",
   "previewUrls",
+  // Custom validators (FS-07, convex/validators.ts).
+  "validators",
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
@@ -46,6 +51,7 @@ const SECTION_PERMISSION: Record<SettingsSection, Permission> = {
   webhooks: "settings:write",
   workflows: "settings:write",
   previewUrls: "settings:write",
+  validators: "schema:write",
 };
 
 /** An environment's settings, by section, as `GET /management/v1/settings` returns them. */
@@ -84,6 +90,13 @@ export interface Settings {
     steps: WorkflowStep[];
   }[];
   previewUrls: { id: string; modelId: string; name: string; template: string }[];
+  validators: {
+    id: string;
+    name: string;
+    description?: string;
+    source: string;
+    runOn: { draft: boolean; publish: boolean };
+  }[];
 }
 
 /** The environment's settings, by section; ids are the stored ones. */
@@ -91,7 +104,7 @@ export async function readSettings(
   ctx: QueryCtx,
   environment: Doc<"environments">,
 ): Promise<Settings> {
-  const [roles, webhooks, workflows, previewUrls] = await Promise.all([
+  const [roles, webhooks, workflows, previewUrls, validators] = await Promise.all([
     projectRoles(ctx, environment.projectId),
     // `tessera listen` sessions are temporary, not configuration.
     ctx.db
@@ -107,6 +120,7 @@ export async function readSettings(
       .query("previewUrls")
       .withIndex("by_env_model", (q) => q.eq("environmentId", environment._id))
       .take(500),
+    loadValidators(ctx, environment._id),
   ]);
   return {
     locales: {
@@ -154,6 +168,8 @@ export async function readSettings(
       modelIds: workflow.modelIds,
       overrideRoleKeys: workflow.overrideRoleKeys,
       steps: workflow.steps,
+      ...(workflow.locales ? { locales: workflow.locales } : {}),
+      ...(workflow.perLocale ? { perLocale: true } : {}),
     })),
     previewUrls: previewUrls.map(({ _id, modelId, name, template }) => ({
       id: _id,
@@ -161,6 +177,16 @@ export async function readSettings(
       name,
       template,
     })),
+    // By name, as the Studio lists them.
+    validators: validators
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(({ validatorId, name, description, source, runOn }) => ({
+        id: validatorId,
+        name,
+        ...(description ? { description } : {}),
+        source,
+        runOn,
+      })),
   };
 }
 
@@ -200,6 +226,16 @@ const workflowFieldsV = {
   modelIds: v.array(v.string()),
   overrideRoleKeys: v.array(v.string()),
   steps: v.array(workflowStepV),
+  locales: v.optional(v.array(v.string())),
+  perLocale: v.optional(v.boolean()),
+};
+
+const validatorFieldsV = {
+  id: v.string(),
+  name: v.string(),
+  description: v.optional(v.string()),
+  source: v.string(),
+  runOn: validatorRunOnV,
 };
 
 /** One change `tessera apply` makes, run in the order sent. */
@@ -254,6 +290,11 @@ export const settingsChangeV = v.union(
     template: v.string(),
   }),
   v.object({ section: v.literal("previewUrls"), action: v.literal("remove"), id: v.string() }),
+  // Custom validators: a create names the new validator's id (`cvl_…`), so the schema the
+  // same plan applies can refer to it.
+  v.object({ section: v.literal("validators"), action: v.literal("create"), ...validatorFieldsV }),
+  v.object({ section: v.literal("validators"), action: v.literal("update"), ...validatorFieldsV }),
+  v.object({ section: v.literal("validators"), action: v.literal("remove"), id: v.string() }),
 );
 export type SettingsChange = Infer<typeof settingsChangeV>;
 
@@ -381,6 +422,23 @@ export async function applySettings(
           const workflow = await rowOf(ctx, "workflows", environment._id, change.id);
           await updateWorkflow(ctx, workflow, actorId, fields);
         }
+        break;
+      }
+      case "validators": {
+        if (change.action === "remove") {
+          await removeValidator(ctx, environment, actorId, change.id);
+          break;
+        }
+        const { id, name, description, source, runOn } = change;
+        const input = { name, description, source, runOn };
+        await saveValidator(
+          ctx,
+          environment,
+          actorId,
+          change.action === "create"
+            ? { ...input, newValidatorId: id }
+            : { ...input, validatorId: id },
+        );
         break;
       }
       case "previewUrls": {

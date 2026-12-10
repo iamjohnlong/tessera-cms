@@ -29,6 +29,24 @@ catalog:
   "@convex-dev/rate-limiter": 0.4.3
   # Sends Convex Auth's magic-link emails
   "@convex-dev/resend": 0.2.10
+  # Geo queries on location fields (FT-11, docs/GEO.md): the Geospatial component
+  "@convex-dev/geospatial": 0.2.2
+  # Asset storage on Cloudflare R2 or any S3-compatible store (AST-01, docs/ASSETS.md): the R2
+  # component, plus the S3 client and presigner it uses, for multipart uploads and signed GETs
+  "@convex-dev/r2": 0.11.0
+  "@aws-sdk/client-s3": 3.1187.0
+  "@aws-sdk/s3-request-presigner": 3.1187.0
+  # Streaming SHA-256 of large R2 objects (Web Crypto only hashes whole buffers)
+  "@noble/hashes": 2.5.0
+  # The R2 component's retried deletes; tests register it (its own test helper misnames it)
+  "@convex-dev/action-retrier": 0.3.2
+  # Custom validators (FS-07, docs/CUSTOM-VALIDATORS.md): QuickJS (WASM) as the sandbox, and
+  # Sucrase to strip TypeScript from their source
+  quickjs-emscripten-core: 0.32.0
+  "@jitl/quickjs-ng-wasmfile-release-sync": 0.32.0
+  sucrase: 3.35.1
+  # JSON Schema validation of json fields (FT-09): no eval or new Function, so it runs in Convex
+  "@cfworker/json-schema": 4.1.8
   "@edge-runtime/vm": 5.0.0
   # Loads .wasm imports as WebAssembly.Module (Convex Auth's Argon2id) in tests; by the Convex Auth maintainers.
   vite-plugin-wasm-module: 0.0.0
@@ -91,7 +109,16 @@ catalog:
   codemirror: 6.0.2
   "@codemirror/autocomplete": 6.20.4
   "@codemirror/commands": 6.11.2
+  "@codemirror/lang-javascript": 6.2.5
   "@codemirror/lang-json": 6.0.2
+  # Code fields (FT-19): syntax highlighting per language, loaded on demand
+  "@codemirror/lang-css": 6.3.1
+  "@codemirror/lang-html": 6.4.12
+  "@codemirror/lang-markdown": 6.5.3
+  "@codemirror/lang-python": 6.2.1
+  "@codemirror/lang-sql": 6.10.0
+  "@codemirror/lang-yaml": 6.1.3
+  "@codemirror/legacy-modes": 6.5.5
   "@codemirror/language": 6.13.1
   "@codemirror/lint": 6.9.8
   "@codemirror/state": 6.7.6
@@ -121,6 +148,9 @@ catalog:
   # their own React (an optional peer dependency).
   react: 19.3.1
   "@types/react": 19.3.3
+  # Client rich text renderers (packages/client/src/react.ts) render to a string in tests.
+  react-dom: 19.3.1
+  "@types/react-dom": 19.3.0
 
 minimumReleaseAgeExclude:
   - "@fontsource-variable/inter@5.3.1"

@@ -65,6 +65,8 @@ Tasks on entries your [content permissions](./PERMISSIONS.md) don't let you read
 | Task is overdue          | The same people, once per due date                                     |
 | Completed your task      | The creator, when someone else completes it                            |
 
+Each person chooses, per kind, whether notifications reach them in the bell, also by email, or not at all, and can get emails as a daily digest: see [NOTIFICATIONS.md](./NOTIFICATIONS.md).
+
 Due-date reminders come from a daily job at 07:00 UTC: it reminds of open tasks due in the next 24 hours and of those already past due. Moving a due date earns its reminders again.
 
 Creating, editing, completing, reopening and deleting tasks are recorded in the audit log (**Settings → Audit log**, `task.*` actions), and the `task.create` and `task.complete` [webhook events](./WEBHOOKS.md) go out for them. The functions are `tasks.create`, `tasks.update`, `tasks.setDone`, `tasks.remove`, `tasks.list` and `tasks.forEntry`.

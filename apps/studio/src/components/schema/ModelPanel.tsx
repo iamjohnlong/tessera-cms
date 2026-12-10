@@ -431,6 +431,15 @@ export function ModelDetail(props: { model: ModelDef }) {
                         <Show when={props.model.titleFieldId === field.id}>
                           <Badge tone="info">Title</Badge>
                         </Show>
+                        {/* Deprecation (FS-08): the field still works, its API marks it. */}
+                        <Show when={field.deprecated}>
+                          <span title={field.deprecationReason ?? "Deprecated"}>
+                            <Badge tone="warning">
+                              <Icon name="triangleAlert" class="size-3" />
+                              Deprecated
+                            </Badge>
+                          </span>
+                        </Show>
                       </div>
                       <span class="truncate font-mono text-xs text-muted" title={field.apiId}>
                         {field.apiId}
@@ -508,6 +517,18 @@ function FieldSettings(props: { field: FieldDef }) {
         <span class={SETTING_CLASS} title="Variants can give it their own value">
           Variant
         </span>
+      </Show>
+      <Show when={props.field.config?.slugTemplate}>
+        <span class={SETTING_CLASS}>Template</span>
+      </Show>
+      <Show when={props.field.config?.jsonSchema}>
+        <span class={SETTING_CLASS}>JSON Schema</span>
+      </Show>
+      <Show when={props.field.config?.codeLanguage}>
+        {(language) => <span class={SETTING_CLASS}>{language()}</span>}
+      </Show>
+      <Show when={props.field.config?.assetRules}>
+        <span class={SETTING_CLASS}>Asset rules</span>
       </Show>
     </>
   );

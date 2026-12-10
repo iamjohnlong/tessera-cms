@@ -14,6 +14,7 @@ import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { setAssetTags } from "./assetLibrary";
 import { audit } from "./audit";
+import { loadValidators } from "./customValidators";
 import { NEUTRAL_LOCALE, writeDocument } from "./entryStore";
 import { assertNameFree } from "./environments";
 import { fail } from "./errors";
@@ -143,6 +144,9 @@ export async function startClone(
   }
   await insertCopies(ctx, "taxonomies", taxonomies, environmentId, projectId);
   await insertCopies(ctx, "taxonomyTerms", terms, environmentId, projectId);
+  // Custom validators: the copied fields name them (lib/customValidators.ts).
+  const validators = await loadValidators(ctx, source._id);
+  await insertCopies(ctx, "customValidators", validators, environmentId, projectId);
   const [glossaries, brandKits, publicAccess, workflows, previewUrls, views, freezes] =
     await Promise.all([
       ctx.db
@@ -349,6 +353,10 @@ export async function cloneBatch(
       });
       const created = asset.tags?.length ? await ctx.db.get(assetId) : null;
       if (created) await setAssetTags(ctx, created, asset.tags ?? []);
+      // A copy of an image still being checked for a location gets its own check.
+      if (asset.locationCheck === "pending") {
+        await ctx.scheduler.runAfter(0, internal.assets.analyze, { assetId });
+      }
       await map.save("asset", _id, assetId);
       copied.assets += 1;
     }
@@ -380,6 +388,20 @@ export async function cloneBatch(
         ...(entry.position !== undefined ? { position: entry.position } : {}),
       });
       await map.save("entry", entry._id, entryId);
+      // Per-locale workflows: the entry's step in each locale (lib/workflows.ts).
+      const localeSteps = await ctx.db
+        .query("entryLocaleSteps")
+        .withIndex("by_entry_locale", (q) => q.eq("entryId", entry._id))
+        .collect();
+      for (const { locale, stepId } of localeSteps) {
+        await ctx.db.insert("entryLocaleSteps", {
+          projectId: clone.projectId,
+          environmentId: target,
+          entryId,
+          locale,
+          stepId,
+        });
+      }
       copied.entries += 1;
     }
     return page.isDone
@@ -447,6 +469,8 @@ export async function cloneBatch(
           userId: doc.updatedBy,
           now: doc.updatedAt,
           ...(doc.publishedAt !== undefined ? { publishedAt: doc.publishedAt } : {}),
+          // Slug templates: cloned slugs keep following their template (lib/slugTemplates.ts).
+          ...(doc.slugOutputs !== undefined ? { slugOutputs: doc.slugOutputs } : {}),
         });
         copied.documents += 1;
       }

@@ -1,14 +1,22 @@
 import {
+  type AssetRules,
+  CODE_LANGUAGES,
   FIELD_TYPES,
   type FieldCondition,
   type FieldConfig,
   type FieldDef,
   type FieldType,
+  GEO_INDEXABLE_TYPES,
   INDEXABLE_TYPES,
+  jsonSchemaProblem,
   type ModelDef,
   NON_LOCALIZABLE_TYPES,
   newId,
+  renderSlugTemplate,
   SEARCHABLE_TYPES,
+  slugTemplateFromApiIds,
+  slugTemplatePieces,
+  slugTemplateToApiIds,
   toFieldApiId,
   UNIQUE_CAPABLE_TYPES,
   VARIANT_CAPABLE_TYPES,
@@ -21,6 +29,7 @@ import {
   NumberField,
   SelectField,
   SwitchField,
+  TextAreaField,
   TextField,
 } from "@tessera/ui";
 import { isStegaField } from "@tessera/visual-editing/stega";
@@ -31,6 +40,7 @@ import { TermSelectField } from "~/components/taxonomies/TermPicker";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { ConditionsSection } from "./ConditionBuilder";
+import { CustomValidatorsSection } from "./CustomValidatorsField";
 import { GROUP_KIND_META, TYPE_GROUPS, TYPE_LABELS, TYPE_META } from "./labels";
 import { IssueList, useSchemaEdit } from "./schemaEdit";
 import { FormSection, SchemaDrawer, TypeChip } from "./schemaUi";
@@ -44,6 +54,28 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   displayName: string;
   apiId: string;
   description: string;
+  /** FS-06: the empty input's hint, and what AI writers are told (they fall back to help text). */
+  placeholder: string;
+  aiInstructions: string;
+  /** FS-08. */
+  deprecated: boolean;
+  deprecationReason: string;
+  /** Slug fields (FT-04): the template by apiId, like `{category.slug}/{title}`. */
+  slugTemplate: string;
+  /** JSON fields (FT-09): the JSON Schema's text. */
+  jsonSchema: string;
+  /** Code fields (FT-19). */
+  codeLanguage: string | null;
+  /** Asset fields (FS-03): sizes in KB, dimensions in pixels, ratio like 16:9. */
+  minKb: number | null;
+  maxKb: number | null;
+  minWidth: number | null;
+  maxWidth: number | null;
+  minHeight: number | null;
+  maxHeight: number | null;
+  aspectRatio: string;
+  /** FS-05: what existing entries without a value get when the field becomes required. */
+  migrationValue: string;
   required: boolean;
   unique: boolean;
   localized: boolean;
@@ -56,6 +88,8 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   allowedModelIds: string[];
   allowedComponentIds: string[];
   allowedMimeTypes: string[];
+  /** Rich text fields (docs/RICH-TEXT.md): library assets may be embedded. */
+  allowAssetEmbeds: boolean;
   enumerationId: string | null;
   slugSourceFieldId: string | null;
   /** Taxonomy fields (docs/TAXONOMIES.md). */
@@ -69,6 +103,8 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
   min: number | null;
   max: number | null;
   pattern: string;
+  /** Custom validators (docs/CUSTOM-VALIDATORS.md), by id (`cvl_…`). */
+  customValidators: string[];
   groupId: string;
   /** Conditional fields (ConditionBuilder.tsx). */
   showWhen: FieldCondition | null;
@@ -88,16 +124,38 @@ const STRING_LIKE: Partial<Record<FieldType, true>> = {
   text: true,
   markdown: true,
   slug: true,
+  code: true,
   email: true,
   url: true,
 };
 
-function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormValues {
+function toFormValues(
+  field: FieldDef | undefined,
+  isTitle: boolean,
+  /** The field's slug template by apiId (slugTemplateToApiIds). */
+  slugTemplate = "",
+): FieldFormValues {
+  const rules = field?.config?.assetRules;
   return {
     type: field?.type ?? "string",
     displayName: field?.displayName ?? "",
     apiId: field?.apiId ?? "",
     description: field?.description ?? "",
+    placeholder: field?.placeholder ?? "",
+    aiInstructions: field?.aiInstructions ?? "",
+    deprecated: field?.deprecated ?? false,
+    deprecationReason: field?.deprecationReason ?? "",
+    slugTemplate,
+    jsonSchema: field?.config?.jsonSchema ?? "",
+    codeLanguage: field?.config?.codeLanguage ?? null,
+    minKb: rules?.minBytes === undefined ? null : rules.minBytes / 1000,
+    maxKb: rules?.maxBytes === undefined ? null : rules.maxBytes / 1000,
+    minWidth: rules?.minWidth ?? null,
+    maxWidth: rules?.maxWidth ?? null,
+    minHeight: rules?.minHeight ?? null,
+    maxHeight: rules?.maxHeight ?? null,
+    aspectRatio: rules?.aspectRatio ?? "",
+    migrationValue: "",
     required: field?.required ?? false,
     unique: field?.unique ?? false,
     localized: field?.localized ?? false,
@@ -109,6 +167,7 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     allowedModelIds: field?.config?.allowedModelIds ?? [],
     allowedComponentIds: field?.config?.allowedComponentIds ?? [],
     allowedMimeTypes: field?.config?.allowedMimeTypes ?? [],
+    allowAssetEmbeds: field?.config?.allowAssetEmbeds ?? false,
     enumerationId: field?.config?.enumerationId ?? null,
     slugSourceFieldId: field?.config?.slugSourceFieldId ?? null,
     taxonomyId: field?.config?.taxonomyId ?? null,
@@ -120,6 +179,7 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     min: field?.validations?.min ?? null,
     max: field?.validations?.max ?? null,
     pattern: field?.validations?.pattern?.regex ?? "",
+    customValidators: field?.validations?.custom ?? [],
     groupId: field?.groupId ?? NO_GROUP,
     showWhen: field?.config?.showWhen ?? null,
     requiredWhen: field?.config?.requiredWhen ?? null,
@@ -127,6 +187,37 @@ function toFormValues(field: FieldDef | undefined, isTitle: boolean): FieldFormV
     remoteType: field?.config?.remoteType ?? null,
     remoteRequest: field?.config?.remoteRequest ?? null,
   };
+}
+
+/**
+ * The migration value typed in the drawer (FS-05) as the API takes it: JSON for lists and
+ * structured types, numbers, true/false, or the text as is (ids, enum and term apiIds). Null when
+ * it's empty; the server checks it fits the field.
+ */
+function parseMigrationValue(
+  values: FieldFormValues,
+): { value: unknown } | { problem: string } | null {
+  const text = values.migrationValue.trim();
+  if (!text) return null;
+  if (values.list || ["json", "location", "richText", "externalReference"].includes(values.type)) {
+    try {
+      return { value: JSON.parse(text) };
+    } catch {
+      return { problem: "Write the value to fill existing entries with as JSON" };
+    }
+  }
+  if (values.type === "int" || values.type === "float") {
+    const number = Number(text);
+    return Number.isFinite(number)
+      ? { value: number }
+      : { problem: "The value to fill existing entries with must be a number" };
+  }
+  if (values.type === "boolean") {
+    return text === "true" || text === "false"
+      ? { value: text === "true" }
+      : { problem: "The value to fill existing entries with must be true or false" };
+  }
+  return { value: values.migrationValue };
 }
 
 /**
@@ -140,6 +231,7 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     min: _c,
     max: _d,
     pattern,
+    custom: _e,
     ...kept
   } = base?.validations ?? {};
   const validations: Validations = { ...kept };
@@ -149,18 +241,41 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
   if (values.max !== null) validations.max = values.max;
   const regex = values.pattern.trim();
   if (regex) validations.pattern = pattern?.regex === regex ? pattern : { regex };
+  if (values.customValidators.length > 0) validations.custom = values.customValidators;
   const config: FieldConfig = {};
   if (values.type === "reference") config.allowedModelIds = values.allowedModelIds;
   if (values.type === "richText" && values.allowedModelIds.length > 0) {
     config.allowedModelIds = values.allowedModelIds;
+  }
+  // Rich text embeds (docs/RICH-TEXT.md): components, and assets of the allowed file types.
+  if (values.type === "richText" && values.allowedComponentIds.length > 0) {
+    config.allowedComponentIds = values.allowedComponentIds;
+  }
+  if (values.type === "richText" && values.allowAssetEmbeds) {
+    config.allowAssetEmbeds = true;
+    if (values.allowedMimeTypes.length > 0) config.allowedMimeTypes = values.allowedMimeTypes;
   }
   if (values.type === "component") config.allowedComponentIds = values.allowedComponentIds;
   if (values.type === "asset" && values.allowedMimeTypes.length > 0) {
     config.allowedMimeTypes = values.allowedMimeTypes;
   }
   if (values.type === "enum" && values.enumerationId) config.enumerationId = values.enumerationId;
-  if (values.type === "slug" && values.slugSourceFieldId) {
+  if (values.type === "slug" && values.slugSourceFieldId && !values.slugTemplate.trim()) {
     config.slugSourceFieldId = values.slugSourceFieldId;
+  }
+  // The slug template is turned into field ids by the drawer, which knows the model.
+  if (values.type === "json" && values.jsonSchema.trim()) config.jsonSchema = values.jsonSchema;
+  if (values.type === "code" && values.codeLanguage) config.codeLanguage = values.codeLanguage;
+  if (values.type === "asset" || (values.type === "richText" && values.allowAssetEmbeds)) {
+    const rules: AssetRules = {};
+    if (values.minKb !== null) rules.minBytes = Math.round(values.minKb * 1000);
+    if (values.maxKb !== null) rules.maxBytes = Math.round(values.maxKb * 1000);
+    if (values.minWidth !== null) rules.minWidth = values.minWidth;
+    if (values.maxWidth !== null) rules.maxWidth = values.maxWidth;
+    if (values.minHeight !== null) rules.minHeight = values.minHeight;
+    if (values.maxHeight !== null) rules.maxHeight = values.maxHeight;
+    if (values.aspectRatio.trim()) rules.aspectRatio = values.aspectRatio.trim();
+    if (Object.keys(rules).length > 0) config.assetRules = rules;
   }
   if (values.type === "taxonomy" && values.taxonomyId) {
     config.taxonomyId = values.taxonomyId;
@@ -178,6 +293,9 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
   if (values.showWhen) config.showWhen = values.showWhen;
   if (values.requiredWhen) config.requiredWhen = values.requiredWhen;
   const description = values.description.trim();
+  const placeholder = values.placeholder.trim();
+  const aiInstructions = values.aiInstructions.trim();
+  const deprecationReason = values.deprecationReason.trim();
   return {
     id: base?.id ?? newId("fld"),
     apiId: values.apiId,
@@ -192,6 +310,10 @@ function fromFormValues(values: FieldFormValues, base: FieldDef | undefined): Fi
     filterable: values.filterable || values.unique || values.type === "taxonomy",
     searchable: values.searchable,
     ...(description ? { description } : {}),
+    ...(placeholder ? { placeholder } : {}),
+    ...(aiInstructions ? { aiInstructions } : {}),
+    ...(values.deprecated ? { deprecated: true } : {}),
+    ...(values.deprecated && deprecationReason ? { deprecationReason } : {}),
     ...(base && "initialValue" in base ? { initialValue: base.initialValue } : {}),
     ...(Object.keys(validations).length > 0 ? { validations } : {}),
     ...(Object.keys(config).length > 0 ? { config } : {}),
@@ -218,6 +340,8 @@ const CONFIGURABLE: Partial<Record<FieldType, true>> = {
   component: true,
   enum: true,
   slug: true,
+  json: true,
+  code: true,
   taxonomy: true,
   remote: true,
   externalReference: true,
@@ -242,8 +366,13 @@ export function FieldDrawer(props: {
 
   const isTitleField = () =>
     props.field !== undefined && props.model.titleFieldId === props.field.id;
+  // Slug templates (FT-04) are written by apiId and stored by field id.
+  const templateText = () => {
+    const template = props.field?.config?.slugTemplate;
+    return template ? slugTemplateToApiIds(props.model, workspace().snapshot, template) : "";
+  };
   const form = createForm<FieldFormValues>({
-    defaultValues: toFormValues(props.field, isTitleField()),
+    defaultValues: toFormValues(props.field, isTitleField(), templateText()),
     onSubmit: async (values) => {
       const field = fromFormValues(values, props.field);
       const { titleFieldId, ...rest } = props.model;
@@ -256,10 +385,23 @@ export function FieldDrawer(props: {
         ...(values.isTitle ? { titleFieldId: field.id } : keepsTitle ? { titleFieldId } : {}),
       };
       const snapshot = workspace().snapshot;
+      const next = {
+        ...snapshot,
+        models: snapshot.models.map((m) => (m.id === model.id ? model : m)),
+      };
+      if (values.type === "slug" && values.slugTemplate.trim()) {
+        const resolved = slugTemplateFromApiIds(model, next, values.slugTemplate.trim());
+        if ("problem" in resolved) return void setIssues([resolved.problem]);
+        field.config = { ...field.config, slugTemplate: resolved.template };
+      }
+      // Migration value (FS-05): only when the field becomes required (see `fillsEntries`).
+      const migration = fillsEntries() ? parseMigrationValue(values) : null;
+      if (migration && "problem" in migration) return void setIssues([migration.problem]);
       const result = await edit(
         `${props.field ? "Update" : "Add"} field ${props.model.apiId}.${field.apiId}`,
-        { ...snapshot, models: snapshot.models.map((m) => (m.id === model.id ? model : m)) },
+        next,
         `${props.field ? "Updated" : "Added"} ${field.displayName}`,
+        migration ? { migrationValues: { [field.id]: migration.value } } : undefined,
       );
       if (result === null) return;
       setIssues(result);
@@ -267,9 +409,33 @@ export function FieldDrawer(props: {
     },
   });
 
+  /** Whether saving makes the field required for entries that exist (FS-05). */
+  const fillsEntries = () =>
+    form.values().required &&
+    !props.field?.required &&
+    props.model.kind !== "component" &&
+    form.values().type !== "component" &&
+    form.values().type !== "remote";
+
+  /** The template's problem, or what it makes from the fields' names (a preview). */
+  const templatePreview = (): { problem?: string; preview?: string } | null => {
+    const text = form.values().slugTemplate.trim();
+    if (!text) return null;
+    const { snapshot } = workspace();
+    const resolved = slugTemplateFromApiIds(props.model, snapshot, text);
+    if ("problem" in resolved) return { problem: resolved.problem };
+    const pieces = slugTemplatePieces(props.model, snapshot, resolved.template);
+    if ("problem" in pieces) return { problem: pieces.problem };
+    // Each placeholder by its whole path's names: `{category.slug}/{title}` → `category-slug/title`.
+    const preview = renderSlugTemplate(pieces, (chain) =>
+      chain.map((field) => field.displayName).join(" "),
+    );
+    return preview ? { preview } : null;
+  };
+
   const onOpenChange = (next: boolean) => {
     if (next) {
-      form.reset(toFormValues(props.field, isTitleField()));
+      form.reset(toFormValues(props.field, isTitleField(), templateText()));
       setIssues([]);
       setApiIdEdited(props.field !== undefined);
       setPicking(props.field === undefined);
@@ -418,6 +584,25 @@ export function FieldDrawer(props: {
             value={form.values().description}
             onValueChange={(value) => form.setValue("description", value)}
           />
+          <Show
+            when={
+              !["boolean", "remote", "component", "asset", "reference", "taxonomy"].includes(type())
+            }
+          >
+            <TextField
+              label="Placeholder"
+              description="Shown in the empty input."
+              value={form.values().placeholder}
+              onValueChange={(value) => form.setValue("placeholder", value)}
+            />
+          </Show>
+          <TextAreaField
+            label="AI instructions"
+            description="What AI Assist, translation and content agents are told about this field. Leave empty to use the help text."
+            rows={2}
+            value={form.values().aiInstructions}
+            onValueChange={(value) => form.setValue("aiInstructions", value)}
+          />
           <Show when={(props.model.groups ?? []).length > 0}>
             <SelectField
               label="Group"
@@ -453,8 +638,25 @@ export function FieldDrawer(props: {
                 value={form.values().allowedModelIds}
                 onValueChange={(value) => form.setValue("allowedModelIds", value)}
               />
+              <MultiSelectField
+                label="Embeddable components"
+                description="Editors can insert these components in the text, as blocks or inline. Leave empty for none."
+                placeholder="None"
+                options={modelOptions((model) => model.kind === "component")}
+                value={form.values().allowedComponentIds}
+                onValueChange={(value) => form.setValue("allowedComponentIds", value)}
+              />
+              <SwitchField
+                label="Embed assets"
+                description="Editors can insert images and files from the library in the text."
+                checked={form.values().allowAssetEmbeds}
+                onCheckedChange={(checked) => form.setValue("allowAssetEmbeds", checked)}
+              />
             </Show>
-            <Show when={type() === "asset"}>
+            {/* Asset fields, and rich text fields embedding assets (docs/RICH-TEXT.md). */}
+            <Show
+              when={type() === "asset" || (type() === "richText" && form.values().allowAssetEmbeds)}
+            >
               <MultiSelectField
                 label="Allowed file types"
                 description="Leave empty to allow any file."
@@ -462,6 +664,70 @@ export function FieldDrawer(props: {
                 options={FILE_TYPE_OPTIONS}
                 value={form.values().allowedMimeTypes}
                 onValueChange={(value) => form.setValue("allowedMimeTypes", value)}
+              />
+              {/* Asset rules (FS-03): the API refuses files that break them. */}
+              <div class="grid grid-cols-2 gap-3">
+                <NumberField
+                  label="Min file size (KB)"
+                  value={form.values().minKb}
+                  onValueChange={(value) => form.setValue("minKb", value)}
+                />
+                <NumberField
+                  label="Max file size (KB)"
+                  value={form.values().maxKb}
+                  onValueChange={(value) => form.setValue("maxKb", value)}
+                />
+                <NumberField
+                  label="Min width (px)"
+                  value={form.values().minWidth}
+                  onValueChange={(value) => form.setValue("minWidth", value)}
+                />
+                <NumberField
+                  label="Max width (px)"
+                  value={form.values().maxWidth}
+                  onValueChange={(value) => form.setValue("maxWidth", value)}
+                />
+                <NumberField
+                  label="Min height (px)"
+                  value={form.values().minHeight}
+                  onValueChange={(value) => form.setValue("minHeight", value)}
+                />
+                <NumberField
+                  label="Max height (px)"
+                  value={form.values().maxHeight}
+                  onValueChange={(value) => form.setValue("maxHeight", value)}
+                />
+              </div>
+              <TextField
+                label="Aspect ratio"
+                description="Width:height, like 16:9. Dimension rules only accept images with known sizes."
+                placeholder="Any"
+                value={form.values().aspectRatio}
+                onValueChange={(value) => form.setValue("aspectRatio", value)}
+              />
+            </Show>
+            <Show when={type() === "json"}>
+              <TextAreaField
+                label="JSON Schema"
+                description="Values must match it when saved and published. Leave empty to allow any JSON."
+                rows={6}
+                value={form.values().jsonSchema}
+                error={
+                  form.values().jsonSchema.trim()
+                    ? jsonSchemaProblem(form.values().jsonSchema)
+                    : undefined
+                }
+                onValueChange={(value) => form.setValue("jsonSchema", value)}
+              />
+            </Show>
+            <Show when={type() === "code"}>
+              <SelectField
+                label="Language"
+                description="Highlights the code in the editor; frontends can read it from the schema."
+                placeholder="Plain text"
+                options={CODE_LANGUAGES.map((language) => ({ value: language, label: language }))}
+                value={form.values().codeLanguage}
+                onValueChange={(value) => form.setValue("codeLanguage", value)}
               />
             </Show>
             <Show when={type() === "component"}>
@@ -484,15 +750,32 @@ export function FieldDrawer(props: {
               />
             </Show>
             <Show when={type() === "slug"}>
-              <SelectField
-                label="Generate from"
-                placeholder="Type the slug by hand"
-                options={props.model.fields
-                  .filter((f) => f.type === "string")
-                  .map((f) => ({ value: f.id, label: f.displayName }))}
-                value={form.values().slugSourceFieldId}
-                onValueChange={(value) => form.setValue("slugSourceFieldId", value)}
+              <TextField
+                label="Template"
+                description="Build the slug from fields, by API ID; a dot follows a reference, like {category.slug}/{title}. Filled while empty and kept in step until edited."
+                placeholder="{title}"
+                value={form.values().slugTemplate}
+                error={templatePreview()?.problem}
+                onValueChange={(value) => form.setValue("slugTemplate", value)}
               />
+              <Show when={templatePreview()?.preview}>
+                {(preview) => (
+                  <p class="m-0 rounded-md bg-canvas px-2.5 py-1.5 font-mono text-xs text-muted ring-1 ring-line ring-inset">
+                    /{preview()}
+                  </p>
+                )}
+              </Show>
+              <Show when={!form.values().slugTemplate.trim()}>
+                <SelectField
+                  label="Generate from"
+                  placeholder="Type the slug by hand"
+                  options={props.model.fields
+                    .filter((f) => f.type === "string")
+                    .map((f) => ({ value: f.id, label: f.displayName }))}
+                  value={form.values().slugSourceFieldId}
+                  onValueChange={(value) => form.setValue("slugSourceFieldId", value)}
+                />
+              </Show>
             </Show>
             <Show when={type() === "taxonomy"}>
               <SelectField
@@ -563,6 +846,21 @@ export function FieldDrawer(props: {
             {/* A remote field is fetched, not entered: it can't be required. */}
             <Show when={type() !== "remote"}>
               {flag("required", "Required", "Must have a value to publish")}
+              {/* Migration value (FS-05): fills entries that exist when the field becomes required. */}
+              <Show when={fillsEntries()}>
+                <div class="px-3.5 py-3">
+                  <TextField
+                    label="Fill existing entries with"
+                    description={`Entries without a value get this one, in every stage and locale, once the change applies.${
+                      form.values().list || ["json", "location", "richText"].includes(type())
+                        ? " Write it as JSON."
+                        : ""
+                    } Leave empty to fill nothing.`}
+                    value={form.values().migrationValue}
+                    onValueChange={(value) => form.setValue("migrationValue", value)}
+                  />
+                </div>
+              </Show>
             </Show>
             <Show when={UNIQUE_CAPABLE_TYPES[type()]}>
               {flag("unique", "Unique", "No two published entries share a value")}
@@ -579,8 +877,19 @@ export function FieldDrawer(props: {
                     : "A value per locale",
               )}
             </Show>
-            <Show when={INDEXABLE_TYPES[type()] && type() !== "taxonomy"}>
-              {flag("filterable", "Filterable", "Can be filtered and sorted in the API")}
+            {/* Location fields filter by distance and area (docs/GEO.md). */}
+            <Show
+              when={
+                (INDEXABLE_TYPES[type()] || GEO_INDEXABLE_TYPES[type()]) && type() !== "taxonomy"
+              }
+            >
+              {flag(
+                "filterable",
+                "Filterable",
+                GEO_INDEXABLE_TYPES[type()]
+                  ? "Can be filtered by distance or area and sorted by distance in the API"
+                  : "Can be filtered and sorted in the API",
+              )}
             </Show>
             <Show when={type() === "taxonomy"}>
               <div class="px-3.5 py-3">
@@ -667,6 +976,32 @@ export function FieldDrawer(props: {
             </div>
           </FormSection>
         </Show>
+        {/* A remote field stores nothing to check. */}
+        <Show when={type() !== "remote"}>
+          <CustomValidatorsSection
+            value={form.values().customValidators}
+            onChange={(value) => form.setValue("customValidators", value)}
+          />
+        </Show>
+        {/* Deprecation (FS-08): the APIs flag it, editors see a warning. */}
+        <FormSection title="Deprecation">
+          <div class="flex flex-col gap-3 rounded-lg border border-line px-3.5 py-3">
+            <SwitchField
+              label="Deprecated"
+              description="Still works, but GraphQL marks it @deprecated, OpenAPI deprecated, and editors see a warning."
+              checked={form.values().deprecated}
+              onCheckedChange={(checked) => form.setValue("deprecated", checked)}
+            />
+            <Show when={form.values().deprecated}>
+              <TextField
+                label="Reason"
+                description="What to use instead; shown in the APIs and the editor."
+                value={form.values().deprecationReason}
+                onValueChange={(value) => form.setValue("deprecationReason", value)}
+              />
+            </Show>
+          </div>
+        </FormSection>
         <IssueList issues={issues()} />
       </Show>
     </SchemaDrawer>

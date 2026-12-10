@@ -6,6 +6,7 @@ import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
+import { notifyPublishFailed } from "./lib/notify";
 import {
   checkRunAt,
   type EntrySummary,
@@ -154,6 +155,13 @@ export const run = internalMutation({
         targetType: "entry",
         targetId: schedule.entryId,
         details: { action: schedule.action, code: error.code, message: error.message },
+      });
+      // Notification emails (lib/notify.ts): tell whoever scheduled it.
+      await notifyPublishFailed(ctx, {
+        projectId: schedule.projectId,
+        userId: schedule.createdBy,
+        entryId: schedule.entryId,
+        message: `Scheduled ${schedule.action} failed: ${error.message}`,
       });
     }
     return null;

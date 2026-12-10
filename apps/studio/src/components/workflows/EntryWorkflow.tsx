@@ -28,6 +28,10 @@ import { StepPill, useModelWorkflow, type WorkflowStep } from "./workflowParts";
  * An entry's review workflow in its editor (WF-01): the step pill (with the workflow and the
  * entry's moves), "Move to <next step>" in place of Publish, "Send back", any step for override
  * roles, an optional comment on each move, and a banner while the step locks the draft.
+ *
+ * Per-locale workflows (L10N-07, docs/WORKFLOWS.md): the pill, moves and lock are the editor
+ * locale's, and the pill's popover lists every locale's step. Locales a workflow doesn't cover
+ * are edited and published as without one.
  */
 
 type MoveKind = "next" | "return" | "override";
@@ -39,21 +43,36 @@ interface PendingMove {
 export function createEntryWorkflow(
   modelId: Accessor<string>,
   entryId: Accessor<Id<"entries"> | null>,
+  locale: Accessor<string>,
 ) {
   const workspace = useWorkspace();
   const workflow = useModelWorkflow(modelId);
   const stateQuery = useQuery(() => {
     const id = entryId();
-    return convexQuery(api.workflows.entryState, id && workflow() ? { entryId: id } : "skip");
+    return convexQuery(
+      api.workflows.entryState,
+      id && workflow() ? { entryId: id, locale: locale() } : "skip",
+    );
   });
   const state = () => (stateQuery.isSuccess ? stateQuery.data : undefined);
-  const applies = () => Boolean(workflow());
+  const perLocale = () => workflow()?.perLocale === true;
+  /** Whether the workflow covers the editor's locale. */
+  const applies = () => {
+    const current = workflow();
+    return Boolean(current && (!current.locales || current.locales.includes(locale())));
+  };
+  const languageOf = (code: string) =>
+    workspace().environment.locales.find((candidate) => candidate.code === code)?.displayName ??
+    code;
+  /** The steps the editor's locale goes through: per-locale workflows skip other locales' steps. */
+  const steps = () =>
+    (workflow()?.steps ?? []).filter(
+      (step) => !perLocale() || !step.locales || step.locales.includes(locale()),
+    );
   /** The entry's step: its recorded one, or the first step (new entries, while loading). */
   const current = (): WorkflowStep | undefined => {
     const loaded = state();
-    return loaded
-      ? loaded.steps.find((step) => step.id === loaded.currentStepId)
-      : workflow()?.steps[0];
+    return loaded ? loaded.steps.find((step) => step.id === loaded.currentStepId) : steps()[0];
   };
   const locked = () => applies() && current()?.editable === false;
   const stepOf = (id: string) => state()?.steps.find((step) => step.id === id);
@@ -76,14 +95,18 @@ export function createEntryWorkflow(
   /** The step pill; it opens the workflow's steps and the entry's moves. */
   function Pill() {
     return (
-      <Show when={current()}>
+      <Show when={applies() ? current() : undefined}>
         {(step) => (
           <Popover>
             <PopoverTrigger
               class="rounded-full border-0 bg-transparent p-0 outline-offset-2"
-              aria-label={`Workflow step: ${step().name}. Show the workflow`}
+              aria-label={`Workflow step${perLocale() ? ` in ${languageOf(locale())}` : ""}: ${step().name}. Show the workflow`}
             >
-              <StepPill name={step().name} color={step().color} icon="gitBranch" />
+              <StepPill
+                name={perLocale() ? `${step().name} · ${locale().toUpperCase()}` : step().name}
+                color={step().color}
+                icon="gitBranch"
+              />
             </PopoverTrigger>
             <PopoverContent align="start" class="flex w-80 flex-col gap-0 overflow-hidden p-0">
               <div class="flex flex-col gap-0.5 border-b border-line px-4 py-3">
@@ -93,10 +116,33 @@ export function createEntryWorkflow(
                   {step().publishStages.length > 0
                     ? ` · Published to ${step().publishStages.map(stageName).join(", ")} on entry`
                     : ""}
+                  {perLocale() ? ` · Each locale moves on its own` : ""}
                 </span>
               </div>
+              <Show when={perLocale() && (state()?.localeSteps.length ?? 0) > 0}>
+                <ul
+                  class="m-0 flex list-none flex-col gap-1.5 border-b border-line px-4 py-3"
+                  aria-label="Steps by locale"
+                >
+                  <For each={state()?.localeSteps ?? []}>
+                    {(row) => {
+                      const rowStep = () => stepOf(row.stepId);
+                      return (
+                        <li
+                          class={`flex items-center justify-between gap-2 text-[0.8125rem] ${row.locale === locale() ? "font-medium text-ink" : "text-muted"}`}
+                        >
+                          {languageOf(row.locale)}
+                          <Show when={rowStep()}>
+                            {(found) => <StepPill name={found().name} color={found().color} />}
+                          </Show>
+                        </li>
+                      );
+                    }}
+                  </For>
+                </ul>
+              </Show>
               <ol class="m-0 flex list-none flex-col gap-1 px-4 py-3" aria-label="Steps">
-                <For each={workflow()?.steps ?? []}>
+                <For each={steps()}>
                   {(candidate, index) => (
                     <li
                       class={`flex items-center gap-2.5 text-[0.8125rem] ${candidate.id === step().id ? "font-medium text-ink" : "text-muted"}`}
@@ -139,8 +185,10 @@ export function createEntryWorkflow(
                               <span class="font-medium text-ink">
                                 {move.byToken ? "An API token" : (move.actor ?? "Someone")}
                               </span>{" "}
-                              <span class="text-muted">moved it</span> {move.from}{" "}
-                              <span class="text-muted">→</span> {move.to}
+                              <span class="text-muted">
+                                moved {move.locale ? languageOf(move.locale) : "it"}
+                              </span>{" "}
+                              {move.from} <span class="text-muted">→</span> {move.to}
                             </span>
                             <Show when={move.comment}>
                               <span class="border-l-2 border-line pl-2 text-muted">
@@ -175,7 +223,9 @@ export function createEntryWorkflow(
             <Icon name="shield" class="mt-0.5 size-4 shrink-0 text-muted" />
             <span class="min-w-0">
               <span class="font-medium">
-                This entry is in {step().name}, where it can't be edited.
+                {perLocale()
+                  ? `The ${languageOf(locale())} content is in ${step().name}, where it can't be edited.`
+                  : `This entry is in ${step().name}, where it can't be edited.`}
               </span>{" "}
               <span class="text-muted">
                 {back()
@@ -225,9 +275,10 @@ export function createEntryWorkflow(
             entryId: entryIdNow,
             step: candidate.step.id,
             ...(comment().trim() ? { comment: comment().trim() } : {}),
+            ...(perLocale() ? { locale: locale() } : {}),
           });
           setPending(null);
-          toast(`Moved to ${candidate.step.name}`, {
+          toast(`Moved ${perLocale() ? `${languageOf(locale())} ` : ""}to ${candidate.step.name}`, {
             description:
               result.publishedTo.length > 0
                 ? `Published to ${result.publishedTo.map(stageName).join(", ")}`
@@ -240,7 +291,7 @@ export function createEntryWorkflow(
       });
 
     return (
-      <Show when={primary() || others().length > 0 || workflow()?.canOverride}>
+      <Show when={applies() && (primary() || others().length > 0 || workflow()?.canOverride)}>
         <div class="flex items-center">
           <Show when={primary()}>
             {(candidate) => (

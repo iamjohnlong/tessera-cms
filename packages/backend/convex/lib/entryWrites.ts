@@ -1,12 +1,17 @@
 import {
   type ApiData,
+  assetRuleProblem,
   type EntryIssue,
+  isComponentValue,
+  isDeepEqual,
   isMissingValue,
   type ModelDef,
   mergeComponentEdits,
   mergeLocalized,
   mimeAllowed,
+  parseRichText,
   referencedEntryIds,
+  richTextComponents,
   type SchemaSnapshot,
   slugify,
   splitLocalized,
@@ -18,28 +23,34 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { recordEdit } from "./activity";
+import { recordAgentDraft } from "./agentChanges";
 import { audit } from "./audit";
-import { assertNoBannedTerms } from "./brandKit";
+import { bannedTermIssues } from "./brandKit";
 import { recordEntryChange } from "./changes";
 import { assertCanActOnEntry, assertCanEdit } from "./contentRules";
 import {
-  assertUnique,
   deleteDocument,
   getDocument,
   NEUTRAL_LOCALE,
   pruneStageOverlays,
+  type UniqueConflict,
+  uniqueConflicts,
   writeDocument,
 } from "./entryStore";
 import { describeEntry, localeChain } from "./entryView";
 import { fail, failValidation } from "./errors";
 import { assertWritable } from "./freezes";
 import { assertNoChildren } from "./hierarchy";
-import { getModelByApiId, loadSnapshot } from "./snapshot";
+import { PublishIssues } from "./publishIssues";
+import { richTextEmbedIssues } from "./richTextEmbeds";
+import { fillTemplatedSlugs } from "./slugTemplates";
+import { getModelByApiId, loadSnapshot, modelFromRow } from "./snapshot";
 import { assertCanPublishToStage } from "./stages";
 import { resolveTaxonomyTerms } from "./taxonomies";
 import { assertNotTrashed, moveToTrash } from "./trash";
+import { customValidationIssues } from "./validatorRuns";
 import { emitWebhookEvent } from "./webhooks";
-import { assertEditable, assertPublishAllowed } from "./workflows";
+import { assertEditable, assertPublishAllowed, assertSharedEditable } from "./workflows";
 
 /**
  * Every write to an entry: create, update the draft, publish, unpublish, delete. Each one
@@ -79,24 +90,35 @@ function fillSlugs(model: ModelDef, data: ApiData): void {
 /**
  * Every reference, and every entry a rich text field embeds, must be an existing entry of an
  * allowed model in the same environment; every asset must be in the environment's library and
- * have a file type the field allows.
+ * have a file type the field allows. Rich text's embedded assets and the items of embedded
+ * components are checked too (lib/richTextEmbeds.ts). `prefix` starts each issue's path.
+ *
+ * With `before` (the same data before the write), only what the write changed is checked: a
+ * field, list element or component item that's as it was passes, so a target deleted since, or
+ * a rule added since, never blocks saving other edits. Publishing checks everything.
  */
 export async function checkReferences(
   ctx: MutationCtx,
   model: ModelDef,
   environmentId: Id<"environments">,
   data: ApiData,
+  prefix = "",
+  before?: ApiData,
 ): Promise<EntryIssue[]> {
   const errors: EntryIssue[] = [];
   for (const field of model.fields) {
     const value = data[field.apiId];
     if (value == null) continue;
+    const was = before?.[field.apiId];
+    if (was != null && isDeepEqual(value, was)) continue;
+    const wasItems = was == null ? [] : field.list && Array.isArray(was) ? was : [was];
     if (field.type === "asset") {
       const items = field.list && Array.isArray(value) ? value : [value];
       for (const [index, item] of items.entries()) {
+        if (wasItems.includes(item)) continue;
         const assetId = typeof item === "string" ? ctx.db.normalizeId("assets", item) : null;
         const asset = assetId ? await ctx.db.get(assetId) : null;
-        const path = field.list ? `${field.apiId}[${index}]` : field.apiId;
+        const path = `${prefix}${field.list ? `${field.apiId}[${index}]` : field.apiId}`;
         if (!asset || asset.environmentId !== environmentId) {
           errors.push({
             path,
@@ -109,13 +131,55 @@ export async function checkReferences(
             code: "type",
             message: `${field.displayName} doesn't take ${asset.mimeType} files`,
           });
+        } else {
+          // Asset rules (FS-03/FT-16, core assetRules.ts): size and image dimensions.
+          const problem = assetRuleProblem(field.config?.assetRules, asset);
+          if (problem) {
+            errors.push({
+              path,
+              code: "assetRule",
+              message: `${field.displayName}: ${asset.fileName} ${problem}`,
+            });
+          }
         }
       }
       continue;
     }
+    // Component items: their references and assets follow the same rules (asset rules too).
+    if (field.type === "component") {
+      const items = field.list && Array.isArray(value) ? value : [value];
+      for (const [index, item] of items.entries()) {
+        if (!isComponentValue(item)) continue;
+        const row = await ctx.db
+          .query("models")
+          .withIndex("by_env_apiId", (q) =>
+            q.eq("environmentId", environmentId).eq("apiId", item.component),
+          )
+          .unique();
+        // Unknown components are a validation error already (validateEntry.ts).
+        if (row?.kind !== "component") continue;
+        const at = `${prefix}${field.apiId}${field.list ? `[${index}]` : ""}.`;
+        const component = modelFromRow(row);
+        // The item as it was: the one with its id, or in its place when it has none.
+        const wasItem =
+          item.id === undefined
+            ? wasItems[index]
+            : wasItems.find((other) => isComponentValue(other) && other.id === item.id);
+        const wasData =
+          isComponentValue(wasItem) && wasItem.component === item.component
+            ? wasItem.data
+            : undefined;
+        errors.push(
+          ...(await checkReferences(ctx, component, environmentId, item.data, at, wasData)),
+        );
+      }
+      continue;
+    }
     const ids = referencedEntryIds(field, value);
+    const wasIds = was == null ? [] : referencedEntryIds(field, was);
     const allowed = field.config?.allowedModelIds ?? [];
     for (const [index, id] of ids.entries()) {
+      if (wasIds.includes(id)) continue;
       const entryId = ctx.db.normalizeId("entries", id);
       const target = entryId ? await ctx.db.get(entryId) : null;
       // Trash: a trashed entry counts as missing (lib/trash.ts).
@@ -126,7 +190,7 @@ export async function checkReferences(
         !allowed.includes(target.modelId)
       ) {
         errors.push({
-          path: field.list && field.type === "reference" ? `${field.apiId}[${index}]` : field.apiId,
+          path: `${prefix}${field.list && field.type === "reference" ? `${field.apiId}[${index}]` : field.apiId}`,
           code: "type",
           message:
             field.type === "reference"
@@ -134,6 +198,29 @@ export async function checkReferences(
               : `${field.displayName} embeds an entry that doesn't exist or isn't allowed`,
         });
       }
+    }
+    // Rich text: embedded assets and component items (lib/richTextEmbeds.ts).
+    if (field.type === "richText") {
+      const wasEmbedded = wasItems.flatMap((item) => {
+        const parsed = parseRichText(item);
+        return "document" in parsed
+          ? richTextComponents(parsed.document).map((embedded) => embedded.data)
+          : [];
+      });
+      errors.push(
+        ...(await richTextEmbedIssues(
+          ctx,
+          field,
+          value,
+          environmentId,
+          `${prefix}${field.apiId}`,
+          async (component, itemData, itemPrefix) =>
+            wasEmbedded.some((data) => isDeepEqual(data, itemData))
+              ? []
+              : await checkReferences(ctx, component, environmentId, itemData, itemPrefix),
+          was,
+        )),
+      );
     }
   }
   return errors;
@@ -236,8 +323,27 @@ export async function createEntry(
   }
   Object.assign(apiData, args.data);
   fillSlugs(model, apiData);
+  // Slug templates, through references too (lib/slugTemplates.ts).
+  const slugOutputs = await fillTemplatedSlugs(ctx, {
+    environment,
+    snapshot,
+    model,
+    locale,
+    outputs: { neutral: {}, localized: {} },
+    data: apiData,
+  });
   const result = validateEntryData(model, snapshot, apiData, { mode: "draft" });
   if (!result.ok) failValidation(result.errors);
+  // Custom validators that run on drafts, in their sandbox (lib/customValidators.ts).
+  const customErrors = await customValidationIssues(ctx, {
+    environmentId: environment._id,
+    model,
+    snapshot,
+    data: apiData,
+    locale,
+    mode: "draft",
+  });
+  if (customErrors.length > 0) failValidation(customErrors);
   const referenceErrors = await checkReferences(ctx, model, environment._id, apiData);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
   // Taxonomies: terms named by apiId become ids, then leaf-only and subtree rules (lib/taxonomies.ts).
@@ -272,8 +378,18 @@ export async function createEntry(
   const stored = withItemIds(model, snapshot, toStored(model, snapshot, apiData));
   const { neutral, localized } = splitLocalized(model, snapshot, stored);
   const write = { entry, stage: DRAFT, model, snapshot, userId, now };
-  await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
-  await writeDocument(ctx, { ...write, locale, data: localized });
+  await writeDocument(ctx, {
+    ...write,
+    locale: NEUTRAL_LOCALE,
+    data: neutral,
+    slugOutputs: slugOutputs.neutral,
+  });
+  await writeDocument(ctx, {
+    ...write,
+    locale,
+    data: localized,
+    slugOutputs: slugOutputs.localized,
+  });
   await recordDraft(ctx, { entryId, locale, data: stored, userId, now });
   await audit(ctx, {
     projectId: environment.projectId,
@@ -318,6 +434,8 @@ async function recordDraft(
     .first();
   if (
     latest &&
+    // An agent's rows stay its own, so each can be undone (lib/agentChanges.ts).
+    latest.source === undefined &&
     latest.locale === args.locale &&
     args.now - latest._creationTime < DRAFT_HISTORY_WINDOW_MS
   ) {
@@ -353,6 +471,8 @@ export async function updateDraft(
     locale: string;
     data: Record<string, unknown>;
     bases?: Record<string, unknown> | undefined;
+    /** AI-10: the fields (apiIds) of `data` an agent set; recorded so they can be undone. */
+    agentFields?: readonly string[] | undefined;
   },
 ): Promise<string[]> {
   const { entry, environment, userId } = args;
@@ -365,8 +485,8 @@ export async function updateDraft(
     userId,
     entryId: entry._id,
   });
-  // Review workflows: a step can lock drafts (lib/workflows.ts).
-  await assertEditable(ctx, { entry, environment });
+  // Review workflows: a step can lock drafts, per locale if so (lib/workflows.ts).
+  await assertEditable(ctx, { entry, environment, locale: args.locale });
   assertLocale(environment, args.locale);
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
@@ -389,9 +509,32 @@ export async function updateDraft(
     : { data: args.data, conflicts: [] };
   const apiData: ApiData = { ...current, ...data };
   fillSlugs(model, apiData);
+  // Slug templates: kept in step while they hold the template's last output (lib/slugTemplates.ts).
+  const slugOutputs = await fillTemplatedSlugs(ctx, {
+    environment,
+    snapshot,
+    model,
+    locale: args.locale,
+    outputs: {
+      neutral: neutralDoc?.slugOutputs ?? {},
+      localized: localeDoc?.slugOutputs ?? {},
+    },
+    data: apiData,
+  });
   const result = validateEntryData(model, snapshot, apiData, { mode: "draft" });
   if (!result.ok) failValidation(result.errors);
-  const referenceErrors = await checkReferences(ctx, model, environment._id, data);
+  // Custom validators that run on drafts, in their sandbox (lib/customValidators.ts).
+  const customErrors = await customValidationIssues(ctx, {
+    environmentId: environment._id,
+    model,
+    snapshot,
+    data: apiData,
+    locale: args.locale,
+    mode: "draft",
+  });
+  if (customErrors.length > 0) failValidation(customErrors);
+  // Only what this save changed, so old data that broke a rule since can't block other edits.
+  const referenceErrors = await checkReferences(ctx, model, environment._id, data, "", current);
   if (referenceErrors.length > 0) failValidation(referenceErrors);
   // Taxonomies: the changed terms only, so a term deleted since can't block other edits.
   const termErrors = await resolveTaxonomyTerms(
@@ -419,12 +562,45 @@ export async function updateDraft(
   const now = Date.now();
   const stored = withItemIds(model, snapshot, toStored(model, snapshot, apiData));
   const { neutral, localized } = splitLocalized(model, snapshot, stored);
+  // Review workflows: shared values are locked while any governed locale is (lib/workflows.ts).
+  await assertSharedEditable(ctx, {
+    entry,
+    environment,
+    before: neutralDoc?.data ?? {},
+    after: neutral,
+  });
   const write = { entry, stage: DRAFT, model, snapshot, userId, now };
-  await writeDocument(ctx, { ...write, locale: NEUTRAL_LOCALE, data: neutral });
-  await writeDocument(ctx, { ...write, locale: args.locale, data: localized });
+  await writeDocument(ctx, {
+    ...write,
+    locale: NEUTRAL_LOCALE,
+    data: neutral,
+    slugOutputs: slugOutputs.neutral,
+  });
+  await writeDocument(ctx, {
+    ...write,
+    locale: args.locale,
+    data: localized,
+    slugOutputs: slugOutputs.localized,
+  });
   // Items removed from the structure lose their values in every locale (docs/LOCALIZATION.md).
   await pruneStageOverlays(ctx, { entryId: entry._id, stage: DRAFT, model, snapshot, neutral });
-  await recordDraft(ctx, { entryId: entry._id, locale: args.locale, data: stored, userId, now });
+  // Agent changes (lib/agentChanges.ts): an agent's fields get an undoable row of their own.
+  const agentFields = (args.agentFields ?? []).filter((apiId) => apiId in data);
+  if (agentFields.length > 0) {
+    await recordAgentDraft(ctx, {
+      entry,
+      model,
+      locale: args.locale,
+      fields: agentFields,
+      before: current,
+      stored,
+      userId,
+      now,
+    });
+  }
+  if (agentFields.length < Object.keys(data).length) {
+    await recordDraft(ctx, { entryId: entry._id, locale: args.locale, data: stored, userId, now });
+  }
   // Activity feed: consecutive saves by one person count on one row (lib/activity.ts).
   await recordEdit(ctx, { entry, locale: args.locale, actorId: userId });
   await ctx.db.patch(entry._id, { updatedAt: now, updatedBy: userId });
@@ -467,7 +643,7 @@ export async function publishEntry(
     entryId: entry._id,
   });
   // Review workflows: under a workflow, publishing happens through its steps (lib/workflows.ts).
-  await assertPublishAllowed(ctx, { entry, environment, userId, toStage });
+  await assertPublishAllowed(ctx, { entry, environment, userId, toStage, locales: args.locales });
   const snapshot = await loadSnapshot(ctx, environment._id);
   const model = modelById(snapshot, entry.modelId);
   const draftDocs = await ctx.db
@@ -486,26 +662,33 @@ export async function publishEntry(
   // Content permissions: the role's rules, per published locale (lib/contentRules.ts).
   await assertCanActOnEntry(ctx, { ...args, action: "publish", stage: toStage, locales });
 
+  // Every problem at once (PUB-08, lib/publishIssues.ts): each locale's validation, reference
+  // rules, banned terms and unique values taken in the target stage, then the shared ones'.
+  const issues = new PublishIssues();
+  const unique = { model, environmentId: environment._id, stage: toStage, entryId: entry._id };
+  const uniqueIssues = (conflicts: UniqueConflict[]) =>
+    conflicts.map(({ field, message }) => ({ path: field.apiId, code: "unique", message }));
   for (const doc of selected) {
     const merged = mergeLocalized(model, snapshot, neutral.data, [
       { locale: doc.locale, data: doc.data },
     ]);
     const apiData = toApi(model, snapshot, merged);
+    const at = { locale: doc.locale, model, snapshot, data: apiData };
     const result = validateEntryData(model, snapshot, apiData, { mode: "publish" });
-    if (!result.ok) failValidation(result.errors, { locale: doc.locale });
+    if (!result.ok) issues.add(result.errors, at);
+    // References: targets still exist (not trashed) in allowed models; assets still allowed.
+    issues.add(await checkReferences(ctx, model, environment._id, apiData), at);
     // Brand kit: banned terms block publishing when the kit says so (lib/brandKit.ts).
-    await assertNoBannedTerms(ctx, {
-      environmentId: environment._id,
-      model,
-      snapshot,
-      locale: doc.locale,
-      data: apiData,
-    });
+    const terms = { environmentId: environment._id, model, snapshot, locale: doc.locale };
+    issues.add(await bannedTermIssues(ctx, { ...terms, data: apiData }), at);
+    // Custom validators that run on publish (lib/customValidators.ts).
+    issues.add(await customValidationIssues(ctx, { ...terms, data: apiData, mode: "publish" }), at);
+    const conflicts = await uniqueConflicts(ctx, { ...unique, locale: doc.locale, data: doc.data });
+    issues.add(uniqueIssues(conflicts), at);
   }
-  const unique = { model, environmentId: environment._id, stage: toStage, entryId: entry._id };
-  await assertUnique(ctx, { ...unique, locale: NEUTRAL_LOCALE, data: neutral.data });
-  for (const doc of selected)
-    await assertUnique(ctx, { ...unique, locale: doc.locale, data: doc.data });
+  const shared = { ...unique, locale: NEUTRAL_LOCALE, data: neutral.data };
+  issues.add(uniqueIssues(await uniqueConflicts(ctx, shared)));
+  issues.failIfAny();
 
   const now = Date.now();
   const revision = entry.revision + 1;

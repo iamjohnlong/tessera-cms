@@ -25,5 +25,10 @@ export const workflowStepV = v.object({
   publishStages: v.array(v.string()),
   /** Content agents (docs/AGENTS.md) that run on an entry when it enters this step. */
   agentIds: v.optional(v.array(v.id("contentAgents"))),
+  /**
+   * Per-locale workflows (L10N-07): the step applies to these locales only; other locales skip
+   * it. Absent: every locale.
+   */
+  locales: v.optional(v.array(v.string())),
 });
 export type WorkflowStep = Infer<typeof workflowStepV>;

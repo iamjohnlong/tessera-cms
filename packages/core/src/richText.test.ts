@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  mapRichTextComponents,
   parseRichText,
   type RichTextNode,
+  richTextAssetIds,
+  richTextComponents,
   richTextEmbeds,
   richTextToHtml,
   richTextToMarkdown,
@@ -60,13 +63,13 @@ describe("parseRichText", () => {
         { type: "embed", attrs: { entryId: "abc" } },
       ],
     };
-    const parsed = parseRichText(document, { embeds: true });
+    const parsed = parseRichText(document);
     expect("document" in parsed && parsed.document).toEqual(document);
   });
 
   it("rejects unknown nodes and marks, bad attributes, and embeds the field doesn't allow", () => {
     const problem = (value: unknown, embeds = false) => {
-      const parsed = parseRichText(value, { embeds });
+      const parsed = parseRichText(value, { entries: embeds, assets: embeds, components: embeds });
       return "problem" in parsed ? parsed.problem : null;
     };
     expect(problem({ type: "paragraph" })).toBe("must be a rich text document");
@@ -83,6 +86,26 @@ describe("parseRichText", () => {
       "can't embed entries",
     );
     expect(problem({ type: "doc", content: [{ type: "embed", attrs: {} }] }, true)).toMatch(/id/);
+    const asset = { type: "assetEmbed", attrs: { assetId: "a1", alt: "Alt" } };
+    const component = {
+      type: "componentEmbed",
+      attrs: { id: null, component: "Callout", data: {} },
+    };
+    expect(problem({ type: "doc", content: [asset] })).toBe("can't embed assets");
+    expect(problem({ type: "doc", content: [component] })).toBe("can't embed components");
+    expect(problem({ type: "doc", content: [asset, component] }, true)).toBeNull();
+    expect(
+      problem(
+        { type: "doc", content: [{ type: "assetEmbed", attrs: { assetId: "a", alt: 3 } }] },
+        true,
+      ),
+    ).toMatch(/alt text/);
+    expect(
+      problem(
+        { type: "doc", content: [{ type: "componentEmbed", attrs: { component: "X", data: [] } }] },
+        true,
+      ),
+    ).toMatch(/data must be an object/);
   });
 
   it("accepts http(s), mailto and path links, and rejects every other link target", () => {
@@ -90,7 +113,7 @@ describe("parseRichText", () => {
       "document" in
       parseRichText(
         { type: "doc", content: [paragraph(text("x", [{ type: "link", attrs: { href } }]))] },
-        { embeds: false },
+        { entries: false, assets: false, components: false },
       );
     for (const href of [
       "https://a.dev",
@@ -236,5 +259,82 @@ describe("richTextToMarkdown", () => {
         "| Name | Age |\n| --- | --- |\n| Ada | 36 |",
       ].join("\n\n"),
     );
+  });
+});
+
+describe("asset and component embeds", () => {
+  const embedDoc: RichTextNode = {
+    type: "doc",
+    content: [
+      { type: "assetEmbed", attrs: { assetId: "a1", alt: null, caption: "A <cat>" } },
+      { type: "assetEmbed", attrs: { assetId: "pdf", alt: null, caption: null } },
+      { type: "assetEmbed", attrs: { assetId: "gone" } },
+      {
+        type: "componentEmbed",
+        attrs: { id: "cmp_1", component: "Callout", data: { title: 'Hi "you"' } },
+      },
+      paragraph(text("Price "), {
+        type: "inlineComponentEmbed",
+        attrs: { id: "cmp_2", component: "Price", data: { sku: "x" } },
+      }),
+    ],
+  };
+  const assets = [
+    {
+      id: "a1",
+      url: "https://cdn.test/cat.png",
+      mimeType: "image/png",
+      alt: "A cat",
+      width: 800,
+      height: 600,
+      srcSet: "https://cdn.test/cat.png?w=640 640w",
+    },
+    { id: "pdf", url: "https://cdn.test/a.pdf", mimeType: "application/pdf", fileName: "a.pdf" },
+  ];
+
+  it("lists embedded assets and components in document order", () => {
+    expect(richTextAssetIds(embedDoc)).toEqual(["a1", "pdf", "gone"]);
+    expect(richTextComponents(embedDoc).map((item) => item.id)).toEqual(["cmp_1", "cmp_2"]);
+  });
+
+  it("renders assets as figures and components as data elements by default", () => {
+    expect(richTextToHtml(embedDoc, { assets })).toBe(
+      [
+        '<figure data-asset-id="a1"><img src="https://cdn.test/cat.png" alt="A cat" srcset="https://cdn.test/cat.png?w=640 640w" sizes="(min-width: 48rem) 48rem, 100vw" width="800" height="600" loading="lazy" decoding="async"><figcaption>A &lt;cat&gt;</figcaption></figure>',
+        '<figure data-asset-id="pdf"><a href="https://cdn.test/a.pdf">a.pdf</a></figure>',
+        '<div data-component="Callout" data-id="cmp_1" data-props="{&quot;title&quot;:&quot;Hi \\&quot;you\\&quot;&quot;}"></div>',
+        '<p>Price <span data-component="Price" data-id="cmp_2" data-props="{&quot;sku&quot;:&quot;x&quot;}"></span></p>',
+      ].join(""),
+    );
+  });
+
+  it("uses custom renderers, and renders Markdown images", () => {
+    const options = {
+      assets,
+      renderComponent: (item: { component: string }, inline: boolean) =>
+        `[${item.component}${inline ? " inline" : ""}]`,
+    };
+    expect(richTextToHtml(embedDoc, options)).toContain("[Callout]");
+    expect(richTextToHtml(embedDoc, options)).toContain("<p>Price [Price inline]</p>");
+    expect(richTextToMarkdown(embedDoc, options)).toBe(
+      [
+        "![A cat](https://cdn.test/cat.png)\n\n_A \\<cat\\>_",
+        "[a.pdf](https://cdn.test/a.pdf)",
+        "[Callout]",
+        "Price [Price inline]",
+      ].join("\n\n"),
+    );
+    expect(richTextToPlainText(embedDoc)).toBe("Price ");
+  });
+
+  it("maps component items without copying documents that have none", () => {
+    const plain = { type: "doc", content: [paragraph(text("x"))] };
+    expect(mapRichTextComponents(plain, (item) => item)).toBe(plain);
+    const mapped = mapRichTextComponents(embedDoc, (item) => ({ ...item, component: "X" }));
+    expect(richTextComponents(mapped as RichTextNode).map((item) => item.component)).toEqual([
+      "X",
+      "X",
+    ]);
+    expect(richTextComponents(embedDoc)[0]?.component).toBe("Callout");
   });
 });

@@ -45,6 +45,13 @@ import {
   ViewOnlyBadge,
 } from "./parts";
 import { TokenRoleField } from "./RoleAccess";
+import {
+  IpAllowlistDialog,
+  IpAllowlistField,
+  ipAllowlistEntries,
+  ipAllowlistError,
+  type RestrictableToken,
+} from "./TokenIpAllowlist";
 
 /** Where the deployment serves HTTP actions; the GraphQL endpoint lives there. */
 const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
@@ -86,6 +93,12 @@ const EXPIRY_OPTIONS = [
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** MCP OAuth access levels (backend lib/oauth.ts `OAUTH_SCOPES`), as the token list names them. */
+const OAUTH_LEVELS: Record<string, string> = {
+  "content:read": "Read content",
+  "content:write": "Edit content",
+  "schema:write": "Manage schema",
+};
 
 export function ApiTokensSection() {
   const workspace = useWorkspace();
@@ -136,6 +149,15 @@ export function ApiTokensSection() {
                 <CopyButton
                   value={`${site()}/rest/v1/openapi.json`}
                   label="Copy the OpenAPI document URL"
+                  copied="URL copied"
+                />
+              </DetailRow>
+              {/* AI-04: MCP clients connect here, with a token or through OAuth (docs/MCP.md). */}
+              <DetailRow label="MCP">
+                <Mono class="min-w-0 truncate">{`${site()}/mcp`}</Mono>
+                <CopyButton
+                  value={`${site()}/mcp`}
+                  label="Copy the MCP server URL"
                   copied="URL copied"
                 />
               </DetailRow>
@@ -192,6 +214,8 @@ function TokensTable() {
   );
   const revoke = useConvexMutation(api.apiTokens.revoke);
   const confirm = createConfirm<Confirmation>();
+  // IP allowlists (TokenIpAllowlist.tsx): the token whose allowlist is being edited.
+  const [restricting, setRestricting] = createSignal<RestrictableToken | null>(null);
   const environmentTokens = () =>
     tokens.data.filter((token) => token.environmentId === workspace().environment._id);
   const stageName = (apiId: string) =>
@@ -248,6 +272,21 @@ function TokensTable() {
                       <Show when={token.alias}>
                         {(alias) => <Badge tone="info">Follows {alias()}</Badge>}
                       </Show>
+                      <Show when={token.ipAllowlist?.length}>
+                        {(count) => (
+                          <Badge tone="neutral">
+                            {count() === 1 ? "1 IP range" : `${count()} IP ranges`}
+                          </Badge>
+                        )}
+                      </Show>
+                      {/* AI-04: an MCP client someone connected through OAuth (docs/MCP.md). */}
+                      <Show when={token.oauth}>
+                        {(grant) => (
+                          <Badge tone="info">
+                            MCP · {OAUTH_LEVELS[grant().scope] ?? grant().scope}
+                          </Badge>
+                        )}
+                      </Show>
                     </span>
                   </td>
                   <td class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}>
@@ -293,7 +332,7 @@ function TokensTable() {
                   <td
                     class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
                   >
-                    <Show when={token.expiresAt} fallback="Never">
+                    <Show when={token.oauth?.refreshExpiresAt ?? token.expiresAt} fallback="Never">
                       {(time) => (
                         <Show
                           when={time() > Date.now()}
@@ -308,6 +347,15 @@ function TokensTable() {
                     <Show when={workspace().permissions.includes("settings:write")}>
                       <div class="flex justify-end">
                         <RowMenu label={`Actions for token ${token.name}`}>
+                          <MenuItem
+                            aria-label={`Restrict IP addresses of ${token.name}`}
+                            onSelect={() => setRestricting(token)}
+                          >
+                            <MenuItemIcon>
+                              <Icon name="shield" class="size-4" />
+                            </MenuItemIcon>
+                            Restrict IP addresses…
+                          </MenuItem>
                           <MenuItem
                             destructive
                             aria-label={`Revoke token ${token.name}`}
@@ -329,6 +377,7 @@ function TokensTable() {
         </table>
       </div>
       <ConfirmDialog controller={confirm.controller} />
+      <IpAllowlistDialog token={restricting()} onClose={() => setRestricting(null)} />
     </Show>
   );
 }
@@ -342,6 +391,8 @@ interface TokenFormValues extends Record<string, unknown> {
   roleId: Id<"roles"> | "";
   /** An environment alias the token follows (components/environments), or "" for this one. */
   alias: string;
+  /** SEC-05: addresses and CIDR ranges, one per line; empty: any address. */
+  ipAllowlist: string;
 }
 
 const EMPTY_TOKEN: TokenFormValues = {
@@ -351,6 +402,7 @@ const EMPTY_TOKEN: TokenFormValues = {
   expiry: "never",
   roleId: "",
   alias: "",
+  ipAllowlist: "",
 };
 
 function TokenDrawer(props: { onCreated: (token: string) => void }) {
@@ -370,6 +422,8 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         setError("A token that writes needs to read drafts: choose “Published and draft content”.");
         return;
       }
+      if (ipAllowlistError(values.ipAllowlist)) return;
+      const ipAllowlist = ipAllowlistEntries(values.ipAllowlist);
       try {
         const { token } = await create({
           environmentId: workspace().environment._id,
@@ -381,6 +435,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
             : { expiresAt: Date.now() + Number(values.expiry) * DAY_MS }),
           ...(values.roleId ? { roleId: values.roleId } : {}),
           ...(values.alias ? { alias: values.alias } : {}),
+          ...(ipAllowlist.length > 0 ? { ipAllowlist } : {}),
         });
         setOpen(false);
         props.onCreated(token);
@@ -445,6 +500,10 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         <TokenRoleField
           value={form.values().roleId}
           onValueChange={(value) => form.setValue("roleId", value)}
+        />
+        <IpAllowlistField
+          value={form.values().ipAllowlist}
+          onValueChange={(value) => form.setValue("ipAllowlist", value)}
         />
       </FormGroup>
       <FormError message={error()} />

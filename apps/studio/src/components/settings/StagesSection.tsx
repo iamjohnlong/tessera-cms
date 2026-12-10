@@ -23,6 +23,7 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "./parts";
+import { VersionRetentionCard } from "./VersionRetentionCard";
 
 type Stage = FunctionReturnType<typeof api.stages.list>[number];
 
@@ -58,6 +59,10 @@ export function StagesSection() {
           <StagesTable />
         </Loading>
       </Card>
+      {/* How long publishes' versions are kept (PUB-03). */}
+      <Loading fallback={<Card title="Version history">{null}</Card>}>
+        <VersionRetentionCard />
+      </Loading>
     </SettingsSection>
   );
 }

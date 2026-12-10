@@ -1,4 +1,11 @@
-import type { FieldDef, ModelDef } from "@tessera/core";
+import {
+  type FieldDef,
+  isComponentValue,
+  type ModelDef,
+  parseRichText,
+  richTextAssetIds,
+  richTextComponents,
+} from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { modelFromRow } from "./snapshot";
@@ -33,7 +40,10 @@ function componentLoader(ctx: MutationCtx, environmentId: Id<"environments">): C
   };
 }
 
-/** The asset ids in a field's value with the field-id path to each, inside components too. */
+/**
+ * The asset ids in a field's value with the field-id path to each, inside components too, and
+ * the assets rich text embeds, directly or in its embedded component items (docs/RICH-TEXT.md).
+ */
 async function collectAssets(
   ctx: MutationCtx,
   field: FieldDef,
@@ -45,36 +55,56 @@ async function collectAssets(
 ): Promise<void> {
   if (value === null || value === undefined) return;
   const items = field.list && Array.isArray(value) ? value : [value];
+  const add = (id: unknown) => {
+    const assetId = typeof id === "string" ? ctx.db.normalizeId("assets", id) : null;
+    const known = found.some(
+      (hit) => hit.assetId === assetId && hit.path.join("/") === path.join("/"),
+    );
+    if (assetId && !known) found.push({ assetId, path });
+  };
   if (field.type === "asset") {
+    for (const item of items) add(item);
+    return;
+  }
+  if (depth >= MAX_COMPONENT_DEPTH) return;
+  if (field.type === "richText") {
     for (const item of items) {
-      const assetId = typeof item === "string" ? ctx.db.normalizeId("assets", item) : null;
-      const known = found.some(
-        (hit) => hit.assetId === assetId && hit.path.join("/") === path.join("/"),
-      );
-      if (assetId && !known) found.push({ assetId, path });
+      const parsed = parseRichText(item);
+      if (!("document" in parsed)) continue;
+      for (const id of richTextAssetIds(parsed.document)) add(id);
+      for (const embedded of richTextComponents(parsed.document)) {
+        await collectItemAssets(ctx, embedded, path, load, depth, found);
+      }
     }
     return;
   }
-  if (field.type !== "component" || depth >= MAX_COMPONENT_DEPTH) return;
+  if (field.type !== "component") return;
   for (const item of items) {
-    if (typeof item !== "object" || item === null || !("component" in item) || !("data" in item))
-      continue;
-    const { component, data } = item;
-    if (typeof component !== "string" || typeof data !== "object" || data === null) continue;
-    const model = await load(component);
-    if (!model) continue;
-    const stored = Object.fromEntries(Object.entries(data));
-    for (const nested of model.fields) {
-      await collectAssets(
-        ctx,
-        nested,
-        stored[nested.id],
-        [...path, nested.id],
-        load,
-        depth + 1,
-        found,
-      );
-    }
+    if (isComponentValue(item)) await collectItemAssets(ctx, item, path, load, depth, found);
+  }
+}
+
+/** The assets of a component item's fields (stored data). */
+async function collectItemAssets(
+  ctx: MutationCtx,
+  item: { component: string; data: Record<string, unknown> },
+  path: string[],
+  load: ComponentLoader,
+  depth: number,
+  found: { assetId: Id<"assets">; path: string[] }[],
+): Promise<void> {
+  const model = await load(item.component);
+  if (!model) return;
+  for (const nested of model.fields) {
+    await collectAssets(
+      ctx,
+      nested,
+      item.data[nested.id],
+      [...path, nested.id],
+      load,
+      depth + 1,
+      found,
+    );
   }
 }
 
@@ -87,7 +117,9 @@ export async function insertAssetUsage(
 ): Promise<void> {
   const load = componentLoader(ctx, doc.environmentId);
   for (const field of model.fields) {
-    if (!fieldIsHere(field) || (field.type !== "asset" && field.type !== "component")) continue;
+    const tracked =
+      field.type === "asset" || field.type === "component" || field.type === "richText";
+    if (!fieldIsHere(field) || !tracked) continue;
     const found: { assetId: Id<"assets">; path: string[] }[] = [];
     await collectAssets(ctx, field, doc.data[field.id], [field.id], load, 0, found);
     for (const hit of found) {

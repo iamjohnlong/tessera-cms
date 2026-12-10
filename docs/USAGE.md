@@ -41,7 +41,7 @@ When a month's usage reaches 80% of the monthly budget, the project's owners get
 
 **Settings → Usage** charts the last 7, 30 or 90 days (UTC), for every environment of the project:
 
-- **API requests** by API (GraphQL, REST, MCP, live SDK) or by API token; tokenless reads show as "Public (no token)".
+- **API requests** by API (GraphQL, REST, MCP, live SDK, Management API) or by API token; tokenless reads show as "Public (no token)".
 - **AI tokens** by feature or by person.
 - **Bandwidth**: asset files served through Tessera's asset URLs.
 - **Storage**: asset bytes (current files and kept previous versions), entries, and stored entry documents (one per entry, stage and locale).

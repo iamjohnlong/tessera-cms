@@ -2,12 +2,13 @@ import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { z } from "zod";
 import { PostCard } from "~/components/PostCard";
-import { BLOG, type BlogData } from "~/lib/queries";
+import { BLOG } from "~/lib/queries";
 import { createLive, type Locale, localeChain, tesseraFor } from "~/lib/tessera";
+import type { Category } from "~/lib/tessera.gen";
 
-const CATEGORIES = ["News", "Guides", "Releases"] as const;
+const CATEGORIES = ["News", "Guides", "Releases"] as const satisfies readonly Category[];
 
-const variablesFor = (locale: Locale, category: string | undefined) => ({
+const variablesFor = (locale: Locale, category: Category | undefined) => ({
   locales: localeChain(locale),
   ...(category ? { where: { category } } : {}),
 });
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/blog/")({
     category: search.category,
   }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request<BlogData>(BLOG, variablesFor(deps.locale, deps.category)),
+    tesseraFor(deps.preview).request(BLOG, variablesFor(deps.locale, deps.category)),
   head: () => ({ meta: [{ title: "Blog" }] }),
   component: BlogPage,
 });

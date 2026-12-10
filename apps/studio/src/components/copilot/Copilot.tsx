@@ -32,6 +32,7 @@ import { api } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { PAGE_TOOLS, runPageTool, setPageAgentAsk } from "~/lib/pageAgent";
 import { useWorkspace } from "~/lib/workspace";
+import { SampleEntries } from "./SampleEntries";
 
 type CopilotState = NonNullable<FunctionReturnType<typeof api.copilot.state>>;
 type Part = CopilotState["messages"][number]["parts"][number];
@@ -393,6 +394,9 @@ const TOOLS: Record<string, { label: string; icon: IconName }> = {
   snapshot: { label: "Looked at the page", icon: "eye" },
   query: { label: "Searched the page", icon: "search" },
   act: { label: "Worked on the page", icon: "zap" },
+  // AI-01 (convex/copilot.ts).
+  inferSchemaFromSample: { label: "Read the sample", icon: "braces" },
+  explainChangeset: { label: "Read the proposed changes", icon: "gitBranch" },
 };
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -420,6 +424,21 @@ function PartView(props: { part: Part; user: boolean }) {
       </Match>
       <Match when={toolOf(props.part, "proposeChangeset")}>
         {(part) => <Proposal part={part()} />}
+      </Match>
+      <Match
+        when={(() => {
+          const part = toolOf(props.part, "generateSampleEntries");
+          return part?.state === "output-available" && Array.isArray(record(part.output).created)
+            ? part
+            : null;
+        })()}
+      >
+        {(part) => (
+          <SampleEntries
+            model={String(record(part().input).model ?? "")}
+            output={record(part().output)}
+          />
+        )}
       </Match>
       <Match when={toolOf(props.part)}>
         {(part) => (

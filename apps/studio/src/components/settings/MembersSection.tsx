@@ -9,6 +9,7 @@ import {
   Icon,
   RelativeTime,
   SelectField,
+  SwitchField,
   TextField,
   tableClasses,
 } from "@tessera/ui";
@@ -50,6 +51,8 @@ interface InviteLink {
   url: string;
   email: string | null;
   roleName: string;
+  /** The link was emailed to `email` (convex/invitations.ts, lib/email.ts). */
+  emailed: boolean;
 }
 
 /** Roles the caller may hand out: those whose every permission they hold themselves. */
@@ -76,7 +79,10 @@ export function MembersSection() {
       description="People in this project. Their role decides what they can do in every environment."
       actions={
         <Show when={canManage()} fallback={<ViewOnlyBadge permission="members:manage" />}>
-          <InviteDrawer onCreated={setLink} />
+          {/* Waits for whether email is set up: the drawer offers to send the invitation. */}
+          <Loading>
+            <InviteDrawer onCreated={setLink} />
+          </Loading>
         </Show>
       }
     >
@@ -271,6 +277,9 @@ function PendingInvitations() {
                             <Icon name={invitation().email ? "send" : "link"} class="size-3.5" />
                           </span>
                           <span class="font-medium">{label()}</span>
+                          <Show when={invitation().emailedAt}>
+                            <Badge tone="info">Emailed</Badge>
+                          </Show>
                         </div>
                       </td>
                       <td class={`${tableClasses.cell} text-[0.8125rem]`}>
@@ -333,8 +342,10 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
   const workspace = useWorkspace();
   const grantable = useGrantableRoles();
   const create = useConvexMutation(api.invitations.create);
+  const email = useQuery(() => convexQuery(api.notificationEmails.status, {}));
   const [open, setOpen] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [sendEmail, setSendEmail] = createSignal(true);
   const empty = (): InviteFormValues => ({ email: "", roleId: "" });
 
   const form = createForm<InviteFormValues>({
@@ -346,23 +357,27 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
         return;
       }
       try {
-        const email = values.email.trim();
-        const { secret } = await create({
+        const address = values.email.trim();
+        const { secret, emailed } = await create({
           projectId: workspace().project._id,
           roleId: role._id,
-          ...(email ? { email } : {}),
+          ...(address ? { email: address, sendEmail: willSend() } : {}),
         });
         setOpen(false);
         props.onCreated({
           url: `${window.location.origin}/invite/${secret}`,
-          email: email || null,
+          email: address || null,
           roleName: role.name,
+          emailed,
         });
       } catch (cause) {
         setError(toAppError(cause).message);
       }
     },
   });
+  /** Whether submitting emails the invitation: an address, email set up, and the switch on. */
+  const willSend = () =>
+    email.data.configured && sendEmail() && form.values().email.trim().length > 0;
 
   return (
     <FormDrawer
@@ -373,22 +388,44 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
       onOpenChange={(next) => {
         if (next) {
           form.reset(empty());
+          setSendEmail(true);
           setError(null);
         }
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel="Create invitation"
+      submitLabel={willSend() ? "Send invitation" : "Create invitation"}
       submitting={form.isSubmitting()}
     >
       <TextField
         label="Email (optional)"
-        description="Who the link is for; you can send it by email next."
+        description={
+          email.data.configured
+            ? "Who the invitation is for. Leave it empty to only get a link to share."
+            : "Who the link is for; you can send it by email next."
+        }
         type="email"
         placeholder="name@example.com"
         value={form.values().email}
         onValueChange={(value) => form.setValue("email", value)}
       />
+      <Show
+        when={email.data.configured}
+        fallback={
+          <p role="note" class="text-xs text-muted">
+            Email isn't set up on this workspace, so the invitation isn't emailed: you'll get a link
+            to share.
+          </p>
+        }
+      >
+        <SwitchField
+          label="Send invitation email"
+          description="Emails the link to this address. You also get the link to copy."
+          disabled={form.values().email.trim().length === 0}
+          checked={sendEmail()}
+          onCheckedChange={setSendEmail}
+        />
+      </Show>
       <Loading fallback={<Spinner />}>
         <SelectField
           label="Role"
@@ -418,10 +455,23 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
           {(link) => (
             <div class="flex flex-col gap-4">
               <div class="flex flex-col gap-1.5">
-                <DialogTitle class="text-base font-semibold">Share the invitation</DialogTitle>
+                <DialogTitle class="text-base font-semibold">
+                  {link().emailed ? "Invitation sent" : "Share the invitation"}
+                </DialogTitle>
                 <DialogDescription class="text-[0.8125rem] text-muted">
-                  Whoever opens this link and signs in joins as {link().roleName}. It's shown only
-                  now; revoke it under Members if it goes to the wrong person.
+                  <Show
+                    when={link().emailed}
+                    fallback={
+                      <>
+                        Whoever opens this link and signs in joins as {link().roleName}. It's shown
+                        only now; revoke it under Members if it goes to the wrong person.
+                      </>
+                    }
+                  >
+                    We emailed the link to <span class="font-medium text-ink">{link().email}</span>.
+                    They join as {link().roleName} when they open it. You can also copy it now; it
+                    isn't shown again.
+                  </Show>
                 </DialogDescription>
               </div>
               <div class="flex items-center rounded-lg border border-line bg-canvas px-3 py-2.5">
@@ -439,7 +489,7 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
                 >
                   Copy link
                 </Button>
-                <Show when={link().email}>
+                <Show when={link().email && !link().emailed}>
                   <a
                     data-slot="button"
                     class="inline-flex items-center gap-1.5"

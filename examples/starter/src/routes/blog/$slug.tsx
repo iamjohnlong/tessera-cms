@@ -1,16 +1,16 @@
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
-import { escapeHtml, richTextToHtml } from "@tessera/client";
+import { RichText } from "@tessera/client/solid";
 import { clean } from "@tessera/visual-editing/stega";
 import { For, Show } from "solid-js";
 import { CoverImage } from "~/components/CoverImage";
-import { POST, type PostData } from "~/lib/queries";
+import { POST } from "~/lib/queries";
 import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
 import { useSourceAttributes } from "~/lib/visualEditing";
 
 export const Route = createFileRoute("/blog/$slug")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: async ({ params, deps }) => {
-    const data = await tesseraFor(deps.preview).request<PostData>(POST, {
+    const data = await tesseraFor(deps.preview).request(POST, {
       slug: params.slug,
       locales: localeChain(deps.locale),
     });
@@ -96,22 +96,40 @@ function PostPage() {
               Not translated yet: showing the English version.
             </p>
           </Show>
-          {/* richTextToHtml escapes text and drops unsafe links, and embeds are escaped here,
-              so the HTML is safe to insert. */}
-          <div
+          {/* Rich text with its embeds (docs/RICH-TEXT.md): assets render as figures, Author
+              entries and Callout components with the components below. */}
+          <RichText
             class="prose-body mt-8"
-            innerHTML={richTextToHtml(post().body?.json, {
-              renderEmbed: (entryId) => {
-                const author = post().body?.references.find((entry) => entry.id === entryId);
-                return author
-                  ? `<aside class="my-6 rounded-xl border border-slate-200 p-4"><strong>${escapeHtml(author.name)}</strong>${
-                      author.bio
-                        ? `<p class="mt-1 text-sm text-slate-600">${escapeHtml(author.bio)}</p>`
-                        : ""
-                    }</aside>`
-                  : "";
+            content={post().body}
+            renderers={{
+              entry: (props) => (
+                <aside class="my-6 rounded-xl border border-slate-200 p-4">
+                  <strong>{props.entry.name}</strong>
+                  <Show when={props.entry.bio}>
+                    <p class="mt-1 text-sm text-slate-600">{props.entry.bio}</p>
+                  </Show>
+                </aside>
+              ),
+              components: {
+                Callout: (props) => (
+                  <Show
+                    when={!props.inline}
+                    fallback={
+                      <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-sm font-medium text-indigo-800">
+                        {props.item.title}
+                      </span>
+                    }
+                  >
+                    <aside class="my-6 rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-5 py-4">
+                      <p class="m-0 font-semibold text-indigo-900">{props.item.title}</p>
+                      <Show when={props.item.body}>
+                        <p class="m-0 mt-1 text-sm text-indigo-800">{props.item.body}</p>
+                      </Show>
+                    </aside>
+                  </Show>
+                ),
               },
-            })}
+            }}
           />
           <div class="mt-8 flex flex-wrap gap-2 text-xs">
             <For each={post().platforms}>
@@ -124,9 +142,9 @@ function PostPage() {
               <aside class="mt-12 flex items-start gap-4 rounded-xl border border-slate-200 p-5">
                 <div
                   class="flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white"
-                  style={{ "background-color": author().avatarColor ?? "#64748b" }}
+                  style={{ "background-color": author().avatarColor?.css ?? "#64748b" }}
                 >
-                  {author().name.charAt(0)}
+                  {author().name?.charAt(0)}
                 </div>
                 <div>
                   <p class="font-semibold">{author().name}</p>
@@ -144,22 +162,26 @@ function PostPage() {
               </aside>
             )}
           </Show>
-          <Show when={post().relatedPosts.length > 0}>
+          <Show when={(post().relatedPosts?.length ?? 0) > 0}>
             <section class="mt-12">
               <h2 class="text-lg font-semibold">Related</h2>
               <ul class="mt-3 list-disc pl-5">
                 <For each={post().relatedPosts}>
                   {(related) => (
-                    <li>
-                      <Link
-                        to="/blog/$slug"
-                        params={{ slug: related.slug }}
-                        search={(prev) => ({ locale: prev.locale })}
-                        class="text-indigo-600 hover:underline"
-                      >
-                        {related.title}
-                      </Link>
-                    </li>
+                    <Show when={related.slug}>
+                      {(slug) => (
+                        <li>
+                          <Link
+                            to="/blog/$slug"
+                            params={{ slug: slug() }}
+                            search={(prev) => ({ locale: prev.locale })}
+                            class="text-indigo-600 hover:underline"
+                          >
+                            {related.title}
+                          </Link>
+                        </li>
+                      )}
+                    </Show>
                   )}
                 </For>
               </ul>

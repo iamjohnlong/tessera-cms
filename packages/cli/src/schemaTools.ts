@@ -9,7 +9,7 @@ import {
   type SchemaLintFinding,
   type SchemaSnapshot,
 } from "@tessera/core";
-import { call, fetchSchema, type Remote } from "./api";
+import { call, fetchSchema, type Remote } from "@tessera/management";
 import { resolveConfig } from "./config";
 import { loadConfig } from "./load";
 import { remoteOf } from "./transfer";

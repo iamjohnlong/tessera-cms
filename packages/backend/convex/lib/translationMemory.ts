@@ -1,0 +1,169 @@
+import {
+  contentHash,
+  fromMemoryForm,
+  hasText,
+  type InlineToken,
+  memoryForm,
+  segmentValue,
+  toPlaceholders,
+} from "@tessera/core";
+import type { Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+
+/**
+ * The project's translation memory (L10N-08, docs/TRANSLATION-FILES.md): approved pairs of
+ * segments, keyed by the source's memory form (core `memoryForm`: text with its inline codes
+ * numbered in order), per source and target locale. Imports and accepted translations add to it;
+ * exports and translate-from-locale pre-fill exact matches from it.
+ */
+
+/** Longer segments aren't remembered: they rarely repeat, and rows stay small. */
+const MAX_SEGMENT_CHARACTERS = 4000;
+
+export interface MemoryLocales {
+  projectId: Id<"projects">;
+  sourceLocale: string;
+  targetLocale: string;
+}
+
+/** The remembered translation of each segment that has one, as tokens with its own code ids. */
+export async function memoryMatches(
+  ctx: QueryCtx | MutationCtx,
+  locales: MemoryLocales,
+  segments: readonly { id: string; source: readonly InlineToken[] }[],
+): Promise<Map<string, InlineToken[]>> {
+  const found = new Map<string, InlineToken[]>();
+  const looked = new Map<string, string | null>();
+  for (const segment of segments) {
+    const form = memoryForm(segment.source);
+    const key = contentHash(form.text);
+    if (!looked.has(key)) {
+      const row = await ctx.db
+        .query("translationMemory")
+        .withIndex("by_key", (q) =>
+          q
+            .eq("projectId", locales.projectId)
+            .eq("sourceLocale", locales.sourceLocale)
+            .eq("targetLocale", locales.targetLocale)
+            .eq("sourceKey", key),
+        )
+        .unique();
+      // Exact matches only: a key collision with other text doesn't count.
+      looked.set(key, row && row.source === form.text ? row.target : null);
+    }
+    const target = looked.get(key);
+    const tokens = target ? fromMemoryForm(target, form.ids) : null;
+    if (tokens && hasText(tokens)) found.set(segment.id, tokens);
+  }
+  return found;
+}
+
+/** Adds or updates pairs of segments (source tokens → target tokens). Returns how many. */
+export async function rememberSegments(
+  ctx: MutationCtx,
+  locales: MemoryLocales & { userId: string; origin: "import" | "approved" },
+  pairs: readonly { source: readonly InlineToken[]; target: readonly InlineToken[] }[],
+): Promise<number> {
+  let count = 0;
+  const now = Date.now();
+  for (const pair of pairs) {
+    if (!hasText(pair.source) || !hasText(pair.target)) continue;
+    const source = memoryForm(pair.source);
+    // The target's codes numbered as the source's are: a code the source lacks isn't kept.
+    const local = new Map(source.ids.map((id, index) => [id, String(index + 1)]));
+    const renumbered: InlineToken[] = [];
+    let foreign = false;
+    for (const token of pair.target) {
+      if ("text" in token) {
+        renumbered.push(token);
+        continue;
+      }
+      const id = "open" in token ? token.open : "close" in token ? token.close : token.ph;
+      const mapped = local.get(id);
+      if (mapped === undefined) foreign = true;
+      else {
+        renumbered.push(
+          "open" in token
+            ? { open: mapped }
+            : "close" in token
+              ? { close: mapped }
+              : { ph: mapped },
+        );
+      }
+    }
+    // The source's numbering, not the target's order: formatting may move in a translation.
+    const targetText = toPlaceholders(renumbered);
+    if (foreign || source.text === targetText) continue;
+    if (Math.max(source.text.length, targetText.length) > MAX_SEGMENT_CHARACTERS) continue;
+    const sourceKey = contentHash(source.text);
+    const row = await ctx.db
+      .query("translationMemory")
+      .withIndex("by_key", (q) =>
+        q
+          .eq("projectId", locales.projectId)
+          .eq("sourceLocale", locales.sourceLocale)
+          .eq("targetLocale", locales.targetLocale)
+          .eq("sourceKey", sourceKey),
+      )
+      .unique();
+    const values = {
+      source: source.text,
+      target: targetText,
+      origin: locales.origin,
+      updatedBy: locales.userId,
+      updatedAt: now,
+    };
+    if (row) await ctx.db.patch(row._id, values);
+    else {
+      await ctx.db.insert("translationMemory", {
+        projectId: locales.projectId,
+        sourceLocale: locales.sourceLocale,
+        targetLocale: locales.targetLocale,
+        sourceKey,
+        ...values,
+      });
+    }
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * The segment pairs of a text value and its translation, when both split into the same
+ * segments (rich text with the same blocks): what an accepted translation teaches the memory.
+ */
+export function segmentPairs(
+  type: string,
+  source: unknown,
+  target: unknown,
+): { source: InlineToken[]; target: InlineToken[] }[] {
+  const from = segmentValue(type, source);
+  const to = segmentValue(type, target);
+  if (from.segments.length !== to.segments.length) return [];
+  return from.segments.flatMap((segment, index) => {
+    const other = to.segments[index];
+    if (!other || other.id !== segment.id) return [];
+    // Codes are matched by kind and order: the target's own numbering maps onto the source's.
+    const sourceCodes = from.codes;
+    const targetIds = to.codes.map((code) => code.id);
+    const mapped = new Map<string, string>();
+    for (const [position, id] of targetIds.entries()) {
+      const counterpart = sourceCodes[position];
+      const code = to.codes[position];
+      if (counterpart && code && counterpart.label === code.label) mapped.set(id, counterpart.id);
+    }
+    const target: InlineToken[] = [];
+    for (const token of other.source) {
+      if ("text" in token) target.push(token);
+      else {
+        const id = "open" in token ? token.open : "close" in token ? token.close : token.ph;
+        const own = mapped.get(id);
+        if (own === undefined) return [];
+        target.push(
+          "open" in token ? { open: own } : "close" in token ? { close: own } : { ph: own },
+        );
+      }
+    }
+    return [{ source: segment.source, target }];
+  });
+}

@@ -1,3 +1,5 @@
+import { colorInput } from "./colors";
+import { mapRichTextComponents } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 /** Entry data as stored: keyed by stable field id. Enum values are value ids. */
@@ -41,7 +43,13 @@ export type EntryIssueCode =
   // Taxonomy fields: a term that isn't in the field's taxonomy, leaf set or subtree (taxonomy.ts).
   | "taxonomyTerm"
   // Component items: two items of one entry with the same id (docs/LOCALIZATION.md).
-  | "duplicateId";
+  | "duplicateId"
+  // JSON fields: the value breaks the field's JSON Schema (jsonSchema.ts).
+  | "jsonSchema"
+  // Asset fields: the file breaks the field's size or dimension rules (assetRules.ts).
+  | "assetRule"
+  // Custom validators (FS-07): the value failed one, or the validator itself failed.
+  | "custom";
 
 /** Converts API data to stored data. Unknown keys are dropped; validate before converting. */
 export function toStored(model: ModelDef, snapshot: SchemaSnapshot, apiData: ApiData): StoredData {
@@ -102,6 +110,23 @@ function storedItem(field: FieldDef, snapshot: SchemaSnapshot, item: unknown): u
       data: toStored(component, snapshot, item.data),
     };
   }
+  // Rich text: embedded component items convert like a component field's (richText.ts).
+  if (field.type === "richText") {
+    return mapRichTextComponents(item, (embedded) => {
+      const component = snapshot.models.find(
+        (model) => model.kind === "component" && model.apiId === embedded.component,
+      );
+      return component
+        ? {
+            ...embedded,
+            component: component.id,
+            data: toStored(component, snapshot, embedded.data),
+          }
+        : embedded;
+    });
+  }
+  // Colors (colors.ts): a color object as the APIs read it is written as its hex.
+  if (field.type === "color") return colorInput(item);
   return item;
 }
 
@@ -118,6 +143,18 @@ function apiItem(field: FieldDef, snapshot: SchemaSnapshot, item: unknown): unkn
       component: component.apiId,
       data: toApi(component, snapshot, item.data),
     };
+  }
+  if (field.type === "richText") {
+    return mapRichTextComponents(item, (embedded) => {
+      const component = snapshot.models.find((model) => model.id === embedded.component);
+      return component
+        ? {
+            ...embedded,
+            component: component.apiId,
+            data: toApi(component, snapshot, embedded.data),
+          }
+        : embedded;
+    });
   }
   return item;
 }

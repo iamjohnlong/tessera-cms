@@ -13,6 +13,7 @@ packages/backend/       Convex schema and functions
 packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
 packages/ui/            Tessera component kit on ui-sdk (@ui-sdk/solid)
 packages/client/        @tessera/client: GraphQL Content API client, live queries, rich text rendering
+packages/management/    @tessera/management: typed Management API client (schema, settings, tokens, environments)
 packages/cli/           @tessera/cli: schema as code (pull, plan, apply tessera.config.ts)
 examples/starter/       TanStack Start (Solid) site reading the demo content live
 docker/                 Self-hosting: Dockerfile, production server, setup and backup scripts
@@ -78,6 +79,7 @@ It checks the deploy key and the host login first, then prints the Studio URL an
 - [GraphQL Content API](docs/CONTENT-API.md)
 - [Webhooks](docs/WEBHOOKS.md)
 - [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
+- [TypeScript types (`tessera typegen`)](docs/TYPEGEN.md)
 - [MCP server](docs/MCP.md)
 - [AI: Copilot and AI Assist](docs/AI.md)
 - [Usage and AI budgets](docs/USAGE.md)

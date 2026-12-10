@@ -1,6 +1,7 @@
 import {
   API_ID_PATTERN,
   type FieldDef,
+  fieldAiInstructions,
   fieldDefV,
   newId,
   type SchemaSnapshot,
@@ -564,7 +565,9 @@ export const suggestTags = action({
         output: TAGS_OUTPUT,
         instructions: [
           `You tag ${target.model} entries in a CMS with terms of the "${target.taxonomy}" taxonomy, for the "${target.field.displayName}" field.`,
-          target.field.description ? `The field's purpose: ${target.field.description}` : "",
+          fieldAiInstructions(target.field)
+            ? `The field's purpose: ${fieldAiInstructions(target.field)}`
+            : "",
           `Pick at most ${limit} terms that clearly fit the entry, best first; none when nothing fits. Use the apiIds listed, never new ones.`,
           `Write each reason in ${target.language}, in one short sentence.`,
           target.brand,

@@ -80,6 +80,7 @@ const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   string: TEXT_OPS,
   text: TEXT_OPS,
   markdown: TEXT_OPS,
+  code: TEXT_OPS,
   slug: TEXT_OPS,
   email: TEXT_OPS,
   url: TEXT_OPS,
@@ -154,7 +155,7 @@ const lower = (value: unknown) => (typeof value === "string" ? value.toLowerCase
 /** The text a value is searched by: strings as they are, rich text as its plain text. */
 function textOf(field: FieldDef, value: unknown): string {
   if (field.type !== "richText") return typeof value === "string" ? value : "";
-  const parsed = parseRichText(value, { embeds: true });
+  const parsed = parseRichText(value);
   return "document" in parsed ? richTextToPlainText(parsed.document) : "";
 }
 

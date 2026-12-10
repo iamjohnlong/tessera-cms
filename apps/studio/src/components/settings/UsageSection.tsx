@@ -36,6 +36,7 @@ const KIND_LABELS: Record<string, string> = {
   rest: "REST",
   mcp: "MCP",
   live: "Live SDK",
+  management: "Management API",
 };
 
 /** Feature keys of AI usage, in the Studio's words; `agent:<key>` reads as the agent's key. */

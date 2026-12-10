@@ -6,14 +6,17 @@ import { requirePermission } from "./lib/access";
 import { generateSecret, hashToken } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
+import { emailBrand, emailSettings, sendEmail, studioUrl } from "./lib/email";
+import { renderInvitation } from "./lib/emailTemplates";
 import { fail } from "./lib/errors";
 import { mutation, query, unguardedMutation, unguardedQuery } from "./lib/functions";
 import { grantableRole } from "./lib/roles";
 
 /**
  * Invitations are single-use links: whoever opens one while signed in (or after creating an
- * account) joins the project with its role. The inviter shares the link however they like; the
- * Studio offers to put it in an email. The secret is shown once and stored hashed.
+ * account) joins the project with its role. With an email address and email set up
+ * (lib/email.ts), the link is emailed (`sendEmail`); otherwise the inviter shares it however
+ * they like. The secret is shown once and stored hashed.
  */
 
 const INVITE_PREFIX = "inv_";
@@ -33,6 +36,8 @@ export const list = query({
       invitedBy: v.union(v.string(), v.null()),
       createdAt: v.number(),
       expiresAt: v.number(),
+      /** When the link was emailed; null when it was only shown to the inviter. */
+      emailedAt: v.union(v.number(), v.null()),
     }),
   ),
   handler: async (ctx, { projectId }) => {
@@ -50,39 +55,73 @@ export const list = query({
         invitedBy: await username(ctx, invitation.invitedBy),
         createdAt: invitation._creationTime,
         expiresAt: invitation.expiresAt,
+        emailedAt: invitation.emailedAt ?? null,
       })),
     );
   },
 });
 
 export const create = mutation({
-  args: { projectId: v.id("projects"), roleId: v.id("roles"), email: v.optional(v.string()) },
-  returns: v.object({ invitationId: v.id("invitations"), secret: v.string() }),
-  handler: async (ctx, { projectId, roleId, email }) => {
+  args: {
+    projectId: v.id("projects"),
+    roleId: v.id("roles"),
+    email: v.optional(v.string()),
+    /** Email the link to `email` (when email is set up on the deployment). */
+    sendEmail: v.optional(v.boolean()),
+  },
+  returns: v.object({
+    invitationId: v.id("invitations"),
+    secret: v.string(),
+    /** Whether the link was emailed; false when not asked, or email isn't set up. */
+    emailed: v.boolean(),
+  }),
+  handler: async (ctx, { projectId, roleId, email, sendEmail: send }) => {
     const access = await requirePermission(ctx, projectId, "members:manage");
     const role = await grantableRole(ctx, access, projectId, roleId);
     const address = email?.trim() || undefined;
     if (address !== undefined && !EMAIL_PATTERN.test(address)) {
       fail("VALIDATION_FAILED", "That doesn't look like an email address");
     }
+    if (send && address === undefined) {
+      fail("VALIDATION_FAILED", "Enter the email address to send the invitation to", {
+        field: "email",
+      });
+    }
     const secret = generateSecret(INVITE_PREFIX);
+    const expiresAt = Date.now() + INVITATION_TTL_MS;
+    const emailed = Boolean(send && address && emailSettings());
     const invitationId = await ctx.db.insert("invitations", {
       projectId,
       roleId,
       ...(address ? { email: address } : {}),
+      ...(emailed ? { emailedAt: Date.now() } : {}),
       hash: await hashToken(secret),
       invitedBy: access.userId,
-      expiresAt: Date.now() + INVITATION_TTL_MS,
+      expiresAt,
     });
+    if (emailed && address) {
+      const project = await ctx.db.get(projectId);
+      const rendered = renderInvitation(
+        {
+          inviter: (await username(ctx, access.userId)) ?? "Someone",
+          projectName: project?.name ?? "a project",
+          roleName: role.name,
+          url: `${studioUrl()}/invite/${secret}`,
+          expiresAt,
+        },
+        { brand: await emailBrand(ctx, projectId) },
+      );
+      await sendEmail(ctx, { to: address, ...rendered });
+    }
     await audit(ctx, {
       projectId,
       actorId: access.userId,
       action: "invitation.create",
       targetType: "invitation",
       targetId: invitationId,
-      details: { role: role.key, email: address ?? null },
+      details: { role: role.key, email: address ?? null, emailed },
     });
-    return { invitationId, secret };
+    return { invitationId, secret, emailed };
   },
 });
 

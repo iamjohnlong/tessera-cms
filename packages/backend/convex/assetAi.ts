@@ -2,10 +2,11 @@ import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalQuery } from "./_generated/server";
+import { type ActionCtx, action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { aiModel, meteredModel } from "./lib/ai";
 import { MAX_TAGS, normalizeTag } from "./lib/assetLibrary";
+import { type AssetFileRef, assetFileRefV, fileRefOf, readFile } from "./lib/assetStorage";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { fail } from "./lib/errors";
 
@@ -32,7 +33,7 @@ const VOCABULARY = 100;
 interface ImageTarget {
   projectId: Id<"projects">;
   environmentId: Id<"environments">;
-  storageId: Id<"_storage">;
+  file: AssetFileRef;
   mimeType: string;
   size: number;
   tags: string[];
@@ -48,7 +49,7 @@ export const imageFor = internalQuery({
     v.object({
       projectId: v.id("projects"),
       environmentId: v.id("environments"),
-      storageId: v.id("_storage"),
+      file: assetFileRefV,
       mimeType: v.string(),
       size: v.number(),
       tags: v.array(v.string()),
@@ -70,7 +71,7 @@ export const imageFor = internalQuery({
     return {
       projectId: asset.projectId,
       environmentId: asset.environmentId,
-      storageId: asset.storageId,
+      file: fileRefOf(asset),
       mimeType: asset.mimeType,
       size: asset.size,
       tags: asset.tags ?? [],
@@ -85,16 +86,16 @@ export const imageFor = internalQuery({
 
 /** The image's bytes, when the model can look at it. */
 async function imageBytes(
-  ctx: { storage: { get(id: Id<"_storage">): Promise<Blob | null> } },
+  ctx: ActionCtx,
   target: ImageTarget | null,
 ): Promise<{ target: ImageTarget; image: Uint8Array }> {
   if (!target) fail("NOT_FOUND", "Asset not found");
   if (!VISION_TYPES[target.mimeType] || target.size > MAX_VISION_BYTES) {
     fail("VALIDATION_FAILED", "Suggestions work for JPEG, PNG, GIF and WebP images up to 5 MB");
   }
-  const blob = await ctx.storage.get(target.storageId);
-  if (!blob) fail("NOT_FOUND", "The file is gone");
-  return { target, image: new Uint8Array(await blob.arrayBuffer()) };
+  const image = await readFile(ctx, target.file);
+  if (!image) fail("NOT_FOUND", "The file is gone");
+  return { target, image };
 }
 
 const TAGS_OUTPUT = Output.object({

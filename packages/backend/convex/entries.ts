@@ -79,6 +79,8 @@ export const update = mutation({
     locale: v.string(),
     data: v.record(v.string(), v.any()),
     bases: v.optional(v.record(v.string(), v.any())),
+    /** AI-10: the fields (apiIds) of `data` the Studio's page agent set (lib/agentChanges.ts). */
+    agentFields: v.optional(v.array(v.string())),
   },
   returns: v.union(
     v.null(),
@@ -98,6 +100,7 @@ export const update = mutation({
       locale: args.locale,
       data: args.data,
       bases: args.bases,
+      agentFields: args.agentFields,
     });
     if (!args.bases) return null;
     const view = await describeEntry(ctx, {
@@ -437,6 +440,8 @@ export const draftHistory = query({
       byToken: v.boolean(),
       createdAt: v.number(),
       updatedAt: v.number(),
+      /** AI-10: an agent's change (lib/agentChanges.ts): the fields it set, and if it's undone. */
+      agent: v.optional(v.object({ fields: v.array(v.string()), undone: v.boolean() })),
     }),
   ),
   handler: async (ctx, { entryId }) => {
@@ -458,6 +463,11 @@ export const draftHistory = query({
         await ctx.runQuery(components.authUsername.public.getUsername, { userId: row.createdBy }),
       );
     }
+    const fields = readable.some((row) => row.source === "agent")
+      ? (await loadSnapshot(ctx, environment._id)).models.find(
+          (model) => model.id === entry.modelId,
+        )?.fields
+      : undefined;
     return readable.map((row) => ({
       _id: row._id,
       locale: row.locale,
@@ -465,6 +475,16 @@ export const draftHistory = query({
       byToken: row.createdBy.startsWith(TOKEN_ACTOR),
       createdAt: row._creationTime,
       updatedAt: row.updatedAt,
+      ...(row.source === "agent"
+        ? {
+            agent: {
+              fields: Object.keys(row.previous ?? {}).map(
+                (fieldId) => fields?.find((field) => field.id === fieldId)?.apiId ?? fieldId,
+              ),
+              undone: row.undoneAt !== undefined,
+            },
+          }
+        : {}),
     }));
   },
 });

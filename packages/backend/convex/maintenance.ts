@@ -14,6 +14,7 @@ import {
   rewriteStage,
   stageDocuments,
 } from "./lib/entryStore";
+import { clearGeoPoints, insertGeoPoints } from "./lib/geo";
 import { loadModel, loadSnapshot } from "./lib/snapshot";
 import { insertTaxonomyWithinRows } from "./lib/taxonomies";
 
@@ -133,6 +134,8 @@ export const reindexField = internalMutation({
       }
       // Taxonomies: the `@` rows of each term and its ancestors (lib/taxonomies.ts).
       await insertTaxonomyWithinRows(ctx, doc, field);
+      // Geo: a location field's points (lib/geo.ts).
+      await insertGeoPoints(ctx, doc, field, doc.data[field.id]);
     }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.maintenance.reindexField, {
@@ -188,6 +191,8 @@ export const purgeFieldIndex = internalMutation({
         )
         .collect();
       for (const row of rows) if (row.fieldId === args.fieldId) await ctx.db.delete(row._id);
+      // Geo: a location field's points (lib/geo.ts).
+      await clearGeoPoints(ctx, doc, args.fieldId);
     }
     if (!page.isDone && !field?.filterable) {
       await ctx.scheduler.runAfter(0, internal.maintenance.purgeFieldIndex, {
@@ -306,6 +311,19 @@ export const purgeEnvironment = internalMutation({
         .take(budget);
       for (const row of enumerations) await ctx.db.delete(row._id);
       budget -= enumerations.length;
+    }
+    if (budget > 0) {
+      // Custom validators and their versions (lib/customValidators.ts).
+      const validators = await ctx.db
+        .query("customValidators")
+        .withIndex("by_env", (q) => q.eq("environmentId", environmentId))
+        .take(budget);
+      const versions = await ctx.db
+        .query("customValidatorVersions")
+        .withIndex("by_env_validator", (q) => q.eq("environmentId", environmentId))
+        .take(Math.max(0, budget - validators.length));
+      for (const row of [...validators, ...versions]) await ctx.db.delete(row._id);
+      budget -= validators.length + versions.length;
     }
     if (budget > 0) {
       // Taxonomies and their terms (docs/TAXONOMIES.md).

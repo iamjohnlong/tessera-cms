@@ -17,12 +17,15 @@ import { useWorkspace } from "~/lib/workspace";
 
 /**
  * Applies the difference between the current schema and `next` as one changeset. Resolves to the
- * issues that blocked it (`[]` on success), or `null` when the user declined a destructive change.
+ * issues that blocked it (`[]` on success), or `null` when the user declined a destructive change
+ * or a fill. `migrationValues` (by field id, FS-05) fill entries without a value of fields the
+ * change makes required; they're confirmed first.
  */
 export type SchemaEdit = (
   title: string,
   next: SchemaSnapshot,
   success: string,
+  options?: { migrationValues?: Record<string, unknown> },
 ) => Promise<string[] | null>;
 
 const SchemaEditContext = createContext<SchemaEdit>();
@@ -88,10 +91,26 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
   const changeSchema = useSchemaChange();
   const confirm = createConfirm<Confirmation>();
 
-  const edit: SchemaEdit = async (title, next, success) => {
+  const edit: SchemaEdit = async (title, next, success, options) => {
     // Query data is a reactive store: unwrap both sides into plain objects, which the diff clones.
     const current = snapshot(workspace().snapshot);
-    const ops = diffSchemas(current, snapshot(next));
+    const after = snapshot(next);
+    // Migration values ride on the ops that make their fields required.
+    const fills = options?.migrationValues ?? {};
+    const fillEffects: string[] = [];
+    const ops = diffSchemas(current, after).map((op): SchemaOp => {
+      if (op.op !== "addField" && op.op !== "updateField") return op;
+      const fieldId = op.op === "addField" ? op.field.id : op.fieldId;
+      const required = op.op === "addField" ? op.field.required : op.patch.required === true;
+      if (!required || !(fieldId in fills)) return op;
+      const model = after.models.find((candidate) => candidate.id === op.modelId);
+      const field = model?.fields.find((candidate) => candidate.id === fieldId);
+      const migrationValue = fills[fieldId];
+      fillEffects.push(
+        `${model?.displayName} › ${field?.displayName}: entries without a value get ${JSON.stringify(migrationValue)}, in every stage and locale.`,
+      );
+      return { ...op, migrationValue };
+    });
     if (ops.length === 0) return [];
     const destructive = ops.some((op) => isDestructiveOp(op, current));
     const environment = workspace().environment;
@@ -102,7 +121,12 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
         ?.displayName ?? environment.defaultLocale,
     );
     const removes = ops.some((op) => !toggles.includes(op) && isDestructiveOp(op, current));
-    if (destructive && !(await confirm({ title, effects, removes }))) return null;
+    if (
+      (destructive || fillEffects.length > 0) &&
+      !(await confirm({ title, effects: [...effects, ...fillEffects], removes }))
+    ) {
+      return null;
+    }
     try {
       await changeSchema(workspace().environment._id, title, ops, {
         confirmDestructive: destructive,

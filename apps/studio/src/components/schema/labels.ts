@@ -53,6 +53,7 @@ export const TYPE_LABELS: Record<FieldType, string> = {
   string: "Single-line text",
   text: "Multi-line text",
   markdown: "Markdown",
+  code: "Code",
   slug: "Slug",
   richText: "Rich text",
   int: "Integer",
@@ -163,6 +164,12 @@ export const TYPE_META: Record<
     description: "Embedded groups of fields",
   },
   json: { icon: "braces", tone: "data", group: "data", description: "Any JSON value" },
+  code: {
+    icon: "terminal",
+    tone: "data",
+    group: "data",
+    description: "Source code in one language, highlighted",
+  },
   remote: {
     icon: "database",
     tone: "data",

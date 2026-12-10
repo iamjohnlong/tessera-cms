@@ -1,7 +1,7 @@
 import { newId, STAGE_API_ID_PATTERN } from "@tessera/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
@@ -9,11 +9,15 @@ import { mutation, query } from "./lib/functions";
 import { entrySummaryV, summarizeEntries } from "./lib/publishing";
 import { loadSnapshot } from "./lib/snapshot";
 import { usernamesOf } from "./lib/users";
-import { moveEntryToStep } from "./lib/workflowMoves";
+import { type MoveResult, moveEntryLocales, moveEntryToStep } from "./lib/workflowMoves";
 import {
   allowedTargets,
   currentStep,
+  entryStep,
+  governedLocales,
+  governsLocale,
   isOverride,
+  localeStepsOf,
   mayEnter,
   nextStep,
   workflowActor,
@@ -37,6 +41,10 @@ const workflowFieldsV = v.object({
   modelIds: v.array(v.string()),
   overrideRoleKeys: v.array(v.string()),
   steps: v.array(workflowStepV),
+  /** The locales it governs (L10N-07); absent: every locale. */
+  locales: v.optional(v.array(v.string())),
+  /** Whether each locale of an entry moves through the steps on its own. */
+  perLocale: v.optional(v.boolean()),
 });
 export type WorkflowFields = Infer<typeof workflowFieldsV>;
 
@@ -46,6 +54,8 @@ const workflowV = v.object({
   modelIds: v.array(v.string()),
   overrideRoleKeys: v.array(v.string()),
   steps: v.array(workflowStepV),
+  locales: v.optional(v.array(v.string())),
+  perLocale: v.optional(v.boolean()),
   updatedBy: v.string(),
   /** Whether the caller's role may move entries to any step. */
   canOverride: v.boolean(),
@@ -149,6 +159,14 @@ async function checkFields(
     }
   }
 
+  // Locales (L10N-07): the ones governed, and steps limited to some (per-locale workflows only).
+  const known = (code: string) => environment.locales.some((locale) => locale.code === code);
+  const locales = fields.locales && [...new Set(fields.locales)];
+  if (locales && (locales.length === 0 || locales.some((code) => !known(code)))) {
+    issue("locales", "Choose locales of this environment, or none for every locale");
+  }
+  const perLocale = fields.perLocale === true;
+
   const roles = await ctx.db
     .query("roles")
     .withIndex("by_project_key", (q) => q.eq("projectId", environment.projectId))
@@ -205,6 +223,18 @@ async function checkFields(
     ) {
       issue(`${path}.publishStages`, "Choose published stages of this environment");
     }
+    if (step.locales !== undefined) {
+      if (!perLocale) {
+        issue(
+          `${path}.locales`,
+          "Only workflows that move each locale on its own have locale steps",
+        );
+      } else if (index === 0) {
+        issue(`${path}.locales`, "Every locale starts in the first step, so it applies to all");
+      } else if (step.locales.length === 0 || step.locales.some((code) => !known(code))) {
+        issue(`${path}.locales`, "Choose locales of this environment");
+      }
+    }
     // Content agents run on entering the step (lib/agentRuns.ts): agents of this environment.
     for (const agentId of step.agentIds ?? []) {
       const agent = await ctx.db.get(agentId);
@@ -220,7 +250,17 @@ async function checkFields(
   if (errors.length > 0) {
     fail("VALIDATION_FAILED", errors[0]?.message ?? "The workflow is invalid", { errors });
   }
-  return { name, modelIds, overrideRoleKeys: [...new Set(fields.overrideRoleKeys)], steps };
+  return {
+    name,
+    modelIds,
+    overrideRoleKeys: [...new Set(fields.overrideRoleKeys)],
+    steps: steps.map((step) =>
+      step.locales ? { ...step, locales: [...new Set(step.locales)] } : step,
+    ),
+    // Absent clears them on update (a patch drops undefined fields).
+    locales,
+    perLocale: perLocale || undefined,
+  };
 }
 
 /** The environment's workflows, with whether the caller may override each. */
@@ -241,6 +281,8 @@ export const list = query({
       modelIds: workflow.modelIds,
       overrideRoleKeys: workflow.overrideRoleKeys,
       steps: workflow.steps,
+      ...(workflow.locales ? { locales: workflow.locales } : {}),
+      ...(workflow.perLocale ? { perLocale: true } : {}),
       updatedBy: workflow.updatedBy,
       canOverride: isOverride(workflow, actor),
     }));
@@ -282,6 +324,8 @@ export const create = mutation({
     overrideRoleKeys: v.array(v.string()),
     /** Absent: Draft → In review → Approved, publishing to PUBLISHED. */
     steps: v.optional(v.array(workflowStepV)),
+    locales: v.optional(v.array(v.string())),
+    perLocale: v.optional(v.boolean()),
   },
   returns: v.id("workflows"),
   handler: async (ctx, { environmentId, steps, ...fields }) => {
@@ -367,15 +411,19 @@ const transitionV = v.object({
   byToken: v.boolean(),
   comment: v.union(v.string(), v.null()),
   publishedTo: v.array(v.string()),
+  /** Per-locale workflows: the locale that moved. */
+  locale: v.union(v.string(), v.null()),
   at: v.number(),
 });
 
 /**
  * An entry's place in its model's workflow: the steps, the one it's in, where the caller may
- * move it, and its moves so far (newest first). Null when the model has no workflow.
+ * move it, and its moves so far (newest first). Null when the model has no workflow. Per-locale
+ * workflows (L10N-07) answer for `locale` (default: the default locale), with each governed
+ * locale's step in `localeSteps`; `governed` is false for a locale the workflow doesn't cover.
  */
 export const entryState = query({
-  args: { entryId: v.id("entries") },
+  args: { entryId: v.id("entries"), locale: v.optional(v.string()) },
   returns: v.union(
     v.null(),
     v.object({
@@ -391,9 +439,16 @@ export const entryState = query({
       ),
       canOverride: v.boolean(),
       history: v.array(transitionV),
+      perLocale: v.boolean(),
+      /** The locale the state is for: null when the entry moves as a whole. */
+      locale: v.union(v.string(), v.null()),
+      governed: v.boolean(),
+      /** The workflow's locales; null: every locale. */
+      locales: v.union(v.array(v.string()), v.null()),
+      localeSteps: v.array(v.object({ locale: v.string(), stepId: v.string() })),
     }),
   ),
-  handler: async (ctx, { entryId }) => {
+  handler: async (ctx, { entryId, locale: requested }) => {
     const { entry, environment } = await loadEntry(ctx, entryId);
     const { userId, permissions } = await requirePermission(
       ctx,
@@ -403,10 +458,25 @@ export const entryState = query({
     const workflow = await workflowOfModel(ctx, environment._id, entry.modelId);
     if (!workflow) return null;
     const actor = await workflowActor(ctx, environment.projectId, userId);
-    const step = currentStep(workflow, entry);
-    const mayMove = permissions.includes("content:update");
+    const perLocale = workflow.perLocale === true;
+    const locale = perLocale ? (requested ?? environment.defaultLocale) : null;
+    const governed = locale === null ? true : governsLocale(workflow, locale);
+    const step = await entryStep(ctx, workflow, entry, locale);
+    const rows = perLocale ? await localeStepsOf(ctx, entry._id) : [];
+    const localeSteps = perLocale
+      ? governedLocales(workflow, environment).map((code) => ({
+          locale: code,
+          stepId: currentStep(
+            workflow,
+            entry,
+            code,
+            rows.find((row) => row.locale === code)?.stepId,
+          ).id,
+        }))
+      : [];
+    const mayMove = permissions.includes("content:update") && governed;
     const moves = mayMove
-      ? allowedTargets(workflow, step, actor)
+      ? allowedTargets(workflow, step, actor, locale)
           .filter(
             (move) =>
               move.step.publishStages.length === 0 || permissions.includes("content:publish"),
@@ -429,6 +499,11 @@ export const entryState = query({
       currentStepId: step.id,
       moves,
       canOverride: isOverride(workflow, actor),
+      perLocale,
+      locale,
+      governed,
+      locales: workflow.locales ?? null,
+      localeSteps,
       history: transitions.map((row) => ({
         _id: row._id,
         from: row.fromName,
@@ -437,15 +512,24 @@ export const entryState = query({
         byToken: row.actorId.startsWith("token:"),
         comment: row.comment ?? null,
         publishedTo: row.publishedTo,
+        locale: row.locale ?? null,
         at: row._creationTime,
       })),
     };
   },
 });
 
-/** Moves an entry to a step (by id or apiId) of its workflow, with an optional comment. */
+/**
+ * Moves an entry to a step (by id or apiId) of its workflow, with an optional comment; in a
+ * per-locale workflow, one locale of it.
+ */
 export const move = mutation({
-  args: { entryId: v.id("entries"), step: v.string(), comment: v.optional(v.string()) },
+  args: {
+    entryId: v.id("entries"),
+    step: v.string(),
+    comment: v.optional(v.string()),
+    locale: v.optional(v.string()),
+  },
   returns: v.object({ from: v.string(), to: v.string(), publishedTo: v.array(v.string()) }),
   handler: async (ctx, args) => {
     const { entry, environment } = await loadEntry(ctx, args.entryId);
@@ -456,6 +540,42 @@ export const move = mutation({
       actorId: userId,
       step: args.step,
       comment: args.comment,
+      locale: args.locale,
+    });
+  },
+});
+
+const moveResultV = v.object({
+  from: v.string(),
+  to: v.string(),
+  publishedTo: v.array(v.string()),
+  locale: v.optional(v.string()),
+});
+
+/**
+ * A content API move (REST `/transition`, the MCP tool) as a transaction of its own: the REST
+ * write mutation answers errors instead of throwing, so a failed move of several locales would
+ * keep the locales moved before it. Run through `ctx.runMutation`, a failure rolls all of them
+ * back and reaches the caller as the thrown error (lib/workflowMoves.ts `moveEntryLocales`).
+ */
+export const moveAtomically = internalMutation({
+  args: {
+    entryId: v.id("entries"),
+    actorId: v.string(),
+    step: v.string(),
+    comment: v.optional(v.string()),
+    locales: v.optional(v.array(v.string())),
+  },
+  returns: v.object({ ...moveResultV.fields, locales: v.optional(v.array(moveResultV)) }),
+  handler: async (ctx, args): Promise<MoveResult & { locales?: MoveResult[] }> => {
+    const { entry, environment } = await loadEntry(ctx, args.entryId);
+    return await moveEntryLocales(ctx, {
+      entry,
+      environment,
+      actorId: args.actorId,
+      step: args.step,
+      comment: args.comment,
+      locales: args.locales,
     });
   },
 });
@@ -476,6 +596,8 @@ export const waiting = query({
       step: v.object({ name: v.string(), color: v.string() }),
       next: v.string(),
       since: v.number(),
+      /** Per-locale workflows: the locale waiting. */
+      locale: v.optional(v.string()),
     }),
   ),
   handler: async (ctx, { environmentId }) => {
@@ -496,21 +618,59 @@ export const waiting = query({
       workflow: Doc<"workflows">;
       step: WorkflowStep;
       next: WorkflowStep;
+      locale?: string;
     }[] = [];
+    const actsOn = (next: WorkflowStep | undefined): next is WorkflowStep =>
+      next !== undefined &&
+      mayEnter(next, actor) &&
+      (next.publishStages.length === 0 || permissions.includes("content:publish"));
+    const live = (workflow: Doc<"workflows">, entry: Doc<"entries"> | null) =>
+      entry !== null && entry.deletedAt === undefined && workflow.modelIds.includes(entry.modelId);
     for (const workflow of workflows) {
+      const governed = workflow.perLocale ? governedLocales(workflow, environment) : [];
       for (const step of workflow.steps.slice(1)) {
-        const next = nextStep(workflow, step);
-        if (!next || !mayEnter(next, actor)) continue;
-        if (next.publishStages.length > 0 && !permissions.includes("content:publish")) continue;
         const entries = await ctx.db
           .query("entries")
           .withIndex("by_env_workflowStep", (q) =>
             q.eq("environmentId", environmentId).eq("workflowStepId", step.id),
           )
           .take(WAITING_LIMIT);
+        if (!workflow.perLocale) {
+          const next = nextStep(workflow, step);
+          if (!actsOn(next)) continue;
+          for (const entry of entries) {
+            if (live(workflow, entry)) found.push({ entry, workflow, step, next });
+          }
+          continue;
+        }
+        // Per-locale workflows (L10N-07): each locale's own step, else the shared one.
+        const rows = await ctx.db
+          .query("entryLocaleSteps")
+          .withIndex("by_env_step", (q) =>
+            q.eq("environmentId", environmentId).eq("stepId", step.id),
+          )
+          .take(WAITING_LIMIT);
+        const waitingLocales: { entry: Doc<"entries">; locale: string }[] = [];
+        for (const row of rows) {
+          const entry = await ctx.db.get(row.entryId);
+          if (entry && governed.includes(row.locale)) {
+            waitingLocales.push({ entry, locale: row.locale });
+          }
+        }
         for (const entry of entries) {
-          if (entry.deletedAt === undefined && workflow.modelIds.includes(entry.modelId)) {
-            found.push({ entry, workflow, step, next });
+          const own = await localeStepsOf(ctx, entry._id);
+          for (const locale of governed) {
+            if (!own.some((row) => row.locale === locale)) waitingLocales.push({ entry, locale });
+          }
+        }
+        for (const { entry, locale } of waitingLocales) {
+          const next = nextStep(workflow, step, locale);
+          if (
+            live(workflow, entry) &&
+            actsOn(next) &&
+            (!step.locales || step.locales.includes(locale))
+          ) {
+            found.push({ entry, workflow, step, next, locale });
           }
         }
       }
@@ -547,6 +707,7 @@ export const waiting = query({
               step: { name: item.step.name, color: item.step.color },
               next: item.next.name,
               since: item.since,
+              ...(item.locale ? { locale: item.locale } : {}),
             },
           ]
         : [];

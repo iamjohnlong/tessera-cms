@@ -81,6 +81,8 @@ export async function moveToTrash(ctx: MutationCtx, args: EntryAction): Promise<
       updatedAt: doc.updatedAt,
       updatedBy: doc.updatedBy,
       ...(doc.publishedAt === undefined ? {} : { publishedAt: doc.publishedAt }),
+      // Slug templates: the draft's last outputs go along, so a restored slug still follows.
+      ...(doc.slugOutputs === undefined ? {} : { slugOutputs: doc.slugOutputs }),
     });
     await deleteDocument(ctx, doc);
   }
@@ -301,6 +303,10 @@ export async function restoreFromTrash(
   const now = Date.now();
   for (const plan of plans) {
     for (const [locale, data] of plan.laid) {
+      const slugOutputs =
+        plan.stage === DRAFT
+          ? trashed.find((doc) => doc.stage === DRAFT && doc.locale === locale)?.slugOutputs
+          : undefined;
       await writeDocument(ctx, {
         entry,
         stage: plan.stage,
@@ -313,6 +319,7 @@ export async function restoreFromTrash(
         ...(plan.stage !== DRAFT && plan.publishedAt !== undefined
           ? { publishedAt: plan.publishedAt }
           : {}),
+        ...(slugOutputs === undefined ? {} : { slugOutputs }),
       });
     }
   }

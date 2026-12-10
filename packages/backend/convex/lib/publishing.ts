@@ -47,10 +47,13 @@ export async function actorPermissions(
   }
   const tokenId = ctx.db.normalizeId("apiTokens", actorId.slice(TOKEN_ACTOR.length));
   const token = tokenId ? await ctx.db.get(tokenId) : null;
+  // An MCP OAuth token's access part is short-lived and refreshed; work it scheduled runs while
+  // its grant lasts (lib/oauth.ts).
+  const expiresAt = token?.oauth?.refreshExpiresAt ?? token?.expiresAt;
   if (
     !token ||
     token.environmentId !== environment._id ||
-    (token.expiresAt !== undefined && token.expiresAt <= Date.now())
+    (expiresAt !== undefined && expiresAt <= Date.now())
   ) {
     return null;
   }

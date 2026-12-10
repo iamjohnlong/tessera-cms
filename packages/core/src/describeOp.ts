@@ -11,6 +11,10 @@ function changes(patch: Record<string, unknown>, before: Record<string, unknown>
     .join(", ");
 }
 
+/** ` (fills empty entries with "x")` for an op with a migration value (FS-05). */
+const fills = (value: unknown) =>
+  value === undefined ? "" : ` (fills empty entries with ${JSON.stringify(value)})`;
+
 /** One line per op, prefixed `+` (adds), `~` (changes) or `-` (deletes), named by apiId. */
 export function describeOp(op: SchemaOp, before: SchemaSnapshot, after: SchemaSnapshot): string {
   const model = (id: string) =>
@@ -28,11 +32,12 @@ export function describeOp(op: SchemaOp, before: SchemaSnapshot, after: SchemaSn
       return `~ model ${modelName(op.modelId)}: ${changes(op.patch, model(op.modelId))}`;
     case "deleteModel":
       return `- model ${modelName(op.modelId)} (deletes its entries)`;
+    // Migration values (FS-05): existing entries without a value get it.
     case "addField":
-      return `+ field ${modelName(op.modelId)}.${op.field.apiId} (${op.field.type}${op.field.list ? " list" : ""})`;
+      return `+ field ${modelName(op.modelId)}.${op.field.apiId} (${op.field.type}${op.field.list ? " list" : ""})${fills(op.migrationValue)}`;
     case "updateField": {
       const field = fieldOf(op.modelId, op.fieldId);
-      return `~ field ${modelName(op.modelId)}.${field?.apiId ?? op.fieldId}: ${changes(op.patch, field)}`;
+      return `~ field ${modelName(op.modelId)}.${field?.apiId ?? op.fieldId}: ${changes(op.patch, field)}${fills(op.migrationValue)}`;
     }
     case "deleteField":
       return `- field ${modelName(op.modelId)}.${fieldOf(op.modelId, op.fieldId)?.apiId ?? op.fieldId} (deletes its values)`;

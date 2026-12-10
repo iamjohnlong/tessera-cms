@@ -10,12 +10,12 @@ import {
 } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { failValidation } from "./errors";
 
 /**
  * The environment's brand kit (WF-06, packages/core/src/brandKit.ts): AI features put it in
  * their instructions through `brandInstructionsFor`, and publishing refuses banned terms when the
- * kit says so (`assertNoBannedTerms`, called from lib/entryWrites.ts).
+ * kit says so (`bannedTermIssues`, collected with every other publish problem by
+ * lib/entryWrites.ts and lib/variants.ts).
  */
 
 /** The environment's brand kit; the empty kit until someone saves one. */
@@ -44,27 +44,29 @@ export async function brandInstructionsFor(
   );
 }
 
+/** One locale's merged draft (by apiId) to check against the kit's banned terms. */
+interface BannedTermsCheck {
+  environmentId: Id<"environments">;
+  model: ModelDef;
+  snapshot: SchemaSnapshot;
+  locale: string;
+  data: ApiData;
+}
+
 /**
- * Refuses to publish `data` (one locale's merged draft, by apiId) when the kit blocks publishing
- * on banned terms and the text uses one: a validation error per term, on its field.
+ * The banned terms `data` uses, one validation issue per term on its field, when the kit blocks
+ * publishing on them; `[]` otherwise.
  */
-export async function assertNoBannedTerms(
+export async function bannedTermIssues(
   ctx: Pick<QueryCtx, "db">,
-  args: {
-    environmentId: Id<"environments">;
-    model: ModelDef;
-    snapshot: SchemaSnapshot;
-    locale: string;
-    data: ApiData;
-  },
-): Promise<void> {
+  args: BannedTermsCheck,
+): Promise<{ path: string; code: "bannedTerm"; message: string }[]> {
   const kit = await loadBrandKit(ctx, args.environmentId);
-  if (!kit.blockPublishOnBannedTerms) return;
+  if (!kit.blockPublishOnBannedTerms) return [];
   const linter = createBrandLinter(kit, args.locale).bannedOnly;
-  const issues = lintEntry(args.model, args.snapshot, args.data, linter);
-  if (issues.length === 0) return;
-  failValidation(
-    issues.map((issue) => ({ path: issue.path, code: "bannedTerm", message: issue.message })),
-    { locale: args.locale },
-  );
+  return lintEntry(args.model, args.snapshot, args.data, linter).map((issue) => ({
+    path: issue.path,
+    code: "bannedTerm",
+    message: issue.message,
+  }));
 }

@@ -21,6 +21,10 @@ export const fieldPatchV = v.object({
   apiId: v.optional(v.string()),
   displayName: v.optional(v.string()),
   description: v.optional(v.union(v.string(), v.null())),
+  placeholder: v.optional(v.union(v.string(), v.null())),
+  aiInstructions: v.optional(v.union(v.string(), v.null())),
+  deprecated: v.optional(v.union(v.boolean(), v.null())),
+  deprecationReason: v.optional(v.union(v.string(), v.null())),
   list: v.optional(v.boolean()),
   required: v.optional(v.boolean()),
   unique: v.optional(v.boolean()),
@@ -75,17 +79,24 @@ export const schemaOpV = v.union(
   v.object({ op: v.literal("createModel"), model: modelDefV }),
   v.object({ op: v.literal("updateModel"), modelId: v.string(), patch: modelPatchV }),
   v.object({ op: v.literal("deleteModel"), modelId: v.string() }),
+  /**
+   * `migrationValue` (FS-05, migrationValue.ts): when the op leaves the field required, existing
+   * entries without a value get this one, in every stage and locale (a batched job after apply).
+   * It's API data, like an entry's value of the field. Not part of the schema.
+   */
   v.object({
     op: v.literal("addField"),
     modelId: v.string(),
     field: fieldDefV,
     position: v.optional(v.number()),
+    migrationValue: v.optional(v.any()),
   }),
   v.object({
     op: v.literal("updateField"),
     modelId: v.string(),
     fieldId: v.string(),
     patch: fieldPatchV,
+    migrationValue: v.optional(v.any()),
   }),
   v.object({ op: v.literal("deleteField"), modelId: v.string(), fieldId: v.string() }),
   v.object({ op: v.literal("reorderFields"), modelId: v.string(), fieldIds: v.array(v.string()) }),

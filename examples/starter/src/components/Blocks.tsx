@@ -1,5 +1,6 @@
 import { For, Match, Show, Switch } from "solid-js";
-import type { Block, CallToAction } from "~/lib/queries";
+import type { Block } from "~/lib/queries";
+import type { CallToActionFieldsFragment } from "~/lib/tessera.gen";
 import { useSourceAttributes } from "~/lib/visualEditing";
 
 const CTA_CLASSES: Record<string, string> = {
@@ -8,10 +9,10 @@ const CTA_CLASSES: Record<string, string> = {
   Link: "text-indigo-600 underline",
 };
 
-export function CtaLink(props: { cta: CallToAction }) {
+export function CtaLink(props: { cta: CallToActionFieldsFragment }) {
   return (
     <a
-      href={props.cta.url}
+      href={props.cta.url ?? undefined}
       class={`inline-flex rounded-md px-4 py-2 text-sm font-medium ${CTA_CLASSES[props.cta.style ?? "Primary"]}`}
     >
       {props.cta.label}
@@ -24,7 +25,7 @@ export function CtaLink(props: { cta: CallToAction }) {
  * block is marked (`data-tessera-block`), so the visual editing overlay can add, move and remove
  * blocks from the page.
  */
-export function Blocks(props: { blocks: Block[]; page: { id: string; model: string } }) {
+export function Blocks(props: { blocks: Block[] | null; page: { id: string; model: string } }) {
   const source = useSourceAttributes();
   return (
     <div {...source({ entry: props.page.id, model: props.page.model })}>
@@ -36,7 +37,7 @@ export function Blocks(props: { blocks: Block[]; page: { id: string; model: stri
                 <section
                   {...source({ block: `blocks[${index()}]`, blockType: "Hero" })}
                   class="px-6 py-24 text-white"
-                  style={{ "background-color": hero().backgroundColor ?? "#1e293b" }}
+                  style={{ "background-color": hero().backgroundColor?.css ?? "#1e293b" }}
                 >
                   <div class="mx-auto max-w-4xl">
                     <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{hero().heading}</h1>

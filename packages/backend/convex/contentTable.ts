@@ -17,7 +17,7 @@ import { fail } from "./lib/errors";
 import { query } from "./lib/functions";
 import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
 import { getTerm, subtreeTerms } from "./lib/taxonomies";
-import { currentStep, workflowOfModel } from "./lib/workflows";
+import { entryStep, workflowOfModel } from "./lib/workflows";
 
 const MAX_PAGE_SIZE = 100;
 /** With filters, a page reads this many entries per row asked for, and returns the matches. */
@@ -130,7 +130,7 @@ export const rows = query({
           : null;
         const shown = view && guard.view(view);
         return shown && entry && workflow
-          ? { ...shown, workflowStep: currentStep(workflow, entry).id }
+          ? { ...shown, workflowStep: (await entryStep(ctx, workflow, entry, args.locale)).id }
           : shown;
       }),
     );

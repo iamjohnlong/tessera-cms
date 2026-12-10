@@ -15,15 +15,16 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { audit } from "./audit";
-import { assertNoBannedTerms } from "./brandKit";
+import { bannedTermIssues } from "./brandKit";
 import { recordVariantChange } from "./changes";
 import type { QueryScope } from "./contentQuery";
 import { assertCanActOnEntry, assertCanEdit, type ContentGuard } from "./contentRules";
-import { getDocument, NEUTRAL_LOCALE } from "./entryStore";
-import type { EntryView } from "./entryView";
+import { getDocument, mergeLocales, NEUTRAL_LOCALE } from "./entryStore";
+import { type EntryView, localeChain } from "./entryView";
 import { assertLocale, checkReferences, DRAFT, modelById, PUBLISHED } from "./entryWrites";
 import { fail, failValidation } from "./errors";
 import { assertWritable } from "./freezes";
+import { PublishIssues } from "./publishIssues";
 import { loadSnapshot } from "./snapshot";
 import { assertCanPublishToStage } from "./stages";
 import { assertNotTrashed } from "./trash";
@@ -449,21 +450,40 @@ export async function publishVariant(
     locales,
   });
 
+  // Every problem at once (PUB-08, lib/publishIssues.ts), per published locale: the variant's
+  // own values, the problems the entry gets in the stage once the variant overrides it (not the
+  // ones the entry has there anyway), embedded entries in its rich text, and banned terms.
+  // Variant fields can't be unique (core variants.ts), so there's no uniqueness to check.
+  const issues = new PublishIssues();
   const values = variantModel(model, new Set());
+  const stageDocs = await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", toStage))
+    .collect();
   for (const doc of selected) {
     const data = toApi(values, snapshot, mergeVariantDocs(model, [neutral, doc], [doc.locale]));
     const schema = variantModel(model, new Set(Object.keys(data)));
-    const result = validateEntryData(schema, snapshot, data, { mode: "publish" });
-    if (!result.ok) failValidation(result.errors, { locale: doc.locale });
+    const at = { locale: doc.locale, model, snapshot, data };
+    const own = validateEntryData(schema, snapshot, data, { mode: "publish" });
+    if (!own.ok) issues.add(own.errors, at);
+    const chain = localeChain(environment, doc.locale);
+    const base = toApi(model, snapshot, mergeLocales(model, snapshot, stageDocs, chain));
+    const merged = { ...base, ...data };
+    const before = validateEntryData(model, snapshot, base, { mode: "publish" });
+    const after = validateEntryData(model, snapshot, merged, { mode: "publish" });
+    if (!after.ok) {
+      const existing = new Set(
+        before.ok ? [] : before.errors.map((error) => `${error.path}|${error.code}`),
+      );
+      const added = after.errors.filter((error) => !existing.has(`${error.path}|${error.code}`));
+      issues.add(added, { ...at, data: merged });
+    }
+    issues.add(await checkReferences(ctx, schema, environment._id, data), at);
     // Brand kit: banned terms block publishing when the kit says so (lib/brandKit.ts).
-    await assertNoBannedTerms(ctx, {
-      environmentId: environment._id,
-      model: schema,
-      snapshot,
-      locale: doc.locale,
-      data,
-    });
+    const terms = { environmentId: environment._id, model: schema, snapshot, locale: doc.locale };
+    issues.add(await bannedTermIssues(ctx, { ...terms, data }), at);
   }
+  issues.failIfAny();
 
   const now = Date.now();
   const revision = variant.revision + 1;

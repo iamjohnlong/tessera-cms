@@ -1,7 +1,9 @@
 import {
   type ApiData,
   ASSET_KINDS,
+  type ColorValue,
   checkTransform,
+  colorValue,
   type FieldDef,
   type FieldType,
   IMAGE_FITS,
@@ -11,6 +13,7 @@ import {
   type ModelDef,
   parseRichText,
   type RichTextNode,
+  richTextComponents,
   richTextEmbeds,
   richTextToHtml,
   richTextToMarkdown,
@@ -51,12 +54,17 @@ import {
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { folderPath, listLibraryAssets } from "./assetLibrary";
-import { assetFileUrl, isPubliclyServable } from "./assetUrls";
-import { changesQueryField } from "./changesGraphql";
 import {
-  ContentQueryError,
-  FILTER_DESCRIPTIONS,
+  assetFileUrl,
+  isPubliclyServable,
+  oversizeTransforms,
+  transformSourceProblemOf,
+} from "./assetUrls";
+import { changesQueryField } from "./changesGraphql";
+import { findPage } from "./contentPages";
+import {
   type FilterKey,
+  filterDescription,
   findEntries,
   LENGTH_OPS,
   LIST_OPS,
@@ -68,17 +76,32 @@ import {
 import type { ContentGuard } from "./contentRules";
 import type { DeliveryTrace } from "./delivery";
 import type { EntryView } from "./entryView";
+import { distanceMeters } from "./geo";
+import {
+  distanceFromArgs,
+  LocationBoundsInputType,
+  LocationDistanceInputType,
+  LocationInputType,
+} from "./geoGraphql";
+import {
+  connectionField,
+  cursorArgs,
+  toGraphQLError,
+  versionFields,
+  versionTypes,
+} from "./graphqlConnections";
 import { buildMutationFields } from "./graphqlMutations";
 import type { PublicModels } from "./publicAccess";
 import { releasePerspective } from "./releasePerspective";
 import type { RemoteContext, RemoteSourceInfo } from "./remoteContent";
 import { buildRemoteParts, remoteFieldConfig } from "./remoteGraphql";
+import { assetSrcSet, embeddedAssets, renderableAssets } from "./richTextAssets";
 import { isSearchableModel } from "./semantic";
 import { relatedEntryUnion, relatedField, similarInput } from "./semanticGraphql";
 import { fieldPath, originOf, type SourceMaps, type ValueOrigin } from "./stega";
 import { hierarchyFields, TaxonomyTermType, termSource } from "./taxonomyGraphql";
 import { appliedVariant, matchingVariants, type VariantView, variantData } from "./variants";
-import { currentStep, workflowOfModel } from "./workflows";
+import { entryStep, workflowOfModel } from "./workflows";
 
 /**
  * How deeply an operation nests fields (`posts { author { name } }` is 3), following fragments.
@@ -139,6 +162,11 @@ export interface GraphQLContext {
   delivery?: DeliveryTrace;
   /** Content source maps a preview read asked for (lib/stega.ts, docs/VISUAL-EDITING.md). */
   sourceMaps?: SourceMaps;
+  /**
+   * The `tessera-locales` request header's locales (L10N-02): the chain read when a field
+   * doesn't pass `locales`.
+   */
+  locales?: readonly string[];
 }
 
 /** What a model or component type resolves its fields from. */
@@ -209,6 +237,44 @@ const LocationType = new GraphQLObjectType<{ lat: number; lng: number }>({
   fields: {
     latitude: { type: new GraphQLNonNull(GraphQLFloat), resolve: (value) => value.lat },
     longitude: { type: new GraphQLNonNull(GraphQLFloat), resolve: (value) => value.lng },
+    // Hygraph's distance field (FT-11, lib/geo.ts).
+    distance: {
+      type: new GraphQLNonNull(GraphQLFloat),
+      description: "The great-circle distance to `from`, in meters.",
+      args: { from: { type: new GraphQLNonNull(LocationInputType) } },
+      resolve: (value, args: { from: { latitude: number; longitude: number } }) =>
+        distanceMeters(value, args.from),
+    },
+  },
+});
+
+/**
+ * Color fields (FT-10, core colors.ts): every output form at once. This replaced the plain hex
+ * string (a breaking change, made before any release); writes still take the hex string.
+ */
+const ColorRgbaType = new GraphQLObjectType<ColorValue["rgba"]>({
+  name: "ColorRgba",
+  description: "Red, green and blue (0-255) and alpha (0-1).",
+  fields: {
+    r: { type: new GraphQLNonNull(GraphQLInt) },
+    g: { type: new GraphQLNonNull(GraphQLInt) },
+    b: { type: new GraphQLNonNull(GraphQLInt) },
+    a: { type: new GraphQLNonNull(GraphQLFloat) },
+  },
+});
+
+const ColorType = new GraphQLObjectType<ColorValue>({
+  name: "Color",
+  fields: {
+    hex: {
+      type: new GraphQLNonNull(GraphQLString),
+      description: "`#rrggbb`, or `#rrggbbaa` when not fully opaque; lowercase.",
+    },
+    rgba: { type: new GraphQLNonNull(ColorRgbaType) },
+    css: {
+      type: new GraphQLNonNull(GraphQLString),
+      description: "A CSS color: `rgb(30 41 59)`, or `rgb(30 41 59 / 0.5)` with transparency.",
+    },
   },
 });
 
@@ -226,13 +292,34 @@ const richTextFields = (): GraphQLFieldConfigMap<RichTextSource, GraphQLContext>
   },
   html: {
     type: new GraphQLNonNull(GraphQLString),
-    description: "HTML. Embedded entries are left out; render them from `json` and `references`.",
-    resolve: (value) => richTextToHtml(value.document),
+    description:
+      "HTML. Embedded assets render as figures (images with alt text and `srcset` when images are resized), embedded components as `<div data-component data-id data-props>` (docs/RICH-TEXT.md); embedded entries are left out: render them from `json` and `references`.",
+    // Rich text embeds (lib/richTextAssets.ts): the embedded assets' URLs for the `img` tags.
+    resolve: async (value) =>
+      richTextToHtml(value.document, {
+        assets: await renderableAssets(
+          value.scope.ctx,
+          value.scope.environment._id,
+          value.document,
+          !value.scope.guard,
+          value.scope.chain,
+        ),
+      }),
   },
   markdown: {
     type: new GraphQLNonNull(GraphQLString),
-    description: "Markdown with GitHub tables. Embedded entries are left out.",
-    resolve: (value) => richTextToMarkdown(value.document),
+    description:
+      "Markdown with GitHub tables. Embedded assets are images or links, embedded components their HTML, embedded entries are left out.",
+    resolve: async (value) =>
+      richTextToMarkdown(value.document, {
+        assets: await renderableAssets(
+          value.scope.ctx,
+          value.scope.environment._id,
+          value.document,
+          !value.scope.guard,
+          value.scope.chain,
+        ),
+      }),
   },
   text: {
     type: new GraphQLNonNull(GraphQLString),
@@ -379,11 +466,40 @@ const AssetType = new GraphQLObjectType<AssetSource, GraphQLContext>({
         const transform = args.transform ? transformOf(args.transform) : undefined;
         const problem = transform && checkTransform(transform);
         if (problem) throw new GraphQLError(problem, { extensions: { code: "BAD_REQUEST" } });
+        // Originals over the transform limits (AST-03): the original, or an error if refused.
+        const tooLarge = transform && transformSourceProblemOf(asset);
+        if (tooLarge && oversizeTransforms() === "refuse") {
+          throw new GraphQLError(tooLarge, {
+            extensions: { code: "TRANSFORM_SOURCE_TOO_LARGE" },
+          });
+        }
         // Private files: signed URLs for tokens and members; tokenless reads never get here,
         // since their asset fields resolve to null (lib/assetUrls.ts).
         const url = await assetFileUrl(scope.ctx, asset, { publicRead: !scope.guard, transform });
         if (!url) throw new GraphQLError("The asset's file isn't available");
         return url;
+      },
+    },
+    srcSet: {
+      type: GraphQLString,
+      description:
+        "Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image.",
+      args: {
+        widths: { type: new GraphQLList(new GraphQLNonNull(GraphQLInt)) },
+        transform: { type: AssetTransformInput },
+      },
+      resolve: async (
+        { asset, scope },
+        args: { widths?: readonly number[] | null; transform?: { [key: string]: unknown } | null },
+      ) => {
+        const transform = args.transform ? transformOf(args.transform) : undefined;
+        const problem = transform && checkTransform(transform);
+        if (problem) throw new GraphQLError(problem, { extensions: { code: "BAD_REQUEST" } });
+        return await assetSrcSet(scope.ctx, asset, {
+          publicRead: !scope.guard,
+          ...(args.widths ? { widths: args.widths } : {}),
+          ...(transform ? { transform } : {}),
+        });
       },
     },
   },
@@ -396,6 +512,9 @@ const SCALARS: Partial<Record<FieldType, GraphQLScalarType>> = {
   slug: GraphQLString,
   email: GraphQLString,
   url: GraphQLString,
+  // Code fields (FT-19): the source text; its language is in the schema, not the value.
+  code: GraphQLString,
+  // Inputs and filters: the hex string. Output reads the `Color` type (`outputType`).
   color: GraphQLString,
   int: GraphQLInt,
   float: GraphQLFloat,
@@ -404,13 +523,6 @@ const SCALARS: Partial<Record<FieldType, GraphQLScalarType>> = {
   datetime: DateTimeScalar,
   json: JsonScalar,
 };
-
-function toGraphQLError(error: unknown): GraphQLError {
-  if (error instanceof ContentQueryError) {
-    return new GraphQLError(error.message, { extensions: { code: error.code } });
-  }
-  return error instanceof GraphQLError ? error : new GraphQLError(String(error));
-}
 
 export function buildContentSchema(
   environment: Doc<"environments">,
@@ -444,6 +556,10 @@ export function buildContentSchema(
       ]),
     ),
   });
+  // Entries' versions (PUB-03, lib/graphqlConnections.ts): for tokens and members only.
+  const versions = publicModels
+    ? null
+    : versionTypes({ stageEnum, localeEnum, dateTime: DateTimeScalar, json: JsonScalar });
   const enumTypes = new Map(
     snapshot.enumerations.map((enumeration) => [
       enumeration.id,
@@ -471,14 +587,22 @@ export function buildContentSchema(
     }),
   );
 
-  /** One type, or a union named after the field when several models are allowed. */
-  const targetType = (owner: ModelDef, field: FieldDef, modelIds: readonly string[]) => {
+  /**
+   * One type, or a union named after the field when several models are allowed (`suffix`
+   * tells a field's unions apart: rich text has one for entries and one for components).
+   */
+  const targetType = (
+    owner: ModelDef,
+    field: FieldDef,
+    modelIds: readonly string[],
+    suffix = "Union",
+  ) => {
     const targets = modelIds.flatMap((id) => {
       const type = objectTypes.get(id);
       return type ? [type] : [];
     });
     if (targets.length === 1 && targets[0]) return targets[0];
-    const name = `${owner.apiId}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}Union`;
+    const name = `${owner.apiId}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}${suffix}`;
     let union = unionTypes.get(name);
     if (!union) {
       union = new GraphQLUnionType({
@@ -494,12 +618,21 @@ export function buildContentSchema(
   const richTextTypes = new Map<string, GraphQLObjectType<RichTextSource, GraphQLContext>>();
 
   /**
-   * `RichText`, or for a field that embeds entries a type of its own named after the field,
-   * with `references`: the embedded entries, resolved in the stage and locales being read.
+   * `RichText`, or for a field that embeds entries, assets or components a type of its own
+   * named after the field (docs/RICH-TEXT.md), with `references`: the embedded entries,
+   * resolved in the stage and locales being read; `assets`: the embedded assets; and
+   * `components`: the embedded component items, typed, in document order.
    */
   const richTextType = (owner: ModelDef, field: FieldDef) => {
     const allowed = (field.config?.allowedModelIds ?? []).filter((id) => objectTypes.has(id));
-    if (allowed.length === 0) return RichTextType;
+    const components = (field.config?.allowedComponentIds ?? []).filter((id) =>
+      objectTypes.has(id),
+    );
+    const assets = field.config?.allowAssetEmbeds === true;
+    if (allowed.length === 0 && components.length === 0 && !assets) return RichTextType;
+    const componentApiIds = new Set(
+      snapshot.models.filter((model) => components.includes(model.id)).map((model) => model.apiId),
+    );
     const name = `${owner.apiId}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}RichText`;
     let type = richTextTypes.get(name);
     if (!type) {
@@ -507,21 +640,67 @@ export function buildContentSchema(
         name,
         fields: () => ({
           ...richTextFields(),
-          references: {
-            type: nonNull(new GraphQLList(nonNull(targetType(owner, field, allowed)))),
-            description:
-              "The entries the text embeds, in document order. Ones missing from this stage are left out.",
-            resolve: async (value) => {
-              const views = await Promise.all(
-                richTextEmbeds(value.document).map((id) => loadView(value.scope, id)),
-              );
-              return views.flatMap((view) =>
-                view && readable(view.modelApiId, value.scope.stage)
-                  ? [toSource(view, value.scope)]
-                  : [],
-              );
-            },
-          },
+          ...(allowed.length > 0
+            ? {
+                references: {
+                  type: nonNull(new GraphQLList(nonNull(targetType(owner, field, allowed)))),
+                  description:
+                    "The entries the text embeds, in document order. Ones missing from this stage are left out.",
+                  resolve: async (value: RichTextSource) => {
+                    const views = await Promise.all(
+                      richTextEmbeds(value.document).map((id) => loadView(value.scope, id)),
+                    );
+                    return views.flatMap((view) =>
+                      view && readable(view.modelApiId, value.scope.stage)
+                        ? [toSource(view, value.scope)]
+                        : [],
+                    );
+                  },
+                },
+              }
+            : {}),
+          ...(assets
+            ? {
+                assets: {
+                  type: nonNull(new GraphQLList(nonNull(AssetType))),
+                  description:
+                    "The assets the text embeds (`assetEmbed` nodes by `assetId`), in document order; ones no longer in the library are left out. Their `url(transform:)` and `srcSet` give resized images.",
+                  resolve: async (value: RichTextSource) =>
+                    (
+                      await embeddedAssets(
+                        value.scope.ctx,
+                        value.scope.environment._id,
+                        value.document,
+                        !value.scope.guard,
+                      )
+                    ).map((asset) => ({ asset, scope: value.scope }) satisfies AssetSource),
+                },
+              }
+            : {}),
+          ...(components.length > 0
+            ? {
+                components: {
+                  type: nonNull(
+                    new GraphQLList(nonNull(targetType(owner, field, components, "Component"))),
+                  ),
+                  description:
+                    "The component items the text embeds (`componentEmbed` and `inlineComponentEmbed` nodes by `id`), typed, in document order.",
+                  resolve: (value: RichTextSource) =>
+                    richTextComponents(value.document).flatMap((item) =>
+                      componentApiIds.has(item.component)
+                        ? [
+                            {
+                              typeName: item.component,
+                              ...(item.id === undefined ? {} : { itemId: item.id }),
+                              data: item.data,
+                              scope: value.scope,
+                            } satisfies Source,
+                          ]
+                        : [],
+                    ),
+                },
+              }
+            : {}),
         }),
       });
       richTextTypes.set(name, type);
@@ -537,6 +716,9 @@ export function buildContentSchema(
         break;
       case "location":
         base = LocationType;
+        break;
+      case "color":
+        base = ColorType;
         break;
       case "asset":
         base = AssetType;
@@ -603,11 +785,12 @@ export function buildContentSchema(
       return { asset, scope: source.scope } satisfies AssetSource;
     }
     if (field.type === "richText") {
-      const parsed = parseRichText(item, { embeds: true });
+      const parsed = parseRichText(item);
       return "document" in parsed
         ? ({ document: parsed.document, scope: source.scope } satisfies RichTextSource)
         : null;
     }
+    if (field.type === "color") return colorValue(item);
     return item;
   };
 
@@ -617,6 +800,10 @@ export function buildContentSchema(
   ): GraphQLFieldConfig<Source, GraphQLContext> => ({
     type: outputType(owner, field),
     ...(field.description ? { description: field.description } : {}),
+    // Deprecation (FS-08): the field gets `@deprecated(reason:)` in the schema.
+    ...(field.deprecated
+      ? { deprecationReason: field.deprecationReason ?? "No longer supported." }
+      : {}),
     resolve: async (source, _args, context, info) => {
       // Variants (lib/variants.ts): a read for segments shows its variant's value of the field.
       const data =
@@ -755,10 +942,18 @@ export function buildContentSchema(
                   );
                   const entry = workflow ? await context.ctx.db.get(viewOf(s).id) : null;
                   if (!workflow || !entry) return null;
-                  const step = currentStep(workflow, entry);
+                  // Per-locale workflows: the step of the locale read (L10N-07).
+                  const step = await entryStep(context.ctx, workflow, entry, viewOf(s).locale);
                   return { ...step, workflow: workflow.name };
                 },
               };
+            }
+            // Versions (PUB-03): `history` and `version(revision:)`, not for public reads.
+            if (versions) {
+              Object.assign(
+                fields,
+                versionFields({ model, types: versions, stageEnum, view: viewOf }),
+              );
             }
             // Hierarchies: parent, children, ancestors and path (lib/taxonomyGraphql.ts).
             if (model.hierarchical) {
@@ -893,15 +1088,18 @@ export function buildContentSchema(
       });
     }
     context.delivery?.read(stage, Boolean(args.release));
+    // `locales`, else the `tessera-locales` header's, else the default locale and its fallbacks.
     const chain =
       args.locales && args.locales.length > 0
         ? args.locales
-        : [
-            context.environment.defaultLocale,
-            ...(context.environment.locales.find(
-              (l) => l.code === context.environment.defaultLocale,
-            )?.fallbacks ?? []),
-          ];
+        : context.locales && context.locales.length > 0
+          ? [...context.locales]
+          : [
+              context.environment.defaultLocale,
+              ...(context.environment.locales.find(
+                (l) => l.code === context.environment.defaultLocale,
+              )?.fallbacks ?? []),
+            ];
     return {
       ctx: context.ctx,
       snapshot: context.snapshot,
@@ -910,6 +1108,10 @@ export function buildContentSchema(
       chain,
       views: context.views,
       guard: context.guard,
+      // Reference and stage filters only see what the reader may read (lib/contentQuery.ts).
+      readable: (modelApiId: string, readStage: string) =>
+        readable(modelApiId, readStage) && context.stages.includes(readStage),
+      ...(context.delivery ? { delivery: context.delivery } : {}),
       // `_similar` and `related` look up through the request's remote data (lib/semantic.ts).
       ...(context.remote ? { remote: context.remote } : {}),
       ...(args.segments && args.segments.length > 0 ? { segments: args.segments } : {}),
@@ -934,8 +1136,29 @@ export function buildContentSchema(
   });
 
   const list = (type: GraphQLNullableInputType) => new GraphQLList(new GraphQLNonNull(type));
-  /** Where inputs of components, by name, shared by every field that filters on them. */
+  /** Where inputs of models and components, by name, shared by every field that filters on them. */
   const componentWhereInputs = new Map<string, GraphQLInputObjectType>();
+  /** A model's or component's where input (`AuthorWhereInput`), built once. */
+  const namedWhereInput = (apiId: string, keys: ReadonlyMap<string, FilterKey>) => {
+    const name = `${apiId}WhereInput`;
+    let input = componentWhereInputs.get(name);
+    if (!input) {
+      input = whereInputOf(name, apiId, keys);
+      componentWhereInputs.set(name, input);
+    }
+    return input;
+  };
+  /** `compareWithParent` inside a stage filter (Hygraph's comparator). */
+  const ComparatorInput = new GraphQLInputObjectType({
+    name: "WhereComparatorInput",
+    fields: {
+      outdated_to: {
+        type: GraphQLBoolean,
+        description:
+          "true: the stage's content differs from the stage read and was changed before it.",
+      },
+    },
+  });
 
   /** A where input: an input field per key, and AND, OR and NOT lists of itself. */
   const whereInputOf = (name: string, owner: string, keys: ReadonlyMap<string, FilterKey>) => {
@@ -945,7 +1168,7 @@ export function buildContentSchema(
         const fields: GraphQLInputFieldConfigMap = {};
         for (const [key, filter] of keys) {
           const type = keyType(owner, filter);
-          const description = FILTER_DESCRIPTIONS[filter.op];
+          const description = filterDescription(filter);
           if (type) fields[key] = { type, ...(description ? { description } : {}) };
         }
         return {
@@ -964,8 +1187,24 @@ export function buildContentSchema(
     if (key.op === "search") return GraphQLString;
     if (key.op === "similar") return SimilarInputType;
     if ("components" in key) return componentInput(owner, key.target.field, key.components);
+    if ("references" in key) return referenceInput(owner, key.target.field, key.references);
+    if (key.op === "empty") return GraphQLBoolean;
+    if (key.op === "compare_with_parent") return ComparatorInput;
+    if (key.target.kind === "stages") {
+      // `documentInStages_*`: the model's filters, `stage` and `compareWithParent`.
+      const name = `${owner}WhereStageInput`;
+      let input = componentWhereInputs.get(name);
+      if (!input) {
+        input = whereInputOf(name, owner, key.target.keys);
+        componentWhereInputs.set(name, input);
+      }
+      return input;
+    }
     if (LENGTH_OPS[key.op]) return GraphQLInt;
     const { target } = key;
+    // Location fields: distance and area filters (lib/geo.ts).
+    if (key.op === "distance_lt") return LocationDistanceInputType;
+    if (key.op === "within") return LocationBoundsInputType;
     let type: GraphQLNullableInputType | undefined;
     if (target.kind === "system") {
       // Hierarchies: `parent` and `_descendants_of` take entry ids, `path` a path.
@@ -974,7 +1213,9 @@ export function buildContentSchema(
           ? GraphQLID
           : target.name === "path"
             ? GraphQLString
-            : DateTimeScalar;
+            : target.name === "stage"
+              ? stageEnum
+              : DateTimeScalar;
     } else if (target.field.type === "taxonomy") {
       // Taxonomy filters name terms by apiId (or id).
       type = GraphQLString;
@@ -997,15 +1238,9 @@ export function buildContentSchema(
     field: FieldDef,
     components: ReadonlyMap<string, ReadonlyMap<string, FilterKey>>,
   ): GraphQLInputObjectType => {
-    const inputs = [...components].map(([apiId, keys]) => {
-      const name = `${apiId}WhereInput`;
-      let input = componentWhereInputs.get(name);
-      if (!input) {
-        input = whereInputOf(name, apiId, keys);
-        componentWhereInputs.set(name, input);
-      }
-      return [apiId, input] as const;
-    });
+    const inputs = [...components].map(
+      ([apiId, keys]) => [apiId, namedWhereInput(apiId, keys)] as const,
+    );
     const [only] = inputs;
     if (only && inputs.length === 1) return only[1];
     const name = `${owner}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}ComponentWhereInput`;
@@ -1015,6 +1250,39 @@ export function buildContentSchema(
         name,
         description:
           "Names the components to match, each with its filter; naming none matches any component.",
+        fields: Object.fromEntries(inputs.map(([apiId, type]) => [apiId, { type }])),
+      });
+      componentWhereInputs.set(name, input);
+    }
+    return input;
+  };
+
+  /**
+   * A reference filter's input: the referenced model's where input (`AuthorWhereInput`), or for
+   * a union one input field per model, each taking its where input (`PostRelatedUnionWhereInput`).
+   * Models the schema doesn't have (not public) are left out, and the filter with them.
+   */
+  const referenceInput = (
+    owner: string,
+    field: FieldDef,
+    references: ReadonlyMap<string, ReadonlyMap<string, FilterKey>>,
+  ): GraphQLInputObjectType | undefined => {
+    const inputs = [...references].flatMap(([apiId, keys]) => {
+      const model = snapshot.models.find((candidate) => candidate.apiId === apiId);
+      return model && objectTypes.has(model.id)
+        ? [[apiId, namedWhereInput(apiId, keys)] as const]
+        : [];
+    });
+    const [only] = inputs;
+    if (!only) return undefined;
+    if (references.size === 1) return only[1];
+    const name = `${owner}${field.apiId.charAt(0).toUpperCase()}${field.apiId.slice(1)}UnionWhereInput`;
+    let input = componentWhereInputs.get(name);
+    if (!input) {
+      input = new GraphQLInputObjectType({
+        name,
+        description:
+          "Names the models to match, each with its filter; naming none matches any entry.",
         fields: Object.fromEntries(inputs.map(([apiId, type]) => [apiId, { type }])),
       });
       componentWhereInputs.set(name, input);
@@ -1077,6 +1345,9 @@ export function buildContentSchema(
         },
         first: { type: GraphQLInt, description: "Page size: 25 by default, at most 100." },
         skip: { type: GraphQLInt },
+        ...distanceFromArgs,
+        // Cursor paging (lib/contentPages.ts): the cursors are the connection's.
+        ...cursorArgs,
         ...scopeArgs,
         ...segmentArgs,
       },
@@ -1084,13 +1355,27 @@ export function buildContentSchema(
         const scope = scopeOf(context, args, model);
         context.delivery?.list(model.id);
         try {
-          const views = await findEntries(scope, model, keys, args);
+          const views =
+            args.after != null || args.before != null || args.last != null
+              ? (await findPage(scope, model, keys, args)).edges.map((edge) => edge.view)
+              : await findEntries(scope, model, keys, args);
           return views.map((view) => toSource(view, scope));
         } catch (error) {
           throw toGraphQLError(error);
         }
       },
     };
+    // Relay connection (API-01, lib/graphqlConnections.ts): edges, cursors, page info, count.
+    queryFields[`${lowerFirst(model.pluralApiId)}Connection`] = connectionField({
+      model,
+      type,
+      keys,
+      whereInput,
+      orderByEnum,
+      scopeArgs: { ...scopeArgs, ...segmentArgs },
+      scopeOf: (context, args) => scopeOf(context, args, model),
+      toSource,
+    });
   }
 
   /** Where, unique-where and order-by inputs of a model, plus how each where key filters. */
@@ -1103,6 +1388,11 @@ export function buildContentSchema(
       orderValues[`${name}_DESC`] = { value: `${name}_DESC` };
     }
     for (const field of model.fields) {
+      // Filterable location fields order by distance, from `distanceFrom` (lib/geo.ts).
+      if (keys.get(`${field.apiId}_distance_lt`) && model.kind !== "component") {
+        orderValues[`${field.apiId}_distance_ASC`] = { value: `${field.apiId}_distance_ASC` };
+        orderValues[`${field.apiId}_distance_DESC`] = { value: `${field.apiId}_distance_DESC` };
+      }
       // Filterable fields have an equality key, and they're the ones to order by.
       const key = keys.get(field.apiId);
       if (key?.op !== "eq") continue;
@@ -1112,7 +1402,7 @@ export function buildContentSchema(
       orderValues[`${field.apiId}_DESC`] = { value: `${field.apiId}_DESC` };
     }
 
-    const whereInput = whereInputOf(`${model.apiId}WhereInput`, model.apiId, keys);
+    const whereInput = namedWhereInput(model.apiId, keys);
     const uniqueInput = new GraphQLInputObjectType({
       name: `${model.apiId}WhereUniqueInput`,
       fields: uniqueFields,

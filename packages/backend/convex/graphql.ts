@@ -1,6 +1,7 @@
-import { v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import { type DocumentNode, type GraphQLSchema, getOperationAST, graphql, parse } from "graphql";
-import type { Doc } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
@@ -13,7 +14,7 @@ import { contentGuard, type Principal } from "./lib/contentRules";
 import { type CachePlan, cachePlanV, DeliveryTrace, planCache } from "./lib/delivery";
 import { tokenEnvironment as environmentOfToken } from "./lib/environments";
 import { fail } from "./lib/errors";
-import { mutation, query } from "./lib/functions";
+import { mutation, query, secureMutationCtx } from "./lib/functions";
 import { buildContentSchema, type GraphQLContext, queryDepth } from "./lib/graphqlSchema";
 import { lockdownRefusal } from "./lib/persistedQueries";
 import { type PublicModels, publicReader, publicStages, publicTargetV } from "./lib/publicAccess";
@@ -29,7 +30,8 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
  * - `execute` serves the HTTP endpoint (`/graphql`) for an API token;
  * - `live` is the same request as a Convex query, so `@tessera/client` can subscribe to it and
  *   get a new result whenever the content it read changes;
- * - `executeMutation` serves the same endpoint for a mutation, as a Convex mutation;
+ * - `executeMutation` serves the same endpoint for a mutation, as a Convex mutation; the
+ *   request runs in `mutateAtomically`, so a failed mutation field saves nothing;
  * - `studio` and `studioMutate` run a request as the signed-in member, for the Studio's
  *   playground.
  * Each request runs inside one query, so it reads one consistent snapshot. Results are returned
@@ -78,6 +80,8 @@ async function run(
     principal?: Principal;
     /** Content source maps the read asked for; token reads only (lib/stega.ts). */
     sourceMaps?: SourceMapRequest;
+    /** The `tessera-locales` request header as sent: comma-separated locale codes. */
+    locales?: string | undefined;
   },
   request: GraphQLRequest,
   writer?: GraphQLContext["writer"],
@@ -123,6 +127,22 @@ async function run(
       };
     }
     variableValues = parsed === null ? undefined : Object.fromEntries(Object.entries(parsed));
+  }
+  // `tessera-locales` (L10N-02): the locale chain of fields that don't pass `locales`.
+  const headerLocales =
+    access.locales
+      ?.split(",")
+      .map((code) => code.trim().replace(/_/g, "-"))
+      .filter(Boolean) ?? [];
+  const unknownLocale = headerLocales.find(
+    (code) => !environment.locales.some((locale) => locale.code === code),
+  );
+  if (unknownLocale) {
+    return {
+      status: 400,
+      body: errorBody(`Locale "${unknownLocale}" isn't configured`, "BAD_REQUEST"),
+      remote: null,
+    };
   }
   const snapshot = await loadSnapshot(ctx, environment._id);
   const guard = access.principal
@@ -182,6 +202,7 @@ async function run(
       ...(guard ? { guard } : {}),
       remote,
       ...(sourceMaps ? { sourceMaps } : {}),
+      ...(headerLocales.length > 0 ? { locales: headerLocales } : {}),
     } satisfies GraphQLContext,
   });
   const status = result.data === undefined && result.errors ? 400 : 200;
@@ -233,7 +254,14 @@ async function tokenEnvironment(
 
 /** One HTTP request; also reports whether the token's `lastUsedAt` is due for a refresh. */
 export const execute = internalQuery({
-  args: { token: v.string(), ...requestArgs, ...remoteArgs, ...sourceMapArgs },
+  args: {
+    token: v.string(),
+    ...requestArgs,
+    ...remoteArgs,
+    ...sourceMapArgs,
+    /** The `tessera-locales` header (L10N-02). */
+    locales: v.optional(v.string()),
+  },
   returns: v.object({
     status: v.number(),
     body: v.string(),
@@ -241,13 +269,13 @@ export const execute = internalQuery({
     remote: remoteNeedsV,
     cache: v.optional(cachePlanV),
   }),
-  handler: async (ctx, { token: secret, remoteResults, stega, sourceMap, ...request }) => {
+  handler: async (ctx, { token: secret, remoteResults, stega, sourceMap, locales, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return { ...auth, touchTokenId: null, remote: null };
     const result = await run(
       ctx,
       auth.environment,
-      { ...tokenAccess(auth.token), sourceMaps: { stega, sourceMap } },
+      { ...tokenAccess(auth.token), sourceMaps: { stega, sourceMap }, locales },
       request,
       undefined,
       { results: remoteResults },
@@ -262,14 +290,14 @@ export const execute = internalQuery({
  * their public stages. Answers 401 like any tokenless request when nothing there is public.
  */
 export const executePublic = internalQuery({
-  args: { target: publicTargetV, ...requestArgs, ...remoteArgs },
+  args: { target: publicTargetV, ...requestArgs, ...remoteArgs, locales: v.optional(v.string()) },
   returns: v.object({
     status: v.number(),
     body: v.string(),
     remote: remoteNeedsV,
     cache: v.optional(cachePlanV),
   }),
-  handler: async (ctx, { target, remoteResults, ...request }) => {
+  handler: async (ctx, { target, remoteResults, locales, ...request }) => {
     const reader = await publicReader(ctx, target);
     if (!reader) {
       return {
@@ -281,7 +309,7 @@ export const executePublic = internalQuery({
     return await run(
       ctx,
       reader.environment,
-      { stages: publicStages(reader.models), publicModels: reader.models },
+      { stages: publicStages(reader.models), publicModels: reader.models, locales },
       request,
       undefined,
       { results: remoteResults },
@@ -294,21 +322,88 @@ export const executePublic = internalQuery({
 export const executeMutation = internalMutation({
   args: { token: v.string(), ...requestArgs },
   returns: v.object({ status: v.number(), body: v.string() }),
-  handler: async (ctx, { token: secret, ...request }) => {
+  handler: async (
+    ctx,
+    { token: secret, ...request },
+  ): Promise<{ status: number; body: string }> => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return auth;
     const { token, environment } = auth;
     if (isLastUseStale(token)) await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
-    const { status, body } = await run(
-      ctx,
-      environment,
-      tokenAccess(token),
-      request,
-      writerOf(ctx, `${TOKEN_ACTOR}${token._id}`, token.permissions),
-    );
-    return { status, body };
+    return await atomically(ctx, {
+      environmentId: environment._id,
+      caller: { tokenId: token._id },
+      ...request,
+    });
   },
 });
+
+/** Who a mutation request writes as: an API token, or a member with their permissions. */
+const callerV = v.union(
+  v.object({ tokenId: v.id("apiTokens") }),
+  v.object({ userId: v.string(), permissions: v.array(v.string()) }),
+);
+
+/**
+ * A mutation request as one transaction (API-04): it runs as a sub-transaction of its caller,
+ * and when a mutation field fails (nested operations included), it throws, so everything the
+ * request wrote is rolled back; the response keeps the errors, with `data: null`. Errors deeper
+ * in a field's result (reading it back) don't undo the write.
+ */
+export const mutateAtomically = internalMutation({
+  args: { environmentId: v.id("environments"), caller: callerV, ...requestArgs },
+  returns: v.object({ status: v.number(), body: v.string() }),
+  handler: async (
+    ctx,
+    { environmentId, caller, ...request },
+  ): Promise<{ status: number; body: string }> => {
+    const environment = await ctx.db.get(environmentId);
+    if (!environment) fail("NOT_FOUND", "Environment not found");
+    let result: { status: number; body: string };
+    if ("tokenId" in caller) {
+      const token = await ctx.db.get(caller.tokenId);
+      if (!token) fail("UNAUTHENTICATED", "Invalid or expired API token");
+      const writer = writerOf(ctx, `${TOKEN_ACTOR}${token._id}`, token.permissions);
+      result = await run(ctx, environment, tokenAccess(token), request, writer);
+    } else {
+      // The playground keeps the member's row-level security (lib/functions.ts).
+      const secured = { ...ctx, ...secureMutationCtx(ctx) };
+      const stages = environment.stages.map((stage) => stage.apiId);
+      const principal = { kind: "user", userId: caller.userId } as const;
+      const writer = writerOf(secured, caller.userId, caller.permissions);
+      result = await run(secured, environment, { stages, principal }, request, writer);
+    }
+    const parsed: { errors?: { path?: unknown[] }[] } = JSON.parse(result.body);
+    if (parsed.errors?.some((error) => error.path?.length === 1)) {
+      const body = JSON.stringify({ errors: parsed.errors, data: null });
+      throw new ConvexError({ status: result.status, body });
+    }
+    return { status: result.status, body: result.body };
+  },
+});
+
+/** Runs `mutateAtomically`; a rolled-back request answers with the response it threw. */
+async function atomically(
+  ctx: MutationCtx,
+  args: GraphQLRequest & { environmentId: Id<"environments">; caller: Infer<typeof callerV> },
+): Promise<{ status: number; body: string }> {
+  try {
+    return await ctx.runMutation(internal.graphql.mutateAtomically, args);
+  } catch (error) {
+    const data: unknown = error instanceof ConvexError ? error.data : undefined;
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      "status" in data &&
+      typeof data.status === "number" &&
+      "body" in data &&
+      typeof data.body === "string"
+    ) {
+      return { status: data.status, body: data.body };
+    }
+    throw error;
+  }
+}
 
 /** What a token reads: its stages, its default stage, under its content permissions. */
 const tokenAccess = (token: Doc<"apiTokens">) => ({
@@ -330,6 +425,14 @@ export const live = query({
   handler: async (ctx, { token: secret, stega, sourceMap, ...request }) => {
     const auth = await tokenEnvironment(ctx, secret);
     if ("status" in auth) return auth.body;
+    // IP allowlists (lib/tokenIp.ts): queries can't see the client's address, so a restricted
+    // token can't subscribe; it fails closed rather than skip the check.
+    if (auth.token.ipAllowlist?.length) {
+      return errorBody(
+        "This token is limited to some IP addresses, which live queries can't check: use the HTTP API",
+        "IP_NOT_ALLOWED",
+      );
+    }
     const access = { ...tokenAccess(auth.token), sourceMaps: { stega, sourceMap } };
     return (await run(ctx, auth.environment, access, request)).body;
   },
@@ -353,13 +456,11 @@ export const studio = query({
 export const studioMutate = mutation({
   args: { environmentId: v.id("environments"), ...requestArgs },
   returns: v.string(),
-  handler: async (ctx, { environmentId, ...request }) => {
+  handler: async (ctx, { environmentId, ...request }): Promise<string> => {
     const environment = await ctx.db.get(environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
     const access = await requirePermission(ctx, environment.projectId, "content:read");
-    const stages = environment.stages.map((stage) => stage.apiId);
-    const writer = writerOf(ctx, access.userId, access.permissions);
-    const principal = { kind: "user", userId: access.userId } as const;
-    return (await run(ctx, environment, { stages, principal }, request, writer)).body;
+    const caller = { userId: access.userId, permissions: [...access.permissions] };
+    return (await atomically(ctx, { environmentId, caller, ...request })).body;
   },
 });

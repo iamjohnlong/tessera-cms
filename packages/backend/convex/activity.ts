@@ -177,6 +177,23 @@ function describe(
         excerpt: null,
       };
     }
+    // Agent changes made through the Studio's page agent or MCP (lib/agentChanges.ts).
+    case "entry.agentEdit": {
+      const fields = strings(details.fields).map(fieldName);
+      return {
+        kind: "agent",
+        summary: `let an agent edit the draft${fields.length > 0 ? ` (${fields.join(", ")})` : ""}${inLocales}`,
+        excerpt: null,
+      };
+    }
+    case "entry.agentUndo": {
+      const fields = strings(details.fields).map(fieldName);
+      return {
+        kind: "agent",
+        summary: `undid an agent's change${fields.length > 0 ? ` (${fields.join(", ")})` : ""}${inLocales}`,
+        excerpt: null,
+      };
+    }
     case "agent.reject":
       return {
         kind: "agent",

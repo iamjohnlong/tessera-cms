@@ -49,13 +49,29 @@ Approval counts (N reviewers before a step can be left) aren't supported yet.
 - **Dashboard:** **Waiting for you** lists entries in a step past the first whose next step you may move them into.
 - **Notifications:** when an entry is moved, the members who may move it on from its new step get a notification (not the person who moved it).
 
+## Locales
+
+A workflow can be limited to some locales, and can move each locale on its own (**Edit workflow → Locales**).
+
+- **Locales:** the locales the workflow governs. The others are edited and published as if there were no workflow. Empty means every locale (what existing workflows do).
+- **Each locale moves on its own:** an entry's locales are in their own steps, so German can be in review while English is published.
+  - Moving a locale into a step that publishes publishes that locale only.
+  - A locale in a locked step can't be edited; the other locales can.
+  - Values every locale shares (fields that aren't localized, the items of shared block lists) belong to each governed locale's content: they can't change while any governed locale is in a locked step.
+  - Steps can apply to some locales only (**Edit step → Locales**), e.g. a legal review for German. The other locales skip them. The first step applies to every locale.
+  - When the setting is turned on, each locale starts in the entry's current step.
+- **Studio:** the step pill shows the editor locale's step (`In review · DE`); its popover lists every locale's step and the moves by locale. "Waiting for you" lists locales.
+- **APIs:** every move operation names the locales to move (see [APIs](#apis)). For a per-locale workflow, leaving them out fails with `VALIDATION_FAILED`, naming the workflow's locales (also in `details.locales`). Workflows that move entries as a whole refuse a locale. The Convex `workflows.move` mutation takes `locale`, and `workflows.entryState` takes `locale` and returns `localeSteps`. Publishing (any path) checks each published locale's step.
+- **Several locales in one request:** all or nothing. The locales move in order inside one transaction. If any of them can't move, publishing included, nothing moves: no steps change, nothing is published, audited or sent to webhooks. The error's message starts with the failing locale (`fr: …`), and `details.locale` names it.
+- `entry.transition` webhooks carry `transition.locale` for per-locale moves.
+
 ## APIs
 
 - **GraphQL:**
-  - `moveTo<Model>Step(where: <Model>WhereUniqueInput!, step: String!, comment: String): <Model>` moves an entry by the step's API ID and returns its draft. It needs a token with `content:update`.
+  - `moveTo<Model>Step(where: <Model>WhereUniqueInput!, step: String!, comment: String, locales: [Locale!]): <Model>` moves an entry by the step's API ID and returns its draft (in the first locale moved). It needs a token with `content:update`.
   - Entries have `workflowStep { apiId name color workflow }`. It is null when the model has no workflow, and it isn't part of the public (tokenless) schema.
-- **REST:** `POST /rest/v1/<collection>/<id>/transition` (or `/<singleton>/transition`) with `{ "step": "REVIEW", "comment": "…" }` returns `{ "data": { "from", "to", "publishedTo" } }`. `WORKFLOW_LOCKED` is HTTP 423 and `WORKFLOW_REQUIRED` is 409.
-- **MCP:** the `move_entry_step` tool takes `{ model, id?, step, comment? }`.
+- **REST:** `POST /rest/v1/<collection>/<id>/transition` (or `/<singleton>/transition`) with `{ "step": "REVIEW", "comment": "…" }` returns `{ "data": { "from", "to", "publishedTo" } }`. Per-locale workflows add `"locale": "de"` or `"locales": ["de", "fr"]`, and the response lists each locale's move in `data.locales`. `WORKFLOW_LOCKED` is HTTP 423 and `WORKFLOW_REQUIRED` is 409.
+- **MCP:** the `move_entry_step` tool takes `{ model, id?, step, comment?, locales? }`.
 - **API tokens** may move entries only into steps that list them. They can never override.
 
 ## Webhooks
@@ -75,5 +91,7 @@ Approval counts (N reviewers before a step can be left) aren't supported yet.
   }
 }
 ```
+
+Moves in a per-locale workflow add `"locale": "de"` to `transition`.
 
 A move into a publishing step also sends `entry.publish` for each stage.

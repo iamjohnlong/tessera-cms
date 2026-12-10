@@ -13,17 +13,22 @@ import {
   fetchSettings,
   type Remote,
   type RemoteSettings,
-} from "./api";
+  type SettingsChange,
+  type SettingsSection,
+} from "@tessera/management";
 import { printConfig } from "./codegen";
-import { ConfigError, resolveConfig, type TesseraConfig } from "./config";
+import { ConfigError, migrationValuesOf, resolveConfig, type TesseraConfig } from "./config";
 import { ENV_USAGE, runEnv, runQueries } from "./environments";
 import { LISTEN_USAGE, runListen } from "./listen";
 import { loadConfig, loadMigration } from "./load";
 import { httpMigrationApi, runMigration } from "./migrate";
 import { planSchema } from "./plan";
+import { keptConfig } from "./pullKeep";
 import { runLint, runSchema, SCHEMA_USAGE } from "./schemaTools";
-import { planSettings, settingsToConfig } from "./settings";
+import { planSettings, settingsToConfig, validatorIdsOf, withValidatorIds } from "./settings";
 import { remoteOf, runExport, runImport, TRANSFER_USAGE } from "./transfer";
+import { runTranslations, TRANSLATIONS_USAGE } from "./translations";
+import { runTypegen, TYPEGEN_USAGE } from "./typegen";
 
 const USAGE = `Usage: tessera <command> [options]
 
@@ -39,6 +44,8 @@ Commands:
   lint     Check the schema's health (see below)
   schema   Import models from another environment or a template (see below)
   listen   Forward webhook events to a local URL while developing (see below)
+  typegen  Write TypeScript types of the content and GraphQL operations (see below)
+  translations  Export texts for translators as XLIFF or CSV, import translations (see below)
 
 Options:
   --config <path>  The config file (default: tessera.config.ts)
@@ -47,7 +54,8 @@ Options:
                    needs settings:read; apply needs schema:write for the schema, settings:write
                    for settings and members:manage for roles
   --yes            Apply changes that delete or move content without asking
-  --force          Let pull overwrite an existing config file
+  --force          Let pull rewrite an existing config file's schema and settings; its other
+                   sections (like typegen) are kept as written
   --help           Show this help
 
 Migrations:
@@ -66,7 +74,11 @@ ${TRANSFER_USAGE}
 
 ${SCHEMA_USAGE}
 
-${LISTEN_USAGE}`;
+${LISTEN_USAGE}
+
+${TYPEGEN_USAGE}
+
+${TRANSLATIONS_USAGE}`;
 
 const SETTINGS_KEYS = [
   "locales",
@@ -75,6 +87,7 @@ const SETTINGS_KEYS = [
   "webhooks",
   "workflows",
   "previewUrls",
+  "validators",
 ] as const;
 
 /** Asks to type the environment's name; false when nobody can answer or it's wrong. */
@@ -124,9 +137,18 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
       return 1;
     }
     const settings = await settingsOrNull(remote);
+    // --force replaces what pull writes (the schema, and settings when it read them) and keeps
+    // the rest of the file, like `typegen`, `prune`, or settings this token can't read.
+    const kept = existsSync(configPath)
+      ? await keptConfig(
+          values.config,
+          await readFile(configPath, "utf8"),
+          new Set(["models", "enumerations", "taxonomies", ...(settings ? SETTINGS_KEYS : [])]),
+        )
+      : undefined;
     await writeFile(
       configPath,
-      printConfig(live.snapshot, settings ? settingsToConfig(settings, live.snapshot) : {}),
+      printConfig(live.snapshot, settings ? settingsToConfig(settings, live.snapshot) : {}, kept),
     );
     console.log(
       `Wrote the schema${settings ? " and settings" : ""} of ${where} (schema version ${live.schemaVersion}) to ${values.config}.`,
@@ -137,24 +159,6 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
   }
 
   const config: TesseraConfig = await loadConfig(configPath);
-  let desired: SchemaSnapshot = live.snapshot;
-  let schemaPlan = planSchema(live.snapshot, live.snapshot);
-  if (config.models) {
-    desired = resolveConfig(
-      {
-        models: config.models,
-        enumerations: config.enumerations,
-        taxonomies: config.taxonomies,
-      },
-      live.snapshot,
-    );
-    schemaPlan = planSchema(live.snapshot, desired);
-  } else if (config.enumerations || config.taxonomies) {
-    throw new ConfigError(
-      config.enumerations ? "enumerations" : "taxonomies",
-      "declare `models` too: the schema is managed as a whole",
-    );
-  }
   const managesSettings = SETTINGS_KEYS.some((key) => config[key] !== undefined);
   let settingsRemote: RemoteSettings | null = null;
   if (managesSettings) {
@@ -166,6 +170,34 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
       return 1;
     }
   }
+  // Custom validators: fields may name them by name, the ones this plan creates too.
+  const validatorIds =
+    settingsRemote && config.validators
+      ? validatorIdsOf(config.validators, settingsRemote.settings.validators)
+      : undefined;
+  let desired: SchemaSnapshot = live.snapshot;
+  let schemaPlan = planSchema(live.snapshot, live.snapshot);
+  if (config.models) {
+    desired = resolveConfig(
+      {
+        models: validatorIds ? withValidatorIds(config.models, validatorIds) : config.models,
+        enumerations: config.enumerations,
+        taxonomies: config.taxonomies,
+      },
+      live.snapshot,
+    );
+    // Migration values (FS-05) ride on the ops that make fields required.
+    schemaPlan = planSchema(
+      live.snapshot,
+      desired,
+      migrationValuesOf({ models: config.models }, desired),
+    );
+  } else if (config.enumerations || config.taxonomies) {
+    throw new ConfigError(
+      config.enumerations ? "enumerations" : "taxonomies",
+      "declare `models` too: the schema is managed as a whole",
+    );
+  }
   const settingsPlan = settingsRemote
     ? planSettings({
         config,
@@ -173,6 +205,7 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
         snapshot: desired,
         env: process.env,
         requireSecrets: command === "apply",
+        ...(validatorIds ? { validatorIds } : {}),
       })
     : null;
 
@@ -196,6 +229,21 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
   if (command === "plan") return 0;
 
   if (destructive > 0 && !values.yes && !(await confirm(live.environment))) return 1;
+  // New and changed validators go first, so the schema can name them; removals go last, once
+  // the schema no longer does.
+  const isEarly = (change: SettingsChange) =>
+    change.section === "validators" && change.action !== "remove";
+  const validatorsFirst = (settingsPlan?.changes ?? []).filter(isEarly);
+  const otherChanges = (settingsPlan?.changes ?? []).filter((change) => !isEarly(change));
+  const base = { ...settingsPlan?.base };
+  if (validatorsFirst.length > 0) {
+    const applied = await applySettings(remote, {
+      base: { validators: base.validators ?? "" },
+      changes: validatorsFirst,
+      confirm: false,
+    });
+    base.validators = applied.hashes.validators;
+  }
   if (schemaPlan.ops.length > 0) {
     const result = await applyPlan(remote, {
       baseSchemaVersion: live.schemaVersion,
@@ -205,12 +253,16 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
     });
     console.log(`Applied the schema: ${where} is at schema version ${result.schemaVersion}.`);
   }
-  if (settingsPlan && settingsPlan.changes.length > 0) {
+  if (otherChanges.length > 0) {
+    const otherBase: Partial<Record<SettingsSection, string>> = {};
+    for (const change of otherChanges) otherBase[change.section] = base[change.section];
     await applySettings(remote, {
-      base: settingsPlan.base,
-      changes: settingsPlan.changes,
-      confirm: settingsPlan.destructive.length > 0,
+      base: otherBase,
+      changes: otherChanges,
+      confirm: (settingsPlan?.destructive.length ?? 0) > 0,
     });
+  }
+  if (settingsPlan && settingsPlan.changes.length > 0) {
     console.log(`Applied ${settingsPlan.lines.length} settings change(s).`);
   }
   return 0;
@@ -296,7 +348,11 @@ async function main(argv: string[]): Promise<number> {
             ? SCHEMA_USAGE
             : command === "listen"
               ? LISTEN_USAGE
-              : USAGE,
+              : command === "typegen"
+                ? TYPEGEN_USAGE
+                : command === "translations"
+                  ? TRANSLATIONS_USAGE
+                  : USAGE,
     );
     return 0;
   }
@@ -321,6 +377,10 @@ async function main(argv: string[]): Promise<number> {
       return await runSchema(rest);
     case "listen":
       return await runListen(rest);
+    case "typegen":
+      return await runTypegen(rest);
+    case "translations":
+      return await runTranslations(rest);
     default:
       console.error(`Unknown command "${command}".\n\n${USAGE}`);
       return 1;

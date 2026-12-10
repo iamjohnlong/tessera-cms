@@ -176,3 +176,7 @@ The voice translations are written in comes from the [brand kit](./BRAND-KIT.md)
 ## Right-to-left locales
 
 When the locale being edited is written right to left (Arabic `ar`, Hebrew `he`, Persian `fa`, Urdu `ur`, Pashto, Sindhi, Yiddish, Dhivehi, Central Kurdish and Uyghur, including regional variants like `ar-EG`), localized text fields and the rich text editor are right to left. Shared fields such as slugs and URLs, the labels and the toolbars stay left to right. Settings → Locales marks these locales **Right to left**.
+
+## Translation files and connectors
+
+XLIFF and CSV export and import for translation vendors, the translation memory, and DeepL, Google Translate and webhook connectors for translate-from-locale: see [TRANSLATION-FILES.md](./TRANSLATION-FILES.md). Per-locale review workflows: see [WORKFLOWS.md](./WORKFLOWS.md#locales).

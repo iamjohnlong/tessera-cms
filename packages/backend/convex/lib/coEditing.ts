@@ -1,5 +1,5 @@
 import { ProsemirrorSync } from "@convex-dev/prosemirror-sync";
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
+import { type FieldDef, type ModelDef, type SchemaSnapshot, toApi } from "@tessera/core";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -153,7 +153,7 @@ export async function assertCanCoEdit(ctx: MutationCtx, target: FieldTarget): Pr
     userId,
     entryId: entry._id,
   });
-  await assertEditable(ctx, { entry, environment });
+  await assertEditable(ctx, { entry, environment, locale: target.scope });
 }
 
 /** The co-editing document of a sync document id, or NOT_FOUND (an old generation, say). */
@@ -212,7 +212,12 @@ export async function openDoc(ctx: MutationCtx, target: FieldTarget): Promise<st
   }
   const generation = (existing?.generation ?? 0) + 1;
   const docId = `${environment._id}/${entry._id}/${scope}/${field.id}/${generation}`;
-  await prosemirrorSync.create(ctx, docId, isDoc(shown) ? shown : EMPTY_DOC);
+  // The editor works on API data: embedded components by apiId (docs/RICH-TEXT.md); the draft
+  // hashes stay on stored data, which `updateDraft` writes back.
+  const content = toApi({ ...target.model, fields: [field] }, target.snapshot, {
+    [field.id]: shown,
+  })[field.apiId];
+  await prosemirrorSync.create(ctx, docId, isDoc(content) ? content : EMPTY_DOC);
   if (!existing) {
     await ctx.db.insert("coEditDocs", {
       projectId: entry.projectId,

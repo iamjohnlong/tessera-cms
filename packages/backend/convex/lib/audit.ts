@@ -21,6 +21,8 @@ export type AuditAction =
   | "entry.delete"
   // Versions, trash, duplicate, copy and templates (convex/versions.ts, trash.ts, entryCopies.ts)
   | "entry.restoreVersion"
+  // Version retention (convex/versionRetention.ts)
+  | "versions.retention"
   | "entry.restore"
   | "entry.purge"
   | "entry.duplicate"
@@ -29,6 +31,7 @@ export type AuditAction =
   | "template.delete"
   | "token.create"
   | "token.revoke"
+  | "token.update"
   | "previewUrl.create"
   | "previewUrl.update"
   | "previewUrl.remove"
@@ -39,6 +42,9 @@ export type AuditAction =
   // Asset replacement and privacy (convex/assets.ts, docs/ASSETS.md)
   | "asset.replace"
   | "asset.visibility"
+  // Asset storage (convex/assetSettings.ts, convex/assetMigration.ts, docs/ASSETS.md)
+  | "assets.settings"
+  | "assets.migrate"
   | "webhook.create"
   | "webhook.update"
   | "webhook.delete"
@@ -47,6 +53,10 @@ export type AuditAction =
   | "glossary.update"
   // Brand kit (convex/brandKit.ts)
   | "brandKit.update"
+  // Custom validators (convex/validators.ts)
+  | "validator.create"
+  | "validator.update"
+  | "validator.delete"
   | "publicAccess.update"
   // CDN delivery settings and manual purges (convex/delivery.ts)
   | "delivery.update"
@@ -88,6 +98,12 @@ export type AuditAction =
   | "workflow.update"
   | "workflow.delete"
   | "entry.transition"
+  // Translation files, memory and connectors (convex/translations.ts, L10N-08)
+  | "translations.export"
+  | "translations.import"
+  | "translationMemory.clear"
+  | "translationConnector.create"
+  | "translationConnector.delete"
   // Environments and aliases (convex/environments.ts)
   | "environment.create"
   | "environment.clone"
@@ -150,7 +166,13 @@ export type AuditAction =
   | "task.update"
   | "task.complete"
   | "task.reopen"
-  | "task.delete";
+  | "task.delete"
+  // MCP OAuth consent and agent changes (convex/oauth.ts, mcpTools.ts, agentChanges.ts)
+  | "oauth.authorize"
+  | "release.item.add"
+  | "asset.update"
+  | "entry.agentEdit"
+  | "entry.agentUndo";
 
 export async function audit(
   ctx: MutationCtx,

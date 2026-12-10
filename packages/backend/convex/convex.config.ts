@@ -8,7 +8,9 @@ import authPasskey from "@convex-dev/auth/components/passkey/convex.config.js";
 import authPassword from "@convex-dev/auth/components/password/convex.config.js";
 import authUsername from "@convex-dev/auth/components/username/convex.config.js";
 import auth from "@convex-dev/auth/convex.config.js";
+import geospatial from "@convex-dev/geospatial/convex.config.js";
 import prosemirrorSync from "@convex-dev/prosemirror-sync/convex.config.js";
+import r2 from "@convex-dev/r2/convex.config.js";
 import rag from "@convex-dev/rag/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
 import resend from "@convex-dev/resend/convex.config.js";
@@ -65,5 +67,10 @@ app.use(rateLimiter);
 app.use(rag);
 // Rich text co-editing: ProseMirror steps and snapshots (convex/richTextSync.ts).
 app.use(prosemirrorSync);
+// Geo queries on location fields: their points, by S2 cell (lib/geo.ts, docs/GEO.md).
+app.use(geospatial);
+// Asset files in Cloudflare R2 or another S3-compatible bucket (lib/assetStorage.ts, AST-01).
+// Its credentials are read when it's used, so a deployment without R2 runs without them.
+app.use(r2);
 
 export default app;

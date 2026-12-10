@@ -22,7 +22,9 @@ export type AssetVisibility = Infer<typeof assetVisibilityV>;
 
 /** A file an asset held before it was replaced; kept so old URLs and transforms keep working. */
 export const previousFileV = v.object({
-  storageId: v.id("_storage"),
+  /** Where it's kept: Convex file storage or an R2 object (lib/assetStorage.ts). */
+  storageId: v.optional(v.id("_storage")),
+  objectKey: v.optional(v.string()),
   fileName: v.string(),
   mimeType: v.string(),
   size: v.number(),

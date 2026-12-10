@@ -12,7 +12,7 @@ import { clean } from "@tessera/visual-editing/stega";
 import { createEffect, For, Show } from "solid-js";
 import { z } from "zod";
 import { CtaLink } from "~/components/Blocks";
-import { LAYOUT, type LayoutData } from "~/lib/queries";
+import { LAYOUT } from "~/lib/queries";
 import { createLive, LOCALES, localeChain, tesseraFor } from "~/lib/tessera";
 import appCss from "~/styles/app.css?url";
 
@@ -26,7 +26,7 @@ export const Route = createRootRoute({
   search: { middlewares: [retainSearchParams(["locale", "preview"])] },
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request<LayoutData>(LAYOUT, { locales: localeChain(deps.locale) }),
+    tesseraFor(deps.preview).request(LAYOUT, { locales: localeChain(deps.locale) }),
   head: ({ loaderData }) => ({
     meta: [
       { charset: "utf-8" },
@@ -88,7 +88,7 @@ function RootComponent() {
             <Link to="/" search={(prev) => ({ locale: prev.locale })} class="flex flex-col">
               <span
                 class="text-lg font-bold"
-                style={{ color: settings()?.primaryColor ?? undefined }}
+                style={{ color: settings()?.primaryColor?.css ?? undefined }}
               >
                 {settings()?.siteName ?? "Tessera"}
               </span>
@@ -103,7 +103,11 @@ function RootComponent() {
               <Link to="/events" search={(prev) => ({ locale: prev.locale })} class={NAV_CLASS}>
                 Events
               </Link>
-              <For each={layout().pages.filter((page) => page.slug !== "home")}>
+              <For
+                each={layout().pages.flatMap(({ title, slug }) =>
+                  slug && slug !== "home" ? [{ title, slug }] : [],
+                )}
+              >
                 {(page) => (
                   <Link
                     to="/$slug"

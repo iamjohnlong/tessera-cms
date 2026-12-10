@@ -3,6 +3,8 @@ import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
 import { type ActionCtx, httpAction } from "../_generated/server";
+import { managementLimited } from "./rateLimits";
+import { tokenIpGuarded } from "./tokenIp";
 
 /**
  * The management API's environment endpoints (convex/environmentsManagement.ts; see
@@ -35,28 +37,37 @@ type Run = (
 ) => Promise<Response | { status: number; body: unknown }>;
 
 function handler(run: Run) {
-  return httpAction(async (ctx, request) => {
-    const authorization = request.headers.get("Authorization") ?? "";
-    const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-    if (!token) {
-      return json(401, {
-        error: {
-          code: "UNAUTHENTICATED",
-          message: "Send an API token as `Authorization: Bearer <token>`",
-        },
-      });
-    }
-    try {
-      const result = await run(ctx, token, request);
-      return result instanceof Response ? result : json(result.status, result.body);
-    } catch (error) {
-      if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null) {
-        const data: Record<string, unknown> = error.data;
-        return json(STATUS[String(data.code)] ?? 400, { error: data });
-      }
-      throw error;
-    }
-  });
+  // IP allowlists (lib/tokenIp.ts), then the per-token limit, usage counter and lastUsedAt.
+  return httpAction(
+    tokenIpGuarded(
+      managementLimited(async (ctx, request) => {
+        const authorization = request.headers.get("Authorization") ?? "";
+        const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+        if (!token) {
+          return json(401, {
+            error: {
+              code: "UNAUTHENTICATED",
+              message: "Send an API token as `Authorization: Bearer <token>`",
+            },
+          });
+        }
+        try {
+          const result = await run(ctx, token, request);
+          return result instanceof Response ? result : json(result.status, result.body);
+        } catch (error) {
+          if (
+            error instanceof ConvexError &&
+            typeof error.data === "object" &&
+            error.data !== null
+          ) {
+            const data: Record<string, unknown> = error.data;
+            return json(STATUS[String(data.code)] ?? 400, { error: data });
+          }
+          throw error;
+        }
+      }),
+    ),
+  );
 }
 
 async function bodyOf(request: Request): Promise<unknown> {

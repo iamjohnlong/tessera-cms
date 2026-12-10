@@ -98,6 +98,9 @@ const updateArgs = (workflow: Workflow, steps: WorkflowStep[]) => ({
   modelIds: workflow.modelIds,
   overrideRoleKeys: workflow.overrideRoleKeys,
   steps,
+  // Per-locale workflows (L10N-07): absent clears them, so they're always sent.
+  ...(workflow.locales ? { locales: workflow.locales } : {}),
+  ...(workflow.perLocale ? { perLocale: true } : {}),
 });
 
 /** One workflow: its models and override roles, then its steps in order. */
@@ -111,6 +114,8 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
     keys.map((key) => (roles.isSuccess ? roles.data : []).find((r) => r.key === key)?.name ?? key);
   const stageName = (apiId: string) =>
     workspace().environment.stages.find((stage) => stage.apiId === apiId)?.displayName ?? apiId;
+  const languageOf = (code: string) =>
+    workspace().environment.locales.find((locale) => locale.code === code)?.displayName ?? code;
   const models = () =>
     props.workflow.modelIds
       .map((id) => workspace().snapshot.models.find((model) => model.id === id)?.displayName ?? id)
@@ -172,6 +177,10 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
       description={
         <>
           {models() || "No models"}
+          <Show when={props.workflow.locales}>
+            {(locales) => ` · ${locales().map(languageOf).join(", ")} only`}
+          </Show>
+          <Show when={props.workflow.perLocale}>{" · Each locale moves on its own"}</Show>
           <Show when={props.workflow.overrideRoleKeys.length > 0}>
             {` · ${roleNames(props.workflow.overrideRoleKeys).join(", ")} can override`}
           </Show>
@@ -218,6 +227,14 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
                     }
                   >
                     <Badge>Editable</Badge>
+                  </Show>
+                  <Show when={step.locales}>
+                    {(locales) => (
+                      <Badge tone="info">
+                        <Icon name="globe" class="size-3" />
+                        {locales().map(languageOf).join(", ")} only
+                      </Badge>
+                    )}
                   </Show>
                   <For each={step.publishStages}>
                     {(stage) => (
@@ -296,6 +313,9 @@ interface WorkflowValues extends Record<string, unknown> {
   name: string;
   modelIds: string[];
   overrideRoleKeys: string[];
+  /** Empty: every locale. */
+  locales: string[];
+  perLocale: boolean;
 }
 
 /** Adds a workflow (with three starter steps), or renames `workflow` and changes its models. */
@@ -310,13 +330,31 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
     name: props.workflow?.name ?? "",
     modelIds: props.workflow?.modelIds ?? [],
     overrideRoleKeys: props.workflow?.overrideRoleKeys ?? ["owner", "admin"],
+    locales: props.workflow?.locales ?? [],
+    perLocale: props.workflow?.perLocale ?? false,
   });
   const form = createForm<WorkflowValues>({
     defaultValues: initial(),
-    onSubmit: async (values) => {
+    onSubmit: async ({ locales, perLocale, ...rest }) => {
+      const values = {
+        ...rest,
+        ...(locales.length > 0 ? { locales } : {}),
+        ...(perLocale ? { perLocale } : {}),
+      };
       try {
         if (props.workflow) {
-          await update({ ...updateArgs(props.workflow, props.workflow.steps), ...values });
+          const {
+            locales: _locales,
+            perLocale: _perLocale,
+            ...kept
+          } = updateArgs(
+            props.workflow,
+            // Locale steps belong to per-locale workflows: turning that off makes them apply to all.
+            perLocale
+              ? props.workflow.steps
+              : props.workflow.steps.map(({ locales: _stepLocales, ...step }) => step),
+          );
+          await update({ ...kept, ...values });
         } else {
           await create({ environmentId: workspace().environment._id, ...values });
         }
@@ -377,6 +415,30 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
           onValueChange={(value) => form.setValue("modelIds", value)}
         />
       </FormGroup>
+      <Show when={workspace().environment.locales.length > 1}>
+        <FormGroup
+          title="Locales"
+          description="Which locales the workflow governs; the others are edited and published freely."
+        >
+          <MultiSelectField
+            label="Locales"
+            placeholder="Every locale"
+            options={workspace().environment.locales.map((locale) => ({
+              value: locale.code,
+              label: locale.displayName,
+            }))}
+            value={form.values().locales}
+            error={form.errors().locales}
+            onValueChange={(value) => form.setValue("locales", value)}
+          />
+          <SwitchField
+            label="Each locale moves on its own"
+            description="An entry's locales are in their own steps, so German can be in review while English is published. Steps can then apply to some locales only."
+            checked={form.values().perLocale}
+            onCheckedChange={(checked) => form.setValue("perLocale", checked)}
+          />
+        </FormGroup>
+      </Show>
       <FormGroup
         title="Override"
         description="Members with these roles may move entries to any step, and publish outside the workflow."
@@ -407,6 +469,8 @@ interface StepValues extends Record<string, unknown> {
   returnToStepId: string | null;
   publishStages: string[];
   agentIds: string[];
+  /** Per-locale workflows: the locales the step applies to; empty: every locale. */
+  locales: string[];
 }
 
 /** No return step, as a select value. */
@@ -445,6 +509,7 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
     returnToStepId: props.step?.returnToStepId ?? null,
     publishStages: props.step?.publishStages ?? [],
     agentIds: props.step?.agentIds ?? [],
+    locales: props.step?.locales ?? [],
   });
 
   const form = createForm<StepValues>({
@@ -464,6 +529,7 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           ? { returnToStepId: values.returnToStepId }
           : {}),
         publishStages: values.publishStages,
+        ...(values.locales.length > 0 ? { locales: values.locales } : {}),
         ...(values.agentIds.length > 0
           ? {
               agentIds: values.agentIds.flatMap(
@@ -656,6 +722,22 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           error={form.errors().agentIds}
           onValueChange={(value) => form.setValue("agentIds", value)}
         />
+        {/* Per-locale workflows (L10N-07): a step for some locales only, e.g. legal review. */}
+        <Show when={props.workflow.perLocale && index() > 0}>
+          <MultiSelectField
+            label="Locales"
+            description="Only these locales go through this step; the others skip it."
+            placeholder="Every locale"
+            options={workspace()
+              .environment.locales.filter(
+                (locale) => !props.workflow.locales || props.workflow.locales.includes(locale.code),
+              )
+              .map((locale) => ({ value: locale.code, label: locale.displayName }))}
+            value={form.values().locales}
+            error={form.errors().locales}
+            onValueChange={(value) => form.setValue("locales", value)}
+          />
+        </Show>
       </FormGroup>
       <FormError message={error()} />
     </FormDrawer>

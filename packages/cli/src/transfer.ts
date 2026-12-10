@@ -24,7 +24,7 @@ import {
   orderTerms,
   withBundleItemIds,
 } from "@tessera/importers";
-import { applyPlan, fetchSchema, type Remote } from "./api";
+import { applyPlan, fetchSchema, type Remote } from "@tessera/management";
 import { readBundlePath, untarGz, writeBundlePath } from "./bundleIo";
 import {
   exportAssets,

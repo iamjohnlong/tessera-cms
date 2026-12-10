@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import type { FieldDef } from "@tessera/core";
+import { type FieldDef, jsonSchemaIssues, slugTemplateToApiIds } from "@tessera/core";
 import { Icon } from "@tessera/ui";
 import { DateInput } from "@ui-sdk/solid/date-input";
 import { DatePicker, DatePickerInput, DatePickerTrigger } from "@ui-sdk/solid/date-picker";
@@ -21,7 +21,7 @@ import {
 } from "@ui-sdk/solid/select";
 import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
 import { Textarea } from "@ui-sdk/solid/textarea";
-import { For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { AppFieldInput, useFieldApp } from "~/components/apps/EntryApps";
 import { AssetField } from "~/components/assets/AssetField";
 import {
@@ -33,10 +33,14 @@ import { RichTextEditor } from "~/components/richtext/RichTextEditor";
 import { TaxonomyField } from "~/components/taxonomies/TaxonomyField";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
+import { CodeField } from "./CodeField";
 import { ComponentField } from "./ComponentField";
 import { widgetOf } from "./formValues";
 import { textDirection } from "./locales";
 import { ReferenceField } from "./ReferenceField";
+
+/** JSON text is checked this long after the last keystroke. */
+const JSON_CHECK_DELAY_MS = 400;
 
 /** A field's name with its required marker, for the label element the widget renders. */
 export function FieldName(props: { field: FieldDef }) {
@@ -88,6 +92,19 @@ export function FieldHeading(props: {
           <span class="shrink-0 text-xs text-muted">Fallback</span>
         </Show>
       </Show>
+      {/* FS-08: a deprecated field still edits, with a warning saying what replaces it. */}
+      <Show when={props.field.deprecated}>
+        <span
+          class="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 py-px text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 ring-inset dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20"
+          title={props.field.deprecationReason ?? "This field is deprecated"}
+        >
+          <Icon name="triangleAlert" class="size-3" />
+          Deprecated
+        </span>
+        <Show when={props.field.deprecationReason}>
+          {(reason) => <span class="min-w-0 truncate text-xs text-muted">{reason()}</span>}
+        </Show>
+      </Show>
       <div class="ml-auto flex shrink-0 items-center gap-0.5">{props.addon}</div>
     </div>
   );
@@ -135,8 +152,60 @@ export function FieldInput(props: {
 }) {
   const workspace = useWorkspace();
   const widget = () => widgetOf(props.field);
-  const error = () => props.errors[props.path];
+  // JSON fields: errors inside the value (JSON Schema, FT-09) show on the field, and so do the
+  // schema's complaints about the text as it's typed, before any save.
+  const nestedErrors = () =>
+    Object.entries(props.errors)
+      .filter(([path]) => path.startsWith(`${props.path}.`) || path.startsWith(`${props.path}[`))
+      .map(([, message]) => message);
+  const schemaErrors = () => {
+    const schema = props.field.config?.jsonSchema;
+    const source = text();
+    if (widget() !== "json" || schema === undefined || !source?.trim()) return [];
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(source);
+    } catch {
+      return [];
+    }
+    return jsonSchemaIssues(schema, parsed, props.path, props.field.displayName).map(
+      (issue) => issue.message,
+    );
+  };
+  const error = () =>
+    props.errors[props.path] ??
+    (widget() === "json" || widget() === "code"
+      ? [...new Set([...nestedErrors(), ...schemaErrors()])].join(" ") || syntaxError()
+      : undefined);
+  // Slug templates (FT-04): the template by apiId, for the field's hint.
+  const slugTemplate = () => {
+    const template = props.field.config?.slugTemplate;
+    const { snapshot } = workspace();
+    const model = snapshot.models.find((candidate) =>
+      candidate.fields.some((field) => field.id === props.field.id),
+    );
+    return template && model ? slugTemplateToApiIds(model, snapshot, template) : undefined;
+  };
   const text = () => (typeof props.value === "string" ? props.value : null);
+  // JSON text that doesn't parse says so once typing pauses, not only on save.
+  const [settledText, setSettledText] = createSignal<string | null>(null);
+  createEffect(
+    () => (widget() === "json" ? text() : null),
+    (value) => {
+      const timer = window.setTimeout(() => setSettledText(value), JSON_CHECK_DELAY_MS);
+      return () => window.clearTimeout(timer);
+    },
+  );
+  const syntaxError = () => {
+    const source = text();
+    if (widget() !== "json" || !source?.trim() || settledText() !== source) return undefined;
+    try {
+      JSON.parse(source);
+      return undefined;
+    } catch {
+      return "Not valid JSON";
+    }
+  };
   const enumOptions = () =>
     workspace()
       .snapshot.enumerations.find((e) => e.id === props.field.config?.enumerationId)
@@ -194,6 +263,19 @@ export function FieldInput(props: {
           addon={props.addon}
         />
       </Match>
+      {/* Code fields (FT-19): the code editor, highlighting the field's language. */}
+      <Match when={widget() === "code"}>
+        <CodeField
+          field={props.field}
+          path={props.path}
+          value={text() ?? ""}
+          onValueChange={(value) => props.onValueChange(value)}
+          locale={props.locale}
+          addon={props.addon}
+          inherited={props.inherited}
+          error={error()}
+        />
+      </Match>
       <Match when={widget() === "richText"}>
         <RichTextEditor
           {...common()}
@@ -204,6 +286,7 @@ export function FieldInput(props: {
           onValueChange={props.onValueChange}
           addon={props.addon}
           dir={dir()}
+          errors={props.errors}
         />
       </Match>
       <Match when={widget() === "taxonomy"}>
@@ -303,6 +386,7 @@ export function FieldInput(props: {
                 value={text() ?? ""}
                 onValueChange={(value) => props.onValueChange(value)}
                 required={props.field.required}
+                placeholder={props.field.placeholder}
                 dir={dir()}
               />
             </Match>
@@ -312,6 +396,7 @@ export function FieldInput(props: {
                 onValueChange={(value) => props.onValueChange(value)}
                 rows={4}
                 required={props.field.required}
+                placeholder={props.field.placeholder}
                 dir={dir()}
               />
             </Match>
@@ -323,6 +408,7 @@ export function FieldInput(props: {
                 onValueChange={(value) => props.onValueChange(value)}
                 rows={6}
                 required={props.field.required}
+                placeholder={props.field.placeholder}
               />
             </Match>
             <Match when={widget() === "number"}>
@@ -376,7 +462,7 @@ export function FieldInput(props: {
                     : []
                 }
                 onValueChange={(value) => props.onValueChange((value as string[] | null) ?? [])}
-                placeholder="Choose…"
+                placeholder={props.field.placeholder ?? "Choose…"}
                 itemToLabel={enumLabel}
               >
                 <SelectTrigger>
@@ -393,7 +479,7 @@ export function FieldInput(props: {
               <Select<string>
                 value={text()}
                 onValueChange={(value) => props.onValueChange(value as string | null)}
-                placeholder="Choose…"
+                placeholder={props.field.placeholder ?? "Choose…"}
                 itemToLabel={enumLabel}
                 required={props.field.required}
               >
@@ -408,7 +494,16 @@ export function FieldInput(props: {
               </Select>
             </Match>
           </Switch>
-          <Show when={props.field.description ?? (widget() === "json" ? "JSON" : undefined)}>
+          <Show
+            when={
+              props.field.description ??
+              (slugTemplate()
+                ? `Made from ${slugTemplate()} while empty, and kept in step until you edit it.`
+                : widget() === "json"
+                  ? "JSON"
+                  : undefined)
+            }
+          >
             {(description) => (
               <FieldDescription class="text-xs text-muted">{description()}</FieldDescription>
             )}

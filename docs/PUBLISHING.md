@@ -38,6 +38,15 @@ The _Publish_ permission lets a role publish and unpublish. A **custom role** ca
 
 API tokens aren't limited by roles: they publish only to stages they can read (see API tokens in [CONTENT-API.md](./CONTENT-API.md)).
 
+### When publishing is blocked
+
+Publishing checks everything before it changes anything, and lists every problem at once:
+
+- each locale being published: required fields, validations, references to entries that were deleted or whose model is no longer allowed, and banned terms when the [brand kit](./BRAND-KIT.md) blocks them;
+- unique values another entry already holds in the target stage.
+
+In the editor, the fields of the locale on screen show their errors, and a panel above the fields (**3 problems block publishing**) lists all of them by locale: shared fields under **All locales**, then each language, with **Open <language>** to switch to it, where its fields show their own. The panel stays until the next publish goes through, or **Dismiss**. The APIs return the same list in one `VALIDATION_FAILED` error ([CONTENT-API.md](./CONTENT-API.md#mutations)).
+
 ## Scheduling
 
 Publish or unpublish one entry at a set time. In the entry editor's ⋯ menu, choose **Schedule publish…** (or **Schedule unpublish…** for a published entry):
@@ -51,8 +60,8 @@ The entry's **Scheduled** card in the sidebar lists what's planned for it; its �
 When the time comes, the action runs **as the person who scheduled it** (or the API token), through the same publish path as the Publish button: it validates, checks unique fields, records a version, writes the audit log and fires the `entry.publish` / `entry.unpublish` webhooks. Their permission is checked then, not when they scheduled it. If anything fails, nothing changes and the schedule is marked **Failed** with the reason, for example:
 
 - `FORBIDDEN`: "The person who scheduled this is no longer allowed to publish (content:publish)", or they left the project.
-- `VALIDATION_FAILED`: the draft has errors (the field errors are kept with the schedule).
-- `UNIQUE_VIOLATION`, `CONTENT_FROZEN`, or `NOT_FOUND` when the entry was deleted.
+- `VALIDATION_FAILED`: the draft has errors (all of them are kept with the schedule: every locale's, unique values already taken in the stage, and references to entries that are gone).
+- `CONTENT_FROZEN`, or `NOT_FOUND` when the entry was deleted.
 
 Rescheduling hands the schedule over to whoever moved it.
 
@@ -94,6 +103,12 @@ In the release's stage, its publish items read from the draft (the locales it pu
 ## Scheduled view
 
 **Scheduled** (under Content in the sidebar) shows a month calendar of scheduled publishes, unpublishes and releases, each linking to its entry or release, colored by status. Below it, the agenda lists them as **Upcoming**, **Completed** or **Failed**, with the reason for failures; upcoming ones can be rescheduled or cancelled from their ⋯ menu. The project's home page shows the next five in its **Scheduled** card.
+
+## Version history
+
+Every publish records a version of the entry: what it copied to the stage, per locale, numbered across stages (revision 1, 2, …). The editor's history lists them for comparing and restoring, and the Content API reads them: `history` and `version(revision:)` in GraphQL, `/<collection>/<id>/versions` in REST (see [CONTENT-API.md](./CONTENT-API.md#queries)).
+
+**Settings → Stages → Version history** sets how long an environment keeps them. By default it keeps them forever; with **Delete old versions** on, versions older than the given number of days (1 to 36,500) are deleted hourly, and right away when the setting is saved. Only past versions go: live content in every stage stays as it is, and a deleted version can't be restored or compared. A version that published only some locales reads the others from earlier versions, so once those are gone it reads only what it published itself. Changing the setting needs `settings:write` and is recorded in the audit log (`versions.retention`).
 
 ## API
 

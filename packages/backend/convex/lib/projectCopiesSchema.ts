@@ -1,7 +1,7 @@
 import { brandKitV, schemaSnapshotV } from "@tessera/core";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { bundleEntryV, bundleTermV } from "./transfer";
+import { bundleEntryV, bundleTermV } from "./transferSchema";
 import { workflowStepV } from "./workflowsSchema";
 
 /**
@@ -30,6 +30,9 @@ export const templateWorkflowV = v.object({
   modelIds: v.array(v.string()),
   steps: v.array(workflowStepV),
   overrideRoleKeys: v.array(v.string()),
+  /** Per-locale workflows (L10N-07): the template's locales come along, so these stay valid. */
+  locales: v.optional(v.array(v.string())),
+  perLocale: v.optional(v.boolean()),
 });
 
 export const projectCopyTables = {

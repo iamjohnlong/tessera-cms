@@ -4,6 +4,7 @@ import {
   type BrandKit,
   createBrandLinter,
   type FieldDef,
+  fieldAiInstructions,
   isComponentValue,
   isDeepEqual,
   isMissingValue,
@@ -90,7 +91,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** A text field's value as plain text: rich text's text, other values as written. */
 function plainText(field: FieldDef, value: unknown): string {
   if (field.type === "richText") {
-    const parsed = parseRichText(value, { embeds: true });
+    const parsed = parseRichText(value);
     return "document" in parsed ? richTextToPlainText(parsed.document) : "";
   }
   return typeof value === "string" ? value : "";
@@ -302,8 +303,8 @@ async function writeSlots(
             `- ${slot.id} (${(slot.nested ?? slot.field).displayName}, ${(slot.nested ?? slot.field).type}): ${slot.purpose}`,
             slot.maxLength ? ` At most ${slot.maxLength} characters.` : "",
             (slot.nested ?? slot.field).type === "string" ? " A single line." : "",
-            (slot.nested ?? slot.field).description
-              ? ` The field's purpose: ${(slot.nested ?? slot.field).description}`
+            fieldAiInstructions(slot.nested ?? slot.field)
+              ? ` The field's purpose: ${fieldAiInstructions(slot.nested ?? slot.field)}`
               : "",
           ].join(""),
         )
@@ -440,7 +441,16 @@ async function translate(
         if (field.type !== "component") {
           if (isMissingValue(source) || (onlyEmpty && !isMissingValue(own))) return [];
           return [
-            { field, text: { key: field.apiId, type: field.type, value: source }, parts: [] },
+            {
+              field,
+              text: {
+                key: field.apiId,
+                type: field.type,
+                value: source,
+                snapshot: context.snapshot,
+              },
+              parts: [],
+            },
           ];
         }
         // A localized component field is the locale's as a whole; a shared one's texts per item.
@@ -457,7 +467,12 @@ async function translate(
       text
         ? segmentsOf(text)
         : parts.flatMap((part) =>
-            segmentsOf({ key: part.key, type: part.inner.type, value: part.value }),
+            segmentsOf({
+              key: part.key,
+              type: part.inner.type,
+              value: part.value,
+              snapshot: context.snapshot,
+            }),
           ),
     );
     if (segments.length === 0) continue;
@@ -523,7 +538,12 @@ async function translate(
         parts: parts.map((part) => ({
           ...part,
           suggestion: translatedValue(
-            { key: part.key, type: part.inner.type, value: part.value },
+            {
+              key: part.key,
+              type: part.inner.type,
+              value: part.value,
+              snapshot: context.snapshot,
+            },
             translated,
           ),
         })),
@@ -776,7 +796,7 @@ function richTextLinks(value: unknown): string[] {
     if (node.text) found.push(...(node.text.match(URL_IN_TEXT) ?? []));
     for (const child of node.content ?? []) visit(child);
   };
-  const parsed = parseRichText(value, { embeds: true });
+  const parsed = parseRichText(value);
   if ("document" in parsed) visit(parsed.document);
   return found;
 }
@@ -799,7 +819,7 @@ function relink(value: unknown, url: string, to: string | null): unknown {
       ...(node.content ? { content: node.content.map(visit) } : {}),
     };
   };
-  const parsed = parseRichText(value, { embeds: true });
+  const parsed = parseRichText(value);
   return "document" in parsed ? visit(parsed.document) : value;
 }
 

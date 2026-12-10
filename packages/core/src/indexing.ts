@@ -1,5 +1,6 @@
 import { isComponentValue, type StoredData } from "./entryData";
 import { INDEXABLE_TYPES } from "./fieldTypes";
+import { parseRichText, richTextComponents } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 import { MAX_INDEXED_STRING_LENGTH } from "./validateEntry";
 
@@ -62,10 +63,22 @@ function collectSearchText(
       }
       continue;
     }
+    // Rich text: its text when searchable, and its embedded components' searchable fields.
+    if (field.type === "richText") {
+      for (const item of items) {
+        if (field.searchable) collectRichText(item, parts);
+        const parsed = parseRichText(item);
+        if (!("document" in parsed)) continue;
+        for (const embedded of richTextComponents(parsed.document)) {
+          const component = snapshot.models.find((model) => model.id === embedded.component);
+          if (component) collectSearchText(component, snapshot, embedded.data, parts);
+        }
+      }
+      continue;
+    }
     if (!field.searchable) continue;
     for (const item of items) {
-      if (field.type === "richText") collectRichText(item, parts);
-      else if (typeof item === "string" && item.length > 0) parts.push(item);
+      if (typeof item === "string" && item.length > 0) parts.push(item);
     }
   }
 }

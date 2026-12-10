@@ -1,6 +1,8 @@
 import { MIME_PATTERN } from "./assets";
 import { checkFieldConditions, pruneConditions, renameConditionValues } from "./conditions";
+import { fieldSettingProblems } from "./fieldSettings";
 import {
+  GEO_INDEXABLE_TYPES,
   INDEXABLE_TYPES,
   NON_LOCALIZABLE_TYPES,
   SEARCHABLE_TYPES,
@@ -8,6 +10,7 @@ import {
 } from "./fieldTypes";
 import { HIERARCHY_FIELD_API_IDS } from "./hierarchy";
 import { API_ID_PATTERN, RESERVED_FIELD_API_IDS, RESERVED_MODEL_API_IDS } from "./ids";
+import { migrationValueIssues } from "./migrationValue";
 import type { SchemaOp } from "./ops";
 import { remoteFieldProblems } from "./remote";
 import type {
@@ -71,6 +74,8 @@ export function applyOps(snapshot: SchemaSnapshot, ops: readonly SchemaOp[]): Sc
       applied.deletedEnumerations,
       applied.deletedTaxonomies,
     ),
+    // Migration values (FS-05): fit the field they fill (migrationValue.ts).
+    ...migrationValueIssues(applied.next, ops),
   ];
   if (issues.length > 0) throw new SchemaError(issues);
   return applied.next;
@@ -403,6 +408,12 @@ export function checkInvariants(
         { byId: taxonomiesById, deleted: deletedTaxonomies },
       ),
     );
+    // Field settings: slug templates, JSON Schemas, code languages, asset rules, deprecation.
+    for (const field of model.fields) {
+      for (const message of fieldSettingProblems(model, snapshot, field)) {
+        issues.push({ opIndex, path: `${path}.fields.${field.apiId}`, message });
+      }
+    }
   }
 
   issues.push(...checkComponentCycles(snapshot, touchedBy));
@@ -491,7 +502,7 @@ function checkModel(
       push(path, `Group "${field.groupId}" doesn't exist in "${model.apiId}"`);
     }
 
-    if (field.filterable && !INDEXABLE_TYPES[field.type]) {
+    if (field.filterable && !INDEXABLE_TYPES[field.type] && !GEO_INDEXABLE_TYPES[field.type]) {
       push(path, `Fields of type ${field.type} can't be filterable`);
     }
     if (field.unique) {
@@ -534,9 +545,10 @@ function checkModel(
         }
       }
     }
-    if (field.type === "component") {
+    // Component fields hold items of allowed components; rich text fields may embed them.
+    if (field.type === "component" || field.type === "richText") {
       const allowed = config.allowedComponentIds ?? [];
-      if (allowed.length === 0)
+      if (allowed.length === 0 && field.type === "component")
         push(path, "A component field needs at least one allowed component");
       for (const targetId of allowed) {
         const target = modelsById.get(targetId);
@@ -551,7 +563,9 @@ function checkModel(
         else if (target.kind !== "component") {
           push(
             path,
-            `"${target.apiId}" is a ${target.kind}, not a component; use a reference field`,
+            field.type === "component"
+              ? `"${target.apiId}" is a ${target.kind}, not a component; use a reference field`
+              : `Rich text can't embed "${target.apiId}" as a component: it's a ${target.kind}`,
           );
         }
       }
@@ -578,8 +592,16 @@ function checkModel(
     }
     // Remote content (docs/REMOTE-CONTENT.md): the remote config's shape (remote.ts).
     for (const problem of remoteFieldProblems(model, field)) push(path, problem);
+    if (config.allowAssetEmbeds !== undefined && field.type !== "richText") {
+      push(path, "Only rich text fields can embed assets");
+    }
     if (config.allowedMimeTypes !== undefined) {
-      if (field.type !== "asset") push(path, "Only asset fields have allowed file types");
+      if (field.type !== "asset" && !(field.type === "richText" && config.allowAssetEmbeds)) {
+        push(
+          path,
+          "Only asset fields and rich text fields embedding assets have allowed file types",
+        );
+      }
       for (const pattern of config.allowedMimeTypes) {
         if (!MIME_PATTERN.test(pattern)) {
           push(path, `"${pattern}" isn't a MIME type like image/png or image/*`);
@@ -649,7 +671,10 @@ function checkModel(
   return issues;
 }
 
-/** A component may not contain itself, directly or through other components. */
+/**
+ * A component may not contain itself, directly or through other components, in component
+ * fields or as rich text embeds.
+ */
 function checkComponentCycles(
   snapshot: SchemaSnapshot,
   touchedBy: ReadonlyMap<string, number>,
@@ -657,12 +682,12 @@ function checkComponentCycles(
   const components = new Map(
     snapshot.models.filter((model) => model.kind === "component").map((model) => [model.id, model]),
   );
-  // Component id → ids of the components its component fields allow.
+  // Component id → ids of the components its component and rich text fields allow.
   const childrenOf = new Map(
     [...components.values()].map((model) => [
       model.id,
       model.fields
-        .filter((field) => field.type === "component")
+        .filter((field) => field.type === "component" || field.type === "richText")
         .flatMap((field) => field.config?.allowedComponentIds ?? [])
         .filter((id) => components.has(id)),
     ]),

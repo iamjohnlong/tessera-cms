@@ -23,6 +23,8 @@ export const GROUP_IDLE_MS = 30 * 60 * 1000;
 /** Actions whose consecutive repeats (same person, same entry) are counted on one row. */
 export const GROUPED: Partial<Record<string, true>> = {
   "entry.edit": true,
+  // Agent changes (lib/agentChanges.ts): a run of agent saves is one row.
+  "entry.agentEdit": true,
   "agent.approve": true,
   "agent.reject": true,
 };
@@ -51,6 +53,8 @@ const FROM_AUDIT: Partial<Record<string, true>> = {
   "variant.unpublish": true,
   "variant.delete": true,
   "agent.reject": true,
+  "entry.agentEdit": true,
+  "entry.agentUndo": true,
 };
 
 type Details = Record<string, Value>;

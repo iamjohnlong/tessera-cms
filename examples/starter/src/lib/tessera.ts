@@ -1,4 +1,4 @@
-import { createClient, type TesseraClient, type Variables } from "@tessera/client";
+import { createClient, type TesseraClient, type TypedDocument } from "@tessera/client";
 import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const url = import.meta.env.VITE_TESSERA_URL as string | undefined;
@@ -48,19 +48,20 @@ export const localeChain = (locale: Locale): Locale[] =>
 /**
  * Loader data that keeps itself current: it starts as `initial` (rendered on the server) and,
  * once in the browser, follows a live subscription to the same query, so publishing in the
- * Studio (or saving a draft, in preview mode) updates the page without a reload.
+ * Studio (or saving a draft, in preview mode) updates the page without a reload. The query is a
+ * typed document (`src/lib/queries.ts`), so the data and variables types come with it.
  */
-export function createLive<T>(
-  query: string,
-  variables: Accessor<Variables>,
-  initial: Accessor<T>,
+export function createLive<TResult, TVariables>(
+  query: TypedDocument<TResult, TVariables>,
+  variables: Accessor<TVariables>,
+  initial: Accessor<TResult>,
   preview: Accessor<string | undefined>,
-): Accessor<T> {
-  const [latest, setLatest] = createSignal<{ key: string; data: T }>();
+): Accessor<TResult> {
+  const [latest, setLatest] = createSignal<{ key: string; data: TResult }>();
   const keyOf = () => JSON.stringify([preview() ?? null, variables()]);
   createEffect(keyOf, (key) => {
-    const [token, vars]: [string | null, Variables] = JSON.parse(key);
-    const subscription = tesseraFor(token ?? undefined).subscribe<T>(query, vars, (data) =>
+    const [token, vars]: [string | null, TVariables] = JSON.parse(key);
+    const subscription = tesseraFor(token ?? undefined).subscribe(query, vars, (data) =>
       setLatest({ key, data }),
     );
     return () => subscription.unsubscribe();

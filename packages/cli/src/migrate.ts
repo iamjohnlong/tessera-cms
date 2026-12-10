@@ -5,7 +5,7 @@ import {
   type ModelDef,
   type SchemaSnapshot,
 } from "@tessera/core";
-import { call, type Remote } from "./api";
+import { call, type Remote } from "@tessera/management";
 import type {
   EntryData,
   ForEachEntryOptions,

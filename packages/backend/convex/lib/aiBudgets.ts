@@ -3,6 +3,7 @@ import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fail } from "./errors";
+import { notify } from "./notify";
 
 /**
  * AI budgets (AI-08, docs/USAGE.md). Budgets count tokens (input + output, as the provider
@@ -194,7 +195,7 @@ export async function countTokens(ctx: MutationCtx, use: AiScope, count: number,
   for (const member of members) {
     const role = await ctx.db.get(member.roleId);
     if (role?.key !== "owner") continue;
-    await ctx.db.insert("notifications", {
+    await notify(ctx, {
       userId: member.userId,
       projectId: use.projectId,
       kind: "aiBudget",

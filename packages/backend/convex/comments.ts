@@ -7,6 +7,7 @@ import { commentActivity, forgetActivity } from "./lib/activity";
 import { assertEntryAccess, contentGuard } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
+import { notify as notifyUser } from "./lib/notify";
 import { usernamesOf } from "./lib/users";
 
 /**
@@ -108,7 +109,7 @@ export const add = mutation({
     for (const userId of mentions) notify.set(userId, "mention");
     notify.delete(access.userId);
     for (const [userId, kind] of notify) {
-      await ctx.db.insert("notifications", {
+      await notifyUser(ctx, {
         userId,
         projectId: entry.projectId,
         kind,

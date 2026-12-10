@@ -3,19 +3,17 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
-import { MAX_ASSET_BYTES } from "./assets";
 import { requirePermission } from "./lib/access";
 import { authenticateToken } from "./lib/apiTokens";
+import { CONVEX_MAX_ASSET_BYTES } from "./lib/assetStorage";
 import { contentGuard } from "./lib/contentRules";
 import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
 import { query } from "./lib/functions";
 import { loadSnapshot } from "./lib/snapshot";
 import {
-  bundleEntryV,
   bundleEnvironment,
   bundleSegmentV,
-  bundleTermV,
   commitAsset,
   environmentSettingsV,
   exportAssets,
@@ -27,6 +25,7 @@ import {
   importTerms,
   lookupAssets,
 } from "./lib/transfer";
+import { bundleEntryV, bundleTermV } from "./lib/transferSchema";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
 /**
@@ -283,7 +282,7 @@ export const tokenCommitAsset = internalMutation({
       source: args.source,
       asset: args.asset,
       storageId: args.storageId,
-      maxBytes: MAX_ASSET_BYTES,
+      maxBytes: CONVEX_MAX_ASSET_BYTES,
     });
   },
 });

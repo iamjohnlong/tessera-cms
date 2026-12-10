@@ -2,7 +2,7 @@
   "name": "@tessera/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export.",
+  "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export, TypeScript types.",
   "type": "module",
   "bin": {
     "tessera": "./dist/tessera.js"
@@ -18,8 +18,11 @@
   "dependencies": {
     "@tessera/core": "workspace:*",
     "@tessera/importers": "workspace:*",
+    "@tessera/management": "workspace:*",
     "convex": "catalog:",
-    "esbuild": "catalog:"
+    "esbuild": "catalog:",
+    "graphql": "catalog:",
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

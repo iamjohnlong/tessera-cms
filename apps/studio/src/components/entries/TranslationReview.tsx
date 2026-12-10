@@ -1,6 +1,7 @@
-import { useConvexAction } from "@tessera/convex-solid";
+import { useQuery } from "@tanstack/solid-query";
+import { convexQuery, useConvexAction, useConvexMutation } from "@tessera/convex-solid";
 import { innerValueKey, type ModelDef } from "@tessera/core";
-import { Button, Icon } from "@tessera/ui";
+import { Badge, Button, Icon, SelectField } from "@tessera/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -9,6 +10,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { toast } from "@ui-sdk/solid/toast";
+import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
@@ -38,6 +41,8 @@ interface Suggestion {
   apiId: string;
   source: unknown;
   suggestion: unknown;
+  /** The whole suggestion came from the translation memory. */
+  fromMemory?: boolean | undefined;
   /** Component fields: the texts translated inside their blocks. */
   parts?: SuggestionPart[] | undefined;
 }
@@ -65,6 +70,32 @@ export function TranslationReview(props: {
   const workspace = useWorkspace();
   const languageOf = (code: string) =>
     workspace().environment.locales.find((locale) => locale.code === code)?.displayName ?? code;
+  // Translation connectors (L10N-08): DeepL, Google and webhook connectors besides the AI model.
+  const providers = useQuery(() =>
+    convexQuery(
+      api.translations.providers,
+      props.open ? { environmentId: workspace().environment._id } : "skip",
+    ),
+  );
+  const providerOptions = () => [
+    { value: "ai", label: "AI model" },
+    ...(providers.data?.deepl ? [{ value: "deepl", label: "DeepL" }] : []),
+    ...(providers.data?.google ? [{ value: "google", label: "Google Translate" }] : []),
+    ...(providers.data?.connectors ?? []).map((connector) => ({
+      value: `webhook:${connector._id}`,
+      label: connector.name,
+    })),
+  ];
+  const [provider, setProvider] = createSignal("ai");
+  type Provider = FunctionArgs<typeof api.translate.fields>["provider"];
+  const providerArg = (): Provider => {
+    const value = provider();
+    if (value === "deepl" || value === "google") return { kind: value };
+    const connector = providers.data?.connectors.find(
+      (candidate) => `webhook:${candidate._id}` === value,
+    );
+    return connector ? { kind: "webhook", connectorId: connector._id } : undefined;
+  };
   return (
     <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DialogBackdrop />
@@ -77,10 +108,24 @@ export function TranslationReview(props: {
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
               Suggestions follow the glossary (Settings → Locales) and the brand kit (Settings →
-              Brand kit). Accept the ones to use; nothing changes until you apply them.
+              Brand kit). Accept the ones to use; nothing changes until you apply them. Approved
+              translations in the translation memory are used first.
             </DialogDescription>
+            <Show when={providerOptions().length > 1}>
+              <div class="mt-2 max-w-60">
+                <SelectField
+                  label="Translate with"
+                  options={providerOptions()}
+                  value={provider()}
+                  onValueChange={(value) => value && setProvider(value)}
+                />
+              </div>
+            </Show>
           </header>
-          <ReviewBody {...props} languageOf={languageOf} />
+          {/* A fresh body per provider: each asks for its own suggestions. */}
+          <Show when={provider()} keyed>
+            <ReviewBody {...props} languageOf={languageOf} provider={providerArg()} />
+          </Show>
         </div>
       </DialogContent>
     </Dialog>
@@ -89,9 +134,15 @@ export function TranslationReview(props: {
 
 /** The dialog's body; created when it opens, so each opening asks for fresh suggestions. */
 function ReviewBody(
-  props: Parameters<typeof TranslationReview>[0] & { languageOf: (code: string) => string },
+  props: Parameters<typeof TranslationReview>[0] & {
+    languageOf: (code: string) => string;
+    /** A translation connector; absent: the AI model. */
+    provider: FunctionArgs<typeof api.translate.fields>["provider"];
+  },
 ) {
+  const workspace = useWorkspace();
   const translate = useConvexAction(api.translate.fields);
+  const remember = useConvexMutation(api.translations.rememberApproved);
   const [results, setResults] = createSignal<Suggestion[] | null>(null);
   const [error, setError] = createSignal<AppError | null>(null);
   // Field apiId → accepted; every suggestion starts accepted.
@@ -101,11 +152,13 @@ function ReviewBody(
   const chosen = () => usable().filter((result) => accepted()[result.apiId] !== false);
 
   onSettled(() => {
+    const provider = props.provider;
     translate({
       entryId: props.entryId,
       sourceLocale: props.sourceLocale,
       targetLocale: props.targetLocale,
       fieldApiIds: props.fieldApiIds,
+      ...(provider ? { provider } : {}),
     }).then(setResults, (cause: unknown) => setError(toAppError(cause)));
   });
 
@@ -130,6 +183,9 @@ function ReviewBody(
                           <li class="flex flex-col gap-2.5 px-5 py-4">
                             <div class="flex items-center gap-2">
                               <span class="text-sm font-medium">{def().displayName}</span>
+                              <Show when={result.fromMemory}>
+                                <Badge tone="success">From translation memory</Badge>
+                              </Show>
                               <Show
                                 when={result.suggestion !== null}
                                 fallback={
@@ -295,6 +351,36 @@ function ReviewBody(
                   ]),
               ),
             );
+            // Accepted translations teach the translation memory (L10N-08).
+            const texts = chosen().flatMap((result) =>
+              result.parts
+                ? result.parts
+                    .filter((part) => part.suggestion !== null && part.source !== null)
+                    .map((part) => ({
+                      type: typeof part.source === "string" ? "text" : "richText",
+                      source: part.source,
+                      target: part.suggestion,
+                    }))
+                : [
+                    {
+                      type: fieldOf(result.apiId)?.type ?? "text",
+                      source: result.source,
+                      target: result.suggestion,
+                    },
+                  ],
+            );
+            if (texts.length > 0) {
+              void remember({
+                environmentId: workspace().environment._id,
+                sourceLocale: props.sourceLocale,
+                targetLocale: props.targetLocale,
+                texts: texts.slice(0, 200),
+              }).catch((cause: unknown) =>
+                toast("The translations weren't remembered", {
+                  description: toAppError(cause).message,
+                }),
+              );
+            }
             props.onOpenChange(false);
           }}
         >

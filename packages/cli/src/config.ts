@@ -1,4 +1,6 @@
 import {
+  type AssetRules,
+  type CodeLanguage,
   type ConditionOp,
   type ContentAction,
   type EnumerationDef,
@@ -10,6 +12,7 @@ import {
   type FieldGroupKind,
   type FieldType,
   humanizeApiId,
+  isDeepEqual,
   type ModelDef,
   type ModelKind,
   newId,
@@ -17,6 +20,7 @@ import {
   pluralize,
   type RemoteRequest,
   type SchemaSnapshot,
+  slugTemplateFromApiIds,
   type TaxonomyDef,
   type Validations,
   type Visibility,
@@ -40,6 +44,14 @@ export interface FieldInput {
   apiId: string;
   displayName?: string;
   description?: string;
+  /** FS-06: the hint in the Studio's empty input. */
+  placeholder?: string;
+  /** FS-06: what AI writers are told about the field; they fall back to `description`. */
+  aiInstructions?: string;
+  /** FS-08: on its way out: `@deprecated` in GraphQL, `deprecated` in OpenAPI, a Studio warning. */
+  deprecated?: boolean;
+  /** FS-08: why, and what to use instead. */
+  deprecationReason?: string;
   type: FieldType;
   list?: boolean;
   required?: boolean;
@@ -50,14 +62,32 @@ export interface FieldInput {
   searchable?: boolean;
   initialValue?: unknown;
   validations?: Validations;
-  /** Reference fields: the models an entry may point to, by apiId. */
+  /** Reference fields: the models an entry may point to, by apiId; rich text: entries it embeds. */
   models?: string[];
-  /** Component fields: the components a value may be, by apiId. */
+  /** Component fields: the components a value may be, by apiId; rich text: components it embeds. */
   components?: string[];
+  /** Rich text fields (docs/RICH-TEXT.md): library assets may be embedded (`mimeTypes` limits). */
+  assetEmbeds?: boolean;
   /** Enum fields: the enumeration, by apiId. */
   enumeration?: string;
   /** Slug fields: the field the slug is made from, by apiId. */
   slugSource?: string;
+  /**
+   * Slug fields (FT-04): the slug built from other fields by apiId, like `{category.slug}/{title}`;
+   * a dotted path follows a single reference.
+   */
+  slugTemplate?: string;
+  /** JSON fields (FT-09): a JSON Schema every value must match. */
+  jsonSchema?: Record<string, unknown> | boolean;
+  /** Code fields (FT-19): the language; plaintext when left out. */
+  codeLanguage?: CodeLanguage;
+  /** Asset fields (FS-03): file size (bytes) and image dimension (pixels) rules. */
+  assetRules?: AssetRules;
+  /**
+   * FS-05: when this config makes the field required (or adds it required), entries without a
+   * value get this one, in every stage and locale. Not part of the schema: `pull` never writes it.
+   */
+  migrationValue?: unknown;
   /** Taxonomy fields (docs/TAXONOMIES.md): the taxonomy, by apiId. */
   taxonomy?: string;
   /** Taxonomy fields: only terms without children may be picked. */
@@ -66,7 +96,7 @@ export interface FieldInput {
   rootTerm?: string;
   /** Text fields: `false` keeps values free of stega in preview reads (docs/VISUAL-EDITING.md). */
   stega?: boolean;
-  /** Asset fields: MIME types an asset may have, like `image/*`. */
+  /** Asset fields, and rich text fields with `assetEmbeds`: MIME types, like `image/*`. */
   mimeTypes?: string[];
   /**
    * Remote and external reference fields (docs/REMOTE-CONTENT.md): the remote source's id
@@ -266,6 +296,8 @@ export interface WorkflowStepInput {
   returnTo?: string;
   /** Moving into this step publishes to these stages. */
   publishStages?: string[];
+  /** Per-locale workflows: the locales the step applies to; others skip it. Default: all. */
+  locales?: string[];
 }
 
 /** A review workflow; matched by `id` (written by `pull`), else by name. */
@@ -277,6 +309,10 @@ export interface WorkflowInput {
   /** Roles that may move entries to any step: system role keys or custom role names. */
   overrideRoles?: string[];
   steps: WorkflowStepInput[];
+  /** The locales it governs (docs/WORKFLOWS.md); default: every locale. */
+  locales?: string[];
+  /** Whether each locale of an entry moves through the steps on its own; default false. */
+  perLocale?: boolean;
 }
 
 /** Where a frontend previews a model's entries; matched by `id`, else by model and name. */
@@ -287,6 +323,20 @@ export interface PreviewUrlInput {
   template: string;
 }
 
+/**
+ * A custom validator (docs/CUSTOM-VALIDATORS.md): TypeScript with a `validate` function, run in
+ * the server's sandbox. Matched by `id`, else by name; fields name it in `validations.custom`
+ * by id or by name.
+ */
+export interface ValidatorInput {
+  id?: string;
+  name: string;
+  description?: string;
+  source: string;
+  /** When it runs: on saving drafts, on publishing; both by default. */
+  runOn?: { draft: boolean; publish: boolean };
+}
+
 /** Settings sections a config can prune: delete what's live but not declared. */
 export type PrunableSection =
   | "locales"
@@ -294,7 +344,34 @@ export type PrunableSection =
   | "roles"
   | "webhooks"
   | "workflows"
-  | "previewUrls";
+  | "previewUrls"
+  | "validators";
+
+/**
+ * `tessera typegen` (docs/TYPEGEN.md). Paths and globs are relative to the config file; flags
+ * override them.
+ */
+export interface TypegenInput {
+  /**
+   * Where the GraphQL operations are: `.graphql` files, and code with `graphql(`…`)` calls or
+   * `gql`…`` templates, like `["src/**\/*.{ts,tsx}"]`. A glob starting with `!` excludes.
+   */
+  documents?: string[];
+  /** The file to write; `tessera.gen.ts` by default. */
+  out?: string;
+  /**
+   * TypeScript types of GraphQL scalars, by name: `{ Json: "JsonValue" }`. Date and DateTime
+   * are strings and Json is `unknown` unless set here; remote sources' scalars are `unknown`.
+   */
+  scalars?: Record<string, string>;
+  /**
+   * A GraphQL schema (SDL) file to check operations against instead of the environment's, like
+   * one saved from `/graphql/schema.graphql`; for generating without a token.
+   */
+  schema?: string;
+  /** Whether to write the content types too (with a token, or the config's models); true by default. */
+  content?: boolean;
+}
 
 /**
  * The whole config. Every section is optional: one that's left out isn't managed by code, and
@@ -311,8 +388,11 @@ export interface TesseraConfig {
   webhooks?: WebhookInput[];
   workflows?: WorkflowInput[];
   previewUrls?: PreviewUrlInput[];
+  validators?: ValidatorInput[];
   /** Delete live items these sections don't declare. */
   prune?: Partial<Record<PrunableSection, boolean>>;
+  /** `tessera typegen`'s settings; not part of the environment. */
+  typegen?: TypegenInput;
 }
 
 /** The part of a config that describes the schema. */
@@ -325,7 +405,7 @@ export interface SchemaConfig {
 /** The settings sections of a config, as `pull` writes them. */
 export type SettingsConfig = Omit<
   TesseraConfig,
-  "models" | "enumerations" | "taxonomies" | "prune"
+  "models" | "enumerations" | "taxonomies" | "prune" | "typegen"
 >;
 
 export const defineConfig = (config: TesseraConfig): TesseraConfig => config;
@@ -470,15 +550,32 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
           ? { requiredWhen: resolveCondition(field.requiredWhen, fieldId, `${path}.requiredWhen`) }
           : {}),
         ...(field.mimeTypes ? { allowedMimeTypes: field.mimeTypes } : {}),
+        ...(field.assetEmbeds ? { allowAssetEmbeds: true } : {}),
         ...(field.remoteSource ? { remoteSourceId: field.remoteSource } : {}),
         ...(field.remoteType ? { remoteType: field.remoteType } : {}),
         ...(field.remoteRequest ? { remoteRequest: field.remoteRequest } : {}),
+        ...(field.jsonSchema !== undefined
+          ? {
+              jsonSchema: jsonSchemaText(
+                field.jsonSchema,
+                live.find((f) => f.id === fieldIdOf),
+              ),
+            }
+          : {}),
+        ...(field.codeLanguage ? { codeLanguage: field.codeLanguage } : {}),
+        ...(field.assetRules ? { assetRules: field.assetRules } : {}),
       };
       return {
         id: fieldIdOf,
         apiId: field.apiId,
         displayName: field.displayName ?? humanizeApiId(field.apiId),
         ...(field.description !== undefined ? { description: field.description } : {}),
+        ...(field.placeholder !== undefined ? { placeholder: field.placeholder } : {}),
+        ...(field.aiInstructions !== undefined ? { aiInstructions: field.aiInstructions } : {}),
+        ...(field.deprecated ? { deprecated: true } : {}),
+        ...(field.deprecationReason !== undefined
+          ? { deprecationReason: field.deprecationReason }
+          : {}),
         type: field.type,
         list: field.list ?? false,
         required: field.required ?? false,
@@ -512,5 +609,49 @@ export function resolveConfig(config: SchemaConfig, current: SchemaSnapshot): Sc
   });
 
   // A snapshot has no `taxonomies` when there are none.
-  return { models, enumerations, ...(taxonomies.length > 0 ? { taxonomies } : {}) };
+  const snapshot = { models, enumerations, ...(taxonomies.length > 0 ? { taxonomies } : {}) };
+  // Slug templates name fields of other models too, so they resolve once every model has ids.
+  for (const input of config.models) {
+    const model = models.find((candidate) => candidate.apiId === input.apiId);
+    for (const fieldInput of input.fields) {
+      const def = model?.fields.find((candidate) => candidate.apiId === fieldInput.apiId);
+      if (!model || !def || fieldInput.slugTemplate === undefined) continue;
+      const resolved = slugTemplateFromApiIds(model, snapshot, fieldInput.slugTemplate);
+      if ("problem" in resolved) {
+        throw new ConfigError(`${input.apiId}.${fieldInput.apiId}.slugTemplate`, resolved.problem);
+      }
+      def.config = { ...def.config, slugTemplate: resolved.template };
+    }
+  }
+  return snapshot;
+}
+
+/** A config's JSON Schema as stored: the live text when it's the same schema (so formatting the
+ * Studio kept doesn't show as a change), else compact JSON. */
+function jsonSchemaText(schema: Record<string, unknown> | boolean, live: FieldDef | undefined) {
+  const text = live?.config?.jsonSchema;
+  return text !== undefined && isDeepEqual(JSON.parse(text), schema)
+    ? text
+    : JSON.stringify(schema);
+}
+
+/**
+ * The config's migration values (FS-05) by field id of `desired` (the resolved config), for
+ * `planSchema` to attach to the ops that make those fields required.
+ */
+export function migrationValuesOf(
+  config: SchemaConfig,
+  desired: SchemaSnapshot,
+): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const input of config.models) {
+    const model = desired.models.find((candidate) => candidate.apiId === input.apiId);
+    for (const fieldInput of input.fields) {
+      const def = model?.fields.find((candidate) => candidate.apiId === fieldInput.apiId);
+      if (def && fieldInput.migrationValue !== undefined) {
+        values[def.id] = fieldInput.migrationValue;
+      }
+    }
+  }
+  return values;
 }

@@ -1,10 +1,12 @@
 import {
+  CODE_LANGUAGES,
   type FieldCondition,
   type FieldDef,
   humanizeApiId,
   type ModelDef,
   pluralize,
   type SchemaSnapshot,
+  slugTemplateToApiIds,
 } from "@tessera/core";
 import type {
   ConditionInput,
@@ -17,14 +19,20 @@ import type {
   TaxonomyInput,
   TesseraConfig,
 } from "./config";
+import type { KeptConfig } from "./pullKeep";
 
 /**
  * `tessera pull`: the config that describes a snapshot, and the environment's settings when the
  * token may read them, as TypeScript. Defaults are left out (see `resolveConfig`), ids are kept
  * so renames in code stay renames, and references name models, fields, enumerations and
- * taxonomies by apiId. Taxonomy terms are data and stay out (see `config.ts`).
+ * taxonomies by apiId. Taxonomy terms are data and stay out (see `config.ts`). `kept` is what
+ * the replaced file had besides that (`pullKeep.ts`), written back as it was.
  */
-export function printConfig(snapshot: SchemaSnapshot, settings: SettingsConfig = {}): string {
+export function printConfig(
+  snapshot: SchemaSnapshot,
+  settings: SettingsConfig = {},
+  kept: KeptConfig = { statements: [], properties: [] },
+): string {
   const config: TesseraConfig = {
     ...(snapshot.enumerations.length > 0
       ? { enumerations: snapshot.enumerations.map(toEnumerationInput) }
@@ -46,11 +54,23 @@ export function printConfig(snapshot: SchemaSnapshot, settings: SettingsConfig =
     models: snapshot.models.map((model) => toModelInput(model, snapshot)),
     ...settings,
   };
+  const body =
+    kept.properties.length === 0
+      ? printValue(config, 0)
+      : `{\n${[
+          ...Object.entries(config)
+            .filter(([, value]) => value !== undefined)
+            .map(([key, value]) => `${key}: ${printValue(value, 2)}`),
+          ...kept.properties,
+        ]
+          .map((entry) => `  ${entry},`)
+          .join("\n")}\n}`;
   return [
     "// Schema and settings as code: `tessera plan` shows what `tessera apply` would change.",
     'import { defineConfig } from "@tessera/cli";',
+    ...(kept.statements.length > 0 ? ["", ...kept.statements] : []),
     "",
-    `export default defineConfig(${printValue(config, 0)});`,
+    `export default defineConfig(${body});`,
     "",
   ].join("\n");
 }
@@ -110,6 +130,7 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
   const enumeration = snapshot.enumerations.find((e) => e.id === config?.enumerationId);
   const taxonomy = snapshot.taxonomies?.find((t) => t.id === config?.taxonomyId);
   const slugSource = model.fields.find((f) => f.id === config?.slugSourceFieldId);
+  const codeLanguage = CODE_LANGUAGES.find((language) => language === config?.codeLanguage);
   const group = model.groups?.find((candidate) => candidate.id === field.groupId);
   // Conditional fields: one rule prints bare, several as { all } or { any }; fields by apiId.
   const condition = (input: FieldCondition): ConditionInput => {
@@ -134,6 +155,12 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     apiId: field.apiId,
     ...(field.displayName !== humanizeApiId(field.apiId) ? { displayName: field.displayName } : {}),
     ...(field.description !== undefined ? { description: field.description } : {}),
+    ...(field.placeholder !== undefined ? { placeholder: field.placeholder } : {}),
+    ...(field.aiInstructions !== undefined ? { aiInstructions: field.aiInstructions } : {}),
+    ...(field.deprecated ? { deprecated: true } : {}),
+    ...(field.deprecationReason !== undefined
+      ? { deprecationReason: field.deprecationReason }
+      : {}),
     type: field.type,
     ...Object.fromEntries(flags),
     ...(field.visibility !== "readWrite" ? { visibility: field.visibility } : {}),
@@ -149,7 +176,14 @@ function toFieldInput(field: FieldDef, model: ModelDef, snapshot: SchemaSnapshot
     ...(config?.rootTermId ? { rootTerm: config.rootTermId } : {}),
     ...(config?.stega === undefined ? {} : { stega: config.stega }),
     ...(slugSource ? { slugSource: slugSource.apiId } : {}),
+    ...(config?.slugTemplate
+      ? { slugTemplate: slugTemplateToApiIds(model, snapshot, config.slugTemplate) }
+      : {}),
+    ...(config?.jsonSchema !== undefined ? { jsonSchema: JSON.parse(config.jsonSchema) } : {}),
+    ...(codeLanguage ? { codeLanguage } : {}),
+    ...(config?.assetRules ? { assetRules: config.assetRules } : {}),
     ...(config?.allowedMimeTypes ? { mimeTypes: config.allowedMimeTypes } : {}),
+    ...(config?.allowAssetEmbeds ? { assetEmbeds: true } : {}),
     ...(config?.remoteSourceId ? { remoteSource: config.remoteSourceId } : {}),
     ...(config?.remoteType ? { remoteType: config.remoteType } : {}),
     ...(config?.remoteRequest ? { remoteRequest: config.remoteRequest } : {}),

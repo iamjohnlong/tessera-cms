@@ -29,9 +29,10 @@ export function toAppError(error: unknown): AppError {
 
 /**
  * Field messages from an error: VALIDATION_FAILED and INVALID_SCHEMA list issues by path,
- * UNIQUE_VIOLATION names one field.
+ * UNIQUE_VIOLATION names one field. Given `locale`, issues a publish found in another locale
+ * (their `locale` differs) are left out: they belong to that locale's fields.
  */
-export function fieldErrorsOf(error: AppError): FormErrors {
+export function fieldErrorsOf(error: AppError, locale?: string): FormErrors {
   const { details } = error;
   if (typeof details !== "object" || details === null) return {};
   if ("field" in details && typeof details.field === "string") {
@@ -42,6 +43,7 @@ export function fieldErrorsOf(error: AppError): FormErrors {
   const errors: FormErrors = {};
   for (const issue of issues) {
     if (typeof issue !== "object" || issue === null) continue;
+    if (locale && "locale" in issue && issue.locale !== locale) continue;
     if ("path" in issue && typeof issue.path === "string" && "message" in issue) {
       errors[issue.path] ??= String(issue.message);
     }

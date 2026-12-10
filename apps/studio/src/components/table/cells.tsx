@@ -81,7 +81,7 @@ export function cellText(
     case "asset":
       return "1 file";
     case "richText": {
-      const parsed = parseRichText(value, { embeds: true });
+      const parsed = parseRichText(value);
       return "document" in parsed ? richTextToPlainText(parsed.document).slice(0, 200) : "";
     }
     case "component":

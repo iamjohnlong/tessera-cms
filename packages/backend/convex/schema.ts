@@ -1,4 +1,5 @@
 import {
+  assetExifV,
   assetKindV,
   brandKitV,
   contentRuleV,
@@ -16,13 +17,17 @@ import { v } from "convex/values";
 import { agentTables } from "./lib/agentsSchema";
 import { apiExtrasTables } from "./lib/apiExtrasSchema";
 import { appTables } from "./lib/appsSchema";
+import { assetStorageTables } from "./lib/assetStorageSchema";
 import { assetTables, assetVisibilityV, previousFileV } from "./lib/assetsSchema";
 import { brandingTables } from "./lib/brandingSchema";
 import { collaborationTables } from "./lib/collaborationSchema";
+import { customValidatorTables } from "./lib/customValidatorsSchema";
 import { deliveryTables } from "./lib/deliverySchema";
+import { emailTables } from "./lib/emailSchema";
 import { searchTables } from "./lib/externalSearchSchema";
 import { glossaryTermV } from "./lib/glossary";
 import { migrationTables } from "./lib/migrationsSchema";
+import { oauthGrantV, oauthTables } from "./lib/oauthSchema";
 import { opsTables } from "./lib/opsSchema";
 import { projectCopyTables } from "./lib/projectCopiesSchema";
 import {
@@ -36,6 +41,7 @@ import { remoteTables } from "./lib/remoteSchema";
 import { semanticTables } from "./lib/semanticSchema";
 import { ssoTables } from "./lib/ssoSchema";
 import { taxonomyTables } from "./lib/taxonomiesSchema";
+import { translationTables } from "./lib/translationSchema";
 import { usageTables } from "./lib/usageSchema";
 import { variantTables } from "./lib/variantsSchema";
 import { workflowStepV } from "./lib/workflowsSchema";
@@ -46,8 +52,14 @@ import { workflowStepV } from "./lib/workflowsSchema";
  * so `fieldIndex` gives filtering and sorting on any filterable field.
  */
 export default defineSchema({
+  /** Translation memory and connectors, per-locale workflow states (lib/translationSchema.ts). */
+  ...translationTables,
+  /** Custom validators and the geo index's points (lib/customValidatorsSchema.ts). */
+  ...customValidatorTables,
   /** Enterprise SSO and SCIM (lib/ssoSchema.ts). */
   ...ssoTables,
+  /** MCP OAuth clients and authorization codes (lib/oauthSchema.ts, docs/MCP.md). */
+  ...oauthTables,
   /** The change feed and persisted queries (lib/apiExtrasSchema.ts). */
   ...apiExtrasTables,
   /** Content migrations run by `tessera migrate` (lib/migrationsSchema.ts). */
@@ -80,6 +92,10 @@ export default defineSchema({
   ...variantTables,
   /** Tasks, the activity feed and dashboard preferences (lib/collaborationSchema.ts). */
   ...collaborationTables,
+  /** Notification and invitation emails (lib/emailSchema.ts, docs/NOTIFICATIONS.md). */
+  ...emailTables,
+  /** Direct uploads, storage migrations and photo privacy (lib/assetStorageSchema.ts, AST-01/02). */
+  ...assetStorageTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
   users: defineTable({}),
@@ -145,6 +161,8 @@ export default defineSchema({
     roleId: v.id("roles"),
     /** Who the link is for, as the inviter wrote it; nothing checks it on acceptance. */
     email: v.optional(v.string()),
+    /** When the invitation was emailed to `email` (lib/email.ts); absent when it wasn't. */
+    emailedAt: v.optional(v.number()),
     /** SHA-256 of the link's secret; the secret itself is shown once. */
     hash: v.string(),
     invitedBy: v.string(),
@@ -172,6 +190,8 @@ export default defineSchema({
         system: v.boolean(),
       }),
     ),
+    /** Versions older than this many days are deleted (convex/versionRetention.ts); absent: kept. */
+    versionRetentionDays: v.optional(v.number()),
   }).index("by_project_apiId", ["projectId", "apiId"]),
 
   /**
@@ -329,6 +349,8 @@ export default defineSchema({
     updatedAt: v.number(),
     updatedBy: v.string(),
     publishedAt: v.optional(v.number()),
+    /** DRAFT only: field id → the slug its template last made (lib/slugTemplates.ts). */
+    slugOutputs: v.optional(v.record(v.string(), v.string())),
   })
     .index("by_entry_stage_locale", ["entryId", "stage", "locale"])
     .index("by_list", ["environmentId", "modelId", "stage", "locale", "updatedAt"])
@@ -348,7 +370,10 @@ export default defineSchema({
     locale: v.string(),
     data: v.record(v.string(), v.any()),
     createdBy: v.string(),
-  }).index("by_entry_revision", ["entryId", "revision"]),
+  })
+    .index("by_entry_revision", ["entryId", "revision"])
+    // Version retention (convex/versionRetention.ts): an environment's versions, oldest first.
+    .index("by_environment", ["environmentId"]),
 
   /**
    * Draft history: what an author's draft held, one row per author per 5 minutes of editing
@@ -360,6 +385,16 @@ export default defineSchema({
     data: v.record(v.string(), v.any()),
     createdBy: v.string(),
     updatedAt: v.number(),
+    /**
+     * AI-10: `agent` when an agent made these saves (the Studio's page agent, WebMCP or MCP).
+     * Agent saves get rows of their own, so each can be undone (convex/agentChanges.ts).
+     */
+    source: v.optional(v.literal("agent")),
+    /** An agent row's fields as they were before its first save, by field id (null: empty). */
+    previous: v.optional(v.record(v.string(), v.any())),
+    /** When and by whom an agent row was undone. */
+    undoneAt: v.optional(v.number()),
+    undoneBy: v.optional(v.string()),
   })
     .index("by_entry", ["entryId"])
     .index("by_entry_author", ["entryId", "createdBy"]),
@@ -393,6 +428,7 @@ export default defineSchema({
     updatedAt: v.number(),
     updatedBy: v.string(),
     publishedAt: v.optional(v.number()),
+    slugOutputs: v.optional(v.record(v.string(), v.string())),
   }).index("by_entry", ["entryId"]),
 
   /** Entry templates: saved values (API data, by apiId) to start new entries of a model from. */
@@ -491,6 +527,8 @@ export default defineSchema({
       v.literal("taskDue"),
       v.literal("taskOverdue"),
       v.literal("taskCompleted"),
+      // A scheduled publish or unpublish failed (convex/scheduling.ts), for whoever scheduled it.
+      v.literal("publishFailed"),
     ),
     entryId: v.optional(v.id("entries")),
     commentId: v.optional(v.id("comments")),
@@ -624,12 +662,21 @@ export default defineSchema({
      * "App: <name>", or (kind `appSession`) a session of someone using the app.
      */
     appInstallationId: v.optional(v.id("appInstallations")),
+    /**
+     * SEC-05: the addresses and CIDR ranges (IPv4 and IPv6, normalized by `@tessera/core`
+     * ipAllowlist) the token may be used from; absent or empty: anywhere. Checked by every HTTP
+     * entry point that takes a token (lib/tokenIp.ts).
+     */
+    ipAllowlist: v.optional(v.array(v.string())),
+    /** AI-04: a token an MCP client got through OAuth (lib/oauth.ts); it works at /mcp only. */
+    oauth: v.optional(oauthGrantV),
   })
     .index("by_prefix", ["prefix"])
     .index("by_project", ["projectId"])
     .index("by_kind_expiry", ["kind", "expiresAt"])
     .index("by_project_alias", ["projectId", "alias"])
-    .index("by_app_installation", ["appInstallationId"]),
+    .index("by_app_installation", ["appInstallationId"])
+    .index("by_oauth_refresh", ["oauth.refreshPrefix"]),
 
   /** Where a frontend shows a model's entries; see `@tessera/core` previewUrl. */
   previewUrls: defineTable({
@@ -647,7 +694,19 @@ export default defineSchema({
   assets: defineTable({
     projectId: v.id("projects"),
     environmentId: v.id("environments"),
-    storageId: v.id("_storage"),
+    /** The file in Convex file storage; absent when it's in R2 (lib/assetStorage.ts). */
+    storageId: v.optional(v.id("_storage")),
+    /** The file's object key in the R2/S3 bucket, when it's stored there (AST-01). */
+    objectKey: v.optional(v.string()),
+    /** Photo metadata read from the file (AST-02, core `readExif`). */
+    exif: v.optional(assetExifV),
+    /**
+     * The server's location check of an image (AST-02): `pending` until it has run, `failed` when
+     * the location couldn't be removed. Either way the file isn't served. Absent: checked.
+     */
+    locationCheck: v.optional(v.union(v.literal("pending"), v.literal("failed"))),
+    /** Why the location check failed. */
+    locationCheckError: v.optional(v.string()),
     fileName: v.string(),
     mimeType: v.string(),
     kind: assetKindV,
@@ -683,6 +742,8 @@ export default defineSchema({
     .index("by_env_folder", ["environmentId", "folderId"])
     /** Cloned environments share files; a file is deleted with the last asset using it. */
     .index("by_storage", ["storageId"])
+    /** The same for files in R2: an object is deleted with the last asset using it. */
+    .index("by_object", ["objectKey"])
     .searchIndex("search_text", {
       searchField: "searchText",
       filterFields: ["environmentId", "kind"],
@@ -931,6 +992,10 @@ export default defineSchema({
     steps: v.array(workflowStepV),
     /** Role keys that may move entries to any step, and publish outside the workflow. */
     overrideRoleKeys: v.array(v.string()),
+    /** The locales the workflow governs (L10N-07); absent: every locale. */
+    locales: v.optional(v.array(v.string())),
+    /** Whether each locale of an entry moves through the steps on its own (`entryLocaleSteps`). */
+    perLocale: v.optional(v.boolean()),
     createdBy: v.string(),
     updatedBy: v.string(),
   }).index("by_env", ["environmentId"]),
@@ -947,6 +1012,8 @@ export default defineSchema({
     toName: v.string(),
     actorId: v.string(),
     comment: v.optional(v.string()),
+    /** Per-locale workflows: the locale that moved. */
+    locale: v.optional(v.string()),
     /** The stages moving in published to. */
     publishedTo: v.array(v.string()),
   }).index("by_entry", ["entryId"]),

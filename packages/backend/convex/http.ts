@@ -8,19 +8,25 @@ import { type ActionCtx, httpAction } from "./_generated/server";
 import { registerAssetRoutes } from "./lib/assetsHttp";
 import { registerConfigRoutes } from "./lib/configHttp";
 import { deliveryResponse } from "./lib/delivery";
+import { registerEmailRoutes } from "./lib/emailHttp";
 import { registerEnvironmentRoutes } from "./lib/environmentsHttp";
 import { searchProxy } from "./lib/externalSearchHttp";
 import { registerHealthRoutes } from "./lib/healthHttp";
 import { instrumented } from "./lib/httpObservability";
+import { registerManagementRoutes } from "./lib/managementHttp";
 import { handleMcp } from "./lib/mcp";
+import { bearerChallenge } from "./lib/oauth";
+import { MCP_CORS_HEADERS, mcpUnauthorized, registerOAuthRoutes } from "./lib/oauthHttp";
 import { HASH_PATTERN, sha256Hex } from "./lib/persistedQueries";
 import type { PublicTarget } from "./lib/publicAccess";
-import { limitContentRequest, maxRequestBytes } from "./lib/rateLimits";
+import { limitContentRequest, managementLimited, maxRequestBytes } from "./lib/rateLimits";
 import { withRemoteData } from "./lib/remoteResolve";
 import { registerScimRoutes } from "./lib/scimHttp";
 import { registerSsoRoutes } from "./lib/ssoHttp";
 import { sourceMapRequestOf } from "./lib/stega";
+import { tokenIpGuarded } from "./lib/tokenIp";
 import { registerTransferRoutes } from "./lib/transferHttp";
+import { registerTranslationRoutes } from "./lib/translationsHttp";
 import { registerWebhookListenerRoutes } from "./lib/webhookListenersHttp";
 
 const http = httpRouter();
@@ -30,7 +36,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map",
+    "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map, Tessera-Locales",
   "Access-Control-Expose-Headers": "Retry-After, ETag",
   "Access-Control-Max-Age": "86400",
 };
@@ -218,6 +224,8 @@ const handleGraphql = async (ctx: ActionCtx, request: Request): Promise<Response
     const result = await ctx.runMutation(internal.graphql.executeMutation, { token, ...args });
     return await deliveryResponse(request, result, CORS_HEADERS);
   }
+  // `tessera-locales` (L10N-02): the locale chain of reads that don't pass `locales`.
+  const locales = request.headers.get("Tessera-Locales") ?? undefined;
   // Remote fields (docs/REMOTE-CONTENT.md): the query runs again with the remote data it asked
   // for, fetched here (lib/remoteResolve.ts).
   if (target) {
@@ -225,6 +233,7 @@ const handleGraphql = async (ctx: ActionCtx, request: Request): Promise<Response
       ctx.runQuery(internal.graphql.executePublic, {
         target,
         ...args,
+        ...(locales ? { locales } : {}),
         ...(remoteResults ? { remoteResults } : {}),
       }),
     );
@@ -235,6 +244,7 @@ const handleGraphql = async (ctx: ActionCtx, request: Request): Promise<Response
     ctx.runQuery(internal.graphql.execute, {
       token,
       ...args,
+      ...(locales ? { locales } : {}),
       ...(remoteResults ? { remoteResults } : {}),
       // Visual editing: content source maps for preview reads (lib/stega.ts).
       ...sourceMapRequestOf(request, extensions),
@@ -248,7 +258,26 @@ const handleGraphql = async (ctx: ActionCtx, request: Request): Promise<Response
 };
 
 // Request logs and spans (lib/httpObservability.ts, docs/OBSERVABILITY.md).
-const graphqlHandler = httpAction(instrumented("graphql", handleGraphql));
+// IP allowlists of tokens (lib/tokenIp.ts) are checked before anything else runs.
+const graphqlHandler = httpAction(
+  instrumented(
+    "graphql",
+    tokenIpGuarded(handleGraphql, (code, message) => ({
+      errors: [{ message, extensions: { code } }],
+    })),
+  ),
+);
+
+/** A route that takes an API token, behind its IP allowlist (lib/tokenIp.ts). */
+const tokenAction = (handler: (ctx: ActionCtx, request: Request) => Promise<Response>) =>
+  httpAction(tokenIpGuarded(handler));
+
+/**
+ * A management route: a token route that also takes the request from the per-token Management
+ * API limit, counts it on the usage dashboard and refreshes `lastUsedAt` (lib/rateLimits.ts).
+ */
+const managementAction = (handler: (ctx: ActionCtx, request: Request) => Promise<Response>) =>
+  tokenAction(managementLimited(handler));
 
 const bearerToken = (request: Request) => {
   const authorization = request.headers.get("Authorization") ?? "";
@@ -267,17 +296,31 @@ const unauthenticated = () =>
   );
 
 const REST_PREFIX = "/rest/v1/";
+/** The REST path that names the environment, by apiId or alias: `/api/rest/v1/<env>/…`. */
+const ENV_REST_PREFIX = "/api/rest/v1/";
 
 /**
- * REST Content API: `/rest/v1/<collection>[/<id>[/publish|/unpublish]]` and
- * `/rest/v1/openapi.json`. See `rest.ts`.
+ * REST Content API: `/rest/v1/<collection>[/<id>[/publish|/unpublish|/versions[/<revision>]]]`
+ * and `/rest/v1/openapi.json` in the token's environment, or the same under
+ * `/api/rest/v1/<env>/` naming the environment (it must be the token's). See `rest.ts`.
  */
 const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   const token = bearerToken(request);
   const restError = (status: number, code: string, message: string) =>
     json(status, JSON.stringify({ error: { code, message } }));
+  const url = new URL(request.url);
+  const named = url.pathname.startsWith(ENV_REST_PREFIX);
+  const prefix = named ? ENV_REST_PREFIX : REST_PREFIX;
+  const segments = url.pathname
+    .slice(url.pathname.indexOf(prefix) + prefix.length)
+    .split("/")
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  // The documented path's environment: an apiId or alias (lib/environments.ts resolves it).
+  const environment = named ? segments.shift() : undefined;
   // Without a token, only reads of a project's public models.
-  const target = token || request.method !== "GET" ? undefined : publicTarget(request);
+  const publicRead = token || request.method !== "GET" ? undefined : publicTarget(request);
+  const target = publicRead && environment ? { ...publicRead, environment } : publicRead;
   if (!token && !target) {
     return restError(
       401,
@@ -297,20 +340,17 @@ const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> =
     }));
   }
   const caller = target ? { target } : { token };
-  const url = new URL(request.url);
-  const segments = url.pathname
-    .slice(url.pathname.indexOf(REST_PREFIX) + REST_PREFIX.length)
-    .split("/")
-    .filter(Boolean)
-    .map(decodeURIComponent);
-  const [collection, id, action, ...rest] = segments;
+  // Reads and writes on the documented path check the environment it names.
+  const inEnvironment = environment ? { environment } : {};
+  const [collection, id, action, revision, ...rest] = segments;
   if (!collection || rest.length > 0) return restError(404, "NOT_FOUND", "No such path");
 
   if (collection === "openapi.json" && segments.length === 1) {
     if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
     const result = await ctx.runQuery(internal.rest.openapi, {
       ...caller,
-      baseUrl: `${url.origin}${REST_PREFIX.slice(0, -1)}`,
+      ...inEnvironment,
+      baseUrl: `${url.origin}${environment ? `${prefix}${encodeURIComponent(environment)}` : prefix.slice(0, -1)}`,
     });
     if (result.touchTokenId) {
       await ctx.runMutation(internal.apiTokens.touch, { tokenId: result.touchTokenId });
@@ -318,8 +358,8 @@ const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> =
     return json(result.status, result.body);
   }
 
-  // The change feed (lib/changes.ts): tokens only.
-  if (collection === "changes" && segments.length === 1) {
+  // The change feed (lib/changes.ts): tokens only, on the token's own path.
+  if (collection === "changes" && segments.length === 1 && !environment) {
     if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
     if (!token) {
       return restError(
@@ -342,20 +382,31 @@ const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> =
   }
 
   // External search engine proxy (lib/externalSearchHttp.ts, docs/SEARCH.md).
-  if (collection === "search" && segments.length === 1) {
+  if (collection === "search" && segments.length === 1 && !environment) {
     if (request.method !== "GET") return restError(405, "METHOD_NOT_ALLOWED", "Use GET");
     const result = await searchProxy(ctx, url.searchParams, caller);
     return json(result.status, result.body);
   }
 
-  // A singleton's actions come straight after it: `/siteSettings/publish`, `/siteSettings/transition`.
-  const singletonAction = id === "publish" || id === "unpublish" || id === "transition";
+  // A singleton's actions come straight after it: `/siteSettings/publish`, `/siteSettings/versions`.
+  const singletonAction =
+    id === "publish" || id === "unpublish" || id === "transition" || id === "versions";
+  const [pathAction, pathRevision] = singletonAction ? [id, action] : [action, revision];
+  // Only versions take one more segment: `/<id>/versions/<revision>`.
+  if (
+    (singletonAction && revision !== undefined) ||
+    (pathRevision !== undefined && pathAction !== "versions")
+  ) {
+    return restError(404, "NOT_FOUND", "No such path");
+  }
   const path = {
     collection,
-    ...(singletonAction ? { action: id } : {}),
     ...(id !== undefined && !singletonAction ? { id } : {}),
-    ...(action !== undefined ? { action } : {}),
+    ...(pathAction !== undefined ? { action: pathAction } : {}),
+    ...(pathRevision !== undefined ? { revision: pathRevision } : {}),
   };
+  // `tessera-locales` (L10N-02): the locale chain of reads without a `locale` parameter.
+  const locales = request.headers.get("Tessera-Locales") ?? undefined;
   // `project` and `environment` name a public reader's target; they aren't read options.
   const {
     project: _project,
@@ -367,6 +418,8 @@ const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> =
     const result = await withRemoteData(ctx, "rest", (remoteResults) =>
       ctx.runQuery(internal.rest.read, {
         ...caller,
+        ...inEnvironment,
+        ...(locales ? { locales } : {}),
         path,
         params,
         ...(remoteResults ? { remoteResults } : {}),
@@ -384,22 +437,26 @@ const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> =
     path,
     params,
     ...(body ? { body } : {}),
+    ...inEnvironment,
   });
   return result.status === 204
     ? new Response(null, { status: 204, headers: CORS_HEADERS })
     : await deliveryResponse(request, result, CORS_HEADERS);
 };
 
-const restHandler = httpAction(instrumented("rest", handleRest));
+const restHandler = httpAction(instrumented("rest", tokenIpGuarded(handleRest)));
 
-for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
-  http.route({ pathPrefix: REST_PREFIX, method, handler: restHandler });
+for (const prefix of [REST_PREFIX, ENV_REST_PREFIX]) {
+  for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
+    http.route({ pathPrefix: prefix, method, handler: restHandler });
+  }
+  http.route({
+    pathPrefix: prefix,
+    method: "OPTIONS",
+    handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
+  });
 }
-http.route({
-  pathPrefix: REST_PREFIX,
-  method: "OPTIONS",
-  handler: httpAction(async () => new Response(null, { status: 204, headers: CORS_HEADERS })),
-});
+
 // Apps (docs/APPS.md) call the Management API from the browser with their token: its
 // responses already carry CORS headers, and this answers their preflights.
 http.route({
@@ -415,7 +472,7 @@ http.route({
 http.route({
   path: "/management/v1/schema",
   method: "GET",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runQuery(internal.management.schema, { token });
@@ -425,7 +482,7 @@ http.route({
 http.route({
   path: "/management/v1/schema/apply",
   method: "POST",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     let body: unknown;
@@ -467,7 +524,7 @@ http.route({
 http.route({
   path: "/management/v1/schema/lint",
   method: "GET",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runQuery(internal.schemaHealth.managementLint, { token });
@@ -477,7 +534,7 @@ http.route({
 http.route({
   path: "/management/v1/schema/import",
   method: "POST",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runMutation(internal.schemaImport.managementImport, {
@@ -492,7 +549,7 @@ http.route({
 http.route({
   path: "/management/v1/releases",
   method: "GET",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runQuery(internal.management.releases, { token });
@@ -502,7 +559,7 @@ http.route({
 http.route({
   path: "/management/v1/schedules",
   method: "GET",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runQuery(internal.management.schedules, { token });
@@ -512,7 +569,7 @@ http.route({
 http.route({
   path: "/management/v1/releases/run",
   method: "POST",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     let body: unknown;
@@ -540,10 +597,18 @@ http.route({
   }),
 });
 
-/** MCP server for AI clients; see `lib/mcp.ts`. Only POST: there's no server-sent stream. */
+/**
+ * MCP server for AI clients; see `lib/mcp.ts`. Only POST: there's no server-sent stream. A
+ * request without a usable token gets 401 with the OAuth challenge (lib/oauthHttp.ts), so
+ * clients find the authorization server; a tool call beyond an OAuth token's access level gets
+ * 403 `insufficient_scope` naming the level to ask for.
+ */
 const handleMcpPost = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   const token = bearerToken(request);
-  if (!token) return unauthenticated();
+  if (!token) return mcpUnauthorized("Authorization required");
+  if ((await ctx.runQuery(internal.oauth.mcpTokenStatus, { token })) === "invalid") {
+    return mcpUnauthorized("Invalid or expired token");
+  }
   const limited = await limitContentRequest(ctx, request, token, { kind: "mcp" });
   if (limited) {
     return rateLimited(limited.retryAfterMs, (message) => ({
@@ -565,15 +630,41 @@ const handleMcpPost = async (ctx: ActionCtx, request: Request): Promise<Response
       }),
     );
   }
-  const reply = await handleMcp(ctx, token, body);
+  const { reply, insufficientScope } = await handleMcp(ctx, token, body);
+  if (insufficientScope) {
+    return new Response(JSON.stringify(reply), {
+      status: 403,
+      headers: {
+        ...MCP_CORS_HEADERS,
+        "Content-Type": "application/json",
+        "WWW-Authenticate": bearerChallenge({
+          error: "insufficient_scope",
+          scope: insufficientScope,
+          description: "This tool needs a higher access level",
+        }),
+      },
+    });
+  }
   return reply === null
-    ? new Response(null, { status: 202, headers: CORS_HEADERS })
-    : json(200, JSON.stringify(reply));
+    ? new Response(null, { status: 202, headers: MCP_CORS_HEADERS })
+    : new Response(JSON.stringify(reply), {
+        status: 200,
+        headers: { ...MCP_CORS_HEADERS, "Content-Type": "application/json" },
+      });
 };
 http.route({
   path: "/mcp",
   method: "POST",
-  handler: httpAction(instrumented("mcp", handleMcpPost)),
+  handler: httpAction(
+    instrumented(
+      "mcp",
+      tokenIpGuarded(handleMcpPost, (code, message) => ({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32001, message, data: { code } },
+      })),
+    ),
+  ),
 });
 http.route({
   path: "/mcp",
@@ -596,7 +687,7 @@ http.route({
  * `llms.txt` guide, both as the caller (a token, or a project's public models) sees them.
  */
 const apiDocsHandler = (kind: "sdl" | "llms") =>
-  httpAction(async (ctx, request) => {
+  tokenAction(async (ctx, request) => {
     const token = bearerToken(request);
     const target = token ? undefined : publicTarget(request);
     const limited = await limitContentRequest(ctx, request, token);
@@ -637,7 +728,7 @@ for (const [path, kind] of [
 http.route({
   path: "/management/v1/persisted-queries",
   method: "GET",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runQuery(internal.persistedQueries.managementList, { token });
@@ -647,7 +738,7 @@ http.route({
 http.route({
   path: "/management/v1/persisted-queries",
   method: "POST",
-  handler: httpAction(async (ctx, request) => {
+  handler: managementAction(async (ctx, request) => {
     const token = bearerToken(request);
     if (!token) return unauthenticated();
     const result = await ctx.runMutation(internal.persistedQueries.managementPush, {
@@ -674,10 +765,22 @@ registerScimRoutes(http);
 /** Asset files: stable public URLs and expiring signed URLs; see docs/ASSETS.md. */
 registerAssetRoutes(http);
 
+/** The MCP server's OAuth: metadata, registration, consent redirect, tokens; see docs/MCP.md. */
+registerOAuthRoutes(http);
+
 /** `GET /health` for uptime checks; see docs/OBSERVABILITY.md. */
 registerHealthRoutes(http);
 
 /** `tessera listen` sessions: `POST /management/v1/webhooks/listen`; see docs/WEBHOOKS.md. */
 registerWebhookListenerRoutes(http);
+
+/** The management API's tokens and changesets, and the GraphQL Management API; see docs/MANAGEMENT-API.md. */
+registerManagementRoutes(http);
+
+/** Unsubscribe and address confirmation links in emails; see docs/NOTIFICATIONS.md. */
+registerEmailRoutes(http);
+
+/** Translation files for `tessera translations`; see docs/TRANSLATION-FILES.md. */
+registerTranslationRoutes(http);
 
 export default http;

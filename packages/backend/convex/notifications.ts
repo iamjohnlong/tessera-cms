@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import { notificationKindV } from "./lib/emailSchema";
 import { mutation, query } from "./lib/functions";
 import { usernamesOf } from "./lib/users";
 
@@ -11,17 +12,8 @@ export const list = query({
   returns: v.array(
     v.object({
       _id: v.id("notifications"),
-      kind: v.union(
-        v.literal("mention"),
-        v.literal("reply"),
-        v.literal("workflow"),
-        v.literal("aiBudget"),
-        // Tasks (convex/tasks.ts): assigned, due within a day, overdue, completed.
-        v.literal("taskAssigned"),
-        v.literal("taskDue"),
-        v.literal("taskOverdue"),
-        v.literal("taskCompleted"),
-      ),
+      // Comments, workflow moves, AI budgets, tasks and failed scheduled publishing.
+      kind: notificationKindV,
       actor: v.union(v.string(), v.null()),
       projectSlug: v.string(),
       environmentApiId: v.string(),
@@ -101,6 +93,7 @@ const UNSIGNED: Partial<Record<Doc<"notifications">["kind"], true>> = {
   aiBudget: true,
   taskDue: true,
   taskOverdue: true,
+  publishFailed: true,
 };
 
 /** A project-wide notification (an AI budget warning, a task without an entry), for a member. */

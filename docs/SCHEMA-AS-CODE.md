@@ -16,13 +16,15 @@ export TESSERA_TOKEN=tsr_…
 
 ## Commands
 
-| Command         | Does                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `tessera pull`  | Writes the environment's schema and settings to the config file (settings only when the token can read them). Refuses to overwrite an existing file without `--force`.               |
-| `tessera plan`  | Lists what `apply` would change, schema first, then settings: `+` adds, `~` changes, `-` deletes. Says so when nothing would.                                                        |
-| `tessera apply` | Makes the environment match the config. Changes that delete or move content need confirmation: type the environment's name, or pass `--yes` (needed where nobody can type, like CI). |
+| Command         | Does                                                                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tessera pull`  | Writes the environment's schema and settings to the config file (settings only when the token can read them). Refuses to overwrite an existing file without `--force`; with it, replaces those sections and keeps the rest of the file as written (`typegen`, `prune`, settings the token can't read, other code). |
+| `tessera plan`  | Lists what `apply` would change, schema first, then settings: `+` adds, `~` changes, `-` deletes. Says so when nothing would.                                                                                                                                                                                      |
+| `tessera apply` | Makes the environment match the config. Changes that delete or move content need confirmation: type the environment's name, or pass `--yes` (needed where nobody can type, like CI).                                                                                                                               |
 
 `apply` sends each plan with what it was made against: the schema version, and a hash of every settings section it changes. If someone changed them in the meantime, it's refused and you plan again. Schema changes are recorded as a changeset from code; settings changes run through the same checks as the Studio's, all or nothing, and every change is in the audit log as made by the token.
+
+`tessera typegen` writes TypeScript types of the content and of your GraphQL queries, from the environment or from the config's models; see [TYPEGEN.md](./TYPEGEN.md). Its settings live in the config's `typegen` section.
 
 ## The config
 
@@ -51,6 +53,7 @@ export default defineConfig({
 - Left out, flags are off, `visibility` is `readWrite`, `kind` is `model`, display names come from the apiId (`publishedOn` → "Published on") and `pluralApiId` is the English plural.
 - **Ids.** `pull` writes an `id` on everything. With ids, changing an apiId in the config is a rename that keeps content. Without one, an element is matched to the live schema by apiId, and a changed apiId reads as a delete and an add. One config can describe several projects: elements without ids match each project's schema by apiId.
 - A config that names something it doesn't define, or names a model, field, enumeration, taxonomy or value twice, is refused before anything is sent, as is a schema the changeset engine rejects.
+- **Field settings** ([SCHEMA.md](./SCHEMA.md#field-settings)): `placeholder`, `aiInstructions`, `deprecated` and `deprecationReason`; `slugTemplate` by apiId (`"{category.slug}/{title}"`); `jsonSchema` as an object (`{ type: "object", required: ["columns"] }`); `codeLanguage`; `assetRules` (`{ maxBytes: 2_000_000, minWidth: 1200, aspectRatio: "16:9" }`). `pull` writes them all. A field's `migrationValue` fills existing entries when the plan makes the field required (`plan` shows it as `(fills empty entries with …)`); `pull` never writes it, since it isn't schema.
 
 ## Taxonomies and hierarchies
 
@@ -268,20 +271,32 @@ export default defineConfig({
   previewUrls: [
     { model: "Post", name: "Site", template: "https://example.com/blog/{slug}?preview={token}" },
   ],
+  validators: [
+    {
+      name: "ISBN",
+      description: "ISBN-13 with a valid check digit",
+      source: `export function validate(value: string) {
+        return /^\\d{13}$/.test(value.replace(/-/g, "")) || "An ISBN has 13 digits";
+      }`,
+      runOn: { draft: false, publish: true },
+    },
+  ],
   prune: { webhooks: true },
 });
 ```
 
-| Section       | Matched by                                    | Notes                                                                                                                                                                     |
-| ------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `locales`     | code                                          | `displayName` defaults to the code. A locale that still has content can't be removed.                                                                                     |
-| `stages`      | apiId                                         | List DRAFT and PUBLISHED to rename, recolor or place them; DRAFT stays first. Undeclared stages keep their place. Removing a stage takes its entries out of it.           |
-| `roles`       | `key` (written by `pull`), else name          | Custom roles only (system roles never change); roles are project-wide. Content rules and field access name models and fields by apiId. A token can only give what it has. |
-| `webhooks`    | `id` (written by `pull`), else name           | `enabled` defaults to true. Secrets never go in the config: `secretEnv` names the environment variable holding one. Without it, the server makes a secret.                |
-| `workflows`   | `id` (written by `pull`), else name           | Roles are system role keys (`editor`) or custom role names; `tokens` are API token names; `returnTo` is a step's apiId. `editable` defaults to true.                      |
-| `previewUrls` | `id` (written by `pull`), else model and name | Templates use the same placeholders as the Studio.                                                                                                                        |
+| Section       | Matched by                                    | Notes                                                                                                                                                                                                            |
+| ------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `locales`     | code                                          | `displayName` defaults to the code. A locale that still has content can't be removed.                                                                                                                            |
+| `stages`      | apiId                                         | List DRAFT and PUBLISHED to rename, recolor or place them; DRAFT stays first. Undeclared stages keep their place. Removing a stage takes its entries out of it.                                                  |
+| `roles`       | `key` (written by `pull`), else name          | Custom roles only (system roles never change); roles are project-wide. Content rules and field access name models and fields by apiId. A token can only give what it has.                                        |
+| `webhooks`    | `id` (written by `pull`), else name           | `enabled` defaults to true. Secrets never go in the config: `secretEnv` names the environment variable holding one. Without it, the server makes a secret.                                                       |
+| `workflows`   | `id` (written by `pull`), else name           | Roles are system role keys (`editor`) or custom role names; `tokens` are API token names; `returnTo` is a step's apiId. `editable` defaults to true.                                                             |
+| `previewUrls` | `id` (written by `pull`), else model and name | Templates use the same placeholders as the Studio.                                                                                                                                                               |
+| `validators`  | `id` (written by `pull`), else name           | [Custom validators](./CUSTOM-VALIDATORS.md). `runOn` defaults to both. A field names them in `validations.custom`, by id or by name, including ones the same config creates. Changing them needs `schema:write`. |
 
 - **`prune`** deletes what a section doesn't declare: `prune: { stages: true, webhooks: true }`. Deletions show as `-` lines and need confirmation, like destructive schema changes. System stages and system roles are never pruned.
 - **Webhook secrets.** With `secretEnv`, `plan` compares the variable's value with the live secret (by hash) and `apply` sets it when it differs. When the variable isn't set, `plan` says it couldn't check, and `apply` refuses.
 - A workflow can name a role the same config creates: changes run in dependency order (stages, locales, roles, webhooks, workflows, preview URLs, then deletions).
+- New and changed validators are applied before the schema, so fields can name them; removing one comes last, after the schema stops naming it.
 - Content migrations, and running all of this from GitHub Actions, are in [MIGRATIONS.md](./MIGRATIONS.md).

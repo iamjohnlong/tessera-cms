@@ -6,9 +6,12 @@ import {
   type ImgproxyConfig,
   imgproxyPath,
   signImgproxyPath,
+  type TransformSourceLimits,
+  transformSourceProblem,
 } from "@tessera/core";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { fileRefOf, fileUrl, r2 } from "./assetStorage";
 
 /**
  * Asset URLs in API output and the Studio (docs/ASSETS.md).
@@ -53,6 +56,42 @@ export function imgproxySettings(): (ImgproxyConfig & { sourceUrl: string | unde
   const salt = process.env.IMGPROXY_SALT;
   if (!baseUrl || !key || !salt) return null;
   return { baseUrl, key, salt, sourceUrl: process.env.IMGPROXY_SOURCE_URL };
+}
+
+const limitOf = (name: string, fallback: number) => {
+  const configured = Number(process.env[name]);
+  return process.env[name] !== undefined && Number.isFinite(configured) && configured >= 0
+    ? configured
+    : fallback;
+};
+
+/**
+ * The largest originals image transforms take (AST-03): `TESSERA_TRANSFORM_MAX_MEGAPIXELS`
+ * (default 50) and `TESSERA_TRANSFORM_MAX_BYTES` (default 50 MB); 0 turns a limit off.
+ */
+export function transformSourceLimits(): TransformSourceLimits {
+  return {
+    maxMegapixels: limitOf("TESSERA_TRANSFORM_MAX_MEGAPIXELS", 50),
+    maxBytes: limitOf("TESSERA_TRANSFORM_MAX_BYTES", 50 * 1024 * 1024),
+  };
+}
+
+/**
+ * What a transform of an original over the limits gives: the original as it is (`original`,
+ * the default) or an error (`refuse`), from `TESSERA_TRANSFORM_OVERSIZE`.
+ */
+export const oversizeTransforms = (): "original" | "refuse" =>
+  process.env.TESSERA_TRANSFORM_OVERSIZE === "refuse" ? "refuse" : "original";
+
+/** Whether imgproxy can transform the file: raster images (SVGs scale on their own). */
+const transformable = (asset: Pick<Doc<"assets">, "kind" | "mimeType">) =>
+  asset.kind === "image" && asset.mimeType !== "image/svg+xml";
+
+/** Why transforms of this asset serve or refuse the original (it's too large), or null. */
+export function transformSourceProblemOf(
+  asset: Pick<Doc<"assets">, "kind" | "mimeType" | "width" | "height" | "size">,
+): string | null {
+  return transformable(asset) ? transformSourceProblem(asset, transformSourceLimits()) : null;
 }
 
 const encoder = new TextEncoder();
@@ -198,41 +237,70 @@ export async function isPubliclyServable(
 /**
  * The URL APIs give for an asset's file, optionally transformed. Public assets get the stable
  * URL (transforms: a signed imgproxy URL when configured, else the stable URL). Private assets
- * get a signed, expiring URL, or null in tokenless (`publicRead`) reads.
+ * get a signed, expiring URL, or null in tokenless (`publicRead`) reads. A transform of an
+ * original over the size limits (`transformSourceProblemOf`) gives the original: callers that
+ * refuse instead (`oversizeTransforms`) check before.
  */
 export async function assetFileUrl(
   ctx: QueryCtx,
   asset: Doc<"assets">,
   options: { publicRead: boolean; transform?: ImageTransform | undefined },
 ): Promise<string | null> {
-  const transformable = asset.kind === "image" && asset.mimeType !== "image/svg+xml";
+  if (fileWithheld(asset)) return null;
+  const settings = imgproxySettings();
+  const transform =
+    options.transform && settings && transformable(asset) && !transformSourceProblemOf(asset)
+      ? options.transform
+      : undefined;
   if (!(await isPubliclyServable(ctx, asset))) {
     if (options.publicRead) return null;
-    return await signedAssetUrl(ctx, asset, {
-      ...(options.transform && transformable && imgproxySettings()
-        ? { transform: options.transform }
-        : {}),
-    });
+    return await signedAssetUrl(ctx, asset, transform ? { transform } : {});
   }
   const stable = stableAssetUrl(asset);
-  const settings = imgproxySettings();
-  // SVGs scale on their own; other files can't be transformed.
-  if (!options.transform || !settings || !transformable) return stable;
-  const original = await ctx.storage.getUrl(asset.storageId);
-  if (!original) return stable;
-  const source = settings.sourceUrl
-    ? `${settings.sourceUrl.replace(/\/$/, "")}${new URL(original).pathname}`
-    : original;
-  return await signImgproxyPath(
-    settings,
-    imgproxyPath(source, options.transform, asset.focalPoint),
-  );
+  if (!transform || !settings) return stable;
+  const source = await imgproxySource(ctx, asset, settings.sourceUrl);
+  return await signImgproxyPath(settings, imgproxyPath(source, transform, asset.focalPoint));
+}
+
+/**
+ * Whether an asset's file is held back: an image whose location check (AST-02) hasn't finished
+ * or failed. Its file may still carry a location, so no URL to it is given or served.
+ */
+export const fileWithheld = (asset: Pick<Doc<"assets">, "locationCheck">) =>
+  asset.locationCheck !== undefined;
+
+/**
+ * Where imgproxy fetches a public original. Convex storage: the storage URL, its origin
+ * replaced by `IMGPROXY_SOURCE_URL` when set. R2: the bucket's public URL (`R2_PUBLIC_URL`),
+ * else `s3://bucket/key` when imgproxy reads the bucket itself (`IMGPROXY_USE_S3=true`, set on
+ * both), else the stable URL, which redirects to a fresh presigned URL.
+ */
+async function imgproxySource(
+  ctx: QueryCtx,
+  asset: Doc<"assets">,
+  sourceUrl: string | undefined,
+): Promise<string> {
+  const ref = fileRefOf(asset);
+  const viaSite = () => {
+    const origin = process.env.IMGPROXY_SITE_SOURCE_URL?.replace(/\/$/, "");
+    const stable = stableAssetUrl(asset);
+    return origin ? `${origin}${stable.slice(siteUrl().length)}` : stable;
+  };
+  if ("storageId" in ref) {
+    const original = await ctx.storage.getUrl(ref.storageId);
+    if (!original) return viaSite();
+    return sourceUrl ? `${sourceUrl.replace(/\/$/, "")}${new URL(original).pathname}` : original;
+  }
+  if (process.env.R2_PUBLIC_URL) return (await fileUrl(ctx, ref, { public: true })) ?? viaSite();
+  if (process.env.IMGPROXY_USE_S3 === "true") return `s3://${r2().config.bucket}/${ref.objectKey}`;
+  return viaSite();
 }
 
 /**
  * Where a verified signed request with a transform goes: imgproxy, fetching the original
  * through a short-lived signed URL (`IMGPROXY_SITE_SOURCE_URL` replaces the site's origin, for
- * an imgproxy that reaches the deployment under another name). Null without imgproxy.
+ * an imgproxy that reaches the deployment under another name). Null without imgproxy, or when
+ * the original is over the transform limits.
  */
 export async function privateTransformUrl(
   ctx: QueryCtx,
@@ -240,7 +308,7 @@ export async function privateTransformUrl(
   transform: ImageTransform,
 ): Promise<string | null> {
   const settings = imgproxySettings();
-  if (!settings) return null;
+  if (!settings || transformSourceProblemOf(asset)) return null;
   const source = await signedAssetUrl(ctx, asset, { ttlSeconds: SOURCE_URL_TTL_SECONDS });
   if (!source) return null;
   const origin = process.env.IMGPROXY_SITE_SOURCE_URL?.replace(/\/$/, "");

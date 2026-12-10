@@ -4,6 +4,7 @@ import {
   MAX_HIERARCHY_DEPTH,
   MAX_INDEXED_STRING_LENGTH,
   type ModelDef,
+  pathSegment,
 } from "@tessera/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -22,7 +23,8 @@ import { fail } from "./errors";
  * - `sys:ancestor` (neutral document): one row per ancestor id, for `_descendants_of`;
  * - `sys:path` (the documents holding the slug field): `/a/b/c` from the slugs of the ancestors
  *   and the entry, read in the same stage and locale. An entry has a path in a stage only when
- *   it and every ancestor are in that stage with a slug.
+ *   it and every ancestor are in that stage with a slug. A templated slug that is itself a path
+ *   (`guides/install`) gives its last segment, so the tree alone decides the path's depth.
  * When an entry's path changes or it moves, its descendants' rows are rebuilt in batches
  * (convex/hierarchy.ts `rebuildSubtree`), so their paths catch up within moments.
  */
@@ -154,11 +156,11 @@ async function documentPath(
       .unique();
     const slug = ancestorDoc?.data[slugFieldId];
     if (typeof slug !== "string" || slug === "") return null;
-    slugs.push(slug);
+    slugs.push(pathSegment(slug));
   }
   const own = doc.data[slugFieldId];
   if (typeof own !== "string" || own === "") return null;
-  const path = joinPath([...slugs, own]);
+  const path = joinPath([...slugs, pathSegment(own)]);
   return path.length <= MAX_INDEXED_STRING_LENGTH ? path : null;
 }
 

@@ -167,21 +167,6 @@ export async function setLocales(
   });
 }
 
-/**
- * Deletes an asset's file unless another asset row still uses it: cloned environments share
- * their source's files (convex/environmentClones.ts).
- */
-export async function deleteFileIfUnused(
-  ctx: MutationCtx,
-  storageId: Id<"_storage">,
-): Promise<void> {
-  const other = await ctx.db
-    .query("assets")
-    .withIndex("by_storage", (q) => q.eq("storageId", storageId))
-    .first();
-  if (!other) await ctx.storage.delete(storageId);
-}
-
 /** An alias as clients see it: its name, and the apiIds it points at and pointed at before. */
 export interface AliasView {
   id: Id<"environmentAliases">;

@@ -21,6 +21,14 @@ export function hierarchySlugField(model: ModelDef): FieldDef | undefined {
   return model.fields.find((field) => field.type === "slug" && !field.list);
 }
 
+/**
+ * A slug's part in a path: its last segment. Templated slugs can be paths themselves
+ * (`guides/install`); in a hierarchy the ancestors build the path, so only `install` counts.
+ */
+export function pathSegment(slug: string): string {
+  return slug.slice(slug.lastIndexOf("/") + 1);
+}
+
 /** `/docs/guides/install` from the slugs of the ancestors (root first) and the entry. */
 export function joinPath(slugs: readonly string[]): string {
   return `/${slugs.join("/")}`;

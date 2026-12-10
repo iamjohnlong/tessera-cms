@@ -18,6 +18,11 @@ export const validationsV = v.object({
       message: v.optional(v.string()),
     }),
   ),
+  /**
+   * FS-07: custom validators (`cvl_…`, docs/CUSTOM-VALIDATORS.md) the value must pass, run in
+   * the server's sandbox on save and/or publish as each validator says.
+   */
+  custom: v.optional(v.array(v.string())),
 });
 
 /**
@@ -41,17 +46,52 @@ export const fieldConditionV = v.object({
   rules: v.array(fieldConditionRuleV),
 });
 
+/**
+ * Asset fields (FS-03/FT-16): what a file must be like, checked by the API on every write.
+ * Sizes are bytes; dimensions are pixels and apply to images (a file without dimensions fails
+ * them). `aspectRatio` is `width:height`, like `16:9`, matched within 1%.
+ */
+export const assetRulesV = v.object({
+  minBytes: v.optional(v.number()),
+  maxBytes: v.optional(v.number()),
+  minWidth: v.optional(v.number()),
+  maxWidth: v.optional(v.number()),
+  minHeight: v.optional(v.number()),
+  maxHeight: v.optional(v.number()),
+  aspectRatio: v.optional(v.string()),
+});
+
 export const fieldConfigV = v.object({
   allowedModelIds: v.optional(v.array(v.string())),
   allowedComponentIds: v.optional(v.array(v.string())),
   enumerationId: v.optional(v.string()),
   slugSourceFieldId: v.optional(v.string()),
+  /**
+   * Slug fields (FT-04, slugTemplate.ts): the slug is built from other fields, by field id, like
+   * `{fld_a.fld_b}/{fld_c}`; a dotted path reads a field of the entry a single reference points
+   * to. Used instead of `slugSourceFieldId`.
+   */
+  slugTemplate: v.optional(v.string()),
+  /**
+   * JSON fields (FT-09): a JSON Schema (as JSON text, since Convex keys can't start with `$`) the
+   * value must match, on every write.
+   */
+  jsonSchema: v.optional(v.string()),
+  /** Code fields (FT-19): the language, one of CODE_LANGUAGES; absent: plaintext. */
+  codeLanguage: v.optional(v.string()),
+  /** Asset fields: size and dimension rules for the file. */
+  assetRules: v.optional(assetRulesV),
   /** Conditional fields: the field shows in the editor (and is validated) only when this holds. */
   showWhen: v.optional(fieldConditionV),
   /** Conditional fields: the field is required to publish when this holds (and it's shown). */
   requiredWhen: v.optional(fieldConditionV),
-  /** Asset fields: MIME types an asset may have, exact or with a wildcard subtype (`image/*`). */
+  /**
+   * Asset fields: MIME types an asset may have, exact or with a wildcard subtype (`image/*`).
+   * Rich text fields with `allowAssetEmbeds`: the file types embedded assets may have.
+   */
   allowedMimeTypes: v.optional(v.array(v.string())),
+  /** Rich text fields: assets of the library may be embedded (docs/RICH-TEXT.md). */
+  allowAssetEmbeds: v.optional(v.boolean()),
   /** Taxonomy fields: the taxonomy (`tax_…`) whose terms the field takes. */
   taxonomyId: v.optional(v.string()),
   /** Taxonomy fields: only terms without children may be picked. */
@@ -83,6 +123,20 @@ export const fieldDefV = v.object({
   apiId: v.string(),
   displayName: v.string(),
   description: v.optional(v.string()),
+  /** FS-06: the hint the Studio shows in the empty input. */
+  placeholder: v.optional(v.string()),
+  /**
+   * FS-06: what AI Assist and content agents are told about the field; they fall back to the
+   * description (the editors' help text) when it's absent.
+   */
+  aiInstructions: v.optional(v.string()),
+  /**
+   * FS-08: the field is on its way out. The GraphQL field gets `@deprecated(reason:)`, OpenAPI
+   * `deprecated: true`, and the Studio warns about it. Absent when false.
+   */
+  deprecated: v.optional(v.boolean()),
+  /** FS-08: why, and what to use instead; only on deprecated fields. */
+  deprecationReason: v.optional(v.string()),
   type: fieldTypeV,
   list: v.boolean(),
   required: v.boolean(),
@@ -182,6 +236,7 @@ export const schemaSnapshotV = v.object({
 
 export type Validations = Infer<typeof validationsV>;
 export type FieldConfig = Infer<typeof fieldConfigV>;
+export type AssetRules = Infer<typeof assetRulesV>;
 export type Visibility = Infer<typeof visibilityV>;
 export type FieldDef = Infer<typeof fieldDefV>;
 export type FieldGroupKind = Infer<typeof fieldGroupKindV>;

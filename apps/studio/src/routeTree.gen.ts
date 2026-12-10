@@ -16,6 +16,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedOrganizationRouteImport } from './routes/_authed/organization'
 import { Route as AuthedInviteSecretRouteImport } from './routes/_authed/invite.$secret'
+import { Route as AuthedOauthAuthorizeRouteImport } from './routes/_authed/oauth.authorize'
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
 import { Route as AuthedProjectsSlugRouteImport } from './routes/_authed/projects/$slug'
 import { Route as AuthedProjectsSlugIndexRouteImport } from './routes/_authed/projects/$slug/index'
@@ -68,6 +69,11 @@ const AuthedOrganizationRoute = AuthedOrganizationRouteImport.update({
 const AuthedInviteSecretRoute = AuthedInviteSecretRouteImport.update({
   id: '/invite/$secret',
   path: '/invite/$secret',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedOauthAuthorizeRoute = AuthedOauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedProjectsIndexRoute = AuthedProjectsIndexRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthedAccountRoute
   '/organization': typeof AuthedOrganizationRoute
   '/invite/$secret': typeof AuthedInviteSecretRoute
+  '/oauth/authorize': typeof AuthedOauthAuthorizeRoute
   '/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/projects/': typeof AuthedProjectsIndexRoute
   '/projects/$slug/activity': typeof AuthedProjectsSlugActivityRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/organization': typeof AuthedOrganizationRoute
   '/': typeof AuthedIndexRoute
   '/invite/$secret': typeof AuthedInviteSecretRoute
+  '/oauth/authorize': typeof AuthedOauthAuthorizeRoute
   '/projects': typeof AuthedProjectsIndexRoute
   '/projects/$slug/activity': typeof AuthedProjectsSlugActivityRoute
   '/projects/$slug/assets': typeof AuthedProjectsSlugAssetsRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/_authed/organization': typeof AuthedOrganizationRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/invite/$secret': typeof AuthedInviteSecretRoute
+  '/_authed/oauth/authorize': typeof AuthedOauthAuthorizeRoute
   '/_authed/projects/$slug': typeof AuthedProjectsSlugRouteWithChildren
   '/_authed/projects/': typeof AuthedProjectsIndexRoute
   '/_authed/projects/$slug/activity': typeof AuthedProjectsSlugActivityRoute
@@ -271,6 +280,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/organization'
     | '/invite/$secret'
+    | '/oauth/authorize'
     | '/projects/$slug'
     | '/projects/'
     | '/projects/$slug/activity'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/organization'
     | '/'
     | '/invite/$secret'
+    | '/oauth/authorize'
     | '/projects'
     | '/projects/$slug/activity'
     | '/projects/$slug/assets'
@@ -325,6 +336,7 @@ export interface FileRouteTypes {
     | '/_authed/organization'
     | '/_authed/'
     | '/_authed/invite/$secret'
+    | '/_authed/oauth/authorize'
     | '/_authed/projects/$slug'
     | '/_authed/projects/'
     | '/_authed/projects/$slug/activity'
@@ -401,6 +413,13 @@ declare module '@tanstack/solid-router' {
       path: '/invite/$secret'
       fullPath: '/invite/$secret'
       preLoaderRoute: typeof AuthedInviteSecretRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/oauth/authorize': {
+      id: '/_authed/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof AuthedOauthAuthorizeRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/projects/': {
@@ -593,6 +612,7 @@ interface AuthedRouteChildren {
   AuthedOrganizationRoute: typeof AuthedOrganizationRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedInviteSecretRoute: typeof AuthedInviteSecretRoute
+  AuthedOauthAuthorizeRoute: typeof AuthedOauthAuthorizeRoute
   AuthedProjectsSlugRoute: typeof AuthedProjectsSlugRouteWithChildren
   AuthedProjectsIndexRoute: typeof AuthedProjectsIndexRoute
 }
@@ -602,6 +622,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedOrganizationRoute: AuthedOrganizationRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedInviteSecretRoute: AuthedInviteSecretRoute,
+  AuthedOauthAuthorizeRoute: AuthedOauthAuthorizeRoute,
   AuthedProjectsSlugRoute: AuthedProjectsSlugRouteWithChildren,
   AuthedProjectsIndexRoute: AuthedProjectsIndexRoute,
 }

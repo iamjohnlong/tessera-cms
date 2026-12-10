@@ -38,7 +38,7 @@ function memoryKv() {
 
 type OriginReply = Response | Error | ((request: Request) => Response);
 
-function setup(options: { kv?: boolean } = {}) {
+function setup(options: { kv?: boolean; proxySecret?: string } = {}) {
   const cache = new MemoryCache();
   const kv = memoryKv();
   let now = Date.UTC(2026, 11, 8, 12);
@@ -49,6 +49,7 @@ function setup(options: { kv?: boolean } = {}) {
   const env = {
     ORIGIN_URL: ORIGIN,
     PURGE_SECRET: SECRET,
+    ...(options.proxySecret ? { PROXY_SECRET: options.proxySecret } : {}),
     ...(options.kv === false ? {} : { PURGE_TAGS: kv as unknown as KVNamespace }),
   } satisfies Env;
   const ctx = {
@@ -106,6 +107,22 @@ const publicRead = (body: string, tags = "p:1,e:1,m:post,entry:a", etag = `"${bo
   });
 
 describe("edge cache", () => {
+  it("tells the origin the client's address only with the proxy secret", async () => {
+    const spoofed = {
+      "CF-Connecting-IP": "203.0.113.5",
+      "X-Tessera-Client-IP": "10.0.0.1",
+      "X-Tessera-Proxy-Secret": "guess",
+    };
+    const plain = setup();
+    await plain.get("/graphql?query=1", spoofed);
+    expect(plain.requests[0]?.headers.get("X-Tessera-Client-IP")).toBeNull();
+    expect(plain.requests[0]?.headers.get("X-Tessera-Proxy-Secret")).toBeNull();
+    const vouching = setup({ proxySecret: "s3cret" });
+    await vouching.get("/graphql?query=1", spoofed);
+    expect(vouching.requests[0]?.headers.get("X-Tessera-Client-IP")).toBe("203.0.113.5");
+    expect(vouching.requests[0]?.headers.get("X-Tessera-Proxy-Secret")).toBe("s3cret");
+  });
+
   it("serves a fresh copy from the cache, then a stale one while it refreshes", async () => {
     const edge = setup();
     edge.origin(publicRead("v1"));

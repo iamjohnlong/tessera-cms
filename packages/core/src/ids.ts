@@ -15,6 +15,8 @@ export type IdPrefix =
   | "tax"
   | "trm"
   | "rsc"
+  // A custom validator (FS-07, docs/CUSTOM-VALIDATORS.md).
+  | "cvl"
   | "cmp";
 
 /** Stable id for a schema element or component item: `${prefix}_` plus 12 chars of [a-z0-9]. */
@@ -61,6 +63,9 @@ export const RESERVED_MODEL_API_IDS: readonly string[] = [
   "DateTime",
   "Json",
   "Location",
+  // Color fields' output types (FT-10).
+  "Color",
+  "ColorRgba",
   "RichText",
   "Assets",
   "AssetTransform",
@@ -74,4 +79,13 @@ export const RESERVED_MODEL_API_IDS: readonly string[] = [
   "Changes",
   // Taxonomy fields resolve to this shared type (docs/TAXONOMIES.md).
   "TaxonomyTerm",
+  // Connections and entry versions (API-01, PUB-03): their shared types.
+  "PageInfo",
+  "Aggregate",
+  "EntryVersion",
+  "EntryVersionData",
+  // Geo queries on location fields (docs/GEO.md): their input types.
+  "LocationInput",
+  "LocationDistanceInput",
+  "LocationBoundsInput",
 ];

@@ -1,5 +1,6 @@
 import { isComponentValue, type StoredData } from "./entryData";
 import { newId } from "./ids";
+import { mapRichTextComponents } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 /**
@@ -63,8 +64,9 @@ export function isSharedComponentField(field: Pick<FieldDef, "type" | "localized
 }
 
 /**
- * Gives every component item without an id a new one (`cmp_…`), at any depth; ids already
- * there are kept. Works on entry-shaped data (stored or merged), not on overlays.
+ * Gives every component item without an id a new one (`cmp_…`), at any depth, including items
+ * embedded in rich text; ids already there are kept. Works on entry-shaped data (stored or
+ * merged), not on overlays.
  */
 export function withItemIds(
   model: ModelDef,
@@ -74,7 +76,23 @@ export function withItemIds(
 ): StoredData {
   const result: StoredData = { ...data };
   for (const field of model.fields) {
-    if (field.type !== "component" || !(field.id in data)) continue;
+    if (!(field.id in data)) continue;
+    if (field.type === "richText") {
+      result[field.id] = mapItems(field, data[field.id], (item) =>
+        mapRichTextComponents(item, (embedded) => {
+          const component = componentOf(snapshot, embedded.component);
+          return {
+            ...embedded,
+            id: embedded.id ?? makeId(),
+            data: component
+              ? withItemIds(component, snapshot, embedded.data, makeId)
+              : embedded.data,
+          };
+        }),
+      );
+      continue;
+    }
+    if (field.type !== "component") continue;
     result[field.id] = mapItems(field, data[field.id], (item) => {
       if (!isComponentValue(item)) return item;
       const component = componentOf(snapshot, item.component);

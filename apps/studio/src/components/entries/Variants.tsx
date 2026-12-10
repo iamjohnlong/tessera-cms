@@ -26,6 +26,7 @@ import { LockedFields } from "./contentAccess";
 import { FieldSection } from "./FieldGroups";
 import { FieldInput } from "./FieldInput";
 import { type FormValues, toData, toFormValues } from "./formValues";
+import { PublishIssues, recordPublishFailure } from "./PublishIssues";
 
 /**
  * Entry variants in the editor (PERS-01, docs/VARIANTS.md): a switcher between the entry and its
@@ -253,6 +254,8 @@ export function VariantEditor(props: {
   locale: string;
   /** The entry's draft as the form shows it. */
   baseValues: () => FormValues;
+  /** Opens the entry, and this variant, in another locale. */
+  onLocaleChange: (locale: string) => void;
 }) {
   const list = useQuery(() =>
     convexQuery(api.variants.list, { entryId: props.entryId, locale: props.locale }),
@@ -286,6 +289,7 @@ function VariantForm(props: {
   model: ModelDef;
   locale: string;
   baseValues: () => FormValues;
+  onLocaleChange: (locale: string) => void;
   variant: Variant;
   max: number;
 }) {
@@ -356,10 +360,13 @@ function VariantForm(props: {
       if (!(await save())) return;
       try {
         await publish({ variantId: props.variant.id });
+        recordPublishFailure(props.variant.id, null);
         toast("Variant published", { description: variantLabel(props.variant) });
       } catch (cause) {
         const appError = toAppError(cause);
-        form.setErrors(fieldErrorsOf(appError));
+        // Every problem that blocked it, in every locale (PUB-08): this locale's on its fields.
+        recordPublishFailure(props.variant.id, appError);
+        form.setErrors(fieldErrorsOf(appError, props.locale));
         toast("Couldn't publish the variant", { description: appError.message });
       }
     });
@@ -415,6 +422,16 @@ function VariantForm(props: {
       }}
     >
       <legend class="sr-only">Variant {variantLabel(props.variant)}</legend>
+      <PublishIssues
+        id={props.variant.id}
+        locale={props.locale}
+        languageOf={(code) =>
+          workspace().environment.locales.find((locale) => locale.code === code)?.displayName ??
+          code
+        }
+        onLocaleChange={(locale) => props.onLocaleChange(locale)}
+        setErrors={(errors) => form.setErrors(errors)}
+      />
       <Card
         title={variantLabel(props.variant)}
         description={

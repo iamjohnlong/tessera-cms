@@ -1,9 +1,10 @@
 import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera/core";
-import { DRAFT_STAGE, schemaOpV } from "@tessera/core";
-import { v } from "convex/values";
+import { ASSET_KINDS, DRAFT_STAGE, schemaOpV } from "@tessera/core";
+import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
+import { scopeFor } from "./oauth";
 import { collectionOf } from "./restApi";
 
 /**
@@ -13,7 +14,7 @@ import { collectionOf } from "./restApi";
  * other client; schema changes are only proposed, as draft changesets for a person to apply.
  */
 
-const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "tessera", version: "0.1.0" };
 
 interface Message {
@@ -71,6 +72,9 @@ class ToolError extends Error {}
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
+/** A tool's successful result, as JSON. */
+const ok = (value: unknown) => ({ status: 200, body: JSON.stringify(value) });
+
 /** The `locale` a write is made in, as a query parameter. */
 function localeParams(args: Json): Record<string, string> {
   const locale = text(args.locale);
@@ -112,6 +116,7 @@ const write = (
 ) =>
   session.ctx.runMutation(internal.rest.write, {
     token: session.token,
+    audience: "mcp",
     method,
     path,
     params,
@@ -148,6 +153,11 @@ function describeSchema(snapshot: SchemaSnapshot) {
           ? { group: model.groups?.find((group) => group.id === field.groupId)?.apiId }
           : {}),
         ...(field.description ? { description: field.description } : {}),
+        // FS-06/FS-08: what agents should know about the field, and whether to stop using it.
+        ...(field.aiInstructions ? { aiInstructions: field.aiInstructions } : {}),
+        ...(field.deprecated
+          ? { deprecated: field.deprecationReason ?? "No longer supported." }
+          : {}),
         ...(field.list ? { list: true } : {}),
         ...(field.required ? { required: true } : {}),
         ...(field.unique ? { unique: true } : {}),
@@ -263,6 +273,7 @@ const TOOLS: Tool[] = [
     run: async (session, args) =>
       session.ctx.runQuery(internal.rest.read, {
         token: session.token,
+        audience: "mcp",
         path: { collection: collectionOf(modelOf(session, args)) },
         params: readParams(args),
       }),
@@ -287,6 +298,7 @@ const TOOLS: Tool[] = [
       const id = text(args.id);
       return session.ctx.runQuery(internal.rest.read, {
         token: session.token,
+        audience: "mcp",
         path: { collection: collectionOf(model), ...(id ? { id } : {}) },
         params: readParams(args),
       });
@@ -386,7 +398,7 @@ const TOOLS: Tool[] = [
   {
     name: "move_entry_step",
     description:
-      "Moves an entry to a step of its model's review workflow (by the step's API ID, e.g. IN_REVIEW), with an optional comment. Steps that publish publish the draft in the same move; it fails if the move isn't allowed or the draft can't be published.",
+      "Moves an entry to a step of its model's review workflow (by the step's API ID, e.g. IN_REVIEW), with an optional comment. Steps that publish publish the draft in the same move; it fails if the move isn't allowed or the draft can't be published. Workflows that move each locale on its own need `locales` (the locale codes to move; each is published alone when its step publishes); other workflows refuse it.",
     permission: "content:update",
     inputSchema: {
       type: "object",
@@ -395,6 +407,12 @@ const TOOLS: Tool[] = [
         id: idArg,
         step: { type: "string", description: "The target step's API ID." },
         comment: { type: "string", description: "Why, shown in the entry's workflow history." },
+        locales: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            'Per-locale workflows: the locales to move (e.g. ["de"]). Required there, refused by other workflows.',
+        },
       },
       required: ["model", "step"],
     },
@@ -407,6 +425,7 @@ const TOOLS: Tool[] = [
         {
           step: text(args.step) ?? "",
           ...(text(args.comment) ? { comment: args.comment } : {}),
+          ...(Array.isArray(args.locales) ? { locales: args.locales } : {}),
         },
       ),
   },
@@ -446,6 +465,240 @@ const TOOLS: Tool[] = [
       });
     },
   },
+  {
+    name: "list_releases",
+    description:
+      "The environment's releases (groups of publishes and unpublishes that run together, now or at a set time), newest first, with their items, status and errors.",
+    permission: "content:read",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["open", "scheduled", "running", "done", "failed", "partial"],
+        },
+      },
+    },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runQuery(internal.mcpTools.listReleases, {
+          token: session.token,
+          ...(text(args.status) ? { status: text(args.status) } : {}),
+        }),
+      ),
+  },
+  {
+    name: "create_release",
+    description: "Creates an open release to collect entries in; add them with add_to_release.",
+    permission: "content:publish",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        description: { type: "string" },
+        allowBatched: {
+          type: "boolean",
+          description:
+            "Let a release too large for one transaction (about 500 entries) run in batches, without atomicity.",
+        },
+      },
+      required: ["name"],
+    },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runMutation(internal.mcpTools.createReleaseAs, {
+          token: session.token,
+          name: text(args.name) ?? "",
+          ...(text(args.description) ? { description: text(args.description) } : {}),
+          ...(typeof args.allowBatched === "boolean" ? { allowBatched: args.allowBatched } : {}),
+        }),
+      ),
+  },
+  {
+    name: "add_to_release",
+    description:
+      "Adds entries (by id, up to 100) to a release with one action: publish them to a stage, or unpublish them from it (PUBLISHED by default), in every locale or the ones given. An entry already in the release has its action replaced.",
+    permission: "content:publish",
+    inputSchema: {
+      type: "object",
+      properties: {
+        release: { type: "string", description: "The release's id." },
+        entries: { type: "array", items: { type: "string" }, description: "Entry ids." },
+        action: { type: "string", enum: ["publish", "unpublish"] },
+        stage: { type: "string", description: "PUBLISHED by default; never DRAFT." },
+        locales: { type: "array", items: { type: "string" } },
+      },
+      required: ["release", "entries", "action"],
+    },
+    run: async (session, args) => {
+      const entries = Array.isArray(args.entries)
+        ? args.entries.filter((id): id is string => typeof id === "string")
+        : [];
+      if (args.action !== "publish" && args.action !== "unpublish") {
+        throw new ToolError('`action` is "publish" or "unpublish".');
+      }
+      return ok(
+        await session.ctx.runMutation(internal.mcpTools.addToRelease, {
+          token: session.token,
+          releaseId: text(args.release) ?? "",
+          entryIds: entries,
+          action: args.action,
+          ...(text(args.stage) ? { stage: text(args.stage) } : {}),
+          ...(Array.isArray(args.locales)
+            ? { locales: args.locales.filter((code): code is string => typeof code === "string") }
+            : {}),
+        }),
+      );
+    },
+  },
+  {
+    name: "schedule_release",
+    description:
+      "Schedules a release to run at a time (ISO 8601, e.g. 2027-01-15T09:00:00Z); scheduling again moves it. It runs with this connection's permissions.",
+    permission: "content:publish",
+    inputSchema: {
+      type: "object",
+      properties: {
+        release: { type: "string" },
+        runAt: { type: "string", description: "ISO 8601 date and time, in the future." },
+        timezone: {
+          type: "string",
+          description: "IANA time zone to show it in, e.g. Europe/Berlin.",
+        },
+      },
+      required: ["release", "runAt"],
+    },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runMutation(internal.mcpTools.scheduleReleaseAs, {
+          token: session.token,
+          releaseId: text(args.release) ?? "",
+          runAt: text(args.runAt) ?? "",
+          ...(text(args.timezone) ? { timezone: text(args.timezone) } : {}),
+        }),
+      ),
+  },
+  {
+    name: "run_release",
+    description:
+      "Runs a release now. It runs in the background: list_releases shows when it's done and any item that failed.",
+    permission: "content:publish",
+    inputSchema: {
+      type: "object",
+      properties: { release: { type: "string" } },
+      required: ["release"],
+    },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runMutation(internal.mcpTools.runReleaseAs, {
+          token: session.token,
+          releaseId: text(args.release) ?? "",
+        }),
+      ),
+  },
+  {
+    name: "list_assets",
+    description:
+      "Lists or searches the asset library, newest first: `search` matches file names, titles, alt texts and tags. Each asset has its id (for asset fields), URL, size, dimensions, alt texts and titles by locale, folder and tags.",
+    permission: "content:read",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string" },
+        kind: { type: "string", enum: [...ASSET_KINDS] },
+        folder: {
+          type: "string",
+          description: 'A folder path like "Marketing/Banners"; "" for the root.',
+        },
+        tags: { type: "array", items: { type: "string" }, description: "Any of these tags." },
+        first: { type: "number", description: "How many, at most 100 (25 by default)." },
+      },
+    },
+    run: async (session, args) => {
+      const kind = ASSET_KINDS.find((candidate) => candidate === args.kind);
+      return ok(
+        await session.ctx.runQuery(internal.mcpTools.listAssets, {
+          token: session.token,
+          ...(text(args.search) ? { search: text(args.search) } : {}),
+          ...(kind ? { kind } : {}),
+          ...(typeof args.folder === "string" ? { folder: args.folder } : {}),
+          ...(Array.isArray(args.tags)
+            ? { tags: args.tags.filter((tag): tag is string => typeof tag === "string") }
+            : {}),
+          ...(typeof args.first === "number" ? { first: args.first } : {}),
+        }),
+      );
+    },
+  },
+  {
+    name: "get_asset",
+    description: "Reads one asset by id.",
+    permission: "content:read",
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runQuery(internal.mcpTools.getAsset, {
+          token: session.token,
+          id: text(args.id) ?? "",
+        }),
+      ),
+  },
+  {
+    name: "upload_asset_from_url",
+    description:
+      "Downloads a file from a public http(s) URL into the asset library (up to 100 MB) and returns the asset; a file that's already there returns the existing asset with duplicate: true.",
+    permission: "content:create",
+    inputSchema: {
+      type: "object",
+      properties: {
+        url: { type: "string" },
+        folder: { type: "string", description: "An existing folder path to put it in." },
+      },
+      required: ["url"],
+    },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runAction(internal.mcpTools.uploadFromUrl, {
+          token: session.token,
+          url: text(args.url) ?? "",
+          ...(text(args.folder) ? { folder: text(args.folder) } : {}),
+        }),
+      ),
+  },
+  {
+    name: "update_asset",
+    description:
+      'Changes an asset\'s metadata: file name, alt text and title (in `locale`, the default locale if left out), tags (replacing them) or folder (a path; "" for the root). An empty alt or title removes it.',
+    permission: "content:update",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        fileName: { type: "string" },
+        locale: localeArg,
+        alt: { type: "string" },
+        title: { type: "string" },
+        tags: { type: "array", items: { type: "string" } },
+        folder: { type: "string" },
+      },
+      required: ["id"],
+    },
+    run: async (session, args) =>
+      ok(
+        await session.ctx.runMutation(internal.mcpTools.updateAssetAs, {
+          token: session.token,
+          id: text(args.id) ?? "",
+          ...Object.fromEntries(
+            (["fileName", "locale", "alt", "title", "folder"] as const).flatMap((key) =>
+              typeof args[key] === "string" ? [[key, args[key]]] : [],
+            ),
+          ),
+          ...(Array.isArray(args.tags)
+            ? { tags: args.tags.filter((tag): tag is string => typeof tag === "string") }
+            : {}),
+        }),
+      ),
+  },
 ];
 
 const result = (id: Message["id"], value: unknown) => ({ jsonrpc: "2.0", id, result: value });
@@ -455,10 +708,19 @@ const failure = (id: Message["id"], code: number, message: string) => ({
   error: { code, message },
 });
 
+interface Reply {
+  jsonrpc: string;
+  id: Message["id"];
+  result?: unknown;
+  error?: { code: number; message: string };
+  /** Not sent: the OAuth access level a tool call lacked (see `handleMcp`). */
+  insufficientScope?: string;
+}
+
 async function handle(
   open: () => Promise<Session | { status: number; body: string }>,
   message: Message,
-) {
+): Promise<Reply> {
   const { id, method } = message;
   const params: Json =
     typeof message.params === "object" && message.params !== null
@@ -516,8 +778,14 @@ async function handle(
       const session = await open();
       if ("status" in session) return failure(id, -32001, JSON.parse(session.body).error.message);
       const tool = TOOLS.find((candidate) => candidate.name === params.name);
-      if (!tool || !session.permissions.includes(tool.permission)) {
-        return failure(id, -32602, `Unknown tool "${String(params.name)}"`);
+      if (!tool) return failure(id, -32602, `Unknown tool "${String(params.name)}"`);
+      if (!session.permissions.includes(tool.permission)) {
+        // OAuth clients step up their access level on this (lib/oauth.ts, handleMcp's caller).
+        const scope = scopeFor(tool.permission);
+        return {
+          ...failure(id, -32003, `${tool.name} needs ${tool.permission}, which this token lacks`),
+          insufficientScope: scope,
+        };
       }
       const args: Json =
         typeof params.arguments === "object" && params.arguments !== null
@@ -530,8 +798,16 @@ async function handle(
           isError: response.status >= 400,
         });
       } catch (cause) {
-        if (!(cause instanceof ToolError)) throw cause;
-        return result(id, { content: [{ type: "text", text: cause.message }], isError: true });
+        // Checks the tools' functions make (fail(): FORBIDDEN, VALIDATION_FAILED, …) go back to
+        // the agent like the REST API's errors, so it can correct itself.
+        const message =
+          cause instanceof ToolError
+            ? cause.message
+            : cause instanceof ConvexError
+              ? JSON.stringify({ error: cause.data })
+              : null;
+        if (message === null) throw cause;
+        return result(id, { content: [{ type: "text", text: message }], isError: true });
       }
     }
     default:
@@ -539,8 +815,15 @@ async function handle(
   }
 }
 
-/** Answers one HTTP request to `/mcp`: a message or a batch, given a valid token. */
-export async function handleMcp(ctx: ActionCtx, token: string, body: unknown) {
+/**
+ * Answers one HTTP request to `/mcp`: a message or a batch, given a valid token. `insufficientScope`
+ * is the access level a single tool call lacked, for the HTTP layer's 403 challenge.
+ */
+export async function handleMcp(
+  ctx: ActionCtx,
+  token: string,
+  body: unknown,
+): Promise<{ reply: unknown; insufficientScope?: string }> {
   let session: Promise<Session | { status: number; body: string }> | undefined;
   // The token and schema load once per request, and only when a message needs them.
   const open = () => {
@@ -558,9 +841,10 @@ export async function handleMcp(ctx: ActionCtx, token: string, body: unknown) {
     }
     const message: Message = raw;
     // Notifications (no id) get no reply.
-    const reply = await handle(open, message);
+    const { insufficientScope, ...reply } = await handle(open, message);
     if (message.id !== undefined) replies.push(reply);
+    if (insufficientScope && !Array.isArray(body)) return { reply, insufficientScope };
   }
-  if (replies.length === 0) return null;
-  return Array.isArray(body) ? replies : replies[0];
+  if (replies.length === 0) return { reply: null };
+  return { reply: Array.isArray(body) ? replies : replies[0] };
 }

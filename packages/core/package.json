@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cfworker/json-schema": "catalog:",
     "convex": "catalog:"
   },
   "devDependencies": {

@@ -1,13 +1,19 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RemoteSettings } from "@tessera/management";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
-import type { RemoteSettings } from "./api";
 import { printConfig } from "./codegen";
 import { ConfigError, type TesseraConfig } from "./config";
 import { loadConfig } from "./load";
-import { planSettings, settingsToConfig, sha256Hex } from "./settings";
+import {
+  planSettings,
+  settingsToConfig,
+  sha256Hex,
+  validatorIdsOf,
+  withValidatorIds,
+} from "./settings";
 
 const folders: string[] = [];
 afterEach(async () => {
@@ -35,6 +41,7 @@ const live: RemoteSettings = {
     webhooks: "h-webhooks",
     workflows: "h-workflows",
     previewUrls: "h-preview",
+    validators: "h-validators",
   },
   settings: {
     locales: {
@@ -112,6 +119,14 @@ const live: RemoteSettings = {
     ],
     previewUrls: [
       { id: "pv_1", modelId: "mdl_post", name: "Site", template: "https://site.test/{slug}" },
+    ],
+    validators: [
+      {
+        id: "cvl_aaaaaaaaaaaa",
+        name: "No shouting",
+        source: "export const validate = (value: string) => value !== value.toUpperCase();",
+        runOn: { draft: false, publish: true },
+      },
     ],
   },
   systemRoles: ["owner", "admin", "developer", "editor", "contributor", "viewer"],
@@ -262,6 +277,85 @@ describe("settings as code", () => {
         ],
       }),
     ).toThrow('no API token "Missing"');
+  });
+
+  it("creates, changes and prunes validators; fields name new ones by name", async () => {
+    const pulled = await load(printConfig(blogSnapshot, settingsToConfig(live, blogSnapshot)));
+    expect(pulled.validators).toEqual([
+      {
+        id: "cvl_aaaaaaaaaaaa",
+        name: "No shouting",
+        source: "export const validate = (value: string) => value !== value.toUpperCase();",
+        runOn: { draft: false, publish: true },
+      },
+    ]);
+    const validators = [
+      { name: "No shouting", source: "export const validate = () => true" },
+      { name: "ISBN", source: "export const validate = () => true", description: "Check digit" },
+    ];
+    const ids = validatorIdsOf(validators, live.settings.validators);
+    const isbnId = ids.get("ISBN");
+    expect(ids.get("No shouting")).toBe("cvl_aaaaaaaaaaaa");
+    expect(isbnId).toMatch(/^cvl_[a-z0-9]{12}$/);
+
+    const planned = planSettings({
+      config: { validators, prune: { validators: true } },
+      remote: live,
+      snapshot: blogSnapshot,
+      env: {},
+      requireSecrets: false,
+      validatorIds: ids,
+    });
+    expect(planned.changes).toEqual([
+      {
+        section: "validators",
+        action: "update",
+        id: "cvl_aaaaaaaaaaaa",
+        name: "No shouting",
+        source: "export const validate = () => true",
+        runOn: { draft: true, publish: true },
+      },
+      {
+        section: "validators",
+        action: "create",
+        id: isbnId,
+        name: "ISBN",
+        description: "Check digit",
+        source: "export const validate = () => true",
+        runOn: { draft: true, publish: true },
+      },
+    ]);
+    expect(planned.lines).toEqual([
+      '~ validator "No shouting": source, runOn',
+      '+ validator "ISBN"',
+    ]);
+    expect(planned.base).toEqual({ validators: "h-validators" });
+
+    const [post] = withValidatorIds(
+      [
+        {
+          apiId: "Post",
+          fields: [
+            {
+              apiId: "isbn",
+              type: "string",
+              validations: { custom: ["ISBN", "cvl_bbbbbbbbbbbb"] },
+            },
+          ],
+        },
+      ],
+      ids,
+    );
+    expect(post?.fields[0]?.validations?.custom).toEqual([isbnId, "cvl_bbbbbbbbbbbb"]);
+
+    const pruned = plan({ validators: [], prune: { validators: true } });
+    expect(pruned.changes).toEqual([
+      { section: "validators", action: "remove", id: "cvl_aaaaaaaaaaaa" },
+    ]);
+    expect(pruned.destructive).toEqual(['- validator "No shouting"']);
+    expect(() =>
+      validatorIdsOf([{ id: "nope", name: "X", source: "" }], live.settings.validators),
+    ).toThrow("a validator id is cvl_");
   });
 
   it("keeps undeclared locales unless pruned, and plans the default locale", () => {

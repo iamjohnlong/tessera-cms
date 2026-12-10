@@ -16,21 +16,24 @@ import type {
   RemoteRole,
   RemoteSettings,
   RemoteStage,
+  RemoteValidator,
   RemoteWebhook,
   RemoteWorkflow,
   RemoteWorkflowStep,
   SettingsChange,
   SettingsSection,
-} from "./api";
+} from "@tessera/management";
 import {
   ConfigError,
   type ContentRuleInput,
   type LocalesInput,
+  type ModelInput,
   type PreviewUrlInput,
   type RoleInput,
   type SettingsConfig,
   type StageInput,
   type TesseraConfig,
+  type ValidatorInput,
   type WebhookInput,
   type WorkflowInput,
 } from "./config";
@@ -63,6 +66,49 @@ export interface PlanSettingsOptions {
   env: Record<string, string | undefined>;
   /** Fail on a `secretEnv` that isn't set (apply), rather than noting it (plan). */
   requireSecrets: boolean;
+  /** The config's validators' ids, by name (`validatorIdsOf`); made here when absent. */
+  validatorIds?: Map<string, string>;
+}
+
+const VALIDATOR_ID = /^cvl_[a-z0-9]{12}$/;
+
+/**
+ * The id of each validator the config declares, by its name: its `id`, the live validator of
+ * that name, or a new one. The schema and the settings of a plan use the same ids, so fields can
+ * name a validator the same plan creates.
+ */
+export function validatorIdsOf(
+  declared: readonly ValidatorInput[],
+  live: readonly RemoteValidator[],
+): Map<string, string> {
+  const ids = new Map<string, string>();
+  for (const [index, input] of declared.entries()) {
+    if (input.id !== undefined && !VALIDATOR_ID.test(input.id)) {
+      throw new ConfigError(`validators[${index}].id`, "a validator id is cvl_ and 12 of a-z0-9");
+    }
+    const name = input.name.trim();
+    const byName = live.find((item) => item.name.toLowerCase() === name.toLowerCase());
+    ids.set(name, input.id ?? byName?.id ?? newId("cvl"));
+  }
+  return ids;
+}
+
+/** `models` with the validators their fields name by name (`validations.custom`) as ids. */
+export function withValidatorIds(models: ModelInput[], ids: Map<string, string>): ModelInput[] {
+  return models.map((model) => ({
+    ...model,
+    fields: model.fields.map((field) =>
+      field.validations?.custom
+        ? {
+            ...field,
+            validations: {
+              ...field.validations,
+              custom: field.validations.custom.map((name) => ids.get(name) ?? name),
+            },
+          }
+        : field,
+    ),
+  }));
 }
 
 /** `IN_REVIEW` → "In review": the name a stage or step gets when the config leaves it out. */
@@ -447,8 +493,45 @@ export function planSettings(options: PlanSettingsOptions): SettingsPlan {
     }
   }
 
+  if (config.validators) {
+    assertDistinct(
+      config.validators.map((input) => input.name.trim().toLowerCase()),
+      "validators",
+    );
+    const ids = options.validatorIds ?? validatorIdsOf(config.validators, live.validators);
+    const matched = new Set<string>();
+    for (const input of config.validators) {
+      const name = input.name.trim();
+      const desired: RemoteValidator = {
+        id: ids.get(name) ?? newId("cvl"),
+        name,
+        ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+        source: input.source,
+        runOn: input.runOn ?? { draft: true, publish: true },
+      };
+      const current = live.validators.find((item) => item.id === desired.id);
+      if (!current) {
+        changes.push({ section: "validators", action: "create", ...desired });
+        lines.push(`+ validator ${quote(name)}`);
+        continue;
+      }
+      matched.add(current.id);
+      const keys = changedKeys({ ...current }, { ...desired });
+      if (keys.length > 0) {
+        changes.push({ section: "validators", action: "update", ...desired });
+        lines.push(`~ validator ${quote(current.name)}: ${keys.join(", ")}`);
+      }
+    }
+    if (prune.validators) {
+      for (const validator of live.validators.filter((item) => !matched.has(item.id))) {
+        removals.push({ section: "validators", action: "remove", id: validator.id });
+        removalLines.push(`- validator ${quote(validator.name)}`);
+      }
+    }
+  }
+
   // Deletions last, the things that refer to others first.
-  const order: SettingsSection[] = ["previewUrls", "workflows", "webhooks", "roles"];
+  const order: SettingsSection[] = ["previewUrls", "workflows", "webhooks", "roles", "validators"];
   const sortedRemovals = order.flatMap((section) =>
     removals.filter((change) => change.section === section),
   );
@@ -587,6 +670,7 @@ function desiredWorkflow(
       editable: step.editable ?? true,
       ...(returnTo === undefined ? {} : { returnToStepId: returnTo }),
       publishStages: [...new Set(step.publishStages ?? [])],
+      ...(step.locales ? { locales: [...new Set(step.locales)] } : {}),
     };
   });
   return {
@@ -594,6 +678,8 @@ function desiredWorkflow(
     modelIds: [...new Set(input.models.map((apiId) => names.model(apiId, path, true).id))],
     overrideRoleKeys: [...new Set((input.overrideRoles ?? []).map((role) => roleKey(role, path)))],
     steps,
+    ...(input.locales ? { locales: [...new Set(input.locales)] } : {}),
+    ...(input.perLocale ? { perLocale: true } : {}),
   };
 }
 
@@ -602,6 +688,15 @@ function desiredWorkflow(
  * out; webhook secrets can't be (write `secretEnv` by hand).
  */
 export function settingsToConfig(remote: RemoteSettings, snapshot: SchemaSnapshot): SettingsConfig {
+  const validators = remote.settings.validators.map(
+    ({ id, name, description, source, runOn }): ValidatorInput => ({
+      id,
+      name,
+      ...(description ? { description } : {}),
+      source,
+      ...(runOn.draft && runOn.publish ? {} : { runOn }),
+    }),
+  );
   const live = remote.settings;
   const model = (id: string) => snapshot.models.find((candidate) => candidate.id === id);
   const modelApiId = (id: string) => model(id)?.apiId ?? id;
@@ -703,7 +798,10 @@ export function settingsToConfig(remote: RemoteSettings, snapshot: SchemaSnapsho
               }
             : {}),
           ...(step.publishStages.length > 0 ? { publishStages: step.publishStages } : {}),
+          ...(step.locales ? { locales: step.locales } : {}),
         })),
+        ...(workflow.locales ? { locales: workflow.locales } : {}),
+        ...(workflow.perLocale ? { perLocale: true } : {}),
       }),
     ),
     previewUrls: live.previewUrls.map(
@@ -714,5 +812,6 @@ export function settingsToConfig(remote: RemoteSettings, snapshot: SchemaSnapsho
         template: url.template,
       }),
     ),
+    ...(validators.length > 0 ? { validators } : {}),
   };
 }

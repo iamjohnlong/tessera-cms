@@ -267,18 +267,29 @@ export async function resolveTaxonomyWhere(
       continue;
     }
     const key = keys.get(name);
-    if (key && "components" in key && isWhere(value)) {
-      const [only] = [...key.components.values()];
-      if (only && key.components.size === 1) {
+    // Component, reference and stage filters nest the filters of their components or models.
+    if (key?.target.kind === "stages" && isWhere(value)) {
+      resolved[name] = await resolveTaxonomyWhere(scope, key.target.keys, value);
+      continue;
+    }
+    const members =
+      key && "components" in key
+        ? key.components
+        : key && "references" in key
+          ? key.references
+          : null;
+    if (members && isWhere(value)) {
+      const [only] = [...members.values()];
+      if (only && members.size === 1) {
         resolved[name] = await resolveTaxonomyWhere(scope, only, value);
         continue;
       }
       const nested: Where = {};
-      for (const [component, filter] of Object.entries(value)) {
-        const componentKeys = key.components.get(component);
-        nested[component] =
-          componentKeys && isWhere(filter)
-            ? await resolveTaxonomyWhere(scope, componentKeys, filter)
+      for (const [member, filter] of Object.entries(value)) {
+        const memberKeys = members.get(member);
+        nested[member] =
+          memberKeys && isWhere(filter)
+            ? await resolveTaxonomyWhere(scope, memberKeys, filter)
             : filter;
       }
       resolved[name] = nested;

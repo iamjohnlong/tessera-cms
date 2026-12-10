@@ -6,6 +6,7 @@ Every environment serves its content over GraphQL. The schema is generated from 
 
 - **Endpoint:** `POST {CONVEX_SITE_URL}/graphql` (the Studio shows the full URL under **Settings → API tokens**). `GET` with `query`, `variables` and `operationName` URL parameters works too.
 - **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately. A token can also follow a custom role's [content rules and field access](./PERMISSIONS.md): entries it can't read are left out of results (so a page can come back short), and hidden fields are `null` in GraphQL and absent from REST.
+- **IP allowlist:** a token can be limited to IPv4/IPv6 addresses and CIDR ranges (**⋯ → Restrict IP addresses…**). Requests from elsewhere answer 403 `IP_NOT_ALLOWED`, and such a token can't run live queries. See [MANAGEMENT-API.md](./MANAGEMENT-API.md#ip-allowlists) for which client address counts behind proxies. Tokens are also created, listed and revoked over the [Management API](./MANAGEMENT-API.md).
 - **Aliases:** a token can follow an environment alias such as `production` instead of one environment; it then reads whatever environment the alias points at, also after a promotion or roll back. See [Environments](./ENVIRONMENTS.md#aliases-and-promotion).
 - **CORS:** any origin may call the API; it never uses cookies.
 
@@ -51,38 +52,102 @@ Sign-in attempts are limited per user by Convex Auth's password component (5 att
 
 For a model `Post` (plural `Posts`):
 
-| Field                                                         | Returns                                            |
-| ------------------------------------------------------------- | -------------------------------------------------- |
-| `post(where: PostWhereUniqueInput!, stage, locales, release)` | One entry by `id` or by a unique field, or `null`. |
-| `posts(where, orderBy, first, skip, stage, locales, release)` | A page of entries.                                 |
+| Field                                                                                        | Returns                                                         |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `post(where: PostWhereUniqueInput!, stage, locales, release)`                                | One entry by `id` or by a unique field, or `null`.              |
+| `posts(where, orderBy, first, last, skip, after, before, stage, locales, release)`           | A page of entries.                                              |
+| `postsConnection(where, orderBy, first, last, skip, after, before, stage, locales, release)` | A page as a Relay connection: `edges`, `pageInfo`, `aggregate`. |
 
 A singleton `Settings` gets one field, `settings(stage, locales, release)`.
 
 - **`release`** reads the stage as it will be once that release runs (the [release perspective](./PUBLISHING.md#release-perspective)): its publishes read from the draft, its unpublishes are hidden. It needs a token that can read `DRAFT`.
 - **`stage`** defaults to the token's default stage: `DRAFT` for preview tokens, `PUBLISHED` otherwise. The token must be allowed to read the stage. The `Stage` enum lists every stage of the environment, custom stages like `QA` included (see [Stages](./PUBLISHING.md#stages)).
-- **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. It defaults to the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`).
-- **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000.
+- **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. Without it, the `Tessera-Locales` request header's chain is read (`Tessera-Locales: de, en`), else the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`); the header takes either form, and an unknown code there answers 400 `BAD_REQUEST`.
+- **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000. **`last`** takes the last entries instead (not together with `first`), and **`after`** / **`before`** take cursors (see [Pagination](#pagination-and-connections)).
 - **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`, or with a [`_search`](#filters) filter the best matches first.
 - **`segments`** (once a model has [variants](./VARIANTS.md)) is the reader's segments by API ID, most specific first: entries with a published variant for one of them show its values. Entries of models with variants also have `variant` (the variant shown) and `variants(segments:)`.
 
+### Pagination and connections
+
+`postsConnection` returns the page Relay style, and the list field takes the same cursors:
+
+```graphql
+{
+  postsConnection(first: 10, orderBy: publishedOn_DESC, after: $cursor) {
+    edges {
+      cursor
+      node {
+        id
+        title
+      }
+    }
+    pageInfo {
+      hasNextPage
+      hasPreviousPage
+      startCursor
+      endCursor
+      pageSize
+    }
+    aggregate {
+      count
+      capped
+    }
+  }
+}
+```
+
+- Page forwards with `first` and `after: pageInfo.endCursor`, backwards with `last` and `before: pageInfo.startCursor`. `skip` counts from the cursor. A page knows whether entries lie on both sides of it.
+- **Cursors are opaque** and belong to the query that made them (the model and its `orderBy`; another order answers `BAD_REQUEST`). They mark a position in the order rather than an offset, so a cursor stays valid when entries around it are published, unpublished or deleted: the next page starts after where the cursor's entry was. They're plain strings in the URL, so GET requests with cursors are cached like any other (see [Caching](./CACHING.md)).
+- **Without filters**, ordered by `updatedAt` or by a filterable field that isn't localized, pages read straight from the index, so cursors page through any number of entries, past the 1,000 that `skip` reaches. With filters, other orders or a `release`, the matches (up to 1,000, as for every filtered read) are sorted and the cursor is a place in that order. With `_search` and no `orderBy`, the cursor follows the relevance order.
+- **Short pages.** Entries the token can't read ([content rules](./PERMISSIONS.md)) are skipped, and a page reads at most 1,000 index rows. Past that it comes back short, even empty, with `hasNextPage` (`hasPreviousPage` going backwards) and a cursor to go on from.
+- **`aggregate { count }`** counts the entries matching `where` (paging aside), only the ones the token can read. It's exact up to 1,000; past that it reads 1,000 and `capped` is true. It's computed only when asked for.
+
 Every entry has `id`, `createdAt`, `updatedAt`, `publishedAt`, `stage`, `locale`, `localizations` and `documentInStages`, plus its fields:
 
-| Field type                                      | GraphQL type                                                                                          |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| String, Text, Markdown, Slug, Email, URL, Color | `String`                                                                                              |
-| Integer, Float, Boolean                         | `Int`, `Float`, `Boolean`                                                                             |
-| Date, Date & time                               | `Date` (`YYYY-MM-DD`), `DateTime` (ISO 8601, UTC)                                                     |
-| JSON                                            | `Json`                                                                                                |
-| Location                                        | `Location { latitude longitude }`                                                                     |
-| Rich text                                       | `RichText { json html markdown text }`; with embeds `<Model><Field>RichText`, which adds `references` |
-| Enumeration                                     | the enumeration's enum type                                                                           |
-| Reference, Component                            | the target type, or a union `<Model><Field>Union` when several are allowed                            |
-| Asset                                           | `Asset`                                                                                               |
-| Taxonomy                                        | `TaxonomyTerm { id apiId name taxonomy parent ancestors path }`                                       |
-| Remote data                                     | the source's prefixed type, e.g. `ShopProduct` (fetched, see [Remote content](./REMOTE-CONTENT.md))   |
-| External reference                              | `<Prefix><Type>Reference { id source type label record }`; `record` is fetched by id                  |
+| Field type                                     | GraphQL type                                                                                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| String, Text, Markdown, Code, Slug, Email, URL | `String`                                                                                                                                                                             |
+| Color                                          | `Color { hex rgba { r g b a } css }` (see below)                                                                                                                                     |
+| Integer, Float, Boolean                        | `Int`, `Float`, `Boolean`                                                                                                                                                            |
+| Date, Date & time                              | `Date` (`YYYY-MM-DD`), `DateTime` (ISO 8601, UTC)                                                                                                                                    |
+| JSON                                           | `Json`                                                                                                                                                                               |
+| Location                                       | `Location { latitude longitude distance(from: LocationInput!) }` (meters, see [GEO.md](./GEO.md))                                                                                    |
+| Rich text                                      | `RichText { json html markdown text }`; with embeds `<Model><Field>RichText`, which adds `references` (entries), `assets` and `components` (see [Rich text](./RICH-TEXT.md))         |
+| Enumeration                                    | the enumeration's enum type                                                                                                                                                          |
+| Reference, Component                           | the target type, or a union `<Model><Field>Union` when several are allowed                                                                                                           |
+| Asset                                          | `Asset`; `srcSet(widths:, transform:)` gives resized candidates for `srcset` (null without imgproxy, for non-raster files, for originals too large to resize and for withheld files) |
+| Taxonomy                                       | `TaxonomyTerm { id apiId name taxonomy parent ancestors path }`                                                                                                                      |
+| Remote data                                    | the source's prefixed type, e.g. `ShopProduct` (fetched, see [Remote content](./REMOTE-CONTENT.md))                                                                                  |
+| External reference                             | `<Prefix><Type>Reference { id source type label record }`; `record` is fetched by id                                                                                                 |
 
 List fields are lists. Fields are nullable, since drafts may lack required values. [Conditional fields](./SCHEMA.md#conditional-fields) are returned as stored, whether their condition shows them in the Studio or not.
+
+**Colors** read in every form at once: `hex` (`#1e293b`, or `#1e293b80` with transparency, lowercase), `rgba { r g b a }` (0–255, alpha 0–1) and `css` (`rgb(30 41 59 / 0.5)`). The REST API returns the same object, at every depth: in components, and in the items of components embedded in rich text, with or without `populate`. (GraphQL's rich text `json` is the stored document, so colors in it are hex strings; its typed `components` list returns the object.) This replaced the plain hex string before any release (a breaking change for early adopters: select `accent { hex }` where you read `accent`). Writes, filters and webhooks still use the hex string; REST writes also take the object back.
+
+**Deprecated fields** ([SCHEMA.md](./SCHEMA.md#deprecation)) carry `@deprecated(reason: "…")` in the schema, so GraphiQL, codegen and typegen flag them; they keep returning their values. The REST OpenAPI document marks them `deprecated: true`.
+
+**Versions.** Every publish records a version of the entry, numbered across stages (`revision`). For API tokens (not [public reads](#public-access-without-a-token)), entries have:
+
+- `history(stage, first, skip): [EntryVersion!]!`: the published versions, newest first, in the stages the token can read: `{ revision stage locales createdAt }`, where `locales` are the locales that publish copied. `first` defaults to 25, at most 100.
+- `version(revision: Int!): EntryVersionData`: one version with `data` (its values by field apiId, as JSON; references and assets as ids) in the entry's `locales` chain with fallbacks, like the entry itself. A locale the revision didn't publish keeps its earlier published text. `null` when there's no such revision, or the token can't read its stage or [versions](./PERMISSIONS.md).
+
+```graphql
+{
+  post(where: { slug: "hello" }, locales: [de, en]) {
+    history {
+      revision
+      stage
+      locales
+    }
+    version(revision: 1) {
+      locale
+      data
+    }
+  }
+}
+```
+
+Versions older than the environment's [version retention](./PUBLISHING.md#version-history) are deleted; it keeps them forever by default.
 
 A [taxonomy](./TAXONOMIES.md#taxonomies-mod-07-ft-17) field returns its terms: `name` follows `locales`, `path` is the term apiIds from the root down (`tech/web/frontend`). Writes take term apiIds or ids. Entries of a [hierarchical](./TAXONOMIES.md#hierarchies-mod-16) model also have `parent`, `children` (in order), `ancestors` (top level first, for breadcrumbs) and `path` (`/docs/guides/install`, from the slugs, in the stage read). Entries are moved in the tree in the Studio; the Content API reads the structure but doesn't change it.
 
@@ -112,11 +177,17 @@ A [taxonomy](./TAXONOMIES.md#taxonomies-mod-07-ft-17) field returns its terms: `
 
 REST returns the same items as `{ "id", "component", "data" }`, and writes take them back in that shape; see [Translating components](./LOCALIZATION.md#translating-components).
 
-**Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (to http(s) and mailto addresses, or paths starting with `/`, `#` or `?`), lists, quotes, code blocks, horizontal rules, line breaks and tables; writes with anything else are rejected. A rich text field can allow **embedding entries** of chosen models (Schema → field → Embeddable models): an embed is `{ "type": "embed", "attrs": { "entryId": "…" } }`, and the field's `references` resolves the embedded entries in the stage and locales being read. `html` and `markdown` leave embeds out; render them with `richTextToHtml(json, { renderEmbed })` from `@tessera/client`.
+**Rich text** is a ProseMirror JSON document (`json`), also rendered as `html`, `markdown` (with GitHub tables) and plain `text`. Documents may hold paragraphs, headings 1–6, bold, italic, underline, strikethrough, inline code, links (to http(s) and mailto addresses, or paths starting with `/`, `#` or `?`), lists, quotes, code blocks, horizontal rules, line breaks, tables and the embeds the field allows; writes with anything else are rejected. Embeds ([Rich text](./RICH-TEXT.md)):
+
+- **Entries** of chosen models (Schema → field → Embeddable models): `{ "type": "embed", "attrs": { "entryId": "…" } }`; the field's `references` resolves them in the stage and locales being read. `html` and `markdown` leave them out.
+- **Assets** (Embed assets, with allowed file types and asset rules): `{ "type": "assetEmbed", "attrs": { "assetId", "alt", "caption" } }`; the field's `assets` lists them (`url(transform:)`, `srcSet`). `html` renders a `<figure>` with an `<img>` (alt text, `srcset` when images are resized, size, lazy loading) and the caption; `markdown` an image. Files held back for their location check are left out.
+- **Components** (Embeddable components), a block or inline: `{ "type": "componentEmbed" | "inlineComponentEmbed", "attrs": { "id", "component", "data" } }` with the component's apiId and its fields by apiId; the field's `components` returns them typed, in document order. `html` (and `markdown`) render `<div data-component="Callout" data-id="cmp_…" data-props="{…}"></div>` (`<span>` inline) for a script or framework to hydrate.
+
+Render embeds your way with `richTextToHtml(json, { renderEmbed, assets, renderAsset, renderComponent })` or the React and Solid `RichText` components of `@tessera/client`. REST `populate` expands embeds in place: `attrs.entry`, `attrs.asset`, and components' `data`.
 
 ## Assets
 
-Files live in each environment's asset library (**Assets** in the Studio): upload by dropping, pasting or choosing files, or import one from a URL. A file that's already in the library (same SHA-256) isn't stored again; the existing asset is used. Image sizes are read from the file, and the Studio stores a tiny blurred preview (`lqip`) and the dominant color. Alt text and titles are per locale; a **focal point** (click the image in the asset's details) sets where crops center. Asset fields can be limited to file types (`image/*`, `application/pdf`, …), which the API enforces. Assets aren't staged: every stage reads the same library. Folders, tags, usage, replacing files and private assets: [ASSETS.md](./ASSETS.md).
+Files live in each environment's asset library (**Assets** in the Studio): upload by dropping, pasting or choosing files, or import one from a URL. A file that's already in the library (same SHA-256) isn't stored again; the existing asset is used. Image sizes are read from the file, and the Studio stores a tiny blurred preview (`lqip`) and the dominant color. Alt text and titles are per locale; a **focal point** (click the image in the asset's details) sets where crops center. Asset fields can be limited to file types (`image/*`, `application/pdf`, …) and to [file sizes and image dimensions](./SCHEMA.md#asset-rules), which the API enforces on every write (`assetRule` errors). Assets aren't staged: every stage reads the same library. Folders, tags, usage, replacing files and private assets: [ASSETS.md](./ASSETS.md).
 
 ```graphql
 {
@@ -179,31 +250,34 @@ Without these settings, and for SVGs and files that aren't images, `url` returns
 
 Tokens with write permissions (**Settings → API tokens**: create, update, delete, publish) can change content. Mutations go by `POST` only, write as the token (the audit log and webhooks show `token:<id>`), and validate exactly like the Studio. Every model gets:
 
-| Mutation                                                                       | Needs            | Returns                                                                                    |
-| ------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| `createPost(data, locale)`                                                     | create           | the new draft                                                                              |
-| `updatePost(where, data, locale)`                                              | update           | the draft                                                                                  |
-| `upsertPost(where, upsert: { create, update }, locale)`                        | create or update | the draft                                                                                  |
-| `deletePost(where)`                                                            | delete           | the last draft; the entry moves to the trash ([soft delete](./CONTENT-LIFECYCLE.md#trash)) |
-| `publishPost(where, locales, to)`                                              | publish          | the entry in `to` (`PUBLISHED` by default)                                                 |
-| `unpublishPost(where, locales, from)`                                          | publish          | the draft                                                                                  |
-| `schedulePublishPost(where, locales, to, at)`                                  | publish          | `{ id action stage locales runAt status }`                                                 |
-| `scheduleUnpublishPost(where, locales, from, at)`                              | publish          | `{ id action stage locales runAt status }`                                                 |
-| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above         | `{ count, failed { id code message } }`                                                    |
+| Mutation                                                                       | Needs                                  | Returns                                                                                    |
+| ------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `createPost(data: PostCreateInput, locale)`                                    | create                                 | the new draft                                                                              |
+| `updatePost(where, data: PostUpdateInput, locale)`                             | update                                 | the draft                                                                                  |
+| `upsertPost(where, upsert: { create, update }, locale)`                        | create or update                       | the draft                                                                                  |
+| `deletePost(where)`                                                            | delete                                 | the last draft; the entry moves to the trash ([soft delete](./CONTENT-LIFECYCLE.md#trash)) |
+| `publishPost(where, locales, to)`                                              | publish                                | the entry in `to` (`PUBLISHED` by default)                                                 |
+| `unpublishPost(where, locales, from)`                                          | publish                                | the draft                                                                                  |
+| `schedulePublishPost(where, locales, to, at)`                                  | publish                                | `{ id action stage locales runAt status }`                                                 |
+| `scheduleUnpublishPost(where, locales, from, at)`                              | publish                                | `{ id action stage locales runAt status }`                                                 |
+| `moveToPostStep(where, step, comment, locales)`                                | update (publish if the step publishes) | the draft; `locales` moves locales of a [per-locale workflow](./WORKFLOWS.md#locales)      |
+| `updateManyPosts`, `deleteManyPosts`, `publishManyPosts`, `unpublishManyPosts` | as above                               | `{ count, failed { id code message } }`                                                    |
 
 Singletons have `upsert…`, `delete…`, `publish…`, `unpublish…`, `schedulePublish…` and `scheduleUnpublish…` without `where`.
 
 - **`at`** is when a scheduled publish or unpublish runs: an ISO-8601 date-time in UTC, in the future. It runs as the token, which must still exist and be allowed to publish then (see [Scheduling](./PUBLISHING.md#scheduling)).
 - **`where`** names one entry by `id` or a unique field, in the draft (or in `from` for unpublishing). Several drafts can share a unique value until they're published; then use `id`.
 - **`to` / `from`** take any stage but `DRAFT`, custom stages included; unique fields are checked in that stage. The token must be able to read it.
-- **`data`** holds field values by apiId. Fields left out keep their value; `null` clears one. Localized fields are written in `locale` (the default locale when left out). Reference and asset fields take ids; rich text, component, location and JSON fields take the same JSON the queries return, with components as `{ "id": "cmp_…", "component": "Hero", "data": { … } }`: `id` is optional for new items and should be sent back for existing ones, so their translations stay attached ([Translating components](LOCALIZATION.md#translating-components)). In a shared block list, the localized fields inside the blocks are written in `locale` too, and the other locales' translations stay with their blocks. A slug left empty is filled from its source field.
-- **Batches** change at most 50 entries that match `where` (`first` lowers that). Each entry succeeds or fails on its own, and a failed one is left unchanged.
+- **`data`** holds field values by apiId. Fields left out keep their value; `null` clears one. Localized fields are written in `locale` (the default locale when left out). Asset fields take ids; rich text, location and JSON fields take the same JSON the queries return; colors take the hex string. Reference and component fields take [nested operations](#nested-operations). A slug left empty is filled from its source field or [template](./SCHEMA.md#slug-templates). JSON fields with a [JSON Schema](./SCHEMA.md#json-schema) reject values that don't match it, with `jsonSchema` errors whose paths point into the value (`settings.columns`).
+- **Batches** change at most 50 entries that match `where` (`first` lowers that). Each entry succeeds or fails on its own, and a failed one is left unchanged. `updateMany…` takes `<Model>UpdateManyInput`: every field but references and components, which change one entry at a time.
+- **One request, one transaction.** When a mutation field fails, nothing the request did is saved, other mutation fields and nested operations included; the response has the errors and `data: null`. An error while reading the result back (a field of the returned entry) doesn't undo the write.
 - **Reading the result** needs read access to the stage it comes from, so a writing token must be able to read drafts.
-- **Errors** carry the reason in `extensions.code`: `VALIDATION_FAILED` (with `details.errors`, one per field path), `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `CONTENT_FROZEN` (a content freeze blocks the change; see [CONTENT-LIFECYCLE.md](./CONTENT-LIFECYCLE.md#content-freeze)), `NOT_FOUND`, `FORBIDDEN`.
+- **Errors** carry the reason in `extensions.code`: `VALIDATION_FAILED` (with `details.errors`, one per field path), `UNIQUE_VIOLATION`, `SINGLETON_EXISTS`, `CONTENT_FROZEN` (a content freeze blocks the change; see [CONTENT-LIFECYCLE.md](./CONTENT-LIFECYCLE.md#content-freeze)), `NOT_FOUND`, `FORBIDDEN`, `BAD_REQUEST`. A failed nested operation names where it is in the input in `extensions.at` (e.g. `authors.create[1]`), and its message starts with it.
+- **Publishing** reports every problem at once in one `VALIDATION_FAILED`: each published locale's validation (required fields included), reference rules (targets that no longer exist or aren't allowed), banned terms, and unique values another entry holds in the target stage (`code: "unique"`). A problem with a locale's own values has that `locale`; problems with shared values are listed once, without one. `details.locale` is the first locale with a problem.
 
 ```graphql
 mutation {
-  createPost(data: { title: "Hello", author: "j97…", category: Guides }) {
+  createPost(data: { title: "Hello", author: { connect: { id: "j97…" } }, category: Guides }) {
     id
     slug
   }
@@ -216,24 +290,73 @@ mutation {
 
 The playground runs mutations too, once per run, as you and with your permissions.
 
+### Nested operations
+
+Reference and component fields take operations on what they hold, in Hygraph's input shapes, so one mutation can create an entry with its related entries and blocks:
+
+```graphql
+mutation {
+  createPost(
+    data: {
+      title: "Hello"
+      author: { create: { name: "Ada", handle: "ada" } }
+      tags: { connect: [{ slug: "news" }, { id: "k12…" }] }
+      blocks: { create: [{ Hero: { heading: "Hi" } }, { Quote: { text: "…" } }] }
+    }
+  ) {
+    id
+  }
+  updatePost(
+    where: { slug: "hello" }
+    data: {
+      tags: {
+        connect: [{ where: { slug: "launch" }, position: { before: "k12…" } }]
+        disconnect: [{ slug: "news" }]
+      }
+      blocks: { update: [{ Hero: { where: { id: "cmp_…" }, data: { heading: "Hello" } } }] }
+    }
+  ) {
+    id
+  }
+}
+```
+
+| Field          | Creating (`<Target>Create…InlineInput`) | Updating (`<Target>Update…InlineInput`)                                                                              |
+| -------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Reference      | `create` or `connect`                   | one of `create`, `connect`, `update`, `upsert`, `disconnect: true`, `delete: true`                                   |
+| Reference list | `create: […]`, `connect: […]`           | `set`, `disconnect`, `delete`, `update`, `upsert`, `create`, `connect: [{ where, position }]`, applied in that order |
+| Component      | `create`                                | one of `create` (replaces), `update`, `upsert`, `delete: true`                                                       |
+| Component list | `create: […]`                           | `delete`, `update`, `upsert`, `create: [{ data, position }]`, applied in that order                                  |
+
+- **`where`** names a related entry by `id` or a unique field (`<Model>WhereUniqueInput`), and a component item by its `id`. `update` and `delete` act only on entries and items the field holds; `upsert` changes the one `where` names, or creates it (a component item gets that `id`). Creating a list lists `create`d entries first, then `connect`ed ones. A new component item may bring its own `id` (`cmp_…`); items keep their ids through updates, so their translations stay attached ([Translating components](LOCALIZATION.md#translating-components)).
+- **`position`** (`ConnectPositionInput`) is one of `before: id`, `after: id`, `start: true` or `end: true` (the default). Connecting an entry the list already has moves it.
+- **`delete`** on a reference deletes the related entry (it moves to the [trash](./CONTENT-LIFECYCLE.md#trash)), after the entry itself is saved; `disconnect` only removes the reference.
+- **Several allowed models or components** (union fields) name one per value: `{ Author: { … } }`, `{ Hero: { … } }`, in inputs named after the field (`PostBylineUnionCreateInput`). An item is updated as the component it is.
+- Related entries are created and changed **in the mutation's `locale`**, as the token, through the same path as any write: validation, content permissions, freezes, workflows, the audit log, webhooks and the change feed. Each needs its own permission: `create` needs _create_, `update` and `upsert` _update_, `delete` _delete_.
+- **Limits.** One mutation field can create, change or delete at most **50** related entries and name at most **500** by `where` (`QUERY_TOO_BROAD` beyond), which keeps a request with a few of them well inside one Convex transaction (16,000 written documents, 32,000 read). Component operations only change the entry's own value and don't count.
+- **REST** has no nested operations: its writes take reference ids and component values as JSON. Use GraphQL to change related entries in one request.
+
 ## REST API
 
-The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_URL}/rest/v1`. Collections are named like the GraphQL list fields (`posts`); a singleton answers at its own name (`siteSettings`).
+The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_URL}/rest/v1` in the token's environment, or `{CONVEX_SITE_URL}/api/rest/v1/{env}` naming the environment by API ID or [alias](./ENVIRONMENTS.md) (`/api/rest/v1/production/posts`). On that path the environment must be the token's (another one answers 403, an unknown one 404); without a token it's the public reader's environment. The change feed and the search proxy stay at `/rest/v1`. Collections are named like the GraphQL list fields (`posts`); a singleton answers at its own name (`siteSettings`).
 
-| Request                                                            | Does                                                                                               |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `GET /posts`                                                       | lists entries: `where` (JSON with the GraphQL where keys), `orderBy`, `first`, `skip`              |
-| `GET /posts/{id}`                                                  | reads one entry                                                                                    |
-| `POST /posts`                                                      | creates a draft from the body's fields (201)                                                       |
-| `PATCH /posts/{id}`                                                | changes the draft; fields left out keep their value                                                |
-| `DELETE /posts/{id}`                                               | moves the entry to the trash (204); restorable for 30 days ([trash](./CONTENT-LIFECYCLE.md#trash)) |
-| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }` (any stage but `DRAFT`)    |
-| `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                             |
-| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                              |
-| `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                              |
-| `GET /search?q=…`                                                  | searches the environment's [external search engine](./SEARCH.md#search-proxy), when one is set up  |
+| Request                                                            | Does                                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /posts`                                                       | lists entries: `where` (JSON with the GraphQL where keys), `orderBy`, `first`, `last`, `skip`, `after`, `before`, `count`      |
+| `GET /posts/{id}`                                                  | reads one entry                                                                                                                |
+| `POST /posts`                                                      | creates a draft from the body's fields (201)                                                                                   |
+| `PATCH /posts/{id}`                                                | changes the draft; fields left out keep their value                                                                            |
+| `DELETE /posts/{id}`                                               | moves the entry to the trash (204); restorable for 30 days ([trash](./CONTENT-LIFECYCLE.md#trash))                             |
+| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }` (any stage but `DRAFT`)                                |
+| `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                                                         |
+| `POST /posts/{id}/transition`                                      | moves to a workflow step: `{ "step": "IN_REVIEW", "comment"?, "locale"? or "locales"? }` ([workflows](./WORKFLOWS.md#locales)) |
+| `GET /posts/{id}/versions`                                         | the entry's published versions, newest first (`first`, `skip`); tokens only                                                    |
+| `GET /posts/{id}/versions/{revision}`                              | one version: `{ revision, stage, locale, locales, createdAt, fields }` in the `locale` chain                                   |
+| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                                                          |
+| `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                                                          |
+| `GET /search?q=…`                                                  | searches the environment's [external search engine](./SEARCH.md#search-proxy), when one is set up                              |
 
-Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. Once a model has [variants](./VARIANTS.md#rest), reads also take `segments` (the matching variant's values in `fields`, plus `variant`) and `variants` (the entries' variants, `*` for all). An entry looks like this:
+Reads take `stage`, `locale` (a comma-separated fallback chain; without it the `Tessera-Locales` header's), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. Once a model has [variants](./VARIANTS.md#rest), reads also take `segments` (the matching variant's values in `fields`, plus `variant`) and `variants` (the entries' variants, `*` for all). An entry looks like this:
 
 ```json
 {
@@ -252,7 +375,7 @@ Reads take `stage`, `locale` (a comma-separated fallback chain), `select` (comma
 }
 ```
 
-Lists add `"meta": { "first": 25, "skip": 0 }`. Errors are `{ "error": { "code", "message", "details" } }` with the status of their code: 400 `BAD_REQUEST` and `QUERY_TOO_BROAD`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 409 `UNIQUE_VIOLATION` and `SINGLETON_EXISTS`, 422 `VALIDATION_FAILED`, 423 `CONTENT_FROZEN`.
+Lists add `"meta": { "first": 25, "skip": 0, "pageInfo": { "hasNextPage", "hasPreviousPage", "startCursor", "endCursor" } }` (`last` instead of `first` when paging backwards). Page on with `after=<endCursor>` (or `last` and `before=<startCursor>`): the cursors work as in [GraphQL](#pagination-and-connections). `count=true` adds `meta.count` and `meta.countCapped`. Errors are `{ "error": { "code", "message", "details" } }` with the status of their code: 400 `BAD_REQUEST` and `QUERY_TOO_BROAD`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 409 `UNIQUE_VIOLATION` and `SINGLETON_EXISTS`, 422 `VALIDATION_FAILED`, 423 `CONTENT_FROZEN`.
 
 ```bash
 curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22%3A%22H%22%7D" \
@@ -263,25 +386,30 @@ curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22
 
 `where` (the GraphQL argument, or the REST parameter as JSON) takes keys built from field apiIds, e.g. `title_contains_i`. Keys combine with AND; `AND`, `OR` and `NOT` take lists of nested filters. The GraphQL schema lists a model's keys as `<Model>WhereInput`, the OpenAPI document as `<Model>Where`.
 
-| Keys                                                                                                  | On                                                                                | Match                                                                                  |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `id`, `id_in`                                                                                         | every entry                                                                       | the entry with that id, or one of the ids                                              |
-| `createdAt_lt`, `_lte`, `_gt`, `_gte`; the same for `updatedAt` and `publishedAt`                     | every entry                                                                       | a date-time range                                                                      |
-| `field`, `field_not`, `field_in`, `field_not_in`                                                      | filterable fields                                                                 | equal, not equal, one of, none of                                                      |
-| `field_lt`, `_lte`, `_gt`, `_gte`                                                                     | filterable strings, numbers, dates and date-times                                 | a range                                                                                |
-| `field_contains`, `_starts_with`, `_ends_with`, `_not_contains`, `_not_starts_with`, `_not_ends_with` | String, Text, Markdown, Slug, Email and URL fields                                | text, case-sensitive                                                                   |
-| `field_contains_i`, `_not_contains_i`, `_starts_with_i`, `_ends_with_i`                               | the same                                                                          | text, ignoring case                                                                    |
-| `field_contains`, `_not_contains`, `_contains_i`, `_not_contains_i`                                   | Rich text fields                                                                  | its plain text (what `text` returns), so `"Hello world"` matches across bold and links |
-| `field_contains_some`, `_contains_all`, `_contains_none`                                              | lists of text, numbers, booleans, dates, date-times, enumeration values or colors | the list holds one of, all of, or none of the values                                   |
-| `field_length`, `_length_gt`, `_length_lt`                                                            | every list field                                                                  | how many items it holds (an empty field holds 0)                                       |
-| `field: { … }`                                                                                        | a component field                                                                 | its component matches the nested filter; `field: null` matches an empty field          |
-| `field_some`, `_every`, `_none: { … }`                                                                | a list of components (blocks)                                                     | at least one, every (also true for none), or no component matches                      |
-| `_search`                                                                                             | models with searchable fields                                                     | full-text search, see below                                                            |
-| `field: "web"`, `_not`, `_in`, `_not_in`; `_contains_some`, `_contains_all`, `_contains_none` (lists) | taxonomy fields (terms by apiId or id)                                            | that term exactly, or the listed terms                                                 |
-| `field_descendants_of: "tech"`                                                                        | taxonomy fields                                                                   | the term itself or any term below it                                                   |
-| `parent: "<entry id>"`, `parent: null`                                                                | hierarchical models                                                               | the entry's children, or the top-level entries                                         |
-| `_descendants_of: "<entry id>"`                                                                       | hierarchical models                                                               | every entry below that one (not the entry itself)                                      |
-| `path: "/docs/guides"`                                                                                | hierarchical models                                                               | the entry at that path in the stage read                                               |
+| Keys                                                                                                         | On                                                                                | Match                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `id_in`                                                                                                | every entry                                                                       | the entry with that id, or one of the ids                                                                                                   |
+| `createdAt_lt`, `_lte`, `_gt`, `_gte`; the same for `updatedAt` and `publishedAt`                            | every entry                                                                       | a date-time range                                                                                                                           |
+| `field`, `field_not`, `field_in`, `field_not_in`                                                             | filterable fields                                                                 | equal, not equal, one of, none of                                                                                                           |
+| `field_lt`, `_lte`, `_gt`, `_gte`                                                                            | filterable strings, numbers, dates and date-times                                 | a range                                                                                                                                     |
+| `field_contains`, `_starts_with`, `_ends_with`, `_not_contains`, `_not_starts_with`, `_not_ends_with`        | String, Text, Markdown, Slug, Email and URL fields                                | text, case-sensitive                                                                                                                        |
+| `field_contains_i`, `_not_contains_i`, `_starts_with_i`, `_ends_with_i`                                      | the same                                                                          | text, ignoring case                                                                                                                         |
+| `field_contains`, `_not_contains`, `_contains_i`, `_not_contains_i`                                          | Rich text fields                                                                  | its plain text (what `text` returns), so `"Hello world"` matches across bold and links                                                      |
+| `field_contains_some`, `_contains_all`, `_contains_none`                                                     | lists of text, numbers, booleans, dates, date-times, enumeration values or colors | the list holds one of, all of, or none of the values                                                                                        |
+| `field_length`, `_length_gt`, `_length_lt`                                                                   | every list field                                                                  | how many items it holds (an empty field holds 0)                                                                                            |
+| `field: { … }`                                                                                               | a component field                                                                 | its component matches the nested filter; `field: null` matches an empty field                                                               |
+| `field_some`, `_every`, `_none: { … }`                                                                       | a list of components (blocks)                                                     | at least one, every (also true for none), or no component matches                                                                           |
+| `field: { … }`, `field: null`                                                                                | a single reference field                                                          | the referenced entry matches the nested filter (`{}`: any entry); `null`: it references none                                                |
+| `field_some`, `_every`, `_none: { … }`                                                                       | every reference field, single or list                                             | at least one, every (also true for none), or no referenced entry matches; `_some: {}` means "references one", `_none: {}` "references none" |
+| `field_empty: true`, `false`                                                                                 | union references (several models) and fields of several components                | the field references or holds nothing, or something                                                                                         |
+| `documentInStages_some`, `_every`, `_none: { … }`                                                            | every entry                                                                       | the entry's document in each stage it's in matches: `stage`, the model's filters and `compareWithParent`                                    |
+| `_search`                                                                                                    | models with searchable fields                                                     | full-text search, see below                                                                                                                 |
+| `field: "web"`, `_not`, `_in`, `_not_in`; `_contains_some`, `_contains_all`, `_contains_none` (lists)        | taxonomy fields (terms by apiId or id)                                            | that term exactly, or the listed terms                                                                                                      |
+| `field_descendants_of: "tech"`                                                                               | taxonomy fields                                                                   | the term itself or any term below it                                                                                                        |
+| `parent: "<entry id>"`, `parent: null`                                                                       | hierarchical models                                                               | the entry's children, or the top-level entries                                                                                              |
+| `_descendants_of: "<entry id>"`                                                                              | hierarchical models                                                               | every entry below that one (not the entry itself)                                                                                           |
+| `path: "/docs/guides"`                                                                                       | hierarchical models                                                               | the entry at that path in the stage read                                                                                                    |
+| `field_distance_lt: { from: { latitude, longitude }, meters }`, `field_within: { north, south, east, west }` | filterable location fields                                                        | a point less than `meters` away, or inside the box; order by `field_distance_ASC`/`_DESC` (see [GEO.md](./GEO.md))                          |
 
 ```graphql
 {
@@ -319,9 +447,41 @@ curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKE
 
 - A request that would check more than 1,000 entries fails with `QUERY_TOO_BROAD` (HTTP 400 over REST) instead of answering with part of the result. So does an index filter matching more than 1,000 entries, or a `_search` whose words appear in more than 1,000 (the search index finds entries holding any of the words; fewer, rarer words find fewer). Add an equality, list or range filter on a filterable field, or a `_search`.
 - Equality, `_in`, range filters and `orderBy` need a **filterable** field: String, Slug, Email, URL, numbers, booleans, dates, date-times and enumerations can be marked filterable (Schema → field). Taxonomy fields are always filterable.
+- Geo filters (`_distance_lt`, `_within`) on filterable location fields are answered by the geo index, like equality on a filterable field ([GEO.md](./GEO.md)).
 - Taxonomy and hierarchy filters are indexed equalities, so they pick candidates like equality on a filterable field: `_descendants_of` looks up one index row per tagged term and ancestor (see [how it stays fast](./TAXONOMIES.md#taxonomies-mod-07-ft-17)).
 - A role's hidden fields can't be filtered on (`BAD_REQUEST`), and entries the role can't read match nothing.
-- Not available yet: filters through references.
+- Reference filters with a nested filter (`author: { … }`, `authors_some: { … }`) drive when no index filter does: the referenced entries matching the nested filter are found first (with their own index filters), then the entries referencing them, through the reverse references. `_every`, `_none` and empty nested filters can't drive; they're checked on the candidates. Reference and stage filters may read at most 1,000 entries besides the candidates, and the reverse references at most 4,000 rows; past that they fail with `QUERY_TOO_BROAD`.
+- Reference and stage filters nest at most 3 levels deep (`author: { team: { lead: { … } } }`); deeper ones are refused with `BAD_REQUEST`. `_similar` can't be inside them.
+
+**Reference filters.** A reference field takes the referenced model's filter (`<Model>WhereInput` in GraphQL, `<Model>Where` in OpenAPI), with every key that model offers, its own reference filters included, so filters follow references both ways and nest. A field that references several models (a union) names the models to match, each with its own filter, like modular components: `related_some: { Author: { name: "Ada" }, Category: {} }` matches an Author named Ada or any Category, and `{}` matches any entry (`<Model><Field>UnionWhereInput` in GraphQL, `<Model><Field>UnionWhere` in OpenAPI). Referenced entries are read in the same stage and locales as the query, and the ones the reader can't read there (missing from the stage, left out by a [content rule](./PERMISSIONS.md), or not public for requests without a token) count as not referenced, exactly as the API returns them (`null`); a role's hidden fields of the referenced model can't be filtered on. Without a token, filters through models that aren't public don't exist.
+
+**Stage filters.** `documentInStages_some: { stage: PUBLISHED }` matches entries that also have a document in PUBLISHED; `_every` needs every stage the entry is in to match (every entry is in DRAFT, so `{ stage: PUBLISHED }` alone matches none), and `_none` none of them (Hygraph's semantics). The filter is checked on the entry as it is in each stage, so it can also hold the model's own filters: read DRAFT and find what is published under an old title with `documentInStages_some: { stage: PUBLISHED, title: "Old title" }`. `compareWithParent: { outdated_to: true }` matches a stage's document that is outdated next to the stage read: its content differs from it, in any locale as the reader sees it, and it was last changed earlier. Read DRAFT and `documentInStages_some: { stage: PUBLISHED, compareWithParent: { outdated_to: true } }` finds the drafts with unpublished changes. It compares content as well as update times (Hygraph compares only `updatedAt`), so a save that changed nothing doesn't count. Stages the reader can't read (a token's other stages; for requests without a token, stages a model isn't public in) are left out.
+
+```graphql
+{
+  byAda: posts(where: { author: { name_contains: "Ada" } }) {
+    title
+  }
+  coreTeam: posts(where: { coAuthors_some: { team: { name: "Core" } } }) {
+    title
+  }
+  noNews: posts(where: { related_none: { Category: { label: "News" } } }) {
+    title
+  }
+  unrelated: posts(where: { related_empty: true }) {
+    title
+  }
+  changedSincePublished: posts(
+    stage: DRAFT
+    where: { documentInStages_some: { stage: PUBLISHED, compareWithParent: { outdated_to: true } } }
+  ) {
+    title
+  }
+  neverPublished: posts(stage: DRAFT, where: { documentInStages_none: { stage: PUBLISHED } }) {
+    title
+  }
+}
+```
 
 **Semantic search.** `_similar: { text: "…" }` (or `_similar: "…"` over REST) finds the entries closest in meaning; `_similar: { id: "…" }` finds entries like that one, which is left out. `threshold` (-1 to 1) drops weaker matches and `limit` (default 50, at most 200) caps how many of the closest the other filters see. Without `orderBy` the closest come first. Entries of searchable models also have `related(first:, models:)` in GraphQL. Both need semantic search set up and turned on (`SEMANTIC_SEARCH_DISABLED`, HTTP 409, otherwise), work at the top level of a filter only, and run over the HTTP endpoints only: live queries answer `SEMANTIC_SEARCH_UNAVAILABLE`. See [SEMANTIC-SEARCH.md](./SEMANTIC-SEARCH.md).
 
@@ -343,9 +503,11 @@ const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) 
 subscription.unsubscribe();
 ```
 
-Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`).
+Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@tessera/client/react` and `@tessera/client/solid` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
 
-[`examples/starter`](../examples/starter) is a TanStack Start site built this way.
+**Typed queries.** [`tessera typegen`](./TYPEGEN.md) checks your queries against the schema and generates their types: write them with the generated `graphql()` and `request`/`subscribe` infer the data and check the variables (`await tessera.request(POST, { slug })`). For the REST API, `createRestClient<RestCollections>({ url, token })` reads collections with `list(collection, options)` and `get(collection, id?)`, typed by the generated content types.
+
+[`examples/starter`](../examples/starter) is a TanStack Start site built this way, with typed queries.
 
 ## Change feed
 
@@ -440,4 +602,4 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 
 ## Errors
 
-Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `QUERY_TOO_BROAD`, `QUERY_TOO_DEEP` (400), `REQUEST_TOO_LARGE` (413), `RATE_LIMITED` (429, see Limits), `BAD_REQUEST`, the persisted query codes `PERSISTED_QUERY_NOT_FOUND` (404), `PERSISTED_QUERY_HASH_MISMATCH` (400) and `PERSISTED_QUERY_REQUIRED` (403, lockdown), `CURSOR_EXPIRED` (410, the change feed), and the write errors listed under Mutations.
+Errors follow the GraphQL format, with a code in `extensions.code`: `UNAUTHENTICATED` (missing, unknown, expired or revoked token, including preview tokens; HTTP 401), `FORBIDDEN` (the token can't read that stage, or lacks the permission a mutation needs), `IP_NOT_ALLOWED` (403, the token's IP allowlist doesn't include the client), `QUERY_TOO_BROAD`, `QUERY_TOO_DEEP` (400), `REQUEST_TOO_LARGE` (413), `RATE_LIMITED` (429, see Limits), `BAD_REQUEST`, the persisted query codes `PERSISTED_QUERY_NOT_FOUND` (404), `PERSISTED_QUERY_HASH_MISMATCH` (400) and `PERSISTED_QUERY_REQUIRED` (403, lockdown), `CURSOR_EXPIRED` (410, the change feed), and the write errors listed under Mutations.

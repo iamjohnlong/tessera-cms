@@ -35,6 +35,8 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { z } from "zod";
+import { ConnectedApps } from "~/components/account/ConnectedApps";
+import { NotificationSettings } from "~/components/account/NotificationSettings";
 import {
   describeAuthError,
   isPasskeyCancel,
@@ -91,7 +93,7 @@ function AccountPage() {
       <Page width="narrow">
         <PageHeader
           title="Account"
-          description="Your profile and the ways you sign in to this workspace."
+          description="Your profile, the ways you sign in to this workspace, and your notifications."
           actions={
             <Button onClick={() => void auth.signOut()}>
               <Icon name="logOut" class="size-4" />
@@ -370,6 +372,12 @@ function AccountSections() {
       <Show when={account.data.hasPassword}>
         <ChangePasswordCard />
       </Show>
+
+      {/* Notification channels, the digest and the notification email (COL-05). */}
+      <NotificationSettings />
+
+      {/* MCP clients connected through OAuth (AI-04). */}
+      <ConnectedApps />
 
       <PasswordDialog
         prompt={prompt()}

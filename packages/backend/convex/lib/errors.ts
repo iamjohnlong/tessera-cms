@@ -21,7 +21,9 @@ export type ErrorCode =
   /** Too many AI requests a minute: details `{scope: "rate", retryAfterMs, resetsAt}`. */
   | "RATE_LIMITED"
   /** Variants (lib/variants.ts): the entry has as many variants as its environment allows. */
-  | "VARIANT_LIMIT";
+  | "VARIANT_LIMIT"
+  /** A translation connector (DeepL, Google, a webhook) failed (lib/machineTranslation.ts). */
+  | "CONNECTOR_FAILED";
 
 export interface ErrorData {
   code: ErrorCode;

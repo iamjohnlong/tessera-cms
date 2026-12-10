@@ -72,6 +72,11 @@ export function AssetLibrary(props: {
   /** Assets ticked for bulk actions; with `onCheck`, each asset gets a checkbox and drags. */
   checked?: readonly string[];
   onCheck?: (assets: AssetView[], checked: boolean) => void;
+  /**
+   * Why an asset can't be chosen here (a field's asset rules, FS-03); such assets show disabled,
+   * with the reason.
+   */
+  unavailable?: (asset: AssetView) => string | undefined;
 }) {
   const workspace = useWorkspace();
   const filters =
@@ -244,8 +249,10 @@ export function AssetLibrary(props: {
                         type="button"
                         aria-pressed={pressed(asset)}
                         aria-label={asset.fileName}
+                        disabled={props.unavailable?.(asset) !== undefined}
+                        title={props.unavailable?.(asset)}
                         onClick={() => props.onChoose(asset)}
-                        class={`group flex w-full flex-col overflow-hidden rounded-xl border bg-surface text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-brand ${
+                        class={`group flex w-full flex-col overflow-hidden rounded-xl border bg-surface text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-xs ${
                           isSelected(asset) || isChecked(asset)
                             ? "border-brand ring-2 ring-brand/40"
                             : "border-line hover:border-zinc-300 dark:hover:border-zinc-700"
@@ -290,6 +297,13 @@ export function AssetLibrary(props: {
                               </span>
                             </Show>
                           </span>
+                          <Show when={props.unavailable?.(asset)}>
+                            {(reason) => (
+                              <span class="line-clamp-2 text-xs text-amber-700 dark:text-amber-300">
+                                {reason()}
+                              </span>
+                            )}
+                          </Show>
                         </span>
                       </button>
                       <Show when={props.onCheck}>
@@ -363,9 +377,10 @@ export function AssetLibrary(props: {
                               <button
                                 type="button"
                                 aria-pressed={pressed(asset)}
+                                disabled={props.unavailable?.(asset) !== undefined}
                                 onClick={() => props.onChoose(asset)}
-                                title={asset.fileName}
-                                class="min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset"
+                                title={props.unavailable?.(asset) ?? asset.fileName}
+                                class="min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset disabled:cursor-not-allowed disabled:text-muted"
                               >
                                 {asset.fileName}
                               </button>

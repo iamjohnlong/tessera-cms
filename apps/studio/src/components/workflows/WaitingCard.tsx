@@ -52,7 +52,10 @@ function WaitingList() {
                     modelApiId: item.entry.modelApiId,
                     entryId: item.entry.id,
                   }}
-                  search={{ env: workspace().environment.apiId }}
+                  search={{
+                    env: workspace().environment.apiId,
+                    ...(item.locale ? { locale: item.locale } : {}),
+                  }}
                   class={`truncate rounded-sm text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset ${item.entry.title ? "" : "text-muted italic"}`}
                 >
                   {item.entry.title ?? "Untitled"}
@@ -61,7 +64,12 @@ function WaitingList() {
                   {item.entry.modelName} · Move on to {item.next}
                 </span>
               </div>
-              <StepPill name={item.step.name} color={item.step.color} />
+              <StepPill
+                name={
+                  item.locale ? `${item.step.name} · ${item.locale.toUpperCase()}` : item.step.name
+                }
+                color={item.step.color}
+              />
               <RelativeTime
                 time={item.since}
                 class="hidden w-20 shrink-0 text-right text-xs text-muted sm:block"

@@ -9,7 +9,7 @@ import {
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
-import { authenticateToken } from "./lib/apiTokens";
+import { authenticateToken, type TokenAudience } from "./lib/apiTokens";
 import { applyChangeset, proposeChangeset } from "./lib/changesets";
 import { tokenEnvironment } from "./lib/environments";
 import { runErrorOf, startRelease } from "./lib/publishing";
@@ -47,8 +47,9 @@ const error = (code: string, message: string, details?: unknown) =>
 async function caller(
   ctx: QueryCtx,
   secret: string,
+  audience?: TokenAudience,
 ): Promise<{ token: Doc<"apiTokens">; environment: Doc<"environments"> } | Response> {
-  const token = await authenticateToken(ctx, secret);
+  const token = await authenticateToken(ctx, secret, audience);
   if (!token) return error("UNAUTHENTICATED", "Invalid or expired API token");
   const [environment, project] = await Promise.all([
     tokenEnvironment(ctx, token),
@@ -194,7 +195,8 @@ export const context = internalQuery({
     }),
   ),
   handler: async (ctx, { token: secret }) => {
-    const auth = await caller(ctx, secret);
+    // MCP only: OAuth tokens issued for the MCP server work here too (lib/apiTokens.ts).
+    const auth = await caller(ctx, secret, "mcp");
     if ("status" in auth) return auth;
     const snapshot = await loadSnapshot(ctx, auth.environment._id);
     const taxonomies = await Promise.all(
@@ -229,7 +231,7 @@ export const taxonomyTerms = internalQuery({
   args: { token: v.string(), taxonomy: v.string() },
   returns: responseV,
   handler: async (ctx, args) => {
-    const auth = await caller(ctx, args.token);
+    const auth = await caller(ctx, args.token, "mcp");
     if ("status" in auth) return auth;
     if (!auth.token.permissions.includes("content:read")) {
       return error("FORBIDDEN", "This token can't read content: give it content:read");
@@ -260,7 +262,7 @@ export const proposeSchema = internalMutation({
   args: { token: v.string(), title: v.string(), ops: v.array(schemaOpV) },
   returns: responseV,
   handler: async (ctx, args) => {
-    const auth = await caller(ctx, args.token);
+    const auth = await caller(ctx, args.token, "mcp");
     if ("status" in auth) return auth;
     const { token, environment } = auth;
     if (!token.permissions.includes("schema:write")) {

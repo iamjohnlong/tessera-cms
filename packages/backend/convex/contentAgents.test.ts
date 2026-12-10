@@ -281,8 +281,10 @@ describe("content agents", () => {
   });
 
   it("runs on its schedule as the person who set it", async () => {
-    const { t, owner, environmentId, create, enable } = await setup();
+    // Before any write: a mutation's clock never runs behind the last commit, so setting the
+    // time back after `setup()` would leave it at the real date.
     vi.setSystemTime(Date.UTC(2026, 11, 9, 10, 0));
+    const { t, owner, environmentId, create, enable } = await setup();
     await create("Launch");
     answer([{ id: "excerpt", value: "Short." }]);
     await enable("summarizer", { schedule: { frequency: "daily", hour: 9, minute: 30 } });

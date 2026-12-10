@@ -16,6 +16,7 @@ import { EntryStageRows } from "~/components/stages/EntryStages";
 import { api, type Id } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
+import { AgentChangeUndo } from "./AgentChangeUndo";
 import { CommentsPanel, OpenCommentCount } from "./CommentsPanel";
 import type { EntryView } from "./EntryEditor";
 import { LocaleStatusList } from "./LocalePublishing";
@@ -254,6 +255,10 @@ function DraftHistory(props: { entryId: Id<"entries"> }) {
                     Edited {row.locale} · <RelativeTime time={row.createdAt} />
                     {minutes() >= 1 ? ` · for ${minutes()} min` : ""}
                   </span>
+                  {/* AI-10: an agent's change, with Undo (AgentChangeUndo.tsx). */}
+                  <Show when={row.agent}>
+                    {(agent) => <AgentChangeUndo changeId={row._id} agent={agent()} />}
+                  </Show>
                 </div>
               </li>
             );

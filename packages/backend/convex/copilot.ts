@@ -15,11 +15,13 @@ import {
   isDestructiveOp,
   SchemaError,
   type SchemaOp,
+  type SchemaSnapshot,
   schemaOpV,
   schemaSnapshotV,
 } from "@tessera/core";
 import {
   IMPORT_SOURCES,
+  inferSchemaFromSample,
   isImportSource,
   mergeSchemas,
   type SchemaMapping,
@@ -35,7 +37,15 @@ import { permissionsOf, requirePermission } from "./lib/access";
 import { admitAiUse, aiModel, aiUsageHandler } from "./lib/ai";
 import { assertWithinBudget } from "./lib/aiBudgets";
 import { proposeChangeset } from "./lib/changesets";
-import { exportIn, fetchText, inferFromUrl, lastUserText } from "./lib/copilotImport";
+import {
+  exportIn,
+  fetchText,
+  inferFromUrl,
+  lastUserText,
+  proposal,
+  sampleIn,
+} from "./lib/copilotImport";
+import { createEntry } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import { searchContentFor } from "./lib/semanticSearch";
@@ -55,8 +65,8 @@ const INSTRUCTIONS = `You are the Copilot of Tessera, a headless CMS. You help p
 Schema:
 - Call getSchema before proposing anything. Models have kind "model" (many entries), "singleton" (one entry) or "component" (embedded in other entries). Field types: ${FIELD_TYPES.join(", ")}.
 - Propose changes with proposeChangeset: a title and a list of ops. You never apply them: a person reviews them in the Studio under Schema → Proposed changes. Say so, and summarize what you proposed.
-- Ops: {op:"createModel", model}, {op:"updateModel", modelId, patch}, {op:"deleteModel", modelId}, {op:"addField", modelId, field, position?}, {op:"updateField", modelId, fieldId, patch}, {op:"deleteField", modelId, fieldId}, {op:"reorderFields", modelId, fieldIds}, {op:"createGroup", modelId, group, position?}, {op:"updateGroup", modelId, groupId, patch}, {op:"deleteGroup", modelId, groupId}, {op:"reorderGroups", modelId, groupIds}, {op:"createEnumeration", enumeration}, {op:"updateEnumeration", enumerationId, patch}, {op:"deleteEnumeration", enumerationId}, {op:"createTaxonomy", taxonomy}, {op:"updateTaxonomy", taxonomyId, patch}, {op:"deleteTaxonomy", taxonomyId}.
-- A model is {id, apiId (PascalCase), pluralApiId, displayName, kind, fields, titleFieldId?, groups?, hierarchical?}. A field is {id, apiId (camelCase), displayName, type, list, required, unique, localized, visibility:"readWrite", filterable, searchable, config?, groupId?}. config holds allowedModelIds (reference), allowedComponentIds (component), enumerationId (enum), slugSourceFieldId (slug), taxonomyId, leafOnly and rootTermId (taxonomy). An enumeration is {id, apiId, displayName, values:[{id, apiId, displayName}]}.
+- Ops: {op:"createModel", model}, {op:"updateModel", modelId, patch}, {op:"deleteModel", modelId}, {op:"addField", modelId, field, position?, migrationValue?}, {op:"updateField", modelId, fieldId, patch, migrationValue?}, {op:"deleteField", modelId, fieldId}, {op:"reorderFields", modelId, fieldIds}, {op:"createGroup", modelId, group, position?}, {op:"updateGroup", modelId, groupId, patch}, {op:"deleteGroup", modelId, groupId}, {op:"reorderGroups", modelId, groupIds}, {op:"createEnumeration", enumeration}, {op:"updateEnumeration", enumerationId, patch}, {op:"deleteEnumeration", enumerationId}, {op:"createTaxonomy", taxonomy}, {op:"updateTaxonomy", taxonomyId, patch}, {op:"deleteTaxonomy", taxonomyId}.
+- A model is {id, apiId (PascalCase), pluralApiId, displayName, kind, fields, titleFieldId?, groups?, hierarchical?}. A field is {id, apiId (camelCase), displayName, description?, placeholder?, aiInstructions?, deprecated?, deprecationReason?, type, list, required, unique, localized, visibility:"readWrite", filterable, searchable, config?, groupId?}. description is the editors' help text, placeholder the hint in the empty input, aiInstructions what AI writers are told about the field (they fall back to description). Mark a field being replaced deprecated: true with a deprecationReason naming its replacement rather than deleting it while clients use it. config holds allowedModelIds (reference), allowedComponentIds (component), enumerationId (enum), slugSourceFieldId or slugTemplate (slug), taxonomyId, leafOnly and rootTermId (taxonomy), jsonSchema (json: a JSON Schema as a JSON string), codeLanguage (code: plaintext, bash, c, cpp, csharp, css, dockerfile, go, graphql, html, java, javascript, json, jsx, kotlin, markdown, python, ruby, rust, sql, swift, toml, tsx, typescript, yaml), assetRules (asset: {minBytes?, maxBytes?, minWidth?, maxWidth?, minHeight?, maxHeight?, aspectRatio? like "16:9"}). A slugTemplate builds the slug from other fields by field id, like "{fld_category.fld_slug}/{fld_title}": a dotted path follows a single reference to one model. Making an existing field required: give the op a migrationValue (the field's value as the API takes it) so existing entries without a value get one. An enumeration is {id, apiId, displayName, values:[{id, apiId, displayName}]}.
 - Taxonomies are named trees of terms (Topics → Tech → Web) for tagging; prefer them over enumerations when the choices nest or run long. A taxonomy is {id, apiId (PascalCase), displayName, description?}. A "taxonomy" field takes terms of one taxonomy (one, or several when list) and needs config.taxonomyId and filterable: true; config.leafOnly allows only terms without children, config.rootTermId only that term and the ones below it. Deleting a taxonomy deletes its terms. Terms are data, not schema: there are no ops for them. Read them with getTaxonomyTerms; people add, rename and move terms themselves in the Studio's taxonomy editor, so suggest terms in your reply and let them add those.
 - A model with hierarchical: true (kind "model" only) gives its entries a parent entry of the same model and an order among siblings, for page trees and docs; its first single slug field builds paths like /docs/guides. parent, children, ancestors and path are reserved field apiIds there. Turning it off is destructive: every entry goes back to the top level.
 - Field groups arrange the entry editor only (the APIs ignore them): a group is {id, apiId (camelCase), displayName, kind:"tab"|"section", description?, collapsed?}. Put a field in a group with updateField patch {groupId}, take it out with {groupId: null}. Fields without a group come first (in a leading Content tab when the model has tabs); inside components, tabs show as sections. Deleting a group keeps its fields, ungrouped.
@@ -66,7 +76,9 @@ Schema:
 - Conditional fields: a field's config may hold showWhen (the editor shows the field, and validates it, only when it holds) and requiredWhen (required to publish when it holds). Each is {match:"all"|"any", rules:[{fieldId, op, value?}]}, naming other fields of the same model or component by id; op is "eq", "not" or "in" (value: one value, or a list for in; enum values by apiId) or "isEmpty"/"isNotEmpty" (no value). eq/not/in only compare text, number, boolean, date and enum fields. No field may depend on itself or form a loop.
 - Remote content: a "remote" field stores nothing and is fetched from a remote source at query time; an "externalReference" field stores {source, type, id, label?} picked from a remote source. Both need config remoteSourceId (an existing source's rsc_ id, from Settings → Remote sources) and remoteType (one of its SDL types); a remote field also needs remoteRequest {path (REST) or query + variables (GraphQL), resultPath?}, templated with {{doc.<apiId>}}, {{doc.id}} and {{locale}}. Remote fields can't be required, unique, filterable or localized. If no source exists yet, tell the person to add one in Settings first.
 - lintSchema checks the schema's health: findings with a severity, a hint and sometimes fix ops. When people ask what to improve, or after a big change, call it, explain the findings that matter, and propose fixes with proposeChangeset only when asked.
-- People can paste JSON or CSV samples; infer models and fields from them.
+- People can paste JSON or CSV samples: call inferSchemaFromSample, which infers models and fields from the sample deterministically. Then polish its ops before proposing: readable display names, the title field, required and unique where the sample implies it, slug fields for URL-ish values, references between models instead of repeated ids, and filterable on fields people will filter by. Propose the result with proposeChangeset.
+- explainChangeset explains a draft changeset (the latest, or one by id): each change in words, which ones delete or move content and how many entries that touches, and whether it can still be applied. Use it when people ask what a proposal does.
+- generateSampleEntries creates draft sample entries of a model for people to try the schema with: write realistic values for every required field (by field apiId, as getSchema lists them; references by existing entry ids, or leave them out) and say they're drafts to review, keep or discard; nothing is published.
 - inferSchemaFromUrl reads a URL (a JSON feed or API response, or a web page) and returns ops for the models it infers; review them, adjust if needed, and propose them with proposeChangeset. For a page without structured data it returns the page's headings and text: propose models from those.
 - When someone pastes or links an export from another CMS (Contentful, Sanity, WordPress, Strapi, Payload, Hygraph), call importFromExport: it maps the export's content model and proposes it as a draft changeset. It never imports content; for that, point people to Settings → Import & export.
 
@@ -221,6 +233,74 @@ const serverTools = {
         warnings: mapping.warnings,
       });
     },
+  }),
+  inferSchemaFromSample: createTool({
+    description:
+      "Infers models from a JSON or CSV sample (the one the person pasted in their message, or `sample`): every key or column becomes a field typed by its values; a JSON object of lists gives one model per list. Returns ops against the current schema to polish and propose with proposeChangeset.",
+    inputSchema: jsonSchema<{ sample?: string; format?: "json" | "csv"; name?: string }>({
+      type: "object",
+      properties: {
+        sample: { type: "string", description: "The sample, when it isn't in the message." },
+        format: { type: "string", enum: ["json", "csv"] },
+        name: { type: "string", description: "The model name for a list of rows, like Product." },
+      },
+    }),
+    execute: async (ctx: ToolCtx & CopilotCtx, input, options) => {
+      const live = await ctx.runQuery(internal.copilot.schemaFor, {
+        environmentId: ctx.environmentId,
+        userId: ctx.userId ?? "",
+      });
+      if ("error" in live) return live;
+      const text = input.sample?.trim() || sampleIn(lastUserText(options.messages));
+      if (!text) return { error: "There's no sample: ask the person to paste JSON or CSV." };
+      try {
+        const mapping = inferSchemaFromSample(text, { format: input.format, name: input.name });
+        return { ...proposal(live, mapping.schema), warnings: mapping.warnings };
+      } catch (error) {
+        return { error: messageOf(error) };
+      }
+    },
+  }),
+  explainChangeset: createTool({
+    description:
+      "Explains a draft changeset, the latest one or `changesetId`: each change in words, which delete or move content and how many entries that touches, and whether it can still be applied to the schema as it is now.",
+    inputSchema: jsonSchema<{ changesetId?: string }>({
+      type: "object",
+      properties: { changesetId: { type: "string" } },
+    }),
+    execute: async (ctx: ToolCtx & CopilotCtx, input) =>
+      ctx.runQuery(internal.copilot.explain, {
+        environmentId: ctx.environmentId,
+        userId: ctx.userId ?? "",
+        ...(input.changesetId ? { changesetId: input.changesetId } : {}),
+      }),
+  }),
+  generateSampleEntries: createTool({
+    description:
+      "Creates up to 10 draft sample entries of a model, with field values by apiId, through the same validation as the editor. Returns the entries made (for the person to review, keep or discard) and the validation errors of any that couldn't be made. Never publishes.",
+    inputSchema: jsonSchema<{ model: string; entries: Record<string, unknown>[]; locale?: string }>(
+      {
+        type: "object",
+        properties: {
+          model: { type: "string", description: "The model's apiId." },
+          entries: {
+            type: "array",
+            items: { type: "object" },
+            description: "Each entry's field values by apiId.",
+          },
+          locale: { type: "string", description: "The locale to write; the default if left out." },
+        },
+        required: ["model", "entries"],
+      },
+    ),
+    execute: async (ctx: ToolCtx & CopilotCtx, input) =>
+      ctx.runMutation(internal.copilot.createSamples, {
+        environmentId: ctx.environmentId,
+        userId: ctx.userId ?? "",
+        modelApiId: input.model,
+        entries: Array.isArray(input.entries) ? input.entries : [],
+        ...(input.locale ? { locale: input.locale } : {}),
+      }),
   }),
   searchContent: createTool({
     description:
@@ -626,6 +706,200 @@ export const proposeImport = internalMutation({
       changes: ops.map((op) => describeOp(op, before, desired)),
       warnings: args.warnings,
       next: "A person reviews and applies it under Schema → Proposed changes; content is imported with `tessera import` or Settings → Import & export.",
+    };
+  },
+});
+
+/** What applying an op does to existing content, or null when it changes only the schema. */
+function contentEffect(op: SchemaOp, before: SchemaSnapshot): string | null {
+  const model = (id: string) => before.models.find((candidate) => candidate.id === id);
+  const fieldOf = (modelId: string, fieldId: string) =>
+    model(modelId)?.fields.find((candidate) => candidate.id === fieldId);
+  switch (op.op) {
+    case "deleteModel":
+      return `deletes every ${model(op.modelId)?.apiId ?? "model"} entry`;
+    case "deleteField":
+      return `removes ${fieldOf(op.modelId, op.fieldId)?.apiId ?? "the field"}'s values from every entry`;
+    case "deleteEnumeration":
+      return "removes the enumeration";
+    case "deleteTaxonomy":
+      return "deletes the taxonomy's terms and untags entries";
+    case "updateField": {
+      const field = fieldOf(op.modelId, op.fieldId);
+      if (!field) return null;
+      if (op.patch.localized !== undefined && op.patch.localized !== field.localized) {
+        return op.patch.localized
+          ? "moves the values into the default locale"
+          : "keeps the default locale's values for every locale and drops the others";
+      }
+      if (field.list && op.patch.list === false) return "keeps only each entry's first value";
+      if (op.patch.filterable !== undefined && op.patch.filterable !== field.filterable) {
+        return op.patch.filterable ? "indexes existing values" : "drops the field's index";
+      }
+      return null;
+    }
+    case "updateEnumeration":
+      return isDestructiveOp(op, before) ? "entries using a removed value lose it" : null;
+    case "updateModel":
+      return op.patch.hierarchical === false ? "moves every entry back to the top level" : null;
+    default:
+      return null;
+  }
+}
+
+/** The model ids an op's content effect touches. */
+const touchedModel = (op: SchemaOp): string | null =>
+  "modelId" in op && typeof op.modelId === "string" ? op.modelId : null;
+
+/** AI-01 `explainChangeset`: a draft changeset in words, its content effects and whether it still applies. */
+export const explain = internalQuery({
+  args: {
+    environmentId: v.id("environments"),
+    userId: v.string(),
+    changesetId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const environment = await ctx.db.get(args.environmentId);
+    if (!environment) return { error: "Environment not found" };
+    const permissions = await permissionsOf(ctx, environment.projectId, args.userId);
+    if (!permissions?.includes("content:read")) return { error: "No access to this project" };
+    const id = args.changesetId ? ctx.db.normalizeId("schemaChangesets", args.changesetId) : null;
+    const changeset = id
+      ? await ctx.db.get(id)
+      : await ctx.db
+          .query("schemaChangesets")
+          .withIndex("by_env_status", (q) =>
+            q.eq("environmentId", environment._id).eq("status", "draft"),
+          )
+          .order("desc")
+          .first();
+    if (!changeset || changeset.environmentId !== environment._id) {
+      return { error: args.changesetId ? "No such changeset" : "There's no draft changeset" };
+    }
+    const before = await loadSnapshot(ctx, environment._id);
+    let after: SchemaSnapshot | null = null;
+    let issues: string[] = [];
+    try {
+      after = applyOps(before, changeset.ops);
+    } catch (error) {
+      if (!(error instanceof SchemaError)) throw error;
+      issues = error.issues.map((issue) => issue.message);
+    }
+    // How many entries each touched model has (up to 1,000), for the content effects.
+    const counts = new Map<string, number>();
+    for (const op of changeset.ops) {
+      const modelId = touchedModel(op);
+      if (!modelId || counts.has(modelId) || !contentEffect(op, before)) continue;
+      const rows = await ctx.db
+        .query("entries")
+        .withIndex("by_env_model", (q) =>
+          q.eq("environmentId", environment._id).eq("modelId", modelId),
+        )
+        .take(1001);
+      counts.set(modelId, rows.length);
+    }
+    return {
+      changesetId: changeset._id,
+      title: changeset.title,
+      status: changeset.status,
+      source: changeset.source,
+      changes: changeset.ops.map((op) => {
+        const effect = contentEffect(op, before);
+        const modelId = touchedModel(op);
+        const entries = modelId ? counts.get(modelId) : undefined;
+        return {
+          change: describeOp(op, before, after ?? before),
+          destructive: isDestructiveOp(op, before),
+          ...(effect
+            ? {
+                content:
+                  entries === undefined
+                    ? effect
+                    : `${effect} (${entries > 1000 ? "over 1,000" : entries} ${entries === 1 ? "entry" : "entries"})`,
+              }
+            : {}),
+        };
+      }),
+      destructive: changeset.destructive,
+      // Applying needs the schema version it was made against, and ops that still apply.
+      canApply:
+        changeset.status === "draft" &&
+        environment.schemaVersion === changeset.baseSchemaVersion &&
+        issues.length === 0,
+      stale: environment.schemaVersion !== changeset.baseSchemaVersion,
+      ...(issues.length > 0 ? { issues } : {}),
+    };
+  },
+});
+
+/** Most sample entries one call makes. */
+const MAX_SAMPLES = 10;
+
+/**
+ * AI-01 `generateSampleEntries`: draft entries the Copilot wrote, made by the person it works for
+ * through the normal write path (validation, references, content rules, audit, webhooks). Each
+ * is made or refused on its own; none is published.
+ */
+export const createSamples = internalMutation({
+  args: {
+    environmentId: v.id("environments"),
+    userId: v.string(),
+    modelApiId: v.string(),
+    entries: v.array(v.any()),
+    locale: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const environment = await ctx.db.get(args.environmentId);
+    if (!environment) return { error: "Environment not found" };
+    const permissions = await permissionsOf(ctx, environment.projectId, args.userId);
+    if (!permissions?.includes("content:create")) {
+      return { error: "The person you work for can't create entries." };
+    }
+    if (args.entries.length === 0 || args.entries.length > MAX_SAMPLES) {
+      return { error: `Give 1 to ${MAX_SAMPLES} entries` };
+    }
+    const project = await ctx.db.get(environment.projectId);
+    const snapshot = await loadSnapshot(ctx, environment._id);
+    const model = snapshot.models.find((candidate) => candidate.apiId === args.modelApiId);
+    const titleField = model?.fields.find((field) => field.id === model.titleFieldId);
+    const created: { id: Id<"entries">; title: string | null }[] = [];
+    const failed: { index: number; message: string; errors?: unknown }[] = [];
+    for (const [index, data] of args.entries.entries()) {
+      if (typeof data !== "object" || data === null || Array.isArray(data)) {
+        failed.push({ index, message: "An entry is an object of field values by apiId" });
+        continue;
+      }
+      const values: Record<string, unknown> = Object.fromEntries(Object.entries(data));
+      try {
+        const entryId = await createEntry(ctx, {
+          environment,
+          userId: args.userId,
+          modelApiId: args.modelApiId,
+          ...(args.locale ? { locale: args.locale } : {}),
+          data: values,
+        });
+        const title = titleField ? values[titleField.apiId] : null;
+        created.push({ id: entryId, title: typeof title === "string" ? title : null });
+      } catch (error) {
+        // The write path's checks run before it writes, so a refused entry leaves nothing.
+        if (!(error instanceof ConvexError)) throw error;
+        const data: Record<string, unknown> =
+          typeof error.data === "object" && error.data !== null ? error.data : {};
+        failed.push({
+          index,
+          message: typeof data.message === "string" ? data.message : "Refused",
+          ...(data.details !== undefined ? { errors: data.details } : {}),
+        });
+      }
+    }
+    return {
+      model: args.modelApiId,
+      created,
+      failed,
+      project: project?.slug ?? null,
+      environment: environment.apiId,
+      review:
+        "These are drafts for the person to review in the Studio: keep, edit, publish or discard them. Nothing was published.",
     };
   },
 });

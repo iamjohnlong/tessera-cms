@@ -89,6 +89,10 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     label: "API token revoked",
     describe: (d) => `revoked the API token${quoted(d.name)}`,
   },
+  "token.update": {
+    label: "API token IP allowlist changed",
+    describe: (d) => `changed the IP allowlist of the API token${quoted(d.name)}`,
+  },
   "previewUrl.create": { label: "Preview URL added", describe: () => "added a preview URL" },
   "previewUrl.update": { label: "Preview URL changed", describe: () => "changed a preview URL" },
   "previewUrl.remove": {
@@ -160,6 +164,14 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     label: "Version restored",
     describe: (d) =>
       `restored ${Array.isArray(d.fields) ? `${d.fields.length} field${d.fields.length === 1 ? "" : "s"} of ` : ""}an entry from its ${text(d.version) || "history"}${d.locale ? ` (${text(d.locale)})` : ""}`,
+  },
+  // Version retention (convex/versionRetention.ts)
+  "versions.retention": {
+    label: "Version history changed",
+    describe: (d) =>
+      typeof d.days === "number"
+        ? `set versions to be kept ${d.days} day${d.days === 1 ? "" : "s"}`
+        : "set versions to be kept forever",
   },
   "entry.restore": {
     label: "Entry restored",

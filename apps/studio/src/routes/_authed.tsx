@@ -4,6 +4,7 @@ import { useConvexAuth, useConvexMutation } from "@tessera/convex-solid";
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { ShellSkeleton } from "~/components/Spinner";
 import { api } from "~/lib/convex";
+import { registerWebMcp } from "~/lib/pageAgent";
 
 export const Route = createFileRoute("/_authed")({
   ssr: false,
@@ -36,6 +37,8 @@ function InstanceMember(props: { children: JSX.Element }) {
   onSettled(() => {
     void ensureMember({}).then(() => setReady(true));
   });
+  // AI-10: the page bridge's tools for the browser's own agent, where it has WebMCP.
+  onSettled(() => registerWebMcp());
   return (
     <Show when={ready()} fallback={<ShellSkeleton label="Joining workspace…" />}>
       {props.children}

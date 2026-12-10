@@ -108,3 +108,35 @@ export async function signImgproxyPath(config: ImgproxyConfig, path: string): Pr
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
   return `${config.baseUrl.replace(/\/$/, "")}/${base64Url(signature)}${path}`;
 }
+
+/** The largest originals image transforms take (AST-03); 0 turns a limit off. */
+export interface TransformSourceLimits {
+  /** Width × height, in millions of pixels. */
+  maxMegapixels: number;
+  /** File size in bytes. */
+  maxBytes: number;
+}
+
+/**
+ * Why an original is too large to transform, or null. Decoding a huge image costs the image
+ * server memory and time for every size asked of it, so originals over the limits are served as
+ * they are or refused (the deployment decides, docs/ASSETS.md). An image whose size isn't known
+ * yet is judged by its bytes only.
+ */
+export function transformSourceProblem(
+  source: { width?: number | undefined; height?: number | undefined; size: number },
+  limits: TransformSourceLimits,
+): string | null {
+  const megapixels =
+    source.width !== undefined && source.height !== undefined
+      ? (source.width * source.height) / 1_000_000
+      : 0;
+  if (limits.maxMegapixels > 0 && megapixels > limits.maxMegapixels) {
+    return `The image is ${Math.round(megapixels * 10) / 10} megapixels; transforms take originals up to ${limits.maxMegapixels}`;
+  }
+  if (limits.maxBytes > 0 && source.size > limits.maxBytes) {
+    const mb = (bytes: number) => Math.round((bytes / 1024 / 1024) * 10) / 10;
+    return `The image is ${mb(source.size)} MB; transforms take originals up to ${mb(limits.maxBytes)} MB`;
+  }
+  return null;
+}

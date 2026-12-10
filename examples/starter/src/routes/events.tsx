@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
-import { EVENTS, type EventSummary, type EventsData } from "~/lib/queries";
+import { EVENTS } from "~/lib/queries";
 import { createLive, formatDate, type Locale, localeChain, tesseraFor } from "~/lib/tessera";
+import type { EventSummaryFragment } from "~/lib/tessera.gen";
 
 /** "Now", rounded to the hour so the live query's variables stay stable while the page is open. */
 const currentHour = () => {
@@ -13,7 +14,7 @@ const currentHour = () => {
 export const Route = createFileRoute("/events")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request<EventsData>(EVENTS, {
+    tesseraFor(deps.preview).request(EVENTS, {
       now: currentHour(),
       locales: localeChain(deps.locale),
     }),
@@ -50,7 +51,7 @@ function EventsPage() {
   );
 }
 
-function EventCard(props: { event: EventSummary; locale: Locale }) {
+function EventCard(props: { event: EventSummaryFragment; locale: Locale }) {
   const price = () =>
     props.event.ticketPrice
       ? new Intl.NumberFormat(props.locale, { style: "currency", currency: "EUR" }).format(
@@ -60,7 +61,7 @@ function EventCard(props: { event: EventSummary; locale: Locale }) {
   return (
     <article class="rounded-xl border border-slate-200 p-5">
       <p class="text-xs text-slate-500">
-        {formatDate(props.event.startsAt, props.locale)} ·{" "}
+        {props.event.startsAt ? formatDate(props.event.startsAt, props.locale) : "Date to come"} ·{" "}
         {props.event.online
           ? "Online"
           : props.event.venue
@@ -72,9 +73,9 @@ function EventCard(props: { event: EventSummary; locale: Locale }) {
         {price()}
         <Show when={props.event.capacity}> · {props.event.capacity} seats</Show>
       </p>
-      <Show when={props.event.speakers.length > 0}>
+      <Show when={(props.event.speakers?.length ?? 0) > 0}>
         <p class="mt-2 text-sm text-slate-600">
-          With {props.event.speakers.map((speaker) => speaker.name).join(", ")}
+          With {props.event.speakers?.map((speaker) => speaker.name).join(", ")}
         </p>
       </Show>
       <Show when={props.event.registrationUrl}>

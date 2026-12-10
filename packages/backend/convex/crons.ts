@@ -26,6 +26,8 @@ crons.interval(
   internal.changes.purgeExpired,
   {},
 );
+// Version retention (convex/versionRetention.ts): versions past an environment's retention.
+crons.interval("prune versions past retention", { hours: 1 }, internal.versionRetention.prune, {});
 
 crons.interval(
   "prune remote responses past their stale window",
@@ -76,6 +78,13 @@ crons.daily(
   "remind of due and overdue tasks",
   { hourUTC: 7, minuteUTC: 0 },
   internal.tasks.notifyDue,
+  {},
+);
+// Notification emails (convex/notificationEmails.ts, docs/NOTIFICATIONS.md): the daily digest.
+crons.daily(
+  "send notification email digests",
+  { hourUTC: 8, minuteUTC: 0 },
+  internal.notificationEmails.sendDigests,
   {},
 );
 

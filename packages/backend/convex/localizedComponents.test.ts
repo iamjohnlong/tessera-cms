@@ -440,16 +440,13 @@ describe("content API", () => {
       "content:create",
       "content:update",
     ]);
-    const create = `mutation($data: PageInput!) {
+    const create = `mutation($data: PageCreateInput!) {
       createPage(data: $data) { id blocks { ... on Quote { id author } } }
     }`;
     const created = await writer.graphql(create, {
       data: {
         title: "Home",
-        blocks: [
-          block("cmp_kept", { author: "Ada" }),
-          { component: "Quote", data: { author: "Bob" } },
-        ],
+        blocks: { create: [{ id: "cmp_kept", author: "Ada" }, { author: "Bob" }] },
       },
     });
     const blocks = created.data.createPage.blocks;
@@ -457,7 +454,7 @@ describe("content API", () => {
     expect(blocks[1].id).toMatch(/^cmp_[a-z0-9]{12}$/);
 
     const duplicate = await writer.graphql(create, {
-      data: { blocks: [block("cmp_x", {}), block("cmp_x", {})] },
+      data: { blocks: { create: [{ id: "cmp_x" }, { id: "cmp_x" }] } },
     });
     expect(JSON.stringify(duplicate.errors)).toContain("duplicateId");
   });

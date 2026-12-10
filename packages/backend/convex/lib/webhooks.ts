@@ -47,6 +47,8 @@ export interface WebhookEventInput {
     to: { apiId: string; name: string };
     comment: string | null;
     publishedTo: string[];
+    /** Per-locale workflows (L10N-07): the locale that moved. */
+    locale?: string;
   };
   /** `task.create`, `task.complete` (convex/tasks.ts): the task, and the entry it's about. */
   task?: {

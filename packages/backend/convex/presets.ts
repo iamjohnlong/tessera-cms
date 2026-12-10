@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import { fileRefOf, fileUrl } from "./lib/assetStorage";
 import { audit } from "./lib/audit";
 import { fail, failValidation } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
@@ -57,7 +58,8 @@ export const list = query({
           component: component.apiId,
           name: row.name,
           ...(row.description ? { description: row.description } : {}),
-          imageUrl: asset ? await ctx.storage.getUrl(asset.storageId) : null,
+          // An image still being checked for a location isn't shown (docs/ASSETS.md).
+          imageUrl: asset && !asset.locationCheck ? await fileUrl(ctx, fileRefOf(asset)) : null,
           // Blocks made from a preset get item ids of their own (docs/LOCALIZATION.md).
           data: withoutItemIds(snapshot, component, toApi(component, snapshot, row.data)),
         };

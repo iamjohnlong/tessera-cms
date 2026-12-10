@@ -52,7 +52,14 @@ export function AssetUploads(props: {
       files.length === 1 ? `Uploading ${files[0]?.name}…` : `Uploading ${files.length} files…`,
     );
     try {
-      const results = await upload(workspace().environment._id, files, props.folderId);
+      // Large files report how far they are (multipart uploads to R2 take a while).
+      const results = await upload(
+        workspace().environment._id,
+        files,
+        props.folderId,
+        (file, sent) =>
+          setBusy(`Uploading ${file.name}… ${Math.floor((sent / Math.max(file.size, 1)) * 100)}%`),
+      );
       const duplicates = results.filter((result) => result.duplicate).length;
       toast(results.length === 1 ? "File uploaded" : `${results.length} files uploaded`, {
         ...(duplicates > 0

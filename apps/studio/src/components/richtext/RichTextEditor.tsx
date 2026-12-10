@@ -1,23 +1,42 @@
 import type { JSX } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import { type FieldDef, isDeepEqual, isSafeLinkHref, type ModelDef } from "@tessera/core";
+import {
+  COMPONENT_EMBED_TYPES,
+  componentItemOf,
+  type FieldDef,
+  isDeepEqual,
+  isSafeLinkHref,
+  type ModelDef,
+} from "@tessera/core";
 import { Button, Icon, TextField } from "@tessera/ui";
 import { type AnyExtension, Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
+import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
+import { createDialogController } from "@ui-sdk/solid/dialog";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { createEffect, createSignal, For, onSettled, Show, untrack, useContext } from "solid-js";
+import { AssetPicker } from "~/components/assets/AssetField";
 import { useEntryBrand } from "~/components/brand/EntryBrand";
 import { LockedFields } from "~/components/entries/contentAccess";
 import { EntryDrawer } from "~/components/entries/EntryDrawer";
 import { EntryPicker } from "~/components/entries/EntryPicker";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
+import { blockSummary, componentByApiId, toFormValues } from "~/components/entries/formValues";
 import { CoEditingContext } from "~/components/entries/liveEditing";
 import { api, type Id } from "~/lib/convex";
+import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { BrandLint, refreshBrandLint } from "./brandLint";
+import {
+  AssetEmbedDialog,
+  type AssetEmbedEdit,
+  ComponentEmbedDialog,
+  type ComponentEmbedEdit,
+} from "./EmbedDialogs";
+import { AssetEmbed, ComponentEmbed, componentPaste, InlineComponentEmbed } from "./embedNodes";
 import { Embed, type SlashItem, type SlashMenuState, slashCommands } from "./extensions";
 import { RichTextSync } from "./RichTextSync";
 
@@ -139,6 +158,8 @@ export function RichTextEditor(props: {
   dir?: "rtl" | undefined;
   /** The value shown is the fallback locale's: this locale has none of its own. */
   inherited?: boolean;
+  /** The entry form's errors, for the fields of embedded components (`body.components[0].x`). */
+  errors?: FormErrors | undefined;
 }) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
@@ -154,6 +175,10 @@ export function RichTextEditor(props: {
   const [linkError, setLinkError] = createSignal<string | null>(null);
   const [editing, setEditing] = createSignal<{ model: ModelDef; entryId: Id<"entries"> }>();
   const [editorOpen, setEditorOpen] = createSignal(false);
+  // Asset and component embeds (docs/RICH-TEXT.md, EmbedDialogs.tsx).
+  const [pickingAsset, setPickingAsset] = createSignal(false);
+  const assetEdit = createDialogController<AssetEmbedEdit>();
+  const componentEdit = createDialogController<ComponentEmbedEdit>();
   let host: HTMLDivElement | undefined;
   let slashMenu: HTMLDivElement | undefined;
 
@@ -164,6 +189,87 @@ export function RichTextEditor(props: {
   };
   const embedModelIds = () => props.field.config?.allowedModelIds ?? [];
   const canEmbed = () => embedModelIds().length > 0;
+  const canEmbedAssets = () => props.field.config?.allowAssetEmbeds === true;
+  const componentIds = () => props.field.config?.allowedComponentIds ?? [];
+  const canEmbedComponents = () => componentIds().length > 0;
+  /** The field's error, or a pointer to errors inside its embedded components. */
+  const error = () =>
+    props.error ??
+    (Object.keys(props.errors ?? {}).some((path) => path.startsWith(`${props.name}.components[`))
+      ? "A component in the text has errors: they're shown on it"
+      : undefined);
+  /** The apiIds of the components the field embeds, for paste handling. */
+  const componentApiIds = () =>
+    workspace()
+      .snapshot.models.filter((model) => componentIds().includes(model.id))
+      .map((model) => model.apiId);
+  /**
+   * Where the API reports errors of the component embedded at `pos` (or inserted there): the
+   * field's path, then its index among the document's component embeds.
+   */
+  const componentPath = (pos: number) => {
+    let index = 0;
+    editor()?.state.doc.descendants((node, at) => {
+      if (at >= pos) return false;
+      if (COMPONENT_EMBED_TYPES[node.type.name]) index += 1;
+      return true;
+    });
+    return `${props.name}.components[${index}]`;
+  };
+  const openComponent = (pos: number | null, inline: boolean) => {
+    const node = pos === null ? null : editor()?.state.doc.nodeAt(pos);
+    const item = node ? componentItemOf(node.attrs) : null;
+    void componentEdit.open({
+      payload: {
+        pos,
+        inline: node ? node.type.name === "inlineComponentEmbed" : inline,
+        item: item ? { id: item.id ?? null, component: item.component, data: item.data } : null,
+        path: componentPath(pos ?? editor()?.state.selection.from ?? 0),
+      },
+    });
+  };
+  const openAsset = (pos: number) => {
+    const node = editor()?.state.doc.nodeAt(pos);
+    if (!node) return;
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    void describeAsset(text(node.attrs.assetId)).then((found) =>
+      assetEdit.open({
+        payload: {
+          pos,
+          fileName: found?.fileName ?? "Asset",
+          alt: text(node.attrs.alt),
+          caption: text(node.attrs.caption),
+        },
+      }),
+    );
+  };
+  /**
+   * Inserts an embed at the cursor; with an embed selected (as after inserting one), after it
+   * rather than over it.
+   */
+  const insertEmbed = (content: JSONContent) =>
+    run((e) => {
+      const { selection } = e.state;
+      if (selection instanceof NodeSelection) {
+        e.chain().focus().insertContentAt(selection.to, content).run();
+      } else {
+        e.chain().focus().insertContent(content).run();
+      }
+    });
+  /** Replaces attributes of the node at `pos`. */
+  const setAttrs = (pos: number, attrs: Record<string, unknown>) =>
+    run((e) =>
+      e
+        .chain()
+        .focus()
+        .command(({ tr }) => {
+          const node = tr.doc.nodeAt(pos);
+          if (!node) return false;
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
+          return true;
+        })
+        .run(),
+    );
   const active = (name: string, attrs?: Record<string, unknown>) => {
     revision();
     return editor()?.isActive(name, attrs) ?? false;
@@ -188,8 +294,29 @@ export function RichTextEditor(props: {
     );
     return found ?? null;
   };
+  const describeAsset = async (assetId: string) => {
+    const [found] = await queryClient.query(
+      convexQuery(api.assets.getMany, {
+        environmentId: workspace().environment._id,
+        assetIds: [assetId],
+      }),
+    );
+    return found
+      ? { fileName: found.fileName, url: found.url, image: found.kind === "image" }
+      : null;
+  };
   const modelOf = (apiId: string) =>
     workspace().snapshot.models.find((model) => model.apiId === apiId);
+  const describeComponent = (apiId: string, data: Record<string, unknown>) => {
+    const { snapshot } = workspace();
+    const component = componentByApiId(snapshot, apiId);
+    return component
+      ? {
+          name: component.displayName,
+          summary: blockSummary(component, toFormValues(component, snapshot, data)),
+        }
+      : null;
+  };
 
   const slashItems = (): SlashItem[] => [
     {
@@ -247,6 +374,41 @@ export function RichTextEditor(props: {
       keywords: "hr line separator",
       run: (e, range) => e.chain().focus().deleteRange(range).setHorizontalRule().run(),
     },
+    ...(canEmbedAssets()
+      ? [
+          {
+            title: "Asset",
+            description: "An image or file from the library",
+            keywords: "image picture photo file media",
+            run: (e: Editor, range: { from: number; to: number }) => {
+              e.chain().focus().deleteRange(range).run();
+              setPickingAsset(true);
+            },
+          },
+        ]
+      : []),
+    ...(canEmbedComponents()
+      ? [
+          {
+            title: "Component",
+            description: "A component block in the text",
+            keywords: "block callout embed",
+            run: (e: Editor, range: { from: number; to: number }) => {
+              e.chain().focus().deleteRange(range).run();
+              openComponent(null, false);
+            },
+          },
+          {
+            title: "Inline component",
+            description: "A component inside the line of text",
+            keywords: "inline embed",
+            run: (e: Editor, range: { from: number; to: number }) => {
+              e.chain().focus().deleteRange(range).run();
+              openComponent(null, true);
+            },
+          },
+        ]
+      : []),
     ...(canEmbed()
       ? [
           {
@@ -315,6 +477,23 @@ export function RichTextEditor(props: {
           },
         }),
         slashCommands({ items: slashItems, onChange: setSlash }),
+        // Embeds the field allows; others aren't in the schema, so pasting drops them.
+        ...(canEmbedAssets()
+          ? [AssetEmbed.configure({ describe: describeAsset, edit: openAsset })]
+          : []),
+        ...(canEmbedComponents()
+          ? [
+              ComponentEmbed.configure({
+                describe: describeComponent,
+                edit: (pos) => openComponent(pos, false),
+              }),
+              InlineComponentEmbed.configure({
+                describe: describeComponent,
+                edit: (pos) => openComponent(pos, true),
+              }),
+              componentPaste(componentApiIds),
+            ]
+          : []),
         ...(brand ? [BrandLint.configure({ linter: brand.linter, path: props.name })] : []),
         ...extra,
       ],
@@ -400,6 +579,48 @@ export function RichTextEditor(props: {
     if (!state && slashMenu.matches(":popover-open")) slashMenu.hidePopover();
   });
 
+  // Errors inside embedded components (`body.components[n].x`) show on their cards: the count
+  // and the first message. Node views are plain DOM, so they're marked after every transaction.
+  createEffect(
+    () => {
+      revision();
+      const prefix = `${props.name}.components[`;
+      const byIndex: Record<number, string[]> = {};
+      for (const [path, message] of Object.entries(props.errors ?? {})) {
+        if (!path.startsWith(prefix)) continue;
+        const index = Number.parseInt(path.slice(prefix.length), 10);
+        if (Number.isInteger(index)) byIndex[index] = [...(byIndex[index] ?? []), message];
+      }
+      return { view: editor()?.view.dom, byIndex };
+    },
+    ({ view, byIndex }) => {
+      if (!view) return;
+      view.querySelectorAll("[data-component]").forEach((card, index) => {
+        const messages = byIndex[index] ?? [];
+        const summary =
+          messages.length === 0
+            ? ""
+            : `${messages.length === 1 ? "1 problem" : `${messages.length} problems`}: ${messages[0]}`;
+        card.toggleAttribute("data-invalid", messages.length > 0);
+        card.setAttribute("title", summary);
+        const text = card.querySelector("[data-embed-text]");
+        let note = card.querySelector("[data-embed-errors]");
+        if (!summary || !text) {
+          note?.remove();
+          return;
+        }
+        if (!note) {
+          note = document.createElement("span");
+          note.setAttribute("data-embed-errors", "");
+          note.setAttribute("role", "alert");
+          note.className = "truncate text-xs text-red-600 dark:text-red-400";
+          text.append(note);
+        }
+        note.textContent = summary;
+      });
+    },
+  );
+
   const openLink = (open: boolean) => {
     if (open) {
       const current = editor()?.getAttributes("link").href;
@@ -446,7 +667,7 @@ export function RichTextEditor(props: {
       />
       <div
         class={`overflow-clip rounded-lg border bg-surface shadow-xs transition-[border-color,box-shadow] focus-within:border-[var(--ui-ring-border)] focus-within:ring-3 focus-within:ring-[var(--ui-ring)] ${
-          props.error ? "border-red-400 dark:border-red-500/60" : "border-line"
+          error() ? "border-red-400 dark:border-red-500/60" : "border-line"
         }`}
       >
         {/* Stays in view below the page's bars while long text scrolls. */}
@@ -605,6 +826,18 @@ export function RichTextEditor(props: {
                   <span class="ml-1 hidden @2xl/toolbar:inline">Embed</span>
                 </ToolButton>
               </Show>
+              <Show when={canEmbedAssets()}>
+                <ToolButton label="Insert asset" onClick={() => setPickingAsset(true)}>
+                  <Icon name="image" />
+                  <span class="ml-1 hidden @2xl/toolbar:inline">Asset</span>
+                </ToolButton>
+              </Show>
+              <Show when={canEmbedComponents()}>
+                <ToolButton label="Insert component" onClick={() => openComponent(null, false)}>
+                  <Icon name="box" />
+                  <span class="ml-1 hidden @2xl/toolbar:inline">Component</span>
+                </ToolButton>
+              </Show>
             </div>
             <div class={`${TOOL_GROUP} ml-auto`}>
               <ToolButton
@@ -714,7 +947,7 @@ export function RichTextEditor(props: {
           />
         )}
       </Show>
-      <FieldFooter id={props.name} description={props.description} error={props.error} />
+      <FieldFooter id={props.name} description={props.description} error={error()} />
       <div
         ref={(element) => {
           slashMenu = element;
@@ -760,10 +993,42 @@ export function RichTextEditor(props: {
           excludeIds={[]}
           onPick={([entryId]) => {
             if (entryId) {
-              run((e) =>
-                e.chain().focus().insertContent({ type: "embed", attrs: { entryId } }).run(),
-              );
+              insertEmbed({ type: "embed", attrs: { entryId } });
             }
+          }}
+        />
+      </Show>
+      <Show when={canEmbedAssets()}>
+        <AssetPicker
+          open={pickingAsset()}
+          onOpenChange={setPickingAsset}
+          title="Insert an asset"
+          allowedMimeTypes={props.field.config?.allowedMimeTypes}
+          assetRules={props.field.config?.assetRules}
+          multiple={false}
+          onPick={([assetId]) => {
+            if (assetId) {
+              insertEmbed({ type: "assetEmbed", attrs: { assetId, alt: null, caption: null } });
+            }
+          }}
+        />
+        <AssetEmbedDialog controller={assetEdit} onSave={setAttrs} />
+      </Show>
+      <Show when={canEmbedComponents()}>
+        <ComponentEmbedDialog
+          controller={componentEdit}
+          field={props.field}
+          locale={props.locale}
+          errors={props.errors ?? {}}
+          onSave={(edit, item) => {
+            if (edit.pos !== null) {
+              setAttrs(edit.pos, { ...item });
+              return;
+            }
+            insertEmbed({
+              type: edit.inline ? "inlineComponentEmbed" : "componentEmbed",
+              attrs: item,
+            });
           }}
         />
       </Show>

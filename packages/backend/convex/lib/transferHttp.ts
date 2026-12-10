@@ -3,7 +3,10 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
 import { type ActionCtx, httpAction } from "../_generated/server";
-import { bundleEntryV, bundleSegmentV, bundleTermV, importAssetV } from "./transfer";
+import { managementLimited } from "./rateLimits";
+import { tokenIpGuarded } from "./tokenIp";
+import { bundleSegmentV, importAssetV } from "./transfer";
+import { bundleEntryV, bundleTermV } from "./transferSchema";
 
 /**
  * The management API's export and import endpoints, for `tessera export` and `tessera import`.
@@ -21,6 +24,7 @@ const STATUS: Record<string, number> = {
   STALE_CHANGESET: 409,
   CONFIRMATION_REQUIRED: 409,
   LOCALE_IN_USE: 409,
+  INVALID_SCHEMA: 422,
   VALIDATION_FAILED: 422,
 };
 
@@ -52,30 +56,39 @@ export type Run = (ctx: ActionCtx, token: string, request: Request) => Promise<u
 
 /** A management route: the bearer token, the `run` result as JSON, errors as `{ error }`. */
 export function handler(run: Run) {
-  return httpAction(async (ctx, request) => {
-    const authorization = request.headers.get("Authorization") ?? "";
-    const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-    if (!token) {
-      return json(401, {
-        error: {
-          code: "UNAUTHENTICATED",
-          message: "Send an API token as `Authorization: Bearer <token>`",
-        },
-      });
-    }
-    try {
-      return json(200, await run(ctx, token, request));
-    } catch (error) {
-      if (error instanceof BadRequest) {
-        return json(400, { error: { code: "BAD_REQUEST", message: error.message } });
-      }
-      if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null) {
-        const data: Record<string, unknown> = error.data;
-        return json(STATUS[String(data.code)] ?? 400, { error: data });
-      }
-      throw error;
-    }
-  });
+  // IP allowlists (lib/tokenIp.ts), then the per-token limit, usage counter and lastUsedAt.
+  return httpAction(
+    tokenIpGuarded(
+      managementLimited(async (ctx, request) => {
+        const authorization = request.headers.get("Authorization") ?? "";
+        const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+        if (!token) {
+          return json(401, {
+            error: {
+              code: "UNAUTHENTICATED",
+              message: "Send an API token as `Authorization: Bearer <token>`",
+            },
+          });
+        }
+        try {
+          return json(200, await run(ctx, token, request));
+        } catch (error) {
+          if (error instanceof BadRequest) {
+            return json(400, { error: { code: "BAD_REQUEST", message: error.message } });
+          }
+          if (
+            error instanceof ConvexError &&
+            typeof error.data === "object" &&
+            error.data !== null
+          ) {
+            const data: Record<string, unknown> = error.data;
+            return json(STATUS[String(data.code)] ?? 400, { error: data });
+          }
+          throw error;
+        }
+      }),
+    ),
+  );
 }
 
 /** `cursor` and `limit` from the query string. */

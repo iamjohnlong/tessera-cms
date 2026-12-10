@@ -3,8 +3,17 @@ import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import type { SchemaOp } from "@tessera/core";
-import { call, type Remote } from "./api";
+import {
+  call,
+  cloneEnvironment,
+  cloneStatus,
+  listEnvironments,
+  promoteAlias,
+  proposeSchemaDiff,
+  type Remote,
+  rollbackAlias,
+  schemaDiff,
+} from "@tessera/management";
 import { remoteOf } from "./transfer";
 
 /**
@@ -34,23 +43,6 @@ Persisted queries:
       settings:write.
   tessera queries list`;
 
-interface Environment {
-  id: string;
-  apiId: string;
-  displayName: string;
-  isPrimary: boolean;
-  schemaVersion: number;
-  aliases: string[];
-}
-
-interface Clone {
-  id: string;
-  status: "running" | "done" | "failed";
-  phase: string;
-  copied: Record<string, number>;
-  error?: string;
-}
-
 const post = <T>(remote: Remote, path: string, body: unknown) =>
   call<T>(remote, `/management/v1/${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -71,10 +63,7 @@ export async function runEnv(argv: string[]): Promise<number> {
   const remote = remoteOf(values);
   const [command, first, second] = positionals;
   if (command === "list") {
-    const { environments, aliases } = await call<{
-      environments: Environment[];
-      aliases: { name: string; environment: string; previousEnvironment: string | null }[];
-    }>(remote, "/management/v1/environments");
+    const { environments, aliases } = await listEnvironments(remote);
     for (const environment of environments) {
       const tags = [
         ...(environment.isPrimary ? ["primary"] : []),
@@ -92,27 +81,18 @@ export async function runEnv(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "clone" && first && second) {
-    const started = await post<{ environment: { apiId: string }; clone: Clone }>(
-      remote,
-      "environments/clone",
-      {
-        from: first,
-        apiId: second,
-        ...(values["display-name"] ? { displayName: values["display-name"] } : {}),
-        includeContent: values.content,
-        includeVersions: values.versions,
-      },
-    );
+    const started = await cloneEnvironment(remote, {
+      from: first,
+      apiId: second,
+      ...(values["display-name"] ? { displayName: values["display-name"] } : {}),
+      includeContent: values.content,
+      includeVersions: values.versions,
+    });
     console.log(`Cloning ${first} into ${started.environment.apiId}…`);
     let clone = started.clone;
     while (clone.status === "running" && !values["no-wait"]) {
       await sleep(2000);
-      clone = (
-        await call<{ clone: Clone }>(
-          remote,
-          `/management/v1/environments/clone?id=${encodeURIComponent(clone.id)}`,
-        )
-      ).clone;
+      clone = await cloneStatus(remote, clone.id);
       const copied = Object.entries(clone.copied)
         .map(([kind, count]) => `${count} ${kind}`)
         .join(", ");
@@ -130,15 +110,10 @@ export async function runEnv(argv: string[]): Promise<number> {
     return 0;
   }
   if ((command === "promote" && first && second) || (command === "rollback" && first)) {
-    const result = await post<{
-      alias: string;
-      environment: string;
-      previousEnvironment: string | null;
-    }>(
-      remote,
-      `aliases/${command}`,
-      command === "promote" ? { alias: first, environment: second } : { alias: first },
-    );
+    const result =
+      command === "promote" && second
+        ? await promoteAlias(remote, first, second)
+        : await rollbackAlias(remote, first);
     console.log(
       `${result.alias} → ${result.environment}${result.previousEnvironment ? ` (was ${result.previousEnvironment}; \`tessera env rollback ${result.alias}\` undoes it)` : ""}`,
     );
@@ -146,11 +121,11 @@ export async function runEnv(argv: string[]): Promise<number> {
   }
   if (command === "diff" && first && second) {
     if (values.changeset) {
-      const result = await post<{ changesetId: string | null; ops: number; destructive?: boolean }>(
-        remote,
-        "schema/diff",
-        { from: first, to: second, title: `Match ${first}` },
-      );
+      const result = await proposeSchemaDiff(remote, {
+        from: first,
+        to: second,
+        title: `Match ${first}`,
+      });
       console.log(
         result.changesetId
           ? `Saved ${result.ops} change(s) as a draft changeset in ${second} (${result.changesetId})${result.destructive ? "; some delete or move content" : ""}. Review and apply it in the Studio.`
@@ -158,10 +133,7 @@ export async function runEnv(argv: string[]): Promise<number> {
       );
       return 0;
     }
-    const diff = await call<{ ops: SchemaOp[]; changes: string[]; destructive: boolean }>(
-      remote,
-      `/management/v1/schema/diff?${new URLSearchParams({ from: first, to: second })}`,
-    );
+    const diff = await schemaDiff(remote, first, second);
     if (diff.ops.length === 0) {
       console.log(`${second}'s schema already matches ${first}'s.`);
       return 0;

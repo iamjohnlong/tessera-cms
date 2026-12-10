@@ -1,0 +1,168 @@
+import type { LanguageModelV4Content } from "@ai-sdk/provider";
+import { mockModel } from "@convex-dev/agent";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addMember,
+  type Backend,
+  changeSchema,
+  newBackend,
+  postModel,
+  type SessionClient,
+  setupProject,
+} from "../test/setup";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type * as AiModule from "./lib/ai";
+
+/** AI-01: the Copilot's explainChangeset, generateSampleEntries and inferSchemaFromSample. */
+
+let model = mockModel({ contentSteps: [[{ type: "text", text: "unused" }]] });
+
+vi.mock("./lib/ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof AiModule>()),
+  aiModel: () => model,
+}));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const call = (toolCallId: string, toolName: string, input: unknown): LanguageModelV4Content => ({
+  type: "tool-call",
+  toolCallId,
+  toolName,
+  input: JSON.stringify(input),
+});
+
+async function setup(t: Backend) {
+  const project = await setupProject(t);
+  await changeSchema(project.owner, project.environmentId, [
+    { op: "createModel", model: postModel },
+  ]);
+  return project;
+}
+
+/** Runs one Copilot turn scripted with `steps` and returns its tool outputs by tool name. */
+async function turn(
+  t: Backend,
+  client: SessionClient,
+  environmentId: Id<"environments">,
+  prompt: string,
+  steps: LanguageModelV4Content[][],
+) {
+  model = mockModel({ contentSteps: [...steps, [{ type: "text", text: "Done." }]] });
+  await client.mutation(api.copilot.send, { environmentId, prompt, pageTools: [] });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const state = await client.query(api.copilot.state, { environmentId });
+  expect(state?.error).toBeNull();
+  const outputs: Record<string, Record<string, unknown>> = {};
+  for (const part of state?.messages.flatMap((message) => message.parts) ?? []) {
+    if (part.kind === "tool") outputs[part.name] = part.output as Record<string, unknown>;
+  }
+  return outputs;
+}
+
+describe("Copilot tools", () => {
+  it("infers a schema from a pasted CSV sample", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setup(t);
+    const outputs = await turn(
+      t,
+      owner,
+      environmentId,
+      "Model these:\nName,Price,In stock\nLamp,19.5,true\nDesk,120,false",
+      [[call("s1", "inferSchemaFromSample", { name: "Product" })]],
+    );
+    expect(outputs.inferSchemaFromSample).toMatchObject({
+      conflicts: [],
+      changes: expect.arrayContaining([expect.stringContaining("Product")]),
+    });
+    expect(JSON.stringify(outputs.inferSchemaFromSample?.ops)).toContain('"apiId":"inStock"');
+  });
+
+  it("explains a draft changeset with its effect on content", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setup(t);
+    await owner.mutation(api.entries.create, {
+      environmentId,
+      modelApiId: "Post",
+      data: { title: "One", rating: 2 },
+    });
+    await owner.mutation(api.changesets.propose, {
+      environmentId,
+      title: "Drop ratings",
+      source: "ui",
+      ops: [{ op: "deleteField", modelId: postModel.id, fieldId: "fld_rating" }],
+    });
+    const outputs = await turn(t, owner, environmentId, "What does it do?", [
+      [call("e1", "explainChangeset", {})],
+    ]);
+    expect(outputs.explainChangeset).toMatchObject({
+      title: "Drop ratings",
+      destructive: true,
+      canApply: true,
+      stale: false,
+      changes: [
+        expect.objectContaining({
+          destructive: true,
+          content: "removes rating's values from every entry (1 entry)",
+        }),
+      ],
+    });
+  });
+
+  it("creates draft sample entries through the write path, refusing invalid ones", async () => {
+    const t = newBackend();
+    const { owner, environmentId, projectId } = await setup(t);
+    const outputs = await turn(t, owner, environmentId, "Add two sample posts", [
+      [
+        call("g1", "generateSampleEntries", {
+          model: "Post",
+          entries: [
+            { title: "Hello world", rating: 4 },
+            { title: "Bad", rating: "five" },
+          ],
+        }),
+      ],
+    ]);
+    const result = outputs.generateSampleEntries;
+    expect(result?.created).toEqual([{ id: expect.any(String), title: "Hello world" }]);
+    expect(result?.failed).toEqual([
+      expect.objectContaining({ index: 1, message: expect.any(String) }),
+    ]);
+    const posts = await owner.query(api.entries.list, {
+      environmentId,
+      modelApiId: "Post",
+      stage: "DRAFT",
+      locale: "en",
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(posts.page).toHaveLength(1);
+    const published = await owner.query(api.entries.list, {
+      environmentId,
+      modelApiId: "Post",
+      stage: "PUBLISHED",
+      locale: "en",
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(published.page).toHaveLength(0);
+    const audited = await t.run(async (ctx) =>
+      (await ctx.db.query("auditLog").collect()).filter(
+        (row) => row.projectId === projectId && row.action === "entry.create",
+      ),
+    );
+    expect(audited.map((row) => row.actorId)).toEqual([owner.userId]);
+
+    // Someone who can't create entries gets a refusal, not entries.
+    const viewer = await addMember(t, projectId, "viewer", "viewer");
+    const refused = await turn(t, viewer, environmentId, "Add a post", [
+      [call("g2", "generateSampleEntries", { model: "Post", entries: [{ title: "No" }] })],
+    ]);
+    expect(refused.generateSampleEntries).toEqual({
+      error: "The person you work for can't create entries.",
+    });
+  });
+});

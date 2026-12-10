@@ -26,17 +26,32 @@ export const isLastUseStale = (token: Doc<"apiTokens">, now = Date.now()) =>
   (token.lastUsedAt ?? 0) < now - 60_000;
 
 /**
- * The token's row when the secret matches, it hasn't expired and its project still exists. In a
- * wrapped function (lib/functions.ts) a valid token also lets the call reach its project's rows.
+ * Where a token is presented. Tokens an MCP client got through OAuth (`apiTokens.oauth`,
+ * lib/oauth.ts) are for the MCP server only (RFC 8707 audience): every other API refuses them.
  */
-export function authenticateToken(ctx: QueryCtx, token: string): Promise<Doc<"apiTokens"> | null> {
-  return rlsOf(ctx)?.authenticateToken(token) ?? findToken(ctx.db, token);
+export type TokenAudience = "api" | "mcp";
+
+/**
+ * The token's row when the secret matches, it hasn't expired, its project still exists and it
+ * may be used at `audience`. In a wrapped function (lib/functions.ts) a valid token also lets
+ * the call reach its project's rows.
+ */
+export function authenticateToken(
+  ctx: QueryCtx,
+  token: string,
+  audience: TokenAudience = "api",
+): Promise<Doc<"apiTokens"> | null> {
+  return (
+    (audience === "api" ? rlsOf(ctx)?.authenticateToken(token) : undefined) ??
+    findToken(ctx.db, token, audience)
+  );
 }
 
 /** `authenticateToken`'s lookup, on any database reader. */
 export async function findToken(
   db: DatabaseReader,
   token: string,
+  audience: TokenAudience = "api",
 ): Promise<Doc<"apiTokens"> | null> {
   if (!token.startsWith(TOKEN_PREFIX) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
   const candidates = await db
@@ -47,6 +62,7 @@ export async function findToken(
   const hash = await hashToken(token);
   const row = candidates.find((candidate) => candidate.hash === hash);
   if (!row) return null;
+  if (row.oauth && audience !== "mcp") return null;
   if (row.expiresAt !== undefined && row.expiresAt <= Date.now()) return null;
   if (!(await db.get(row.projectId))) return null;
   return row;

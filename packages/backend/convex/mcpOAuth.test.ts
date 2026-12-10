@@ -1,0 +1,394 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  addMember,
+  type Backend,
+  changeSchema,
+  errorCode,
+  newBackend,
+  postModel,
+  type SessionClient,
+  setupProject,
+} from "../test/setup";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { mcpResource, pkceChallenge, siteUrl } from "./lib/oauth";
+
+/**
+ * MCP OAuth (AI-04, lib/oauth.ts, docs/MCP.md): discovery, registration, consent, PKCE code
+ * exchange, scopes, refresh and revocation; and the release and asset tools as an OAuth client.
+ */
+
+const REDIRECT = "http://127.0.0.1:33418/callback";
+const VERIFIER = "a".repeat(20) + "-._~".repeat(4) + "b".repeat(20);
+
+async function registerClient(t: Backend) {
+  const response = await t.fetch("/oauth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_name: "Test agent", redirect_uris: [REDIRECT] }),
+  });
+  expect(response.status).toBe(201);
+  const body = await response.json();
+  return body.client_id as string;
+}
+
+async function authorize(
+  client: SessionClient,
+  args: {
+    clientId: string;
+    environmentId: Id<"environments">;
+    scope: "content:read" | "content:write" | "schema:write";
+  },
+) {
+  const redirect = await client.mutation(api.oauth.approve, {
+    clientId: args.clientId,
+    redirectUri: REDIRECT,
+    state: "xyz",
+    environmentId: args.environmentId,
+    scope: args.scope,
+    codeChallenge: await pkceChallenge(VERIFIER),
+    codeChallengeMethod: "S256",
+    resource: mcpResource(),
+  });
+  return new URL(redirect);
+}
+
+async function exchange(t: Backend, fields: Record<string, string>) {
+  const response = await t.fetch("/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(fields).toString(),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+/** Connects a client at `scope` and returns its tokens and an MCP caller. */
+async function connect(
+  t: Backend,
+  client: SessionClient,
+  environmentId: Id<"environments">,
+  scope: "content:read" | "content:write" | "schema:write",
+) {
+  const clientId = await registerClient(t);
+  const redirect = await authorize(client, { clientId, environmentId, scope });
+  const tokens = await exchange(t, {
+    grant_type: "authorization_code",
+    code: redirect.searchParams.get("code") ?? "",
+    client_id: clientId,
+    redirect_uri: REDIRECT,
+    code_verifier: VERIFIER,
+    resource: mcpResource(),
+  });
+  expect(tokens.status).toBe(200);
+  const access: string = tokens.body.access_token;
+  let id = 0;
+  const mcp = async (method: string, params?: unknown, token = access) => {
+    id += 1;
+    const response = await t.fetch("/mcp", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }),
+    });
+    return {
+      status: response.status,
+      challenge: response.headers.get("WWW-Authenticate"),
+      body: response.status === 202 ? null : await response.json(),
+    };
+  };
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const reply = await mcp("tools/call", { name, arguments: args });
+    const text: string | undefined = reply.body?.result?.content?.[0]?.text;
+    return {
+      ...reply,
+      isError: reply.body?.result?.isError,
+      data: text?.startsWith("{") ? JSON.parse(text) : text,
+    };
+  };
+  return { clientId, tokens: tokens.body, access, mcp, call };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("MCP OAuth", () => {
+  it("serves protected resource and authorization server metadata, and challenges without a token", async () => {
+    const t = newBackend();
+    const resource = await (await t.fetch("/.well-known/oauth-protected-resource/mcp")).json();
+    expect(resource).toMatchObject({
+      resource: mcpResource(),
+      authorization_servers: [siteUrl()],
+      scopes_supported: ["content:read", "content:write", "schema:write"],
+    });
+    const server = await (await t.fetch("/.well-known/oauth-authorization-server")).json();
+    expect(server).toMatchObject({
+      issuer: siteUrl(),
+      code_challenge_methods_supported: ["S256"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      client_id_metadata_document_supported: true,
+      authorization_response_iss_parameter_supported: true,
+    });
+    const unauthenticated = await t.fetch("/mcp", {
+      method: "POST",
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(unauthenticated.status).toBe(401);
+    expect(unauthenticated.headers.get("WWW-Authenticate")).toContain(
+      `resource_metadata="${siteUrl()}/.well-known/oauth-protected-resource/mcp"`,
+    );
+    const forged = await t.fetch("/mcp", {
+      method: "POST",
+      headers: { Authorization: "Bearer tsr_not-a-real-token-at-all-xxxxxxxxxxxxxxxx" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(forged.status).toBe(401);
+  });
+
+  it("refuses bad registrations and unregistered redirects", async () => {
+    const t = newBackend();
+    const bad = await t.fetch("/oauth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_name: "Evil", redirect_uris: ["http://evil.example/cb"] }),
+    });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toBe("invalid_client_metadata");
+    const { owner, environmentId } = await setupProject(t);
+    const clientId = await registerClient(t);
+    expect(
+      await errorCode(
+        owner.mutation(api.oauth.approve, {
+          clientId,
+          redirectUri: "https://elsewhere.example/cb",
+          environmentId,
+          scope: "content:read",
+          codeChallenge: await pkceChallenge(VERIFIER),
+          codeChallengeMethod: "S256",
+        }),
+      ),
+    ).toBe("VALIDATION_FAILED");
+    // Without PKCE the person is sent back with an error, and no code.
+    const plain = new URL(
+      await owner.mutation(api.oauth.approve, {
+        clientId,
+        redirectUri: REDIRECT,
+        environmentId,
+        scope: "content:read",
+        codeChallenge: "",
+        codeChallengeMethod: "plain",
+      }),
+    );
+    expect(plain.searchParams.get("error")).toBe("invalid_request");
+    expect(plain.searchParams.get("code")).toBeNull();
+    const denied = new URL(
+      await owner.mutation(api.oauth.deny, { clientId, redirectUri: REDIRECT, state: "s" }),
+    );
+    expect(denied.searchParams.get("error")).toBe("access_denied");
+    expect(denied.searchParams.get("state")).toBe("s");
+  });
+
+  it("exchanges a code once with PKCE, enforces the access level, refreshes and revokes", async () => {
+    const t = newBackend();
+    const { owner, environmentId, projectId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    const clientId = await registerClient(t);
+    const redirect = await authorize(owner, { clientId, environmentId, scope: "content:read" });
+    expect(redirect.searchParams.get("state")).toBe("xyz");
+    expect(redirect.searchParams.get("iss")).toBe(siteUrl());
+    const code = redirect.searchParams.get("code") ?? "";
+    const base = {
+      grant_type: "authorization_code",
+      code,
+      client_id: clientId,
+      redirect_uri: REDIRECT,
+    };
+
+    // A wrong verifier uses the code up: it can't be retried with the right one.
+    const wrong = await exchange(t, { ...base, code_verifier: "z".repeat(50) });
+    expect(wrong.body.error).toBe("invalid_grant");
+    expect((await exchange(t, { ...base, code_verifier: VERIFIER })).body.error).toBe(
+      "invalid_grant",
+    );
+
+    const { access, tokens, mcp, call } = await connect(t, owner, environmentId, "content:read");
+    expect(tokens).toMatchObject({ token_type: "Bearer", scope: "content:read" });
+    const listed = await mcp("tools/list");
+    expect(listed.status).toBe(200);
+    const names = listed.body.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("find_entries");
+    expect(names).not.toContain("create_entry");
+
+    // Beyond the level: 403 insufficient_scope, naming the level to ask for.
+    const write = await call("create_entry", { model: "Post", data: { title: "No" } });
+    expect(write.status).toBe(403);
+    expect(write.challenge).toContain('error="insufficient_scope"');
+    expect(write.challenge).toContain('scope="content:write"');
+
+    // The token is for the MCP server only.
+    const rest = await t.fetch("/rest/v1/posts", {
+      headers: { Authorization: `Bearer ${access}` },
+    });
+    expect(rest.status).toBe(401);
+
+    // It's listed among the project's tokens, as the client's connection.
+    const listedTokens = await owner.query(api.apiTokens.list, { projectId });
+    expect(listedTokens.find((token) => token.oauth)?.oauth).toMatchObject({
+      clientName: "Test agent",
+      scope: "content:read",
+      userId: owner.userId,
+    });
+
+    // Refreshing replaces both tokens.
+    const refreshed = await exchange(t, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: "mcp_another-client",
+    });
+    expect(refreshed.body.error).toBe("invalid_grant");
+    const grants = await owner.query(api.oauth.myGrants, {});
+    expect(grants).toHaveLength(1);
+    const own = await t.run(
+      async (ctx) =>
+        (await ctx.db.query("apiTokens").collect()).find((row) => row.oauth)?.oauth?.clientId,
+    );
+    const renewed = await exchange(t, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: own ?? "",
+    });
+    expect(renewed.status).toBe(200);
+    expect((await mcp("tools/list", undefined, access)).status).toBe(401);
+    expect((await mcp("tools/list", undefined, renewed.body.access_token)).status).toBe(200);
+    const replay = await exchange(t, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: own ?? "",
+    });
+    expect(replay.body.error).toBe("invalid_grant");
+
+    // Revoking ends the grant.
+    const revoked = await t.fetch("/oauth/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: renewed.body.refresh_token }).toString(),
+    });
+    expect(revoked.status).toBe(200);
+    expect((await mcp("tools/list", undefined, renewed.body.access_token)).status).toBe(401);
+    expect(await owner.query(api.oauth.myGrants, {})).toHaveLength(0);
+  });
+
+  it("never grants more than the person holds", async () => {
+    const t = newBackend();
+    const { projectId, environmentId } = await setupProject(t);
+    const viewer = await addMember(t, projectId, "viewer", "viewer");
+    const options = await viewer.query(api.oauth.consentOptions, {});
+    expect(options[0]?.levels).toEqual(["content:read"]);
+    const clientId = await registerClient(t);
+    expect(
+      await errorCode(authorize(viewer, { clientId, environmentId, scope: "content:write" })),
+    ).toBe("FORBIDDEN");
+  });
+
+  it("works releases as the client, audited as its token", async () => {
+    vi.useFakeTimers();
+    const t = newBackend();
+    const { owner, environmentId, projectId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    const reader = await connect(t, owner, environmentId, "content:read");
+    expect((await reader.call("create_release", { name: "Launch" })).status).toBe(403);
+
+    const { call } = await connect(t, owner, environmentId, "content:write");
+    const entry = await call("create_entry", { model: "Post", data: { title: "Hello" } });
+    const entryId: string = entry.data.data.id;
+    const created = await call("create_release", { name: "Launch" });
+    expect(created.isError).toBe(false);
+    const releaseId: string = created.data.id;
+    const added = await call("add_to_release", {
+      release: releaseId,
+      entries: [entryId],
+      action: "publish",
+    });
+    expect(added.data).toMatchObject({ added: 1 });
+    const bad = await call("add_to_release", {
+      release: releaseId,
+      entries: [entryId],
+      action: "publish",
+      stage: "DRAFT",
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.data.error.code).toBe("VALIDATION_FAILED");
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    const scheduled = await call("schedule_release", { release: releaseId, runAt: later });
+    expect(scheduled.data.status).toBe("scheduled");
+    const listed = await call("list_releases");
+    expect(listed.data.releases[0]).toMatchObject({ name: "Launch", status: "scheduled" });
+    expect((await call("run_release", { release: releaseId })).data.status).toBe("running");
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    // (The fake clock ran past the access token's hour, so read the result directly.)
+    const done = await t.run(async (ctx) => (await ctx.db.query("releases").first())?.status);
+    expect(done).toBe("done");
+
+    const actions = await t.run(async (ctx) =>
+      (await ctx.db.query("auditLog").collect())
+        .filter((row) => row.projectId === projectId && row.actorId.startsWith("token:"))
+        .map((row) => row.action),
+    );
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        "release.create",
+        "release.item.add",
+        "release.schedule",
+        "release.run",
+        "entry.publish",
+      ]),
+    );
+  });
+
+  it("lists, gets, uploads and updates assets as the client", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    const png = Uint8Array.from(
+      atob(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      ),
+      (char) => char.charCodeAt(0),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () => new Response(png, { status: 200, headers: { "Content-Type": "image/png" } }),
+      ),
+    );
+    const reader = await connect(t, owner, environmentId, "content:read");
+    expect(
+      (await reader.call("upload_asset_from_url", { url: "https://x.test/a.png" })).status,
+    ).toBe(403);
+    const { call } = await connect(t, owner, environmentId, "content:write");
+    const uploaded = await call("upload_asset_from_url", {
+      url: "https://cdn.test/photos/cat.png",
+    });
+    expect(uploaded.isError).toBe(false);
+    expect(uploaded.data).toMatchObject({
+      duplicate: false,
+      asset: { fileName: "cat.png", mimeType: "image/png", kind: "image" },
+    });
+    const assetId: string = uploaded.data.asset.id;
+    const updated = await call("update_asset", { id: assetId, alt: "A cat", tags: ["pets"] });
+    expect(updated.data).toMatchObject({ alt: { en: "A cat" }, tags: ["pets"] });
+    const found = await call("list_assets", { tags: ["pets"] });
+    expect(found.data.assets.map((asset: { id: string }) => asset.id)).toEqual([assetId]);
+    expect((await call("get_asset", { id: assetId })).data.fileName).toBe("cat.png");
+    const audited = await t.run(async (ctx) =>
+      (await ctx.db.query("auditLog").collect())
+        .filter((row) => row.targetId === assetId)
+        .map((row) => [row.action, row.actorId.startsWith("token:")]),
+    );
+    expect(audited).toEqual(
+      expect.arrayContaining([
+        ["asset.create", true],
+        ["asset.update", true],
+      ]),
+    );
+  });
+});

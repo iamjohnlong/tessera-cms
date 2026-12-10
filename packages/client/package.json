@@ -2,10 +2,12 @@
   "name": "@tessera/client",
   "version": "0.0.0",
   "private": true,
-  "description": "Typed GraphQL client for the Tessera Content API, with live subscriptions and rich text rendering.",
+  "description": "Typed GraphQL client for the Tessera Content API, with live subscriptions and rich text rendering (HTML, Markdown, React and Solid).",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts",
+    "./solid": "./src/solid.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -15,8 +17,30 @@
     "convex": "catalog:",
     "@tessera/core": "workspace:*"
   },
+  "peerDependencies": {
+    "@solidjs/web": ">=2.0.0",
+    "react": ">=18",
+    "solid-js": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@solidjs/web": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@solidjs/web": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@typescript/native": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "solid-js": "catalog:",
     "vitest": "catalog:"
   }
 }

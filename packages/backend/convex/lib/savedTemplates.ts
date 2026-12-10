@@ -117,11 +117,13 @@ export async function captureTemplate(
     },
     schema,
     ...(kit ? { brandKit: kit } : {}),
-    workflows: workflows.map(({ name, modelIds, steps, overrideRoleKeys }) => ({
+    workflows: workflows.map(({ name, modelIds, steps, overrideRoleKeys, locales, perLocale }) => ({
       name,
       modelIds,
       steps,
       overrideRoleKeys,
+      ...(locales ? { locales } : {}),
+      ...(perLocale ? { perLocale } : {}),
     })),
     samples,
     terms,

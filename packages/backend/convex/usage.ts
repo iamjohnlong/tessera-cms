@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { utcDay } from "./lib/aiBudgets";
-import { authenticateToken } from "./lib/apiTokens";
+import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
 import { mutation, query } from "./lib/functions";
 import { limitBucket } from "./lib/rateLimits";
 import { type ApiKind, apiKindV } from "./lib/usageSchema";
@@ -57,20 +57,27 @@ async function bumpCounter(
 }
 
 /**
- * One Content API request (lib/rateLimits.ts `limitContentRequest`): takes it from the rate
- * limiter's bucket and, when admitted, counts it for its token (or "public" for a project's
- * public reads). Requests with an unknown token are rate limited but not counted.
+ * One Content or Management API request (lib/rateLimits.ts `limitContentRequest`,
+ * `managementLimited`): takes it from the rate limiter's bucket and, when admitted, counts it
+ * for its token (or "public" for a project's public reads). Requests with an unknown token are
+ * rate limited but not counted. With `touch`, the token's `lastUsedAt` is refreshed here too
+ * (at most once a minute, like `apiTokens.touch`), so the Management API needs no extra write.
  */
 export const admitRequest = internalMutation({
   args: {
     kind: apiKindV,
-    bucket: v.union(v.literal("contentApiToken"), v.literal("contentApiPublic")),
+    bucket: v.union(
+      v.literal("contentApiToken"),
+      v.literal("contentApiPublic"),
+      v.literal("managementApi"),
+    ),
     perMinute: v.number(),
     /** The limiter's key (the token's hash or the client's IP); absent when the limit is off. */
     key: v.optional(v.string()),
     token: v.optional(v.string()),
     /** A public read's project slug. */
     project: v.optional(v.string()),
+    touch: v.optional(v.boolean()),
   },
   returns: v.union(v.null(), v.object({ retryAfterMs: v.number() })),
   handler: async (ctx, args) => {
@@ -79,8 +86,14 @@ export const admitRequest = internalMutation({
       if (limited) return limited;
     }
     if (args.token) {
-      const token = await authenticateToken(ctx, args.token);
-      if (token) await bumpCounter(ctx, token.projectId, `api.${args.kind}`, token._id, 1);
+      // MCP OAuth tokens count at the MCP server only (lib/apiTokens.ts audiences).
+      const token = await authenticateToken(ctx, args.token, args.kind === "mcp" ? "mcp" : "api");
+      if (token) {
+        await bumpCounter(ctx, token.projectId, `api.${args.kind}`, token._id, 1);
+        if (args.touch && isLastUseStale(token)) {
+          await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
+        }
+      }
     } else if (args.project) {
       const slug = args.project;
       const project = await ctx.db
@@ -305,7 +318,7 @@ async function loadRollups(ctx: QueryCtx, projectId: Id<"projects">, count: numb
   return { days, counters, ai, tokenLabel, userLabel };
 }
 
-const API_KINDS: ApiKind[] = ["graphql", "rest", "mcp", "live"];
+const API_KINDS: ApiKind[] = ["graphql", "rest", "mcp", "live", "management"];
 
 /** Sums `amount` into a per-key series over `days`. */
 function seriesBy<T>(

@@ -40,6 +40,7 @@ const ROLE_BY_TYPE: Partial<Record<FieldType, SearchFieldRole>> = {
   string: "text",
   text: "text",
   markdown: "text",
+  code: "text",
   richText: "text",
   slug: "text",
   email: "text",
@@ -276,7 +277,7 @@ function textOf(
     .map((item) => {
       if (typeof item === "string") return item;
       if (field.type !== "richText") return "";
-      const parsed = parseRichText(item, { embeds: true });
+      const parsed = parseRichText(item);
       return "document" in parsed ? richTextToPlainText(parsed.document) : "";
     })
     .filter((text) => text.trim() !== "")

@@ -19,6 +19,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { clearAssetUsage, insertAssetUsage } from "./assetUsage";
 import { fail } from "./errors";
+import { clearGeoPoints, insertGeoPoints } from "./geo";
 import {
   afterDocumentRemoved,
   afterPathChange,
@@ -105,6 +106,8 @@ async function reindexValues(
     }
     // Taxonomies: `@` rows for each term and its ancestors (lib/taxonomies.ts).
     await insertTaxonomyWithinRows(ctx, doc, field);
+    // Geo: a filterable location field's points, for distance and area filters (lib/geo.ts).
+    await insertGeoPoints(ctx, doc, field, value);
     // References and rich text embeds both become reference rows (reverse lookups, "where used").
     for (const [position, target] of referencedEntryIds(field, value).entries()) {
       const toEntryId = ctx.db.normalizeId("entries", target);
@@ -158,6 +161,8 @@ export async function clearDocumentRows(
   }
   // Assets: the document's usage rows (lib/assetUsage.ts).
   await clearAssetUsage(ctx, doc, fieldId);
+  // Geo: the document's points (lib/geo.ts).
+  await clearGeoPoints(ctx, doc, fieldId);
 }
 
 /** Deletes a document together with its index and reference rows. */
@@ -199,9 +204,12 @@ export async function writeDocument(
     userId: string;
     now: number;
     publishedAt?: number;
+    /** Drafts: the last slug each templated slug field's template made (lib/slugTemplates.ts). */
+    slugOutputs?: Record<string, string>;
   },
 ): Promise<void> {
   const { entry, stage, locale, data, model, snapshot, userId, now, publishedAt } = args;
+  const { slugOutputs } = args;
   const size = getConvexSize(data as Value);
   if (size > MAX_DOCUMENT_DATA_BYTES) {
     fail(
@@ -225,6 +233,10 @@ export async function writeDocument(
     updatedAt: now,
     updatedBy: userId,
     ...(publishedAt === undefined ? {} : { publishedAt }),
+    // An empty record clears the column.
+    ...(slugOutputs === undefined
+      ? {}
+      : { slugOutputs: Object.keys(slugOutputs).length > 0 ? slugOutputs : undefined }),
   };
   const existing = await getDocument(ctx, entry._id, stage, locale);
   if (existing) {
@@ -362,22 +374,30 @@ export function mergeLocales(
   return mergeLocalized(model, snapshot, neutral, layers);
 }
 
-/**
- * Fails with UNIQUE_VIOLATION when another entry in `stage` already holds one of the unique
- * values in `data` (the data of the `locale` document).
- */
-export async function assertUnique(
+/** A uniqueness check of one document's `data` against the other entries in `stage`. */
+interface UniqueCheck {
+  model: ModelDef;
+  environmentId: Id<"environments">;
+  stage: string;
+  locale: string;
+  data: StoredData;
+  entryId: Id<"entries">;
+}
+
+/** A unique value of `data` that another entry already holds. */
+export interface UniqueConflict {
+  field: ModelDef["fields"][number];
+  value: string | number;
+  message: string;
+}
+
+/** The unique values in `data` another entry already holds in `stage`: `[]` when all are free. */
+export async function uniqueConflicts(
   ctx: QueryCtx | MutationCtx,
-  args: {
-    model: ModelDef;
-    environmentId: Id<"environments">;
-    stage: string;
-    locale: string;
-    data: StoredData;
-    entryId: Id<"entries">;
-  },
-): Promise<void> {
+  args: UniqueCheck,
+): Promise<UniqueConflict[]> {
   const { model, environmentId, stage, locale, data, entryId } = args;
+  const conflicts: UniqueConflict[] = [];
   for (const field of model.fields) {
     if (!field.unique || !UNIQUE_CAPABLE_TYPES[field.type] || !fieldLivesIn(field, locale))
       continue;
@@ -397,11 +417,27 @@ export async function assertUnique(
       )
       .take(2);
     if (rows.some((row) => row.entryId !== entryId)) {
-      fail("UNIQUE_VIOLATION", `Another entry already uses this ${field.displayName}`, {
-        field: field.apiId,
+      conflicts.push({
+        field,
         value,
+        message: `Another entry already uses this ${field.displayName}`,
       });
     }
+  }
+  return conflicts;
+}
+
+/**
+ * Fails with UNIQUE_VIOLATION when another entry in `stage` already holds one of the unique
+ * values in `data` (the data of the `locale` document).
+ */
+export async function assertUnique(ctx: QueryCtx | MutationCtx, args: UniqueCheck): Promise<void> {
+  const [conflict] = await uniqueConflicts(ctx, args);
+  if (conflict) {
+    fail("UNIQUE_VIOLATION", conflict.message, {
+      field: conflict.field.apiId,
+      value: conflict.value,
+    });
   }
 }
 
@@ -454,6 +490,12 @@ export async function deleteEntryEverywhere(
     .withIndex("by_entry", (q) => q.eq("entryId", entryId))
     .collect();
   for (const transition of transitions) await ctx.db.delete(transition._id);
+  // Per-locale workflows: the entry's step in each locale (lib/workflows.ts).
+  const localeSteps = await ctx.db
+    .query("entryLocaleSteps")
+    .withIndex("by_entry_locale", (q) => q.eq("entryId", entryId))
+    .collect();
+  for (const row of localeSteps) await ctx.db.delete(row._id);
   // A trashed entry's moved-out documents and its trash row (lib/trash.ts).
   const [trashed, trashRows] = await Promise.all([
     ctx.db

@@ -1,10 +1,18 @@
 import {
   type ApiData,
+  COMPONENT_EMBED_TYPES,
+  componentItemOf,
   type FieldDef,
+  fieldAiInstructions,
   fieldDefV,
   fieldTypeV,
+  type InlineToken,
+  parseRichText,
+  richTextComponents,
   type SchemaSnapshot,
   schemaSnapshotV,
+  segmentValue,
+  translateValue,
 } from "@tessera/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { type Infer, v } from "convex/values";
@@ -18,6 +26,13 @@ import { describeEntry } from "./lib/entryView";
 import { DRAFT } from "./lib/entryWrites";
 import { fail } from "./lib/errors";
 import { EMPTY_GLOSSARY, glossaryV } from "./lib/glossary";
+import {
+  ConnectorError,
+  deeplConnector,
+  googleConnector,
+  type TranslationConnector,
+  webhookConnector,
+} from "./lib/machineTranslation";
 import { loadSnapshot } from "./lib/snapshot";
 import {
   hasTranslatableText,
@@ -25,6 +40,7 @@ import {
   translatedComponent,
   translationParts,
 } from "./lib/translationParts";
+import { type TranslationProviderRef, translationProviderV } from "./lib/translationSchema";
 
 /**
  * AI translation (L10N-05): suggestions for an entry's localized text fields in another locale,
@@ -135,7 +151,8 @@ export const sourceFor = internalQuery({
       const base = {
         apiId,
         displayName: field.displayName,
-        ...(field.description ? { description: field.description } : {}),
+        // FS-06: the field's AI instructions, or its help text (core fieldAiInstructions).
+        ...(fieldAiInstructions(field) ? { description: fieldAiInstructions(field) } : {}),
         type: field.type,
         value: view.data[apiId] ?? null,
       };
@@ -195,6 +212,7 @@ interface RichNode {
   type?: unknown;
   text?: unknown;
   marks?: unknown;
+  attrs?: unknown;
   content?: unknown;
 }
 
@@ -205,16 +223,44 @@ const isRichNode = (value: unknown): value is RichNode =>
  * A copy of a rich text document with each text node's text passed through `replace`, which
  * gets an id of the form `field.block.node`: text nodes of one paragraph share `block`. Code
  * (code blocks and inline code) and whitespace-only nodes are left alone. Only `text` changes,
- * so the structure, marks and embeds stay as they are.
+ * so the structure, marks and embeds stay as they are. With `snapshot`, the text fields of
+ * embedded component items (API data) are passed through too, as `field.c<n>.<apiId>`: a rich
+ * text value is translated as a whole, its embedded components included (docs/RICH-TEXT.md).
  */
 export function mapTextNodes(
   doc: unknown,
   prefix: string,
   replace: (id: string, text: string) => string,
+  snapshot?: SchemaSnapshot,
 ): unknown {
   let blocks = 0;
+  let embeds = 0;
+  const embedded = (node: RichNode, key: string): RichNode => {
+    const attrs = isRichNode(node.attrs) ? Object.fromEntries(Object.entries(node.attrs)) : {};
+    const item = componentItemOf(attrs);
+    const component =
+      item &&
+      snapshot?.models.find(
+        (model) => model.kind === "component" && model.apiId === item.component,
+      );
+    if (!item || !component) return node;
+    const data = { ...item.data };
+    for (const inner of component.fields) {
+      const value = data[inner.apiId];
+      if (!isTranslatedText(inner) || inner.visibility === "hidden") continue;
+      if (inner.type === "richText") {
+        data[inner.apiId] = mapTextNodes(value, `${key}.${inner.apiId}`, replace, snapshot);
+      } else if (typeof value === "string" && value.trim()) {
+        data[inner.apiId] = replace(`${key}.${inner.apiId}`, value);
+      }
+    }
+    return { ...node, attrs: { ...attrs, data } };
+  };
   const visit = (node: RichNode, id: string): RichNode => {
     if (node.type === "codeBlock") return node;
+    if (typeof node.type === "string" && COMPONENT_EMBED_TYPES[node.type]) {
+      return embedded(node, `${prefix}.c${embeds++}`);
+    }
     if (typeof node.text === "string") {
       const code =
         Array.isArray(node.marks) &&
@@ -264,16 +310,23 @@ export interface TextToTranslate {
   key: string;
   type: FieldDef["type"];
   value: unknown;
+  /** For rich text: the schema, so embedded components' texts are translated too. */
+  snapshot?: SchemaSnapshot;
 }
 
 /** A text's segments for the model, rich text one per text node; none when it's empty. */
 export function segmentsOf(text: TextToTranslate): { id: string; text: string }[] {
   if (text.type === "richText") {
     const found: { id: string; text: string }[] = [];
-    mapTextNodes(text.value, text.key, (id, value) => {
-      found.push({ id, text: value });
-      return value;
-    });
+    mapTextNodes(
+      text.value,
+      text.key,
+      (id, value) => {
+        found.push({ id, text: value });
+        return value;
+      },
+      text.snapshot,
+    );
     return found;
   }
   return typeof text.value === "string" && text.value.trim()
@@ -289,18 +342,23 @@ export function translatedValue(
   if (text.type === "richText") {
     let complete = true;
     let empty = true;
-    const value = mapTextNodes(text.value, text.key, (id, source) => {
-      empty = false;
-      const translation = translated.get(id);
-      if (translation === undefined) {
-        complete = false;
-        return source;
-      }
-      // The source's surrounding spaces join the pieces of a paragraph.
-      const lead = source.match(/^\s*/)?.[0] ?? "";
-      const trail = source.match(/\s*$/)?.[0] ?? "";
-      return `${lead}${translation.trim()}${trail}`;
-    });
+    const value = mapTextNodes(
+      text.value,
+      text.key,
+      (id, source) => {
+        empty = false;
+        const translation = translated.get(id);
+        if (translation === undefined) {
+          complete = false;
+          return source;
+        }
+        // The source's surrounding spaces join the pieces of a paragraph.
+        const lead = source.match(/^\s*/)?.[0] ?? "";
+        const trail = source.match(/\s*$/)?.[0] ?? "";
+        return `${lead}${translation.trim()}${trail}`;
+      },
+      text.snapshot,
+    );
     return complete && !empty ? value : null;
   }
   const translation = translated.get(text.key)?.trim();
@@ -313,6 +371,8 @@ const resultV = v.object({
   source: v.any(),
   /** The target locale's value: for component fields, its own value of the whole field. */
   suggestion: v.any(),
+  /** The whole suggestion came from the translation memory (L10N-08). */
+  fromMemory: v.optional(v.boolean()),
   /** Component fields: each translated text inside, by item id. */
   parts: v.optional(
     v.array(
@@ -335,6 +395,11 @@ type TranslationResult = Infer<typeof resultV>;
  * part of it out). Rich text keeps its structure; only its text nodes are translated. A
  * component field's suggestion is the target locale's own value of it, with `parts` listing
  * the texts translated inside (lib/translationParts.ts).
+ *
+ * Texts whose every segment has an exact match in the project's translation memory come from
+ * it (L10N-08); the rest go to `provider`: the AI model (default), DeepL, Google Translate or a
+ * webhook connector (lib/machineTranslation.ts). Machine connectors translate block by block
+ * with formatting kept as codes; texts inside embedded components aren't sent to them.
  */
 export const fields = action({
   args: {
@@ -342,52 +407,190 @@ export const fields = action({
     sourceLocale: v.string(),
     targetLocale: v.string(),
     fieldApiIds: v.array(v.string()),
+    provider: v.optional(translationProviderV),
   },
   returns: v.array(resultV),
-  handler: async (ctx, args): Promise<TranslationResult[]> => {
+  handler: async (ctx, { provider: chosen, ...args }): Promise<TranslationResult[]> => {
+    const provider: TranslationProviderRef = chosen ?? { kind: "ai" };
     const source: TranslationSource = await ctx.runQuery(internal.translate.sourceFor, args);
-    // Each text to translate, with an id the answer refers back to.
+    // Each text to translate, with an id the answer refers back to; rich text with the schema,
+    // so the texts of its embedded components are translated too.
+    const schema: SchemaSnapshot = source.schema;
     const texts = source.fields.flatMap((field) =>
       field.parts
-        ? field.parts.map((part) => ({ key: part.key, type: part.inner.type, value: part.value }))
-        : [{ key: field.apiId, type: field.type, value: field.value }],
+        ? field.parts.map((part) => ({
+            key: part.key,
+            type: part.inner.type,
+            value: part.value,
+            snapshot: schema,
+          }))
+        : [{ key: field.apiId, type: field.type, value: field.value, snapshot: schema }],
     );
-    const segments = texts.flatMap(segmentsOf);
-    const sourceText = segments.map((segment) => segment.text).join("\n");
-    if (sourceText.length > MAX_SOURCE_CHARACTERS) {
-      fail("VALIDATION_FAILED", "That's too much text to translate at once: pick fewer fields");
+    // Each text split into blocks with inline codes, for the memory and machine connectors.
+    // Rich text embedding components keeps its text node path: their texts need the AI model.
+    const blocks = texts.map((text) => {
+      const parsed = text.type === "richText" ? parseRichText(text.value) : null;
+      const embeds = parsed && "document" in parsed ? richTextComponents(parsed.document) : [];
+      return { text, segmented: segmentValue(text.type, text.value), embeds: embeds.length > 0 };
+    });
+    const segmentId = (key: string, id: string) => `${key}#${id}`;
+    const lookup = blocks.flatMap(({ text, segmented, embeds }) =>
+      embeds
+        ? []
+        : segmented.segments.map((segment) => ({
+            id: segmentId(text.key, segment.id),
+            source: segment.source,
+          })),
+    );
+    const remembered = new Map<string, InlineToken[]>();
+    if (lookup.length > 0) {
+      const found: { id: string; target: InlineToken[] }[] = await ctx.runQuery(
+        internal.translations.memoryLookup,
+        {
+          projectId: source.projectId,
+          sourceLocale: args.sourceLocale,
+          targetLocale: args.targetLocale,
+          segments: lookup,
+        },
+      );
+      for (const item of found) remembered.set(item.id, item.target);
     }
-    const translated = new Map<string, string>();
-    if (segments.length > 0) {
-      for (const item of await askTranslations(ctx, source, args.targetLocale, segments)) {
-        translated.set(item.id, item.text);
+    /** Translated values by text key: from the memory, or a machine connector. */
+    const values = new Map<string, unknown>();
+    const fromMemory = new Set<string>();
+    const valueFrom = (
+      block: (typeof blocks)[number],
+      targets: ReadonlyMap<string, InlineToken[]>,
+    ) => {
+      const own = new Map(
+        block.segmented.segments.flatMap((segment) => {
+          const target = targets.get(segmentId(block.text.key, segment.id));
+          return target ? [[segment.id, target]] : [];
+        }),
+      );
+      const result = translateValue(block.text.type, block.text.value, block.segmented, own);
+      return result.ok ? result.value : null;
+    };
+    for (const block of blocks) {
+      const complete =
+        !block.embeds &&
+        block.segmented.segments.length > 0 &&
+        block.segmented.segments.every((segment) =>
+          remembered.has(segmentId(block.text.key, segment.id)),
+        );
+      const value = complete ? valueFrom(block, remembered) : null;
+      if (value !== null) {
+        values.set(block.text.key, value);
+        fromMemory.add(block.text.key);
       }
     }
+    const pending = blocks.filter((block) => !values.has(block.text.key));
+
+    const translated = new Map<string, string>();
+    if (provider.kind === "ai") {
+      const segments = pending.flatMap((block) => segmentsOf(block.text));
+      const sourceText = segments.map((segment) => segment.text).join("\n");
+      if (sourceText.length > MAX_SOURCE_CHARACTERS) {
+        fail("VALIDATION_FAILED", "That's too much text to translate at once: pick fewer fields");
+      }
+      if (segments.length > 0) {
+        for (const item of await askTranslations(ctx, source, args.targetLocale, segments)) {
+          translated.set(item.id, item.text);
+        }
+      }
+    } else {
+      const segments = pending.flatMap((block) =>
+        block.segmented.segments.flatMap((segment) => {
+          const id = segmentId(block.text.key, segment.id);
+          return remembered.has(id) ? [] : [{ id, tokens: segment.source }];
+        }),
+      );
+      const characters = segments.reduce(
+        (sum, segment) => sum + JSON.stringify(segment.tokens).length,
+        0,
+      );
+      if (characters > MAX_SOURCE_CHARACTERS * 2) {
+        fail("VALIDATION_FAILED", "That's too much text to translate at once: pick fewer fields");
+      }
+      let connector: TranslationConnector;
+      if (provider.kind === "webhook") {
+        const row: { name: string; url: string; secret: string } = await ctx.runQuery(
+          internal.translations.connectorFor,
+          { projectId: source.projectId, connectorId: provider.connectorId },
+        );
+        connector = webhookConnector(row);
+      } else {
+        const variable = provider.kind === "deepl" ? "DEEPL_API_KEY" : "GOOGLE_TRANSLATE_API_KEY";
+        const key = process.env[variable];
+        if (!key) {
+          fail("CONNECTOR_FAILED", `Set the ${variable} deployment variable to translate with it`);
+        }
+        connector = provider.kind === "deepl" ? deeplConnector(key) : googleConnector(key);
+      }
+      const baseCode = args.targetLocale.split("-")[0] ?? args.targetLocale;
+      let machine = new Map<string, InlineToken[]>();
+      if (segments.length > 0) {
+        try {
+          machine = await connector.translate({
+            sourceLocale: args.sourceLocale,
+            targetLocale: args.targetLocale,
+            segments,
+            doNotTranslate: source.glossary.doNotTranslate,
+            terms: source.glossary.terms.flatMap(({ term, translations }) => {
+              const translation = translations[args.targetLocale] ?? translations[baseCode];
+              return translation ? [{ term, translation }] : [];
+            }),
+          });
+        } catch (error) {
+          if (error instanceof ConnectorError) fail("CONNECTOR_FAILED", error.message);
+          throw error;
+        }
+      }
+      const targets = new Map([...remembered, ...machine]);
+      for (const block of pending) {
+        const value = block.embeds ? null : valueFrom(block, targets);
+        if (value !== null) values.set(block.text.key, value);
+      }
+    }
+    /** A text's suggestion: from the memory or a connector, else the AI model's answer. */
+    const suggestionOf = (text: (typeof texts)[number]) =>
+      values.has(text.key)
+        ? values.get(text.key)
+        : provider.kind === "ai"
+          ? translatedValue(text, translated)
+          : null;
 
     const model = source.schema.models.find((candidate) => candidate.id === source.modelId);
-    const schema: SchemaSnapshot = source.schema;
     return source.fields.map((field) => {
       const definition = model?.fields.find((candidate) => candidate.apiId === field.apiId);
       if (!field.parts || !model || !definition) {
         return {
           apiId: field.apiId,
           source: field.value,
-          suggestion: translatedValue(
-            { key: field.apiId, type: field.type, value: field.value },
-            translated,
-          ),
+          suggestion: suggestionOf({
+            key: field.apiId,
+            type: field.type,
+            value: field.value,
+            snapshot: schema,
+          }),
+          ...(fromMemory.has(field.apiId) ? { fromMemory: true } : {}),
         };
       }
       const parts = field.parts.map((part) => ({
         ...part,
-        suggestion: translatedValue(
-          { key: part.key, type: part.inner.type, value: part.value },
-          translated,
-        ),
+        suggestion: suggestionOf({
+          key: part.key,
+          type: part.inner.type,
+          value: part.value,
+          snapshot: schema,
+        }),
       }));
       return {
         apiId: field.apiId,
         source: field.value,
+        ...(parts.length > 0 && parts.every((part) => fromMemory.has(part.key))
+          ? { fromMemory: true }
+          : {}),
         suggestion:
           translatedComponent(model, schema, {
             field: definition,
@@ -446,7 +649,7 @@ async function askTranslations(
       ? field.parts.map((part) =>
           describe(`${part.key}: ${part.labels.join(" › ")}`, {
             type: part.inner.type,
-            description: part.inner.description,
+            description: fieldAiInstructions(part.inner),
             maxLength: part.inner.validations?.maxLength,
           }),
         )

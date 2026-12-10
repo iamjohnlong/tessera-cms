@@ -26,11 +26,30 @@ parameter the site uses that token instead of its own, so every query reads draf
 offers to leave preview mode, and links keep the parameter. Open an entry in the Studio and press
 **Preview** to see it in a sheet below the editor; saved drafts show up without a reload.
 
+## Typed queries
+
+The queries in `src/lib/queries.ts` are written with `graphql()` from `src/lib/tessera.gen.ts`,
+which [`tessera typegen`](../../docs/TYPEGEN.md) generates from the environment's schema (the
+settings are in `tessera.config.ts`). Each query is typed by its text, so loaders and
+`createLive` know their data and variables, and components take fragment types
+(`PostSummaryFragment`, `ImageFragment`). The generated file is committed; regenerate it after
+changing a query or the schema:
+
+```sh
+pnpm --filter @tessera/example-starter typegen        # writes src/lib/tessera.gen.ts
+pnpm --filter @tessera/example-starter typegen:check  # exits with 1 when it's out of date
+```
+
+Both read `TESSERA_URL` (the deployment's HTTP actions URL, e.g. `http://127.0.0.1:3211`) and
+`TESSERA_TOKEN` (a token that reads content; the site's own token will do) from the environment
+or `.env.local`, and build the CLI first. A query typegen hasn't seen yet returns untyped data, so
+`pnpm typecheck` fails until you run it.
+
 ## Where things are
 
 | File                        | What it does                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `src/lib/tessera.ts`        | The client, locale fallbacks, and `createLive` (loader data that follows a subscription) |
-| `src/lib/queries.ts`        | The GraphQL queries and their result types                                               |
+| `src/lib/queries.ts`        | The GraphQL queries and fragments, typed by `src/lib/tessera.gen.ts` (`pnpm typegen`)    |
 | `src/components/Blocks.tsx` | Renders a page's modular blocks (Hero, Quote, Gallery, CallToAction)                     |
 | `src/routes/`               | `/`, `/blog`, `/blog/$slug`, `/events`, `/$slug`                                         |

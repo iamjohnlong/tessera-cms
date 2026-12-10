@@ -161,9 +161,36 @@ export interface Subscription {
   unsubscribe(): void;
 }
 
+/**
+ * A GraphQL document that carries its types, like the `graphql(…)` and `<Name>Document` exports
+ * `tessera typegen` writes (docs/TYPEGEN.md): `__apiType` holds the result and variables types
+ * (graphql-codegen's DocumentTypeDecoration, so its documents work too) and `toString()` the text.
+ */
+export interface TypedDocument<TResult = unknown, TVariables = Variables> {
+  readonly __apiType?: (variables: TVariables) => TResult;
+  toString(): string;
+}
+
+/** The result type of a typed document. */
+export type ResultOf<TDocument> =
+  TDocument extends TypedDocument<infer TResult, never> ? TResult : never;
+
+/** The variables type of a typed document. */
+export type VariablesOf<TDocument> =
+  TDocument extends TypedDocument<unknown, infer TVariables> ? TVariables : never;
+
+/** Variables can be left out when the operation has no required ones. */
+export type VariablesArgument<TVariables> =
+  Record<never, never> extends TVariables ? [variables?: TVariables] : [variables: TVariables];
+
 export interface TesseraClient {
   /** Runs one query and resolves to its `data`; rejects with a TesseraError on errors. */
   request<TData = unknown>(query: string, variables?: Variables): Promise<TData>;
+  /** Runs a typed document (`tessera typegen`): its result and variables types are checked. */
+  request<TResult, TVariables>(
+    document: TypedDocument<TResult, TVariables>,
+    ...variables: VariablesArgument<NoInfer<TVariables>>
+  ): Promise<TResult>;
   /**
    * Runs a query and calls `onData` with its result now and again whenever the content it reads
    * changes, over a WebSocket. Works in the browser and in long-running servers.
@@ -172,6 +199,14 @@ export interface TesseraClient {
     query: string,
     variables: Variables | undefined,
     onData: (data: TData) => void,
+    onError?: (error: TesseraError) => void,
+  ): Subscription;
+  /** Subscribes to a typed document (`tessera typegen`); `onData` gets its result type. */
+  subscribe<TResult, TVariables>(
+    document: TypedDocument<TResult, TVariables>,
+    // `undefined` only when no variable is required; a union, so generic callers can pass theirs.
+    variables: NoInfer<TVariables> | (Record<never, never> extends TVariables ? undefined : never),
+    onData: (data: TResult) => void,
     onError?: (error: TesseraError) => void,
   ): Subscription;
   /**
@@ -187,9 +222,10 @@ export interface TesseraClient {
 export function createClient(options: TesseraClientOptions): TesseraClient {
   const http = new ConvexHttpClient(options.url);
   let socket: ConvexClient | undefined;
-  const args = (query: string, variables?: Variables) => ({
+  const args = (query: string | TypedDocument<unknown, never>, variables?: unknown) => ({
     token: options.token,
-    query,
+    // A typed document is a String object; Convex takes the text.
+    query: String(query),
     ...(variables ? { variables: JSON.stringify(variables) } : {}),
     ...(options.stega ? { stega: true } : {}),
   });
@@ -200,11 +236,19 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
   };
 
   return {
-    request: async (query, variables) => {
+    request: async <TData>(
+      query: string | TypedDocument<unknown, never>,
+      variables?: unknown,
+    ): Promise<TData> => {
       report(http);
-      return parseResponse(await http.query(live, args(query, variables)));
+      return parseResponse<TData>(await http.query(live, args(query, variables)));
     },
-    subscribe: (query, variables, onData, onError) => {
+    subscribe: <TData>(
+      query: string | TypedDocument<unknown, never>,
+      variables: unknown,
+      onData: (data: TData) => void,
+      onError?: (error: TesseraError) => void,
+    ) => {
       socket ??= new ConvexClient(options.url);
       report(socket);
       const unsubscribe = socket.onUpdate(
@@ -212,7 +256,7 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
         args(query, variables),
         (body) => {
           try {
-            onData(parseResponse(body));
+            onData(parseResponse<TData>(body));
           } catch (error) {
             if (error instanceof TesseraError) onError?.(error);
             else throw error;
@@ -237,6 +281,154 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
     close: async () => {
       await socket?.close();
       socket = undefined;
+    },
+  };
+}
+
+/** How many levels of references and assets a REST read expands: 0 leaves them as ids. */
+export type PopulateDepth = 0 | 1 | 2;
+
+/** An entry as the REST API returns it, when its collection's type isn't known. */
+export interface RestEntryJson {
+  id: string;
+  model: string;
+  stage: string;
+  locale: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  publishedAt: string | null;
+  localizations: string[];
+  documentInStages: string[];
+  fields: Record<string, unknown>;
+}
+
+/**
+ * The REST API's collections and their entry types at populate depth 0, 1 and 2: the
+ * `RestCollections` type `tessera typegen` writes.
+ */
+export type RestSchema = { [collection: string]: readonly [unknown, unknown, unknown] };
+
+/** Any collection, its entries untyped. */
+export type UntypedRestSchema = {
+  [collection: string]: [RestEntryJson, RestEntryJson, RestEntryJson];
+};
+
+export interface RestReadOptions<D extends PopulateDepth = 0> {
+  /** Defaults to the token's default stage. */
+  stage?: string;
+  /** A locale, or a fallback chain. */
+  locale?: string | readonly string[];
+  /** Only these fields, by apiId. */
+  select?: readonly string[];
+  /** Expand references, assets and terms this many levels. */
+  populate?: D;
+  /** The reader's segments, most specific first (docs/VARIANTS.md). */
+  segments?: readonly string[];
+}
+
+export interface RestListOptions<D extends PopulateDepth = 0> extends RestReadOptions<D> {
+  /** The GraphQL where keys, like `{ title_starts_with: "H" }`. */
+  where?: Record<string, unknown>;
+  /** Like `publishedOn_DESC`. */
+  orderBy?: string;
+  /** 25 by default, at most 100. */
+  first?: number;
+  skip?: number;
+}
+
+export interface RestClientOptions {
+  /** The deployment's HTTP actions URL, e.g. `https://happy-otter-123.convex.site`. */
+  url: string;
+  /** An API token; without one, reads see the public models of `project`. */
+  token?: string;
+  /** Reads without a token: the project's slug, and its environment (the primary one by default). */
+  project?: string;
+  environment?: string;
+}
+
+/** Reads of the REST Content API, typed by `S` (pass typegen's `RestCollections`). */
+export interface RestClient<S extends RestSchema = UntypedRestSchema> {
+  /** A page of a collection's entries. */
+  list<C extends keyof S & string, D extends PopulateDepth = 0>(
+    collection: C,
+    options?: RestListOptions<D>,
+  ): Promise<{ data: S[C][D][]; meta: { first: number; skip: number } }>;
+  /** One entry by id, or a singleton (without `id`); null when it isn't in the stage. */
+  get<C extends keyof S & string, D extends PopulateDepth = 0>(
+    collection: C,
+    id?: string,
+    options?: RestReadOptions<D>,
+  ): Promise<S[C][D] | null>;
+}
+
+/** A REST client (docs/CONTENT-API.md#rest-api); errors reject as a TesseraError. */
+export function createRestClient<S extends RestSchema = UntypedRestSchema>(
+  options: RestClientOptions,
+): RestClient<S> {
+  /** The body of `GET /rest/v1/<path>`, or null for NOT_FOUND. */
+  const read = async <TBody>(
+    path: string,
+    params: RestListOptions<PopulateDepth>,
+  ): Promise<TBody | null> => {
+    const url = new URL(`/rest/v1/${path}`, options.url);
+    const joined = (value: string | readonly string[] | undefined) =>
+      typeof value === "string" ? value : value?.join(",");
+    const query: Record<string, string | undefined> = {
+      stage: params.stage,
+      locale: joined(params.locale),
+      select: joined(params.select),
+      populate: params.populate === undefined ? undefined : String(params.populate),
+      segments: joined(params.segments),
+      where: params.where ? JSON.stringify(params.where) : undefined,
+      orderBy: params.orderBy,
+      first: params.first === undefined ? undefined : String(params.first),
+      skip: params.skip === undefined ? undefined : String(params.skip),
+      ...(options.token ? {} : { project: options.project, environment: options.environment }),
+    };
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) url.searchParams.set(key, value);
+    }
+    const response = await fetch(url, {
+      headers: options.token ? { Authorization: `Bearer ${options.token}` } : {},
+    });
+    const body: TBody & { error?: { code: string; message: string; details?: unknown } } =
+      await response.json().catch(() => ({}));
+    if (response.ok) return body;
+    if (response.status === 404 && body.error?.code === "NOT_FOUND") return null;
+    throw new TesseraError(
+      [
+        {
+          message: body.error?.message ?? `The request failed (${response.status})`,
+          extensions: {
+            code: body.error?.code ?? "HTTP_ERROR",
+            ...(body.error?.details === undefined ? {} : { details: body.error.details }),
+          },
+        },
+      ],
+      null,
+    );
+  };
+  return {
+    list: async <C extends keyof S & string, D extends PopulateDepth = 0>(
+      collection: C,
+      listOptions: RestListOptions<D> = {},
+    ) => {
+      const body = await read<{ data: S[C][D][]; meta: { first: number; skip: number } }>(
+        encodeURIComponent(collection),
+        listOptions,
+      );
+      if (!body) throw new TesseraError([{ message: `No collection "${collection}"` }], null);
+      return body;
+    },
+    get: async <C extends keyof S & string, D extends PopulateDepth = 0>(
+      collection: C,
+      id?: string,
+      readOptions: RestReadOptions<D> = {},
+    ) => {
+      const path = id
+        ? `${encodeURIComponent(collection)}/${encodeURIComponent(id)}`
+        : encodeURIComponent(collection);
+      return (await read<{ data: S[C][D] }>(path, readOptions))?.data ?? null;
     },
   };
 }

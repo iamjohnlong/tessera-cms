@@ -50,6 +50,8 @@ const ACTIONS = {
   taskDue: "is due within a day",
   taskOverdue: "is overdue",
   taskCompleted: "completed your task",
+  // Scheduled publishing and releases (convex/scheduling.ts, convex/releases.ts).
+  publishFailed: "failed",
 } as const;
 const KIND_ICONS = {
   mention: "hash",
@@ -60,12 +62,14 @@ const KIND_ICONS = {
   taskDue: "clock",
   taskOverdue: "clock",
   taskCompleted: "circleCheck",
+  publishFailed: "calendar",
 } as const;
 /** Who a notification is from: its actor, or what it's about when nobody acted. */
 const SUBJECTS: Partial<Record<keyof typeof ACTIONS, string>> = {
   aiBudget: "AI budget",
   taskDue: "A task",
   taskOverdue: "A task",
+  publishFailed: "Scheduled publishing",
 };
 
 function NotificationList(props: { onDone: () => void }) {
@@ -136,7 +140,8 @@ function NotificationList(props: { onDone: () => void }) {
                     props.onDone();
                     const current = item();
                     // Entry notifications lead to the entry; tasks without one to the Tasks
-                    // page; other project-wide ones (AI budget) to settings.
+                    // page; failed releases to the Scheduled page; other project-wide ones (AI
+                    // budget) to settings.
                     void ("entryId" in current
                       ? navigate({
                           to: "/projects/$slug/content/$modelApiId/$entryId",
@@ -153,11 +158,17 @@ function NotificationList(props: { onDone: () => void }) {
                             params: { slug: current.projectSlug },
                             search: { env: current.environmentApiId },
                           })
-                        : navigate({
-                            to: "/projects/$slug/settings",
-                            params: { slug: current.projectSlug },
-                            search: { env: current.environmentApiId, section: "ai" },
-                          }));
+                        : current.kind === "publishFailed"
+                          ? navigate({
+                              to: "/projects/$slug/scheduled",
+                              params: { slug: current.projectSlug },
+                              search: { env: current.environmentApiId, filter: "failed" },
+                            })
+                          : navigate({
+                              to: "/projects/$slug/settings",
+                              params: { slug: current.projectSlug },
+                              search: { env: current.environmentApiId, section: "ai" },
+                            }));
                   }}
                 >
                   <span class="relative mt-0.5">

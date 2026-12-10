@@ -52,6 +52,8 @@ describe("Content API limits", () => {
 
   it("limits requests without a token per client IP", async () => {
     vi.stubEnv("TESSERA_RATE_LIMIT_PUBLIC", "1");
+    // One trusted proxy in front (lib/tokenIp.ts): its X-Forwarded-For entry names the client.
+    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
     const t = newBackend();
     const { owner, environmentId, graphql } = await setup(t);
     await owner.mutation(api.publicAccess.update, {

@@ -204,9 +204,9 @@ export async function planCache(
   return { mode: token ? "token" : "public", sMaxAge, staleWhileRevalidate, staleIfError, tags };
 }
 
-/** Request headers that change a read's response besides the URL. */
+/** Request headers that change a read's response besides the URL (`Tessera-Locales`: L10N-02). */
 const VARY =
-  "Authorization, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map";
+  "Authorization, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map, Tessera-Locales";
 
 /** The header the edge Worker reads to cache a token read; shared caches never see it as theirs. */
 export const EDGE_CACHE_HEADER = "Tessera-Edge-Cache";

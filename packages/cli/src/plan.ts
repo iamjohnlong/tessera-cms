@@ -14,10 +14,25 @@ export interface Plan {
 
 /**
  * The ops that turn the live schema into the config's, checked the way the server checks them:
- * an invalid result throws core's SchemaError before anything is sent.
+ * an invalid result throws core's SchemaError before anything is sent. `migrationValues` (by
+ * field id, FS-05) ride on the ops that add a required field or make one required.
  */
-export function planSchema(current: SchemaSnapshot, desired: SchemaSnapshot): Plan {
-  const ops = diffSchemas(current, desired);
+export function planSchema(
+  current: SchemaSnapshot,
+  desired: SchemaSnapshot,
+  migrationValues: Readonly<Record<string, unknown>> = {},
+): Plan {
+  const ops = diffSchemas(current, desired).map((op): SchemaOp => {
+    if (op.op === "addField" && op.field.required) {
+      const value = migrationValues[op.field.id];
+      return value === undefined ? op : { ...op, migrationValue: value };
+    }
+    if (op.op === "updateField" && op.patch.required === true) {
+      const value = migrationValues[op.fieldId];
+      return value === undefined ? op : { ...op, migrationValue: value };
+    }
+    return op;
+  });
   applyOps(current, ops);
   return { ops, destructive: ops.filter((op) => isDestructiveOp(op, current)) };
 }

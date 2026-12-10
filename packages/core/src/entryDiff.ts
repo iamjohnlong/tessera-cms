@@ -80,6 +80,7 @@ const TEXT_TYPES: Partial<Record<FieldType, true>> = {
   string: true,
   text: true,
   markdown: true,
+  code: true,
   slug: true,
   email: true,
   url: true,
@@ -216,7 +217,7 @@ const BLOCK_NAMES: Record<string, [string, string]> = {
 };
 
 const documentOf = (value: unknown): RichTextNode | null => {
-  const parsed = parseRichText(value, { embeds: true });
+  const parsed = parseRichText(value);
   return "document" in parsed ? parsed.document : null;
 };
 

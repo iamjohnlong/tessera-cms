@@ -80,6 +80,7 @@ Convex functions read their configuration from the deployment's environment vari
 | `SITE_URL`                                                                             | The Studio's public URL: OAuth redirects, magic-link pages, passkeys                                 |
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` (and the Google, Discord and Apple equivalents) | OAuth sign-in                                                                                        |
 | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                   | Magic-link email sign-in                                                                             |
+| `RESEND_API_KEY` or `EMAIL_WEBHOOK_URL` (+ `EMAIL_WEBHOOK_SECRET`), `EMAIL_FROM`       | Notification and invitation emails ([NOTIFICATIONS.md](NOTIFICATIONS.md)); off when unset            |
 | `TESSERA_ENCRYPTION_KEY`                                                               | Seals secrets the Studio stores, like the SSO client secret ([SSO.md](SSO.md#secrets)); keep it      |
 
 To set anything else, or to look: `docker compose run --rm deploy env set NAME value`, `docker compose run --rm deploy env list` (any arguments after `deploy` go to the Convex CLI).
@@ -148,6 +149,42 @@ docker compose --profile proxy up -d   # Caddy on ports 80 and 443
 The dashboard has full admin access to the data (with the admin key). If it shouldn't be reachable from the internet, delete its block from `docker/Caddyfile` (each block needs its `*_DOMAIN` set) or restrict it by IP as the file's comment shows. Check the file with `docker compose --profile proxy run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile`.
 
 Another proxy (nginx, Traefik, a cloud load balancer) works the same way: three or four hostnames to the four ports. The API hostname carries the Studio's **WebSocket**, so allow connection upgrades and long-lived connections there, and make sure the backend can reach the API hostname (see [Sign-in](#sign-in-on-a-self-hosted-deployment)).
+
+## Asset storage: R2
+
+Asset files are kept in Convex file storage unless you choose a bucket. For Cloudflare R2 (or any S3-compatible store), create a bucket and an API token with Object Read & Write on it, then set on the deployment:
+
+```sh
+npx convex env set R2_BUCKET tessera-assets
+npx convex env set R2_ENDPOINT https://<account-id>.r2.cloudflarestorage.com
+npx convex env set R2_ACCESS_KEY_ID …
+npx convex env set R2_SECRET_ACCESS_KEY …
+npx convex env set TESSERA_ASSET_STORAGE r2
+```
+
+Optional: `R2_PUBLIC_URL` (a custom domain on the bucket, for cached public files), `TESSERA_ASSET_MAX_BYTES` (default 5 GB), `TESSERA_MULTIPART_THRESHOLD_BYTES` (default 64 MB), `TESSERA_MULTIPART_PART_BYTES` (default 16 MB, at least 5 MB), `R2_FORCE_PATH_STYLE=true` for stores that only take `endpoint/bucket/key` URLs (IP endpoints use it already).
+
+The Studio uploads straight to the bucket, so the bucket needs a CORS rule for the Studio's origin:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://studio.example.com"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+To try it locally, run an S3-compatible server and point `R2_ENDPOINT` at `http://127.0.0.1:9000` (an IP, so path-style URLs are used). The MinIO images are no longer on Docker Hub; RustFS works the same way:
+
+```sh
+docker run -d --name tessera-s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=tessera -e RUSTFS_SECRET_KEY=… rustfs/rustfs
+```
+
+Create the bucket and its CORS rule with any S3 client (region `us-east-1` for the bucket). Existing files move with `npx convex run assetMigration:start '{"to":"r2"}'` ([ASSETS.md](./ASSETS.md#moving-files-between-storages)).
 
 ## Postgres instead of SQLite
 

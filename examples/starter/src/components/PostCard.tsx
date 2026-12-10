@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
-import type { PostSummary } from "~/lib/queries";
+import type { PostSummaryFragment } from "~/lib/tessera.gen";
 import { useSourceAttributes } from "~/lib/visualEditing";
 import { CoverImage } from "./CoverImage";
 
-export function PostCard(props: { post: PostSummary }) {
+export function PostCard(props: { post: PostSummaryFragment }) {
   const source = useSourceAttributes();
   return (
     <article
@@ -32,14 +32,18 @@ export function PostCard(props: { post: PostSummary }) {
           </Show>
         </div>
         <h3 class="text-lg font-semibold">
-          <Link
-            to="/blog/$slug"
-            params={{ slug: props.post.slug }}
-            search={(prev) => ({ locale: prev.locale })}
-            class="hover:underline"
-          >
-            {props.post.title}
-          </Link>
+          <Show when={props.post.slug} fallback={props.post.title}>
+            {(slug) => (
+              <Link
+                to="/blog/$slug"
+                params={{ slug: slug() }}
+                search={(prev) => ({ locale: prev.locale })}
+                class="hover:underline"
+              >
+                {props.post.title}
+              </Link>
+            )}
+          </Show>
         </h3>
         <Show when={props.post.excerpt}>
           <p class="text-sm text-slate-600">{props.post.excerpt}</p>

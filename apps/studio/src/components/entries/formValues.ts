@@ -23,7 +23,9 @@ export type Widget =
   | "taxonomy"
   | "remote"
   | "externalReference"
-  | "json";
+  | "json"
+  // Code fields (FT-19): the code editor (CodeField.tsx).
+  | "code";
 
 const WIDGETS: Record<FieldType, Widget> = {
   string: "text",
@@ -33,6 +35,7 @@ const WIDGETS: Record<FieldType, Widget> = {
   color: "text",
   text: "textarea",
   markdown: "textarea",
+  code: "code",
   int: "number",
   float: "number",
   boolean: "switch",
@@ -148,6 +151,7 @@ export function toFormValue(field: FieldDef, snapshot: SchemaSnapshot, value: un
       return value === null ? "" : JSON.stringify(value, null, 2);
     case "text":
     case "textarea":
+    case "code":
       return value ?? "";
     case "switch":
       return value ?? false;
@@ -221,7 +225,7 @@ export function toData(
       } catch {
         errors[path] = "Not valid JSON";
       }
-    } else if ((widget === "text" || widget === "textarea") && value === "") {
+    } else if ((widget === "text" || widget === "textarea" || widget === "code") && value === "") {
       data[field.apiId] = null;
     } else if (widget === "component") {
       const blocks = blockValuesOf(value).map((block, index) => {

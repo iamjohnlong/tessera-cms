@@ -1,4 +1,4 @@
-import { type FieldDef, fieldDefV } from "@tessera/core";
+import { type FieldDef, fieldAiInstructions, fieldDefV } from "@tessera/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -6,6 +6,7 @@ import type { Id } from "./_generated/dataModel";
 import { action, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { aiModel, meteredModel } from "./lib/ai";
+import { type AssetFileRef, assetFileRefV, fileRefOf, readFile } from "./lib/assetStorage";
 import { brandInstructionsFor } from "./lib/brandKit";
 import { fail } from "./lib/errors";
 import { loadSnapshot } from "./lib/snapshot";
@@ -13,7 +14,8 @@ import { loadSnapshot } from "./lib/snapshot";
 /**
  * AI Assist: suggestions for one text field (write, improve, shorten, expand, fix grammar, SEO
  * title and description) and alt text for images. Nothing is saved: the Studio shows the
- * suggestion and the person decides. The field's description is its instruction to the model,
+ * suggestion and the person decides. The field's AI instructions (its help text when it has
+ * none) tell the model what the field is for,
  * and the environment's brand kit applies to everything it writes.
  */
 
@@ -86,7 +88,7 @@ interface FieldTarget {
 interface ImageTarget {
   projectId: Id<"projects">;
   environmentId: Id<"environments">;
-  storageId: Id<"_storage">;
+  file: AssetFileRef;
   mimeType: string;
   size: number;
   language: string;
@@ -161,7 +163,8 @@ export const suggest = action({
         output: VALUE_OUTPUT,
         instructions: [
           `You write content for the "${field.displayName}" field of a ${target.model} in a CMS.`,
-          field.description ? `The field's purpose: ${field.description}` : "",
+          // FS-06: the field's AI instructions, or its help text.
+          fieldAiInstructions(field) ? `The field's purpose: ${fieldAiInstructions(field)}` : "",
           `Write in ${args.language ?? target.language}.`,
           field.type === "string"
             ? "Write a single line."
@@ -200,7 +203,7 @@ export const assetFor = internalQuery({
     v.object({
       projectId: v.id("projects"),
       environmentId: v.id("environments"),
-      storageId: v.id("_storage"),
+      file: assetFileRefV,
       mimeType: v.string(),
       size: v.number(),
       language: v.string(),
@@ -217,7 +220,7 @@ export const assetFor = internalQuery({
     return {
       projectId: asset.projectId,
       environmentId: asset.environmentId,
-      storageId: asset.storageId,
+      file: fileRefOf(asset),
       mimeType: asset.mimeType,
       size: asset.size,
       language,
@@ -250,9 +253,8 @@ export const altText = action({
         "Alt text suggestions work for JPEG, PNG, GIF and WebP images up to 5 MB",
       );
     }
-    const blob = await ctx.storage.get(asset.storageId);
-    if (!blob) fail("NOT_FOUND", "The file is gone");
-    const image = new Uint8Array(await blob.arrayBuffer());
+    const image = await readFile(ctx, asset.file);
+    if (!image) fail("NOT_FOUND", "The file is gone");
     const use = { projectId: asset.projectId, environmentId: asset.environmentId };
     const { output } = await meteredModel(ctx, { ...use, feature: "altText" }, () =>
       generateText({

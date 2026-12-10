@@ -6,9 +6,7 @@ import {
   type GraphQLFieldConfigArgumentMap,
   type GraphQLFieldConfigMap,
   GraphQLID,
-  type GraphQLInputFieldConfigMap,
-  GraphQLInputObjectType,
-  type GraphQLInputType,
+  type GraphQLInputObjectType,
   GraphQLInt,
   GraphQLList,
   GraphQLNonNull,
@@ -29,9 +27,10 @@ import {
   unpublishEntry,
   updateDraft,
 } from "./entryWrites";
+import { buildMutationInputs, graphQLErrorOf, NestedWrites } from "./graphqlNested";
 import type { GraphQLContext, Source } from "./graphqlSchema";
 import { scheduleEntryAction } from "./publishing";
-import { moveEntryToStep } from "./workflowMoves";
+import { moveEntryLocales } from "./workflowMoves";
 
 /**
  * The GraphQL Content API's mutations, per model: create, update, upsert, delete, publish and
@@ -39,9 +38,8 @@ import { moveEntryToStep } from "./workflowMoves";
  * same functions as the Studio, so they validate, audit and notify webhooks the same way, and
  * they need the token permission of their kind (`content:create`, `content:update`,
  * `content:delete`, `content:publish`). Writes go to the DRAFT, in `locale` for localized
- * fields; reference and asset fields take ids, rich text, component, location and JSON fields
- * take the same JSON the queries return (components as `{id, component, data}`; `id` is
- * optional, and an item that keeps its id keeps its other locales' values, docs/LOCALIZATION.md).
+ * fields. Reference and component fields take nested operations (lib/graphqlNested.ts); asset
+ * fields take ids; rich text, location and JSON fields the same JSON the queries return.
  */
 
 /** At most this many entries per batch mutation, as in the Studio's bulk actions. */
@@ -88,22 +86,6 @@ const ACTIONS: Record<Permission & `content:${string}`, string> = {
   "content:publish": "publish entries",
 };
 
-/** A ConvexError from a write, as a GraphQL error with its code and details. */
-function graphQLErrorOf(error: unknown): GraphQLError {
-  if (error instanceof ConvexError) {
-    const data: unknown = error.data;
-    if (typeof data === "object" && data !== null && "code" in data && "message" in data) {
-      return new GraphQLError(String(data.message), {
-        extensions: {
-          code: String(data.code),
-          ...("details" in data && data.details !== undefined ? { details: data.details } : {}),
-        },
-      });
-    }
-  }
-  return error instanceof GraphQLError ? error : new GraphQLError(String(error));
-}
-
 export function buildMutationFields(
   deps: MutationDeps,
 ): GraphQLFieldConfigMap<unknown, GraphQLContext> {
@@ -127,21 +109,14 @@ export function buildMutationFields(
     },
   });
 
-  /** A field's input type: ids for references and assets, JSON for structured values. */
-  const inputType = (field: FieldDef): GraphQLInputType => {
-    let base: GraphQLInputType;
-    if (field.type === "enum") {
-      base = deps.enumTypes.get(field.config?.enumerationId ?? "") ?? GraphQLString;
-    } else if (field.type === "reference" || field.type === "asset") {
-      base = GraphQLID;
-    } else if (field.type === "taxonomy") {
-      // A term's apiId or id; the write path turns apiIds into ids (lib/taxonomies.ts).
-      base = GraphQLString;
-    } else {
-      base = deps.scalars[field.type] ?? deps.jsonScalar;
-    }
-    return field.list ? new GraphQLList(new GraphQLNonNull(base)) : base;
-  };
+  // `<Model>CreateInput`, `<Model>UpdateInput` and the nested operations (lib/graphqlNested.ts).
+  const inputs = buildMutationInputs({
+    snapshot,
+    enumTypes: deps.enumTypes,
+    scalars: deps.scalars,
+    jsonScalar: deps.jsonScalar,
+    uniqueInput: (modelId) => deps.filters.get(modelId)?.uniqueInput,
+  });
 
   /** The caller, once it may make this kind of change and read the stage the result is in. */
   const writerOf = (
@@ -315,53 +290,60 @@ export function buildMutationFields(
     const type = deps.objectTypes.get(model.id);
     const filters = deps.filters.get(model.id);
     if (!type || !filters) continue;
-    const inputFields: GraphQLInputFieldConfigMap = {};
-    for (const field of model.fields) {
-      // Remote fields are fetched, never written (docs/REMOTE-CONTENT.md).
-      if (field.type === "remote") continue;
-      inputFields[field.apiId] = {
-        type: inputType(field),
-        ...(field.description ? { description: field.description } : {}),
-      };
-    }
-    const input = new GraphQLInputObjectType({
-      name: `${model.apiId}Input`,
-      description: `Values of ${model.apiId}'s fields. Fields left out keep their value; null clears one.`,
-      fields: inputFields,
-    });
     const singleton = model.kind === "singleton";
     const whereArg: GraphQLFieldConfigArgumentMap = singleton
       ? {}
       : { where: { type: new GraphQLNonNull(filters.uniqueInput) } };
     const localeOf = (args: { locale?: string | null }) => args.locale ?? environment.defaultLocale;
+    /** Nested operations of one mutation, as the writer and in its locale. */
+    const nestedFor = (context: GraphQLContext, writer: Writer, locale: string) =>
+      new NestedWrites({
+        ctx: writer.ctx,
+        environment,
+        snapshot,
+        actorId: writer.actorId,
+        locale,
+        allow: (permission) => {
+          writerOf(context, permission, DRAFT);
+        },
+        findOne: (target, where) => findOne(context, target, where, DRAFT),
+      });
 
     const create = async (
       context: GraphQLContext,
-      data: Record<string, unknown>,
+      input: Record<string, unknown>,
       locale: string,
     ) => {
       const writer = writerOf(context, "content:create", DRAFT);
-      const entryId = await write(() =>
-        createEntry(writer.ctx, {
+      const nested = nestedFor(context, writer, locale);
+      const entryId = await write(async () => {
+        // Related entries first: the new entry references them.
+        const data = await nested.data(model, input, null);
+        const id = await createEntry(writer.ctx, {
           environment,
           userId: writer.actorId,
           modelApiId: model.apiId,
           locale,
           data,
-        }),
-      );
+        });
+        await nested.finish();
+        return id;
+      });
       return await payload(context, model, entryId, DRAFT, locale);
     };
     const update = async (
       context: GraphQLContext,
       entry: Doc<"entries">,
-      data: Record<string, unknown>,
+      input: Record<string, unknown>,
       locale: string,
     ) => {
       const writer = writerOf(context, "content:update", DRAFT);
-      await write(() =>
-        updateDraft(writer.ctx, { entry, environment, userId: writer.actorId, locale, data }),
-      );
+      const nested = nestedFor(context, writer, locale);
+      await write(async () => {
+        const data = await nested.data(model, input, () => nested.view(entry, model));
+        await updateDraft(writer.ctx, { entry, environment, userId: writer.actorId, locale, data });
+        await nested.finish();
+      });
       return await payload(context, model, entry._id, DRAFT, locale);
     };
 
@@ -369,13 +351,17 @@ export function buildMutationFields(
       fields[`create${model.apiId}`] = {
         type,
         description: `Creates a ${model.apiId} entry; it starts as a draft.`,
-        args: { data: { type: new GraphQLNonNull(input) }, locale: localeArg },
+        args: { data: { type: new GraphQLNonNull(inputs.create(model)) }, locale: localeArg },
         resolve: async (_root, args, context) => await create(context, args.data, localeOf(args)),
       };
       fields[`update${model.apiId}`] = {
         type,
         description: `Changes a ${model.apiId} entry's draft.`,
-        args: { ...whereArg, data: { type: new GraphQLNonNull(input) }, locale: localeArg },
+        args: {
+          ...whereArg,
+          data: { type: new GraphQLNonNull(inputs.update(model)) },
+          locale: localeArg,
+        },
         resolve: async (_root, args, context) => {
           writerOf(context, "content:update", DRAFT);
           const entry = await findOne(context, model, args.where, DRAFT);
@@ -390,17 +376,7 @@ export function buildMutationFields(
         : `Changes the ${model.apiId} entry \`where\` names, or creates one when none matches.`,
       args: {
         ...whereArg,
-        upsert: {
-          type: new GraphQLNonNull(
-            new GraphQLInputObjectType({
-              name: `${model.apiId}UpsertInput`,
-              fields: {
-                create: { type: new GraphQLNonNull(input) },
-                update: { type: new GraphQLNonNull(input) },
-              },
-            }),
-          ),
-        },
+        upsert: { type: new GraphQLNonNull(inputs.upsert(model)) },
         locale: localeArg,
       },
       resolve: async (_root, args, context) => {
@@ -478,25 +454,37 @@ export function buildMutationFields(
     // Review workflows (lib/workflowMoves.ts): returns the entry's draft after the move.
     fields[`moveTo${model.apiId}Step`] = {
       type,
-      description: `Moves a ${model.apiId} entry to a step of its workflow by the step's API ID (e.g. IN_REVIEW); a step that publishes publishes the draft in the same move. Returns its draft.`,
+      description: `Moves a ${model.apiId} entry to a step of its workflow by the step's API ID (e.g. IN_REVIEW); a step that publishes publishes the draft in the same move. In a workflow that moves each locale on its own, \`locales\` names the locales to move (required there; refused elsewhere), each published alone. Returns its draft (in the first locale moved).`,
       args: {
         ...whereArg,
         step: { type: new GraphQLNonNull(GraphQLString) },
         comment: { type: GraphQLString },
+        locales: {
+          type: localesArg.type,
+          description:
+            "Per-locale workflows: the locales to move, all or none. Required there; refused by workflows that move entries as a whole.",
+        },
       },
       resolve: async (_root, args, context) => {
         const writer = writerOf(context, "content:update", DRAFT);
         const entry = await findOne(context, model, args.where, DRAFT);
         await write(() =>
-          moveEntryToStep(writer.ctx, {
+          moveEntryLocales(writer.ctx, {
             entry,
             environment,
             actorId: writer.actorId,
             step: args.step,
             comment: args.comment ?? undefined,
+            locales: args.locales ?? undefined,
           }),
         );
-        return await payload(context, model, entry._id, DRAFT, environment.defaultLocale);
+        return await payload(
+          context,
+          model,
+          entry._id,
+          DRAFT,
+          args.locales?.[0] ?? environment.defaultLocale,
+        );
       },
     };
     fields[`schedulePublish${model.apiId}`] = {
@@ -582,20 +570,27 @@ export function buildMutationFields(
     };
     const plural = model.pluralApiId.charAt(0).toUpperCase() + model.pluralApiId.slice(1);
     const draft = () => DRAFT;
-    fields[`updateMany${plural}`] = {
-      type: new GraphQLNonNull(BatchPayload),
-      description: `Sets the same values on the drafts of ${model.apiId} entries that match.`,
-      args: { ...manyArgs, data: { type: new GraphQLNonNull(input) }, locale: localeArg },
-      resolve: many("content:update", draft, (writer, entry, args) =>
-        updateDraft(writer.ctx, {
-          entry,
-          environment,
-          userId: writer.actorId,
-          locale: args.locale ?? environment.defaultLocale,
-          data: args.data ?? {},
-        }),
-      ),
-    };
+    const updateManyInput = inputs.updateMany(model);
+    if (updateManyInput) {
+      fields[`updateMany${plural}`] = {
+        type: new GraphQLNonNull(BatchPayload),
+        description: `Sets the same values on the drafts of ${model.apiId} entries that match.`,
+        args: {
+          ...manyArgs,
+          data: { type: new GraphQLNonNull(updateManyInput) },
+          locale: localeArg,
+        },
+        resolve: many("content:update", draft, (writer, entry, args) =>
+          updateDraft(writer.ctx, {
+            entry,
+            environment,
+            userId: writer.actorId,
+            locale: args.locale ?? environment.defaultLocale,
+            data: args.data ?? {},
+          }),
+        ),
+      };
+    }
     fields[`deleteMany${plural}`] = {
       type: new GraphQLNonNull(BatchPayload),
       description: `Deletes ${model.apiId} entries whose drafts match.`,

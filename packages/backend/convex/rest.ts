@@ -1,5 +1,6 @@
 import type { ModelDef, Permission } from "@tessera/core";
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -8,7 +9,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 
-import { authenticateToken, isLastUseStale } from "./lib/apiTokens";
+import { authenticateToken, isLastUseStale, type TokenAudience } from "./lib/apiTokens";
+import { countEntries, findPage } from "./lib/contentPages";
 import {
   ContentQueryError,
   findEntries,
@@ -28,7 +30,8 @@ import {
   unpublishEntry,
   updateDraft,
 } from "./lib/entryWrites";
-import { tokenEnvironment } from "./lib/environments";
+import { resolveEnvironment, tokenEnvironment } from "./lib/environments";
+import { type GeoPoint, parsePoint } from "./lib/geo";
 import {
   type PublicModels,
   type PublicTarget,
@@ -46,8 +49,9 @@ import {
 } from "./lib/restApi";
 import { loadSnapshot } from "./lib/snapshot";
 import { createSourceMaps, restSourceMapRequest, sourceMapRestBody } from "./lib/stega";
+import { listVersions, loadVersion, MAX_HISTORY } from "./lib/versionHistory";
 import { TOKEN_ACTOR } from "./lib/webhooks";
-import { moveEntryToStep } from "./lib/workflowMoves";
+import type { MoveResult } from "./lib/workflowMoves";
 
 /**
  * The REST Content API: `/rest/v1/<collection>` for a model's entries (`posts`, `posts/<id>`,
@@ -153,11 +157,29 @@ interface PublicCaller {
 
 type Reader = Caller | PublicCaller;
 
-async function authorize(ctx: QueryCtx, secret: string): Promise<Caller> {
-  const token = await authenticateToken(ctx, secret);
+/**
+ * The token's caller. `named` is the environment the path names (`/api/rest/v1/<env>/…`), an
+ * apiId or alias: it must be the one the token reads.
+ */
+async function authorize(
+  ctx: QueryCtx,
+  secret: string,
+  named?: string,
+  audience?: TokenAudience,
+): Promise<Caller> {
+  const token = await authenticateToken(ctx, secret, audience);
   if (!token) throw new RestError("UNAUTHENTICATED", "Invalid or expired API token");
   const environment = await tokenEnvironment(ctx, token);
   if (!environment) throw new RestError("NOT_FOUND", "Environment not found");
+  if (named !== undefined) {
+    const target = await resolveEnvironment(ctx, token.projectId, named);
+    if (target._id !== environment._id) {
+      throw new RestError(
+        "FORBIDDEN",
+        `This token reads the ${environment.apiId} environment, not ${named}`,
+      );
+    }
+  }
   return { token, environment };
 }
 
@@ -166,8 +188,10 @@ async function authorizeReader(
   ctx: QueryCtx,
   secret: string | undefined,
   target: PublicTarget | undefined,
+  named?: string,
+  audience?: TokenAudience,
 ): Promise<Reader> {
-  if (secret !== undefined) return await authorize(ctx, secret);
+  if (secret !== undefined) return await authorize(ctx, secret, named, audience);
   const reader = target ? await publicReader(ctx, target) : null;
   if (!reader) {
     throw new RestError("UNAUTHENTICATED", "Send an API token as `Authorization: Bearer <token>`");
@@ -189,8 +213,11 @@ function assertCan(caller: Caller, permission: Permission, stage: string) {
 
 const paramsV = v.record(v.string(), v.string());
 
-/** The read options of a request: stage, locales, select and populate. */
-function readOptions(caller: Reader, params: Record<string, string>) {
+/**
+ * The read options of a request: stage, locales, select and populate. `headerLocales` is the
+ * `tessera-locales` header (L10N-02), read when there's no `locale` parameter.
+ */
+function readOptions(caller: Reader, params: Record<string, string>, headerLocales?: string) {
   const { environment, token } = caller;
   const stage =
     params.stage ??
@@ -199,7 +226,7 @@ function readOptions(caller: Reader, params: Record<string, string>) {
   if (!environment.stages.some((s) => s.apiId === stage)) {
     throw new RestError("BAD_REQUEST", `Stage "${stage}" doesn't exist`);
   }
-  const locales = params.locale
+  const locales = (params.locale ?? headerLocales)
     ?.split(",")
     .map((locale) => locale.trim())
     .filter(Boolean);
@@ -244,6 +271,17 @@ const numberParam = (params: Record<string, string>, name: string) => {
   return value;
 };
 
+/** `distanceFrom=<latitude>,<longitude>`: where distance orders measure from (lib/geo.ts). */
+function distanceFromParam(params: Record<string, string>): GeoPoint | null {
+  if (params.distanceFrom === undefined) return null;
+  const [latitude, longitude, extra] = params.distanceFrom.split(",").map(Number);
+  const point = parsePoint({ latitude, longitude }, "distanceFrom");
+  if ("error" in point || extra !== undefined) {
+    throw new RestError("BAD_REQUEST", "distanceFrom takes <latitude>,<longitude>");
+  }
+  return point;
+}
+
 function whereParam(params: Record<string, string>): Where | undefined {
   if (params.where === undefined) return undefined;
   let where: unknown;
@@ -262,7 +300,14 @@ const pathV = v.object({
   collection: v.string(),
   id: v.optional(v.string()),
   action: v.optional(v.string()),
+  /** `/<id>/versions/<revision>` */
+  revision: v.optional(v.string()),
 });
+
+/** The environment a `/api/rest/v1/<env>/…` path names; absent on the token's own path. */
+const environmentArg = { environment: v.optional(v.string()) };
+/** `mcp` when the MCP server (lib/mcp.ts) calls with its client's token (lib/apiTokens.ts). */
+const audienceArg = { audience: v.optional(v.literal("mcp")) };
 
 async function scopeOf(
   ctx: QueryCtx,
@@ -278,6 +323,12 @@ async function scopeOf(
     stage,
     chain,
     views: new Map(),
+    // Reference and stage filters only see what the caller may read (lib/contentQuery.ts):
+    // the token's stages, or without one the public models in their public stages.
+    readable: (modelApiId: string, readStage: string) =>
+      caller.token
+        ? caller.token.stages.includes(readStage)
+        : (caller.publicModels[modelApiId]?.includes(readStage) ?? false),
     // Content permissions of the token (lib/contentRules.ts); public reads have none.
     ...(caller.token
       ? {
@@ -312,31 +363,40 @@ export const read = internalQuery({
     target: v.optional(publicTargetV),
     path: pathV,
     params: paramsV,
+    ...environmentArg,
+    ...audienceArg,
+    /** The `tessera-locales` header (L10N-02). */
+    locales: v.optional(v.string()),
     ...remoteArgs,
   },
   returns: readResponseV,
-  handler: async (ctx, { token, target, path, params, remoteResults }) => {
+  handler: async (
+    ctx,
+    { token, target, path, params, environment, audience, locales, remoteResults },
+  ) => {
     let caller: Reader;
     try {
-      caller = await authorizeReader(ctx, token, target);
+      caller = await authorizeReader(ctx, token, target, environment, audience);
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
     }
     try {
-      const options = readOptions(caller, params);
+      const options = readOptions(caller, params, locales);
       if (caller.token) assertCan(caller, "content:read", options.stage);
       // Remote fields and external records (lib/remoteContent.ts): the HTTP action runs the read
       // again with the remote data it asks for.
       const remote = await remoteContextFor(ctx, caller.environment._id, remoteResults);
-      const scope = {
-        ...(await scopeOf(ctx, caller, options.stage, options.chain)),
-        remote,
-        // Variants (lib/variants.ts): the reader's segments pick the variant each entry shows.
-        ...(options.segments && options.segments.length > 0 ? { segments: options.segments } : {}),
-      };
       // What the read touches, for its cache headers and surrogate keys (lib/delivery.ts).
       const trace = new DeliveryTrace();
       trace.read(options.stage, false);
+      const scope = {
+        ...(await scopeOf(ctx, caller, options.stage, options.chain)),
+        remote,
+        // Reference and stage filters add the models and stages they read.
+        delivery: trace,
+        // Variants (lib/variants.ts): the reader's segments pick the variant each entry shows.
+        ...(options.segments && options.segments.length > 0 ? { segments: options.segments } : {}),
+      };
       if (remote.errors.length > 0) trace.noStore();
       // Visual editing: content source maps, for token reads only (lib/stega.ts); never stored.
       const maps = caller.token
@@ -383,22 +443,76 @@ export const read = internalQuery({
             }
           : {}),
       };
-      if (path.action) throw new RestError("METHOD_NOT_ALLOWED", `Use POST for ${path.action}`);
+      // Versions (PUB-03, lib/versionHistory.ts): `/<id>/versions[/<revision>]`, tokens only.
+      if (path.action === "versions") {
+        if (!caller.token) throw new RestError("FORBIDDEN", "Reading versions needs an API token");
+        const view = await findEntry(scope, model, path.id);
+        const entry = await ctx.db.get(view.id);
+        if (!entry) throw new RestError("NOT_FOUND", `No ${model.apiId} entry ${view.id}`);
+        const iso = (time: number) => new Date(time).toISOString();
+        if (path.revision === undefined) {
+          const first = numberParam(params, "first") ?? 25;
+          const skip = numberParam(params, "skip") ?? 0;
+          if (first < 0 || first > MAX_HISTORY || skip < 0 || skip + first > 1000) {
+            throw new RestError(
+              "BAD_REQUEST",
+              `first is 0 to ${MAX_HISTORY}, skip can't be negative and skip + first is at most 1,000`,
+            );
+          }
+          const versions = await listVersions(scope, entry, model, {
+            stages: caller.token.stages,
+            first,
+            skip,
+          });
+          return await respond({
+            data: versions.map((version) => ({ ...version, createdAt: iso(version.createdAt) })),
+            meta: { first, skip },
+          });
+        }
+        const revision = Number(path.revision);
+        const version = Number.isInteger(revision)
+          ? await loadVersion(scope, entry, model, revision, caller.token.stages)
+          : null;
+        if (!version) throw new RestError("NOT_FOUND", `No version ${path.revision} of ${view.id}`);
+        const { data, ...rest } = version;
+        return await respond({ data: { ...rest, createdAt: iso(rest.createdAt), fields: data } });
+      }
+      if (path.action || path.revision !== undefined) {
+        throw new RestError("METHOD_NOT_ALLOWED", `Use POST for ${path.action}`);
+      }
       if (path.id !== undefined || model.kind === "singleton") {
         const view = await findEntry(scope, model, path.id);
         return await respond({ data: await entryJson(scope, view, output) });
       }
       const first = numberParam(params, "first");
+      const last = numberParam(params, "last");
       const skip = numberParam(params, "skip");
       trace.list(model.id);
-      const views = await findEntries(scope, model, whereKeys(model, scope.snapshot), {
-        where: whereParam(params) ?? null,
+      // Cursor pages (lib/contentPages.ts): `after`/`before` take a page's cursors.
+      const keys = whereKeys(model, scope.snapshot);
+      const where = whereParam(params) ?? null;
+      const page = await findPage(scope, model, keys, {
+        where,
         orderBy: params.orderBy ?? null,
+        distanceFrom: distanceFromParam(params),
         first: first ?? null,
+        last: last ?? null,
         skip: skip ?? null,
+        after: params.after ?? null,
+        before: params.before ?? null,
       });
-      const data = await Promise.all(views.map((view) => entryJson(scope, view, output)));
-      return await respond({ data, meta: { first: first ?? 25, skip: skip ?? 0 } });
+      const data = await Promise.all(page.edges.map((edge) => entryJson(scope, edge.view, output)));
+      const counted =
+        params.count === "true" ? await countEntries(scope, model, keys, { where }) : null;
+      return await respond({
+        data,
+        meta: {
+          ...(last === undefined ? { first: first ?? 25 } : { last }),
+          skip: skip ?? 0,
+          pageInfo: page.pageInfo,
+          ...(counted ? { count: counted.count, countCapped: counted.capped } : {}),
+        },
+      });
     } catch (error) {
       return { ...errorResponse(error), touchTokenId: null };
     }
@@ -406,11 +520,16 @@ export const read = internalQuery({
 });
 
 export const openapi = internalQuery({
-  args: { token: v.optional(v.string()), target: v.optional(publicTargetV), baseUrl: v.string() },
+  args: {
+    token: v.optional(v.string()),
+    target: v.optional(publicTargetV),
+    baseUrl: v.string(),
+    ...environmentArg,
+  },
   returns: readResponseV,
-  handler: async (ctx, { token, target, baseUrl }) => {
+  handler: async (ctx, { token, target, baseUrl, environment }) => {
     try {
-      const caller = await authorizeReader(ctx, token, target);
+      const caller = await authorizeReader(ctx, token, target, environment);
       const snapshot = await loadSnapshot(ctx, caller.environment._id);
       const document = openApiDocument(
         caller.environment,
@@ -455,11 +574,16 @@ export const write = internalMutation({
     path: pathV,
     params: paramsV,
     body: v.optional(v.string()),
+    ...environmentArg,
+    ...audienceArg,
   },
   returns: responseV,
-  handler: async (ctx: MutationCtx, { token, method, path, params, body }) => {
+  handler: async (
+    ctx: MutationCtx,
+    { token, method, path, params, body, environment: named, audience },
+  ) => {
     try {
-      const caller = await authorize(ctx, token);
+      const caller = await authorize(ctx, token, named, audience);
       if (isLastUseStale(caller.token)) {
         await ctx.db.patch(caller.token._id, { lastUsedAt: Date.now() });
       }
@@ -507,23 +631,35 @@ export const write = internalMutation({
         await unpublishEntry(ctx, { ...target, entry, fromStage: from, locales });
         return await result(200, entry._id, DRAFT);
       }
-      // Review workflows: POST /<id>/transition { step, comment? } (lib/workflowMoves.ts).
+      // Review workflows: POST /<id>/transition { step, comment?, locale(s)? } (lib/workflowMoves.ts).
       if (path.action === "transition") {
         if (method !== "POST" || !hasId)
           throw new RestError("METHOD_NOT_ALLOWED", "POST to /<id>/transition");
         const options = bodyObject(body);
         if (typeof options.step !== "string") {
-          throw new RestError("BAD_REQUEST", "Send { step, comment? } with the step's API ID");
+          throw new RestError(
+            "BAD_REQUEST",
+            "Send { step, comment?, locale?, locales? } with the step's API ID",
+          );
         }
+        // Per-locale workflows (docs/WORKFLOWS.md): `locale` or `locales` name what moves.
+        const locales =
+          typeof options.locale === "string"
+            ? [options.locale]
+            : stringList(options.locales, "locales");
         assertCan(caller, "content:update", DRAFT);
         const entry = await existing(DRAFT);
-        const moved = await moveEntryToStep(ctx, {
-          entry,
-          environment,
-          actorId: userId,
-          step: options.step,
-          comment: typeof options.comment === "string" ? options.comment : undefined,
-        });
+        // Its own transaction: a failed locale rolls back every locale (convex/workflows.ts).
+        const moved: MoveResult & { locales?: MoveResult[] } = await ctx.runMutation(
+          internal.workflows.moveAtomically,
+          {
+            entryId: entry._id,
+            actorId: userId,
+            step: options.step,
+            ...(typeof options.comment === "string" ? { comment: options.comment } : {}),
+            ...(locales ? { locales } : {}),
+          },
+        );
         return ok(200, { data: moved });
       }
       if (path.action !== undefined) throw new RestError("NOT_FOUND", `No action "${path.action}"`);
@@ -556,7 +692,15 @@ export const write = internalMutation({
           return await result(201, entryId, DRAFT);
         }
         assertCan(caller, "content:update", DRAFT);
-        await updateDraft(ctx, { ...target, entry, locale, data: bodyObject(body) });
+        const changes = bodyObject(body);
+        await updateDraft(ctx, {
+          ...target,
+          entry,
+          locale,
+          data: changes,
+          // MCP clients are agents: their changes can be undone (lib/agentChanges.ts).
+          ...(audience === "mcp" ? { agentFields: Object.keys(changes) } : {}),
+        });
         return await result(200, entry._id, DRAFT);
       }
       if (method === "DELETE" && hasId) {

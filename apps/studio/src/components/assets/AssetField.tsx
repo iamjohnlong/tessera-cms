@@ -1,7 +1,14 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
-import { type AssetKind, type FieldDef, mimeAllowed } from "@tessera/core";
+import {
+  type AssetKind,
+  type AssetRules,
+  assetRuleProblem,
+  describeAssetRules,
+  type FieldDef,
+  mimeAllowed,
+} from "@tessera/core";
 import { Button, Icon, IconButton, Skeleton } from "@tessera/ui";
 import {
   Dialog,
@@ -184,12 +191,21 @@ export function AssetField(props: {
           {props.field.list ? "Add assets" : "Choose asset"}
         </button>
       </Show>
-      <FieldFooter id={props.name} description={props.description} error={props.error} />
+      <FieldFooter
+        id={props.name}
+        description={
+          [props.description, describeAssetRules(props.field.config?.assetRules)]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
+        error={props.error}
+      />
       <AssetPicker
         open={picking()}
         onOpenChange={setPicking}
         title={`Choose ${props.label}`}
         allowedMimeTypes={props.field.config?.allowedMimeTypes}
+        assetRules={props.field.config?.assetRules}
         multiple={props.field.list}
         onPick={(picked) =>
           setIds(
@@ -204,13 +220,15 @@ export function AssetField(props: {
 
 /**
  * Chooses assets from the library or uploads new ones. Files the field doesn't accept are left
- * out of the library and can't be chosen.
+ * out of the library and can't be chosen; ones that break its asset rules (FS-03) show disabled,
+ * with the reason.
  */
 export function AssetPicker(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   allowedMimeTypes?: string[] | undefined;
+  assetRules?: AssetRules | undefined;
   multiple: boolean;
   onPick: (assetIds: string[]) => void;
 }) {
@@ -243,9 +261,14 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
     <div class="flex flex-col gap-4">
       <DialogTitle class="text-lg font-semibold">{props.title}</DialogTitle>
       <DialogDescription class="text-sm text-muted">
-        {patterns().length > 0
-          ? `Accepts ${patterns().join(", ")}.`
-          : "Choose from the library, or upload new files."}
+        {[
+          patterns().length > 0
+            ? `Accepts ${patterns().join(", ")}.`
+            : "Choose from the library, or upload new files.",
+          describeAssetRules(props.assetRules),
+        ]
+          .filter(Boolean)
+          .join(" ")}
       </DialogDescription>
       <Show when={workspace().permissions.includes("content:create")}>
         <AssetUpload
@@ -260,8 +283,13 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
       <AssetLibrary
         kinds={kinds()}
         selected={props.multiple ? checked() : undefined}
+        unavailable={(asset) => {
+          const problem = assetRuleProblem(props.assetRules, asset);
+          return problem ? `This file ${problem}` : undefined;
+        }}
         onChoose={(asset) => {
           if (!mimeAllowed(patterns(), asset.mimeType)) return;
+          if (assetRuleProblem(props.assetRules, asset)) return;
           if (!props.multiple) return choose([asset._id]);
           setChecked(
             checked().includes(asset._id)

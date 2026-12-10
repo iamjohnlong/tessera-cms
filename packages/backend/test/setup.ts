@@ -1,10 +1,13 @@
 /// <reference types="vite/client" />
 
+import { register as registerActionRetrier } from "@convex-dev/action-retrier/test";
 import { register as registerAgent } from "@convex-dev/agent/test";
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerUsername } from "@convex-dev/auth/components/username/test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
+import { register as registerGeospatial } from "@convex-dev/geospatial/test";
 import { register as registerProsemirrorSync } from "@convex-dev/prosemirror-sync/test";
+import { register as registerR2 } from "@convex-dev/r2/test";
 import { register as registerRag } from "@convex-dev/rag/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import type { FieldDef, ModelDef, SchemaOp } from "@tessera/core";
@@ -35,6 +38,11 @@ export function newBackend(): Backend {
   registerRateLimiter(t);
   registerRag(t);
   registerProsemirrorSync(t);
+  registerGeospatial(t);
+  // Asset files in R2 (lib/assetStorage.ts); tests fake the bucket (test/fakeS3.ts).
+  registerR2(t);
+  // The R2 helper registers its retrier at the top level; the component uses it nested.
+  registerActionRetrier(t, "r2/actionRetrier");
   return t;
 }
 

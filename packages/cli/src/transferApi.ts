@@ -6,7 +6,7 @@ import type {
   BundleSegment,
   BundleTerm,
 } from "@tessera/importers";
-import { ApiError, call, type Remote } from "./api";
+import { ApiError, call, type Remote } from "@tessera/management";
 
 /** The management API's export and import endpoints (`lib/transferHttp.ts` in the backend). */
 

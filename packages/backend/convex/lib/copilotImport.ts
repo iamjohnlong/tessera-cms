@@ -115,3 +115,31 @@ export function exportIn(text: string): string {
   const start = text.search(/^\s*(\{|\[|<\?xml|<rss)/m);
   return start >= 0 ? text.slice(start).trim() : text.trim();
 }
+
+/**
+ * The sample in a message (AI-01 `inferSchemaFromSample`): JSON from its first line that starts
+ * an object or array, else the longest run of lines that split into the same number (2+) of
+ * comma, semicolon or tab separated cells, which is a pasted CSV table.
+ */
+export function sampleIn(text: string): string {
+  const json = text.search(/^\s*(\{|\[)/m);
+  if (json >= 0) return text.slice(json).trim();
+  const lines = text.split(/\r?\n/);
+  const cells = (line: string) =>
+    Math.max(...[",", ";", "\t"].map((separator) => line.split(separator).length));
+  let best: string[] = [];
+  let run: string[] = [];
+  for (const line of lines) {
+    if (
+      line.trim() &&
+      cells(line) >= 2 &&
+      (run.length === 0 || cells(line) === cells(run[0] ?? ""))
+    ) {
+      run.push(line);
+    } else {
+      run = line.trim() && cells(line) >= 2 ? [line] : [];
+    }
+    if (run.length > best.length) best = [...run];
+  }
+  return best.length >= 2 ? best.join("\n") : "";
+}

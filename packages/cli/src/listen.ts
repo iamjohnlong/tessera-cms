@@ -1,8 +1,8 @@
 import { parseArgs } from "node:util";
 import { SIGNATURE_HEADER, signWebhook } from "@tessera/core";
+import { call } from "@tessera/management";
 import { ConvexClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
-import { call } from "./api";
 import { remoteOf } from "./transfer";
 
 export const LISTEN_USAGE = `Local webhooks:

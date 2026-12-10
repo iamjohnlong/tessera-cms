@@ -16,6 +16,7 @@ export const VARIANT_CAPABLE_TYPES: Partial<Record<FieldType, true>> = {
   string: true,
   text: true,
   markdown: true,
+  code: true,
   slug: true,
   richText: true,
   int: true,

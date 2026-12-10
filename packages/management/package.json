@@ -1,0 +1,21 @@
+{
+  "name": "@tessera/management",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed client for the Tessera Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tessera/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@typescript/native": "catalog:",
+    "vitest": "catalog:"
+  }
+}

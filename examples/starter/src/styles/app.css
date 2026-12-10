@@ -15,3 +15,13 @@
 .prose-body a {
   @apply text-indigo-600 underline;
 }
+/* Assets embedded in rich text (the RichText component's default figure). */
+.prose-body figure {
+  @apply my-8;
+}
+.prose-body figure img {
+  @apply h-auto w-full rounded-xl;
+}
+.prose-body figcaption {
+  @apply mt-2 text-center text-sm text-slate-500;
+}

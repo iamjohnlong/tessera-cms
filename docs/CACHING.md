@@ -31,6 +31,8 @@ Tessera-Edge-Cache: s-maxage=60, stale-while-revalidate=300, stale-if-error=8640
 
 Only the Tessera edge Worker reads this header. It keys the cached copy by a hash of the token, so one token's reads never answer another's; every other cache still sees `private`. Cached token reads carry the key `t:<tokenId>`, purged when the token is revoked, and never outlive the token's expiry. Changes to a custom role's content rules reach cached reads within `s-maxage + stale-while-revalidate`.
 
+Reads with a token that has an [IP allowlist](./MANAGEMENT-API.md#ip-allowlists) never get this header, so the Worker doesn't store them, and changing a token's allowlist purges `t:<tokenId>`.
+
 ## Surrogate keys
 
 Cacheable responses list their keys in `Surrogate-Key` (space-separated; Fastly, Varnish) and `Cache-Tag` (comma-separated; Cloudflare):
@@ -118,6 +120,9 @@ To try it locally against `pnpm dev`, run `pnpm --filter @tessera/edge edge:dev`
 | `PURGE_SECRET`      | Shared with Settings → Delivery; the purge endpoint answers 401 without it |
 | `PURGE_TAGS`        | KV namespace for purge times; without it the purge endpoint answers 501    |
 | `ORIGIN_TIMEOUT_MS` | How long to wait for Tessera before serving a stale copy (10000)           |
+| `PROXY_SECRET`      | Optional; `TESSERA_PROXY_SECRET`'s value, to forward client IPs            |
+
+With `PROXY_SECRET` set to the same value as the deployment's `TESSERA_PROXY_SECRET`, the Worker tells Tessera each client's address, which [token IP allowlists](./MANAGEMENT-API.md#ip-allowlists) check. Without it, requests through the Worker carry the Worker's address.
 
 ### Other CDNs
 

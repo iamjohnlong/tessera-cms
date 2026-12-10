@@ -433,6 +433,8 @@ describe("private assets", () => {
     const base = await setup();
     const { t, owner, environmentId, upload } = base;
     const assetId = await upload(png(10, 10), "secret.png");
+    // Images are served once the location check has run (docs/ASSETS.md).
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
     const postId = await owner.mutation(api.entries.create, {
       environmentId,
       modelApiId: "Post",

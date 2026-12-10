@@ -2,6 +2,8 @@ export const FIELD_TYPES = [
   "string",
   "text",
   "markdown",
+  // Code (FT-19): source text in one language (`config.codeLanguage`), stored as a string.
+  "code",
   "slug",
   "richText",
   "int",
@@ -45,6 +47,14 @@ export const INDEXABLE_TYPES: TypeFlags = {
   taxonomy: true,
 };
 
+/**
+ * Types a filterable field of which is indexed by position instead (FT-11, docs/GEO.md): its
+ * points go to the geospatial index, for radius and bounding-box filters and distance order.
+ */
+export const GEO_INDEXABLE_TYPES: TypeFlags = {
+  location: true,
+};
+
 export const UNIQUE_CAPABLE_TYPES: TypeFlags = {
   string: true,
   slug: true,
@@ -62,7 +72,42 @@ export const SEARCHABLE_TYPES: TypeFlags = {
   markdown: true,
   slug: true,
   richText: true,
+  code: true,
 };
+
+/**
+ * Languages a code field can hold (`config.codeLanguage`): what the Studio highlights, and a
+ * hint for frontends. `plaintext` (no highlighting) is what a field without one holds.
+ */
+export const CODE_LANGUAGES = [
+  "plaintext",
+  "bash",
+  "c",
+  "cpp",
+  "csharp",
+  "css",
+  "dockerfile",
+  "go",
+  "graphql",
+  "html",
+  "java",
+  "javascript",
+  "json",
+  "jsx",
+  "kotlin",
+  "markdown",
+  "python",
+  "ruby",
+  "rust",
+  "sql",
+  "swift",
+  "toml",
+  "tsx",
+  "typescript",
+  "yaml",
+] as const;
+
+export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 /**
  * Types that can't be localized. Component fields can (docs/LOCALIZATION.md): a localized one

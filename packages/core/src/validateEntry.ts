@@ -1,8 +1,10 @@
+import { colorInput } from "./colors";
 import { fieldConditionStates } from "./conditions";
 import { type ApiData, type EntryIssue, type EntryIssueCode, isComponentValue } from "./entryData";
+import { jsonSchemaIssues } from "./jsonSchema";
 import { ITEM_ID_PATTERN } from "./localizedData";
 import { isExternalReferenceValue } from "./remote";
-import { parseRichText } from "./richText";
+import { parseRichText, richTextComponents, richTextEmbedKinds } from "./richText";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 export type ValidationMode = "draft" | "publish";
@@ -13,6 +15,8 @@ export type ValidationResult = { ok: true } | { ok: false; errors: EntryIssue[] 
 export const MAX_INDEXED_STRING_LENGTH = 1024;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Slug templates (FT-04) may make paths: slugs joined by `/`. */
+const SLUG_PATH_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -143,27 +147,30 @@ function validateItem(
     case "string":
     case "text":
     case "markdown":
+    case "code":
     case "slug":
     case "email":
     case "url":
     case "color":
     case "date":
     case "datetime": {
-      if (typeof value !== "string") return push("type", `${name} must be text`);
-      const formatError = stringFormatError(field.type, value);
+      // Colors: a color object as the APIs read it counts as its hex (colors.ts).
+      const text = field.type === "color" ? colorInput(value) : value;
+      if (typeof text !== "string") return push("type", `${name} must be text`);
+      const formatError = stringFormatError(field, text);
       if (formatError) return push("type", `${name} ${formatError}`);
-      const length = [...value].length;
+      const length = [...text].length;
       if (validations.minLength !== undefined && length < validations.minLength) {
         push("minLength", `${name} must be at least ${validations.minLength} characters`);
       }
       if (validations.maxLength !== undefined && length > validations.maxLength) {
         push("maxLength", `${name} must be at most ${validations.maxLength} characters`);
-      } else if (field.unique && value.length > MAX_INDEXED_STRING_LENGTH) {
+      } else if (field.unique && text.length > MAX_INDEXED_STRING_LENGTH) {
         push("maxLength", `${name} must be at most ${MAX_INDEXED_STRING_LENGTH} characters`);
       }
       if (validations.pattern) {
         const { regex, flags, message } = validations.pattern;
-        if (!new RegExp(regex, flags).test(value)) {
+        if (!new RegExp(regex, flags).test(text)) {
           push("pattern", message ?? `${name} doesn't match the required pattern`);
         }
       }
@@ -189,7 +196,11 @@ function validateItem(
     case "boolean":
       if (typeof value !== "boolean") push("type", `${name} must be true or false`);
       return;
+    // JSON fields: any value, or one matching the field's JSON Schema (jsonSchema.ts).
     case "json":
+      if (field.config?.jsonSchema !== undefined) {
+        errors.push(...jsonSchemaIssues(field.config.jsonSchema, value, path, name));
+      }
       return;
     case "location": {
       const valid =
@@ -245,44 +256,77 @@ function validateItem(
       }
       return;
     case "richText": {
-      const embeds = (field.config?.allowedModelIds?.length ?? 0) > 0;
-      const parsed = parseRichText(value, { embeds });
-      if ("problem" in parsed) push("type", `${name} ${parsed.problem}`);
+      const parsed = parseRichText(value, richTextEmbedKinds(field));
+      if ("problem" in parsed) return push("type", `${name} ${parsed.problem}`);
+      // Embedded component items (docs/RICH-TEXT.md): checked like a component field's items,
+      // at `<path>.components[<n>]`, n counting the document's component embeds in order.
+      richTextComponents(parsed.document).forEach((item, index) => {
+        validateComponentItem(
+          field,
+          snapshot,
+          item,
+          `${path}.components[${index}]`,
+          mode,
+          errors,
+          ids,
+        );
+      });
       return;
     }
     case "component": {
       if (!isComponentValue(value)) {
         return push("type", `${name} must be {id?, component, data}`);
       }
-      const id: unknown = value.id;
-      if (id !== undefined) {
-        if (typeof id !== "string" || !ITEM_ID_PATTERN.test(id)) {
-          push("type", `${name} item ids must be 1-64 letters, digits, "_" or "-"`);
-        } else if (ids.has(id)) {
-          push("duplicateId", `${name} item id "${id}" is used twice in the entry`);
-        } else {
-          ids.add(id);
-        }
-      }
-      const allowed = field.config?.allowedComponentIds ?? [];
-      const component = snapshot.models.find(
-        (model) =>
-          model.kind === "component" &&
-          model.apiId === value.component &&
-          allowed.includes(model.id),
-      );
-      if (!component) {
-        return push("componentType", `${name} doesn't allow component "${value.component}"`);
-      }
-      validateObject(component, snapshot, value.data, `${path}.`, mode, errors, ids);
+      validateComponentItem(field, snapshot, value, path, mode, errors, ids);
       return;
     }
   }
 }
 
-function stringFormatError(type: FieldDef["type"], value: string): string | undefined {
-  switch (type) {
+/** A component item's id, its component (one the field allows) and its data. */
+function validateComponentItem(
+  field: FieldDef,
+  snapshot: SchemaSnapshot,
+  value: { id?: unknown; component: string; data: Record<string, unknown> },
+  path: string,
+  mode: ValidationMode,
+  errors: EntryIssue[],
+  ids: Set<string>,
+): void {
+  const push = (code: EntryIssueCode, message: string): void => {
+    errors.push({ path, code, message });
+  };
+  const name = field.displayName;
+  const id: unknown = value.id;
+  if (id !== undefined) {
+    if (typeof id !== "string" || !ITEM_ID_PATTERN.test(id)) {
+      push("type", `${name} item ids must be 1-64 letters, digits, "_" or "-"`);
+    } else if (ids.has(id)) {
+      push("duplicateId", `${name} item id "${id}" is used twice in the entry`);
+    } else {
+      ids.add(id);
+    }
+  }
+  const allowed = field.config?.allowedComponentIds ?? [];
+  const component = snapshot.models.find(
+    (model) =>
+      model.kind === "component" && model.apiId === value.component && allowed.includes(model.id),
+  );
+  if (!component) {
+    push("componentType", `${name} doesn't allow component "${value.component}"`);
+    return;
+  }
+  validateObject(component, snapshot, value.data, `${path}.`, mode, errors, ids);
+}
+
+function stringFormatError(field: FieldDef, value: string): string | undefined {
+  switch (field.type) {
     case "slug":
+      if (field.config?.slugTemplate !== undefined) {
+        return SLUG_PATH_PATTERN.test(value)
+          ? undefined
+          : "must be lowercase words joined by single dashes, with / between path segments";
+      }
       return SLUG_PATTERN.test(value)
         ? undefined
         : "must be lowercase words joined by single dashes";

@@ -29,6 +29,8 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { sha256Hex } from "./assetLibrary";
+import { defaultBackend } from "./assetStorage";
+import { keepsLocation } from "./assetStorageSettings";
 import { assetFileUrl } from "./assetUrls";
 import { audit } from "./audit";
 import type { ContentGuard } from "./contentRules";
@@ -58,27 +60,6 @@ import { emitWebhookEvent } from "./webhooks";
 /** Entries per export page and import batch, well inside a transaction's limits. */
 export const MAX_EXPORT_PAGE = 100;
 export const MAX_IMPORT_BATCH = 50;
-
-export const bundleEntryV = v.object({
-  id: v.string(),
-  model: v.string(),
-  createdAt: v.optional(v.string()),
-  updatedAt: v.optional(v.string()),
-  documents: v.record(v.string(), v.record(v.string(), v.record(v.string(), v.any()))),
-  parent: v.optional(v.string()),
-  position: v.optional(v.number()),
-  /** Variants (bundle version 3; docs/VARIANTS.md). */
-  variants: v.optional(
-    v.array(
-      v.object({
-        id: v.string(),
-        name: v.optional(v.string()),
-        segments: v.array(v.string()),
-        documents: v.record(v.string(), v.record(v.string(), v.record(v.string(), v.any()))),
-      }),
-    ),
-  ),
-});
 
 export const importAssetV = v.object({
   id: v.string(),
@@ -380,16 +361,6 @@ export interface ImportEntryResult {
   entryId?: string;
   error?: string;
 }
-
-export const bundleTermV = v.object({
-  id: v.string(),
-  taxonomy: v.string(),
-  apiId: v.string(),
-  name: v.string(),
-  names: v.optional(v.record(v.string(), v.string())),
-  parent: v.union(v.string(), v.null()),
-  position: v.number(),
-});
 
 /** Terms per import batch. */
 export const MAX_TERM_BATCH = 200;
@@ -1044,6 +1015,8 @@ export async function commitAsset(
     (file.contentType ?? "application/octet-stream").split(";")[0]?.trim().toLowerCase() ||
     "application/octet-stream";
   const kind = assetKind(mimeType);
+  // Images aren't served until `analyze` has checked them for a location (docs/ASSETS.md).
+  const checkLocation = kind === "image" && !(await keepsLocation(ctx, environment.projectId));
   const assetId = await ctx.db.insert("assets", {
     projectId: environment.projectId,
     environmentId: environment._id,
@@ -1061,9 +1034,14 @@ export async function commitAsset(
     searchText: [fileName, ...Object.values(title), ...Object.values(alt)].join("\n"),
     createdBy: args.userId,
     updatedAt: Date.now(),
+    ...(checkLocation ? { locationCheck: "pending" as const } : {}),
   });
   await remember(assetId);
   if (kind === "image") await ctx.scheduler.runAfter(0, internal.assets.analyze, { assetId });
+  // Bundles upload to Convex storage; on an R2 deployment the file moves there (AST-01).
+  if (defaultBackend() === "r2") {
+    await ctx.scheduler.runAfter(0, internal.assetMigration.moveOne, { assetId, to: "r2" });
+  }
   await audit(ctx, {
     projectId: environment.projectId,
     environmentId: environment._id,

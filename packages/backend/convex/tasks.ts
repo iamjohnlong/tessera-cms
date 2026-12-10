@@ -10,6 +10,7 @@ import { assertEntryAccess, contentGuard } from "./lib/contentRules";
 import { actorNames, entryLabeler, type Labeler } from "./lib/entryLabels";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
+import { notify as notifyUser } from "./lib/notify";
 import { emitWebhookEvent } from "./lib/webhooks";
 
 /**
@@ -129,7 +130,7 @@ async function notify(
   actorId: string,
 ) {
   for (const userId of new Set(userIds)) {
-    await ctx.db.insert("notifications", {
+    await notifyUser(ctx, {
       userId,
       projectId: task.projectId,
       kind,

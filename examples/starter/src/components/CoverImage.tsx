@@ -1,11 +1,11 @@
-import type { Image } from "~/lib/queries";
+import type { ImageFragment } from "~/lib/tessera.gen";
 
 /**
  * An asset image at a fixed aspect ratio, cropped to fill it. Its blurred preview and dominant
  * color show until the file loads. `attrs` are extra attributes, e.g. its source in preview mode.
  */
 export function CoverImage(props: {
-  image: Image;
+  image: ImageFragment & { url: string };
   class?: string;
   eager?: boolean;
   attrs?: Record<string, string>;

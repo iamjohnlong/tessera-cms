@@ -1,4 +1,7 @@
 import {
+  COMPONENT_EMBED_TYPES,
+  colorValue,
+  componentItemOf,
   type FieldDef,
   isComponentValue,
   type ModelDef,
@@ -9,8 +12,8 @@ import type { Doc } from "../_generated/dataModel";
 import { folderPath } from "./assetLibrary";
 import { assetFileUrl, SIGNED_ASSET_PATH } from "./assetUrls";
 import {
-  FILTER_DESCRIPTIONS,
   type FilterKey,
+  filterDescription,
   LENGTH_OPS,
   LIST_OPS,
   loadView,
@@ -123,8 +126,11 @@ async function populateValue(
   depth: number,
   readable: Readable,
 ): Promise<unknown> {
-  if (depth <= 0 || value === null || value === undefined) return value;
+  if (value === null || value === undefined) return value;
+  // Colors read as `{ hex, rgba, css }` at every depth, inside components too (FT-10).
+  if (depth <= 0) return colorOutput(scope.snapshot, field, value);
   const each = async (item: unknown): Promise<unknown> => {
+    if (field.type === "color") return colorValue(item);
     if (field.type === "reference") {
       const view = typeof item === "string" ? await loadView(scope, item) : null;
       if (view && readable && !readable(view.modelApiId)) return item;
@@ -154,6 +160,7 @@ async function populateValue(
           }
         : item;
     }
+    if (field.type === "richText") return await populateRichText(scope, item, depth, readable);
     return item;
   };
   if (field.list && Array.isArray(value)) {
@@ -163,6 +170,108 @@ async function populateValue(
       : items;
   }
   return await each(value);
+}
+
+/**
+ * A value with its colors (the field's own, or inner fields' of component items, rich text's
+ * embedded components included) as objects.
+ */
+function colorOutput(snapshot: SchemaSnapshot, field: FieldDef, value: unknown): unknown {
+  if (field.type !== "color" && field.type !== "component" && field.type !== "richText") {
+    return value;
+  }
+  const each = (item: unknown): unknown => {
+    if (field.type === "color") return colorValue(item);
+    if (field.type === "richText") return richTextColorOutput(snapshot, item);
+    if (!isComponentValue(item)) return item;
+    const component = snapshot.models.find((model) => model.apiId === item.component);
+    if (!component) return item;
+    const data = { ...item.data };
+    for (const inner of component.fields) {
+      const innerValue = data[inner.apiId];
+      if (innerValue !== null && innerValue !== undefined) {
+        data[inner.apiId] = colorOutput(snapshot, inner, innerValue);
+      }
+    }
+    return { ...item, data };
+  };
+  return field.list && Array.isArray(value) ? value.map(each) : each(value);
+}
+
+/** A rich text node with the colors of its embedded components' items as objects. */
+function richTextColorOutput(snapshot: SchemaSnapshot, node: unknown): unknown {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) return node;
+  const result: Record<string, unknown> = Object.fromEntries(Object.entries(node));
+  const attrs =
+    typeof result.attrs === "object" && result.attrs !== null && !Array.isArray(result.attrs)
+      ? Object.fromEntries(Object.entries(result.attrs))
+      : null;
+  if (attrs && typeof result.type === "string" && COMPONENT_EMBED_TYPES[result.type]) {
+    const item = componentItemOf(attrs);
+    const component =
+      item &&
+      snapshot.models.find((model) => model.kind === "component" && model.apiId === item.component);
+    if (item && component) {
+      const data = { ...item.data };
+      for (const inner of component.fields) {
+        const innerValue = data[inner.apiId];
+        if (innerValue !== null && innerValue !== undefined) {
+          data[inner.apiId] = colorOutput(snapshot, inner, innerValue);
+        }
+      }
+      attrs.data = data;
+      result.attrs = attrs;
+    }
+  }
+  if (Array.isArray(result.content)) {
+    result.content = result.content.map((child) => richTextColorOutput(snapshot, child));
+  }
+  return result;
+}
+
+/**
+ * Rich text with its embeds expanded in place (docs/RICH-TEXT.md): an `embed` node's attrs get
+ * `entry` (the entry, or null when it's missing or unreadable), an `assetEmbed`'s `asset`, and
+ * an embedded component item's `data` its fields populated like a component field's.
+ */
+async function populateRichText(
+  scope: QueryScope,
+  node: unknown,
+  depth: number,
+  readable: Readable,
+): Promise<unknown> {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) return node;
+  const result: Record<string, unknown> = Object.fromEntries(Object.entries(node));
+  const attrs =
+    typeof result.attrs === "object" && result.attrs !== null && !Array.isArray(result.attrs)
+      ? Object.fromEntries(Object.entries(result.attrs))
+      : null;
+  if (attrs && result.type === "embed" && typeof attrs.entryId === "string") {
+    const view = await loadView(scope, attrs.entryId);
+    attrs.entry =
+      view && (!readable || readable(view.modelApiId))
+        ? await entryJson(scope, view, { populate: depth - 1, readable })
+        : null;
+  } else if (attrs && result.type === "assetEmbed") {
+    attrs.asset = await assetJson(scope, attrs.assetId);
+  } else if (attrs && typeof result.type === "string" && COMPONENT_EMBED_TYPES[result.type]) {
+    const item = componentItemOf(attrs);
+    const component =
+      item &&
+      scope.snapshot.models.find(
+        (model) => model.kind === "component" && model.apiId === item.component,
+      );
+    if (item && component) {
+      attrs.data = await populateFields(scope, component, item.data, depth, readable);
+    }
+  }
+  if (attrs) result.attrs = attrs;
+  if (Array.isArray(result.content)) {
+    result.content = await Promise.all(
+      result.content.map((child) => populateRichText(scope, child, depth, readable)),
+    );
+  }
+  return result;
 }
 
 async function populateFields(
@@ -302,6 +411,37 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
     case "url":
       schema = { type: "string", format: "uri" };
       break;
+    // Code fields (FT-19): the source text, in the field's language.
+    case "code":
+      schema = {
+        type: "string",
+        description: `Source code (${field.config?.codeLanguage ?? "plaintext"}).`,
+        "x-code-language": field.config?.codeLanguage ?? "plaintext",
+      };
+      break;
+    // Colors (FT-10): read as every form at once; written as the hex string (or that object).
+    case "color":
+      schema = {
+        type: "object",
+        description:
+          "The color as `hex` (`#rrggbb` or `#rrggbbaa`), `rgba` and a CSS `css` string. Write the hex string, or this object.",
+        properties: {
+          hex: { type: "string" },
+          rgba: {
+            type: "object",
+            properties: {
+              r: { type: "integer" },
+              g: { type: "integer" },
+              b: { type: "integer" },
+              a: { type: "number" },
+            },
+            required: ["r", "g", "b", "a"],
+          },
+          css: { type: "string" },
+        },
+        required: ["hex", "rgba", "css"],
+      };
+      break;
     case "enum": {
       const enumeration = snapshot.enumerations.find((e) => e.id === field.config?.enumerationId);
       schema = { type: "string", enum: enumeration?.values.map((value) => value.apiId) ?? [] };
@@ -324,7 +464,11 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
       };
       break;
     case "richText":
-      schema = { type: "object", description: "A ProseMirror JSON document." };
+      schema = {
+        type: "object",
+        description:
+          "A ProseMirror JSON document (docs/RICH-TEXT.md). With `populate`, `embed` nodes' attrs get `entry`, `assetEmbed` nodes' `asset`, and embedded components' `data` is populated.",
+      };
       break;
     case "component":
       schema = {
@@ -365,6 +509,15 @@ function fieldSchema(field: FieldDef, snapshot: SchemaSnapshot): Schema {
       schema = { type: "string" };
   }
   if (field.description) schema.description = field.description;
+  // Deprecation (FS-08): OpenAPI's flag, with the reason in the description.
+  if (field.deprecated) {
+    schema.deprecated = true;
+    if (field.deprecationReason) {
+      schema.description = [schema.description, `Deprecated: ${field.deprecationReason}`]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
   return field.list ? { type: "array", items: schema } : schema;
 }
 
@@ -441,7 +594,16 @@ export function openApiDocument(
       type: "string",
       enum: environment.stages.map((stage) => stage.apiId),
     }),
-    param("locale", "Locales to read, in fallback order, comma-separated."),
+    param(
+      "locale",
+      "Locales to read, in fallback order, comma-separated. Defaults to the `Tessera-Locales` header's, then the default locale and its fallbacks.",
+    ),
+    {
+      name: "Tessera-Locales",
+      in: "header",
+      description: "Locales to read, in fallback order, comma-separated, when there's no `locale`.",
+      schema: { type: "string" },
+    },
     param("select", "Fields to include, comma-separated apiIds."),
     param("populate", `Expand references and assets this many levels (0–${MAX_POPULATE}).`, {
       type: "integer",
@@ -475,7 +637,8 @@ export function openApiDocument(
       schemas[name] = { type: "object", properties, additionalProperties: false };
       for (const [key, filter] of keys) {
         const schema = keySchema(owner, filter);
-        const description = FILTER_DESCRIPTIONS[filter.op];
+        if (!schema) continue;
+        const description = filterDescription(filter);
         properties[key] = description ? { ...schema, description } : schema;
       }
       for (const logical of ["AND", "OR", "NOT"]) {
@@ -485,8 +648,11 @@ export function openApiDocument(
     return ref(name);
   };
 
-  /** The JSON Schema of the value one where key of `owner` (a model or component) takes. */
-  const keySchema = (owner: string, key: FilterKey): Schema => {
+  /**
+   * The JSON Schema of the value one where key of `owner` (a model or component) takes;
+   * undefined for a reference filter on models a tokenless reader can't read.
+   */
+  const keySchema = (owner: string, key: FilterKey): Schema | undefined => {
     if (key.op === "search") return { type: "string" };
     // Semantic search (docs/SEMANTIC-SEARCH.md): text, or `{ text | id, threshold?, limit? }`.
     if (key.op === "similar") {
@@ -523,7 +689,68 @@ export function openApiDocument(
       };
       return ref(name);
     }
+    if ("references" in key) {
+      // Without a token, only public models can be filtered through.
+      const refs = [...key.references]
+        .filter(([apiId]) => !publicModels || publicModels[apiId] !== undefined)
+        .map(([apiId, keys]) => [apiId, whereSchema(`${apiId}Where`, apiId, keys)] as const);
+      const [only] = refs;
+      if (!only) return undefined;
+      if (key.references.size === 1) {
+        return key.op === "reference" ? { oneOf: [only[1], { type: "null" }] } : only[1];
+      }
+      const field = key.target.field.apiId;
+      const name = `${owner}${field.charAt(0).toUpperCase()}${field.slice(1)}UnionWhere`;
+      schemas[name] ??= {
+        type: "object",
+        description:
+          "Names the models to match, each with its filter; naming none matches any entry.",
+        properties: Object.fromEntries(refs),
+        additionalProperties: false,
+      };
+      return key.op === "reference" ? { oneOf: [ref(name), { type: "null" }] } : ref(name);
+    }
+    if (key.op === "empty") return { type: "boolean" };
+    if (key.op === "compare_with_parent") {
+      return {
+        type: "object",
+        properties: { outdated_to: { type: "boolean" } },
+        additionalProperties: false,
+      };
+    }
+    // `documentInStages_*`: the model's filters, `stage` and `compareWithParent`.
+    if (key.target.kind === "stages")
+      return whereSchema(`${owner}WhereStage`, owner, key.target.keys);
     if (LENGTH_OPS[key.op]) return { type: "integer", minimum: 0 };
+    // Location fields: distance and area filters (lib/geo.ts, docs/GEO.md).
+    if (key.op === "distance_lt") {
+      return {
+        type: "object",
+        properties: {
+          from: {
+            type: "object",
+            properties: {
+              latitude: { type: "number", minimum: -90, maximum: 90 },
+              longitude: { type: "number", minimum: -180, maximum: 180 },
+            },
+            required: ["latitude", "longitude"],
+          },
+          meters: { type: "number", minimum: 0 },
+        },
+        required: ["from", "meters"],
+        additionalProperties: false,
+      };
+    }
+    if (key.op === "within") {
+      const latitude = { type: "number", minimum: -90, maximum: 90 };
+      const longitude = { type: "number", minimum: -180, maximum: 180 };
+      return {
+        type: "object",
+        properties: { north: latitude, south: latitude, east: longitude, west: longitude },
+        required: ["north", "south", "east", "west"],
+        additionalProperties: false,
+      };
+    }
     const { target } = key;
     let item: Schema;
     if (target.kind === "system") {
@@ -531,13 +758,15 @@ export function openApiDocument(
       item =
         target.name === "parent"
           ? { type: ["string", "null"] }
-          : target.name === "id" || target.name === "descendants" || target.name === "path"
-            ? { type: "string" }
-            : { type: "string", format: "date-time" };
+          : target.name === "stage"
+            ? { type: "string", enum: environment.stages.map((stage) => stage.apiId) }
+            : target.name === "id" || target.name === "descendants" || target.name === "path"
+              ? { type: "string" }
+              : { type: "string", format: "date-time" };
     } else if (target.field.type === "taxonomy") {
       item = { type: "string", description: "A term's apiId or id." };
-    } else if (target.field.type === "richText") {
-      // Rich text filters match its plain text.
+    } else if (target.field.type === "richText" || target.field.type === "color") {
+      // Rich text filters match its plain text; colors are filtered by their hex.
       item = { type: "string" };
     } else {
       item = fieldSchema({ ...target.field, list: false, description: undefined }, snapshot);
@@ -545,6 +774,88 @@ export function openApiDocument(
     return LIST_OPS[key.op] ? { type: "array", items: item } : item;
   };
   const paths: Record<string, unknown> = {};
+  // Cursor pages (lib/contentPages.ts) and versions (lib/versionHistory.ts, PUB-03).
+  schemas.PageInfo = {
+    type: "object",
+    description:
+      "Where a page sits. A page can be short, even empty, while more entries remain: continue from its cursors.",
+    properties: {
+      hasNextPage: { type: "boolean" },
+      hasPreviousPage: { type: "boolean" },
+      startCursor: { type: ["string", "null"] },
+      endCursor: { type: ["string", "null"] },
+    },
+  };
+  schemas.Version = {
+    type: "object",
+    properties: {
+      revision: { type: "integer", description: "Counts the entry's publishes." },
+      stage: { type: "string" },
+      locales: {
+        type: "array",
+        items: { type: "string" },
+        description: "The locales it published.",
+      },
+      createdAt: { type: "string", format: "date-time" },
+    },
+  };
+  /** The versions paths of an entry at `path` (tokens only). */
+  const versionPaths = (path: string, parameters: unknown[]): Record<string, unknown> => {
+    if (publicModels) return {};
+    const revision = { name: "revision", in: "path", required: true, schema: { type: "integer" } };
+    return {
+      [`${path}/versions`]: {
+        ...(parameters.length > 0 ? { parameters } : {}),
+        get: {
+          tags: ["Versions"],
+          summary: "List the entry's published versions, newest first",
+          parameters: [
+            ...readParams,
+            param("first", "25 by default, at most 100.", { type: "integer" }),
+            param("skip", "Versions to skip.", { type: "integer" }),
+          ],
+          responses: {
+            200: {
+              description: "Versions in the stages the token can read",
+              content: json({
+                type: "object",
+                properties: { data: { type: "array", items: ref("Version") } },
+              }),
+            },
+            ...errors,
+          },
+        },
+      },
+      [`${path}/versions/{revision}`]: {
+        parameters: [...parameters, revision],
+        get: {
+          tags: ["Versions"],
+          summary: "Read one published version in the requested locales",
+          parameters: readParams,
+          responses: {
+            200: {
+              description: "The version: its values by apiId in `fields`, references as ids",
+              content: json({
+                type: "object",
+                properties: {
+                  data: {
+                    allOf: [
+                      ref("Version"),
+                      {
+                        type: "object",
+                        properties: { locale: { type: "string" }, fields: { type: "object" } },
+                      },
+                    ],
+                  },
+                },
+              }),
+            },
+            ...errors,
+          },
+        },
+      },
+    };
+  };
 
   for (const model of snapshot.models) {
     if (model.kind === "component") continue;
@@ -634,12 +945,23 @@ export function openApiDocument(
           properties: {
             step: { type: "string", description: "The step's API ID, e.g. IN_REVIEW." },
             comment: { type: "string" },
+            locale: {
+              type: "string",
+              description:
+                "Per-locale workflows: the locale to move. Required there (or `locales`); refused by workflows that move entries as a whole.",
+            },
+            locales: {
+              type: "array",
+              items: { type: "string" },
+              description: "Per-locale workflows: several locales to move, all or none.",
+            },
           },
         }),
       },
       responses: {
         200: {
-          description: "The move: the step API IDs and the stages it published to",
+          description:
+            "The move: the step API IDs and the stages it published to; per locale in `locales` for per-locale workflows",
           content: json({
             type: "object",
             properties: {
@@ -649,6 +971,18 @@ export function openApiDocument(
                   from: { type: "string" },
                   to: { type: "string" },
                   publishedTo: { type: "array", items: { type: "string" } },
+                  locales: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        locale: { type: "string" },
+                        from: { type: "string" },
+                        to: { type: "string" },
+                        publishedTo: { type: "array", items: { type: "string" } },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -701,6 +1035,7 @@ export function openApiDocument(
         },
       };
       paths[`${base}/transition`] = { post: transition };
+      Object.assign(paths, versionPaths(base, []));
       continue;
     }
     const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
@@ -720,10 +1055,26 @@ export function openApiDocument(
           },
           param(
             "orderBy",
-            "`<field>_ASC` or `<field>_DESC`; defaults to updatedAt_DESC, or with _search the best matches first.",
+            "`<field>_ASC` or `<field>_DESC`; defaults to updatedAt_DESC, or with _search the best matches first. Filterable location fields: `<field>_distance_ASC`/`_DESC`.",
+          ),
+          param(
+            "distanceFrom",
+            "`<latitude>,<longitude>`: where `<field>_distance_ASC`/`_DESC` measure from; defaults to the `from` of that field's `_distance_lt` filter.",
           ),
           param("first", "Page size: 25 by default, at most 100.", { type: "integer" }),
-          param("skip", "Entries to skip; skip + first is at most 1,000.", { type: "integer" }),
+          param("last", "The last entries (before `before`), at most 100; not with first.", {
+            type: "integer",
+          }),
+          param("after", "Entries after this cursor: a page's `meta.pageInfo.endCursor`."),
+          param("before", "Entries before this cursor: a page's `meta.pageInfo.startCursor`."),
+          param("skip", "Entries to skip (after the cursor); skip + first is at most 1,000.", {
+            type: "integer",
+          }),
+          param(
+            "count",
+            "`true` adds `meta.count`: the entries matching `where`, exact up to 1,000 (`meta.countCapped` past it).",
+            { type: "boolean" },
+          ),
         ],
         responses: {
           200: {
@@ -734,7 +1085,14 @@ export function openApiDocument(
                 data: { type: "array", items: ref(`${name}Entry`) },
                 meta: {
                   type: "object",
-                  properties: { first: { type: "integer" }, skip: { type: "integer" } },
+                  properties: {
+                    first: { type: "integer" },
+                    last: { type: "integer" },
+                    skip: { type: "integer" },
+                    pageInfo: ref("PageInfo"),
+                    count: { type: "integer" },
+                    countCapped: { type: "boolean" },
+                  },
                 },
               },
             }),
@@ -796,6 +1154,7 @@ export function openApiDocument(
       },
     };
     paths[`${base}/{id}/transition`] = { parameters: [idParam], post: transition };
+    Object.assign(paths, versionPaths(`${base}/{id}`, [idParam]));
   }
 
   // Public readers can only read: keep each path's GET and drop paths without one.

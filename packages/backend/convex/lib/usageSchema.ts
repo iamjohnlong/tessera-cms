@@ -15,6 +15,8 @@ export const apiKindV = v.union(
   v.literal("rest"),
   v.literal("mcp"),
   v.literal("live"),
+  // The Management API (`/management/*`, docs/MANAGEMENT-API.md).
+  v.literal("management"),
 );
 export type ApiKind = Infer<typeof apiKindV>;
 

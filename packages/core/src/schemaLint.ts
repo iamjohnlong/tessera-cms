@@ -1,6 +1,7 @@
 import { applyOps, MAX_FILTERABLE_FIELDS_PER_MODEL } from "./applyOps";
 import { conditionFieldIds } from "./conditions";
 import type { FieldType } from "./fieldTypes";
+import { hierarchySlugField } from "./hierarchy";
 import { humanizeApiId, toFieldApiId, toModelApiId } from "./naming";
 import type { SchemaOp } from "./ops";
 import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
@@ -44,6 +45,8 @@ export const SCHEMA_LINT_RULES = {
     severity: "info",
     title: "Localized component field without text",
   },
+  "deprecated-in-use": { severity: "warning", title: "Deprecated field still in use" },
+  "slug-path-in-hierarchy": { severity: "warning", title: "Path slug in a hierarchical model" },
 } as const satisfies Record<string, { severity: SchemaLintSeverity; title: string }>;
 
 export type SchemaLintRule = keyof typeof SCHEMA_LINT_RULES;
@@ -344,6 +347,54 @@ export function lintSchema(
             ops: [{ op: "updateField", modelId, fieldId, patch: { visibility: "readWrite" } }],
           },
         });
+      }
+
+      // Hierarchies build paths from the tree; a slug that is a path itself gives its last segment.
+      if (
+        model.hierarchical &&
+        hierarchySlugField(model)?.id === field.id &&
+        field.config?.slugTemplate?.includes("/")
+      ) {
+        add("slug-path-in-hierarchy", {
+          message: `${target}'s template makes slugs with "/", but ${model.apiId} is hierarchical: an entry's path is built from its ancestors, and uses only the last segment of each slug`,
+          hint: 'Take the "/" parts out of the template and let parent entries build the path, or turn the hierarchy off',
+          target,
+          modelId,
+          fieldId,
+        });
+      }
+
+      // Deprecation (FS-08): a field on its way out shouldn't be something entries depend on.
+      if (field.deprecated) {
+        const dependants = [
+          ...(field.required ? ["it's required to publish"] : []),
+          ...(model.titleFieldId === field.id ? ["it's the title field"] : []),
+          ...model.fields
+            .filter(
+              (other) =>
+                other.config?.slugSourceFieldId === field.id ||
+                other.config?.slugTemplate?.includes(field.id) ||
+                conditionFieldIds(other).includes(field.id),
+            )
+            .map((other) => `${model.apiId}.${other.apiId} is built or shown from it`),
+        ];
+        if (dependants.length > 0) {
+          add("deprecated-in-use", {
+            message: `${target} is deprecated, but ${dependants.join("; ")}`,
+            hint: "Make it optional and move what depends on it to its replacement before removing it",
+            target,
+            modelId,
+            fieldId,
+            ...(field.required
+              ? {
+                  fix: {
+                    title: `Make ${target} optional`,
+                    ops: [{ op: "updateField", modelId, fieldId, patch: { required: false } }],
+                  },
+                }
+              : {}),
+          });
+        }
       }
 
       for (const sourceId of new Set(conditionFieldIds(field))) {

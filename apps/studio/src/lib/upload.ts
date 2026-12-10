@@ -1,4 +1,5 @@
-import { useConvexMutation } from "@tessera/convex-solid";
+import { useConvexAction, useConvexMutation } from "@tessera/convex-solid";
+import { stripGps } from "@tessera/core";
 import { api, type Id } from "./convex";
 
 /** Width of the blurred preview stored with an image. */
@@ -129,47 +130,221 @@ export interface UploadResult {
   duplicate: boolean;
 }
 
-/** Uploads one file to storage; returns its storage id. */
-export async function store(uploadUrl: string, file: File): Promise<Id<"_storage">> {
+/** How far an upload is: bytes sent of the file's size. */
+export type UploadProgress = (file: File, sent: number) => void;
+
+/** Uploads one file to Convex storage; returns its storage id. */
+export async function store(uploadUrl: string, file: Blob): Promise<Id<"_storage">> {
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: { "Content-Type": file.type || "application/octet-stream" },
     body: file,
   });
-  if (!response.ok) throw new Error(`Uploading ${file.name} failed (${response.status})`);
+  if (!response.ok) throw new Error(`Uploading the file failed (${response.status})`);
   const { storageId }: { storageId: Id<"_storage"> } = await response.json();
   return storageId;
 }
 
+/** Bytes a photo's location (EXIF and XMP) is looked for in, at most. */
+const MAX_METADATA_BYTES = 16 * 1024 * 1024;
+
 /**
- * Uploads files to an environment's asset library (into `folderId` when given): each file goes
- * to its own upload URL, then becomes an asset with a preview, dominant color and suggested
- * focal point computed here. Files already in the library come back as the existing asset
- * (`duplicate`).
+ * The file as it's uploaded (AST-02, docs/ASSETS.md): a photo without its location unless the
+ * project keeps locations. Only the start of the file is rewritten, to the same length; the rest
+ * is the original file's bytes, never read into memory.
+ */
+async function withoutLocation(file: File, keepLocation: boolean): Promise<Blob> {
+  if (keepLocation || !file.type.startsWith("image/")) return file;
+  let result = stripGps(new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer()));
+  if (result.status === "incomplete" && result.needBytes <= MAX_METADATA_BYTES) {
+    result = stripGps(new Uint8Array(await file.slice(0, result.needBytes).arrayBuffer()));
+  }
+  if (result.status !== "removed") return file;
+  return new Blob([new Uint8Array(result.bytes), file.slice(result.bytes.length)], {
+    type: file.type,
+  });
+}
+
+/** PUTs a body to a presigned URL, reporting bytes sent (XHR: fetch can't report upload progress). */
+function put(url: string, body: Blob, onSent: (sent: number) => void): Promise<void> {
+  // The Studio's lib target predates Promise.withResolvers.
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    if (body.type) request.setRequestHeader("Content-Type", body.type);
+    request.upload.onprogress = (event) => onSent(event.loaded);
+    request.onload = () =>
+      request.status >= 200 && request.status < 300
+        ? resolve()
+        : reject(new Error(`The storage answered ${request.status}`));
+    request.onerror = () => reject(new Error("The upload was interrupted"));
+    request.send(body);
+  });
+}
+
+/** Parts sent at the same time. */
+const PARALLEL_PARTS = 4;
+/** Tries per part before the upload stops (it can be resumed). */
+const PART_TRIES = 3;
+/** Unfinished multipart uploads by file, so choosing the same file again continues them. */
+const RESUME_KEY = "tessera:uploads";
+
+const savedUploads = (): Record<string, Id<"assetUploads">> => {
+  try {
+    return JSON.parse(localStorage.getItem(RESUME_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+};
+
+const saveUpload = (key: string, uploadId: Id<"assetUploads"> | null) => {
+  const { [key]: _previous, ...rest } = savedUploads();
+  localStorage.setItem(RESUME_KEY, JSON.stringify(uploadId ? { ...rest, [key]: uploadId } : rest));
+};
+
+type Stored = { storageId: Id<"_storage"> } | { uploadId: Id<"assetUploads"> };
+
+/**
+ * Sends a file where the deployment keeps files (AST-01, docs/ASSETS.md): Convex storage, one
+ * presigned PUT to the R2 bucket, or, above the multipart threshold, parts sent in parallel. An
+ * interrupted multipart upload of the same file continues with the parts the bucket lacks.
+ */
+function useSender() {
+  const start = useConvexAction(api.assetUploads.start);
+  const resume = useConvexAction(api.assetUploads.resume);
+  const partUrls = useConvexMutation(api.assetUploads.partUrls);
+
+  const sendParts = async (
+    uploadId: Id<"assetUploads">,
+    body: Blob,
+    plan: { partSize: number; partCount: number; done: number[] },
+    onSent: (sent: number) => void,
+  ) => {
+    const sentByPart: Record<number, number> = {};
+    const done: Record<number, true> = {};
+    for (const partNumber of plan.done) {
+      done[partNumber] = true;
+      sentByPart[partNumber] = Math.min(
+        plan.partSize,
+        body.size - (partNumber - 1) * plan.partSize,
+      );
+    }
+    const report = () => onSent(Object.values(sentByPart).reduce((sum, sent) => sum + sent, 0));
+    const queue = Array.from({ length: plan.partCount }, (_, index) => index + 1).filter(
+      (partNumber) => !done[partNumber],
+    );
+    report();
+    const worker = async () => {
+      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+        const partNumber = next;
+        const slice = body.slice((partNumber - 1) * plan.partSize, partNumber * plan.partSize);
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            // URLs are signed per part, just before it's sent, so a slow upload never outlives them.
+            const [{ url } = { url: "" }] = await partUrls({ uploadId, partNumbers: [partNumber] });
+            await put(url, slice, (sent) => {
+              sentByPart[partNumber] = sent;
+              report();
+            });
+            break;
+          } catch (error) {
+            if (attempt >= PART_TRIES) throw error;
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL_PARTS }, worker));
+  };
+
+  return async (
+    environmentId: Id<"environments">,
+    file: File,
+    options: { replaceAssetId?: Id<"assets">; onProgress?: UploadProgress },
+  ): Promise<Stored> => {
+    const onSent = (sent: number) => options.onProgress?.(file, sent);
+    const resumeKey = [
+      environmentId,
+      options.replaceAssetId ?? "",
+      file.name,
+      file.size,
+      file.lastModified,
+    ].join(":");
+    const saved = savedUploads()[resumeKey];
+    const continued = saved ? await resume({ uploadId: saved }).catch(() => null) : null;
+    if (saved && continued) {
+      const body = await withoutLocation(file, continued.keepLocation);
+      await sendParts(
+        saved,
+        body,
+        { ...continued, done: continued.parts.map((part) => part.partNumber) },
+        onSent,
+      );
+      return { uploadId: saved };
+    }
+    if (saved) saveUpload(resumeKey, null);
+    const started = await start({
+      environmentId,
+      fileName: file.name,
+      contentType: file.type || "application/octet-stream",
+      size: file.size,
+      ...(options.replaceAssetId ? { replaceAssetId: options.replaceAssetId } : {}),
+    });
+    const body = await withoutLocation(file, started.keepLocation);
+    if (started.method === "post") {
+      const storageId = await store(started.url, body);
+      onSent(file.size);
+      return { storageId };
+    }
+    if (started.method === "put") {
+      await put(started.url, body, onSent);
+      return { uploadId: started.uploadId };
+    }
+    saveUpload(resumeKey, started.uploadId);
+    await sendParts(started.uploadId, body, { ...started, done: [] }, onSent);
+    return { uploadId: started.uploadId };
+  };
+}
+
+/** Forgets a finished upload, so the same file uploads afresh next time. */
+const forget = (uploadId: Id<"assetUploads">) => {
+  for (const [key, saved] of Object.entries(savedUploads())) {
+    if (saved === uploadId) saveUpload(key, null);
+  }
+};
+
+/**
+ * Uploads files to an environment's asset library (into `folderId` when given), then makes
+ * each an asset with a preview, dominant color and suggested focal point computed here. Files
+ * already in the library come back as the existing asset (`duplicate`).
  */
 export function useUploader() {
-  const generateUploadUrl = useConvexMutation(api.assets.generateUploadUrl);
+  const send = useSender();
   const create = useConvexMutation(api.assets.create);
+  const finish = useConvexAction(api.assetUploads.finish);
 
   return async (
     environmentId: Id<"environments">,
     files: readonly File[],
     folderId?: Id<"assetFolders">,
+    onProgress?: UploadProgress,
   ) => {
     const results: UploadResult[] = [];
     for (const file of files) {
-      const [uploadUrl, preview] = await Promise.all([
-        generateUploadUrl({ environmentId }),
+      const [stored, preview] = await Promise.all([
+        send(environmentId, file, onProgress ? { onProgress } : {}),
         imagePreview(file),
       ]);
-      const storageId = await store(uploadUrl, file);
-      const result = await create({
-        environmentId,
-        storageId,
-        fileName: file.name,
-        ...preview,
-        ...(folderId ? { folderId } : {}),
-      });
+      const extra = { ...preview, ...(folderId ? { folderId } : {}) };
+      const result =
+        "storageId" in stored
+          ? await create({
+              environmentId,
+              storageId: stored.storageId,
+              fileName: file.name,
+              ...extra,
+            })
+          : await finish({ uploadId: stored.uploadId, ...extra });
+      if ("uploadId" in stored) forget(stored.uploadId);
       results.push({ file, ...result });
     }
     return results;
@@ -178,15 +353,25 @@ export function useUploader() {
 
 /** Replaces an asset's file, keeping its id and URL (docs/ASSETS.md). */
 export function useReplacer() {
-  const generateUploadUrl = useConvexMutation(api.assets.generateUploadUrl);
+  const send = useSender();
   const replaceFile = useConvexMutation(api.assets.replaceFile);
+  const finish = useConvexAction(api.assetUploads.finish);
 
-  return async (environmentId: Id<"environments">, assetId: Id<"assets">, file: File) => {
-    const [uploadUrl, preview] = await Promise.all([
-      generateUploadUrl({ environmentId }),
+  return async (
+    environmentId: Id<"environments">,
+    assetId: Id<"assets">,
+    file: File,
+    onProgress?: UploadProgress,
+  ) => {
+    const [stored, preview] = await Promise.all([
+      send(environmentId, file, { replaceAssetId: assetId, ...(onProgress ? { onProgress } : {}) }),
       imagePreview(file),
     ]);
-    const storageId = await store(uploadUrl, file);
-    await replaceFile({ assetId, storageId, fileName: file.name, ...preview });
+    if ("storageId" in stored) {
+      await replaceFile({ assetId, storageId: stored.storageId, fileName: file.name, ...preview });
+    } else {
+      await finish({ uploadId: stored.uploadId, ...preview });
+      forget(stored.uploadId);
+    }
   };
 }

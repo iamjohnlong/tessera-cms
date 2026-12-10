@@ -1,0 +1,56 @@
+import { useQuery } from "@tanstack/solid-query";
+import { Link } from "@tanstack/solid-router";
+import { convexQuery } from "@tessera/convex-solid";
+import { MultiSelectField, Skeleton } from "@tessera/ui";
+import { Loading } from "solid-js";
+import { api } from "~/lib/convex";
+import { useWorkspace } from "~/lib/workspace";
+import { FormSection } from "./schemaUi";
+
+/**
+ * A field's custom validators (FS-07, docs/CUSTOM-VALIDATORS.md): the environment's validators,
+ * from Settings → Validators, that the field's values must pass.
+ */
+export function CustomValidatorsSection(props: {
+  value: string[];
+  onChange: (value: string[]) => void;
+}) {
+  const workspace = useWorkspace();
+  return (
+    <FormSection
+      title="Custom validation"
+      description="Your own checks, written in TypeScript and run on the server when entries are saved or published."
+    >
+      <Loading fallback={<Skeleton class="h-9 w-full" />}>
+        <ValidatorPicker value={props.value} onChange={props.onChange} />
+      </Loading>
+      <Link
+        to="/projects/$slug/settings"
+        params={{ slug: workspace().project.slug }}
+        search={{ section: "validators" }}
+        class="link self-start text-xs"
+      >
+        Manage validators
+      </Link>
+    </FormSection>
+  );
+}
+
+function ValidatorPicker(props: { value: string[]; onChange: (value: string[]) => void }) {
+  const workspace = useWorkspace();
+  const validators = useQuery(() =>
+    convexQuery(api.validators.list, { environmentId: workspace().environment._id }),
+  );
+  return (
+    <MultiSelectField
+      label="Validators"
+      placeholder={validators.data.length > 0 ? "None" : "No validators yet"}
+      options={validators.data.map((validator) => ({
+        value: validator.validatorId,
+        label: validator.name,
+      }))}
+      value={props.value}
+      onValueChange={props.onChange}
+    />
+  );
+}

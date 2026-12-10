@@ -33,6 +33,7 @@ import { BulkAppActions } from "~/components/apps/AppLocations";
 import { BulkDuplicateButton } from "~/components/entries/BulkDuplicate";
 import { AddToReleaseButton } from "~/components/publishing/AddToReleaseDialog";
 import { BulkStageActions } from "~/components/stages/BulkStageActions";
+import { BulkTranslationFiles } from "~/components/translations/TranslationFiles";
 import { toastMovedToTrash } from "~/components/trash/trashToast";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -133,6 +134,13 @@ export function BulkActions(props: {
             disabled={busy()}
           />
         </Show>
+        {/* Translation files: export the selection, import a file (components/translations). */}
+        <BulkTranslationFiles
+          modelApiId={props.model.apiId}
+          locale={props.locale}
+          entryIds={props.selectedIds}
+          disabled={busy()}
+        />
         <BulkDuplicateButton
           model={props.model}
           selectedIds={props.selectedIds}

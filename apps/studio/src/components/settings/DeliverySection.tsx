@@ -99,6 +99,7 @@ const REASONS: Record<string, string> = {
   "publicAccess.update": "Public API changed",
   "environment.promote": "Alias promoted",
   "token.revoke": "Token revoked",
+  "token.update": "Token restricted",
   "delivery.update": "Caching turned off",
   manual: "Purge everything",
   test: "Test purge",

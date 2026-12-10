@@ -6,6 +6,8 @@ How the backend decides what a caller may do. There are three layers, and each a
 2. **Content rules and field access** (`lib/contentRules.ts`). A custom role, or a token following one, is limited to the entries, locales, stages and fields its rules allow. Every read and write of content goes through these guards.
 3. **Row-level security (SEC-13)**, described below. It's defense in depth: correct code never trips it, and code that forgot a check still can't reach another project's rows.
 
+API tokens also carry an optional **IP allowlist** (SEC-05). Every HTTP route that takes a token wraps its handler in `tokenIpGuarded` (`lib/tokenIp.ts`), which refuses a request from outside the list with `IP_NOT_ALLOWED` before the handler runs; new token routes must do the same. Queries can't see the client's address, so token-authenticated public queries (the live client) refuse restricted tokens. Which address counts behind proxies is configured per deployment: see [MANAGEMENT-API.md](./MANAGEMENT-API.md#ip-allowlists).
+
 ## Row-level security
 
 Every public query and mutation is built with `query`/`mutation` from `convex/lib/functions.ts`, not from `_generated/server`. Their `ctx.db` checks the rules in `convex/lib/rlsRules.ts` on every row the function reads or writes (convex-helpers `wrapDatabaseReader`/`wrapDatabaseWriter`):

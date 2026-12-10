@@ -6,6 +6,7 @@ import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
+import { notifyPublishFailed } from "./lib/notify";
 import {
   assertRunnable,
   checkPlan,
@@ -234,6 +235,36 @@ function cleanName(name: string) {
   return trimmed;
 }
 
+/** Creates an open release as `actorId` (a member, or `token:<id>` for the MCP server). */
+export async function createRelease(
+  ctx: MutationCtx,
+  environment: Doc<"environments">,
+  actorId: string,
+  args: { name: string; description?: string | undefined; allowBatched?: boolean | undefined },
+): Promise<Id<"releases">> {
+  const name = cleanName(args.name);
+  const releaseId = await ctx.db.insert("releases", {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    name,
+    ...(args.description?.trim() ? { description: args.description.trim() } : {}),
+    status: "open",
+    allowBatched: args.allowBatched ?? false,
+    createdBy: actorId,
+    updatedAt: Date.now(),
+  });
+  await audit(ctx, {
+    projectId: environment.projectId,
+    environmentId: environment._id,
+    actorId,
+    action: "release.create",
+    targetType: "release",
+    targetId: releaseId,
+    details: { name },
+  });
+  return releaseId;
+}
+
 export const create = mutation({
   args: {
     environmentId: v.id("environments"),
@@ -242,31 +273,11 @@ export const create = mutation({
     allowBatched: v.optional(v.boolean()),
   },
   returns: v.id("releases"),
-  handler: async (ctx, args) => {
-    const environment = await ctx.db.get(args.environmentId);
+  handler: async (ctx, { environmentId, ...args }) => {
+    const environment = await ctx.db.get(environmentId);
     if (!environment) fail("NOT_FOUND", "Environment not found");
     const { userId } = await requirePermission(ctx, environment.projectId, "content:publish");
-    const name = cleanName(args.name);
-    const releaseId = await ctx.db.insert("releases", {
-      projectId: environment.projectId,
-      environmentId: environment._id,
-      name,
-      ...(args.description?.trim() ? { description: args.description.trim() } : {}),
-      status: "open",
-      allowBatched: args.allowBatched ?? false,
-      createdBy: userId,
-      updatedAt: Date.now(),
-    });
-    await audit(ctx, {
-      projectId: environment.projectId,
-      environmentId: environment._id,
-      actorId: userId,
-      action: "release.create",
-      targetType: "release",
-      targetId: releaseId,
-      details: { name },
-    });
-    return releaseId;
+    return await createRelease(ctx, environment, userId, args);
   },
 });
 
@@ -331,64 +342,75 @@ export const remove = mutation({
   },
 });
 
+const addItemsArgs = {
+  entryIds: v.array(v.id("entries")),
+  action: entryActionV,
+  stage: v.optional(v.string()),
+  locales: v.optional(v.array(v.string())),
+};
+const addItemsV = v.object(addItemsArgs);
+
 /**
  * Adds entries to the release with one action (publish to, or unpublish from, `stage`;
  * PUBLISHED by default), optionally for some locales. An entry already in the release has its
- * action replaced.
+ * action replaced. The caller checks content:publish.
  */
+export async function addReleaseItems(
+  ctx: MutationCtx,
+  release: Doc<"releases">,
+  environment: Doc<"environments">,
+  args: Infer<typeof addItemsV>,
+): Promise<{ added: number; updated: number }> {
+  assertEditable(release);
+  if (args.entryIds.length > MAX_ADD) {
+    fail("VALIDATION_FAILED", `Add at most ${MAX_ADD} entries at once`);
+  }
+  const plan = { stage: args.stage ?? "PUBLISHED", locales: args.locales };
+  checkPlan(environment, plan);
+  const existing = new Map(
+    (await itemsOf(ctx, release._id)).map((item) => [item.entryId, item] as const),
+  );
+  let added = 0;
+  let updated = 0;
+  for (const entryId of new Set(args.entryIds)) {
+    const entry = await ctx.db.get(entryId);
+    if (!entry || entry.environmentId !== environment._id) {
+      fail("NOT_FOUND", "An entry to add isn't in this environment");
+    }
+    const fields = {
+      action: args.action,
+      stage: plan.stage,
+      locales: plan.locales,
+      status: "pending" as const,
+      error: undefined,
+      problem: undefined,
+    };
+    const item = existing.get(entryId);
+    if (item) {
+      await ctx.db.patch(item._id, fields);
+      updated += 1;
+    } else {
+      await ctx.db.insert("releaseItems", {
+        releaseId: release._id,
+        environmentId: environment._id,
+        entryId,
+        modelId: entry.modelId,
+        ...fields,
+      });
+      added += 1;
+    }
+  }
+  await ctx.db.patch(release._id, { updatedAt: Date.now() });
+  return { added, updated };
+}
+
 export const addItems = mutation({
-  args: {
-    releaseId: v.id("releases"),
-    entryIds: v.array(v.id("entries")),
-    action: entryActionV,
-    stage: v.optional(v.string()),
-    locales: v.optional(v.array(v.string())),
-  },
+  args: { releaseId: v.id("releases"), ...addItemsArgs },
   returns: v.object({ added: v.number(), updated: v.number() }),
-  handler: async (ctx, args) => {
-    const { release, environment } = await loadRelease(ctx, args.releaseId);
+  handler: async (ctx, { releaseId, ...args }) => {
+    const { release, environment } = await loadRelease(ctx, releaseId);
     await requirePermission(ctx, release.projectId, "content:publish");
-    assertEditable(release);
-    if (args.entryIds.length > MAX_ADD) {
-      fail("VALIDATION_FAILED", `Add at most ${MAX_ADD} entries at once`);
-    }
-    const plan = { stage: args.stage ?? "PUBLISHED", locales: args.locales };
-    checkPlan(environment, plan);
-    const existing = new Map(
-      (await itemsOf(ctx, release._id)).map((item) => [item.entryId, item] as const),
-    );
-    let added = 0;
-    let updated = 0;
-    for (const entryId of new Set(args.entryIds)) {
-      const entry = await ctx.db.get(entryId);
-      if (!entry || entry.environmentId !== environment._id) {
-        fail("NOT_FOUND", "An entry to add isn't in this environment");
-      }
-      const fields = {
-        action: args.action,
-        stage: plan.stage,
-        locales: plan.locales,
-        status: "pending" as const,
-        error: undefined,
-        problem: undefined,
-      };
-      const item = existing.get(entryId);
-      if (item) {
-        await ctx.db.patch(item._id, fields);
-        updated += 1;
-      } else {
-        await ctx.db.insert("releaseItems", {
-          releaseId: release._id,
-          environmentId: environment._id,
-          entryId,
-          modelId: entry.modelId,
-          ...fields,
-        });
-        added += 1;
-      }
-    }
-    await ctx.db.patch(release._id, { updatedAt: Date.now() });
-    return { added, updated };
+    return await addReleaseItems(ctx, release, environment, args);
   },
 });
 
@@ -607,6 +629,39 @@ export const run = mutation({
   },
 });
 
+/** Schedules the release to run at `runAt` as `actorId`; scheduling again moves it. */
+export async function scheduleRelease(
+  ctx: MutationCtx,
+  release: Doc<"releases">,
+  actorId: string,
+  runAt: number,
+  timezone: string | undefined,
+): Promise<void> {
+  await assertRunnable(ctx, release);
+  checkRunAt(runAt);
+  if (release.status === "scheduled" && release.jobId) await ctx.scheduler.cancel(release.jobId);
+  const jobId = await ctx.scheduler.runAt(runAt, internal.releases.execute, {
+    releaseId: release._id,
+  });
+  await ctx.db.patch(release._id, {
+    status: "scheduled",
+    runAt,
+    timezone,
+    runBy: actorId,
+    jobId,
+    updatedAt: Date.now(),
+  });
+  await audit(ctx, {
+    projectId: release.projectId,
+    environmentId: release.environmentId,
+    actorId,
+    action: "release.schedule",
+    targetType: "release",
+    targetId: release._id,
+    details: { name: release.name, runAt },
+  });
+}
+
 /** Runs the release at `runAt`, as the caller; scheduling again moves it. */
 export const schedule = mutation({
   args: { releaseId: v.id("releases"), runAt: v.number(), timezone: v.optional(v.string()) },
@@ -614,27 +669,7 @@ export const schedule = mutation({
   handler: async (ctx, { releaseId, runAt, timezone }) => {
     const { release } = await loadRelease(ctx, releaseId);
     const { userId } = await requirePermission(ctx, release.projectId, "content:publish");
-    await assertRunnable(ctx, release);
-    checkRunAt(runAt);
-    if (release.status === "scheduled" && release.jobId) await ctx.scheduler.cancel(release.jobId);
-    const jobId = await ctx.scheduler.runAt(runAt, internal.releases.execute, { releaseId });
-    await ctx.db.patch(releaseId, {
-      status: "scheduled",
-      runAt,
-      timezone,
-      runBy: userId,
-      jobId,
-      updatedAt: Date.now(),
-    });
-    await audit(ctx, {
-      projectId: release.projectId,
-      environmentId: release.environmentId,
-      actorId: userId,
-      action: "release.schedule",
-      targetType: "release",
-      targetId: releaseId,
-      details: { name: release.name, runAt },
-    });
+    await scheduleRelease(ctx, release, userId, runAt, timezone);
     return null;
   },
 });
@@ -728,6 +763,11 @@ export const execute = internalMutation({
             message: `Nothing was published: ${failed?.error.message ?? error.message}`,
           },
         });
+        await notifyPublishFailed(ctx, {
+          projectId: release.projectId,
+          userId: actorId,
+          message: `Release “${release.name}” failed. Nothing was published: ${failed?.error.message ?? error.message}`,
+        });
       }
       return null;
     }
@@ -740,6 +780,11 @@ export const execute = internalMutation({
           code: "TOO_LARGE",
           message: `Too big to run in one transaction (over ${WRITE_BUDGET.toLocaleString("en-US")} writes, or too much data). Allow a non-atomic run to run it in batches.`,
         },
+      });
+      await notifyPublishFailed(ctx, {
+        projectId: release.projectId,
+        userId: release.runBy ?? release.createdBy,
+        message: `Release “${release.name}” is too big to run in one transaction`,
       });
       return null;
     }
@@ -800,6 +845,14 @@ export const executeBatch = internalMutation({
           }
         : {}),
     });
+    // Notification emails (lib/notify.ts): tell whoever ran it when items failed.
+    if (counts.failed > 0) {
+      await notifyPublishFailed(ctx, {
+        projectId: release.projectId,
+        userId: actorId,
+        message: `Release “${release.name}”: ${counts.failed} of ${counts.done + counts.failed} items failed`,
+      });
+    }
     return null;
   },
 });

@@ -34,6 +34,7 @@ export const COMPARABLE_CONDITION_TYPES: Partial<
   string: "string",
   text: "string",
   markdown: "string",
+  code: "string",
   slug: "string",
   email: "string",
   url: "string",

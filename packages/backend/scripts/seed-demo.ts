@@ -198,6 +198,21 @@ const hero = ensureModel(
     field("cta", "component", { config: { allowedComponentIds: [callToAction] } }),
   ],
 );
+// Rich text embeds (docs/RICH-TEXT.md): a component posts can place inside their body.
+const callout = ensureModel(
+  {
+    apiId: "Callout",
+    pluralApiId: "Callouts",
+    displayName: "Callout",
+    description: "A highlighted note inside rich text",
+    kind: "component",
+    titleField: "title",
+  },
+  [
+    field("title", "string", { required: true, searchable: true }),
+    field("body", "text", { searchable: true }),
+  ],
+);
 
 const author = ensureModel(
   {
@@ -227,7 +242,12 @@ const postFields = [
   field("body", "richText", {
     localized: true,
     searchable: true,
-    config: { allowedModelIds: [author] },
+    config: {
+      allowedModelIds: [author],
+      allowedComponentIds: [callout],
+      allowAssetEmbeds: true,
+      allowedMimeTypes: ["image/*"],
+    },
   }),
   field("readingMinutes", "int", { filterable: true, validations: { min: 1, max: 120 } }),
   field("rating", "float", { validations: { min: 0, max: 5 } }),

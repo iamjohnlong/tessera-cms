@@ -1,0 +1,139 @@
+# TypeScript types (`tessera typegen`)
+
+`tessera typegen` writes one TypeScript file with the types of your content and of your GraphQL queries, generated from the environment's schema (API-09):
+
+- **Content types**: every model, component and enumeration, in the shape the [REST API](./CONTENT-API.md#rest-api) returns.
+- **Operation types**: for each GraphQL query, mutation and fragment in your code, its result and variables types, checked against the environment's GraphQL schema. Queries that don't fit the schema stop the command, with the file and line.
+
+Run it again after changing a query or the schema, or keep `--watch` running. `--check` tells CI when the committed file is out of date.
+
+## Setup
+
+Point the CLI at the deployment's HTTP actions URL and any API token that reads content, as for [schema as code](./SCHEMA-AS-CODE.md#setup):
+
+```sh
+export TESSERA_URL=https://your-deployment.convex.site
+export TESSERA_TOKEN=tsr_…
+```
+
+Then say where your queries are, in the `typegen` section of `tessera.config.ts` (a config with only this section is fine; `plan` and `apply` ignore it, and `pull --force` keeps it):
+
+```ts
+import { defineConfig } from "@tessera/cli";
+
+export default defineConfig({
+  typegen: {
+    documents: ["src/**/*.{ts,tsx}", "!src/legacy/**"],
+    out: "src/lib/tessera.gen.ts",
+  },
+});
+```
+
+```sh
+tessera typegen
+# Wrote src/lib/tessera.gen.ts from demo/main: 10 models and components, 4 enumerations, 6 operations, 5 fragments.
+```
+
+| Option                         | Config key          | Does                                                                                                                                              |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--documents <glob>` (repeat)  | `typegen.documents` | Where the GraphQL operations are. A glob starting with `!` excludes. Hidden folders, `node_modules`, `dist` and `.output` are never searched.     |
+| `--out <file>`                 | `typegen.out`       | The file to write; `tessera.gen.ts` by default.                                                                                                   |
+| (none)                         | `typegen.scalars`   | TypeScript types of GraphQL scalars, by name (below).                                                                                             |
+| `--schema <file.graphql>`      | `typegen.schema`    | Check operations against this SDL file instead of the environment's schema.                                                                       |
+| (none)                         | `typegen.content`   | `false` leaves the content types out.                                                                                                             |
+| `--check`                      |                     | Writes nothing; exits with 1 when the file is missing or out of date.                                                                             |
+| `--watch`                      |                     | Writes the file again when a document, the config or the schema file changes, and when the environment's schema does (it checks every 5 seconds). |
+| `--config`, `--url`, `--token` |                     | As for the other commands.                                                                                                                        |
+
+Paths in the config are relative to the config file. The generated file starts with a comment naming its source and shouldn't be edited.
+
+**Where the schema comes from.** With a URL and token, both outputs come from the token's environment: content types from its models (`GET /management/v1/schema`) and operations from its GraphQL schema (`GET /graphql/schema.graphql`, so fields the token's role hides aren't there). Without them, content types come from the models in `tessera.config.ts`, and operations need an SDL file (`--schema`), for example one saved from `/graphql/schema.graphql`; that's how to generate or `--check` without a server.
+
+## Typed queries
+
+Write each query with `graphql()` from the generated file. Typegen finds the calls, checks them, and adds an overload for each one's exact text, so the call returns a document typed with its result and variables:
+
+```ts
+import { createClient } from "@tessera/client";
+import { graphql } from "./lib/tessera.gen";
+
+const POST = graphql(`query Post($slug: String!, $locales: [Locale!]) {
+  post(where: { slug: $slug }, locales: $locales) { id title ...Byline }
+}`);
+
+const BYLINE = graphql(`fragment Byline on Post { author { name } publishedAt }`);
+
+const tessera = createClient({ url, token });
+const { post } = await tessera.request(POST, { slug: "hello", locales: ["de", "en"] });
+//      ^? { id: string; title: string | null; author: { name: string | null } | null; publishedAt: string | null } | null
+
+tessera.subscribe(POST, { slug: "hello" }, (data) => render(data.post));
+```
+
+- `request` and `subscribe` take the document and infer the data; leaving out a required variable, or passing one of the wrong type, is a type error. Strings keep working as before (`request<MyType>("{ … }")`).
+- **Fragments** are spread by name, from any file: typegen sends each operation with the fragments it uses. Each fragment gets a type, `BylineFragment`, to type the components that render it. Text inside `graphql()` must be written out in full: `${…}` isn't allowed, since typegen reads the text as written.
+- Every operation also gets `PostQuery`, `PostQueryVariables` and a `PostDocument` export. `.graphql` files and `` gql`…` `` templates are checked and typed too; use their `…Document` exports.
+- **Unions** (`... on Hero`) become a union of one object type per possible type, discriminated by `__typename` when you select it. **Aliases** name the property. Fields under `@include` or `@skip` are optional.
+- **Nullability** follows the schema. Entry fields are nullable, since drafts may lack required values, so handle `null` even for required fields. List fields are nullable lists of non-null items.
+- A query typegen hasn't seen yet, for example one you just edited, returns an untyped document (`unknown` data) until you run typegen again.
+- The documents are `TypedDocumentString` objects: strings that carry `__apiType`, like graphql-codegen's, so other GraphQL clients (urql, graphql-request) accept them too. `ResultOf<typeof POST>` and `VariablesOf<typeof POST>` from `@tessera/client` name their types.
+
+Each operation needs a name, and names must be unique, as must fragment names: typegen names the types after them.
+
+## Scalars
+
+| GraphQL                         | TypeScript                                                  |
+| ------------------------------- | ----------------------------------------------------------- |
+| `ID`, `String`                  | `string` (Color, Email, URL, Slug and text fields included) |
+| `Int`, `Float`                  | `number`                                                    |
+| `Boolean`                       | `boolean`                                                   |
+| `Date`, `DateTime`              | `string` (`YYYY-MM-DD`, ISO 8601 UTC)                       |
+| `Json`                          | `unknown`                                                   |
+| A rich text field's `json`      | `RichTextDocument` (ProseMirror JSON)                       |
+| `Location`                      | `{ latitude: number; longitude: number }` (an object type)  |
+| Enumerations, `Locale`, `Stage` | a union of their values, like `"News" \| "Guides"`          |
+| A remote source's own scalars   | `unknown`                                                   |
+
+Override any of them with `typegen.scalars`; the value is a TypeScript type expression, so it can import:
+
+```ts
+typegen: {
+  scalars: { Json: "import('./json').JsonValue", DateTime: "string" },
+},
+```
+
+## Content types
+
+For each model the file has an entry type as the REST API returns it, with its fields under `fields`:
+
+```ts
+import { createRestClient } from "@tessera/client";
+import type { Post, RestCollections } from "./lib/tessera.gen";
+
+const rest = createRestClient<RestCollections>({
+  url: "https://your-deployment.convex.site",
+  token,
+});
+const { data } = await rest.list("posts", { populate: 1, where: { category: "Guides" } });
+data[0]?.fields.author; // string | Author | null: the author entry, populated one level
+const settings = await rest.get("siteSettings"); // SiteSettings | null
+```
+
+- `Post` extends `RestEntry<"Post", PostFields>`: `id`, `model`, `stage`, `locale`, `createdAt`, `updatedAt`, `publishedAt`, `localizations`, `documentInStages`, and `fields`. Hierarchical models add `hierarchy`; models with [variants](./VARIANTS.md) add `variant` and `variants`.
+- **Components** are `{ id; component: "Hero"; data: HeroData }`. A field that allows several components is a union discriminated by `component`, so a block list is `(Hero | Quote | Gallery)[] | null` and `block.component === "Hero"` narrows `block.data`.
+- **References, assets and taxonomy terms** depend on `populate`: the types take the depth, `Post<0>` (the default) has ids, `Post<1>` has the referenced entries (or their ids when the reader can't see them), `RestAsset` and `RestTerm`, one level down.
+- **Rich text** is `RichTextDocument`; render it with `richTextToHtml`. Locations are `LatLng` (`{ lat, lng }`); enumerations are unions of their values.
+- Every field is `T | null`: a read returns `null` for an unset field. Field descriptions become TSDoc, with "Required to publish", "Unique" and "Localized" notes. Localized fields have the same shape in every locale: a read returns the value of the first locale in the chain that has one.
+- `ContentModels` maps model apiIds to entry types and `RestCollections` maps REST collections (`posts`, `siteSettings`) to them at each `populate` depth, for `createRestClient`.
+
+## In CI
+
+Commit the generated file and check it in CI, with a read-only token:
+
+```sh
+TESSERA_URL=… TESSERA_TOKEN=… tessera typegen --check
+```
+
+It exits with 1 when the queries or the schema changed since the file was generated. Without a token in CI, keep the schema in the repository (`typegen.schema`, refreshed from `/graphql/schema.graphql`) and the models in `tessera.config.ts`.
+
+[`examples/starter`](../examples/starter) uses typegen for all its queries: `pnpm --filter @tessera/example-starter typegen`.

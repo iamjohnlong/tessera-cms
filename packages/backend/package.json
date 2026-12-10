@@ -32,9 +32,18 @@
     "@tiptap/pm": "catalog:",
     "@ai-sdk/openai": "catalog:",
     "voyage-ai-provider": "catalog:",
-    "@tessera/app-sdk": "workspace:*"
+    "@tessera/app-sdk": "workspace:*",
+    "@convex-dev/geospatial": "catalog:",
+    "quickjs-emscripten-core": "catalog:",
+    "@jitl/quickjs-ng-wasmfile-release-sync": "catalog:",
+    "sucrase": "catalog:",
+    "@convex-dev/r2": "catalog:",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
+    "@noble/hashes": "catalog:"
   },
   "devDependencies": {
+    "@convex-dev/action-retrier": "catalog:",
     "@edge-runtime/vm": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",

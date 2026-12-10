@@ -1,6 +1,6 @@
 import { isComponentValue } from "./entryData";
 import type { FieldType } from "./fieldTypes";
-import type { RichTextNode } from "./richText";
+import { COMPONENT_EMBED_TYPES, type RichTextNode } from "./richText";
 import type { FieldDef, SchemaSnapshot } from "./schemaTypes";
 
 /**
@@ -265,29 +265,61 @@ function slotsOf(
   for (const item of items) {
     if (field.type !== "component") {
       if (FIND_REPLACE_TYPES.includes(field.type)) out.push({ ...item, type: field.type });
+      // Rich text: the text fields of its embedded component items too (docs/RICH-TEXT.md).
+      const document = field.type === "richText" ? item.get() : undefined;
+      if (depth < MAX_DEPTH && isRichText(document)) {
+        embeddedItems(document).forEach((embedded, index) => {
+          componentSlots(embedded, `${item.path}.components[${index}]`, snapshot, depth, out);
+        });
+      }
       continue;
     }
     const component = item.get();
     if (depth >= MAX_DEPTH || !isComponentValue(component)) continue;
-    const model = snapshot.models.find((candidate) => candidate.id === component.component);
-    for (const inner of model?.fields ?? []) {
-      if (inner.type === "slug" || !canFindIn(inner)) continue;
-      const data = component.data;
-      slotsOf(
-        inner,
-        {
-          get: () => data[inner.id],
-          set: (next) => {
-            data[inner.id] = next;
-          },
-        },
-        `${item.path}.${inner.apiId}`,
-        snapshot,
-        depth + 1,
-        out,
-      );
-    }
+    componentSlots(component, item.path, snapshot, depth, out);
   }
+}
+
+/** The slots of a component item's text fields (stored data, changed in place). */
+function componentSlots(
+  component: { component: string; data: Record<string, unknown> },
+  path: string,
+  snapshot: SchemaSnapshot,
+  depth: number,
+  out: Slot[],
+): void {
+  const model = snapshot.models.find((candidate) => candidate.id === component.component);
+  for (const inner of model?.fields ?? []) {
+    if (inner.type === "slug" || !canFindIn(inner)) continue;
+    const data = component.data;
+    slotsOf(
+      inner,
+      {
+        get: () => data[inner.id],
+        set: (next) => {
+          data[inner.id] = next;
+        },
+      },
+      `${path}.${inner.apiId}`,
+      snapshot,
+      depth + 1,
+      out,
+    );
+  }
+}
+
+/** The component items a rich text document embeds, as the document's own objects. */
+function embeddedItems(
+  document: RichTextNode,
+): { component: string; data: Record<string, unknown> }[] {
+  const items: { component: string; data: Record<string, unknown> }[] = [];
+  const visit = (node: RichTextNode) => {
+    const attrs = node.attrs;
+    if (COMPONENT_EMBED_TYPES[node.type] && attrs && isComponentValue(attrs)) items.push(attrs);
+    for (const child of node.content ?? []) visit(child);
+  };
+  visit(document);
+  return items;
 }
 
 interface Located extends FindMatch {

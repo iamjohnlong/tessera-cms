@@ -38,6 +38,7 @@ import { useWorkspace } from "~/lib/workspace";
 import { ASSET_KIND_INFO, AssetThumb, type AssetView, formatBytes } from "./AssetThumb";
 import { AssetUsage } from "./AssetUsage";
 import { folderPaths, useFolders } from "./FolderTree";
+import { PhotoMetadata } from "./PhotoMetadata";
 import { TagEditor } from "./Tags";
 
 const CLOSE_CLASS =
@@ -457,6 +458,8 @@ function AssetForm(props: {
                 ...(props.asset.width && props.asset.height
                   ? [["Dimensions", `${props.asset.width} × ${props.asset.height}`]]
                   : []),
+                // Where the file is kept (AST-01, docs/ASSETS.md).
+                ["Storage", props.asset.storage === "r2" ? "R2" : "Convex"],
               ]}
             >
               {([term, value]) => (
@@ -505,6 +508,8 @@ function AssetForm(props: {
             </Show>
           </dl>
         </div>
+        {/* Camera, lens, exposure, place and transform limits (components/assets/PhotoMetadata.tsx). */}
+        <PhotoMetadata asset={props.asset} />
         <section aria-labelledby="asset-organise" class="flex flex-col gap-4">
           <h3 id="asset-organise" class="m-0 text-[0.8125rem] font-semibold">
             Organise

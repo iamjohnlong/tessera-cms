@@ -153,7 +153,7 @@ describe("custom stages", () => {
     // Unique per stage: taken in QA, still free in PUBLISHED.
     expect(
       await errorCode(owner.mutation(api.entries.publish, { entryId: second, toStage: "QA" })),
-    ).toBe("UNIQUE_VIOLATION");
+    ).toBe("VALIDATION_FAILED");
     await owner.mutation(api.entries.publish, { entryId: second });
 
     const listed = await owner.query(api.entries.list, {

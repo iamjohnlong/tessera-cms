@@ -7,6 +7,7 @@ import { AiSection } from "~/components/settings/AiSection";
 import { ApiTokensSection } from "~/components/settings/ApiTokensSection";
 import { AppearanceSection } from "~/components/settings/AppearanceSection";
 import { AppsSection } from "~/components/settings/AppsSection";
+import { AssetsSection } from "~/components/settings/AssetsSection";
 import { AuditSection } from "~/components/settings/AuditSection";
 import { BrandKitSection } from "~/components/settings/BrandKitSection";
 import { DataExportSection } from "~/components/settings/DataExportSection";
@@ -25,7 +26,9 @@ import { SearchSection } from "~/components/settings/SearchSection";
 import { SegmentsSection } from "~/components/settings/SegmentsSection";
 import { StagesSection } from "~/components/settings/StagesSection";
 import { TransferSection } from "~/components/settings/TransferSection";
+import { TranslationsSection } from "~/components/settings/TranslationsSection";
 import { UsageSection } from "~/components/settings/UsageSection";
+import { ValidatorsSection } from "~/components/settings/ValidatorsSection";
 import { WebhooksSection } from "~/components/settings/WebhooksSection";
 import { WorkflowsSection } from "~/components/settings/WorkflowsSection";
 import { useWorkspace } from "~/lib/workspace";
@@ -57,6 +60,9 @@ const SECTION_IDS = [
   "data-export",
   "health",
   "segments",
+  "validators",
+  "assets",
+  "translations",
 ] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
@@ -70,6 +76,8 @@ const SECTIONS: {
 }[] = [
   { id: "general", label: "General", icon: "settings", group: "Project" },
   { id: "locales", label: "Locales", icon: "globe", group: "Project", permission: "settings:read" },
+  // Translation files, memory and connectors (components/settings/TranslationsSection.tsx).
+  { id: "translations", label: "Translations", icon: "type", group: "Project" },
   { id: "stages", label: "Stages", icon: "layers", group: "Project", permission: "settings:read" },
   // AI budgets and limits (components/settings/AiSection.tsx).
   { id: "ai", label: "AI", icon: "sparkles", group: "Project", permission: "settings:read" },
@@ -81,6 +89,8 @@ const SECTIONS: {
     group: "Project",
     permission: "settings:read",
   },
+  // Asset storage, limits and photo locations (components/settings/AssetsSection.tsx).
+  { id: "assets", label: "Assets", icon: "image", group: "Project", permission: "settings:read" },
   {
     id: "brand-kit",
     label: "Brand kit",
@@ -111,6 +121,8 @@ const SECTIONS: {
     permission: "settings:read",
   },
   { id: "previews", label: "Previews", icon: "eye", group: "Content", permission: "settings:read" },
+  // Custom validators (components/settings/ValidatorsSection.tsx, docs/CUSTOM-VALIDATORS.md).
+  { id: "validators", label: "Validators", icon: "shield", group: "Content" },
   // Segments and the variant limit (components/settings/SegmentsSection.tsx, docs/VARIANTS.md).
   { id: "segments", label: "Segments", icon: "users", group: "Content" },
   { id: "members", label: "Members", icon: "users", group: "Access" },
@@ -323,6 +335,9 @@ function SettingsPage() {
               <Match when={active() === "locales"}>
                 <LocalesSection />
               </Match>
+              <Match when={active() === "translations"}>
+                <TranslationsSection />
+              </Match>
               <Match when={active() === "brand-kit"}>
                 <BrandKitSection />
               </Match>
@@ -394,6 +409,12 @@ function SettingsPage() {
               </Match>
               <Match when={active() === "segments"}>
                 <SegmentsSection />
+              </Match>
+              <Match when={active() === "validators"}>
+                <ValidatorsSection />
+              </Match>
+              <Match when={active() === "assets"}>
+                <AssetsSection />
               </Match>
             </Switch>
           </div>

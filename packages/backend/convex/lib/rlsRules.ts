@@ -193,10 +193,31 @@ const EXPLICIT: Rules<RowLevelSecurity, DataModel> = {
   // The install's asset URL signing secret: any query that returns an asset URL signs it (and
   // creates the key on first use). It never leaves the server.
   assetUrlKeys: { read: allow, insert: allow, modify: instanceAdmin },
+  // Moves of asset files between storages (convex/assetMigration.ts): deployment-wide, shown to
+  // instance owners and admins; started and advanced by internal functions.
+  assetMigrations: { read: instanceAdmin, insert: instanceAdmin, modify: instanceAdmin },
+  // MCP OAuth clients (lib/oauth.ts): who asked for access, shown on the consent screen to anyone
+  // signed in; registered and refreshed by internal functions only.
+  oauthClients: { read: authenticated, insert: deny, modify: deny },
   // Background job health, shown on every project's health page; written by internal jobs only.
   cronHeartbeats: { read: authenticated, insert: deny, modify: deny },
   telemetryExporter: { read: authenticated, insert: deny, modify: deny },
   telemetrySpans: always(deny),
+  // Notification channels: anyone's mutation that notifies someone reads the recipient's
+  // (lib/notify.ts); only the person themselves changes them.
+  notificationPreferences: {
+    read: authenticated,
+    insert: (rls, doc) => rls.isCaller(doc.userId),
+    modify: (rls, doc) => rls.isCaller(doc.userId),
+  },
+  // A person's notification address is theirs alone; emails are sent by internal jobs.
+  notificationEmails: always((rls, doc: Pick<Doc<"notificationEmails">, "userId">) =>
+    rls.isCaller(doc.userId),
+  ),
+  // The email queue, batching windows and link-signing secret: internal jobs only.
+  emailQueue: always(deny),
+  emailThrottles: always(deny),
+  emailSigningKeys: always(deny),
 };
 
 /** Every table's rule: the explicit one, else the one its scope column gives. */

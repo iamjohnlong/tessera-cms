@@ -72,6 +72,10 @@ import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { StageMenuItems, usePublishableStages } from "~/components/stages/EntryStages";
 import { CustomStageBadges } from "~/components/stages/stageParts";
 import { SuggestTags } from "~/components/taxonomies/TaxonomyField";
+import {
+  EntryTranslationFileDialogs,
+  EntryTranslationFileItems,
+} from "~/components/translations/TranslationFiles";
 import { toastMovedToTrash } from "~/components/trash/trashToast";
 import { createEntryWorkflow } from "~/components/workflows/EntryWorkflow";
 import { api, type Id } from "~/lib/convex";
@@ -80,6 +84,7 @@ import { createForm } from "~/lib/form";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSISTED_TYPES, AssistMenu } from "./AssistMenu";
+import { createAgentEdits } from "./agentEdits";
 import { BlockLocaleContext, createBlockLocales } from "./blockLocales";
 import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
 import { createConditionalField, formConditionStates } from "./conditions";
@@ -100,6 +105,7 @@ import { LocalePublishDialog, LocaleStatusFeed, type LocaleStatusRow } from "./L
 import { CoEditingContext, createLiveEditing, DraftFeed, RemoteEditBadge } from "./liveEditing";
 import { isTranslatable } from "./locales";
 import { FieldPresence, PresenceAvatars, usePresence } from "./Presence";
+import { PublishIssues, recordPublishFailure } from "./PublishIssues";
 import { restoredValues } from "./restoredValues";
 import { TranslationReview } from "./TranslationReview";
 import { openVariant, VariantEditor, VariantSwitcher } from "./Variants";
@@ -346,7 +352,8 @@ export function EntryEditor(props: {
   /** Shows a failed save on its fields; a toast too, unless it was an autosave. */
   const reportError = (error: unknown, quiet = false) => {
     const appError = toAppError(error);
-    const fieldErrors = fieldErrorsOf(appError);
+    // Publish problems in other locales stay off this locale's fields (PublishIssues lists them).
+    const fieldErrors = fieldErrorsOf(appError, props.locale);
     form.setErrors(fieldErrors);
     if (quiet) return;
     toast(
@@ -387,6 +394,8 @@ export function EntryEditor(props: {
     canEdit: () => canSave(),
     onError: (error) => reportError(error, true),
   });
+  // AI-10: which fields the page agent changed (agentEdits.ts); `formElement` is set below.
+  const agentEdits = createAgentEdits(() => formElement);
 
   // Shared blocks' localized inner fields (blockLocales.ts): inherited values, own ones, and
   // saving only this locale's own.
@@ -469,14 +478,18 @@ export function EntryEditor(props: {
               }),
             ),
           );
+          // AI-10: fields the page agent set are saved as its changes, to undo (agentEdits.ts).
+          const agentFields = agentEdits.of(Object.keys(own));
           await live.save(changed, () =>
             update({
               entryId: existingId,
               locale: props.locale,
               data: own,
               ...(Object.keys(bases).length > 0 ? { bases } : {}),
+              ...(agentFields.length > 0 ? { agentFields } : {}),
             }),
           );
+          agentEdits.saved(agentFields);
         }
         if (!isDirty()) setSaveState("saved");
         return existingId;
@@ -506,7 +519,11 @@ export function EntryEditor(props: {
   };
   const setFocusField = usePresence(savedId);
   // Review workflows: the step pill, moves in place of Publish, and locked steps.
-  const workflow = createEntryWorkflow(() => props.model.id, savedId);
+  const workflow = createEntryWorkflow(
+    () => props.model.id,
+    savedId,
+    () => props.locale,
+  );
   const autosaving = () => Boolean(props.entry || createdId()) && canSave();
   // Apps (components/apps, docs/APPS.md): field, sidebar and action frames read the form and set
   // fields through it, so their edits autosave like typing does.
@@ -706,8 +723,11 @@ export function EntryEditor(props: {
               ? `Published ${chosen.map(languageOf).join(", ")}`
               : "Published",
         );
+        recordPublishFailure(entryId, null);
         await reportCreated();
       } catch (error) {
+        // Every problem that blocked it, in every locale (PUB-08).
+        recordPublishFailure(entryId, toAppError(error));
         reportError(error);
       }
     });
@@ -846,6 +866,7 @@ export function EntryEditor(props: {
       <fieldset
         disabled={fieldLocked(field.apiId)}
         class="group/field m-0 min-w-0 border-0 p-0"
+        data-field={field.apiId}
         onFocusIn={(event) => {
           setFocusField(field.apiId);
           const path = focusedPath(event.target, field.apiId);
@@ -1342,6 +1363,8 @@ export function EntryEditor(props: {
                     disabled={busy()}
                     onOpenDialog={setCopyDialog}
                   />
+                  {/* Translation files for vendors (components/translations). */}
+                  <EntryTranslationFileItems entryId={entryId()} />
                   {/* Content agents: suggestions for this entry (components/agents). */}
                   <Show when={can("content:update")}>
                     <MenuItem
@@ -1395,6 +1418,11 @@ export function EntryEditor(props: {
                 <EntryPublishingDialogs entryId={entryId()} />
                 {/* Content agents (components/agents). */}
                 <EntryRunAgentDialog entryId={entryId()} />
+                <EntryTranslationFileDialogs
+                  entryId={entryId()}
+                  modelApiId={props.model.apiId}
+                  locale={props.locale}
+                />
               </>
             )}
           </Show>
@@ -1420,6 +1448,13 @@ export function EntryEditor(props: {
         >
           <freeze.View />
           <workflow.Banner />
+          <PublishIssues
+            id={savedId() ?? undefined}
+            locale={props.locale}
+            languageOf={languageOf}
+            onLocaleChange={(locale) => props.onLocaleChange(locale)}
+            setErrors={(errors) => form.setErrors(errors)}
+          />
           <Show when={workspace().environment.locales.length > 1}>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <Select<string>
@@ -1502,6 +1537,7 @@ export function EntryEditor(props: {
                       model={props.model}
                       locale={props.locale}
                       baseValues={() => form.values()}
+                      onLocaleChange={(locale) => props.onLocaleChange(locale)}
                     />
                   )}
                 </Show>

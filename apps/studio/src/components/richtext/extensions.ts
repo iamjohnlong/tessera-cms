@@ -15,7 +15,8 @@ export interface EmbedOptions {
   open: (entryId: string) => void;
 }
 
-const SVG_ATTRIBUTES = {
+/** Attributes of the Lucide icons node views draw (node views are plain DOM). */
+export const SVG_ATTRIBUTES = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",

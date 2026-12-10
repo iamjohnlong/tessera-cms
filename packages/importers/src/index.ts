@@ -9,6 +9,7 @@ export * from "./mergeSchema";
 export * from "./page";
 export * from "./payload";
 export * from "./richText";
+export * from "./sample";
 export * from "./sanity";
 export * from "./sources";
 export * from "./strapi";
