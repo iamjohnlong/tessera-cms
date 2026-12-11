@@ -179,6 +179,14 @@ if (hostKey === "vercel") {
                 headers: { "cache-control": "public, max-age=31536000, immutable" },
                 continue: true,
               },
+              {
+                src: "^/(.*)$",
+                headers: {
+                  "content-security-policy": "frame-ancestors 'none'",
+                  "x-frame-options": "DENY",
+                },
+                continue: true,
+              },
               { handle: "filesystem" },
               { src: "^/(.*)$", dest: "/index.html" },
             ],

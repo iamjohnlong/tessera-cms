@@ -6,6 +6,7 @@ export const PERMISSIONS = [
   "settings:write",
   "audit:read",
   "schema:write",
+  "environments:manage",
   "content:read",
   "content:create",
   "content:update",
@@ -40,6 +41,10 @@ export const PERMISSION_INFO: Record<Permission, { label: string; description: s
   "schema:write": {
     label: "Change the schema",
     description: "Models, components, fields and enumerations.",
+  },
+  "environments:manage": {
+    label: "Manage all environments",
+    description: "Clone any environment and point any alias, not just the token's own environment.",
   },
   "content:read": { label: "Read content", description: "Entries, assets and the playground." },
   "content:create": { label: "Create entries", description: "And upload assets." },

@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { authenticateToken } from "./lib/apiTokens";
 import { startClone } from "./lib/environmentClone";
@@ -34,6 +34,26 @@ async function tokenWith(
     fail("FORBIDDEN", `This token can't do this: give it ${permission}`);
   }
   return token;
+}
+
+/**
+ * Without `environments:manage`, a token's clones, promotions and rollbacks may touch only its
+ * own environment: every environment named here (source, target, the alias's current and
+ * previous environment) must be it.
+ */
+function assertEnvironmentScope(
+  token: Doc<"apiTokens">,
+  ...environmentIds: (Id<"environments"> | null | undefined)[]
+): void {
+  if (token.permissions.includes("environments:manage")) return;
+  for (const id of environmentIds) {
+    if (id && id !== token.environmentId) {
+      fail(
+        "FORBIDDEN",
+        "This token can act only on its own environment: give it environments:manage",
+      );
+    }
+  }
 }
 
 const cloneView = (clone: Doc<"environmentClones">) => ({
@@ -100,6 +120,7 @@ export const clone = internalMutation({
   handler: async (ctx, args) => {
     const token = await tokenWith(ctx, args.token, "settings:write");
     const source = await resolveEnvironment(ctx, token.projectId, args.from);
+    assertEnvironmentScope(token, source._id);
     const { environmentId, cloneId } = await startClone(ctx, {
       source,
       apiId: args.apiId,
@@ -133,6 +154,8 @@ export const promote = internalMutation({
   handler: async (ctx, args) => {
     const token = await tokenWith(ctx, args.token, "settings:write");
     const environment = await resolveEnvironment(ctx, token.projectId, args.environment);
+    const existing = await findAlias(ctx, token.projectId, args.alias);
+    assertEnvironmentScope(token, environment._id, existing?.environmentId);
     return aliasJson(
       await promoteAlias(ctx, {
         name: args.alias,
@@ -150,6 +173,7 @@ export const rollback = internalMutation({
     const token = await tokenWith(ctx, args.token, "settings:write");
     const alias = await findAlias(ctx, token.projectId, args.alias);
     if (!alias) fail("NOT_FOUND", `Alias "${args.alias}" not found`);
+    assertEnvironmentScope(token, alias.environmentId, alias.previousEnvironmentId);
     return aliasJson(await rollbackAlias(ctx, alias, `${TOKEN_ACTOR}${token._id}`));
   },
 });

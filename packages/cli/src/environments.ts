@@ -27,11 +27,14 @@ export const ENV_USAGE = `Environments:
   tessera env clone <from> <apiId> [--display-name <name>] [--content] [--versions] [--no-wait]
       Copies an environment's schema and settings (with --content its entries and assets, with
       --versions their history) into a new environment, and waits for the copy. Needs
-      settings:write.
+      settings:write; cloning another environment than the token's needs environments:manage.
   tessera env promote <alias> <environment>
       Points an alias (e.g. production) at an environment; creates the alias when it's new.
+      Needs settings:write, plus environments:manage unless the alias and the environment are
+      both the token's own environment.
   tessera env rollback <alias>
-      Points an alias back at the environment it pointed at before.
+      Points an alias back at the environment it pointed at before. Needs settings:write, plus
+      environments:manage (the previous environment is another one).
   tessera env diff <from> <to> [--changeset]
       What would change in <to>'s schema to match <from>'s; with --changeset, saves that as a
       draft changeset in <to> to review and apply in the Studio (needs schema:write).

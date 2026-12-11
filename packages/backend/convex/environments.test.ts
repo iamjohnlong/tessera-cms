@@ -216,7 +216,7 @@ describe("environments", () => {
       environmentId,
       alias: "production",
       name: "Site",
-      permissions: ["content:read", "settings:write"],
+      permissions: ["content:read", "settings:write", "environments:manage"],
       stages: ["PUBLISHED"],
     });
     const titles = async () =>
@@ -266,6 +266,59 @@ describe("environments", () => {
     );
     const overview = await owner.query(api.environments.overview, { projectId });
     expect(overview.aliases).toMatchObject([{ name: "production", tokens: 1 }]);
+  });
+
+  it("limits a token without environments:manage to its own environment", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setup(t);
+    const { environmentId: staging } = await owner.mutation(api.environments.clone, {
+      sourceEnvironmentId: environmentId,
+      apiId: "staging",
+      displayName: "Staging",
+      includeContent: false,
+      includeVersions: false,
+      includeFreezes: false,
+    });
+    await owner.mutation(api.environments.promote, { name: "production", environmentId });
+    const tokenFor = async (permissions: string[]) =>
+      (
+        await owner.mutation(api.apiTokens.create, {
+          environmentId: staging,
+          name: permissions.join(" "),
+          permissions,
+          stages: ["PUBLISHED"],
+        })
+      ).token;
+    const limited = await tokenFor(["content:read", "settings:write"]);
+    const status = async (token: string, path: string, body: unknown) =>
+      (await management(t, token, "POST", path, body)).status;
+    const cloneOf = (from: string, apiId: string) => ({
+      from,
+      apiId,
+      includeContent: false,
+      includeVersions: false,
+    });
+
+    // production points at main: a staging token can't repoint it, roll it back or clone main.
+    const promote = await management(t, limited, "POST", "aliases/promote", {
+      alias: "production",
+      environment: "staging",
+    });
+    expect(promote.status).toBe(403);
+    expect(promote.body.error.message).toContain("environments:manage");
+    expect(await status(limited, "environments/clone", cloneOf("main", "copy"))).toBe(403);
+    // Its own environment, as a clone source and as an alias target, is fine.
+    expect(await status(limited, "aliases/promote", { alias: "qa", environment: "staging" })).toBe(
+      200,
+    );
+    expect(await status(limited, "environments/clone", cloneOf("staging", "copy"))).toBe(202);
+
+    const manager = await tokenFor(["content:read", "settings:write", "environments:manage"]);
+    expect(
+      await status(manager, "aliases/promote", { alias: "production", environment: "staging" }),
+    ).toBe(200);
+    expect(await status(limited, "aliases/rollback", { alias: "production" })).toBe(403);
+    expect(await status(manager, "environments/clone", cloneOf("main", "copy2"))).toBe(202);
   });
 
   it("deletes an environment that no alias points at, with its content", async () => {

@@ -7,3 +7,4 @@ compatibility_date = "2026-12-01"
 directory = "./apps/studio/dist/client"
 # Navigations to paths that aren't files get index.html (the shell); the client router takes over.
 not_found_handling = "single-page-application"
+# Headers (no framing, asset caching) come from the `_headers` file the build writes.

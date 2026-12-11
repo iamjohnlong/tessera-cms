@@ -44,10 +44,12 @@ if (!existsSync(`${clientDir}index.html`)) {
   process.exit(1);
 }
 
-// Cache rules for hosts that read a `_headers` file (Netlify, Cloudflare); vercel.json has its own.
-// Vite fingerprints everything under /assets; the hosts already revalidate the HTML shell.
+// Headers for hosts that read a `_headers` file (Netlify, Cloudflare); vercel.json has its own.
+// No page may frame the Studio (docs/SECURITY.md "Framing"). Vite fingerprints everything under
+// /assets; the hosts already revalidate the HTML shell.
 writeFileSync(
   `${clientDir}_headers`,
-  "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",
+  "/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n" +
+    "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",
 );
 console.log("build-studio: wrote apps/studio/dist/client");

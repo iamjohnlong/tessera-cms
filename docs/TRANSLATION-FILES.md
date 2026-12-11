@@ -71,6 +71,8 @@ The project keeps approved segment pairs per source and target locale. They come
 
 A segment matches when its text and formatting are the same (codes are compared by order, so the same sentence matches in any field). Exact matches pre-fill exports, and translate-from-locale takes texts whose every segment matches from the memory without asking any provider ("From translation memory").
 
+Each pair records the model, field and entry it came from. Someone whose custom role limits content sees only pairs from models, fields and locales they can read. Pairs saved before this was recorded don't say where they came from, so only roles without content rules see them.
+
 **Settings → Translations → Translation memory** shows the count per pair of locales and the recent pairs. You can forget a pair, clear a pair of locales, or clear it all (settings:write).
 
 ## Connectors

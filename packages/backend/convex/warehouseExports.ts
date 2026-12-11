@@ -663,7 +663,15 @@ export const runStep = internalAction({
     const base = exportKey(config.prefix, projectSlug, environment.apiId);
     const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
     try {
-      const target = await targetOf(config);
+      // The endpoint was checked when saved; its host is resolved and checked again before
+      // every request, so a name that later points at a private address is refused.
+      const target: S3Target = {
+        ...(await targetOf(config)),
+        beforeSend: async (url) => {
+          const vetted = await ctx.runAction(internal.outbound.vet, { url });
+          if (!vetted.ok) throw new Error(`The storage endpoint was refused: ${vetted.message}`);
+        },
+      };
       while (context && Date.now() < deadline) {
         const { run } = context;
         if (run.kind === "snapshot") {

@@ -16,8 +16,10 @@ Every call sends an API token, created under **Settings → API tokens**, as `Au
 | Change custom roles                                                 | `members:manage`                    |
 | Create, revoke and restrict tokens                                  | `settings:write`                    |
 | List environments and aliases, diff schemas, see a clone's progress | `content:read`                      |
-| Clone environments, promote and roll back aliases                   | `settings:write`                    |
+| Clone environments, promote and roll back aliases                   | `settings:write` (see below)        |
 | List releases and schedules / run a release                         | `content:read` / `content:publish`  |
+
+**Environment scope.** A token with `settings:write` clones, promotes and rolls back only within its own environment: the clone's source, the environment an alias is pointed at, and the environment the alias pointed at before must all be the token's environment. To clone any environment and repoint any alias (e.g. promote `staging` into `production` from CI), give the token `environments:manage` as well. Otherwise the call answers `FORBIDDEN` with "This token can act only on its own environment: give it environments:manage", which the CLI prints as is.
 
 Members, the audit log and the project itself are managed in the Studio, by a signed-in member. Every change made with a token is recorded in the audit log as `token:<id>`.
 

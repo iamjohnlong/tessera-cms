@@ -78,4 +78,4 @@ tessera migrate --status               # what ran in this environment
 
 [examples/tessera-github-workflow.yml](./examples/tessera-github-workflow.yml) is a complete workflow: plan on pull requests that touch the config or the migrations, apply and migrate on pushes to `main`. Merging is the confirmation, so `apply` runs with `--yes`; a GitHub environment with required reviewers can gate production. Give the plan job `pull-requests: write` for the comment.
 
-Environments and aliases (`tessera env list|clone|promote|rollback|diff`) and persisted queries (`tessera queries push`) are CLI commands too; `tessera --help` lists them.
+Environments and aliases (`tessera env list|clone|promote|rollback|diff`) and persisted queries (`tessera queries push`) are CLI commands too; `tessera --help` lists them. A workflow that promotes or rolls back an alias, or clones an environment other than its token's, needs a token with `settings:write` and `environments:manage` ([environment scope](./MANAGEMENT-API.md#tokens-and-permissions)); keep that token in its own secret, used only by the job that promotes.

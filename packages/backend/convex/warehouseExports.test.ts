@@ -11,6 +11,7 @@ import {
 } from "../test/setup";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { resolveHost } from "./lib/outboundNet";
 import { entryRows } from "./lib/warehouse";
 
 /** The bucket: what each PUT wrote, by object key. */
@@ -191,6 +192,29 @@ describe("warehouse export", () => {
     expect(status?.states[0]?.cursor).toBeNull();
     const health = await owner.query(api.health.details, { projectId });
     expect(health.checks.find((check) => check.id === "exports")?.status).toBe("error");
+  });
+
+  it("re-checks the endpoint's address before sending, unless private targets are allowed", async () => {
+    const { t, owner, projectId } = await setup();
+    // The saved name now resolves to a private address.
+    const lookup = vi.mocked(resolveHost);
+    const original = lookup.getMockImplementation();
+    lookup.mockImplementation(async () => [{ address: "10.0.0.5", family: 4 }]);
+    try {
+      await owner.mutation(api.warehouseExports.runNow, { projectId, kind: "snapshot" });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(objects.size).toBe(0);
+      const refused = await owner.query(api.warehouseExports.get, { projectId });
+      expect(refused?.runs[0]).toMatchObject({ status: "failed" });
+      expect(refused?.runs[0]?.error).toContain("10.0.0.5");
+
+      vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+      await owner.mutation(api.warehouseExports.runNow, { projectId, kind: "snapshot" });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(objects.size).toBeGreaterThan(0);
+    } finally {
+      if (original) lookup.mockImplementation(original);
+    }
   });
 
   it("validates the settings and takes settings:write", async () => {

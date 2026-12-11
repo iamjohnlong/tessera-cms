@@ -34,6 +34,7 @@ export const TOKEN_PERMISSIONS: Partial<Record<string, Permission>> = Object.fro
       permission.startsWith("content:") ||
       permission.startsWith("settings:") ||
       permission === "schema:write" ||
+      permission === "environments:manage" ||
       permission === "members:manage",
   ).map((p) => [p, p]),
 );

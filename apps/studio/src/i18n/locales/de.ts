@@ -3400,6 +3400,8 @@ const de: Messages = {
   "permission.description.members:manage":
     "Personen einladen, ihre Rollen ändern, sie entfernen und eigene Rollen bearbeiten.",
   "permission.description.project:admin": "Das Projekt löschen und alles andere tun.",
+  "permission.description.environments:manage":
+    "Jede Umgebung klonen und jeden Alias umsetzen, nicht nur die eigene Umgebung des Tokens.",
   "permission.description.schema:write": "Modelle, Komponenten, Felder und Aufzählungen.",
   "permission.description.settings:read":
     "Sprachen, Vorschauen, Rollen, API-Tokens, Webhooks und öffentlicher API-Zugriff, nur lesend.",
@@ -3413,6 +3415,7 @@ const de: Messages = {
   "permission.label.content:update": "Entwürfe ändern",
   "permission.label.members:manage": "Mitglieder verwalten",
   "permission.label.project:admin": "Projekt administrieren",
+  "permission.label.environments:manage": "Alle Umgebungen verwalten",
   "permission.label.schema:write": "Schema ändern",
   "permission.label.settings:read": "Einstellungen ansehen",
   "permission.label.settings:write": "Einstellungen ändern",

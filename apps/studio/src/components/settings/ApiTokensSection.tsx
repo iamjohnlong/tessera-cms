@@ -85,6 +85,7 @@ const WRITE_OPTIONS = (
     ["content:publish", "common.publish"],
     ["schema:write", "common.schema"],
     ["settings:write", "common.settings"],
+    ["environments:manage", "common.environments"],
     ["members:manage", "common.roles"],
   ] as const
 ).map(([permission, short]) => ({
@@ -92,7 +93,9 @@ const WRITE_OPTIONS = (
   get label() {
     return permission === "members:manage"
       ? t("apiTokensSection.editCustomRolesForTheCli")
-      : permission === "schema:write" || permission === "settings:write"
+      : permission === "schema:write" ||
+          permission === "settings:write" ||
+          permission === "environments:manage"
         ? t("apiTokensSection.forTheCli", { label: permissionLabel(permission) })
         : permissionLabel(permission);
   },

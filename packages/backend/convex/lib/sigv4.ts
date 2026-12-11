@@ -154,6 +154,8 @@ export interface S3Target {
   bucket: string;
   /** `endpoint/bucket/key` instead of `bucket.endpoint-host/key`. */
   pathStyle: boolean;
+  /** Called with the object URL right before each request; throws to refuse it. */
+  beforeSend?: (url: string) => Promise<void>;
   credentials: SigV4Credentials;
 }
 
@@ -175,6 +177,7 @@ export async function putObject(
   contentType: string,
 ): Promise<void> {
   const url = objectUrl(target, key);
+  await target.beforeSend?.(url);
   const bytes = encoder.encode(body);
   const headers = await signRequest({
     method: "PUT",

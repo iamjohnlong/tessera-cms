@@ -2,7 +2,30 @@ import { fileURLToPath } from "node:url";
 import viteSolid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/solid-start/plugin/vite";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+
+/**
+ * No page may frame the Studio (docs/SECURITY.md "Framing"); docker/serve.mjs and the static
+ * hosts send the same headers. A middleware, because `server.headers` skips the responses
+ * Start's SSR handler writes.
+ */
+const frameHeaders: Plugin = {
+  name: "tessera-frame-headers",
+  configureServer(server) {
+    server.middlewares.use((_req, res, next) => {
+      res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+      res.setHeader("X-Frame-Options", "DENY");
+      next();
+    });
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use((_req, res, next) => {
+      res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+      res.setHeader("X-Frame-Options", "DENY");
+      next();
+    });
+  },
+};
 
 export default defineConfig(({ mode }) => {
   // `convex dev` writes the deployment URL to the backend's .env.local; reuse it unless set here.
@@ -33,6 +56,7 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: { exclude: ["@ui-sdk/core"] },
     // The Solid plugin must come after Start's.
     plugins: [
+      frameHeaders,
       tailwindcss(),
       tanstackStart(
         staticBuild ? { spa: { enabled: true, prerender: { outputPath: "/index" } } } : {},

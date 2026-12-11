@@ -8,6 +8,37 @@ How the backend decides what a caller may do. There are three layers, and each a
 
 API tokens also carry an optional **IP allowlist** (SEC-05). Every HTTP route that takes a token wraps its handler in `tokenIpGuarded` (`lib/tokenIp.ts`), which refuses a request from outside the list with `IP_NOT_ALLOWED` before the handler runs; new token routes must do the same. Queries can't see the client's address, so token-authenticated public queries (the live client) refuse restricted tokens. Which address counts behind proxies is configured per deployment: see [MANAGEMENT-API.md](./MANAGEMENT-API.md#ip-allowlists).
 
+## Outbound requests
+
+Requests to an address someone typed in the project (remote sources, webhooks, translation connectors, search adapters, link checks, app manifests, asset imports from a URL, Copilot URL reads, MCP client metadata, edge purges) go through one guard: `safeFetch` in `lib/remoteFetch.ts`, which runs the request in the Node action `outbound.ts`.
+
+- **Address rules.** Only `http`/`https`, no credentials in the URL. Private, loopback, link-local (cloud metadata), carrier-grade NAT, unique-local, site-local and multicast addresses are refused, also when wrapped in NAT64, IPv4-mapped, IPv4-compatible or 6to4 form.
+- **DNS pinning.** Each request resolves the host name, refuses it when any answer is private, and connects to the checked address (Host and SNI stay the name), so a name can't be rebound to a private address between the check and the connection.
+- **Redirects** are followed by hand, at most 3, and every hop is checked again.
+- **Size caps and timeouts.** Bodies past the caller's limit fail with `REMOTE_TOO_LARGE` (or are truncated where the caller asks for it); every request has a timeout.
+- **Escape hatch.** `TESSERA_REMOTE_ALLOW_PRIVATE=1` on the deployment turns the private-address rule off, for local development against mock servers. Never set it in production.
+- **Warehouse exports** send through their own signed S3 client; the endpoint is checked when saved, and its resolved addresses are checked with the same rules (`outbound.vet`) right before every object is written.
+
+Raw `fetch` calls left, and why:
+
+- **Fixed provider APIs:** DeepL, Google Translate, Cloudflare. The host is in the code, not typed by a user.
+- **Operator-set URLs:** `EMAIL_WEBHOOK_URL` and `TESSERA_OTEL_ENDPOINT` are deployment environment variables, which only the operator can set.
+- **SSO identity providers** (`lib/oidc.ts`, `sso.ts`): set by the instance owner, and often on an intranet, which the private-address rule would block.
+- **Storage** (`lib/assetStorage.ts`, `lib/sigv4.ts`, `lib/s3Multipart.ts`): R2/S3 for assets is configured by the operator; large signed binary bodies don't go through the guard.
+
+## Deactivated users
+
+Deactivating a user (instance settings) takes effect at once and isn't undone by reactivating them:
+
+- They can't sign in or call anything: their instance role and project permissions read as none, and `ensureMember` refuses them.
+- Every API token they created (playground, preview and app tokens included) and every MCP OAuth grant they approved is revoked, each with a `token.revoke` audit entry (reason `user.deactivate`).
+- Scheduled work on their behalf stops: their agent schedules skip, and their scheduled publishes and releases fail with "no longer has access". Warehouse exports run as the system and continue.
+- Reactivating restores access to their memberships, but not their tokens or grants: they create new ones.
+
+## Framing
+
+No page may put the Studio in a frame: every Studio response carries `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, from `docker/serve.mjs`, the static hosts (`vercel.json`, `netlify.toml`, the `_headers` file the static build writes for Netlify and Cloudflare, and the Vercel output `pnpm deploy:cloud` stages) and the Vite dev server. The Studio frames the site (preview) and apps from their own origins, which this doesn't affect.
+
 ## Row-level security
 
 Every public query and mutation is built with `query`/`mutation` from `convex/lib/functions.ts`, not from `_generated/server`. Their `ctx.db` checks the rules in `convex/lib/rlsRules.ts` on every row the function reads or writes (convex-helpers `wrapDatabaseReader`/`wrapDatabaseWriter`):

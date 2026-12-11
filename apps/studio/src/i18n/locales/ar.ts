@@ -3244,6 +3244,8 @@ const ar: Messages = {
   "permission.description.members:manage":
     "دعوة أشخاص، تغيير أدوارهم، إزالتهم، وتعديل الأدوار المخصصة.",
   "permission.description.project:admin": "حذف المشروع وفعل كل ما سواه.",
+  "permission.description.environments:manage":
+    "استنساخ أي بيئة وتوجيه أي اسم مستعار، لا بيئة الرمز وحدها.",
   "permission.description.schema:write": "النماذج والمكوّنات والحقول والتعدادات.",
   "permission.description.settings:read":
     "اللغات والمعاينات والأدوار ورموز API والـ webhooks والوصول العام إلى API، للقراءة فقط.",
@@ -3257,6 +3259,7 @@ const ar: Messages = {
   "permission.label.content:update": "تغيير المسودات",
   "permission.label.members:manage": "إدارة الأعضاء",
   "permission.label.project:admin": "إدارة المشروع",
+  "permission.label.environments:manage": "إدارة كل البيئات",
   "permission.label.schema:write": "تغيير المخطط",
   "permission.label.settings:read": "رؤية الإعدادات",
   "permission.label.settings:write": "تغيير الإعدادات",

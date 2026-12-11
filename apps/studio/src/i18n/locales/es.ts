@@ -3375,6 +3375,8 @@ const es: Messages = {
   "permission.description.members:manage":
     "Invitar a personas, cambiar sus roles, quitarlas y editar roles personalizados.",
   "permission.description.project:admin": "Eliminar el proyecto y hacer todo lo demás.",
+  "permission.description.environments:manage":
+    "Clonar cualquier entorno y apuntar cualquier alias, no solo el entorno del token.",
   "permission.description.schema:write": "Modelos, componentes, campos y enumeraciones.",
   "permission.description.settings:read":
     "Idiomas, vistas previas, roles, tokens de API, webhooks y acceso público a la API, en solo lectura.",
@@ -3388,6 +3390,7 @@ const es: Messages = {
   "permission.label.content:update": "Cambiar borradores",
   "permission.label.members:manage": "Gestionar miembros",
   "permission.label.project:admin": "Administrar el proyecto",
+  "permission.label.environments:manage": "Gestionar todos los entornos",
   "permission.label.schema:write": "Cambiar el esquema",
   "permission.label.settings:read": "Ver ajustes",
   "permission.label.settings:write": "Cambiar ajustes",

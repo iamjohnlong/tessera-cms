@@ -201,6 +201,24 @@ export const request = internalAction({
 });
 
 /**
+ * Checks a URL and the addresses its host resolves to now, without requesting it: for callers
+ * that send through their own signed client (warehouse exports, lib/sigv4.ts), right before
+ * each request.
+ */
+export const vet = internalAction({
+  args: { url: v.string() },
+  returns: v.union(v.object({ ok: v.literal(true) }), failureV),
+  handler: async (_ctx, { url }) => {
+    try {
+      await vettedAddress(checkRemoteUrl(url).hostname);
+      return { ok: true as const };
+    } catch (error) {
+      return failure(error);
+    }
+  },
+});
+
+/**
  * Downloads a file through the guard and stores it in the deployment's storage (assets.ts
  * `importFromUrl`, MCP `upload_from_url`); the bytes never cross a function boundary, so files
  * up to `maxBytes` (Convex storage's limit) fit.

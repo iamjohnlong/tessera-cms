@@ -3303,6 +3303,8 @@ export const en = {
   "permission.description.members:manage":
     "Invite people, change their roles, remove them, and edit custom roles.",
   "permission.description.project:admin": "Delete the project and do everything else.",
+  "permission.description.environments:manage":
+    "Clone any environment and point any alias, not just the token's own environment.",
   "permission.description.schema:write": "Models, components, fields and enumerations.",
   "permission.description.settings:read":
     "Locales, previews, roles, API tokens, webhooks and public API access, read-only.",
@@ -3316,6 +3318,7 @@ export const en = {
   "permission.label.content:update": "Change drafts",
   "permission.label.members:manage": "Manage members",
   "permission.label.project:admin": "Administer the project",
+  "permission.label.environments:manage": "Manage all environments",
   "permission.label.schema:write": "Change the schema",
   "permission.label.settings:read": "See settings",
   "permission.label.settings:write": "Change settings",

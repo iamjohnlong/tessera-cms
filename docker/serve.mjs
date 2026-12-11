@@ -118,7 +118,14 @@ async function sendResponse(res, response) {
   else res.end();
 }
 
+/** No page may frame the Studio (docs/SECURITY.md "Framing"). */
+const FRAME_HEADERS = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+};
+
 const server = createServer(async (req, res) => {
+  for (const [name, value] of Object.entries(FRAME_HEADERS)) res.setHeader(name, value);
   try {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
     if (
