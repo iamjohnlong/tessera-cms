@@ -9,7 +9,7 @@ flowchart LR
   Edge --> HTTP[Convex HTTP actions: /graphql /api/rest /mcp]
   Frontends -- live SDK WebSocket --> Convex
   HTTP -- one internalQuery per request --> Convex
-  Convex -- Workpool / Workflow / scheduler --> Jobs[Webhooks, CDN purge, search sync, AI agents]
+  Convex -- scheduled functions with retries --> Jobs[Webhooks, CDN purge, search sync, AI agents]
   Convex -- R2 component --> R2[(Object storage)]
   R2 --> Img[imgproxy / Cloudflare Images]
 ```
@@ -87,7 +87,7 @@ stateDiagram-v2
   - Mutations execute inside one `internalMutation`.
 - **REST:** the same engine as GraphQL, behind Hono routes in `convex/http.ts`. An OpenAPI spec is generated from the snapshot.
 - **Live SDK:** public Convex queries (`content.query`) that take a token argument. Clients subscribe over WebSocket and get pushed updates on publish.
-- **Auth for APIs:** API tokens are stored as SHA-256 hashes with prefix lookup. Draft/preview tokens are short-lived JWTs signed by the deployment (`ctx.auth.signJwt`, JWKS at `/.well-known/jwks.json`).
+- **Auth for APIs:** API tokens are stored as SHA-256 hashes with prefix lookup. Draft/preview tokens are short-lived opaque tokens stored the same way, so they can be revoked; MCP clients get tokens through OAuth 2.1 with PKCE.
 - **Caching:**
   - Published GET responses carry `Cache-Control: public, s-maxage=…, stale-while-revalidate=…, stale-if-error=…`, an `ETag`, and `Surrogate-Key`/`Cache-Tag: p:{project} e:{environment} m:{model} entry:{entry}` (`lib/delivery.ts`).
   - Preview and draft responses carry `private, no-store`; token reads are `private` unless the environment lets the edge Worker cache them by token hash.
@@ -101,20 +101,20 @@ stateDiagram-v2
 
 ## Background work
 
-- Webhooks, CDN purges, search sync and AI agent runs go through the Workpool component: retries, backoff, `onComplete` status recording.
-- Long processes (environment clone, imports, big releases) use the Workflow component.
-- Recurring user-defined jobs use the Crons component.
+- Webhooks, CDN purges, search sync and AI agent runs are scheduled functions with their own retry and backoff bookkeeping (attempt counts, next run, final failure state) rather than the Workpool component.
+- Long processes (environment and project clones, imports, big releases, schema maintenance) are self-rescheduling batched mutations with stored progress rather than the Workflow component.
+- Recurring jobs (purges, digests, due exports, heartbeats) are static crons in `convex/crons.ts`; per-agent and per-export schedules are scheduled functions.
 - Per-token limits use the Rate Limiter component.
 
 ## Assets
 
 - Originals are stored in R2 through the R2 component, which provides signed, expiring URLs for private and draft assets. Convex file storage is allowed for small self-hosted installs.
-- Metadata (dimensions, blurhash, EXIF, sha256) is computed in a Node action using sharp.
+- Metadata (dimensions, a low-quality placeholder, EXIF, sha256) is computed at upload; a small EXIF reader in `@tessera/core` removes photo locations, in the Studio first and again on the server for every file however it arrived.
 - Transforms are served by imgproxy or Cloudflare Images behind signed URLs.
 
 ## Collaboration
 
-- Presence uses the Presence component.
+- Presence uses Tessera's own presence table with a purge cron.
 - Rich-text co-editing uses the ProseMirror Sync component (OT, Tiptap). Snapshots are copied into `entryDocuments` on save and publish.
 - Structured fields use per-field patch mutations with optimistic updates. OCC serializability resolves races.
 

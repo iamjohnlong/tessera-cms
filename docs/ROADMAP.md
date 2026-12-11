@@ -39,13 +39,13 @@ Everything below is built, except email notifications (COL-05 email), which are 
 8. **Schema-as-code and import:** CLI with pull/plan/apply (ENV-04), import/export and importers (ENV-08).
 9. **Ops and DX:**
    - Docker Compose self-host, backups (OPS-01, 02).
-   - `@tessera/client`, GraphiQL playground, TanStack Start starter, docs site (DX-01..03, DX-05).
+   - `@tessera/client`, a GraphiQL-style playground, starters for TanStack Start, Next.js, Astro, SvelteKit and Nuxt, docs site (DX-01..03, DX-05).
 
 **Exit criteria:** a TanStack Start starter site reads published content via GraphQL, and the preview updates live while editing in the Studio.
 
 ## P2 — Hygraph parity (and past it) (done)
 
-Every item below is built. Known limits are listed in each feature's doc (for example [VARIANTS.md](./VARIANTS.md), [SEMANTIC-SEARCH.md](./SEMANTIC-SEARCH.md), [COLLABORATION.md](./COLLABORATION.md) and [SECURITY.md](./SECURITY.md)).
+Every item below is built, and every P0–P2 feature ID was audited against the code afterwards; the gaps that audit found are closed. Known limits are listed in each feature's doc (for example [VARIANTS.md](./VARIANTS.md), [SEMANTIC-SEARCH.md](./SEMANTIC-SEARCH.md), [COLLABORATION.md](./COLLABORATION.md) and [SECURITY.md](./SECURITY.md)).
 
 - **Modeling:** taxonomies, hierarchies, conditional fields, schema import, schema lint (MOD-07, 12, 14, 16, 17). Remote fields and external references (FT-18, FT-21).
 - **Publishing:** custom stages, scheduling, releases, scheduled view, version diff/restore, trash, Content Freeze, find/replace, dashboard (PUB-02, 04, 05, 07; ED-08..13).

@@ -38,7 +38,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 | ----- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
 | FT-01 | String             | single line                                                                                                                 | H        | P0                                               |
 | FT-02 | Text               | multi-line                                                                                                                  | H        | P0                                               |
-| FT-03 | Markdown           | MDX-capable                                                                                                                 | H        | P0                                               |
+| FT-03 | Markdown           | stored and delivered as text; MDX source passes through unchanged                                                           | H        | P0                                               |
 | FT-04 | Slug               | source field (P0); templates from other fields, including related fields via dot paths (P1); unique                         | H        | P0 / P1                                          |
 | FT-05 | Rich text          | ProseMirror/Tiptap JSON; API output as AST, HTML, Markdown and plain text; embeds of entries, assets and components; tables | H, S, PL | P0 (storage), P1 (editor + outputs)              |
 | FT-06 | Integer, Float     |                                                                                                                             | H        | P0                                               |
@@ -93,7 +93,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **COL-02 (P2):** real-time co-editing of rich text via the Convex ProseMirror Sync component (OT). Structured fields use field-level patches with live updates. Origin: S, N (all on reactive Convex).
 - **COL-03 (P1):** comments on entries and on individual fields, with @mentions and resolve. Origin: H, C, SB.
 - **COL-04 (P2):** tasks and assignments with due dates. Origin: S, C.
-- **COL-05 (P1):** notifications: in-app (live) and email (Resend component), plus a Slack app in P3. Origin: N.
+- **COL-05 (P1):** notifications: in-app (live) and email (Resend, or a signed webhook relay for self-hosted SMTP), with per-kind preferences, batching and a daily digest; plus a Slack app in P3. Origin: N.
 - **COL-06 (P2):** activity feed per entry, model and project. Origin: N.
 
 ## 6. Localization
@@ -126,7 +126,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **WF-02 (P2):** workflow step transitions fire webhooks and automations. Origin: H.
 - **WF-03 (P3):** AI agent steps inside workflows (translate, SEO review, compliance check) that produce reviewable suggestions. Origin: H, K.
 - **WF-04 (P3):** due dates and SLAs on workflow steps, with reminders. Origin: N.
-- **WF-05 (P3):** language-specific workflows. Origin: SB.
+- **WF-05 (P3):** language-specific workflows. Built early as part of L10N-07: a workflow can move each locale on its own and have locale-only steps. Origin: SB.
 - **WF-06 (P2):** Brand Kit: voice, tone, glossary, banned terms and style rules. AI output must follow it, and it is also used to lint human-written content. Origin: CS, N (applied to human content).
 
 ## 9. Permissions, auth & security
@@ -200,7 +200,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - Remote fields templated with `{{doc.field}}`.
   - Origin: H.
 - **FED-02 (P2):** top-level remote fields and a commerce preset (Shopify, commercetools, Stripe). Origin: H.
-- **FED-03 (P2):** caching of remote responses (Action Cache component) with TTL, stale-if-error and per-source rate limits. Origin: N.
+- **FED-03 (P2):** caching of remote responses (Tessera's own cache table) with TTL, stale-if-error and per-source rate limits. Origin: N.
 - **FED-04 (P3):** remote references with a picker UI, browsing external records inside the editor. Origin: C.
 - **FED-05 (P3):** cross-project references and shared content libraries. Origin: S (cross-dataset), SB.
 
@@ -211,7 +211,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - Storage on Cloudflare R2 via the R2 component, or Convex storage for small installs.
   - Multipart uploads of large files.
   - Origin: H, PL.
-- **AST-02 (P1):** metadata: dimensions, mime, size, sha256 (duplicate detection), blurhash/LQIP, dominant colors, EXIF. Localized alt text and title. Origin: S, DA.
+- **AST-02 (P1):** metadata: dimensions, mime, size, sha256 (duplicate detection), a low-quality image placeholder (LQIP, used instead of blurhash so frontends need no decoder), dominant colors, EXIF with locations removed on upload by default. Localized alt text and title. Origin: S, DA.
 - **AST-03 (P1):** image transforms via a URL API: resize, crop, focal point, format (AVIF/WebP), quality, DPR, blur. Uses an imgproxy or Cloudflare Images adapter, signed, with a source-size cap. Origin: H, S.
 - **AST-04 (P2):** folders, tags, saved searches, usage ("where used"), and replacing the file while keeping its URL. Origin: PL, ST, H.
 - **AST-05 (P2):** private and draft assets served through expiring signed URLs. Origin: C (embargoed assets).
@@ -223,7 +223,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 ## 14. Preview & visual editing
 
 - **PRV-01 (P1):** preview URL templates per model (`https://site/{slug}?locale={locale}`), with multiple frontends. Origin: H.
-- **PRV-02 (P1):** draft-mode tokens: short-lived JWTs signed by the deployment (`ctx.auth.signJwt`), and shareable preview links that expire. Origin: N.
+- **PRV-02 (P1):** draft-mode tokens: short-lived, hashed preview tokens issued by the deployment (opaque tokens, not JWTs, so they can be revoked), and shareable preview links that expire. Origin: N.
 - **PRV-03 (P1):** side-by-side live preview with device sizes. Draft edits stream into the preview instantly over Convex subscriptions. Origin: H, DA, N.
 - **PRV-04 (P2):** click-to-edit visual editing:
   - Stega-encoded content source maps, compatible with Vercel Content Link.
@@ -338,7 +338,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 
 - **DX-01 (P1):** framework starters: TanStack Start (first), Next.js, Astro, SvelteKit, Nuxt. Origin: H, PR.
 - **DX-02 (P1):** `@tessera/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
-- **DX-03 (P1):** API playground (GraphiQL) in the Studio, with token picker and saved queries. Origin: H.
+- **DX-03 (P1):** API playground in the Studio (GraphiQL-style, built on the Studio's own editor), with a token picker and saved queries. Origin: H.
 - **DX-04 (P2):** webhook signature verify helper and local webhook tunnel (`tessera listen`). Origin: H, N.
 - **DX-05 (P1):** documentation site, `llms.txt`, examples. Origin: C.
 
