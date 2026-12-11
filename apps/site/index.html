@@ -123,7 +123,7 @@
             <a
               href="{{DOCS_URL}}/self-hosting"
               class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-colors hover:bg-indigo-500"
-              >Self-host it in minutes</a
+              >Self-host it with Docker</a
             >
             <a
               href="{{REPO_URL}}"
@@ -174,49 +174,111 @@
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg></span>
               <h3 class="mt-5 font-semibold">Visual schema builder</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Models, reusable components, modular blocks and enumerations. Drag fields into place, group them into tabs, and see every relationship on a graph.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Models, components, modular blocks, enumerations, taxonomies and page hierarchies. Two-way references, conditional fields, drag-and-drop ordering, and a graph of every relationship.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></svg></span>
-              <h3 class="mt-5 font-semibold">Schema as code</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Keep <code class="font-mono text-[0.8125rem]">tessera.config.ts</code> in git. <code class="font-mono text-[0.8125rem]">pull</code>, <code class="font-mono text-[0.8125rem]">plan</code>, <code class="font-mono text-[0.8125rem]">apply</code>: stale plans are refused, deletes need confirmation, renames keep content.</p>
+              <h3 class="mt-5 font-semibold">Schema as code, with migrations</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Keep <code class="font-mono text-[0.8125rem]">tessera.config.ts</code> in git. <code class="font-mono text-[0.8125rem]">pull</code>, <code class="font-mono text-[0.8125rem]">plan</code>, <code class="font-mono text-[0.8125rem]">apply</code>: stale plans are refused, deletes need confirmation, renames keep content. Content migration scripts have a dry run.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" /></svg></span>
               <h3 class="mt-5 font-semibold">AI that asks first</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">The Copilot designs schemas from a sentence, a JSON sample or another CMS's export, and works on the page you have open. Schema changes wait for your review.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">The Copilot designs schemas from a sentence, a JSON sample or another CMS's export. Content agents translate, summarize, tag and check SEO, and every change waits for a field-by-field review. Budgets cap usage per project.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg></span>
               <h3 class="mt-5 font-semibold">Real-time collaboration</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">See who's editing, comment on an entry or a single field with @mentions, get notified live. Drafts save themselves and keep a history.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">See who's editing, write rich text together, comment on an entry or a single field with @mentions, assign tasks with due dates, and get notified in the app or by email.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" /></svg></span>
               <h3 class="mt-5 font-semibold">Unlimited locales</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Field-level localization with fallback chains, publishing per locale, side-by-side compare, AI translation with your glossary and voice, and right-to-left editing.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Field-level localization with fallback chains and publishing per locale. AI translation with your glossary, XLIFF and CSV files for translation vendors, a translation memory, and right-to-left editing.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg></span>
               <h3 class="mt-5 font-semibold">GraphQL, REST and live</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">A generated GraphQL API with mutations, REST with an OpenAPI spec, live subscriptions over WebSockets, and an MCP server for AI agents.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">A generated GraphQL API with Relay connections, filters across references and nested mutations. REST with an OpenAPI spec, live subscriptions, generated TypeScript types, and a Management API with its own SDK.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-500/10 dark:text-cyan-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" /><circle cx="12" cy="12" r="3" /></svg></span>
-              <h3 class="mt-5 font-semibold">Drafts and previews</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Edit drafts, publish when ready, keep every published version. Preview drafts on your own site, and share expiring preview links.</p>
+              <h3 class="mt-5 font-semibold">Publishing on your terms</h3>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Custom stages, scheduled publishing, releases that go live together, and review workflows per model or per locale. Every publish keeps a version you can compare and restore.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/10 dark:text-fuchsia-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" /></svg></span>
               <h3 class="mt-5 font-semibold">Assets</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Drop or paste files, duplicates are stored once. Focal points, image transforms in the API, blur placeholders, and AI-written alt text.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Folders, tags and where-used. Image transforms in the API, focal points and AI alt text. Private files behind expiring signed URLs, storage on Cloudflare R2, and photo locations removed on upload.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-500/15 dark:text-zinc-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></svg></span>
               <h3 class="mt-5 font-semibold">Security built in</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Custom roles, a full audit log with export, passkeys and OAuth sign-in, scoped API tokens, rate limits and opt-in public access per model.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Custom roles, content and field-level permissions, SSO over OpenID Connect or SAML with SCIM, passkeys, scoped API tokens, row-level security and an audit log you can export.</p>
             </li>
           </ul>
+          <h3 class="mt-16 text-sm font-semibold text-brand">Also in the box</h3>
+          <dl class="mt-6 grid gap-x-8 gap-y-8 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt class="font-semibold">Visual editing</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">Click a text on your site to open its field. Draft edits stream into a side-by-side preview.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">Environments</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">Clone an environment, diff its schema, and promote it by switching an alias. Switch back to roll back.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">Apps and webhooks</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">Sandboxed Studio apps on the App SDK, custom validators that run on the server, and signed webhooks with payload templates.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">MCP for agents</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">An MCP server with OAuth consent and access levels. Agents get the same permissions as people, and land in the audit log.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">Caching and search</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">Cache headers and an optional edge Worker that purges on publish. Full-text and semantic search, or sync to Meilisearch, Typesense or Algolia.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">Remote content and variants</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">Fields that read from your REST and GraphQL sources, and per-segment variants of an entry for personalization.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">Operations</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">Usage and health pages, structured logs, OpenTelemetry, backups, and data export to S3-compatible storage.</dd>
+            </div>
+            <div>
+              <dt class="font-semibold">A Studio in four languages</dt>
+              <dd class="mt-1.5 leading-relaxed text-muted">English, German, Spanish and Arabic, in light and dark, with your own logo and colors.</dd>
+            </div>
+          </dl>
+          <div id="roadmap" class="mt-16 scroll-mt-24 rounded-2xl border border-dashed border-line p-6">
+            <h3 class="font-semibold">On the roadmap</h3>
+            <p class="mt-1 text-sm text-muted">Not built yet. Everything above is.</p>
+            <ul class="mt-5 flex flex-wrap gap-2 text-sm text-muted">
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Computed fields</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Video field and streaming</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Offline editing</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">AI workflow steps</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Workflow SLAs</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Static export</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Historical preview</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Site search API</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Remote reference picker</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Cross-project references</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Asset versioning</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Shared asset library</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Agent Builder</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Agent Skills</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Automations builder</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Sandboxed functions</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">App marketplace</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">A/B experiments</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Rule-based delivery</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Multi-tenant cloud</li>
+              <li class="rounded-full border border-line bg-surface px-3 py-1">Slack app</li>
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -301,10 +363,11 @@ Applied: blog/main is at schema version 42.</pre>
               the moment an editor publishes: no polling, no cache to purge, no webhook relay.
             </p>
             <ul class="mt-8 space-y-3 text-sm">
-              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">GraphQL</span> <span class="text-muted">generated from your schema, with filters, sorting, locales with fallbacks and mutations.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">GraphQL</span> <span class="text-muted">generated from your schema: Relay connections, filters across references, locales with fallbacks and nested mutations.</span></span></li>
               <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">REST</span> <span class="text-muted">with a generated OpenAPI 3.1 document for every environment.</span></span></li>
-              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Live client</span> <span class="text-muted">for TypeScript: one call for a result, one for a subscription.</span></span></li>
-              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Webhooks and MCP</span> <span class="text-muted">for everything else: signed webhooks with retries, and an MCP server for AI agents.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Live client</span> <span class="text-muted">for TypeScript: one call for a result, one for a subscription, with types generated from your schema.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Management API</span> <span class="text-muted">and SDK for schema, locales, roles, webhooks and tokens.</span></span></li>
+              <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><span class="font-medium">Webhooks and MCP</span> <span class="text-muted">for everything else: signed webhooks with payload templates and retries, and an MCP server with OAuth for AI agents.</span></span></li>
             </ul>
           </div>
           <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
@@ -346,6 +409,8 @@ tessera.<span class="f">subscribe</span>(
                 <li>⌘K to jump anywhere, star the entries you use most</li>
                 <li>Saved views with filters, columns and bulk actions</li>
                 <li>AI Assist on any text field: shorten, expand, fix, SEO titles</li>
+                <li>Click a text in the preview of your site to open its field</li>
+                <li>Compare versions field by field, and restore one field or all</li>
               </ul>
             </div>
             <figure class="overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-xl shadow-indigo-950/5 dark:shadow-black/40">
@@ -392,16 +457,17 @@ tessera.<span class="f">subscribe</span>(
                 </tr>
               </thead>
               <tbody class="divide-y divide-line">
-                <tr><th scope="row" class="px-5 py-3.5 font-medium">License</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">MIT, open source</td><td class="px-5 py-3.5 text-muted">Proprietary</td></tr>
-                <tr><th scope="row" class="px-5 py-3.5 font-medium">Self-hosting</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Docker Compose or Convex Cloud</td><td class="px-5 py-3.5 text-muted">Not available</td></tr>
-                <tr><th scope="row" class="px-5 py-3.5 font-medium">Price of every feature</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">$0, you pay for hosting</td><td class="px-5 py-3.5 text-muted">Enterprise contract</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">License and price</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">MIT, open source, $0 plus your hosting</td><td class="px-5 py-3.5 text-muted">Hobby free, Growth from $199 a month, Enterprise by contract</td></tr>
                 <tr><th scope="row" class="px-5 py-3.5 font-medium">Locales</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">2 / 3 / 80, then $150 a month each</td></tr>
                 <tr><th scope="row" class="px-5 py-3.5 font-medium">Models / components</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">20 / 40 / 500 and 10 / 20 / 150</td></tr>
                 <tr><th scope="row" class="px-5 py-3.5 font-medium">Version history</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Kept forever</td><td class="px-5 py-3.5 text-muted">0 / 14 / 365 days</td></tr>
                 <tr><th scope="row" class="px-5 py-3.5 font-medium">Webhooks / API tokens</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">5–100 / 3–30</td></tr>
                 <tr><th scope="row" class="px-5 py-3.5 font-medium">Custom roles</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Included</td><td class="px-5 py-3.5 text-muted">Enterprise only</td></tr>
                 <tr><th scope="row" class="px-5 py-3.5 font-medium">Audit log</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Included, kept forever, exportable</td><td class="px-5 py-3.5 text-muted">Enterprise only, 90 days</td></tr>
-                <tr><th scope="row" class="px-5 py-3.5 font-medium">Scheduling, releases, workflows, SSO</th><td class="px-5 py-3.5 text-muted">On the roadmap, free when they land</td><td class="px-5 py-3.5 text-muted">Enterprise only</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Scheduling, workflows, variants, SSO</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Included</td><td class="px-5 py-3.5 text-muted">Enterprise only</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Content stages</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">2 / 2 / 5</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Environments</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">Unlimited</td><td class="px-5 py-3.5 text-muted">1 / 2 / 10</td></tr>
+                <tr><th scope="row" class="px-5 py-3.5 font-medium">Release size</th><td class="px-5 py-3.5 font-medium text-emerald-700 dark:text-emerald-400">About 500 entries at once, more in batches</td><td class="px-5 py-3.5 text-muted">50 items</td></tr>
               </tbody>
             </table>
           </div>
@@ -488,8 +554,8 @@ Every entry is valid. Nothing was changed (dry run).</pre>
           </p>
           <ul class="mx-auto mt-10 grid max-w-2xl gap-x-8 gap-y-3 text-left text-sm sm:grid-cols-2">
             <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Unlimited projects, models, locales and users</li>
-            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Custom roles and a full audit log</li>
-            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Copilot, AI Assist and translation</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Custom roles, SSO and a full audit log</li>
+            <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Copilot, content agents and translation</li>
             <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>GraphQL, REST, live client and MCP</li>
             <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Version history kept forever</li>
             <li class="flex gap-3"><svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Import, export and backups</li>
@@ -504,7 +570,7 @@ Every entry is valid. Nothing was changed (dry run).</pre>
           <div class="mt-10 divide-y divide-line rounded-2xl border border-line bg-surface">
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Is Tessera ready for production?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
-              <p class="mt-3 text-sm leading-relaxed text-muted">Tessera is young. Its first full release covers modeling, editing, collaboration, localization, the content APIs, AI and self-hosting. Scheduling, releases, workflows and SSO come next. Try it on a real project, and keep backups, which are one command.</p>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Tessera is young. It covers modeling, editing, collaboration, localization, scheduling, releases and workflows, the content APIs, permissions and SSO, AI and self-hosting. What isn't built yet is listed under <a href="#roadmap" class="font-medium text-brand">On the roadmap</a>. Try it on a real project, and keep backups, which are one command.</p>
             </details>
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">What is Convex, and do I need an account?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
@@ -512,11 +578,11 @@ Every entry is valid. Nothing was changed (dry run).</pre>
             </details>
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Does the AI change my content on its own?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
-              <p class="mt-3 text-sm leading-relaxed text-muted">No. Schema changes from the Copilot are proposals that wait for review. On the page, it asks before pressing anything. Translations and AI Assist suggestions are reviewed field by field before they're applied.</p>
+              <p class="mt-3 text-sm leading-relaxed text-muted">No. Schema changes from the Copilot are proposals that wait for review. On the page, it asks before pressing anything. Translations, AI Assist suggestions and content agent runs are reviewed field by field before they're applied, and agents can't publish or delete without approval.</p>
             </details>
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Which frontend frameworks does it work with?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
-              <p class="mt-3 text-sm leading-relaxed text-muted">Any of them. Use GraphQL or REST from any language, or the TypeScript client for live updates. The repository includes a TanStack Start starter site with drafts and previews wired up.</p>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Any of them. Use GraphQL or REST from any language, or the TypeScript client for live updates. There are starters for TanStack Start, Next.js, Astro, SvelteKit and Nuxt.</p>
             </details>
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Can I move from Contentful, Sanity or Hygraph?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
@@ -531,7 +597,7 @@ Every entry is valid. Nothing was changed (dry run).</pre>
         <div aria-hidden="true" class="glow pointer-events-none absolute inset-0 rotate-180"></div>
         <div class="relative mx-auto max-w-3xl px-5 text-center sm:px-8">
           <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Own your content platform</h2>
-          <p class="mt-4 text-lg text-muted">From clone to your first published entry in minutes.</p>
+          <p class="mt-4 text-lg text-muted">Clone the repository, run one script, and publish your first entry.</p>
           <div class="mt-8 flex flex-wrap justify-center gap-3">
             <a href="{{DOCS_URL}}/self-hosting" class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-colors hover:bg-indigo-500">Get started</a>
             <a href="{{DOCS_URL}}/" class="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold shadow-xs transition-colors hover:bg-canvas">Read the docs</a>
