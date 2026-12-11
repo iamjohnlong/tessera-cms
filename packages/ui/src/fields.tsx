@@ -1,7 +1,12 @@
 import type { JSX } from "@solidjs/web";
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/solid/checkbox";
 import { DateInput } from "@ui-sdk/solid/date-input";
-import { DatePicker, DatePickerInput, DatePickerTrigger } from "@ui-sdk/solid/date-picker";
+import {
+  DatePicker,
+  DatePickerContent,
+  DatePickerInput,
+  DatePickerTrigger,
+} from "@ui-sdk/solid/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/solid/field";
 import { Input } from "@ui-sdk/solid/input";
 import {
@@ -256,6 +261,8 @@ export function DateField(
           <DatePickerInput />
           <DatePickerTrigger aria-label={withLabel(uiStrings().chooseLabel, props.label)} />
         </div>
+        {/* Empty, it renders the calendar the trigger opens. */}
+        <DatePickerContent />
       </DatePicker>
     </FieldShell>
   );

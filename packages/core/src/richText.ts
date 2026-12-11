@@ -67,6 +67,7 @@ const NODE_TYPES: Record<string, AttrCheck | null> = {
   table: null,
   tableRow: null,
   tableHeader: cellAttrs,
+  tableCell: cellAttrs,
   embed: (attrs) =>
     typeof attrs.entryId === "string" && attrs.entryId.length > 0
       ? null

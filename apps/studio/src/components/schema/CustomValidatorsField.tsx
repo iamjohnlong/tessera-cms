@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import { MultiSelectField, Skeleton } from "@tessera/ui";
-import { Loading } from "solid-js";
+import { Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
@@ -43,17 +43,21 @@ function ValidatorPicker(props: { value: string[]; onChange: (value: string[]) =
     convexQuery(api.validators.list, { environmentId: workspace().environment._id }),
   );
   return (
-    <MultiSelectField
-      label={t("common.validators")}
-      placeholder={
-        validators.data.length > 0 ? t("common.none") : t("customValidatorsField.noValidatorsYet")
-      }
-      options={validators.data.map((validator) => ({
-        value: validator.validatorId,
-        label: validator.name,
-      }))}
-      value={props.value}
-      onValueChange={props.onChange}
-    />
+    <Show when={validators.data}>
+      {(list) => (
+        <MultiSelectField
+          label={t("common.validators")}
+          placeholder={
+            list().length > 0 ? t("common.none") : t("customValidatorsField.noValidatorsYet")
+          }
+          options={list().map((validator) => ({
+            value: validator.validatorId,
+            label: validator.name,
+          }))}
+          value={props.value}
+          onValueChange={props.onChange}
+        />
+      )}
+    </Show>
   );
 }

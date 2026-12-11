@@ -583,6 +583,10 @@ export function RichTextEditor(props: {
     if (!slashMenu) return;
     if (state && !slashMenu.matches(":popover-open")) slashMenu.showPopover();
     if (!state && slashMenu.matches(":popover-open")) slashMenu.hidePopover();
+    // Arrow keys move the highlight past the menu's scroll height; keep it in view.
+    slashMenu
+      .querySelector('[role="option"][aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
   });
 
   // Errors inside embedded components (`body.components[n].x`) show on their cards: the count
@@ -750,7 +754,18 @@ export function RichTextEditor(props: {
                   <Icon name="link" />
                 </PopoverTrigger>
                 <PopoverContent class="w-80">
-                  <div class="flex flex-col gap-3">
+                  {/* Enter in the URL applies it, like the button; a form can't nest in the
+                      entry form this editor may sit in. */}
+                  <fieldset
+                    class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) {
+                        return;
+                      }
+                      event.preventDefault();
+                      applyLink();
+                    }}
+                  >
                     <PopoverTitle class="text-sm font-semibold">
                       {t("richTextEditor.link")}
                     </PopoverTitle>
@@ -778,7 +793,7 @@ export function RichTextEditor(props: {
                         {t("common.apply")}
                       </Button>
                     </div>
-                  </div>
+                  </fieldset>
                 </PopoverContent>
               </Popover>
             </div>

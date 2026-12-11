@@ -256,6 +256,21 @@ body {
     margin-inline-end: calc(var(--ui-spacing) * 1);
   }
 
+  /*
+   * The calendar an empty `DatePickerContent` renders wraps its previous/heading/next row in a
+   * plain div, while ui-sdk's grid expects them as direct children, and its buttons hold a
+   * text chevron next to the drawn one. The row joins the grid; only the drawn chevron shows.
+   */
+  [data-slot="date-picker-content"] > div:has(> [data-slot="calendar-heading"]) {
+    display: contents;
+  }
+  [data-slot="date-picker-content"] [data-slot="calendar-heading"] {
+    text-align: center;
+  }
+  :is([data-slot="calendar-previous"], [data-slot="calendar-next"]):not(:has(svg)) {
+    font-size: 0;
+  }
+
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
     border-color: var(--ui-border);
     border-radius: 0.875rem;

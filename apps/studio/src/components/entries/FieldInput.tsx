@@ -2,7 +2,12 @@ import type { JSX } from "@solidjs/web";
 import { type FieldDef, jsonSchemaIssues, slugTemplateToApiIds } from "@tessera/core";
 import { Icon } from "@tessera/ui";
 import { DateInput } from "@ui-sdk/solid/date-input";
-import { DatePicker, DatePickerInput, DatePickerTrigger } from "@ui-sdk/solid/date-picker";
+import {
+  DatePicker,
+  DatePickerContent,
+  DatePickerInput,
+  DatePickerTrigger,
+} from "@ui-sdk/solid/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/solid/field";
 import { Input } from "@ui-sdk/solid/input";
 import {
@@ -426,20 +431,37 @@ export function FieldInput(props: {
               />
             </Match>
             <Match when={widget() === "number"}>
+              {/* A Number Input snaps a typed value to its step grid, so a float gets a step
+                  finer than any value an editor types (19.99 stays 19.99) and no step buttons,
+                  which would move it by that step. */}
               <NumberInput
                 value={typeof props.value === "number" ? props.value : null}
                 onValueChange={(value) => props.onValueChange(value)}
-                step={props.field.type === "int" ? 1 : undefined}
+                step={props.field.type === "int" ? 1 : 1e-9}
+                largeStep={props.field.type === "int" ? undefined : 1}
                 required={props.field.required}
               >
-                <NumberInputGroup class="max-w-56">
-                  <NumberInputDecrement
-                    aria-label={t("fieldInput.decrease", { displayName: props.field.displayName })}
+                {/* Fit to the controls: a wider group draws its shadow past them. */}
+                <NumberInputGroup class="w-fit max-w-56">
+                  <Show when={props.field.type === "int"}>
+                    <NumberInputDecrement
+                      aria-label={t("fieldInput.decrease", {
+                        displayName: props.field.displayName,
+                      })}
+                    />
+                  </Show>
+                  <NumberInputControl
+                    class={
+                      props.field.type === "int" ? undefined : "w-40 rounded-lg px-3 text-start"
+                    }
                   />
-                  <NumberInputControl />
-                  <NumberInputIncrement
-                    aria-label={t("fieldInput.increase", { displayName: props.field.displayName })}
-                  />
+                  <Show when={props.field.type === "int"}>
+                    <NumberInputIncrement
+                      aria-label={t("fieldInput.increase", {
+                        displayName: props.field.displayName,
+                      })}
+                    />
+                  </Show>
                 </NumberInputGroup>
               </NumberInput>
             </Match>
@@ -459,6 +481,8 @@ export function FieldInput(props: {
                     aria-label={t("fieldInput.choose", { displayName: props.field.displayName })}
                   />
                 </div>
+                {/* Empty, it renders the calendar the trigger opens. */}
+                <DatePickerContent />
               </DatePicker>
             </Match>
             <Match when={widget() === "datetime"}>

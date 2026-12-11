@@ -197,8 +197,7 @@ export function slashCommands(options: {
             const needle = query.toLowerCase();
             return options
               .items()
-              .filter((item) => `${item.title} ${item.keywords}`.toLowerCase().includes(needle))
-              .slice(0, 12);
+              .filter((item) => `${item.title} ${item.keywords}`.toLowerCase().includes(needle));
           },
           command: ({ editor, range, props }) => props.run(editor, range),
           render: () => ({
