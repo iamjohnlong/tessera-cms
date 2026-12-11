@@ -637,7 +637,7 @@ export async function scheduleRelease(
   runAt: number,
   timezone: string | undefined,
 ): Promise<void> {
-  await assertRunnable(ctx, release);
+  await assertRunnable(ctx, release, actorId);
   checkRunAt(runAt);
   if (release.status === "scheduled" && release.jobId) await ctx.scheduler.cancel(release.jobId);
   const jobId = await ctx.scheduler.runAt(runAt, internal.releases.execute, {

@@ -1,3 +1,4 @@
+import { csvCell } from "@tessera/core";
 import { type PaginationResult, paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { api } from "./_generated/api";
@@ -165,9 +166,6 @@ export const actors = query({
 
 /** The most rows one export holds; narrow the filters for more. */
 const EXPORT_LIMIT = 20_000;
-
-const csvCell = (value: string) =>
-  /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
 /**
  * The filtered activity as a file: CSV (details as JSON) or JSON Lines, in the same columns as

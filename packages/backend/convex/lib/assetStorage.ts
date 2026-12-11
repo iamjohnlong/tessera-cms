@@ -1,4 +1,4 @@
-import { GetObjectCommand, UploadPartCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, UploadPartCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { R2 } from "@convex-dev/r2";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -13,9 +13,11 @@ import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import type { StorageBackend } from "./assetStorageSchema";
+import { contentDisposition, isInlineSafe } from "./fileHeaders";
 import {
   abortMultipartUpload,
   completeMultipartUpload,
+  copyObject,
   createMultipartUpload,
   listUploadParts,
   uploadPart,
@@ -185,10 +187,11 @@ async function objectUrl(
     new GetObjectCommand({
       Bucket: bucket(),
       Key: objectKey,
+      // Inline (and typed) only for safe types; anything else downloads (lib/assetUrls.ts).
       ...(inline
         ? {
-            ResponseContentType: inline.mimeType,
-            ResponseContentDisposition: `inline; filename*=UTF-8''${encodeURIComponent(inline.fileName)}`,
+            ...(isInlineSafe(inline.mimeType) ? { ResponseContentType: inline.mimeType } : {}),
+            ResponseContentDisposition: contentDisposition(inline.mimeType, inline.fileName),
           }
         : {}),
     }),
@@ -215,19 +218,42 @@ export async function fileUrl(
   return await objectUrl(ref.objectKey, options.ttlSeconds ?? 3600, options.inline);
 }
 
-/** A presigned PUT for a whole file. */
-export async function presignPut(objectKey: string): Promise<string> {
-  return (await r2().generateUploadUrl(objectKey)).url;
+/** How long a presigned upload URL (whole file or part) can be started: 5 minutes. */
+const UPLOAD_URL_SECONDS = 300;
+
+/**
+ * A presigned PUT for a whole file of exactly `file.size` bytes and `file.contentType`, both
+ * signed in, valid 5 minutes. The client must send that Content-Type. `finish` copies the
+ * object to a key no URL points at (assetUploads.ts), so the URL can't change a committed file.
+ */
+export async function presignPut(
+  objectKey: string,
+  file: { size: number; contentType: string },
+): Promise<string> {
+  return await getSignedUrl(
+    r2().client,
+    new PutObjectCommand({
+      Bucket: bucket(),
+      Key: objectKey,
+      ContentLength: file.size,
+      ContentType: file.contentType,
+    }),
+    { expiresIn: UPLOAD_URL_SECONDS, signableHeaders: new Set(["content-length", "content-type"]) },
+  );
 }
 
-/** Presigned URLs for parts of a multipart upload, valid an hour. */
+/**
+ * Presigned URLs for parts of a multipart upload, each signed with its exact size, valid 5
+ * minutes (the Studio asks for a part's URL right before sending it). Completing the upload
+ * ends it, so part URLs can't change the finished object.
+ */
 export async function presignParts(
   objectKey: string,
   multipartId: string,
-  partNumbers: readonly number[],
+  parts: readonly { partNumber: number; size: number }[],
 ): Promise<{ partNumber: number; url: string }[]> {
   return await Promise.all(
-    partNumbers.map(async (partNumber) => ({
+    parts.map(async ({ partNumber, size }) => ({
       partNumber,
       url: await getSignedUrl(
         r2().client,
@@ -236,11 +262,22 @@ export async function presignParts(
           Key: objectKey,
           UploadId: multipartId,
           PartNumber: partNumber,
+          ContentLength: size,
         }),
-        presignOptions(3600),
+        { expiresIn: UPLOAD_URL_SECONDS, signableHeaders: new Set(["content-length"]) },
       ),
     })),
   );
+}
+
+/** Copies an object of the bucket to `destinationKey` (server-side) and deletes the source. */
+export async function moveObject(
+  ctx: ActionCtx,
+  sourceKey: string,
+  destinationKey: string,
+): Promise<void> {
+  await copyObject(sourceKey, destinationKey);
+  await r2().deleteObject(ctx, sourceKey);
 }
 
 /** The parts a multipart upload has received so far, by number; null once it's gone. */
@@ -346,11 +383,14 @@ export async function copyFile(
     const blob = await ctx.storage.get(ref.storageId);
     if (!blob) return null;
     const objectKey = newObjectKey(file.fileName);
-    const response = await fetch(await presignPut(objectKey), {
-      method: "PUT",
-      headers: { "Content-Type": file.mimeType },
-      body: blob,
-    });
+    const response = await fetch(
+      await presignPut(objectKey, { size: blob.size, contentType: file.mimeType }),
+      {
+        method: "PUT",
+        headers: { "Content-Type": file.mimeType },
+        body: blob,
+      },
+    );
     if (!response.ok) throw new Error(`The bucket answered ${response.status}`);
     await r2().syncMetadata(ctx, objectKey);
     return { objectKey };

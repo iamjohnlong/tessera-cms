@@ -35,7 +35,7 @@ export function registerScimRoutes(http: HttpRouter) {
     const authorization = request.headers.get("Authorization") ?? "";
     const token = /^bearer\s+/i.test(authorization) ? authorization.replace(/^bearer\s+/i, "") : "";
     if (!token) return scimError(new ScimError(401, "Send a SCIM token as a Bearer token"));
-    const limited = await limitContentRequest(ctx, request, token.trim());
+    const limited = await limitContentRequest(ctx, request, token.trim(), undefined, true);
     if (limited) {
       const response = scimError(new ScimError(429, "Too many requests", "tooMany"));
       response.headers.set("Retry-After", String(Math.ceil(limited.retryAfterMs / 1000)));

@@ -159,6 +159,68 @@ describe("uploads to R2", () => {
     expect(s3.objects.size).toBe(1);
   });
 
+  it("signs size, type and a short expiry into upload URLs, and commits a copy", async () => {
+    const { t, owner, environmentId } = await setup();
+    const started = await owner.action(api.assetUploads.start, {
+      environmentId,
+      fileName: "note.txt",
+      contentType: "text/plain",
+      size: 100,
+    });
+    if (started.method !== "put") throw new Error("expected one PUT");
+    const url = new URL(started.url);
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
+    expect(url.searchParams.get("X-Amz-SignedHeaders")?.split(";")).toEqual(
+      expect.arrayContaining(["content-length", "content-type"]),
+    );
+    await s3.put(started.url, fileOf(100), "text/plain");
+    const { assetId } = await owner.action(api.assetUploads.finish, { uploadId: started.uploadId });
+    const row = await owner.query(api.assets.get, { assetId });
+    const committedKey = (await t.run(async (ctx) => await ctx.db.get(assetId)))?.objectKey ?? "";
+    expect(committedKey).toMatch(/note\.txt$/);
+    expect(new URL(started.url).pathname).not.toContain(committedKey);
+    // Writing to the old URL afterwards doesn't touch the committed file.
+    await s3.put(started.url, fileOf(5000), "text/plain");
+    expect(s3.objects.get(committedKey)?.bytes.length).toBe(100);
+    expect(row?.size).toBe(100);
+
+    vi.stubEnv("TESSERA_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
+    vi.stubEnv("TESSERA_MULTIPART_PART_BYTES", String(5 * MiB));
+    const big = await owner.action(api.assetUploads.start, {
+      environmentId,
+      fileName: "big.bin",
+      contentType: "application/octet-stream",
+      size: 12 * 1024 * 1024,
+    });
+    if (big.method !== "multipart") throw new Error("expected parts");
+    const [part] = await owner.mutation(api.assetUploads.partUrls, {
+      uploadId: big.uploadId,
+      partNumbers: [1],
+    });
+    const partUrl = new URL(part?.url ?? "");
+    expect(partUrl.searchParams.get("X-Amz-Expires")).toBe("300");
+    expect(partUrl.searchParams.get("X-Amz-SignedHeaders")?.split(";")).toContain("content-length");
+  });
+
+  it("presigns unsafe R2 files as downloads without forcing their type", async () => {
+    const { t, owner, environmentId } = await setup();
+    const started = await owner.action(api.assetUploads.start, {
+      environmentId,
+      fileName: "page.html",
+      contentType: "text/html",
+      size: 100,
+    });
+    if (started.method !== "put") throw new Error("expected one PUT");
+    await s3.put(started.url, fileOf(100), "text/html");
+    const { assetId } = await owner.action(api.assetUploads.finish, { uploadId: started.uploadId });
+    const stable = await t.query(internal.assetFiles.publicFile, { assetId });
+    const url = new URL(stable?.url ?? "");
+    expect(url.searchParams.get("response-content-disposition")).toBe(
+      "attachment; filename*=UTF-8''page.html",
+    );
+    expect(url.searchParams.get("response-content-type")).toBeNull();
+  });
+
   it("serves R2 files through presigned URLs that stay the same for a while", async () => {
     const { t, owner, environmentId } = await setup();
     const started = await owner.action(api.assetUploads.start, {
@@ -197,6 +259,8 @@ describe("uploads to R2", () => {
     });
     if (file?.kind !== "redirect") throw new Error("expected a redirect");
     const presigned = new URL(file.url);
+    expect(presigned.searchParams.get("response-content-disposition")).toMatch(/^inline;/);
+    expect(presigned.searchParams.get("response-content-type")).toBe("application/pdf");
     expect(Number(presigned.searchParams.get("X-Amz-Expires"))).toBeLessThanOrEqual(300 + 600);
     const response = await fetch(file.url);
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(fileOf(2000));

@@ -61,7 +61,9 @@ describe("config as code: settings", () => {
           key: KEY,
           name: "QA publisher",
           permissions: ["content:read", "content:publish"],
-          publishStages: ["QA"],
+          // Within the token's own stages: a token can't grant publishing to a stage it can't
+          // publish to itself, even one the same plan creates.
+          publishStages: ["PUBLISHED"],
           contentRules: [{ actions: ["publish"], modelIds: [postModel.id] }],
           fieldAccess: [],
         },
@@ -94,7 +96,7 @@ describe("config as code: settings", () => {
         key: KEY,
         name: "QA publisher",
         permissions: ["content:read", "content:publish"],
-        publishStages: ["QA"],
+        publishStages: ["PUBLISHED"],
         contentRules: [{ actions: ["publish"], modelIds: [postModel.id] }],
       },
     ]);

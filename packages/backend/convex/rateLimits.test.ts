@@ -103,3 +103,64 @@ describe("Content API limits", () => {
     expect((await graphql("{ __schema { types { fields { name } } } }", auth)).status).toBe(200);
   });
 });
+
+describe("Rate limit keys", () => {
+  it("charges made-up tokens to the client IP's bucket, and keys valid ones by token", async () => {
+    vi.stubEnv("TESSERA_RATE_LIMIT_PUBLIC", "2");
+    vi.stubEnv("TESSERA_RATE_LIMIT_TOKEN", "100");
+    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
+    const t = newBackend();
+    const { token, graphql } = await setup(t);
+    const from = (ip: string, bearer: string) => ({
+      "X-Forwarded-For": ip,
+      Authorization: `Bearer ${bearer}`,
+    });
+    const statuses = [];
+    for (const bearer of ["random-1", "random-2", "random-3"]) {
+      statuses.push((await graphql("{ posts { title } }", from("203.0.113.9", bearer))).status);
+    }
+    expect(statuses.slice(0, 2)).not.toContain(429);
+    expect(statuses[2]).toBe(429);
+    // The valid token from the same address has its own bucket.
+    expect((await graphql("{ posts { title } }", from("203.0.113.9", token))).status).toBe(200);
+    // Management and SCIM charge bad tokens to the same IP bucket.
+    const management = await t.fetch("/management/v1/schedules", {
+      headers: from("203.0.113.9", "random-4"),
+    });
+    expect(management.status).toBe(429);
+  });
+
+  it("limits email links, OAuth token and revoke, and asset routes per IP", async () => {
+    vi.stubEnv("TESSERA_RATE_LIMIT_PUBLIC", "1");
+    vi.stubEnv("TESSERA_RATE_LIMIT_ASSETS", "1");
+    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
+    const t = newBackend();
+    const { owner, environmentId } = await setup(t);
+    const headers = { "X-Forwarded-For": "198.51.100.7" };
+    for (const path of ["/email/unsubscribe?token=x", "/email/confirm?token=x"]) {
+      expect((await t.fetch(path, { headers })).status).toBe(400);
+      expect((await t.fetch(path, { headers })).status).toBe(429);
+    }
+    for (const path of ["/oauth/token", "/oauth/revoke"]) {
+      const post = () =>
+        t.fetch(path, {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" },
+          body: "token=x&client_id=x",
+        });
+      expect((await post()).status).not.toBe(429);
+      expect((await post()).status).toBe(429);
+    }
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob(["hello"], { type: "text/plain" })),
+    );
+    const { assetId } = await owner.mutation(api.assets.create, {
+      environmentId,
+      storageId,
+      fileName: "a.txt",
+    });
+    const asset = () => t.fetch(`/assets/${assetId}/a.txt`, { headers });
+    expect((await asset()).status).toBe(302);
+    expect((await asset()).status).toBe(429);
+  });
+});

@@ -22,7 +22,13 @@ async function publishStagesOf(
   projectId: Id<"projects">,
   userId: string,
 ): Promise<string[] | undefined> {
-  if (userId.startsWith(TOKEN_ACTOR)) return undefined;
+  if (userId.startsWith(TOKEN_ACTOR)) {
+    // A token publishes only into the stages it lists (DRAFT aside); a deleted token, nowhere.
+    const tokenId = ctx.db.normalizeId("apiTokens", userId.slice(TOKEN_ACTOR.length));
+    const token = tokenId ? await ctx.db.get(tokenId) : null;
+    if (!token || token.projectId !== projectId) return [];
+    return token.stages.filter((stage) => stage !== DRAFT_STAGE);
+  }
   const instanceRole = await getInstanceRole(ctx, userId);
   if (instanceRole === "owner" || instanceRole === "admin") return undefined;
   const member = await ctx.db
@@ -43,7 +49,8 @@ export async function assertCanPublishToStage(
 ): Promise<void> {
   const allowed = await publishStagesOf(ctx, args.projectId, args.userId);
   if (!canPublishToStage(allowed, args.stage)) {
-    fail("FORBIDDEN", `Your role can't publish to the ${args.stage} stage`, {
+    const who = args.userId.startsWith(TOKEN_ACTOR) ? "This token" : "Your role";
+    fail("FORBIDDEN", `${who} can't publish to the ${args.stage} stage`, {
       stage: args.stage,
     });
   }

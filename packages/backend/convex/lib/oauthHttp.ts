@@ -7,7 +7,7 @@ import {
   protectedResourceMetadata,
   studioUrl,
 } from "./oauth";
-import { limitBucket } from "./rateLimits";
+import { limitBucket, limitIp } from "./rateLimits";
 import { clientIp } from "./tokenIp";
 
 /**
@@ -81,6 +81,9 @@ const oauthFailure = (error: string, description: string, status = 400) =>
 const REGISTRATIONS_PER_MINUTE = 10;
 
 async function handleToken(ctx: ActionCtx, request: Request): Promise<Response> {
+  if (await limitIp(ctx, request, "oauth-token")) {
+    return oauthFailure("slow_down", "Too many requests; try again in a minute", 429);
+  }
   const form = await formOf(request);
   const clientId = form.client_id;
   if (!clientId) return oauthFailure("invalid_client", "Send client_id", 401);
@@ -175,6 +178,9 @@ export function registerOAuthRoutes(http: HttpRouter) {
     path: "/oauth/revoke",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
+      if (await limitIp(ctx, request, "oauth-revoke")) {
+        return oauthFailure("slow_down", "Too many requests; try again in a minute", 429);
+      }
       const form = await formOf(request);
       if (!form.token) return oauthFailure("invalid_request", "Send the token to revoke");
       await ctx.runMutation(internal.oauth.revoke, {

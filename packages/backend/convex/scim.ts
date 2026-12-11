@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { generateSecret, hashToken, TOKEN_LOOKUP_LENGTH } from "./lib/apiTokens";
 import {
   deactivateUser,
@@ -125,7 +125,10 @@ export const revokeToken = mutation({
   },
 });
 
-async function authenticate(ctx: MutationCtx, token: string): Promise<Doc<"scimTokens"> | null> {
+export async function findScimToken(
+  ctx: QueryCtx,
+  token: string,
+): Promise<Doc<"scimTokens"> | null> {
   if (!token.startsWith(SCIM_TOKEN_PREFIX) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
   const candidates = await ctx.db
     .query("scimTokens")
@@ -829,7 +832,7 @@ export const handle = internalMutation({
   returns: v.object({ status: v.number(), body: v.string() }),
   handler: async (ctx, args) => {
     try {
-      const token = await authenticate(ctx, args.token);
+      const token = await findScimToken(ctx, args.token);
       if (!token) throw new ScimError(401, "Unknown or revoked SCIM token");
       if ((token.lastUsedAt ?? 0) < Date.now() - 60_000) {
         await ctx.db.patch(token._id, { lastUsedAt: Date.now() });

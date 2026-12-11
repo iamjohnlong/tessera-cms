@@ -334,3 +334,78 @@ describe("custom stages", () => {
     ).toMatchObject({ documentInStages: ["DRAFT"] });
   });
 });
+
+describe("token stage limits", () => {
+  /** A token limited to DRAFT and QA, an entry published to PUBLISHED, and request helpers. */
+  async function setupToken(t: Backend) {
+    const project = await setupStages(t);
+    const { owner, environmentId, post } = project;
+    const entryId = await post("Live", "live");
+    await owner.mutation(api.entries.publish, { entryId, toStage: "PUBLISHED" });
+    const { token, tokenId } = await owner.mutation(api.apiTokens.create, {
+      environmentId,
+      name: "QA bot",
+      permissions: ["content:read", "content:create", "content:update", "content:publish"],
+      stages: ["DRAFT", "QA"],
+    });
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const graphql = async (query: string) =>
+      await (
+        await t.fetch("/graphql", { method: "POST", headers, body: JSON.stringify({ query }) })
+      ).json();
+    const post2 = (path: string, body: unknown) =>
+      t.fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
+    const live = async () =>
+      (await owner.query(api.entries.get, { entryId, stage: "PUBLISHED", locale: "en" })) !== null;
+    return { ...project, entryId, tokenId, graphql, post2, live };
+  }
+
+  it("refuse GraphQL and REST unpublish outside the token's stages", async () => {
+    const t = newBackend();
+    const { entryId, graphql, post2, live } = await setupToken(t);
+    const unpublished = await graphql(
+      `mutation { unpublishPost(where: { id: "${entryId}" }, from: PUBLISHED) { id } }`,
+    );
+    expect(unpublished.errors[0].extensions.code).toBe("FORBIDDEN");
+    const rest = await post2(`/rest/v1/posts/${entryId}/unpublish`, { from: "PUBLISHED" });
+    expect(rest.status).toBe(403);
+    expect(await live()).toBe(true);
+  });
+
+  it("refuse scheduling outside the stages, and recheck when the job runs", async () => {
+    vi.setSystemTime(new Date("2026-06-01T10:00:00Z"));
+    const t = newBackend();
+    const { owner, entryId, tokenId, graphql } = await setupToken(t);
+    const at = "2026-06-01T11:00:00Z";
+    const outside = await graphql(
+      `mutation { schedulePublishPost(where: { id: "${entryId}" }, to: PUBLISHED, at: "${at}") { id } }`,
+    );
+    expect(outside.errors[0].extensions.code).toBe("FORBIDDEN");
+    const inside = await graphql(
+      `mutation { schedulePublishPost(where: { id: "${entryId}" }, to: QA, at: "${at}") { id } }`,
+    );
+    const scheduleId = inside.data.schedulePublishPost.id as Id<"scheduledActions">;
+    await t.run(async (ctx) => ctx.db.patch(tokenId as Id<"apiTokens">, { stages: ["DRAFT"] }));
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const row = await t.run(async (ctx) => ctx.db.get(scheduleId));
+    expect(row?.status).toBe("failed");
+    expect(row?.error?.code).toBe("FORBIDDEN");
+    expect(await owner.query(api.entries.get, { entryId, stage: "QA", locale: "en" })).toBeNull();
+  });
+
+  it("refuse running a release with an item outside the token's stages", async () => {
+    const t = newBackend();
+    const { owner, environmentId, entryId, post2, live } = await setupToken(t);
+    const releaseId = await owner.mutation(api.releases.create, { environmentId, name: "Pull" });
+    await owner.mutation(api.releases.addItems, {
+      releaseId,
+      entryIds: [entryId],
+      action: "unpublish",
+      stage: "PUBLISHED",
+    });
+    const response = await post2("/management/v1/releases/run", { releaseId });
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(await response.json())).toContain("PUBLISHED");
+    expect(await live()).toBe(true);
+  });
+});

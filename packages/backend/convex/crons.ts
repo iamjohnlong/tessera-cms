@@ -35,6 +35,12 @@ crons.interval(
   internal.remoteSources.pruneCache,
   {},
 );
+crons.interval(
+  "clear stale rate-limit buckets",
+  { hours: 24 },
+  internal.usage.clearStaleRateLimits,
+  {},
+);
 crons.interval("prune the CDN purge log", { hours: 24 }, internal.delivery.pruneLog, {});
 // External search engines (convex/externalSearch.ts): restarts syncs whose run was lost.
 crons.interval("restart stalled search syncs", { minutes: 1 }, internal.externalSearch.sweep, {});

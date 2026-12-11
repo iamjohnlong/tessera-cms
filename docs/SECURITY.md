@@ -94,6 +94,41 @@ Tables scoped differently have an explicit rule:
 | `auth.methods`, `sso.lookup`, `sso.start`   | the sign-in page calls them signed out                                |
 | `invitations.preview`, `invitations.accept` | the invitee isn't a member yet: the invitation's secret grants access |
 
+## API token stage limits
+
+An API token publishes, unpublishes and schedules only in the stages it lists (DRAFT aside). `lib/stages.ts` checks this in one place for every path: GraphQL and REST publish and unpublish, the MCP tools, scheduled actions (when they're scheduled and again when they run), release runs and workflow moves. A token that no longer exists can't publish anywhere, so pending jobs it scheduled fail. A token can't start or schedule a release that has an item outside its stages: the error names the item and the stage.
+
+## Rate limiting
+
+The token is checked before the limiter is charged. A known token is limited by its id (`TESSERA_RATE_LIMIT_TOKEN`, `TESSERA_RATE_LIMIT_MANAGEMENT`). An unknown or invalid bearer string is charged to the client IP's bucket (`bad-token:<ip>`, at `TESSERA_RATE_LIMIT_PUBLIC`), so made-up tokens can't open new buckets. Requests without a token are limited per IP too. These routes have per-IP limits as well:
+
+- `/email/unsubscribe`, `/email/confirm`, `/oauth/token` and `/oauth/revoke`: each at the public rate;
+- `/oauth/register`: 10 a minute;
+- `/assets/*`, signed links included: `TESSERA_RATE_LIMIT_ASSETS`, default 600 a minute.
+
+On the asset routes, the limit and the bandwidth metering share one mutation per request, so the limit adds no transaction. Bucket keys are token ids and client IPs, so the limiter's table stays bounded. A daily cron also clears rows created more than a day ago.
+
+## How uploaded files are served
+
+Uploaders choose the MIME type, so asset URLs never let a file act as a page:
+
+- Raster images (JPEG, PNG, GIF, WebP, AVIF), PDF, audio and video are served `Content-Disposition: inline`.
+- Everything else is served as `attachment`: HTML, SVG, XML and unknown types.
+- The streamed signed route also sends `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`.
+- R2 presigned GETs follow the same rule through `response-content-disposition`. They set `response-content-type` only for the inline types.
+
+SVGs still show in the Studio, because images inside `<img>` don't run scripts.
+
+## CSV exports
+
+Every CSV writer uses `csvCell` from `@tessera/core`: translations, the audit logs and usage. A cell starting with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so spreadsheets show it as text instead of running it as a formula. Translation CSV imports remove exactly that prefix, so files round-trip unchanged.
+
+## Presigned uploads
+
+- **Whole-file R2 upload URLs:** they sign the declared `Content-Length` and `Content-Type` and expire after 5 minutes.
+- **Multipart part URLs:** each signs its exact size and also expires after 5 minutes.
+- **After `finish`:** a single-PUT upload is copied server-side to a new key that no client URL points at, then hashed there. Writing to the old URL afterwards can't change the committed file. A completed multipart upload accepts no more parts, so it keeps its key.
+
 ## Adding a table or a function
 
 - **A table** with a required `projectId`, `environmentId` or `entryId` column needs nothing more. Any other table needs a rule in `EXPLICIT` (`lib/rlsRules.ts`), with a comment saying why. `rls.test.ts` fails for a table without a rule.

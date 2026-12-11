@@ -166,12 +166,18 @@ async function withoutLocation(file: File, keepLocation: boolean): Promise<Blob>
 }
 
 /** PUTs a body to a presigned URL, reporting bytes sent (XHR: fetch can't report upload progress). */
-function put(url: string, body: Blob, onSent: (sent: number) => void): Promise<void> {
+function put(
+  url: string,
+  body: Blob,
+  onSent: (sent: number) => void,
+  contentType?: string,
+): Promise<void> {
   // The Studio's lib target predates Promise.withResolvers.
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", url);
-    if (body.type) request.setRequestHeader("Content-Type", body.type);
+    // A whole-file URL signs the type `start` was told; parts sign no type.
+    if (contentType) request.setRequestHeader("Content-Type", contentType);
     request.upload.onprogress = (event) => onSent(event.loaded);
     request.onload = () =>
       request.status >= 200 && request.status < 300
@@ -296,7 +302,7 @@ function useSender() {
       return { storageId };
     }
     if (started.method === "put") {
-      await put(started.url, body, onSent);
+      await put(started.url, body, onSent, file.type || "application/octet-stream");
       return { uploadId: started.uploadId };
     }
     saveUpload(resumeKey, started.uploadId);

@@ -227,9 +227,29 @@ export function fakeS3() {
         upload.parts.set(partNumber, bytes);
         return new Response(null, { status: 200, headers: { ETag: etag(bytes) } });
       }
+      if (method === "PUT" && headers.get("x-amz-copy-source")) {
+        const sourceKey = decodeURIComponent(
+          (headers.get("x-amz-copy-source") ?? "").split("/").slice(2).join("/"),
+        );
+        const source = objects.get(sourceKey);
+        if (!source) return xml("<Error><Code>NoSuchKey</Code></Error>", 404);
+        objects.set(key, { bytes: source.bytes.slice(), contentType: source.contentType });
+        return xml("<CopyObjectResult></CopyObjectResult>");
+      }
       if (method === "PUT") {
+        // Presigned PUTs that sign their size are refused with another size, as S3 does.
+        const signed = url.searchParams.get("X-Amz-SignedHeaders")?.split(";") ?? [];
+        const sent = await bytesOf(init?.body);
+        const declared = headers.get("content-length");
+        if (
+          signed.includes("content-length") &&
+          declared !== null &&
+          Number(declared) !== sent.length
+        ) {
+          return xml("<Error><Code>SignatureDoesNotMatch</Code></Error>", 403);
+        }
         objects.set(key, {
-          bytes: await bytesOf(init?.body),
+          bytes: sent,
           contentType: headers.get("Content-Type") ?? "application/octet-stream",
         });
         return new Response(null, { status: 200 });

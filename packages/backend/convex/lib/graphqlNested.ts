@@ -26,8 +26,10 @@ import {
 } from "graphql";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { actorGuard } from "./contentRules";
 import { getDocument, NEUTRAL_LOCALE } from "./entryStore";
 import { createEntry, DRAFT, removeEntry, updateDraft } from "./entryWrites";
+import { fail } from "./errors";
 import { inverseOwners } from "./inverseRefs";
 
 /**
@@ -457,6 +459,7 @@ export class NestedWrites {
   #writes = 0;
   #lookups = 0;
   readonly #deletes = new Map<Id<"entries">, Doc<"entries">>();
+  #access: ReturnType<typeof actorGuard> | undefined;
 
   constructor(context: NestedContext) {
     this.#c = context;
@@ -481,6 +484,7 @@ export class NestedWrites {
         data[apiId] = value;
         continue;
       }
+      await this.#assertFieldWritable(model, field);
       now ??= current ? await current() : {};
       const here = at ? `${at}.${apiId}` : apiId;
       const ops = value as InputObject;
@@ -795,6 +799,26 @@ export class NestedWrites {
         ? `${at}: a mutation can create, change or delete at most ${MAX_NESTED_WRITES} related entries`
         : `${at}: a mutation can name at most ${MAX_NESTED_LOOKUPS} related entries`,
       { extensions: { code: "QUERY_TOO_BROAD", at } },
+    );
+  }
+
+  /**
+   * Nested operations on a field the caller's role hides or makes read-only are refused before
+   * any lookup, with the error a direct write to it gets (lib/contentRules.ts): otherwise their
+   * "doesn't reference that entry" errors would tell what a hidden reference points to. Inverse
+   * fields of two-way references are reference fields too, so they're covered.
+   */
+  async #assertFieldWritable(model: ModelDef, field: FieldDef): Promise<void> {
+    const { ctx, environment, actorId, snapshot } = this.#c;
+    this.#access ??= actorGuard(ctx, environment, actorId, snapshot);
+    const guard = await this.#access;
+    if (!guard.restricted) return;
+    const level = guard.fields(model.id)[field.apiId];
+    if (!level) return;
+    fail(
+      "FORBIDDEN",
+      `Your role can't change ${field.displayName}: it's ${level === "hidden" ? "hidden" : "read-only"} for you`,
+      { field: field.apiId, access: level },
     );
   }
 

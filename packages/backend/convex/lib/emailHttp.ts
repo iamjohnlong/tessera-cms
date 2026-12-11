@@ -3,6 +3,7 @@ import { internal } from "../_generated/api";
 import { httpAction } from "../_generated/server";
 import { studioUrl } from "./email";
 import { emailMessages, escapeHtml, renderPage } from "./emailTemplates";
+import { limitIp } from "./rateLimits";
 
 /**
  * The signed links in emails (docs/NOTIFICATIONS.md), on the deployment's HTTP actions:
@@ -24,6 +25,8 @@ const button = (label: string, action: string, primary: boolean, accent: string)
 
 const linkHandler = (path: "unsubscribe" | "confirm") =>
   httpAction(async (ctx, request) => {
+    const limited = await limitIp(ctx, request, `email-${path}`);
+    if (limited) return limited;
     const url = new URL(request.url);
     const token = url.searchParams.get("token") ?? "";
     const apply = request.method === "POST";

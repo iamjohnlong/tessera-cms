@@ -1,3 +1,4 @@
+import { csvCell, unescapeCsvFormula } from "./csv";
 import {
   fromPlaceholders,
   type InlineCode,
@@ -478,9 +479,6 @@ export function writeXliff12(file: TranslationFile): string {
 
 const CSV_KEYS = ["entry_id", "unit_id", "segment_id", "source_hash"] as const;
 
-const csvCell = (value: string) =>
-  /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-
 /**
  * A CSV file (UTF-8 with a byte order mark, for spreadsheets): a row per segment, codes as
  * `{1}`…`{/1}` and `{2/}` placeholders. Translators fill the target column.
@@ -608,7 +606,7 @@ function collectUnits(
 }
 
 function readCsv(text: string): ParsedTranslationFile {
-  const [header, ...rows] = parseCsv(text);
+  const [header, ...rows] = parseCsv(text).map((row) => row.map(unescapeCsvFormula));
   if (!header) throw new TranslationFileError("The CSV is empty");
   const columns = header.map((name) => name.trim());
   const column = (name: string) => {

@@ -165,6 +165,21 @@ export async function uploadPart(
   return headers.get("etag") ?? "";
 }
 
+/** Copies a whole object of the bucket (up to 5 GB, S3's CopyObject limit) to `key`. */
+export async function copyObject(sourceKey: string, key: string): Promise<void> {
+  const target = r2Target();
+  await send(
+    "PUT",
+    key,
+    {},
+    {
+      headers: {
+        "x-amz-copy-source": `/${target.bucket}/${sourceKey.split("/").map(encodeURIComponent).join("/")}`,
+      },
+    },
+  );
+}
+
 /** Copies a byte range of another object of the bucket into a part; returns its ETag. */
 export async function uploadPartCopy(
   key: string,

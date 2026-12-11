@@ -1,5 +1,6 @@
+import { csvCell } from "@tessera/core";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
@@ -9,6 +10,7 @@ import { mutation, query } from "./lib/functions";
 import { limitBucket } from "./lib/rateLimits";
 import { type ApiKind, apiKindV } from "./lib/usageSchema";
 import { usernamesOf } from "./lib/users";
+import { findScimToken } from "./scim";
 
 /**
  * The usage dashboard (OPS-03, AI-08, docs/USAGE.md): daily counters of Content API requests,
@@ -59,42 +61,54 @@ async function bumpCounter(
 /**
  * One Content or Management API request (lib/rateLimits.ts `limitContentRequest`,
  * `managementLimited`): takes it from the rate limiter's bucket and, when admitted, counts it
- * for its token (or "public" for a project's public reads). Requests with an unknown token are
- * rate limited but not counted. With `touch`, the token's `lastUsedAt` is refreshed here too
+ * for its token (or "public" for a project's public reads). The token is checked before the
+ * limiter is charged: a known one is keyed by its id, an unknown or invalid one is charged to
+ * the client's address (`bad-token:<ip>`) and not counted. With `touch`, the token's `lastUsedAt` is refreshed here too
  * (at most once a minute, like `apiTokens.touch`), so the Management API needs no extra write.
  */
 export const admitRequest = internalMutation({
   args: {
-    kind: apiKindV,
-    bucket: v.union(
-      v.literal("contentApiToken"),
-      v.literal("contentApiPublic"),
-      v.literal("managementApi"),
-    ),
+    /** Absent: rate limited only, not counted. */
+    kind: v.optional(apiKindV),
+    /** The bucket of a known token. */
+    bucket: v.union(v.literal("contentApiToken"), v.literal("managementApi")),
+    /** Requests per minute per known token; 0 turns that limit off. */
     perMinute: v.number(),
-    /** The limiter's key (the token's hash or the client's IP); absent when the limit is off. */
-    key: v.optional(v.string()),
+    /** Requests per minute per client IP without a valid token; 0 turns that limit off. */
+    publicPerMinute: v.number(),
+    ip: v.string(),
     token: v.optional(v.string()),
+    /** `token` is a SCIM token (convex/scim.ts). */
+    scim: v.optional(v.boolean()),
     /** A public read's project slug. */
     project: v.optional(v.string()),
     touch: v.optional(v.boolean()),
   },
   returns: v.union(v.null(), v.object({ retryAfterMs: v.number() })),
   handler: async (ctx, args) => {
-    if (args.key !== undefined && args.perMinute > 0) {
-      const limited = await limitBucket(ctx, args.bucket, args.key, args.perMinute);
-      if (limited) return limited;
-    }
     if (args.token) {
+      if (args.scim) {
+        const scimToken = await findScimToken(ctx, args.token);
+        return scimToken
+          ? await limitOn(ctx, args.bucket, `scim:${scimToken._id}`, args.perMinute)
+          : await limitOn(ctx, "contentApiPublic", `bad-token:${args.ip}`, args.publicPerMinute);
+      }
       // MCP OAuth tokens count at the MCP server only (lib/apiTokens.ts audiences).
       const token = await authenticateToken(ctx, args.token, args.kind === "mcp" ? "mcp" : "api");
-      if (token) {
-        await bumpCounter(ctx, token.projectId, `api.${args.kind}`, token._id, 1);
-        if (args.touch && isLastUseStale(token)) {
-          await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
-        }
+      if (!token) {
+        return await limitOn(ctx, "contentApiPublic", `bad-token:${args.ip}`, args.publicPerMinute);
       }
-    } else if (args.project) {
+      const limited = await limitOn(ctx, args.bucket, token._id, args.perMinute);
+      if (limited) return limited;
+      if (args.kind) await bumpCounter(ctx, token.projectId, `api.${args.kind}`, token._id, 1);
+      if (args.touch && isLastUseStale(token)) {
+        await ctx.db.patch(token._id, { lastUsedAt: Date.now() });
+      }
+      return null;
+    }
+    const limited = await limitOn(ctx, "contentApiPublic", args.ip, args.publicPerMinute);
+    if (limited) return limited;
+    if (args.kind && args.project) {
       const slug = args.project;
       const project = await ctx.db
         .query("projects")
@@ -105,6 +119,16 @@ export const admitRequest = internalMutation({
     return null;
   },
 });
+
+/** `limitBucket`, unless the limit is off (0 per minute). */
+async function limitOn(
+  ctx: MutationCtx,
+  bucket: "contentApiToken" | "contentApiPublic" | "managementApi",
+  key: string,
+  perMinute: number,
+) {
+  return perMinute > 0 ? await limitBucket(ctx, bucket, key, perMinute) : null;
+}
 
 /**
  * Live SDK reads (`@tessera/client` `subscribe` and `request`) run as Convex queries, which
@@ -125,9 +149,21 @@ export const countLive = mutation({
  * else an estimate at the file's size (a redirect to storage the client follows).
  */
 export const recordBandwidth = internalMutation({
-  args: { projectId: v.id("projects"), bytes: v.number(), exact: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, { projectId, bytes, exact }) => {
+  args: {
+    projectId: v.id("projects"),
+    bytes: v.number(),
+    exact: v.boolean(),
+    /**
+     * The client's address: the request is first taken from its asset bucket (per-IP limit,
+     * `TESSERA_RATE_LIMIT_ASSETS`), in this same mutation, so the limit adds no transaction.
+     */
+    ip: v.string(),
+    perMinute: v.number(),
+  },
+  returns: v.union(v.null(), v.object({ retryAfterMs: v.number() })),
+  handler: async (ctx, { projectId, bytes, exact, ip, perMinute }) => {
+    const limited = await limitOn(ctx, "contentApiPublic", `assets:${ip}`, perMinute);
+    if (limited) return limited;
     await bumpCounter(
       ctx,
       projectId,
@@ -416,12 +452,6 @@ export const overview = query({
   },
 });
 
-/** A CSV field, quoted when it holds a comma, quote or line break. */
-const csvField = (value: string | number) => {
-  const text = String(value);
-  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-};
-
 /**
  * The daily rollups as CSV, one value per row: `day,category,metric,dimension,value`.
  * - api: metric graphql | rest | mcp | live, dimension the token's name ("Public (no token)");
@@ -471,7 +501,23 @@ export const exportCsv = query({
     );
     return [
       "day,category,metric,dimension,value",
-      ...lines.map((line) => line.map(csvField).join(",")),
+      ...lines.map((line) => line.map(csvCell).join(",")),
     ].join("\n");
+  },
+});
+
+/**
+ * Deletes rate-limiter rows created over a day ago (crons.ts). Buckets are keyed by token id
+ * and client IP, so the table stays bounded; this keeps one-off keys from piling up. An active
+ * key dropped here only starts again with a full bucket, at most once a day.
+ */
+export const clearStaleRateLimits = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    await ctx.runMutation(components.rateLimiter.lib.clearAll, {
+      before: Date.now() - 24 * 60 * 60 * 1000,
+    });
+    return null;
   },
 });

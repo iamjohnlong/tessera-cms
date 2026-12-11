@@ -9,6 +9,7 @@ import { describeEntry, localeChain } from "./entryView";
 import { publishEntry, unpublishEntry } from "./entryWrites";
 import { fail } from "./errors";
 import type { EntryActionKind, RunError } from "./publishingSchema";
+import { assertCanPublishToStage } from "./stages";
 import { TOKEN_ACTOR } from "./webhooks";
 
 /**
@@ -190,6 +191,11 @@ export async function scheduleEntryAction(
   if (!entry || entry.environmentId !== environment._id) fail("NOT_FOUND", "Entry not found");
   checkPlan(environment, args);
   checkRunAt(args.runAt);
+  await assertCanPublishToStage(ctx, {
+    projectId: entry.projectId,
+    userId: args.actorId,
+    stage: args.stage,
+  });
   const scheduleId = await ctx.db.insert("scheduledActions", {
     projectId: entry.projectId,
     environmentId: environment._id,
@@ -222,7 +228,11 @@ export async function scheduleEntryAction(
 }
 
 /** Fails unless the release can start (again): not done, not running, with something to run. */
-export async function assertRunnable(ctx: QueryCtx, release: Doc<"releases">): Promise<void> {
+export async function assertRunnable(
+  ctx: QueryCtx,
+  release: Doc<"releases">,
+  actorId: string,
+): Promise<void> {
   if (release.status === "done") fail("CONFLICT", "The release has already run");
   if (release.status === "running" && !(await jobCrashed(ctx, release.jobId))) {
     fail("CONFLICT", "The release is running");
@@ -232,6 +242,29 @@ export async function assertRunnable(ctx: QueryCtx, release: Doc<"releases">): P
     .withIndex("by_release", (q) => q.eq("releaseId", release._id))
     .first();
   if (!first) fail("VALIDATION_FAILED", "Add entries to the release first");
+  if (actorId.startsWith(TOKEN_ACTOR)) {
+    // A token runs only releases whose every item is in a stage it may publish to; each item is
+    // checked again when it runs (publishEntry / unpublishEntry).
+    const items = ctx.db
+      .query("releaseItems")
+      .withIndex("by_release", (q) => q.eq("releaseId", release._id));
+    for await (const item of items) {
+      if (item.status === "done") continue;
+      try {
+        await assertCanPublishToStage(ctx, {
+          projectId: release.projectId,
+          userId: actorId,
+          stage: item.stage,
+        });
+      } catch {
+        fail(
+          "FORBIDDEN",
+          `This token can't run the release: item ${item._id} (entry ${item.entryId}) acts on the ${item.stage} stage, outside the token's stages`,
+          { itemId: item._id, stage: item.stage },
+        );
+      }
+    }
+  }
 }
 
 /** Starts running the release now, as `actorId` (convex/releases.ts `execute`). */
@@ -240,7 +273,7 @@ export async function startRelease(
   release: Doc<"releases">,
   actorId: string,
 ): Promise<void> {
-  await assertRunnable(ctx, release);
+  await assertRunnable(ctx, release, actorId);
   if (release.status === "scheduled" && release.jobId) await ctx.scheduler.cancel(release.jobId);
   const now = Date.now();
   const jobId = await ctx.scheduler.runAfter(0, internal.releases.execute, {

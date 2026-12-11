@@ -398,3 +398,49 @@ describe("a mutation request is one transaction", () => {
     expect(title.data.article.title).toBe("A");
   });
 });
+
+describe("nested operations and field access", () => {
+  it("refuse nested operations on a hidden reference field before any lookup", async () => {
+    const t = newBackend();
+    const { owner, projectId, environmentId, graphql, newAuthor } = await setup(t);
+    const bob = await newAuthor("bob");
+    const other = await newAuthor("other");
+    const created = await graphql(
+      `mutation { createArticle(data: { title: "Secret", author: { connect: { id: "${bob}" } } }) { id } }`,
+    );
+    const articleId = created.data.createArticle.id as string;
+    const roleId = await owner.mutation(api.roles.create, {
+      projectId,
+      name: "No authors",
+      permissions: WRITE,
+      fieldAccess: [{ modelId: "mdl_article", fieldId: "fld_r_author", access: "hidden" }],
+    });
+    const { token } = await owner.mutation(api.apiTokens.create, {
+      environmentId,
+      name: "Restricted",
+      permissions: WRITE,
+      stages: ["DRAFT"],
+      roleId,
+    });
+    const restricted = async (query: string) =>
+      await (
+        await t.fetch("/graphql", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        })
+      ).json();
+    const probe = (id: string) =>
+      restricted(`mutation {
+        updateArticle(where: { id: "${articleId}" }, data: {
+          author: { update: { where: { id: "${id}" }, data: {} } }
+        }) { id }
+      }`);
+    const hit = await probe(bob);
+    const miss = await probe(other);
+    // The same refusal whether or not the id is the referenced one.
+    expect(hit.errors[0].extensions.code).toBe("FORBIDDEN");
+    expect(miss.errors[0].message).toBe(hit.errors[0].message);
+    expect(hit.errors[0].message).toContain("hidden");
+  });
+});

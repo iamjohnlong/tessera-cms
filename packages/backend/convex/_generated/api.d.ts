@@ -124,6 +124,7 @@ import type * as lib_errors from "../lib/errors.js";
 import type * as lib_externalSearch from "../lib/externalSearch.js";
 import type * as lib_externalSearchHttp from "../lib/externalSearchHttp.js";
 import type * as lib_externalSearchSchema from "../lib/externalSearchSchema.js";
+import type * as lib_fileHeaders from "../lib/fileHeaders.js";
 import type * as lib_freezes from "../lib/freezes.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_geo from "../lib/geo.js";
@@ -415,6 +416,7 @@ declare const fullApi: ApiFromModules<{
   "lib/externalSearch": typeof lib_externalSearch;
   "lib/externalSearchHttp": typeof lib_externalSearchHttp;
   "lib/externalSearchSchema": typeof lib_externalSearchSchema;
+  "lib/fileHeaders": typeof lib_fileHeaders;
   "lib/freezes": typeof lib_freezes;
   "lib/functions": typeof lib_functions;
   "lib/geo": typeof lib_geo;

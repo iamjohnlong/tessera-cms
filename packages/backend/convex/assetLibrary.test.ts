@@ -516,6 +516,27 @@ describe("private assets", () => {
     vi.setSystemTime(expiresAt + 1000);
     expect((await t.fetch(path)).status).toBe(403);
   });
+
+  it("serves only safe types inline, with nosniff and a sandbox CSP", async () => {
+    const { t, owner, upload } = await privateSetup();
+    const served = async (bytes: string, fileName: string, type: string) => {
+      const assetId = await upload(new TextEncoder().encode(bytes), fileName, type);
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      const { url } = await owner.mutation(api.assets.createSignedUrl, { assetId });
+      return (await t.fetch(url.slice(url.indexOf("/assets/")))).headers;
+    };
+    const html = await served("<script>alert(1)</script>", "x.html", "text/html");
+    expect(html.get("Content-Disposition")).toBe("attachment; filename*=UTF-8''x.html");
+    expect(html.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(html.get("Content-Security-Policy")).toBe("sandbox; default-src 'none'");
+    const svg = await served("<svg xmlns='http://www.w3.org/2000/svg'/>", "x.svg", "image/svg+xml");
+    expect(svg.get("Content-Disposition")).toMatch(/^attachment;/);
+    // Still typed as SVG, so the Studio's <img> previews show it.
+    expect(svg.get("Content-Type")).toBe("image/svg+xml");
+    const pdf = await served("%PDF-1.4", "x.pdf", "application/pdf");
+    expect(pdf.get("Content-Disposition")).toMatch(/^inline;/);
+    expect(pdf.get("X-Content-Type-Options")).toBe("nosniff");
+  });
 });
 
 describe("AI for assets", () => {

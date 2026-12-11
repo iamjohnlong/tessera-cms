@@ -17,6 +17,7 @@ import {
   hashObject,
   listParts,
   maxAssetBytes,
+  moveObject,
   multipartThreshold,
   newObjectKey,
   objectInfo,
@@ -162,7 +163,8 @@ export const start = action({
     };
     if (args.size <= multipartThreshold()) {
       const uploadId = await ctx.runMutation(internal.assetUploads.record, recorded);
-      return { method: "put" as const, uploadId, url: await presignPut(objectKey), keepLocation };
+      const url = await presignPut(objectKey, { size: args.size, contentType });
+      return { method: "put" as const, uploadId, url, keepLocation };
     }
     const partSize = partSizeFor(args.size);
     const multipartId = await createMultipartUpload(objectKey, contentType);
@@ -198,7 +200,7 @@ async function ownUpload(ctx: QueryCtx, uploadId: Id<"assetUploads">) {
 const partCountOf = (upload: Doc<"assetUploads">) =>
   multipartPartCount(upload.size, upload.partSize ?? upload.size);
 
-/** Presigned URLs (an hour) for parts of the caller's multipart upload. */
+/** Presigned URLs (5 minutes, each signed with its size) for parts of the caller's multipart upload. */
 export const partUrls = mutation({
   args: { uploadId: v.id("assetUploads"), partNumbers: v.array(v.number()) },
   returns: v.array(v.object({ partNumber: v.number(), url: v.string() })),
@@ -214,7 +216,15 @@ export const partUrls = mutation({
         fail("VALIDATION_FAILED", `Parts are numbered 1 to ${count}`);
       }
     }
-    return await presignParts(upload.objectKey, upload.multipartId, args.partNumbers);
+    const partSize = upload.partSize ?? upload.size;
+    return await presignParts(
+      upload.objectKey,
+      upload.multipartId,
+      args.partNumbers.map((partNumber) => ({
+        partNumber,
+        size: partNumber === count ? upload.size - partSize * (count - 1) : partSize,
+      })),
+    );
   },
 });
 
@@ -329,11 +339,26 @@ export const finish = action({
       await ctx.runMutation(internal.assetUploads.drop, { uploadId });
       fail("VALIDATION_FAILED", "The uploaded file isn't the size it was announced with");
     }
-    const { sha256, size } = await hashObject(upload.objectKey);
+    // A single PUT's URL stays valid for minutes: the committed file is a server-side copy at a
+    // key no URL points at, so nothing written to the upload key afterwards reaches it. (A
+    // completed multipart upload can't take more parts, so its key stays.) Hashed after the
+    // copy: the hash and size are the committed object's own.
+    let objectKey = upload.objectKey;
+    if (!upload.multipartId) {
+      objectKey = newObjectKey(upload.objectKey.split("/").at(-1) ?? "file");
+      await moveObject(ctx, upload.objectKey, objectKey);
+      await r2().syncMetadata(ctx, objectKey);
+    }
+    const { sha256, size } = await hashObject(objectKey);
+    if (size !== upload.size) {
+      await r2().deleteObject(ctx, objectKey);
+      await ctx.runMutation(internal.assetUploads.drop, { uploadId });
+      fail("VALIDATION_FAILED", "The uploaded file isn't the size it was announced with");
+    }
     return await ctx.runMutation(internal.assetUploads.commit, {
       uploadId,
       file: {
-        ref: { objectKey: upload.objectKey },
+        ref: { objectKey },
         size,
         sha256,
         contentType: upload.contentType,
