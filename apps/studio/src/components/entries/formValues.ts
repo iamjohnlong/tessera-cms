@@ -6,6 +6,7 @@ import {
   newId,
   type SchemaSnapshot,
 } from "@tessera/core";
+import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 
 /** How a field is edited. Structured types without an editor of their own use raw JSON. */
@@ -227,7 +228,7 @@ export function toData(
       try {
         data[field.apiId] = JSON.parse(value);
       } catch {
-        errors[path] = "Not valid JSON";
+        errors[path] = t("formValues.notValidJson");
       }
     } else if ((widget === "text" || widget === "textarea" || widget === "code") && value === "") {
       data[field.apiId] = null;

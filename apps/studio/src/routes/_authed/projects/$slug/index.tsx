@@ -36,6 +36,7 @@ import {
 import { MyTasksCard } from "~/components/collaboration/tasks";
 import { UpcomingCard } from "~/components/publishing/Agenda";
 import { WaitingCard } from "~/components/workflows/WaitingCard";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
@@ -65,12 +66,12 @@ function ProjectHome() {
   const hour = new Date().getHours();
   const greeting =
     hour < 5
-      ? "Good evening"
+      ? t("dashboard.goodEvening")
       : hour < 12
-        ? "Good morning"
+        ? t("dashboard.goodMorning")
         : hour < 18
-          ? "Good afternoon"
-          : "Good evening";
+          ? t("dashboard.goodAfternoon")
+          : t("dashboard.goodEvening");
   const creatable = () =>
     (overview.data?.models ?? []).filter((model) => model.kind === "model" || model.total === 0);
 
@@ -86,11 +87,12 @@ function ProjectHome() {
         }
         title={
           <Loading fallback={greeting}>
-            {greeting}
-            {me.data.username ? `, ${me.data.username}` : ""}
+            {me.data.username
+              ? t("dashboard.greetingWithName", { greeting, name: me.data.username })
+              : greeting}
           </Loading>
         }
-        description="Here's what's happening in your project."
+        description={t("dashboard.heresWhatsHappeningInYourProject")}
         actions={
           <>
             <WidgetsMenu />
@@ -150,12 +152,12 @@ function NewEntryMenu(props: { models: ModelStats[] }) {
     <Menu>
       <MenuTrigger data-variant="solid">
         <Icon name="plus" />
-        New entry
+        {t("common.newEntry")}
         <Icon name="chevronDown" class="size-3.5 opacity-70" />
       </MenuTrigger>
       <MenuContent align="end" class="min-w-52">
         <MenuGroup>
-          <MenuGroupLabel>Create in</MenuGroupLabel>
+          <MenuGroupLabel>{t("dashboard.createIn")}</MenuGroupLabel>
           <For each={props.models}>
             {(model) => (
               <MenuItem
@@ -184,9 +186,27 @@ function NewEntryMenu(props: { models: ModelStats[] }) {
 }
 
 const STAT_SEGMENTS = [
-  { key: "published", label: "published", dot: "bg-emerald-500" },
-  { key: "changed", label: "changed", dot: "bg-amber-500" },
-  { key: "draft", label: "draft", dot: "bg-zinc-300 dark:bg-zinc-600" },
+  {
+    key: "published",
+    get label() {
+      return t("dashboard.published");
+    },
+    dot: "bg-emerald-500",
+  },
+  {
+    key: "changed",
+    get label() {
+      return t("dashboard.changed");
+    },
+    dot: "bg-amber-500",
+  },
+  {
+    key: "draft",
+    get label() {
+      return t("dashboard.draft");
+    },
+    dot: "bg-zinc-300 dark:bg-zinc-600",
+  },
 ] as const;
 
 const STAT_CARD =
@@ -201,7 +221,7 @@ function StatGrid(props: { overview: Overview }) {
   const env = () => workspace().environment.apiId;
   return (
     <ul
-      aria-label="Overview"
+      aria-label={t("dashboard.overview")}
       class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
     >
       <For each={props.overview.models}>
@@ -231,7 +251,9 @@ function StatGrid(props: { overview: Overview }) {
               <span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
                 {formatCount(model.total)}
               </span>
-              <span class="text-xs text-muted">{model.total === 1 ? "entry" : "entries"}</span>
+              <span class="text-xs text-muted">
+                {t("dashboard.entries", { count: model.total })}
+              </span>
             </div>
             <div class="flex h-1.5 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
               <For each={STAT_SEGMENTS}>
@@ -248,7 +270,7 @@ function StatGrid(props: { overview: Overview }) {
             <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
               <For
                 each={STAT_SEGMENTS.filter((segment) => model[segment.key] > 0)}
-                fallback={<span>Nothing written yet</span>}
+                fallback={<span>{t("dashboard.nothingWrittenYet")}</span>}
               >
                 {(segment) => (
                   <span class="inline-flex items-center gap-1.5">
@@ -271,7 +293,7 @@ function StatGrid(props: { overview: Overview }) {
             class={`flex items-center gap-2 text-[0.8125rem] font-medium text-muted transition-colors group-hover:text-ink ${STRETCHED_LINK}`}
           >
             <Icon name="image" class="size-4" />
-            Assets
+            {t("common.assets")}
           </Link>
           <Icon
             name="arrowRight"
@@ -282,9 +304,11 @@ function StatGrid(props: { overview: Overview }) {
           <span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
             {formatCount(props.overview.assets)}
           </span>
-          <span class="text-xs text-muted">{props.overview.assets === 1 ? "file" : "files"}</span>
+          <span class="text-xs text-muted">
+            {t("dashboard.files", { count: props.overview.assets })}
+          </span>
         </div>
-        <p class="mt-auto text-xs text-muted">Images, videos and documents</p>
+        <p class="mt-auto text-xs text-muted">{t("dashboard.imagesVideosAndDocuments")}</p>
       </li>
       <Show when={props.overview.proposals}>
         {(proposals) => (
@@ -297,7 +321,7 @@ function StatGrid(props: { overview: Overview }) {
                 class={`flex items-center gap-2 text-[0.8125rem] font-medium text-muted transition-colors group-hover:text-ink ${STRETCHED_LINK}`}
               >
                 <Icon name="gitBranch" class="size-4" />
-                Schema proposals
+                {t("dashboard.schemaProposals")}
               </Link>
               <Icon
                 name="arrowRight"
@@ -308,9 +332,11 @@ function StatGrid(props: { overview: Overview }) {
               <span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
                 {formatCount(proposals())}
               </span>
-              <span class="text-xs text-muted">pending</span>
+              <span class="text-xs text-muted">{t("dashboard.pending")}</span>
             </div>
-            <p class="mt-auto text-xs text-muted">Drafted changes waiting for review</p>
+            <p class="mt-auto text-xs text-muted">
+              {t("dashboard.draftedChangesWaitingForReview")}
+            </p>
           </li>
         )}
       </Show>
@@ -325,7 +351,11 @@ function RecentlyEdited(props: { overview: Overview }) {
   const firstModel = () =>
     props.overview.models.find((model) => model.kind === "model" || model.total === 0);
   return (
-    <Card title="Recently edited" description="The latest drafts across every model." flush>
+    <Card
+      title={t("dashboard.recentlyEdited")}
+      description={t("dashboard.theLatestDraftsAcrossEveryModel")}
+      flush
+    >
       <ul class="divide-y divide-line">
         <For
           each={props.overview.recent}
@@ -333,11 +363,11 @@ function RecentlyEdited(props: { overview: Overview }) {
             <li>
               <EmptyState
                 icon="fileText"
-                title="No entries yet"
+                title={t("dashboard.noEntriesYet")}
                 description={
                   props.overview.models.length === 0
-                    ? "Content lives in models. Add one to the schema, then write the first entry."
-                    : "Entries you and your team edit show up here."
+                    ? t("dashboard.contentLivesInModelsAddOne")
+                    : t("dashboard.entriesYouAndYourTeamEdit")
                 }
                 action={
                   <>
@@ -355,7 +385,7 @@ function RecentlyEdited(props: { overview: Overview }) {
                           )}
                         >
                           <Icon name="plus" />
-                          New {model().displayName}
+                          {t("dashboard.new", { displayName: model().displayName })}
                         </Button>
                       )}
                     </Show>
@@ -377,7 +407,7 @@ function RecentlyEdited(props: { overview: Overview }) {
                         )}
                       >
                         <Icon name="database" />
-                        Open the schema
+                        {t("dashboard.openTheSchema")}
                       </Button>
                     </Show>
                   </>
@@ -397,9 +427,9 @@ function RecentlyEdited(props: { overview: Overview }) {
                   params={{ slug: slug(), modelApiId: entry.modelApiId, entryId: entry.id }}
                   search={{ env: env() }}
                   class={`truncate text-sm font-medium ${entry.title ? "" : "text-muted italic"} rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset`}
-                  title={entry.title ?? "Untitled"}
+                  title={entry.title ?? t("common.untitled")}
                 >
-                  {entry.title ?? "Untitled"}
+                  {entry.title ?? t("common.untitled")}
                 </Link>
                 <span class="text-xs text-muted">
                   {entry.modelName}
@@ -413,7 +443,7 @@ function RecentlyEdited(props: { overview: Overview }) {
               <span class="hidden w-36 shrink-0 items-center justify-end gap-2 text-xs text-muted sm:flex">
                 <Show when={entry.editor}>
                   {(editor) => (
-                    <span title={`Edited by ${editor()}`} class="flex">
+                    <span title={t("dashboard.editedBy", { editor: editor() })} class="flex">
                       <Avatar name={editor()} size="xs" />
                     </span>
                   )}
@@ -436,15 +466,15 @@ function GettingStarted(props: { overview: Overview }) {
   const firstModel = () => props.overview.models[0];
   const steps = () => [
     {
-      label: "Model your content",
-      description: "Add a model with the fields your content needs.",
+      label: t("dashboard.modelYourContent"),
+      description: t("dashboard.addAModelWithTheFields"),
       done: props.overview.models.length > 0,
       allowed: can("schema:write"),
       link: { to: "/projects/$slug/schema" as const },
     },
     {
-      label: "Write the first entry",
-      description: "Fill in a draft and publish it.",
+      label: t("dashboard.writeTheFirstEntry"),
+      description: t("dashboard.fillInADraftAndPublish"),
       done: entries() > 0,
       allowed: can("content:create") && firstModel() !== undefined,
       link: firstModel()
@@ -455,15 +485,15 @@ function GettingStarted(props: { overview: Overview }) {
         : { to: "/projects/$slug/schema" as const },
     },
     {
-      label: "Upload an asset",
-      description: "Images, videos and documents for your entries.",
+      label: t("dashboard.uploadAnAsset"),
+      description: t("dashboard.imagesVideosAndDocumentsForYour"),
       done: props.overview.assets > 0,
       allowed: can("content:create"),
       link: { to: "/projects/$slug/assets" as const },
     },
     {
-      label: "Create an API token",
-      description: "Read content from your site or app.",
+      label: t("dashboard.createAnApiToken"),
+      description: t("dashboard.readContentFromYourSiteOr"),
       done: (props.overview.tokens ?? 0) > 0,
       allowed: props.overview.tokens !== null,
       link: { to: "/projects/$slug/settings" as const, hash: "api-tokens" },
@@ -476,7 +506,11 @@ function GettingStarted(props: { overview: Overview }) {
 
   return (
     <Show when={show() && visible().length > 0}>
-      <Card title="Get started" description={`${doneCount()} of ${visible().length} done`} flush>
+      <Card
+        title={t("dashboard.getStarted")}
+        description={t("dashboard.ofDone", { doneCount: doneCount(), count: visible().length })}
+        flush
+      >
         <div class="h-1 bg-canvas" aria-hidden="true">
           <div
             class="h-full bg-brand transition-[width]"
@@ -505,7 +539,7 @@ function GettingStarted(props: { overview: Overview }) {
                     }`}
                   >
                     <Show when={step.done}>
-                      <Icon name="check" class="size-3" label="Done" />
+                      <Icon name="check" class="size-3" label={t("common.done")} />
                     </Show>
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
@@ -548,30 +582,30 @@ function QuickActions() {
     ...(can("schema:write")
       ? [
           {
-            label: "Open the schema",
-            description: "Models, components and enumerations",
+            label: t("dashboard.openTheSchema"),
+            description: t("dashboard.modelsComponentsAndEnumerations"),
             icon: "database" as const,
             to: "/projects/$slug/schema" as const,
           },
         ]
       : []),
     {
-      label: "API playground",
-      description: "Query content with GraphQL",
+      label: t("common.apiPlayground"),
+      description: t("dashboard.queryContentWithGraphql"),
       icon: "terminal",
       to: "/projects/$slug/playground",
     },
     {
-      label: "Browse assets",
-      description: "Upload and manage files",
+      label: t("dashboard.browseAssets"),
+      description: t("dashboard.uploadAndManageFiles"),
       icon: "image",
       to: "/projects/$slug/assets",
     },
     ...(can("members:manage")
       ? [
           {
-            label: "Invite people",
-            description: "Add teammates with a role",
+            label: t("dashboard.invitePeople"),
+            description: t("dashboard.addTeammatesWithARole"),
             icon: "users" as const,
             to: "/projects/$slug/settings" as const,
             hash: "members",
@@ -580,7 +614,7 @@ function QuickActions() {
       : []),
   ];
   return (
-    <Card title="Quick actions" flush>
+    <Card title={t("dashboard.quickActions")} flush>
       <ul class="flex flex-col p-2">
         <For each={actions()}>
           {(action) => (
@@ -615,7 +649,7 @@ function QuickActions() {
 function DashboardSkeleton() {
   return (
     <div role="status" class="flex flex-col gap-6">
-      <span class="sr-only">Loading the overview…</span>
+      <span class="sr-only">{t("dashboard.loadingTheOverview")}</span>
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
         <For each={[0, 1, 2]}>
           {() => (
@@ -633,7 +667,7 @@ function DashboardSkeleton() {
             <div class="flex items-center gap-4 border-b border-line px-5 py-3.5 last:border-b-0">
               <Skeleton class="size-8 rounded-lg opacity-20" />
               <Skeleton class="h-3 w-1/3 opacity-25" />
-              <Skeleton class="ml-auto h-3 w-16 opacity-15" />
+              <Skeleton class="ms-auto h-3 w-16 opacity-15" />
             </div>
           )}
         </For>

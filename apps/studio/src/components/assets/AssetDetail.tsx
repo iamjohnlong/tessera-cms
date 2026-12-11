@@ -31,6 +31,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { useAiErrorToast } from "~/components/usage/AiLimitNotice";
+import { locale, t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useReplacer } from "~/lib/upload";
@@ -46,15 +47,35 @@ const CLOSE_CLASS =
 
 /** Who may fetch the file, as the visibility select offers it. */
 const VISIBILITY_OPTIONS: { value: AssetView["visibility"]; label: string }[] = [
-  { value: "public", label: "Public" },
-  { value: "private", label: "Private" },
-  { value: "draft", label: "Private until published" },
+  {
+    value: "public",
+    get label() {
+      return t("common.public");
+    },
+  },
+  {
+    value: "private",
+    get label() {
+      return t("common.private");
+    },
+  },
+  {
+    value: "draft",
+    get label() {
+      return t("assetDetail.privateUntilPublished");
+    },
+  },
 ];
 const VISIBILITY_HELP: Record<AssetView["visibility"], string> = {
-  public: "Anyone with its URL can open the file. The URL stays the same when you replace it.",
-  private:
-    "Only signed links that expire are handed out, to API tokens and members. Public reads leave it out.",
-  draft: "Private while only drafts use it; public once a published entry does. Good for launches.",
+  get public() {
+    return t("assetDetail.anyoneWithItsUrlCanOpen");
+  },
+  get private() {
+    return t("assetDetail.onlySignedLinksThatExpireAre");
+  },
+  get draft() {
+    return t("assetDetail.privateWhileOnlyDraftsUseIt");
+  },
 };
 
 /** An asset's details in a sheet from the right: preview, focal point, texts, organisation and use. */
@@ -64,7 +85,7 @@ export function AssetDetail(props: {
 }) {
   return (
     <Drawer
-      side="right"
+      side="end"
       open={props.assetId !== null}
       onOpenChange={(open) => props.onOpenChange(open)}
     >
@@ -90,7 +111,7 @@ function AssetDetailBody(props: { assetId: Id<"assets">; onClose: () => void }) 
       <Loading
         fallback={
           <div role="status" class="flex flex-col gap-5 p-6">
-            <span class="sr-only">Loading the asset…</span>
+            <span class="sr-only">{t("assetDetail.loadingTheAsset")}</span>
             <Skeleton class="h-5 w-1/2 opacity-25" />
             <Skeleton class="h-64 w-full rounded-xl opacity-15" />
             <Skeleton class="h-24 w-full rounded-xl opacity-10" />
@@ -101,8 +122,10 @@ function AssetDetailBody(props: { assetId: Id<"assets">; onClose: () => void }) 
           when={asset.data}
           fallback={
             <div class="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
-              <DrawerTitle class="text-base font-semibold">Asset not found</DrawerTitle>
-              <DrawerClose aria-label="Close" class={CLOSE_CLASS}>
+              <DrawerTitle class="text-base font-semibold">
+                {t("assetDetail.assetNotFound")}
+              </DrawerTitle>
+              <DrawerClose aria-label={t("common.close")} class={CLOSE_CLASS}>
                 <Icon name="x" />
               </DrawerClose>
             </div>
@@ -175,7 +198,7 @@ function AssetForm(props: {
         alt: alt(),
         title: title(),
       });
-      toast("Asset saved");
+      toast(t("assetDetail.assetSaved"));
     } catch (cause) {
       setError(toAppError(cause).message);
     } finally {
@@ -190,7 +213,7 @@ function AssetForm(props: {
     visibility?: AssetView["visibility"];
   }) =>
     void update({ assetId: props.asset._id, ...patch }).catch((cause) =>
-      toast("Couldn't save that", { description: toAppError(cause).message }),
+      toast(t("assetDetail.couldntSaveThat"), { description: toAppError(cause).message }),
     );
 
   const setFocalPoint = (event: MouseEvent & { currentTarget: HTMLElement }) => {
@@ -204,7 +227,7 @@ function AssetForm(props: {
         y: clamp((event.clientY - box.top) / box.height),
       },
     }).catch((cause) =>
-      toast("Couldn't set the focal point", { description: toAppError(cause).message }),
+      toast(t("assetDetail.couldntSetTheFocalPoint"), { description: toAppError(cause).message }),
     );
   };
 
@@ -215,9 +238,9 @@ function AssetForm(props: {
     props.onDeleted();
     try {
       await remove({ assetId });
-      toast("Asset deleted", { description: fileName });
+      toast(t("common.assetDeleted"), { description: fileName });
     } catch (cause) {
-      toast("Couldn't delete the asset", { description: toAppError(cause).message });
+      toast(t("assetDetail.couldntDeleteTheAsset"), { description: toAppError(cause).message });
     }
   };
 
@@ -226,16 +249,21 @@ function AssetForm(props: {
     try {
       if (props.asset.publicUrl) {
         await navigator.clipboard.writeText(props.asset.publicUrl);
-        toast("URL copied");
+        toast(t("common.urlCopied"));
         return;
       }
       const { url, expiresAt } = await createSignedUrl({ assetId: props.asset._id });
       await navigator.clipboard.writeText(url);
-      toast("Signed link copied", {
-        description: `It stops working ${new Date(expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`,
+      toast(t("assetDetail.signedLinkCopied"), {
+        description: t("assetDetail.itStopsWorking", {
+          date: new Date(expiresAt).toLocaleTimeString(locale(), {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }),
       });
     } catch (cause) {
-      toast("Couldn't copy the URL", { description: toAppError(cause).message });
+      toast(t("assetDetail.couldntCopyTheUrl"), { description: toAppError(cause).message });
     }
   };
 
@@ -244,9 +272,11 @@ function AssetForm(props: {
     setReplacing(true);
     try {
       await replace(workspace().environment._id, props.asset._id, file);
-      toast("File replaced", { description: "Same asset, same URL; caches refresh shortly." });
+      toast(t("assetDetail.fileReplaced"), {
+        description: t("assetDetail.sameAssetSameUrlCachesRefresh"),
+      });
     } catch (cause) {
-      toast("Couldn't replace the file", { description: toAppError(cause).message });
+      toast(t("assetDetail.couldntReplaceTheFile"), { description: toAppError(cause).message });
     } finally {
       setReplacing(false);
     }
@@ -260,14 +290,16 @@ function AssetForm(props: {
       } else if (kind === "tags") {
         const tags = await suggestTags({ assetId: props.asset._id });
         setTagSuggestions(tags);
-        if (tags.length === 0) toast("No new tags to suggest");
+        if (tags.length === 0) toast(t("assetDetail.noNewTagsToSuggest"));
       } else {
         const point = await suggestFocalPoint({ assetId: props.asset._id });
         await update({ assetId: props.asset._id, focalPoint: point });
-        toast("Focal point set", { description: "Click the image to move it." });
+        toast(t("assetDetail.focalPointSet"), {
+          description: t("assetDetail.clickTheImageToMoveIt"),
+        });
       }
     } catch (cause) {
-      aiError("Couldn't get a suggestion", cause);
+      aiError(t("assetDetail.couldntGetASuggestion"), cause);
     } finally {
       setSuggesting(null);
     }
@@ -277,7 +309,7 @@ function AssetForm(props: {
     <Button
       variant="ghost"
       size="sm"
-      class="-ml-2.5"
+      class="-ms-2.5"
       disabled={suggesting() !== null}
       onClick={() => void suggest(buttonProps.kind)}
     >
@@ -287,7 +319,7 @@ function AssetForm(props: {
       >
         <SpinnerIcon class="size-3.5" />
       </Show>
-      {suggesting() === buttonProps.kind ? "Looking at the image…" : buttonProps.label}
+      {suggesting() === buttonProps.kind ? t("assetDetail.lookingAtTheImage") : buttonProps.label}
     </Button>
   );
 
@@ -317,7 +349,9 @@ function AssetForm(props: {
             {ASSET_KIND_INFO[props.asset.kind].label} · {formatBytes(props.asset.size)}
             <Show when={isPrivate()}>
               <Badge tone="warning">
-                {props.asset.visibility === "draft" ? "Private until published" : "Private"}
+                {props.asset.visibility === "draft"
+                  ? t("assetDetail.privateUntilPublished")
+                  : t("common.private")}
               </Badge>
             </Show>
           </span>
@@ -332,8 +366,8 @@ function AssetForm(props: {
           <MenuTrigger
             data-icon-only=""
             data-size="sm"
-            aria-label="More actions"
-            title="More actions"
+            aria-label={t("common.moreActions")}
+            title={t("common.moreActions")}
           >
             <Icon name="ellipsis" />
           </MenuTrigger>
@@ -346,34 +380,34 @@ function AssetForm(props: {
                   )}
                 >
                   <Icon name="externalLink" />
-                  Open file
+                  {t("assetDetail.openFile")}
                 </MenuItem>
               )}
             </Show>
             <MenuItem value="copy">
               <Icon name="copy" />
-              {isPrivate() ? "Copy signed link" : "Copy URL"}
+              {isPrivate() ? t("assetDetail.copySignedLink") : t("assetDetail.copyUrl")}
             </MenuItem>
             <Show when={canEdit()}>
               <MenuItem value="replace">
                 <Icon name="upload" />
-                Replace file…
+                {t("assetDetail.replaceFile")}
               </MenuItem>
             </Show>
             <Show when={workspace().permissions.includes("content:delete")}>
               <MenuSeparator />
               <MenuItem
                 value="delete"
-                data-agent-confirm="Deletes this file from the library"
+                data-agent-confirm={t("assetDetail.deletesThisFileFromTheLibrary")}
                 class="text-red-600 dark:text-red-400"
               >
                 <Icon name="trash" />
-                Delete asset
+                {t("assetDetail.deleteAsset")}
               </MenuItem>
             </Show>
           </MenuContent>
         </Menu>
-        <DrawerClose aria-label="Close" class={CLOSE_CLASS}>
+        <DrawerClose aria-label={t("common.close")} class={CLOSE_CLASS}>
           <Icon name="x" />
         </DrawerClose>
       </header>
@@ -388,7 +422,7 @@ function AssetForm(props: {
                 {/* Clicking the picture sets the focal point that cropped versions center on. */}
                 <button
                   type="button"
-                  aria-label="Set the focal point where you click"
+                  aria-label={t("assetDetail.setTheFocalPointWhereYou")}
                   disabled={!canEdit()}
                   onClick={setFocalPoint}
                   class="relative block w-fit max-w-full cursor-crosshair overflow-hidden rounded-lg p-0 shadow-sm disabled:cursor-default"
@@ -416,7 +450,7 @@ function AssetForm(props: {
                 <Show when={replacing()}>
                   <div class="absolute inset-0 flex items-center justify-center gap-2 rounded-xl bg-surface/80 text-[0.8125rem] font-medium">
                     <SpinnerIcon class="size-4" />
-                    Replacing the file…
+                    {t("assetDetail.replacingTheFile")}
                   </div>
                 </Show>
               </div>
@@ -425,15 +459,18 @@ function AssetForm(props: {
                   <Icon name="mapPin" class="size-3.5" />
                   {props.asset.focalPoint
                     ? props.asset.focalPointAuto
-                      ? "Suggested focal point, from where the image has most detail. Click to choose your own."
-                      : `Focal point ${Math.round(props.asset.focalPoint.x * 100)}%, ${Math.round(props.asset.focalPoint.y * 100)}%: crops center here.`
+                      ? t("assetDetail.suggestedFocalPointFromWhereThe")
+                      : t("assetDetail.focalPointCropsCenterHere", {
+                          value: Math.round(props.asset.focalPoint.x * 100),
+                          value2: Math.round(props.asset.focalPoint.y * 100),
+                        })
                     : canEdit()
-                      ? "Click the image to set a focal point for crops."
-                      : "No focal point: crops center on the middle."}
+                      ? t("assetDetail.clickTheImageToSetA")
+                      : t("assetDetail.noFocalPointCropsCenterOn")}
                 </span>
                 <span class="flex items-center gap-1">
                   <Show when={canLook()}>
-                    <SuggestButton kind="focal" label="Suggest focal point" />
+                    <SuggestButton kind="focal" label={t("assetDetail.suggestFocalPoint")} />
                   </Show>
                   <Show when={props.asset.focalPoint && canEdit()}>
                     <Button
@@ -441,7 +478,7 @@ function AssetForm(props: {
                       size="sm"
                       onClick={() => void update({ assetId: props.asset._id, focalPoint: null })}
                     >
-                      Clear
+                      {t("common.clear")}
                     </Button>
                   </Show>
                 </span>
@@ -450,20 +487,20 @@ function AssetForm(props: {
           )}
         </Show>
         <div class="shrink-0 overflow-hidden rounded-xl border border-line bg-surface">
-          <dl class="m-0 -mr-px -mb-px grid grid-cols-2 sm:grid-cols-3">
+          <dl class="m-0 -me-px -mb-px grid grid-cols-2 sm:grid-cols-3">
             <For
               each={[
-                ["Type", props.asset.mimeType],
-                ["Size", formatBytes(props.asset.size)],
+                [t("common.type"), props.asset.mimeType],
+                [t("assetDetail.size"), formatBytes(props.asset.size)],
                 ...(props.asset.width && props.asset.height
-                  ? [["Dimensions", `${props.asset.width} × ${props.asset.height}`]]
+                  ? [[t("assetDetail.dimensions"), `${props.asset.width} × ${props.asset.height}`]]
                   : []),
                 // Where the file is kept (AST-01, docs/ASSETS.md).
-                ["Storage", props.asset.storage === "r2" ? "R2" : "Convex"],
+                [t("assetDetail.storage"), props.asset.storage === "r2" ? "R2" : "Convex"],
               ]}
             >
               {([term, value]) => (
-                <div class="flex min-w-0 flex-col gap-0.5 border-r border-b border-line px-3.5 py-2.5">
+                <div class="flex min-w-0 flex-col gap-0.5 border-e border-b border-line px-3.5 py-2.5">
                   <dt class="text-xs text-muted">{term}</dt>
                   <dd class="m-0 truncate text-[0.8125rem] font-medium" title={value}>
                     {value}
@@ -473,8 +510,8 @@ function AssetForm(props: {
             </For>
             <Show when={props.asset.dominantColor}>
               {(color) => (
-                <div class="flex min-w-0 flex-col gap-0.5 border-r border-b border-line px-3.5 py-2.5">
-                  <dt class="text-xs text-muted">Color</dt>
+                <div class="flex min-w-0 flex-col gap-0.5 border-e border-b border-line px-3.5 py-2.5">
+                  <dt class="text-xs text-muted">{t("common.color")}</dt>
                   <dd class="m-0 flex items-center gap-2 text-[0.8125rem] font-medium">
                     <span
                       class="size-3 rounded-full ring-1 ring-black/10 dark:ring-white/15"
@@ -485,20 +522,17 @@ function AssetForm(props: {
                 </div>
               )}
             </Show>
-            <div class="flex min-w-0 flex-col gap-0.5 border-r border-b border-line px-3.5 py-2.5">
-              <dt class="text-xs text-muted">Uploaded</dt>
+            <div class="flex min-w-0 flex-col gap-0.5 border-e border-b border-line px-3.5 py-2.5">
+              <dt class="text-xs text-muted">{t("common.uploaded")}</dt>
               <dd class="m-0 text-[0.8125rem] font-medium">
                 <RelativeTime time={props.asset._creationTime} />
               </dd>
             </div>
             <Show when={props.asset.previousFiles[0]}>
               {(previous) => (
-                <div class="flex min-w-0 flex-col gap-0.5 border-r border-b border-line px-3.5 py-2.5">
+                <div class="flex min-w-0 flex-col gap-0.5 border-e border-b border-line px-3.5 py-2.5">
                   <dt class="text-xs text-muted">
-                    Replaced
-                    {props.asset.previousFiles.length > 1
-                      ? ` ${props.asset.previousFiles.length} times`
-                      : ""}
+                    {t("assetDetail.replaced", { count: props.asset.previousFiles.length })}
                   </dt>
                   <dd class="m-0 truncate text-[0.8125rem] font-medium" title={previous().fileName}>
                     <RelativeTime time={previous().replacedAt} />
@@ -512,13 +546,13 @@ function AssetForm(props: {
         <PhotoMetadata asset={props.asset} />
         <section aria-labelledby="asset-organise" class="flex flex-col gap-4">
           <h3 id="asset-organise" class="m-0 text-[0.8125rem] font-semibold">
-            Organise
+            {t("assetDetail.organise")}
           </h3>
           <div class="grid gap-4 sm:grid-cols-2">
             <SelectField
-              label="Folder"
+              label={t("common.folder")}
               options={[
-                { value: "root", label: "Unfiled" },
+                { value: "root", label: t("common.unfiled") },
                 ...folderPaths(folders.data ?? []).map((folder) => ({
                   value: folder.id,
                   label: folder.path,
@@ -532,7 +566,7 @@ function AssetForm(props: {
               disabled={!canEdit()}
             />
             <SelectField
-              label="Visibility"
+              label={t("assetDetail.visibility")}
               options={VISIBILITY_OPTIONS}
               value={props.asset.visibility}
               onValueChange={(value) =>
@@ -550,7 +584,7 @@ function AssetForm(props: {
             />
             <Show when={tagSuggestions().length > 0}>
               <div class="flex flex-wrap items-center gap-1.5 rounded-lg bg-brand-soft/60 px-2.5 py-2">
-                <span class="mr-1 text-xs text-muted">Suggested:</span>
+                <span class="me-1 text-xs text-muted">{t("assetDetail.suggested")}</span>
                 <For each={tagSuggestions()}>
                   {(tag) => (
                     <button
@@ -569,22 +603,22 @@ function AssetForm(props: {
                 <Button
                   size="sm"
                   variant="ghost"
-                  class="ml-auto"
+                  class="ms-auto"
                   onClick={() => {
                     change({ tags: [...props.asset.tags, ...tagSuggestions()] });
                     setTagSuggestions([]);
                   }}
                 >
-                  Add all
+                  {t("assetDetail.addAll")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setTagSuggestions([])}>
-                  Dismiss
+                  {t("common.dismiss")}
                 </Button>
               </div>
             </Show>
             <Show when={canLook() && tagSuggestions().length === 0}>
               <div>
-                <SuggestButton kind="tags" label="Suggest tags" />
+                <SuggestButton kind="tags" label={t("common.suggestTags")} />
               </div>
             </Show>
           </div>
@@ -599,13 +633,13 @@ function AssetForm(props: {
           }}
         >
           <div class="flex items-center justify-between gap-3">
-            <h3 class="m-0 text-[0.8125rem] font-semibold">Details</h3>
+            <h3 class="m-0 text-[0.8125rem] font-semibold">{t("common.details")}</h3>
             <Show when={!canEdit()}>
-              <Badge>Read only</Badge>
+              <Badge>{t("assetDetail.readOnly")}</Badge>
             </Show>
           </div>
           <TextField
-            label="File name"
+            label={t("assetDetail.fileName")}
             value={fileName()}
             onValueChange={setFileName}
             disabled={!canEdit()}
@@ -613,8 +647,8 @@ function AssetForm(props: {
           <Show when={workspace().environment.locales.length > 1}>
             <div class="w-56">
               <SelectField
-                label="Locale"
-                description="Alt text and title are per locale."
+                label={t("common.locale")}
+                description={t("assetDetail.altTextAndTitleArePer")}
                 options={workspace().environment.locales.map((l) => ({
                   value: l.code,
                   label: l.displayName,
@@ -626,8 +660,8 @@ function AssetForm(props: {
           </Show>
           <div class="flex flex-col gap-1.5">
             <TextAreaField
-              label="Alt text"
-              description="Describes the image for people who can't see it."
+              label={t("common.altText")}
+              description={t("assetDetail.describesTheImageForPeopleWho")}
               rows={2}
               value={alt()}
               onValueChange={setAlt}
@@ -635,22 +669,27 @@ function AssetForm(props: {
             />
             <Show when={canEdit() && props.asset.mimeType.startsWith("image/")}>
               <div>
-                <SuggestButton kind="alt" label="Suggest alt text" />
+                <SuggestButton kind="alt" label={t("assetDetail.suggestAltText")} />
               </div>
             </Show>
           </div>
-          <TextField label="Title" value={title()} onValueChange={setTitle} disabled={!canEdit()} />
+          <TextField
+            label={t("common.title")}
+            value={title()}
+            onValueChange={setTitle}
+            disabled={!canEdit()}
+          />
         </form>
       </div>
       <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3">
         <Button size="sm" onClick={() => void copyUrl()}>
           <Icon name={isPrivate() ? "key" : "copy"} />
-          {isPrivate() ? "Copy signed link" : "Copy URL"}
+          {isPrivate() ? t("assetDetail.copySignedLink") : t("assetDetail.copyUrl")}
         </Button>
         <Show when={canEdit()}>
           <Button size="sm" disabled={replacing()} onClick={() => fileInput?.click()}>
             <Icon name="upload" />
-            Replace file
+            {t("assetDetail.replaceFile2")}
           </Button>
         </Show>
         <Show when={error()}>
@@ -662,8 +701,8 @@ function AssetForm(props: {
           </p>
         </Show>
         <Show when={canEdit()}>
-          <Button type="submit" form={formId()} variant="solid" disabled={saving()} class="ml-auto">
-            Save
+          <Button type="submit" form={formId()} variant="solid" disabled={saving()} class="ms-auto">
+            {t("common.save")}
           </Button>
         </Show>
       </footer>
@@ -671,14 +710,16 @@ function AssetForm(props: {
         <AlertDialogBackdrop />
         <AlertDialogContent>
           <div class="flex flex-col gap-4">
-            <AlertDialogTitle class="text-lg font-semibold">Delete this asset?</AlertDialogTitle>
+            <AlertDialogTitle class="text-lg font-semibold">
+              {t("assetDetail.deleteThisAsset")}
+            </AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
-              The file is removed. Entries that use it will show nothing in its place.
+              {t("assetDetail.theFileIsRemovedEntriesThat")}
             </AlertDialogDescription>
             <div class="flex justify-end gap-2">
-              <AlertDialogClose>Cancel</AlertDialogClose>
+              <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
               <AlertDialogClose data-variant="destructive" value="confirm">
-                Delete asset
+                {t("assetDetail.deleteAsset")}
               </AlertDialogClose>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { convexQuery } from "@tessera/convex-solid";
 import { Badge, Icon } from "@tessera/ui";
 import { MenuGroup, MenuGroupLabel, MenuItem } from "@ui-sdk/solid/menu";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -17,7 +18,7 @@ export function EnvironmentMenuGroup() {
   );
   return (
     <MenuGroup>
-      <MenuGroupLabel>Environments</MenuGroupLabel>
+      <MenuGroupLabel>{t("common.environments")}</MenuGroupLabel>
       <Loading>
         <For each={overview.data?.environments}>
           {(environment) => (
@@ -26,7 +27,7 @@ export function EnvironmentMenuGroup() {
               <span class="flex-1 truncate">{environment.displayName}</span>
               <For each={environment.aliases}>{(alias) => <Badge tone="info">{alias}</Badge>}</For>
               <Show when={environment._id === workspace().environment._id}>
-                <Icon name="check" label="Current environment" />
+                <Icon name="check" label={t("environmentMenuGroup.currentEnvironment")} />
               </Show>
             </MenuItem>
           )}

@@ -3,6 +3,7 @@ import type { ModelDef } from "@tessera/core";
 import { Button, Icon } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -35,12 +36,15 @@ export function BulkDuplicateButton(props: {
         failed.push(...result.failed);
       }
       toast(
-        `Duplicated ${created} ${created === 1 ? "entry" : "entries"}${failed.length > 0 ? `, ${failed.length} failed` : ""}`,
+        t("bulkDuplicate.duplicated", {
+          created,
+          value: failed.length > 0 ? t("bulkDuplicate.failed", { count: failed.length }) : "",
+        }),
         failed[0] ? { description: failed[0].message } : undefined,
       );
       props.onDone(failed.map((item) => item.entryId));
     } catch (error) {
-      toast("Something went wrong", { description: toAppError(error).message });
+      toast(t("common.somethingWentWrong"), { description: toAppError(error).message });
     } finally {
       setBusy(false);
     }
@@ -59,7 +63,7 @@ export function BulkDuplicateButton(props: {
         onClick={() => void run()}
       >
         <Icon name="copy" class="size-3.5" />
-        Duplicate
+        {t("common.duplicate")}
       </Button>
     </Show>
   );

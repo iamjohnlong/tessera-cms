@@ -1,6 +1,7 @@
 import { Button, Icon } from "@tessera/ui";
 import { Menu, MenuContent, MenuTrigger } from "@ui-sdk/solid/menu";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { StageMenuItems, usePublishableStages } from "./EntryStages";
 
 type StageAction =
@@ -10,14 +11,22 @@ type StageAction =
 /** The bulk bar's two stage actions: each turns a stage into the action it runs there. */
 const ACTIONS = [
   {
-    label: "Publish",
-    verb: "Publish to",
+    get label() {
+      return t("common.publish");
+    },
+    get verb() {
+      return t("common.publishTo");
+    },
     action: (stage?: string): StageAction =>
       stage ? { type: "publish", toStage: stage } : { type: "publish" },
   },
   {
-    label: "Unpublish",
-    verb: "Unpublish from",
+    get label() {
+      return t("common.unpublish");
+    },
+    get verb() {
+      return t("bulkStageActions.unpublishFrom");
+    },
     action: (stage?: string): StageAction =>
       stage ? { type: "unpublish", fromStage: stage } : { type: "unpublish" },
   },

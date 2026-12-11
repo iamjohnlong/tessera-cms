@@ -17,6 +17,7 @@ import {
   isUnionType,
 } from "graphql";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 
 /** A place in the schema's docs: a type, or one of its fields. */
 export interface DocsTarget {
@@ -49,7 +50,7 @@ const fieldsOf = (type: GraphQLNamedType): AnyField[] =>
 const LINK_CLASS =
   "rounded-sm font-mono text-(--cm-type) underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand";
 const ROW_CLASS =
-  "flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-brand dark:hover:bg-white/6";
+  "flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-start outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-brand dark:hover:bg-white/6";
 const HEADING_CLASS = "m-0 px-2 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase";
 
 /**
@@ -120,7 +121,7 @@ export function DocsExplorer(props: {
     <Show when={deprecatedProps.reason}>
       {(reason) => (
         <span class="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-          <Badge tone="warning">Deprecated</Badge>
+          <Badge tone="warning">{t("common.deprecated")}</Badge>
           <span class="min-w-0">{reason()}</span>
         </span>
       )}
@@ -129,8 +130,8 @@ export function DocsExplorer(props: {
 
   const Arguments = (argumentsProps: { args: readonly GraphQLArgument[] }) => (
     <Show when={argumentsProps.args.length > 0}>
-      <h4 class={HEADING_CLASS}>Arguments</h4>
-      <ul aria-label="Arguments" class="m-0 flex list-none flex-col gap-2 px-2">
+      <h4 class={HEADING_CLASS}>{t("docsExplorer.arguments")}</h4>
+      <ul aria-label={t("docsExplorer.arguments")} class="m-0 flex list-none flex-col gap-2 px-2">
         <For each={argumentsProps.args}>
           {(argument) => (
             <li class="flex flex-col gap-0.5 text-[0.8125rem]">
@@ -182,7 +183,7 @@ export function DocsExplorer(props: {
           <span class="line-clamp-2 text-xs text-muted">{rowProps.field.description}</span>
         </Show>
         <Show when={rowProps.field.deprecationReason}>
-          <Badge tone="warning">Deprecated</Badge>
+          <Badge tone="warning">{t("common.deprecated")}</Badge>
         </Show>
       </button>
     </li>
@@ -216,26 +217,26 @@ export function DocsExplorer(props: {
             </p>
           </Show>
           <Show when={isScalarType(viewProps.type) && !viewProps.type.description}>
-            <p class="m-0 text-[0.8125rem] text-muted">A scalar value.</p>
+            <p class="m-0 text-[0.8125rem] text-muted">{t("docsExplorer.aScalarValue")}</p>
           </Show>
         </div>
         <Show when={interfaces().length > 0}>
-          <h4 class={HEADING_CLASS}>Implements</h4>
+          <h4 class={HEADING_CLASS}>{t("docsExplorer.implements")}</h4>
           <p class="m-0 flex flex-wrap gap-x-3 gap-y-1 px-2 text-[0.8125rem]">
             <For each={interfaces()}>{(type) => <TypeLink type={type} />}</For>
           </p>
         </Show>
         <Show when={fieldsOf(viewProps.type).length > 0}>
-          <h4 class={HEADING_CLASS}>Fields</h4>
-          <ul aria-label="Fields" class="m-0 flex list-none flex-col p-0">
+          <h4 class={HEADING_CLASS}>{t("common.fields")}</h4>
+          <ul aria-label={t("common.fields")} class="m-0 flex list-none flex-col p-0">
             <For each={fieldsOf(viewProps.type)}>
               {(field) => <FieldRow owner={viewProps.type.name} field={field} />}
             </For>
           </ul>
         </Show>
         <Show when={values().length > 0}>
-          <h4 class={HEADING_CLASS}>Values</h4>
-          <ul aria-label="Values" class="m-0 flex list-none flex-col gap-2 px-2">
+          <h4 class={HEADING_CLASS}>{t("docsExplorer.values")}</h4>
+          <ul aria-label={t("docsExplorer.values")} class="m-0 flex list-none flex-col gap-2 px-2">
             <For each={values()}>
               {(value) => (
                 <li class="flex flex-col gap-0.5 text-[0.8125rem]">
@@ -255,7 +256,9 @@ export function DocsExplorer(props: {
         </Show>
         <Show when={implementations().length > 0}>
           <h4 class={HEADING_CLASS}>
-            {isUnionType(viewProps.type) ? "Possible types" : "Implemented by"}
+            {isUnionType(viewProps.type)
+              ? t("docsExplorer.possibleTypes")
+              : t("docsExplorer.implementedBy")}
           </h4>
           <p class="m-0 flex flex-wrap gap-x-3 gap-y-1 px-2 text-[0.8125rem]">
             <For each={implementations()}>{(type) => <TypeLink type={type} />}</For>
@@ -273,7 +276,7 @@ export function DocsExplorer(props: {
           {viewProps.field.name}
         </h3>
         <p class="m-0 text-[0.8125rem]">
-          <span class="text-muted">Type </span>
+          <span class="text-muted">{t("common.type")}</span>
           <TypeLink type={viewProps.field.type} />
         </p>
         <Show when={viewProps.field.description}>
@@ -301,7 +304,7 @@ export function DocsExplorer(props: {
       <div class="flex shrink-0 items-center gap-1.5 border-b border-line px-2 py-1.5">
         <IconButton
           icon="chevronRight"
-          label="Back"
+          label={t("docsExplorer.back")}
           variant="ghost"
           size="sm"
           class="[&_svg]:rotate-180"
@@ -309,14 +312,14 @@ export function DocsExplorer(props: {
           onClick={() => setStack((entries) => entries.slice(0, -1))}
         />
         <label class="relative flex min-w-0 flex-1 items-center">
-          <Icon name="search" class="pointer-events-none absolute left-2 size-3.5 text-muted" />
-          <span class="sr-only">Search the schema</span>
+          <Icon name="search" class="pointer-events-none absolute start-2 size-3.5 text-muted" />
+          <span class="sr-only">{t("docsExplorer.searchTheSchema")}</span>
           <input
             type="search"
             value={search()}
             onInput={(event) => setSearch(event.currentTarget.value)}
-            placeholder="Search types and fields"
-            class="h-7 w-full min-w-0 rounded-md border border-line bg-surface pr-2 pl-7 text-[0.8125rem] outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-brand"
+            placeholder={t("docsExplorer.searchTypesAndFields")}
+            class="h-7 w-full min-w-0 rounded-md border border-line bg-surface pe-2 ps-7 text-[0.8125rem] outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-brand"
           />
         </label>
         <Show when={stack().length > 0}>
@@ -325,7 +328,7 @@ export function DocsExplorer(props: {
             class="shrink-0 rounded-md px-1.5 py-1 text-xs text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand"
             onClick={() => setStack([])}
           >
-            Root
+            {t("docsExplorer.root")}
           </button>
         </Show>
       </div>
@@ -335,8 +338,8 @@ export function DocsExplorer(props: {
           fallback={
             <EmptyState
               icon="fileText"
-              title="No schema yet"
-              description="The docs show up once the schema loads for the chosen identity."
+              title={t("docsExplorer.noSchemaYet")}
+              description={t("docsExplorer.theDocsShowUpOnceThe")}
             />
           }
         >
@@ -348,8 +351,11 @@ export function DocsExplorer(props: {
                   when={current()}
                   fallback={
                     <>
-                      <h4 class={HEADING_CLASS}>Root types</h4>
-                      <ul aria-label="Root types" class="m-0 flex list-none flex-col gap-1 px-2">
+                      <h4 class={HEADING_CLASS}>{t("docsExplorer.rootTypes")}</h4>
+                      <ul
+                        aria-label={t("docsExplorer.rootTypes")}
+                        class="m-0 flex list-none flex-col gap-1 px-2"
+                      >
                         <For each={rootTypes()}>
                           {([operation, type]) => (
                             <Show when={type}>
@@ -364,8 +370,11 @@ export function DocsExplorer(props: {
                           )}
                         </For>
                       </ul>
-                      <h4 class={HEADING_CLASS}>All types</h4>
-                      <ul aria-label="All types" class="m-0 flex list-none flex-col p-0">
+                      <h4 class={HEADING_CLASS}>{t("docsExplorer.allTypes")}</h4>
+                      <ul
+                        aria-label={t("docsExplorer.allTypes")}
+                        class="m-0 flex list-none flex-col p-0"
+                      >
                         <For each={types()}>
                           {(type) => (
                             <li>
@@ -391,7 +400,7 @@ export function DocsExplorer(props: {
                       when={schema().getType(target().type)}
                       fallback={
                         <p class="m-0 px-2 py-3 text-[0.8125rem] text-muted">
-                          This schema has no type named {target().type}.
+                          {t("docsExplorer.thisSchemaHasNoTypeNamed", { type: target().type })}
                         </p>
                       }
                     >
@@ -408,12 +417,15 @@ export function DocsExplorer(props: {
                 </Show>
               }
             >
-              <ul aria-label="Search results" class="m-0 flex list-none flex-col p-0">
+              <ul
+                aria-label={t("docsExplorer.searchResults")}
+                class="m-0 flex list-none flex-col p-0"
+              >
                 <For
                   each={results()}
                   fallback={
                     <li class="px-2 py-3 text-[0.8125rem] text-muted">
-                      Nothing in the schema matches.
+                      {t("docsExplorer.nothingInTheSchemaMatches")}
                     </li>
                   }
                 >

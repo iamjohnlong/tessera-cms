@@ -9,6 +9,7 @@ import {
   ToastTitle,
 } from "@ui-sdk/solid/toast";
 import { omit, Show } from "solid-js";
+import { uiStrings } from "./i18n";
 
 type BaseButtonProps = Parameters<typeof BaseButton>[0];
 
@@ -74,7 +75,7 @@ export const tableClasses = {
     "@container/table scroll-shadows-x relative overflow-x-auto rounded-xl border border-line bg-surface shadow-xs",
   scroller: "@container/table scroll-shadows-x relative overflow-x-auto",
   table: "w-full border-collapse text-sm",
-  head: "border-b border-line bg-canvas/60 text-left text-xs text-muted",
+  head: "border-b border-line bg-canvas/60 text-start text-xs text-muted",
   headCell: "px-4 py-2.5 font-medium whitespace-nowrap",
   row: "group/row border-b border-line last:border-b-0 transition-colors hover:bg-canvas/70",
   cell: "px-4 py-2.5 align-middle",
@@ -90,16 +91,16 @@ export const tableClasses = {
 export function ToastHost() {
   return (
     // Bottom left: right-side drawers keep their submit buttons bottom right.
-    <ToastRegion class="fixed bottom-4 left-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
+    <ToastRegion class="fixed bottom-4 start-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
       {(item) => (
-        <Toast class="rounded-xl border border-line bg-surface p-3.5 pr-8 shadow-lg">
+        <Toast class="rounded-xl border border-line bg-surface p-3.5 pe-8 shadow-lg">
           <ToastTitle class="text-sm font-medium" />
           <ToastDescription class="text-xs text-muted" />
           {/* An action such as Undo: a small outline button under the text. */}
           <Show when={item.action}>
             <ToastAction class="mt-2.5 inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink shadow-xs transition-colors hover:bg-canvas data-pending:opacity-60" />
           </Show>
-          <ToastClose aria-label="Dismiss" class="absolute top-2 right-2 text-muted" />
+          <ToastClose aria-label={uiStrings().dismiss} class="absolute top-2 end-2 text-muted" />
         </Toast>
       )}
     </ToastRegion>

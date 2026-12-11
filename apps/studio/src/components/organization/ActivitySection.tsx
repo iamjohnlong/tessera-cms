@@ -17,6 +17,7 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { FilterSelect } from "~/components/settings/AuditSection";
 import { Mono, RowsSkeleton, SettingsSection } from "~/components/settings/parts";
+import { locale, t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -29,8 +30,12 @@ const quoted = (value: unknown) => (typeof value === "string" && value ? ` “${
 const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
 
 const REASONS: Record<string, string> = {
-  scim: " (identity provider)",
-  studio: " (Organization page)",
+  get scim() {
+    return t("activitySection.identityProvider");
+  },
+  get studio() {
+    return t("activitySection.organizationPage");
+  },
 };
 
 /**
@@ -42,77 +47,159 @@ const ACTIONS: Record<
   { label: string; describe: (details: Details, target: string) => string }
 > = {
   "sso.update": {
-    label: "SSO connection saved",
-    describe: (d) => `saved the SSO connection${quoted(d.name)}`,
+    get label() {
+      return t("activitySection.ssoConnectionSaved");
+    },
+    describe: (d) => t("activitySection.savedTheSsoConnection", { name: quoted(d.name) }),
   },
-  "sso.remove": { label: "SSO connection removed", describe: () => "removed the SSO connection" },
-  "sso.signIn": { label: "Signed in with SSO", describe: () => "signed in with SSO" },
+  "sso.remove": {
+    get label() {
+      return t("activitySection.ssoConnectionRemoved");
+    },
+    describe: () => t("activitySection.removedTheSsoConnection"),
+  },
+  "sso.signIn": {
+    get label() {
+      return t("activitySection.signedInWithSso");
+    },
+    describe: () => t("activitySection.signedInWithSso2"),
+  },
   "user.provision": {
-    label: "User provisioned",
+    get label() {
+      return t("activitySection.userProvisioned");
+    },
     describe: (d, target) =>
       d.source === "scim"
-        ? `provisioned ${text(d.userName) || target}`
-        : `joined with SSO${d.email ? ` as ${text(d.email)}` : ""}`,
+        ? t("activitySection.provisioned", { userName: text(d.userName) || target })
+        : t("activitySection.joinedWithSso", { value: d.email ? ` as ${text(d.email)}` : "" }),
   },
-  "user.update": { label: "User updated", describe: (_d, target) => `updated ${target}` },
+  "user.update": {
+    get label() {
+      return t("activitySection.userUpdated");
+    },
+    describe: (_d, target) => t("activitySection.updated", { target }),
+  },
   "user.deactivate": {
-    label: "User deactivated",
-    describe: (d, target) => `deactivated ${target}${REASONS[text(d.reason)] ?? ""}`,
+    get label() {
+      return t("activitySection.userDeactivated");
+    },
+    describe: (d, target) =>
+      t("activitySection.deactivated", { target, value: REASONS[text(d.reason)] ?? "" }),
   },
   "user.reactivate": {
-    label: "User reactivated",
-    describe: (_d, target) => `reactivated ${target}`,
+    get label() {
+      return t("activitySection.userReactivated");
+    },
+    describe: (_d, target) => t("activitySection.reactivated", { target }),
   },
   "user.delete": {
-    label: "User deprovisioned",
-    describe: (d, target) => `deprovisioned ${text(d.userName) || target}`,
+    get label() {
+      return t("activitySection.userDeprovisioned");
+    },
+    describe: (d, target) =>
+      t("activitySection.deprovisioned", { userName: text(d.userName) || target }),
   },
   "scimToken.create": {
-    label: "SCIM token created",
-    describe: (d) => `created the SCIM token${quoted(d.name)}`,
+    get label() {
+      return t("activitySection.scimTokenCreated");
+    },
+    describe: (d) => t("activitySection.createdTheScimToken", { name: quoted(d.name) }),
   },
   "scimToken.revoke": {
-    label: "SCIM token revoked",
-    describe: (d) => `revoked the SCIM token${quoted(d.name)}`,
+    get label() {
+      return t("activitySection.scimTokenRevoked");
+    },
+    describe: (d) => t("activitySection.revokedTheScimToken", { name: quoted(d.name) }),
   },
   "group.create": {
-    label: "Group created",
+    get label() {
+      return t("activitySection.groupCreated");
+    },
     describe: (d) =>
-      `created the group${quoted(d.displayName)}${count(d.members) ? ` with ${count(d.members)} ${count(d.members) === 1 ? "member" : "members"}` : ""}`,
+      t("activitySection.createdTheGroup", {
+        displayName: quoted(d.displayName),
+        value: count(d.members) ? t("activitySection.with", { members: count(d.members) }) : "",
+      }),
   },
   "group.update": {
-    label: "Group changed",
+    get label() {
+      return t("activitySection.groupChanged");
+    },
     describe: (d) => {
       const changes = [
-        count(d.added) ? `added ${count(d.added)}` : "",
-        count(d.removed) ? `removed ${count(d.removed)}` : "",
+        count(d.added) ? t("activitySection.added", { added: count(d.added) }) : "",
+        count(d.removed) ? t("activitySection.removed", { removed: count(d.removed) }) : "",
       ].filter(Boolean);
-      return `changed the group${quoted(d.displayName)}${changes.length ? `: ${changes.join(", ")}` : ""}`;
+      return t("activitySection.changedTheGroup", {
+        displayName: quoted(d.displayName),
+        value: changes.length ? `: ${changes.join(", ")}` : "",
+      });
     },
   },
   "group.delete": {
-    label: "Group deleted",
-    describe: (d) => `deleted the group${quoted(d.displayName)}`,
+    get label() {
+      return t("activitySection.groupDeleted");
+    },
+    describe: (d) => t("activitySection.deletedTheGroup", { displayName: quoted(d.displayName) }),
   },
   "branding.update": {
-    label: "Theme changed",
-    describe: (d) => (d.reset ? "reset the Studio's theme" : "changed the Studio's theme"),
+    get label() {
+      return t("activitySection.themeChanged");
+    },
+    describe: (d) =>
+      d.reset
+        ? t("activitySection.resetTheStudiosTheme")
+        : t("activitySection.changedTheStudiosTheme"),
   },
 };
 
 const TARGET_TYPES: Record<string, string> = {
-  user: "User",
-  ssoConnection: "SSO connection",
-  scimToken: "SCIM token",
-  group: "Group",
-  branding: "Theme",
+  get user() {
+    return t("activitySection.user");
+  },
+  get ssoConnection() {
+    return t("activitySection.ssoConnection");
+  },
+  get scimToken() {
+    return t("activitySection.scimToken");
+  },
+  get group() {
+    return t("common.group");
+  },
+  get branding() {
+    return t("common.theme");
+  },
 };
 
 const RANGES = [
-  { value: "any", label: "Any time", ms: 0 },
-  { value: "24h", label: "Last 24 hours", ms: 24 * 60 * 60_000 },
-  { value: "7d", label: "Last 7 days", ms: 7 * 24 * 60 * 60_000 },
-  { value: "30d", label: "Last 30 days", ms: 30 * 24 * 60 * 60_000 },
+  {
+    value: "any",
+    get label() {
+      return t("common.anyTime");
+    },
+    ms: 0,
+  },
+  {
+    value: "24h",
+    get label() {
+      return t("activitySection.last24Hours");
+    },
+    ms: 24 * 60 * 60_000,
+  },
+  {
+    value: "7d",
+    get label() {
+      return t("activitySection.last7Days");
+    },
+    ms: 7 * 24 * 60 * 60_000,
+  },
+  {
+    value: "30d",
+    get label() {
+      return t("activitySection.last30Days");
+    },
+    ms: 30 * 24 * 60 * 60_000,
+  },
 ] as const;
 
 const ALL = "all";
@@ -148,13 +235,15 @@ export function ActivitySection() {
       link.download = file.filename;
       link.click();
       URL.revokeObjectURL(url);
-      toast(`Exported ${file.rows} ${file.rows === 1 ? "entry" : "entries"}`, {
+      toast(t("activitySection.exported", { rows: file.rows }), {
         description: file.truncated
-          ? "That's the most one export holds: narrow the filters for the rest."
+          ? t("activitySection.thatsTheMostOneExportHolds")
           : file.filename,
       });
     } catch (error) {
-      toast("Couldn't export the activity", { description: toAppError(error).message });
+      toast(t("activitySection.couldntExportTheActivity"), {
+        description: toAppError(error).message,
+      });
     } finally {
       setExporting(false);
     }
@@ -163,17 +252,17 @@ export function ActivitySection() {
   return (
     <SettingsSection
       id="activity"
-      title="Activity"
-      description="Single sign-on settings and sign-ins, provisioning by your identity provider, and members deactivated or reactivated. Project changes are in each project's audit log."
+      title={t("common.activity")}
+      description={t("activitySection.singleSignOnSettingsAndSign")}
       actions={
         <Menu>
           <MenuTrigger
             data-variant="outline"
             disabled={exporting()}
-            aria-label="Export the activity"
+            aria-label={t("activitySection.exportTheActivity")}
           >
             <Icon name="arrowDown" class="size-3.5" />
-            {exporting() ? "Exporting…" : "Export"}
+            {exporting() ? t("common.exporting") : t("common.export")}
             <Icon name="chevronDown" class="size-3 text-muted" />
           </MenuTrigger>
           <MenuContent align="end" class="min-w-48">
@@ -187,38 +276,38 @@ export function ActivitySection() {
               <MenuItemIcon>
                 <Icon name="braces" class="size-4" />
               </MenuItemIcon>
-              JSON Lines
+              {t("activitySection.jsonLines")}
             </MenuItem>
           </MenuContent>
         </Menu>
       }
     >
-      <Toolbar label="Activity filters">
+      <Toolbar label={t("activitySection.activityFilters")}>
         <FilterSelect
-          label="Action"
+          label={t("common.action")}
           icon="zap"
           value={action()}
           onChange={setAction}
           options={[
-            { value: ALL, label: "All actions" },
+            { value: ALL, label: t("activitySection.allActions") },
             ...Object.entries(ACTIONS).map(([value, info]) => ({ value, label: info.label })),
           ]}
         />
         <Loading
           fallback={
             <FilterSelect
-              label="Actor"
+              label={t("activitySection.actor")}
               icon="users"
               value={ALL}
               onChange={setActor}
-              options={[{ value: ALL, label: "Anyone" }]}
+              options={[{ value: ALL, label: t("common.anyone") }]}
             />
           }
         >
           <ActorFilter value={actor()} onChange={setActor} />
         </Loading>
         <FilterSelect
-          label="Time"
+          label={t("activitySection.time")}
           icon="calendar"
           value={range()}
           onChange={(value) => {
@@ -239,7 +328,7 @@ export function ActivitySection() {
               setFrom(undefined);
             }}
           >
-            Clear filters
+            {t("common.clearFilters")}
           </Button>
         </Show>
       </Toolbar>
@@ -254,15 +343,18 @@ function ActorFilter(props: { value: string; onChange: (value: string) => void }
   const actors = useQuery(() => convexQuery(api.instanceAudit.actors, {}));
   return (
     <FilterSelect
-      label="Actor"
+      label={t("activitySection.actor")}
       icon="users"
       value={props.value}
       onChange={props.onChange}
       options={[
-        { value: ALL, label: "Anyone" },
+        { value: ALL, label: t("common.anyone") },
         ...actors.data.map((actor) => ({
           value: actor.id,
-          label: actor.kind === "token" ? `${actor.name} (SCIM token)` : actor.name,
+          label:
+            actor.kind === "token"
+              ? t("activitySection.scimToken2", { name: actor.name })
+              : actor.name,
         })),
       ]}
     />
@@ -280,25 +372,33 @@ function ActivityTable(props: { filters: ActivityFilters; filtered: boolean }) {
         fallback={
           <EmptyState
             icon="history"
-            title={props.filtered ? "Nothing matches these filters" : "Nothing recorded yet"}
+            title={
+              props.filtered
+                ? t("activitySection.nothingMatchesTheseFilters")
+                : t("activitySection.nothingRecordedYet")
+            }
             description={
               props.filtered
-                ? "Try another action, person or time range."
-                : "SSO, provisioning and member changes show up here."
+                ? t("activitySection.tryAnotherActionPersonOrTime")
+                : t("activitySection.ssoProvisioningAndMemberChangesShow")
             }
           />
         }
       >
         <div class={tableClasses.scroller}>
-          <table class={tableClasses.table} aria-label="Activity">
+          <table class={tableClasses.table} aria-label={t("common.activity")}>
             <thead class={tableClasses.head}>
               <tr>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Who</th>
-                <th class={tableClasses.headCell}>What</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Target</th>
-                <th class={tableClasses.headCell}>When</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("common.who")}
+                </th>
+                <th class={tableClasses.headCell}>{t("activitySection.what")}</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("common.target")}
+                </th>
+                <th class={tableClasses.headCell}>{t("common.when")}</th>
                 <th class={tableClasses.headCell}>
-                  <span class="sr-only">Details</span>
+                  <span class="sr-only">{t("common.details")}</span>
                 </th>
               </tr>
             </thead>
@@ -313,7 +413,7 @@ function ActivityTable(props: { filters: ActivityFilters; filtered: boolean }) {
               disabled={log.status() === "LoadingMore"}
               onClick={() => log.loadMore(30)}
             >
-              {log.status() === "LoadingMore" ? "Loading…" : "Load more"}
+              {log.status() === "LoadingMore" ? t("common.loading") : t("common.loadMore")}
             </Button>
           </div>
         </Show>
@@ -325,7 +425,7 @@ function ActivityTable(props: { filters: ActivityFilters; filtered: boolean }) {
 /** One entry; its details open in a row underneath. */
 function ActivityRow(props: { entry: ActivityEntry }) {
   const [open, setOpen] = createSignal(false);
-  const target = () => props.entry.targetName ?? "a user";
+  const target = () => props.entry.targetName ?? t("activitySection.aUser");
   /** How the Target column names it: a username, a group or token name, or the issuer. */
   const targetLabel = () => {
     const details: Details = props.entry.details ?? {};
@@ -393,7 +493,7 @@ function ActivityRow(props: { entry: ActivityEntry }) {
         <td class={`${tableClasses.cell} w-px`}>
           <IconButton
             icon={open() ? "chevronDown" : "chevronRight"}
-            label={open() ? "Hide details" : "Show details"}
+            label={open() ? t("activitySection.hideDetails") : t("activitySection.showDetails")}
             variant="ghost"
             size="sm"
             aria-expanded={open() ? "true" : "false"}
@@ -406,14 +506,14 @@ function ActivityRow(props: { entry: ActivityEntry }) {
         <tr id={detailsId()}>
           <td colspan={5} class="border-b border-line bg-canvas px-4 py-3">
             <dl class="m-0 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[8rem_minmax(0,1fr)]">
-              <dt class="text-muted">Time</dt>
-              <dd class="m-0">{new Date(props.entry._creationTime).toLocaleString()}</dd>
-              <dt class="text-muted">Actor</dt>
+              <dt class="text-muted">{t("activitySection.time")}</dt>
+              <dd class="m-0">{new Date(props.entry._creationTime).toLocaleString(locale())}</dd>
+              <dt class="text-muted">{t("activitySection.actor")}</dt>
               <dd class="m-0">
                 {props.entry.actor.name}{" "}
                 <span class="font-mono break-all">{props.entry.actor.id}</span>
               </dd>
-              <dt class="text-muted">Target id</dt>
+              <dt class="text-muted">{t("activitySection.targetId")}</dt>
               <dd class="m-0 font-mono break-all">{props.entry.targetId}</dd>
             </dl>
             <Show when={props.entry.details !== undefined}>

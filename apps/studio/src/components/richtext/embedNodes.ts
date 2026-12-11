@@ -2,6 +2,7 @@ import { newId } from "@tessera/core";
 import { type Editor, Extension, mergeAttributes, Node } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { t } from "~/i18n";
 import { SVG_ATTRIBUTES } from "./extensions";
 
 /**
@@ -73,7 +74,7 @@ function card(args: {
   const dom = document.createElement("div");
   dom.contentEditable = "false";
   dom.className =
-    "my-3 flex items-center gap-3 rounded-lg border border-line bg-surface py-2 pr-2 pl-2.5 text-sm shadow-xs transition-colors hover:border-zinc-300 data-invalid:border-red-400 dark:hover:border-zinc-600 dark:data-invalid:border-red-500/60";
+    "my-3 flex items-center gap-3 rounded-lg border border-line bg-surface py-2 pe-2 ps-2.5 text-sm shadow-xs transition-colors hover:border-zinc-300 data-invalid:border-red-400 dark:hover:border-zinc-600 dark:data-invalid:border-red-500/60";
   const text = document.createElement("span");
   text.className = "flex min-w-0 flex-1 flex-col gap-0.5";
   // The editor adds the item's validation errors here (RichTextEditor.tsx).
@@ -94,8 +95,8 @@ function card(args: {
     element.addEventListener("click", onClick);
     return element;
   };
-  const edit = button("Edit", args.onEdit);
-  const remove = button("Remove", () => {
+  const edit = button(t("common.edit"), args.onEdit);
+  const remove = button(t("common.remove"), () => {
     const pos = args.getPos();
     if (typeof pos === "number") {
       args.editor
@@ -160,7 +161,7 @@ export const AssetEmbed = Node.create<AssetEmbedOptions>({
       tile.className = tileClass;
       tile.append(svgIcon(IMAGE_ICON));
       const view = card({
-        label: "Embedded asset",
+        label: t("embedNodes.embeddedAsset"),
         editor,
         node,
         getPos,
@@ -171,15 +172,15 @@ export const AssetEmbed = Node.create<AssetEmbedOptions>({
         },
       });
       view.dom.setAttribute("data-tessera-asset", "");
-      view.title.textContent = "Loading…";
+      view.title.textContent = t("common.loading");
       const caption = typeof node.attrs.caption === "string" ? node.attrs.caption : "";
       const alt = typeof node.attrs.alt === "string" ? node.attrs.alt : "";
       this.options.describe(assetId).then(
         (found) => {
-          view.title.textContent = found ? found.fileName : "Missing asset";
+          view.title.textContent = found ? found.fileName : t("embedNodes.missingAsset");
           view.meta.textContent = found
-            ? caption || (alt ? `Alt: ${alt}` : "No caption")
-            : `The asset ${assetId} is no longer in the library`;
+            ? caption || (alt ? t("embedNodes.alt", { alt }) : t("embedNodes.noCaption"))
+            : t("embedNodes.theAssetIsNoLongerIn", { assetId });
           if (found?.image && found.url) {
             const img = document.createElement("img");
             img.src = found.url;
@@ -189,7 +190,7 @@ export const AssetEmbed = Node.create<AssetEmbedOptions>({
           }
         },
         (error: unknown) => {
-          view.title.textContent = "Couldn't load the asset";
+          view.title.textContent = t("embedNodes.couldntLoadTheAsset");
           view.meta.textContent = error instanceof Error ? error.message : String(error);
         },
       );
@@ -263,7 +264,7 @@ export const ComponentEmbed = Node.create<ComponentEmbedOptions>({
       tile.append(svgIcon(BLOCK_ICON));
       const found = this.options.describe(String(node.attrs.component), dataOf(node));
       const view = card({
-        label: found ? `${found.name} component` : "Component",
+        label: found ? t("embedNodes.component", { name: found.name }) : t("common.component"),
         editor,
         node,
         getPos,
@@ -275,8 +276,8 @@ export const ComponentEmbed = Node.create<ComponentEmbedOptions>({
       });
       view.dom.setAttribute("data-component", String(node.attrs.component));
       view.title.textContent = found
-        ? found.summary || `Empty ${found.name}`
-        : `Unknown component "${String(node.attrs.component)}"`;
+        ? found.summary || t("embedNodes.empty", { name: found.name })
+        : t("embedNodes.unknownComponent", { component: String(node.attrs.component) });
       view.edit.hidden = !found;
       return { dom: view.dom };
     };

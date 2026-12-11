@@ -31,6 +31,7 @@ import {
   RunStatusBadge,
   TRIGGER_LABELS,
 } from "~/components/agents/shared";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -66,8 +67,8 @@ function RunPage() {
             <Card>
               <EmptyState
                 icon="search"
-                title="Run not found"
-                description="It may have been deleted."
+                title={t("suggestionRun.runNotFound")}
+                description={t("suggestionRun.itMayHaveBeenDeleted")}
                 action={
                   <Button
                     size="sm"
@@ -80,7 +81,7 @@ function RunPage() {
                       />
                     )}
                   >
-                    All suggestions
+                    {t("suggestionRun.allSuggestions")}
                   </Button>
                 }
               />
@@ -123,11 +124,14 @@ function RunView(props: { run: AgentRun }) {
         if (result.remaining === 0 || result.approved + result.failed.length === 0) break;
       }
       toast(
-        `Approved ${approved} ${approved === 1 ? "change" : "changes"}${failed > 0 ? `, ${failed} not` : ""}`,
+        t("suggestionRun.approved", {
+          approved,
+          value: failed > 0 ? t("suggestionRun.not", { failed }) : "",
+        }),
         message ? { description: message } : undefined,
       );
     } catch (caught) {
-      toast("Couldn't approve", { description: toAppError(caught).message });
+      toast(t("suggestionRun.couldntApprove"), { description: toAppError(caught).message });
     } finally {
       setBusy(false);
     }
@@ -136,15 +140,20 @@ function RunView(props: { run: AgentRun }) {
   return (
     <Page width="default">
       <PageHeader
-        eyebrow="Suggestions"
+        eyebrow={t("common.suggestions")}
         title={props.run.agentName}
-        description={`${TRIGGER_LABELS[props.run.trigger]} run on ${props.run.scope.charAt(0).toLowerCase()}${props.run.scope.slice(1)}, started by ${props.run.startedByName ?? "an unknown user"}.`}
+        description={t("suggestionRun.runOnStartedBy", {
+          value: TRIGGER_LABELS[props.run.trigger],
+          charAt: props.run.scope.charAt(0).toLowerCase(),
+          scope: props.run.scope.slice(1),
+          startedByName: props.run.startedByName ?? t("suggestionRun.anUnknownUser"),
+        })}
         meta={<RunStatusBadge status={props.run.status} />}
         actions={
           <Show when={canDecide() && props.run.approvable > 0}>
             <Button variant="solid" disabled={busy()} onClick={() => void approveAll()}>
               <Icon name="check" />
-              Approve {props.run.approvable} valid
+              {t("suggestionRun.approveValid", { approvable: props.run.approvable })}
             </Button>
           </Show>
         }
@@ -154,8 +163,8 @@ function RunView(props: { run: AgentRun }) {
               <MenuTrigger
                 data-variant="ghost"
                 data-icon-only=""
-                aria-label="Run actions"
-                title="Run actions"
+                aria-label={t("suggestionRun.runActions")}
+                title={t("suggestionRun.runActions")}
               >
                 <Icon name="ellipsis" />
               </MenuTrigger>
@@ -165,20 +174,20 @@ function RunView(props: { run: AgentRun }) {
                   fallback={
                     <MenuItem
                       class="text-red-600 dark:text-red-400"
-                      data-agent-confirm="Deletes this run and its suggestions; approved changes stay in the entries"
+                      data-agent-confirm={t("suggestionRun.deletesThisRunAndItsSuggestions")}
                       onSelect={() =>
                         void confirmDelete(props.run).then(async (confirmed) => {
                           if (!confirmed) return;
                           try {
                             await remove({ runId: props.run._id });
-                            toast("Run deleted");
+                            toast(t("suggestionRun.runDeleted"));
                             void navigate({
                               to: "/projects/$slug/suggestions",
                               params: { slug: workspace().project.slug },
                               search: { env: workspace().environment.apiId },
                             });
                           } catch (caught) {
-                            toast("Couldn't delete the run", {
+                            toast(t("suggestionRun.couldntDeleteTheRun"), {
                               description: toAppError(caught).message,
                             });
                           }
@@ -188,21 +197,23 @@ function RunView(props: { run: AgentRun }) {
                       <MenuItemIcon>
                         <Icon name="trash" />
                       </MenuItemIcon>
-                      Delete run
+                      {t("suggestionRun.deleteRun")}
                     </MenuItem>
                   }
                 >
                   <MenuItem
                     onSelect={() =>
                       void cancel({ runId: props.run._id }).catch((caught: unknown) =>
-                        toast("Couldn't cancel", { description: toAppError(caught).message }),
+                        toast(t("suggestionRun.couldntCancel"), {
+                          description: toAppError(caught).message,
+                        }),
                       )
                     }
                   >
                     <MenuItemIcon>
                       <Icon name="x" />
                     </MenuItemIcon>
-                    Cancel run
+                    {t("suggestionRun.cancelRun")}
                   </MenuItem>
                 </Show>
               </MenuContent>
@@ -214,16 +225,15 @@ function RunView(props: { run: AgentRun }) {
         <dl class="m-0 grid grid-cols-2 gap-x-6 gap-y-4 text-[0.8125rem] sm:grid-cols-4">
           <div class="col-span-2 flex flex-col gap-1.5 sm:col-span-4">
             <dt class="flex items-center justify-between text-xs text-muted">
-              <span>Progress</span>
+              <span>{t("suggestionRun.progress")}</span>
               <span class="tabular-nums">
-                {props.run.processed} of {props.run.total}{" "}
-                {props.run.total === 1 ? "entry" : "entries"}
+                {t("suggestionRun.of", { processed: props.run.processed, total: props.run.total })}
               </span>
             </dt>
             <dd class="m-0">
               <div
                 role="progressbar"
-                aria-label="Entries processed"
+                aria-label={t("suggestionRun.entriesProcessed")}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent()}
@@ -237,35 +247,39 @@ function RunView(props: { run: AgentRun }) {
             </dd>
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="text-xs text-muted">Suggestions</dt>
+            <dt class="text-xs text-muted">{t("common.suggestions")}</dt>
             <dd class="m-0 font-medium tabular-nums">{props.run.suggestions}</dd>
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="text-xs text-muted">Findings</dt>
+            <dt class="text-xs text-muted">{t("suggestionRun.findings")}</dt>
             <dd class="m-0 font-medium tabular-nums">{props.run.findings}</dd>
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="text-xs text-muted">Cost</dt>
+            <dt class="text-xs text-muted">{t("suggestionRun.cost")}</dt>
             <dd
               class="m-0 flex flex-col tabular-nums"
-              title="Tokens in and out, metered against the AI budget"
+              title={t("suggestionRun.tokensInAndOutMeteredAgainst")}
             >
               <Show
                 when={props.run.usage.calls > 0}
-                fallback={<span class="text-muted">No AI calls</span>}
+                fallback={<span class="text-muted">{t("suggestionRun.noAiCalls")}</span>}
               >
                 <span>
-                  {formatTokens(props.run.usage.inputTokens)} in ·{" "}
-                  {formatTokens(props.run.usage.outputTokens)} out
+                  {t("suggestionRun.inOut", {
+                    tokens: formatTokens(props.run.usage.inputTokens),
+                    tokens2: formatTokens(props.run.usage.outputTokens),
+                  })}
                 </span>
                 <span class="text-xs text-muted">
-                  {props.run.usage.calls} AI {props.run.usage.calls === 1 ? "call" : "calls"}
+                  {t("suggestionRun.ai", { calls: props.run.usage.calls })}
                 </span>
               </Show>
             </dd>
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="text-xs text-muted">{props.run.finishedAt ? "Finished" : "Started"}</dt>
+            <dt class="text-xs text-muted">
+              {props.run.finishedAt ? t("suggestionRun.finished") : t("common.started")}
+            </dt>
             <dd class="m-0">
               <RelativeTime time={props.run.finishedAt ?? props.run._creationTime} />
             </dd>
@@ -276,14 +290,14 @@ function RunView(props: { run: AgentRun }) {
             role="alert"
             class="mt-4 mb-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[0.8125rem] text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
           >
-            Stopped: {props.run.error}
+            {t("suggestionRun.stopped", { error: props.run.error })}
           </p>
         </Show>
       </Card>
       <Show when={props.run.errors.length > 0}>
         <Card
-          title="Errors"
-          description={`${props.run.errors.length} ${props.run.errors.length === 1 ? "entry" : "entries"} couldn't be processed.`}
+          title={t("suggestionRun.errors")}
+          description={t("suggestionRun.couldntBeProcessed", { count: props.run.errors.length })}
         >
           <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-[0.8125rem]">
             <For each={props.run.errors}>
@@ -298,9 +312,9 @@ function RunView(props: { run: AgentRun }) {
         </Card>
       </Show>
       <Tabs<"pending" | "decided"> value={tab()} onValueChange={(value) => value && setTab(value)}>
-        <TabsList aria-label="Suggestions" class="flex gap-5 border-b border-line">
+        <TabsList aria-label={t("common.suggestions")} class="flex gap-5 border-b border-line">
           <TabsTab value="pending" class={TAB_CLASS}>
-            To review
+            {t("suggestionRun.toReview")}
             <Show when={props.run.pending > 0}>
               <span class="rounded-md bg-brand-soft px-1.5 text-xs text-brand tabular-nums">
                 {props.run.pending}
@@ -308,7 +322,7 @@ function RunView(props: { run: AgentRun }) {
             </Show>
           </TabsTab>
           <TabsTab value="decided" class={TAB_CLASS}>
-            Decided
+            {t("suggestionRun.decided")}
           </TabsTab>
         </TabsList>
         <TabsPanel value="pending" class="pt-5">
@@ -336,16 +350,15 @@ function RunView(props: { run: AgentRun }) {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
-                Delete this {state.payload?.agentName} run?
+                {t("suggestionRun.deleteThisRun", { agentName: state.payload?.agentName })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                Its suggestions go, decided or not. Changes already approved stay in the entries,
-                and the audit log keeps every decision.
+                {t("suggestionRun.itsSuggestionsGoDecidedOrNot")}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete run
+                  {t("suggestionRun.deleteRun")}
                 </AlertDialogClose>
               </div>
             </div>
@@ -377,20 +390,20 @@ function RunSuggestions(props: {
               title={
                 props.status === "pending"
                   ? props.active
-                    ? "Waiting for the agent…"
+                    ? t("suggestionRun.waitingForTheAgent")
                     : props.found === 0
-                      ? "Nothing to suggest"
-                      : "Nothing left to review"
-                  : "No decisions yet"
+                      ? t("suggestionRun.nothingToSuggest")
+                      : t("suggestionRun.nothingLeftToReview")
+                  : t("suggestionRun.noDecisionsYet")
               }
               description={
                 props.status === "pending"
                   ? props.active
-                    ? "Suggestions appear here as each batch of entries finishes."
+                    ? t("suggestionRun.suggestionsAppearHereAsEachBatch")
                     : props.found === 0
-                      ? "The agent went through its entries and found nothing to change or report."
-                      : "Every suggestion of this run has been approved or rejected."
-                  : "Approved and rejected suggestions are listed here."
+                      ? t("suggestionRun.theAgentWentThroughItsEntries")
+                      : t("suggestionRun.everySuggestionOfThisRunHas")
+                  : t("suggestionRun.approvedAndRejectedSuggestionsAreListed")
               }
             />
           </Card>
@@ -399,7 +412,9 @@ function RunSuggestions(props: {
         <SuggestionReview suggestions={suggestions.data.items} showEntry />
         <Show when={suggestions.data.more}>
           <p class="m-0 text-xs text-muted">
-            Showing the first {suggestions.data.items.length}; decide these to see more.
+            {t("suggestionRun.showingTheFirstDecideTheseTo", {
+              count: suggestions.data.items.length,
+            })}
           </p>
         </Show>
       </Show>

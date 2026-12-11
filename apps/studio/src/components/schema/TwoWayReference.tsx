@@ -11,6 +11,8 @@ import {
 } from "@tessera/core";
 import { Badge, SelectField, SwitchField, TextField } from "@tessera/ui";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { useWorkspace } from "~/lib/workspace";
 import { FormSection } from "./schemaUi";
 
@@ -143,23 +145,28 @@ export function TwoWaySection(props: {
   return (
     <Show when={targets().length > 0}>
       <FormSection
-        title="Two-way reference"
-        description={`The links are stored here, on ${props.model.displayName}. A referenced model can show them too, as a field that lists the ${props.model.displayName} entries pointing at each of its entries. That field stores nothing, so both sides always agree.`}
+        title={t("twoWayReference.twoWayReference")}
+        description={t("twoWayReference.theLinksAreStoredHereOn", {
+          displayName: props.model.displayName,
+        })}
       >
         <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
           <For each={targets()}>
             {(target) => (
               <div class="flex flex-col gap-3 px-3.5 py-3">
                 <SwitchField
-                  label={`Show on ${target.displayName}`}
-                  description={`Adds an inverse field to ${target.displayName}. Editing it there saves the ${props.model.displayName} entries.`}
+                  label={t("twoWayReference.showOn", { displayName: target.displayName })}
+                  description={t("twoWayReference.addsAnInverseFieldToEditing", {
+                    displayName: target.displayName,
+                    displayName2: props.model.displayName,
+                  })}
                   checked={settingOf(target).enabled}
                   onCheckedChange={(enabled) => set(target, { enabled })}
                 />
                 <Show when={settingOf(target).enabled}>
                   <div class="grid grid-cols-2 gap-3">
                     <TextField
-                      label={`Field name on ${target.displayName}`}
+                      label={t("twoWayReference.fieldNameOn", { displayName: target.displayName })}
                       value={settingOf(target).displayName}
                       onValueChange={(displayName) =>
                         set(target, {
@@ -171,21 +178,39 @@ export function TwoWaySection(props: {
                       }
                     />
                     <TextField
-                      label={`API ID on ${target.displayName}`}
+                      label={t("twoWayReference.apiIdOn", { displayName: target.displayName })}
                       value={settingOf(target).apiId}
                       onValueChange={(apiId) => set(target, { apiId, apiIdEdited: true })}
                     />
                   </div>
                   <SelectField
-                    label={`A ${target.displayName} entry is linked from`}
-                    description={`${props.model.displayName} → ${target.displayName} is ${cardinality(settingOf(target).list)}.${
-                      settingOf(target).list
+                    label={t("twoWayReference.aEntryIsLinkedFrom", {
+                      displayName: target.displayName,
+                    })}
+                    description={t("twoWayReference.is", {
+                      displayName: props.model.displayName,
+                      displayName2: target.displayName,
+                      cardinality: cardinality(settingOf(target).list),
+                      value: settingOf(target).list
                         ? ""
-                        : ` A ${target.displayName} entry that's already linked can't be linked from a second ${props.model.displayName} entry.`
-                    }`}
+                        : t("twoWayReference.aEntryThatsAlreadyLinkedCant", {
+                            displayName: target.displayName,
+                            displayName2: props.model.displayName,
+                          }),
+                    })}
                     options={[
-                      { value: "many", label: `Many ${props.model.displayName} entries` },
-                      { value: "one", label: `One ${props.model.displayName} entry` },
+                      {
+                        value: "many",
+                        label: t("twoWayReference.manyEntries", {
+                          displayName: props.model.displayName,
+                        }),
+                      },
+                      {
+                        value: "one",
+                        label: t("twoWayReference.oneEntry", {
+                          displayName: props.model.displayName,
+                        }),
+                      },
                     ]}
                     value={settingOf(target).list ? "many" : "one"}
                     onValueChange={(value) => set(target, { list: value !== "one" })}
@@ -209,14 +234,21 @@ export function InverseFieldNote(props: { model: ModelDef; field: FieldDef }) {
       {(found) => (
         <div class="flex flex-col gap-1.5 rounded-lg border border-line bg-canvas/50 px-3 py-2.5 text-xs text-muted">
           <span class="flex items-center gap-2 text-[0.8125rem] font-medium text-ink">
-            Inverse of {found().ownerModel.displayName} › {found().owner.displayName}
-            <Badge tone="neutral">{cardinalityLabel(found())}</Badge>
+            <Trans
+              message="twoWayReference.inverseOf"
+              values={{
+                displayName: found().ownerModel.displayName,
+                displayName2: found().owner.displayName,
+                cardinality: cardinalityLabel(found()),
+              }}
+              tags={{ badge: (children) => <Badge tone="neutral">{children}</Badge> }}
+            />
           </span>
           <span>
-            This field stores nothing. It lists the {found().ownerModel.displayName} entries whose “
-            {found().owner.displayName}” points at the entry, and editing it saves those entries.
-            Deleting it keeps the links, as a one-way reference; deleting “
-            {found().owner.displayName}” on {found().ownerModel.displayName} deletes this field too.
+            {t("twoWayReference.thisFieldStoresNothingItLists", {
+              displayName: found().ownerModel.displayName,
+              displayName2: found().owner.displayName,
+            })}
           </span>
         </div>
       )}
@@ -247,9 +279,16 @@ export function PairBadge(props: { field: FieldDef; class: string }) {
         {(pair) => (
           <span
             class={`${props.class} whitespace-nowrap`}
-            title={`Stores nothing: lists the ${pair().ownerModel.displayName} entries whose “${pair().owner.displayName}” points at the entry (${cardinalityLabel(pair())})`}
+            title={t("twoWayReference.storesNothingListsTheEntriesWhose", {
+              displayName: pair().ownerModel.displayName,
+              displayName2: pair().owner.displayName,
+              cardinality: cardinalityLabel(pair()),
+            })}
           >
-            Inverse of {pair().ownerModel.apiId}.{pair().owner.apiId}
+            {t("twoWayReference.inverseOf2", {
+              apiId: pair().ownerModel.apiId,
+              apiId2: pair().owner.apiId,
+            })}
           </span>
         )}
       </Show>
@@ -257,9 +296,16 @@ export function PairBadge(props: { field: FieldDef; class: string }) {
         {(pair) => (
           <span
             class={`${props.class} whitespace-nowrap`}
-            title={`Two-way reference (${cardinalityLabel(pair)}): ${pair.inverseModel.displayName} lists these entries in “${pair.inverse.displayName}”`}
+            title={t("twoWayReference.twoWayReferenceListsTheseEntries", {
+              cardinality: cardinalityLabel(pair),
+              displayName: pair.inverseModel.displayName,
+              displayName2: pair.inverse.displayName,
+            })}
           >
-            Two-way ⇄ {pair.inverseModel.apiId}.{pair.inverse.apiId}
+            {t("twoWayReference.twoWay", {
+              apiId: pair.inverseModel.apiId,
+              apiId2: pair.inverse.apiId,
+            })}
           </span>
         )}
       </For>

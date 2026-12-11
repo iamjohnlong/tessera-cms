@@ -34,6 +34,7 @@ import type { FormValues } from "~/components/entries/formValues";
 import { BRAND_SELECT_EVENT } from "~/components/richtext/brandLint";
 import { SpinnerIcon } from "~/components/Spinner";
 import { useAiErrorToast } from "~/components/usage/AiLimitNotice";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -187,13 +188,15 @@ export function FieldBrandIssues(props: { field: FieldDef }) {
         <Show when={issues().length > 0}>
           <ul
             class="m-0 mt-2 flex list-none flex-col gap-1 p-0 text-xs"
-            aria-label={`Brand issues in ${props.field.displayName}`}
+            aria-label={t("entryBrand.brandIssuesIn", { displayName: props.field.displayName })}
           >
             <For each={issues().slice(0, 3)}>
               {(issue) => <IssueLine issue={issue} brand={current()} />}
             </For>
             <Show when={issues().length > 3}>
-              <li class="text-muted">{issues().length - 3} more in the Brand card</li>
+              <li class="text-muted">
+                {t("entryBrand.moreInTheBrandCard", { value: issues().length - 3 })}
+              </li>
             </Show>
           </ul>
         </Show>
@@ -208,7 +211,7 @@ export function FieldBrandIssues(props: { field: FieldDef }) {
  */
 function IssueLine(props: { issue: EntryBrandIssue; brand: EntryBrand; label?: string }) {
   const fix = () => {
-    if (!props.brand.fix(props.issue)) toast("The text has changed; check it again");
+    if (!props.brand.fix(props.issue)) toast(t("entryBrand.theTextHasChangedCheckIt"));
   };
   return (
     <li class={`flex items-start gap-2 ${props.label ? "px-4 py-2.5" : ""}`}>
@@ -218,8 +221,8 @@ function IssueLine(props: { issue: EntryBrandIssue; brand: EntryBrand; label?: s
       />
       <button
         type="button"
-        class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left text-muted hover:text-ink"
-        title="Show it in the field"
+        class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-start text-muted hover:text-ink"
+        title={t("entryBrand.showItInTheField")}
         onClick={() => props.brand.reveal(props.issue)}
       >
         <Show when={props.label}>
@@ -235,11 +238,14 @@ function IssueLine(props: { issue: EntryBrandIssue; brand: EntryBrand; label?: s
           size="sm"
           variant="ghost"
           class="h-6 shrink-0 px-1.5 text-xs"
-          aria-label={`Replace “${props.issue.text}” with “${props.issue.suggestion}”`}
+          aria-label={t("entryBrand.replaceWith", {
+            text: props.issue.text,
+            suggestion: props.issue.suggestion,
+          })}
           onClick={fix}
         >
           <Icon name="check" class="size-3" />
-          Fix
+          {t("entryBrand.fix")}
         </Button>
       </Show>
     </li>
@@ -306,9 +312,9 @@ function BrandCardBody(props: { brand: EntryBrand }) {
         })),
       });
       setSuggestions(found);
-      if (found.length === 0) toast("The AI found nothing to change");
+      if (found.length === 0) toast(t("entryBrand.theAiFoundNothingToChange"));
     } catch (cause) {
-      aiError("Couldn't check the entry", cause);
+      aiError(t("entryBrand.couldntCheckTheEntry"), cause);
     } finally {
       setChecking(false);
     }
@@ -321,7 +327,7 @@ function BrandCardBody(props: { brand: EntryBrand }) {
       !range ||
       !props.brand.fix({ ...range, path: suggestion.path, suggestion: suggestion.suggestion })
     ) {
-      toast("The text has changed, or spans formatting; edit it by hand");
+      toast(t("entryBrand.theTextHasChangedOrSpans"));
       return;
     }
     setSuggestions(suggestions()?.filter((other) => other !== suggestion) ?? null);
@@ -330,7 +336,7 @@ function BrandCardBody(props: { brand: EntryBrand }) {
   return (
     <Show when={active()}>
       <Card
-        title="Brand"
+        title={t("entryBrand.brand")}
         flush
         actions={
           <>
@@ -349,7 +355,7 @@ function BrandCardBody(props: { brand: EntryBrand }) {
                 <Show when={checking()} fallback={<Icon name="sparkles" class="size-3.5" />}>
                   <SpinnerIcon class="size-3.5" />
                 </Show>
-                Check with AI
+                {t("entryBrand.checkWithAi")}
               </Button>
             </Show>
           </>
@@ -360,13 +366,13 @@ function BrandCardBody(props: { brand: EntryBrand }) {
           fallback={
             <p class="m-0 flex items-center gap-2 px-4 py-3 text-[0.8125rem] text-muted">
               <Icon name="circleCheck" class="size-4 text-emerald-600 dark:text-emerald-400" />
-              Follows the brand kit's checks.
+              {t("entryBrand.followsTheBrandKitsChecks")}
             </p>
           }
         >
           <ul
             class="m-0 flex max-h-96 list-none flex-col divide-y divide-line overflow-y-auto p-0"
-            aria-label="Brand issues"
+            aria-label={t("entryBrand.brandIssues")}
           >
             <For each={props.brand.issues()}>
               {(issue) => (
@@ -382,7 +388,7 @@ function BrandCardBody(props: { brand: EntryBrand }) {
               class="m-0 flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold text-muted"
             >
               <Icon name="sparkles" class="size-3 text-brand" />
-              AI suggestions
+              {t("entryBrand.aiSuggestions")}
             </h3>
             <ul class="m-0 flex list-none flex-col divide-y divide-line p-0">
               <For each={suggestions() ?? []}>
@@ -407,10 +413,10 @@ function BrandCardBody(props: { brand: EntryBrand }) {
                           )
                         }
                       >
-                        Dismiss
+                        {t("common.dismiss")}
                       </Button>
                       <Button size="sm" onClick={() => applySuggestion(suggestion)}>
-                        Apply
+                        {t("common.apply")}
                       </Button>
                     </span>
                   </li>
@@ -437,9 +443,9 @@ export function SuggestionBrandIssues(props: { text: string; markdown: boolean }
       >
         <span class="flex items-center gap-1.5 font-medium">
           <Icon name="triangleAlert" class="size-3.5 text-amber-600 dark:text-amber-300" />
-          Doesn't follow the brand kit
+          {t("entryBrand.doesntFollowTheBrandKit")}
         </span>
-        <ul class="m-0 flex list-disc flex-col gap-0.5 pl-5">
+        <ul class="m-0 flex list-disc flex-col gap-0.5 ps-5">
           <For each={issues()}>{(issue) => <li>{issue.message}</li>}</For>
         </ul>
       </div>

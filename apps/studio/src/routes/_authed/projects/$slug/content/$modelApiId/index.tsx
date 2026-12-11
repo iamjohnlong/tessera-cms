@@ -67,6 +67,8 @@ import {
   ViewMenu,
   ViewTabs,
 } from "~/components/table/ViewControls";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { flags } from "~/lib/flags";
@@ -121,8 +123,8 @@ function EntriesPage() {
         <Page>
           <EmptyState
             icon="layers"
-            title="This model doesn't exist"
-            description="It may have been renamed or deleted. Pick a model from the sidebar."
+            title={t("contentList.thisModelDoesntExist")}
+            description={t("contentList.itMayHaveBeenRenamedOr")}
           />
         </Page>
       }
@@ -196,7 +198,7 @@ function ModelEntries(props: { model: ModelDef }) {
 
   const report = (error: unknown) => {
     const appError = toAppError(error);
-    toast("Couldn't save the view", {
+    toast(t("contentList.couldntSaveTheView"), {
       description: Object.values(fieldErrorsOf(appError))[0] ?? appError.message,
     });
   };
@@ -210,7 +212,7 @@ function ModelEntries(props: { model: ModelDef }) {
         shared: view.shared,
         config: config(),
       });
-      toast("View saved", { description: view.name });
+      toast(t("contentList.viewSaved"), { description: view.name });
       showView(viewId);
       return true;
     } catch (error) {
@@ -221,7 +223,7 @@ function ModelEntries(props: { model: ModelDef }) {
   const saveView = async (view: View) => {
     try {
       await updateView({ viewId: view._id, config: config() });
-      toast("View saved", { description: view.name });
+      toast(t("contentList.viewSaved"), { description: view.name });
       showView(view._id);
     } catch (error) {
       report(error);
@@ -231,7 +233,7 @@ function ModelEntries(props: { model: ModelDef }) {
     if (!(await confirmDelete(view.name))) return;
     try {
       await removeView({ viewId: view._id });
-      toast("View deleted", { description: view.name });
+      toast(t("contentList.viewDeleted"), { description: view.name });
       showView(null);
     } catch (error) {
       report(error);
@@ -248,7 +250,7 @@ function ModelEntries(props: { model: ModelDef }) {
       data-variant={variant === "solid" ? "solid" : undefined}
     >
       <Icon name="plus" class="size-4" />
-      New entry
+      {t("common.newEntry")}
     </Link>
   );
   const clearSearch = () => {
@@ -266,7 +268,12 @@ function ModelEntries(props: { model: ModelDef }) {
               {(() => {
                 const count = rows.results().length;
                 const more = rows.status() === "CanLoadMore" || rows.status() === "LoadingMore";
-                return `${count}${more ? "+" : ""} ${config().filters.length > 0 ? "matching " : ""}${count === 1 && !more ? "entry" : "entries"}`;
+                return t(
+                  config().filters.length > 0
+                    ? "contentList.matchingEntries"
+                    : "contentList.entryCount",
+                  { count, more: more ? "+" : "", exact: more ? "no" : "yes" },
+                );
               })()}
             </Loading>
           )
@@ -290,7 +297,11 @@ function ModelEntries(props: { model: ModelDef }) {
                   workspace().environment.locales.find((l) => l.code === code)?.displayName ?? code
                 }
               >
-                <SelectTrigger aria-label="Locale" title="Locale" class="min-w-0 gap-1.5 px-2.5">
+                <SelectTrigger
+                  aria-label={t("common.locale")}
+                  title={t("common.locale")}
+                  class="min-w-0 gap-1.5 px-2.5"
+                >
                   <Icon name="globe" class="size-3.5 shrink-0 text-muted" />
                   <SelectValue />
                   <Icon name="chevronDown" class="size-3 shrink-0 text-muted" />
@@ -331,21 +342,25 @@ function ModelEntries(props: { model: ModelDef }) {
           <Show when={dirty() || activeView()?.editable}>
             <div class="flex flex-wrap items-center gap-1.5 py-1.5">
               <Show when={dirty()}>
-                <span class="mr-1 flex items-center gap-1.5 text-xs text-muted">
-                  <span aria-hidden="true" class="size-1.5 rounded-full bg-amber-500" />
-                  Unsaved changes
+                <span class="me-1 flex items-center gap-1.5 text-xs text-muted">
+                  <Trans
+                    message="contentList.unsavedChanges"
+                    values={{
+                      span: <span aria-hidden="true" class="size-1.5 rounded-full bg-amber-500" />,
+                    }}
+                  />
                 </span>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => showView(activeView()?._id ?? null)}
                 >
-                  Reset
+                  {t("contentList.reset")}
                 </Button>
                 <Show when={activeView()?.editable ? activeView() : undefined}>
                   {(view) => (
                     <Button size="sm" onClick={() => void saveView(view())}>
-                      Save view
+                      {t("contentList.saveView")}
                     </Button>
                   )}
                 </Show>
@@ -369,11 +384,11 @@ function ModelEntries(props: { model: ModelDef }) {
         </div>
 
         <div class="border-b border-line px-3 py-2.5">
-          <Toolbar label="Table controls">
+          <Toolbar label={t("contentList.tableControls")}>
             {/* Hierarchies: the table, or the entries as their tree. */}
             <Show when={props.model.hierarchical}>
               <SegmentedControl<"table" | "tree">
-                aria-label="Entries view"
+                aria-label={t("contentList.entriesView")}
                 value={treeView() ? "tree" : "table"}
                 onValueChange={(value) => {
                   if (value)
@@ -385,11 +400,11 @@ function ModelEntries(props: { model: ModelDef }) {
                 <SegmentedControlIndicator />
                 <SegmentedControlItem value="table" class="h-[1.625rem] gap-1.5 px-2.5 text-xs">
                   <Icon name="list" class="size-3.5" />
-                  Table
+                  {t("contentList.table")}
                 </SegmentedControlItem>
                 <SegmentedControlItem value="tree" class="h-[1.625rem] gap-1.5 px-2.5 text-xs">
                   <Icon name="gitBranch" class="size-3.5" />
-                  Tree
+                  {t("contentList.tree")}
                 </SegmentedControlItem>
               </SegmentedControl>
             </Show>
@@ -397,13 +412,13 @@ function ModelEntries(props: { model: ModelDef }) {
               <div class="relative flex max-w-sm min-w-44 flex-1 items-center">
                 <Icon
                   name="search"
-                  class="pointer-events-none absolute left-2.5 size-3.5 text-muted"
+                  class="pointer-events-none absolute start-2.5 size-3.5 text-muted"
                 />
                 <Input
                   type="search"
-                  aria-label="Search"
-                  placeholder="Search entries…"
-                  class="h-7 w-full pl-8 text-xs"
+                  aria-label={t("common.search")}
+                  placeholder={t("contentList.searchEntries")}
+                  class="h-7 w-full ps-8 text-xs"
                   value={query()}
                   onValueChange={(q) => {
                     setQuery(q);
@@ -415,7 +430,7 @@ function ModelEntries(props: { model: ModelDef }) {
                 />
               </div>
             </Show>
-            <div class={`ml-auto flex-wrap items-center gap-2 ${treeView() ? "hidden" : "flex"}`}>
+            <div class={`ms-auto flex-wrap items-center gap-2 ${treeView() ? "hidden" : "flex"}`}>
               <SortControl
                 model={props.model}
                 sort={config().sort}
@@ -472,13 +487,15 @@ function ModelEntries(props: { model: ModelDef }) {
                             icon={search().stage === "DRAFT" ? "fileText" : "globe"}
                             title={
                               search().stage === "DRAFT"
-                                ? `No ${props.model.displayName} entries yet`
-                                : "Nothing published yet"
+                                ? t("contentList.noEntriesYet", {
+                                    displayName: props.model.displayName,
+                                  })
+                                : t("contentList.nothingPublishedYet")
                             }
                             description={
                               search().stage === "DRAFT"
-                                ? "Entries you create show up here as drafts."
-                                : "Entries appear here once they're published."
+                                ? t("contentList.entriesYouCreateShowUpHere")
+                                : t("contentList.entriesAppearHereOnceTheyrePublished")
                             }
                             action={
                               search().stage === "DRAFT" && canCreate()
@@ -493,21 +510,21 @@ function ModelEntries(props: { model: ModelDef }) {
                         >
                           <EmptyState
                             icon="filter"
-                            title="No matches yet"
-                            description="None of the entries read so far match the filters. Load more to keep looking."
+                            title={t("contentList.noMatchesYet")}
+                            description={t("contentList.noneOfTheEntriesReadSo")}
                           />
                         </Match>
                         <Match when={config().filters.length > 0}>
                           <EmptyState
                             icon="filter"
-                            title="No entries match the filters"
-                            description="Change or clear the filters to see more entries."
+                            title={t("contentList.noEntriesMatchTheFilters")}
+                            description={t("contentList.changeOrClearTheFiltersTo")}
                             action={
                               <Button
                                 size="sm"
                                 onClick={() => setConfig({ ...config(), filters: [] })}
                               >
-                                Clear filters
+                                {t("common.clearFilters")}
                               </Button>
                             }
                           />
@@ -518,15 +535,16 @@ function ModelEntries(props: { model: ModelDef }) {
                   <Show when={rows.status() === "CanLoadMore" || rows.status() === "LoadingMore"}>
                     <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5">
                       <span class="text-xs text-muted">
-                        Showing {rows.results().length}{" "}
-                        {rows.results().length === 1 ? "entry" : "entries"}
+                        {t("contentList.showing", { count: rows.results().length })}
                       </span>
                       <Button
                         size="sm"
                         disabled={rows.status() === "LoadingMore"}
                         onClick={() => rows.loadMore(PAGE_SIZE)}
                       >
-                        {rows.status() === "LoadingMore" ? "Loading…" : "Load more"}
+                        {rows.status() === "LoadingMore"
+                          ? t("common.loading")
+                          : t("common.loadMore")}
                       </Button>
                     </div>
                   </Show>
@@ -550,11 +568,11 @@ function ModelEntries(props: { model: ModelDef }) {
                 empty={
                   <EmptyState
                     icon="search"
-                    title={`No results for “${text()}”`}
-                    description="Try a different word, or clear the search."
+                    title={t("contentList.noResultsFor", { text: text() })}
+                    description={t("contentList.tryADifferentWordOrClear")}
                     action={
                       <Button size="sm" onClick={clearSearch}>
-                        Clear search
+                        {t("contentList.clearSearch")}
                       </Button>
                     }
                   />
@@ -581,15 +599,15 @@ function ModelEntries(props: { model: ModelDef }) {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
-                Delete the view “{state.payload}”?
+                {t("contentList.deleteTheView", { payload: state.payload })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                Entries aren't affected. Anyone it's shared with loses it too.
+                {t("contentList.entriesArentAffectedAnyoneItsShared")}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete view
+                  {t("contentList.deleteView")}
                 </AlertDialogClose>
               </div>
             </div>
@@ -680,16 +698,20 @@ function RenameForm(props: {
   const [error, setError] = createSignal<string | undefined>();
   return (
     <div class="flex flex-col gap-4">
-      <DialogTitle class="text-lg font-semibold">Rename view</DialogTitle>
-      <TextField label="Name" value={name()} error={error()} onValueChange={setName} />
+      <DialogTitle class="text-lg font-semibold">{t("contentList.renameView")}</DialogTitle>
+      <TextField label={t("common.name")} value={name()} error={error()} onValueChange={setName} />
       <TextField
-        label="Group"
-        description={props.groups.length > 0 ? `Existing: ${props.groups.join(", ")}` : "Optional"}
+        label={t("common.group")}
+        description={
+          props.groups.length > 0
+            ? t("contentList.existing", { groups: props.groups.join(", ") })
+            : t("contentList.optional")
+        }
         value={group()}
         onValueChange={setGroup}
       />
       <div class="flex justify-end gap-2">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button
           variant="solid"
           onClick={() =>
@@ -699,7 +721,7 @@ function RenameForm(props: {
               .catch((cause) => setError(toAppError(cause).message))
           }
         >
-          Save
+          {t("common.save")}
         </Button>
       </div>
     </div>

@@ -13,6 +13,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { TaskSheet } from "~/components/collaboration/tasks";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -66,7 +67,7 @@ function Composer(props: {
       await props.onSubmit(text());
       setText("");
     } catch (error) {
-      toast("Couldn't post the comment", { description: toAppError(error).message });
+      toast(t("commentsPanel.couldntPostTheComment"), { description: toAppError(error).message });
     } finally {
       setBusy(false);
     }
@@ -109,11 +110,13 @@ function Composer(props: {
         </Show>
       </Loading>
       <div class="flex items-center justify-end gap-1.5 px-2 pb-2">
-        <span class="mr-auto pl-1 text-[11px] text-muted">@ to mention · ⌘↵ to post</span>
+        <span class="me-auto ps-1 text-[11px] text-muted">
+          {t("commentsPanel.toMentionToPost")}
+        </span>
         <Show when={props.onCancel}>
           {(cancel) => (
             <Button variant="ghost" size="sm" onClick={() => cancel()()}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           )}
         </Show>
@@ -172,14 +175,14 @@ export function CommentsPanel(props: {
   const open = () => visible().filter((thread) => thread.resolvedAt === null);
   const resolved = () => visible().filter((thread) => thread.resolvedAt !== null);
   const targets = () => [
-    { value: "", label: "The whole entry" },
+    { value: "", label: t("commentsPanel.theWholeEntry") },
     ...props.model.fields.map((field) => ({ value: field.apiId, label: field.displayName })),
   ];
 
   return (
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-2 text-xs text-muted">
-        <span aria-hidden="true">On</span>
+        <span aria-hidden="true">{t("common.on")}</span>
         <Select<string>
           value={props.field ?? ""}
           onValueChange={(value) => props.onFieldChange(value ? (value as string) : null)}
@@ -187,7 +190,10 @@ export function CommentsPanel(props: {
             targets().find((target) => target.value === value)?.label ?? String(value)
           }
         >
-          <SelectTrigger aria-label="Comment on" class="h-7 min-w-0 flex-1 text-xs">
+          <SelectTrigger
+            aria-label={t("commentsPanel.commentOn")}
+            class="h-7 min-w-0 flex-1 text-xs"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -200,9 +206,11 @@ export function CommentsPanel(props: {
       <Composer
         entryId={props.entryId}
         placeholder={
-          props.field ? `Comment on ${fieldName(props.field)}…` : "Comment on this entry…"
+          props.field
+            ? t("commentsPanel.commentOn2", { field: fieldName(props.field) })
+            : t("commentsPanel.commentOnThisEntry")
         }
-        submitLabel="Comment"
+        submitLabel={t("commentsPanel.comment")}
         onSubmit={async (body) => {
           await add({
             entryId: props.entryId,
@@ -224,14 +232,15 @@ export function CommentsPanel(props: {
           fallback={
             <div class="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-4 py-7 text-center dark:border-zinc-700">
               <Icon name="messageSquare" class="size-4 text-muted" />
-              <p class="m-0 text-[0.8125rem] font-medium">No comments yet</p>
-              <p class="m-0 text-xs text-muted">
-                Discuss the entry or a field; @mention someone to notify them.
-              </p>
+              <p class="m-0 text-[0.8125rem] font-medium">{t("commentsPanel.noCommentsYet")}</p>
+              <p class="m-0 text-xs text-muted">{t("commentsPanel.discussTheEntryOrAField")}</p>
             </div>
           }
         >
-          <ul class="m-0 flex list-none flex-col gap-2.5 p-0" aria-label="Comment threads">
+          <ul
+            class="m-0 flex list-none flex-col gap-2.5 p-0"
+            aria-label={t("commentsPanel.commentThreads")}
+          >
             <For each={open()} keyed={(thread) => thread._id}>
               {(thread) => (
                 <ThreadItem
@@ -251,13 +260,16 @@ export function CommentsPanel(props: {
                   name="chevronRight"
                   class={`size-3.5 transition-transform ${showResolved() ? "rotate-90" : ""}`}
                 />
-                {showResolved() ? "Hide" : "Show"} {resolved().length} resolved
+                {t("commentsPanel.resolved", {
+                  value: showResolved() ? t("commentsPanel.hide") : t("common.show"),
+                  count: resolved().length,
+                })}
               </Button>
             </div>
             <Show when={showResolved()}>
               <ul
                 class="m-0 flex list-none flex-col gap-2.5 p-0 opacity-75"
-                aria-label="Resolved threads"
+                aria-label={t("commentsPanel.resolvedThreads")}
               >
                 <For each={resolved()} keyed={(thread) => thread._id}>
                   {(thread) => (
@@ -301,7 +313,7 @@ function ThreadItem(props: {
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
             <span class="text-[0.8125rem] font-medium text-ink">
-              {props.thread.author ?? "Someone"}
+              {props.thread.author ?? t("common.someone")}
             </span>
             <RelativeTime time={props.thread.createdAt} />
           </div>
@@ -311,7 +323,11 @@ function ThreadItem(props: {
                 {(field) => <Badge tone="info">{props.fieldName(field())}</Badge>}
               </Show>
               <Show when={props.thread.resolvedAt !== null}>
-                <Badge tone="success">Resolved by {props.thread.resolvedBy ?? "someone"}</Badge>
+                <Badge tone="success">
+                  {t("commentsPanel.resolvedBy", {
+                    resolvedBy: props.thread.resolvedBy ?? t("commentsPanel.someone"),
+                  })}
+                </Badge>
               </Show>
             </div>
           </Show>
@@ -319,14 +335,16 @@ function ThreadItem(props: {
         </div>
       </div>
       <Show when={props.thread.replies.length > 0}>
-        <ul class="m-0 ml-[0.6875rem] flex list-none flex-col gap-2.5 border-l border-line p-0 pl-[1.1875rem]">
+        <ul class="m-0 ms-[0.6875rem] flex list-none flex-col gap-2.5 border-s border-line p-0 ps-[1.1875rem]">
           <For each={props.thread.replies} keyed={(reply) => reply._id}>
             {(reply) => (
               <li class="flex gap-2">
                 <Avatar name={reply().author ?? "?"} size="xs" class="mt-px" />
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <div class="flex items-center gap-2 text-xs text-muted">
-                    <span class="font-medium text-ink">{reply().author ?? "Someone"}</span>
+                    <span class="font-medium text-ink">
+                      {reply().author ?? t("common.someone")}
+                    </span>
                     <RelativeTime time={reply().createdAt} />
                   </div>
                   <Body text={reply().body} />
@@ -339,9 +357,9 @@ function ThreadItem(props: {
       <Show
         when={replying()}
         fallback={
-          <div class="-mb-1 ml-7 flex items-center gap-0.5">
+          <div class="-mb-1 ms-7 flex items-center gap-0.5">
             <Button variant="ghost" size="sm" onClick={() => setReplying(true)}>
-              Reply
+              {t("commentsPanel.reply")}
             </Button>
             <Button
               variant="ghost"
@@ -350,17 +368,19 @@ function ThreadItem(props: {
                 void resolve({
                   commentId: props.thread._id,
                   resolved: props.thread.resolvedAt === null,
-                }).catch(report("Couldn't update the thread"))
+                }).catch(report(t("commentsPanel.couldntUpdateTheThread")))
               }
             >
               <Icon name={props.thread.resolvedAt === null ? "circleCheck" : "history"} />
-              {props.thread.resolvedAt === null ? "Resolve" : "Reopen"}
+              {props.thread.resolvedAt === null
+                ? t("commentsPanel.resolve")
+                : t("commentsPanel.reopen")}
             </Button>
             {/* Tasks (components/collaboration): the thread becomes a to-do on the entry. */}
             <Show when={workspace().permissions.includes("content:update")}>
               <Button variant="ghost" size="sm" onClick={() => setTasking(true)}>
                 <Icon name="plus" />
-                Turn into task
+                {t("commentsPanel.turnIntoTask")}
               </Button>
               <TaskSheet
                 open={tasking()}
@@ -375,14 +395,16 @@ function ThreadItem(props: {
               />
             </Show>
             <Show when={props.thread.authorId === props.myId}>
-              <span class="ml-auto opacity-0 transition-opacity group-hover/thread:opacity-100 focus-within:opacity-100">
+              <span class="ms-auto opacity-0 transition-opacity group-hover/thread:opacity-100 focus-within:opacity-100">
                 <IconButton
                   icon="trash"
                   variant="ghost"
                   size="sm"
-                  label="Delete this thread"
+                  label={t("commentsPanel.deleteThisThread")}
                   onClick={() =>
-                    void remove({ commentId: props.thread._id }).catch(report("Couldn't delete it"))
+                    void remove({ commentId: props.thread._id }).catch(
+                      report(t("common.couldntDeleteIt")),
+                    )
                   }
                 />
               </span>
@@ -392,8 +414,8 @@ function ThreadItem(props: {
       >
         <Composer
           entryId={props.entryId}
-          placeholder="Reply…"
-          submitLabel="Reply"
+          placeholder={t("commentsPanel.reply2")}
+          submitLabel={t("commentsPanel.reply")}
           onCancel={() => setReplying(false)}
           onSubmit={async (body) => {
             await add({ entryId: props.entryId, body, parentId: props.thread._id });
@@ -430,8 +452,10 @@ export function FieldCommentButton(props: {
             ? "text-brand"
             : "opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
         }
-        aria-label={`Comments on ${props.field.displayName}`}
-        title={count() > 0 ? `${count()} open comment${count() === 1 ? "" : "s"}` : "Comment"}
+        aria-label={t("commentsPanel.commentsOn", { displayName: props.field.displayName })}
+        title={
+          count() > 0 ? t("commentsPanel.open", { count: count() }) : t("commentsPanel.comment")
+        }
         onClick={() => props.onOpen(props.field.apiId)}
       >
         <Icon name="messageSquare" class="size-3.5" />

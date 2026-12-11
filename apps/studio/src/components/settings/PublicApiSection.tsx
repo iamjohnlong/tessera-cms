@@ -4,6 +4,8 @@ import { Badge, Card, CheckboxControl, EmptyState, Icon, tableClasses } from "@t
 import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -22,8 +24,8 @@ export function PublicApiSection() {
   return (
     <SettingsSection
       id="public-api"
-      title="Public API"
-      description="Let anyone read chosen models over GraphQL and REST without a token, for example a public website's published pages. Public requests are read-only and rate-limited per IP address."
+      title={t("publicApiSection.publicApi")}
+      description={t("publicApiSection.letAnyoneReadChosenModelsOver")}
       actions={
         <Show when={!canWrite()}>
           <ViewOnlyBadge permission="settings:write" />
@@ -36,14 +38,15 @@ export function PublicApiSection() {
       >
         <Icon name="shield" class="mt-0.5 size-4 shrink-0" />
         <p class="m-0">
-          Anyone who knows this project's slug can read every entry of a public model in the stages
-          you choose, without signing in. Keep <strong class="font-semibold">Draft</strong> private
-          unless unpublished work is meant to be seen, and use API tokens for everything else.
+          <Trans
+            message="publicApiSection.anyoneWhoKnowsThisProjectsSlug"
+            tags={{ strong: (children) => <strong class="font-semibold">{children}</strong> }}
+          />
         </p>
       </div>
       <Card
-        title="Models"
-        description="Only models switched on here exist in the public schema."
+        title={t("common.models")}
+        description={t("publicApiSection.onlyModelsSwitchedOnHereExist")}
         flush
       >
         <Loading fallback={<RowsSkeleton rows={4} />}>
@@ -52,22 +55,22 @@ export function PublicApiSection() {
       </Card>
       <Show when={SITE_URL}>
         {(site) => (
-          <Card title="Endpoints without a token" flush>
+          <Card title={t("publicApiSection.endpointsWithoutAToken")} flush>
             <dl class="m-0 divide-y divide-line">
               <DetailRow label="GraphQL">
                 <Mono class="min-w-0 truncate">{`${site()}/graphql?${query()}`}</Mono>
                 <CopyButton
                   value={`${site()}/graphql?${query()}`}
-                  label="Copy the public GraphQL endpoint"
-                  copied="Endpoint copied"
+                  label={t("publicApiSection.copyThePublicGraphqlEndpoint")}
+                  copied={t("publicApiSection.endpointCopied")}
                 />
               </DetailRow>
               <DetailRow label="REST">
                 <Mono class="min-w-0 truncate">{`${site()}/rest/v1/<collection>?${query()}`}</Mono>
                 <CopyButton
                   value={`${site()}/rest/v1/openapi.json?${query()}`}
-                  label="Copy the public OpenAPI document URL"
-                  copied="URL copied"
+                  label={t("publicApiSection.copyThePublicOpenapiDocumentUrl")}
+                  copied={t("common.urlCopied")}
                 />
               </DetailRow>
             </dl>
@@ -101,7 +104,9 @@ function ModelsTable(props: { canWrite: boolean }) {
       });
       toast(message);
     } catch (error) {
-      toast("Couldn't change public access", { description: toAppError(error).message });
+      toast(t("publicApiSection.couldntChangePublicAccess"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -111,18 +116,18 @@ function ModelsTable(props: { canWrite: boolean }) {
       fallback={
         <EmptyState
           icon="layers"
-          title="No models yet"
-          description="Add a model on the Schema page, then choose here whether anyone may read it."
+          title={t("common.noModelsYet")}
+          description={t("publicApiSection.addAModelOnTheSchema")}
         />
       }
     >
       <div class={tableClasses.scroller}>
-        <table class={tableClasses.table} aria-label="Public models">
+        <table class={tableClasses.table} aria-label={t("publicApiSection.publicModels")}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Model</th>
-              <th class={`${tableClasses.headCell} w-px`}>Public</th>
-              <th class={tableClasses.headCell}>Readable stages</th>
+              <th class={tableClasses.headCell}>{t("common.model")}</th>
+              <th class={`${tableClasses.headCell} w-px`}>{t("common.public")}</th>
+              <th class={tableClasses.headCell}>{t("publicApiSection.readableStages")}</th>
             </tr>
           </thead>
           <tbody>
@@ -138,7 +143,9 @@ function ModelsTable(props: { canWrite: boolean }) {
                   <td class={`${tableClasses.cell} whitespace-nowrap`}>
                     <div class="flex items-center gap-2.5">
                       <Toggle
-                        aria-label={`Public access to ${model.displayName}`}
+                        aria-label={t("publicApiSection.publicAccessTo", {
+                          displayName: model.displayName,
+                        })}
                         checked={stagesOf(model.id).length > 0}
                         disabled={!props.canWrite}
                         onCheckedChange={(checked) => {
@@ -147,8 +154,8 @@ function ModelsTable(props: { canWrite: boolean }) {
                             model.id,
                             checked && stage ? [stage] : [],
                             checked
-                              ? `${model.displayName} is public`
-                              : `${model.displayName} is private`,
+                              ? t("publicApiSection.isPublic", { displayName: model.displayName })
+                              : t("publicApiSection.isPrivate", { displayName: model.displayName }),
                           );
                         }}
                       >
@@ -158,9 +165,11 @@ function ModelsTable(props: { canWrite: boolean }) {
                       <span class="hidden @md/table:inline-flex">
                         <Show
                           when={stagesOf(model.id).length > 0}
-                          fallback={<span class="text-[0.8125rem] text-muted">Private</span>}
+                          fallback={
+                            <span class="text-[0.8125rem] text-muted">{t("common.private")}</span>
+                          }
                         >
-                          <Badge tone="warning">Public</Badge>
+                          <Badge tone="warning">{t("common.public")}</Badge>
                         </Show>
                       </span>
                     </div>
@@ -168,17 +177,26 @@ function ModelsTable(props: { canWrite: boolean }) {
                   <td class={tableClasses.cell}>
                     <Show
                       when={stagesOf(model.id).length > 0}
-                      fallback={<span class="text-[0.8125rem] text-muted">Needs a token</span>}
+                      fallback={
+                        <span class="text-[0.8125rem] text-muted">
+                          {t("publicApiSection.needsAToken")}
+                        </span>
+                      }
                     >
                       <fieldset class="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-0 p-0">
                         <legend class="sr-only">
-                          Stages of {model.displayName} anyone may read
+                          {t("publicApiSection.stagesOfAnyoneMayRead", {
+                            displayName: model.displayName,
+                          })}
                         </legend>
                         <For each={workspace().environment.stages}>
                           {(stage) => (
                             <span class="inline-flex items-center gap-2 text-[0.8125rem]">
                               <CheckboxControl
-                                label={`${model.displayName} readable in ${stage.displayName}`}
+                                label={t("publicApiSection.readableIn", {
+                                  displayName: model.displayName,
+                                  displayName2: stage.displayName,
+                                })}
                                 checked={stagesOf(model.id).includes(stage.apiId)}
                                 disabled={!props.canWrite}
                                 onCheckedChange={(checked) => {
@@ -188,7 +206,7 @@ function ModelsTable(props: { canWrite: boolean }) {
                                   void save(
                                     model.id,
                                     checked ? [...current, stage.apiId] : current,
-                                    `${model.displayName}: ${stage.displayName} ${checked ? "is public" : "is private"}`,
+                                    `${model.displayName}: ${stage.displayName} ${checked ? t("publicApiSection.isPublic2") : t("publicApiSection.isPrivate2")}`,
                                   );
                                 }}
                               />

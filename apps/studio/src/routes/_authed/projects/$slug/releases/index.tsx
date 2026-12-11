@@ -38,6 +38,7 @@ import {
   ReleaseStatusBadge,
   type ReleaseSummary,
 } from "~/components/publishing/shared";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -70,8 +71,8 @@ function ReleasesPage() {
   return (
     <Page width="wide">
       <PageHeader
-        title="Releases"
-        description="Groups of publishes and unpublishes that go live together, all or nothing, now or at a set time."
+        title={t("common.releases")}
+        description={t("releases.groupsOfPublishesAndUnpublishesThat")}
         actions={
           <>
             <Button
@@ -85,12 +86,12 @@ function ReleasesPage() {
               )}
             >
               <Icon name="calendar" />
-              Calendar
+              {t("releases.calendar")}
             </Button>
             <Show when={canPublish()}>
               <Button variant="solid" onClick={() => setCreating(true)}>
                 <Icon name="plus" />
-                New release
+                {t("releases.newRelease")}
               </Button>
             </Show>
           </>
@@ -103,13 +104,13 @@ function ReleasesPage() {
             fallback={
               <EmptyState
                 icon="layers"
-                title="No releases yet"
-                description="Create a release, then add entries from the entry editor or the content list."
+                title={t("releases.noReleasesYet")}
+                description={t("releases.createAReleaseThenAddEntries")}
                 action={
                   <Show when={canPublish()}>
                     <Button size="sm" onClick={() => setCreating(true)}>
                       <Icon name="plus" />
-                      New release
+                      {t("releases.newRelease")}
                     </Button>
                   </Show>
                 }
@@ -117,18 +118,22 @@ function ReleasesPage() {
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Releases">
+              <table class={tableClasses.table} aria-label={t("common.releases")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Release</th>
-                    <th class={tableClasses.headCell}>Status</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md} text-right`}>
-                      Entries
+                    <th class={tableClasses.headCell}>{t("common.release")}</th>
+                    <th class={tableClasses.headCell}>{t("common.status")}</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md} text-end`}>
+                      {t("common.entries")}
                     </th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Runs</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Updated</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("releases.runs")}
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                      {t("common.updated")}
+                    </th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -153,8 +158,12 @@ function ReleasesPage() {
                               </span>
                             </Show>
                             <span class="text-xs text-muted @2xl/table:hidden">
-                              {release.itemCount} {release.itemCount === 1 ? "entry" : "entries"}
-                              {release.runAt ? ` · runs ${formatWhen(release.runAt)}` : ""}
+                              {t("releases.entries", {
+                                itemCount: release.itemCount,
+                                value: release.runAt
+                                  ? t("releases.runs2", { when: formatWhen(release.runAt) })
+                                  : "",
+                              })}
                             </span>
                           </div>
                         </td>
@@ -164,15 +173,15 @@ function ReleasesPage() {
                             <Show when={release.problems > 0 && release.status !== "done"}>
                               <span
                                 class="text-xs text-amber-700 dark:text-amber-300"
-                                title="Problems found by the last check"
+                                title={t("releases.problemsFoundByTheLastCheck")}
                               >
-                                {release.problems} to fix
+                                {t("releases.toFix", { problems: release.problems })}
                               </span>
                             </Show>
                           </div>
                         </td>
                         <td
-                          class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-right text-muted tabular-nums`}
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.md} text-end text-muted tabular-nums`}
                         >
                           {release.itemCount}
                         </td>
@@ -181,7 +190,7 @@ function ReleasesPage() {
                         >
                           <Show
                             when={release.runAt}
-                            fallback={<span class="text-muted">Not scheduled</span>}
+                            fallback={<span class="text-muted">{t("releases.notScheduled")}</span>}
                           >
                             {(runAt) => formatWhen(runAt())}
                           </Show>
@@ -191,15 +200,15 @@ function ReleasesPage() {
                         >
                           <RelativeTime time={release.updatedAt} />
                         </td>
-                        <td class={`${tableClasses.cell} w-10 text-right`}>
+                        <td class={`${tableClasses.cell} w-10 text-end`}>
                           <Show when={canPublish()}>
                             <Menu>
                               <MenuTrigger
                                 data-variant="ghost"
                                 data-icon-only=""
                                 data-size="sm"
-                                aria-label={`Options for ${release.name}`}
-                                title="Options"
+                                aria-label={t("releases.optionsFor", { name: release.name })}
+                                title={t("common.options")}
                               >
                                 <Icon name="ellipsis" />
                               </MenuTrigger>
@@ -208,14 +217,14 @@ function ReleasesPage() {
                                   <MenuItemIcon>
                                     <Icon name="arrowRight" />
                                   </MenuItemIcon>
-                                  Open
+                                  {t("common.open")}
                                 </MenuItem>
                                 <Show when={release.status !== "running"}>
                                   <MenuItem onSelect={() => setEditing(release)}>
                                     <MenuItemIcon>
                                       <Icon name="pencil" />
                                     </MenuItemIcon>
-                                    Rename…
+                                    {t("common.rename")}
                                   </MenuItem>
                                 </Show>
                                 <Show when={EDITABLE_RELEASE[release.status]}>
@@ -223,22 +232,24 @@ function ReleasesPage() {
                                     <MenuItemIcon>
                                       <Icon name="gitBranch" />
                                     </MenuItemIcon>
-                                    Merge into…
+                                    {t("releases.mergeInto")}
                                   </MenuItem>
                                 </Show>
                                 <Show when={release.status !== "running"}>
                                   <MenuSeparator />
                                   <MenuItem
                                     class="text-red-600 dark:text-red-400"
-                                    data-agent-confirm="Deletes this release; its entries don't change"
+                                    data-agent-confirm={t(
+                                      "releases.deletesThisReleaseItsEntriesDont",
+                                    )}
                                     onSelect={() =>
                                       void confirmDelete(release).then(async (confirmed) => {
                                         if (!confirmed) return;
                                         try {
                                           await remove({ releaseId: release._id });
-                                          toast("Release deleted");
+                                          toast(t("common.releaseDeleted"));
                                         } catch (caught) {
-                                          toast("Couldn't delete the release", {
+                                          toast(t("releases.couldntDeleteTheRelease"), {
                                             description: toAppError(caught).message,
                                           });
                                         }
@@ -248,7 +259,7 @@ function ReleasesPage() {
                                     <MenuItemIcon>
                                       <Icon name="trash" />
                                     </MenuItemIcon>
-                                    Delete
+                                    {t("common.delete")}
                                   </MenuItem>
                                 </Show>
                               </MenuContent>
@@ -293,15 +304,15 @@ function ReleasesPage() {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
-                Delete {state.payload?.name}?
+                {t("releases.delete", { name: state.payload?.name })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                The release and its schedule go; its entries stay as they are.
+                {t("releases.theReleaseAndItsScheduleGo")}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete release
+                  {t("releases.deleteRelease")}
                 </AlertDialogClose>
               </div>
             </div>

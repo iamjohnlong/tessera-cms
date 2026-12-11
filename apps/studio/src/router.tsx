@@ -5,10 +5,13 @@ import { setupRouterSsrQueryIntegration } from "@tanstack/solid-router-ssr-query
 import { ConvexAuthProvider, ConvexQueryClient } from "@tessera/convex-solid";
 import { ConvexClient } from "convex/browser";
 import { NotFound } from "./components/NotFound";
+import { initLanguage } from "./i18n";
 import { api } from "./lib/convex";
 import { routeTree } from "./routeTree.gen";
 
-export function getRouter() {
+export async function getRouter() {
+  // The language's messages load before anything renders, so no page flashes English.
+  if (!isServer) await initLanguage();
   const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
   if (!convexUrl) {
     throw new Error("VITE_CONVEX_URL is not set. Run `pnpm dev` so `convex dev` writes it.");
@@ -53,6 +56,6 @@ export function getRouter() {
 
 declare module "@tanstack/solid-router" {
   interface Register {
-    router: ReturnType<typeof getRouter>;
+    router: Awaited<ReturnType<typeof getRouter>>;
   }
 }

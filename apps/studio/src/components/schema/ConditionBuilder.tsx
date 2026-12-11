@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 import { FormSection } from "./schemaUi";
 
@@ -27,10 +28,18 @@ import { FormSection } from "./schemaUi";
 
 const OP_LABELS: Record<FieldConditionOp, string> = {
   eq: "is",
-  not: "is not",
-  in: "is one of",
-  isEmpty: "is empty",
-  isNotEmpty: "has a value",
+  get not() {
+    return t("common.isNot");
+  },
+  get in() {
+    return t("conditionBuilder.isOneOf");
+  },
+  get isEmpty() {
+    return t("conditionBuilder.isEmpty");
+  },
+  get isNotEmpty() {
+    return t("conditionBuilder.hasAValue");
+  },
 };
 
 const VALUE_OPS: Record<FieldConditionOp, boolean> = {
@@ -63,26 +72,30 @@ export function ConditionsSection(props: {
   const others = () => props.model.fields.filter((field) => field.id !== props.fieldId);
   return (
     <FormSection
-      title="Conditions"
-      description="Show or require this field depending on other fields. The API returns values as stored either way."
+      title={t("conditionBuilder.conditions")}
+      description={t("conditionBuilder.showOrRequireThisFieldDepending")}
     >
       <Show
         when={others().length > 0}
-        fallback={<p class="m-0 text-xs text-muted">Add another field to base conditions on.</p>}
+        fallback={
+          <p class="m-0 text-xs text-muted">
+            {t("conditionBuilder.addAnotherFieldToBaseConditions")}
+          </p>
+        }
       >
         <ConditionEditor
-          label="Show when…"
-          description="Editors see the field only when this holds; hidden values are kept, not validated."
+          label={t("conditionBuilder.showWhen")}
+          description={t("conditionBuilder.editorsSeeTheFieldOnlyWhen")}
           fields={others()}
           condition={props.showWhen}
           onChange={(condition) => props.onShowWhenChange(condition)}
         />
         <ConditionEditor
-          label="Required when…"
+          label={t("conditionBuilder.requiredWhen")}
           description={
             props.alwaysRequired
-              ? "The field is always required; turn Required off to require it only sometimes."
-              : "The field must have a value to publish when this holds."
+              ? t("conditionBuilder.theFieldIsAlwaysRequiredTurn")
+              : t("conditionBuilder.theFieldMustHaveAValue")
           }
           fields={others()}
           condition={props.requiredWhen}
@@ -132,33 +145,46 @@ function ConditionEditor(props: {
           <div class="flex flex-col gap-2">
             <Show when={rules().length > 1}>
               <div class="flex items-center gap-2 text-xs text-muted">
-                <span>When</span>
+                <span>{t("common.when")}</span>
                 <Select<"all" | "any">
                   value={condition().match}
                   onValueChange={(value) => {
                     if (value === "all" || value === "any")
                       props.onChange({ ...condition(), match: value });
                   }}
-                  itemToLabel={(value) => (value === "any" ? "any rule holds" : "all rules hold")}
+                  itemToLabel={(value) =>
+                    value === "any"
+                      ? t("conditionBuilder.anyRuleHolds")
+                      : t("conditionBuilder.allRulesHold")
+                  }
                 >
-                  <SelectTrigger aria-label={`${props.label} match`} class="h-7 min-w-0 text-xs">
+                  <SelectTrigger
+                    aria-label={t("conditionBuilder.match", { label: props.label })}
+                    class="h-7 min-w-0 text-xs"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">all rules hold</SelectItem>
-                    <SelectItem value="any">any rule holds</SelectItem>
+                    <SelectItem value="all">{t("conditionBuilder.allRulesHold")}</SelectItem>
+                    <SelectItem value="any">{t("conditionBuilder.anyRuleHolds")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </Show>
-            <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={`${props.label} rules`}>
+            <ul
+              class="m-0 flex list-none flex-col gap-2 p-0"
+              aria-label={t("conditionBuilder.rules", { label: props.label })}
+            >
               <For
                 each={rules().map((rule, index) => ({ rule, index }))}
                 keyed={(row) => row.index}
               >
                 {(row) => (
                   <RuleRow
-                    label={`${props.label} rule ${row().index + 1}`}
+                    label={t("conditionBuilder.rule", {
+                      label: props.label,
+                      value: row().index + 1,
+                    })}
                     rule={row().rule}
                     fields={props.fields}
                     enumValues={enumValues}
@@ -172,7 +198,7 @@ function ConditionEditor(props: {
             </ul>
             <div>
               <Button size="sm" variant="ghost" onClick={() => setRules([...rules(), newRule()])}>
-                Add rule
+                {t("conditionBuilder.addRule")}
               </Button>
             </div>
           </div>
@@ -218,8 +244,8 @@ function RuleRow(props: {
   const valueLabel = (value: string) =>
     kind() === "boolean"
       ? value === "true"
-        ? "On"
-        : "Off"
+        ? t("common.on")
+        : t("common.off")
       : (options().find((option) => option.apiId === value)?.displayName ?? value);
 
   return (
@@ -235,7 +261,7 @@ function RuleRow(props: {
         itemToLabel={(value) => props.fields.find((f) => f.id === value)?.displayName ?? value}
       >
         <SelectTrigger
-          aria-label={`${props.label} field`}
+          aria-label={t("conditionBuilder.field", { label: props.label })}
           class="h-8 min-w-0 flex-1 text-[0.8125rem]"
         >
           <SelectValue />
@@ -254,7 +280,10 @@ function RuleRow(props: {
         }}
         itemToLabel={(value) => OP_LABELS[value]}
       >
-        <SelectTrigger aria-label={`${props.label} operator`} class="h-8 w-28 text-[0.8125rem]">
+        <SelectTrigger
+          aria-label={t("conditionBuilder.operator", { label: props.label })}
+          class="h-8 w-28 text-[0.8125rem]"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -266,8 +295,8 @@ function RuleRow(props: {
           when={field()?.type === "enum" || kind() === "boolean"}
           fallback={
             <Input
-              aria-label={`${props.label} value`}
-              placeholder={props.rule.op === "in" ? "a, b, c" : "Value"}
+              aria-label={t("conditionBuilder.value", { label: props.label })}
+              placeholder={props.rule.op === "in" ? "a, b, c" : t("common.value")}
               class="h-8 min-w-0 flex-1 text-[0.8125rem]"
               value={props.rule.op === "in" ? listText() : singleText()}
               onValueChange={(text) => {
@@ -296,11 +325,11 @@ function RuleRow(props: {
                     value: kind() === "boolean" ? value === "true" : value,
                   });
                 }}
-                placeholder="Choose…"
+                placeholder={t("common.choose")}
                 itemToLabel={valueLabel}
               >
                 <SelectTrigger
-                  aria-label={`${props.label} value`}
+                  aria-label={t("conditionBuilder.value", { label: props.label })}
                   class="h-8 min-w-0 flex-1 text-[0.8125rem]"
                 >
                   <SelectValue />
@@ -320,11 +349,11 @@ function RuleRow(props: {
                   ),
                 })
               }
-              placeholder="Choose…"
+              placeholder={t("common.choose")}
               itemToLabel={valueLabel}
             >
               <SelectTrigger
-                aria-label={`${props.label} values`}
+                aria-label={t("conditionBuilder.values", { label: props.label })}
                 class="h-8 min-w-0 flex-1 text-[0.8125rem]"
               >
                 <SelectValue />
@@ -338,7 +367,7 @@ function RuleRow(props: {
         icon="x"
         variant="ghost"
         size="sm"
-        label={`Remove ${props.label}`}
+        label={t("conditionBuilder.remove", { label: props.label })}
         onClick={() => props.onRemove()}
       />
     </li>
@@ -360,8 +389,8 @@ function ValueItems(props: {
           </For>
         }
       >
-        <SelectItem value="true">On</SelectItem>
-        <SelectItem value="false">Off</SelectItem>
+        <SelectItem value="true">{t("common.on")}</SelectItem>
+        <SelectItem value="false">{t("common.off")}</SelectItem>
       </Show>
     </SelectContent>
   );

@@ -10,6 +10,7 @@ import {
 import { For, Show } from "solid-js";
 import { z } from "zod";
 import { ActivityFeed } from "~/components/collaboration/activity";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 
 const searchSchema = z.object({
@@ -32,12 +33,13 @@ function ActivityPage() {
   return (
     <Page width="default">
       <PageHeader
-        title="Activity"
-        description="Edits, publishes, workflow moves, comments, tasks and agent approvals, newest first."
+        title={t("common.activity")}
+        description={t("activity.editsPublishesWorkflowMovesCommentsTasks")}
       />
       <Card
         title={
-          models().find((model) => model.apiId === search().model)?.displayName ?? "All content"
+          models().find((model) => model.apiId === search().model)?.displayName ??
+          t("activity.allContent")
         }
         flush
         actions={
@@ -52,15 +54,19 @@ function ActivityPage() {
               })
             }
             itemToLabel={(value) =>
-              models().find((model) => model.apiId === value)?.displayName ?? "All models"
+              models().find((model) => model.apiId === value)?.displayName ??
+              t("activity.allModels")
             }
           >
-            <SelectTrigger aria-label="Model" class="h-8 min-w-36 gap-1.5 px-2.5 text-[0.8125rem]">
+            <SelectTrigger
+              aria-label={t("common.model")}
+              class="h-8 min-w-36 gap-1.5 px-2.5 text-[0.8125rem]"
+            >
               <Icon name="filter" class="size-3.5 shrink-0 text-muted" />
               <SelectValue class="flex-1 truncate text-start" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All models</SelectItem>
+              <SelectItem value="">{t("activity.allModels")}</SelectItem>
               <For each={models()}>
                 {(model) => <SelectItem value={model.apiId}>{model.displayName}</SelectItem>}
               </For>
@@ -75,7 +81,7 @@ function ActivityPage() {
               scope={model === "*" ? { kind: "environment" } : { kind: "model", modelApiId: model }}
               limit={50}
               showEntry
-              emptyDescription="Edits, publishes, comments and tasks show up here as they happen."
+              emptyDescription={t("activity.editsPublishesCommentsAndTasksShow")}
             />
           )}
         </Show>

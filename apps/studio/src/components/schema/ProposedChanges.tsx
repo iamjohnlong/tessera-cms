@@ -14,6 +14,8 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show, snapshot as unwrap } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -21,10 +23,16 @@ import { useWorkspace } from "~/lib/workspace";
 type Changeset = FunctionReturnType<typeof api.changesets.list>[number];
 
 const SOURCE_LABELS = {
-  agent: "an agent",
+  get agent() {
+    return t("proposedChanges.anAgent");
+  },
   code: "code",
-  ui: "the Studio",
-  environment: "another environment",
+  get ui() {
+    return t("proposedChanges.theStudio");
+  },
+  get environment() {
+    return t("proposedChanges.anotherEnvironment");
+  },
 } as const;
 
 /** The schema after `changeset`, or null when it no longer applies to the current schema. */
@@ -63,13 +71,18 @@ export function ProposedChanges() {
             </span>
             <div class="flex min-w-0 flex-col gap-0.5">
               <h2 id="proposed-heading" class="text-[0.9375rem] font-semibold">
-                Proposed changes
-                <span class="ml-2 text-[0.8125rem] font-normal text-muted">
-                  {drafts.data.length}
-                </span>
+                <Trans
+                  message="proposedChanges.proposedChanges"
+                  values={{ count: drafts.data.length }}
+                  tags={{
+                    span: (children) => (
+                      <span class="ms-2 text-[0.8125rem] font-normal text-muted">{children}</span>
+                    ),
+                  }}
+                />
               </h2>
               <p class="text-[0.8125rem] text-muted">
-                Agents and code proposed these schema changes. Review them before they apply.
+                {t("proposedChanges.agentsAndCodeProposedTheseSchema")}
               </p>
             </div>
           </div>
@@ -86,17 +99,23 @@ export function ProposedChanges() {
 const DIFF_MARKS: Record<string, { sign: string; class: string; label: string }> = {
   "+": {
     sign: "+",
-    label: "Adds",
+    get label() {
+      return t("proposedChanges.adds");
+    },
     class: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
   },
   "~": {
     sign: "~",
-    label: "Changes",
+    get label() {
+      return t("proposedChanges.changes");
+    },
     class: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
   },
   "-": {
     sign: "−",
-    label: "Deletes",
+    get label() {
+      return t("proposedChanges.deletes");
+    },
     class: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300",
   },
 };
@@ -117,34 +136,39 @@ function ProposedChangeset(props: { changeset: Changeset }) {
         changesetId: props.changeset._id,
         confirmDestructive: props.changeset.destructive,
       });
-      toast("Schema change applied", { description: props.changeset.title });
+      toast(t("proposedChanges.schemaChangeApplied"), { description: props.changeset.title });
     } catch (error) {
-      toast("Couldn't apply it", { description: toAppError(error).message });
+      toast(t("proposedChanges.couldntApplyIt"), { description: toAppError(error).message });
     }
   };
 
   return (
     <article class="flex flex-col overflow-clip rounded-lg border border-line bg-surface shadow-xs">
       <div class="flex flex-wrap items-center gap-2 px-4 pt-3.5 pb-3">
-        <h3 class="mr-1 text-sm font-medium">{props.changeset.title}</h3>
-        <Badge tone="info">From {SOURCE_LABELS[props.changeset.source]}</Badge>
+        <h3 class="me-1 text-sm font-medium">{props.changeset.title}</h3>
+        <Badge tone="info">
+          {t("proposedChanges.from", { value: SOURCE_LABELS[props.changeset.source] })}
+        </Badge>
         <Show when={props.changeset.destructive}>
-          <Badge tone="danger">Deletes content</Badge>
+          <Badge tone="danger">{t("proposedChanges.deletesContent")}</Badge>
         </Show>
         <Show when={stale()}>
-          <Badge tone="warning">Schema changed since</Badge>
+          <Badge tone="warning">{t("proposedChanges.schemaChangedSince")}</Badge>
         </Show>
       </div>
       <Show
         when={after()}
         fallback={
           <p class="border-t border-line px-4 py-3 text-xs text-muted">
-            These changes no longer fit the current schema; discard them and ask for new ones.
+            {t("proposedChanges.theseChangesNoLongerFitThe")}
           </p>
         }
       >
         {(result) => (
-          <ul aria-label="Changes" class="flex flex-col gap-px border-t border-line py-1.5">
+          <ul
+            aria-label={t("proposedChanges.changes")}
+            class="flex flex-col gap-px border-t border-line py-1.5"
+          >
             <For each={props.changeset.ops}>
               {(op) => {
                 const line = () => describeOp(unwrap(op), unwrap(snapshot()), result());
@@ -173,22 +197,26 @@ function ProposedChangeset(props: { changeset: Changeset }) {
           size="sm"
           onClick={() =>
             void discard({ changesetId: props.changeset._id })
-              .then(() => toast("Discarded", { description: props.changeset.title }))
+              .then(() =>
+                toast(t("proposedChanges.discarded"), { description: props.changeset.title }),
+              )
               .catch((error) =>
-                toast("Couldn't discard it", { description: toAppError(error).message }),
+                toast(t("proposedChanges.couldntDiscardIt"), {
+                  description: toAppError(error).message,
+                }),
               )
           }
         >
-          Discard
+          {t("common.discard")}
         </Button>
         <Button
           variant="solid"
           size="sm"
           disabled={stale() || after() === null}
-          title={stale() ? "Proposed against an older schema; ask for a new proposal" : undefined}
+          title={stale() ? t("proposedChanges.proposedAgainstAnOlderSchemaAsk") : undefined}
           onClick={() => void onApply()}
         >
-          Apply
+          {t("common.apply")}
         </Button>
       </div>
       <AlertDialog controller={confirm.controller}>
@@ -197,15 +225,15 @@ function ProposedChangeset(props: { changeset: Changeset }) {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
-                Apply “{state.payload?.title}”?
+                {t("proposedChanges.apply", { title: state.payload?.title })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                It deletes or moves content, which can't be undone.
+                {t("proposedChanges.itDeletesOrMovesContentWhich")}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Apply
+                  {t("common.apply")}
                 </AlertDialogClose>
               </div>
             </div>

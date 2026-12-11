@@ -11,15 +11,22 @@ import {
 } from "@ui-sdk/solid/dialog";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
 export type LocaleStatusRow = FunctionReturnType<typeof api.localization.localeStatus>[number];
 
 const STATUS_TITLES = {
-  published: "Published, and the draft hasn't changed since",
-  changed: "Published, with newer draft changes",
-  draft: "Not published yet",
+  get published() {
+    return t("localePublishing.publishedAndTheDraftHasntChanged");
+  },
+  get changed() {
+    return t("localePublishing.publishedWithNewerDraftChanges");
+  },
+  get draft() {
+    return t("localePublishing.notPublishedYet");
+  },
 } as const;
 
 /** One locale's status: the status badge, or "Not translated" when the draft has nothing in it. */
@@ -29,7 +36,7 @@ function LocaleStatusBadge(props: { row: LocaleStatusRow }) {
       when={props.row.status !== "missing" && props.row.status}
       fallback={
         <span class="rounded-full border border-dashed border-line px-2 py-0.5 text-xs text-muted">
-          Not translated
+          {t("common.notTranslated")}
         </span>
       }
     >
@@ -48,7 +55,7 @@ export function LocaleStatusList(props: { entryId: Id<"entries"> }) {
     workspace().environment.locales.find((locale) => locale.code === code)?.displayName ?? code;
   return (
     <Loading fallback={<Skeleton class="h-14 w-full" />}>
-      <ul class="m-0 flex w-full list-none flex-col gap-1.5 p-0" aria-label="Locales">
+      <ul class="m-0 flex w-full list-none flex-col gap-1.5 p-0" aria-label={t("common.locales")}>
         <For each={rows.data}>
           {(row) => (
             <li class="flex min-w-0 items-center gap-2">
@@ -105,12 +112,14 @@ export function LocalePublishDialog(props: {
       <DialogContent class="w-full max-w-md gap-0 p-0">
         <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
           <DialogTitle class="text-base font-semibold">
-            {props.mode === "publish" ? "Publish locales" : "Unpublish locales"}
+            {props.mode === "publish"
+              ? t("localePublishing.publishLocales")
+              : t("localePublishing.unpublishLocales")}
           </DialogTitle>
           <DialogDescription class="text-[0.8125rem] text-muted">
             {props.mode === "publish"
-              ? "Fields shared by every locale are published along with any locale."
-              : "Shared fields stay published while any locale is."}
+              ? t("localePublishing.fieldsSharedByEveryLocaleAre")
+              : t("localePublishing.sharedFieldsStayPublishedWhileAny")}
           </DialogDescription>
         </header>
         <Loading fallback={<Skeleton class="mx-5 mb-5 h-24" />}>
@@ -161,13 +170,13 @@ function LocaleChoiceList(
       setBusy(false);
     }
   };
-  const verb = () => (props.mode === "publish" ? "Publish" : "Unpublish");
+  const verb = () => (props.mode === "publish" ? t("common.publish") : t("common.unpublish"));
 
   return (
     <>
       <ul
         class="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0"
-        aria-label="Locales"
+        aria-label={t("common.locales")}
       >
         <For each={props.rows}>
           {(row) => (
@@ -186,7 +195,7 @@ function LocaleChoiceList(
               />
               <span class="min-w-0 flex-1 truncate text-sm">
                 {nameOf(row.locale)}
-                <span class="ml-2 font-mono text-[11px] text-muted uppercase">{row.locale}</span>
+                <span class="ms-2 font-mono text-[11px] text-muted uppercase">{row.locale}</span>
               </span>
               <LocaleStatusBadge row={row} />
             </li>
@@ -194,15 +203,17 @@ function LocaleChoiceList(
         </For>
       </ul>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button
           variant={props.mode === "publish" ? "solid" : "destructive"}
           disabled={busy() || checked().length === 0}
           onClick={() => void confirm()}
         >
-          {checked().length === 1
-            ? `${verb()} ${nameOf(checked()[0] ?? "")}`
-            : `${verb()} ${checked().length} locales`}
+          {t("localePublishing.locales", {
+            count: checked().length,
+            verb: verb(),
+            name: nameOf(checked()[0] ?? ""),
+          })}
         </Button>
       </footer>
     </>

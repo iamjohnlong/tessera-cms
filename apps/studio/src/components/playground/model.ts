@@ -9,6 +9,7 @@ import {
   print,
   visit,
 } from "graphql";
+import { t } from "~/i18n";
 import type { api } from "~/lib/convex";
 
 /**
@@ -20,10 +21,18 @@ import type { api } from "~/lib/convex";
 export type Endpoint = "content" | "management" | "rest" | "managementRest";
 
 export const ENDPOINT_LABELS: Record<Endpoint, string> = {
-  content: "Content GraphQL",
-  management: "Management GraphQL",
-  rest: "Content REST",
-  managementRest: "Management REST",
+  get content() {
+    return t("playgroundModel.contentGraphql");
+  },
+  get management() {
+    return t("playgroundModel.managementGraphql");
+  },
+  get rest() {
+    return t("playgroundModel.contentRest");
+  },
+  get managementRest() {
+    return t("playgroundModel.managementRest");
+  },
 };
 
 export const isGraphql = (endpoint: Endpoint) =>
@@ -99,26 +108,118 @@ export const REST_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 /** The Management REST API's endpoints (docs/MANAGEMENT-API.md); it publishes no OpenAPI document. */
 export const MANAGEMENT_REST_ENDPOINTS: { method: string; path: string; summary: string }[] = [
-  { method: "GET", path: "/viewer", summary: "The token, its project and environment" },
-  { method: "GET", path: "/tokens", summary: "API tokens of the environment" },
-  { method: "POST", path: "/tokens", summary: "Create a token: { name, permissions, stages }" },
-  { method: "POST", path: "/tokens/revoke", summary: "Revoke a token: { id }" },
+  {
+    method: "GET",
+    path: "/viewer",
+    get summary() {
+      return t("playgroundModel.theTokenItsProjectAndEnvironment");
+    },
+  },
+  {
+    method: "GET",
+    path: "/tokens",
+    get summary() {
+      return t("playgroundModel.apiTokensOfTheEnvironment");
+    },
+  },
+  {
+    method: "POST",
+    path: "/tokens",
+    get summary() {
+      return t("playgroundModel.createAToken");
+    },
+  },
+  {
+    method: "POST",
+    path: "/tokens/revoke",
+    get summary() {
+      return t("playgroundModel.revokeAToken");
+    },
+  },
   {
     method: "POST",
     path: "/tokens/ip-allowlist",
-    summary: "Restrict a token: { id, ipAllowlist }",
+    get summary() {
+      return t("playgroundModel.restrictAToken");
+    },
   },
-  { method: "GET", path: "/changesets", summary: "Schema changesets; ?status=draft" },
-  { method: "POST", path: "/changesets", summary: "Propose a changeset: { ops, title? }" },
-  { method: "POST", path: "/changesets/apply", summary: "Apply a changeset: { id }" },
-  { method: "POST", path: "/changesets/discard", summary: "Discard a changeset: { id }" },
-  { method: "GET", path: "/schema", summary: "The schema snapshot" },
-  { method: "GET", path: "/schema/lint", summary: "Schema lint findings" },
-  { method: "GET", path: "/settings", summary: "Locales, stages, roles, webhooks, workflows" },
-  { method: "GET", path: "/environments", summary: "Environments and aliases" },
-  { method: "GET", path: "/releases", summary: "Releases" },
-  { method: "GET", path: "/schedules", summary: "Scheduled publishes and unpublishes" },
-  { method: "GET", path: "/persisted-queries", summary: "Persisted queries and lockdown" },
+  {
+    method: "GET",
+    path: "/changesets",
+    get summary() {
+      return t("playgroundModel.schemaChangesetsStatusDraft");
+    },
+  },
+  {
+    method: "POST",
+    path: "/changesets",
+    get summary() {
+      return t("playgroundModel.proposeAChangeset");
+    },
+  },
+  {
+    method: "POST",
+    path: "/changesets/apply",
+    get summary() {
+      return t("playgroundModel.applyAChangeset");
+    },
+  },
+  {
+    method: "POST",
+    path: "/changesets/discard",
+    get summary() {
+      return t("playgroundModel.discardAChangeset");
+    },
+  },
+  {
+    method: "GET",
+    path: "/schema",
+    get summary() {
+      return t("playgroundModel.theSchemaSnapshot");
+    },
+  },
+  {
+    method: "GET",
+    path: "/schema/lint",
+    get summary() {
+      return t("playgroundModel.schemaLintFindings");
+    },
+  },
+  {
+    method: "GET",
+    path: "/settings",
+    get summary() {
+      return t("playgroundModel.localesStagesRolesWebhooksWorkflows");
+    },
+  },
+  {
+    method: "GET",
+    path: "/environments",
+    get summary() {
+      return t("playgroundModel.environmentsAndAliases");
+    },
+  },
+  {
+    method: "GET",
+    path: "/releases",
+    get summary() {
+      return t("common.releases");
+    },
+  },
+  {
+    method: "GET",
+    path: "/schedules",
+    get summary() {
+      return t("playgroundModel.scheduledPublishesAndUnpublishes");
+    },
+  },
+  {
+    method: "GET",
+    path: "/persisted-queries",
+    get summary() {
+      return t("playgroundModel.persistedQueriesAndLockdown");
+    },
+  },
 ];
 
 export interface OperationInfo {
@@ -251,10 +352,10 @@ export function parseHeaders(text: string): { pairs: Pair[]; error?: string } {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { pairs: [], error: "Headers must be a JSON object" };
+    return { pairs: [], error: t("playgroundModel.headersMustBeAJsonObject") };
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return { pairs: [], error: "Headers must be a JSON object" };
+    return { pairs: [], error: t("playgroundModel.headersMustBeAJsonObject") };
   }
   return {
     pairs: Object.entries(parsed).map(([name, value]) => ({ name, value: String(value) })),
@@ -322,7 +423,7 @@ export function buildRequest(
       try {
         variables = JSON.parse(draft.variables);
       } catch {
-        return { error: "Variables must be JSON" };
+        return { error: t("playgroundModel.variablesMustBeJson") };
       }
     }
     const operation = pickOperation(query, input.operationName);
@@ -351,7 +452,7 @@ export function buildRequest(
 
   const { rest } = draft;
   const path = rest.path.trim();
-  if (!path.startsWith("/")) return { error: "The path starts with /" };
+  if (!path.startsWith("/")) return { error: t("playgroundModel.thePathStartsWith") };
   const params = new URLSearchParams();
   for (const pair of rest.params) if (pair.name.trim()) params.append(pair.name.trim(), pair.value);
   if (endpoint === "rest" && rest.method === "GET") {
@@ -462,16 +563,16 @@ export function cacheSummary(headers: readonly Pair[]): string {
     headers.find((header) => header.name.toLowerCase() === name)?.value ?? "";
   const edge = value("x-tessera-cache");
   const control = value("cache-control");
-  if (!control) return "No caching headers";
+  if (!control) return t("playgroundModel.noCachingHeaders");
   const sMaxAge = /s-maxage=(\d+)/.exec(`${control}, ${value("tessera-edge-cache")}`)?.[1];
   const where = control.includes("no-store")
-    ? "Never stored by caches"
+    ? t("playgroundModel.neverStoredByCaches")
     : control.includes("public")
-      ? `Cacheable by CDNs for ${sMaxAge ?? 0} s`
+      ? t("playgroundModel.cacheableByCdnsForS", { sMaxAge: sMaxAge ?? 0 })
       : sMaxAge
-        ? `Private; the edge Worker may keep it for ${sMaxAge} s`
-        : "Private: not stored by shared caches";
-  return edge ? `${where} · edge cache ${edge}` : where;
+        ? t("playgroundModel.privateTheEdgeWorkerMayKeep", { sMaxAge })
+        : t("playgroundModel.privateNotStoredBySharedCaches");
+  return edge ? t("playgroundModel.edgeCache", { where, edge }) : where;
 }
 
 /** A saved request from the editors: no credentials, and only the endpoint's own parts. */
@@ -555,7 +656,7 @@ export function titleOf(endpoint: Endpoint, draft: Draft): string {
       .map((line) => line.trim())
       .find((line) => line && !line.startsWith("#"))
       ?.slice(0, 60) ??
-    "Empty query"
+    t("playgroundModel.emptyQuery")
   );
 }
 

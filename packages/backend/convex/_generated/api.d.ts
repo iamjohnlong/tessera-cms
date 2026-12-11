@@ -249,6 +249,7 @@ import type * as oauth from "../oauth.js";
 import type * as organization from "../organization.js";
 import type * as persistedQueries from "../persistedQueries.js";
 import type * as playground from "../playground.js";
+import type * as preferences from "../preferences.js";
 import type * as presence from "../presence.js";
 import type * as presets from "../presets.js";
 import type * as previews from "../previews.js";
@@ -537,6 +538,7 @@ declare const fullApi: ApiFromModules<{
   organization: typeof organization;
   persistedQueries: typeof persistedQueries;
   playground: typeof playground;
+  preferences: typeof preferences;
   presence: typeof presence;
   presets: typeof presets;
   previews: typeof previews;

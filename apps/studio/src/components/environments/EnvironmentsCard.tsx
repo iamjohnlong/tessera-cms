@@ -17,6 +17,8 @@ import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -44,9 +46,24 @@ type SheetState =
 
 /** The phases of a clone with content, in order, as the progress card names them. */
 const PHASES: { phase: Clone["phase"]; label: string }[] = [
-  { phase: "assets", label: "Assets" },
-  { phase: "entries", label: "Entries" },
-  { phase: "documents", label: "Content and versions" },
+  {
+    phase: "assets",
+    get label() {
+      return t("common.assets");
+    },
+  },
+  {
+    phase: "entries",
+    get label() {
+      return t("common.entries");
+    },
+  },
+  {
+    phase: "documents",
+    get label() {
+      return t("environmentsCard.contentAndVersions");
+    },
+  },
 ];
 
 /**
@@ -78,19 +95,19 @@ export function EnvironmentsCard() {
         </For>
       </Loading>
       <Card
-        title="Environments"
-        description="Each environment has its own schema, content, locales and API tokens. Clone one to try changes, then promote it with an alias."
+        title={t("common.environments")}
+        description={t("environmentsCard.eachEnvironmentHasItsOwnSchema")}
         flush
         actions={
           <>
             <Button size="sm" variant="ghost" onClick={() => setComparing(true)}>
               <Icon name="columns" class="size-4" />
-              Compare
+              {t("environmentsCard.compare")}
             </Button>
             <Show when={canEdit()}>
               <Button size="sm" onClick={() => setSheet({ kind: "new", sourceId: "" })}>
                 <Icon name="plus" class="size-4" />
-                New environment
+                {t("environmentsCard.newEnvironment")}
               </Button>
             </Show>
           </>
@@ -136,14 +153,14 @@ function EnvironmentsTable(props: {
 
   const onDelete = async (environment: EnvironmentRow) => {
     const confirmed = await confirm({
-      title: `Delete ${environment.displayName}?`,
-      description: `Deletes its schema, entries, assets, settings and the API tokens made for it. Other environments keep their own copies. This can't be undone.`,
-      action: "Delete environment",
+      title: t("environmentsCard.delete", { displayName: environment.displayName }),
+      description: t("environmentsCard.deletesItsSchemaEntriesAssetsSettings"),
+      action: t("environmentsCard.deleteEnvironment"),
     });
     if (!confirmed) return;
     try {
       await remove({ environmentId: environment._id });
-      toast("Environment deleted", { description: environment.displayName });
+      toast(t("environmentsCard.environmentDeleted"), { description: environment.displayName });
       if (environment._id === workspace().environment._id) {
         void navigate({
           to: "/projects/$slug/settings",
@@ -152,22 +169,32 @@ function EnvironmentsTable(props: {
         });
       }
     } catch (error) {
-      toast("Couldn't delete the environment", { description: toAppError(error).message });
+      toast(t("environmentsCard.couldntDeleteTheEnvironment"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <div class={tableClasses.scroller}>
-      <table class={tableClasses.table} aria-label="Environments">
+      <table class={tableClasses.table} aria-label={t("common.environments")}>
         <thead class={tableClasses.head}>
           <tr>
-            <th class={tableClasses.headCell}>Environment</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>API ID</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Aliases</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Locales</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Schema</th>
+            <th class={tableClasses.headCell}>{t("common.environment")}</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+              {t("common.apiId")}
+            </th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+              {t("environmentsCard.aliases")}
+            </th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+              {t("common.locales")}
+            </th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+              {t("common.schema")}
+            </th>
             <th class={tableClasses.headCell}>
-              <span class="sr-only">Actions</span>
+              <span class="sr-only">{t("common.actions")}</span>
             </th>
           </tr>
         </thead>
@@ -187,17 +214,21 @@ function EnvironmentsTable(props: {
                         {environment().displayName}
                       </Link>
                       <Show when={environment().isPrimary}>
-                        <Badge tone="info">Primary</Badge>
+                        <Badge tone="info">{t("environmentsCard.primary")}</Badge>
                       </Show>
                       <Show when={environment()._id === workspace().environment._id}>
-                        <Badge tone="success">Current</Badge>
+                        <Badge tone="success">{t("environmentsCard.current")}</Badge>
                       </Show>
                     </div>
                     <Show when={environment().clone}>
                       {(clone) => (
                         <span class="text-xs text-muted">
-                          Cloned from {clone().source}
-                          {clone().includeContent ? " with content" : ", schema only"}
+                          {t("environmentsCard.clonedFrom", {
+                            source: clone().source,
+                            value: clone().includeContent
+                              ? t("environmentsCard.withContent")
+                              : t("environmentsCard.schemaOnly"),
+                          })}
                           <Show when={clone().finishedAt}>
                             {(at) => (
                               <>
@@ -237,11 +268,15 @@ function EnvironmentsTable(props: {
                 <td
                   class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
                 >
-                  Version {environment().schemaVersion}
+                  {t("environmentsCard.version", { schemaVersion: environment().schemaVersion })}
                 </td>
                 <td class={`${tableClasses.cell} w-px`}>
                   <div class="flex justify-end">
-                    <RowMenu label={`Actions for environment ${environment().displayName}`}>
+                    <RowMenu
+                      label={t("environmentsCard.actionsForEnvironment", {
+                        displayName: environment().displayName,
+                      })}
+                    >
                       <MenuItem
                         onSelect={() =>
                           void navigate({
@@ -254,39 +289,47 @@ function EnvironmentsTable(props: {
                         <MenuItemIcon>
                           <Icon name="arrowRight" class="size-4" />
                         </MenuItemIcon>
-                        Open
+                        {t("common.open")}
                       </MenuItem>
                       <MenuItem onSelect={() => props.onCompare()}>
                         <MenuItemIcon>
                           <Icon name="columns" class="size-4" />
                         </MenuItemIcon>
-                        Compare schema
+                        {t("environmentsCard.compareSchema")}
                       </MenuItem>
                       <Show when={canEdit()}>
                         <MenuItem
-                          aria-label={`Clone environment ${environment().displayName}`}
+                          aria-label={t("environmentsCard.cloneEnvironment", {
+                            displayName: environment().displayName,
+                          })}
                           onSelect={() => props.onClone(environment())}
                         >
                           <MenuItemIcon>
                             <Icon name="copy" class="size-4" />
                           </MenuItemIcon>
-                          Clone…
+                          {t("environmentsCard.clone")}
                         </MenuItem>
                         <MenuItem
-                          aria-label={`Rename environment ${environment().displayName}`}
+                          aria-label={t("environmentsCard.renameEnvironment", {
+                            displayName: environment().displayName,
+                          })}
                           onSelect={() => props.onRename(environment())}
                         >
                           <MenuItemIcon>
                             <Icon name="pencil" class="size-4" />
                           </MenuItemIcon>
-                          Rename…
+                          {t("common.rename")}
                         </MenuItem>
                         <Show when={!environment().isPrimary}>
                           <MenuSeparator />
                           <MenuItem
                             destructive
-                            aria-label={`Delete environment ${environment().displayName}`}
-                            data-agent-confirm="Deletes the environment with its schema, content and tokens"
+                            aria-label={t("environmentsCard.deleteEnvironment2", {
+                              displayName: environment().displayName,
+                            })}
+                            data-agent-confirm={t(
+                              "environmentsCard.deletesTheEnvironmentWithItsSchema",
+                            )}
                             disabled={environment().aliases.length > 0}
                             onSelect={() => void onDelete(environment())}
                           >
@@ -294,8 +337,8 @@ function EnvironmentsTable(props: {
                               <Icon name="trash" class="size-4" />
                             </MenuItemIcon>
                             {environment().aliases.length > 0
-                              ? "Delete (an alias points here)"
-                              : "Delete environment"}
+                              ? t("environmentsCard.deleteAnAliasPointsHere")
+                              : t("environmentsCard.deleteEnvironment")}
                           </MenuItem>
                         </Show>
                       </Show>
@@ -322,7 +365,9 @@ function CloneProgress(props: { environment: EnvironmentRow; clone: Clone }) {
     try {
       await resume({ cloneId: props.clone._id });
     } catch (error) {
-      toast("Couldn't resume the clone", { description: toAppError(error).message });
+      toast(t("environmentsCard.couldntResumeTheClone"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -337,16 +382,22 @@ function CloneProgress(props: { environment: EnvironmentRow; clone: Clone }) {
           </span>
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="m-0 text-[0.9375rem] font-semibold">
-              {failed() ? "Clone stopped" : "Cloning"} {props.clone.source} →{" "}
-              {props.environment.displayName}
+              {failed() ? t("environmentsCard.cloneStopped") : t("environmentsCard.cloning")}{" "}
+              {props.clone.source} → {props.environment.displayName}
             </p>
             <p class="m-0 text-[0.8125rem] text-muted" aria-live="polite">
-              {props.clone.copied.entries} entries, {props.clone.copied.documents} documents,{" "}
-              {props.clone.copied.assets} assets
-              {props.clone.includeVersions ? `, ${props.clone.copied.versions} versions` : ""}{" "}
-              copied
-              {" · "}
-              updated <RelativeTime time={props.clone.updatedAt} />
+              <Trans
+                message="environmentsCard.entriesDocumentsAssetsCopiedUpdated"
+                values={{
+                  entries: props.clone.copied.entries,
+                  documents: props.clone.copied.documents,
+                  assets: props.clone.copied.assets,
+                  value: props.clone.includeVersions
+                    ? t("environmentsCard.versions", { versions: props.clone.copied.versions })
+                    : "",
+                  relativeTime: <RelativeTime time={props.clone.updatedAt} />,
+                }}
+              />
             </p>
             <Show when={props.clone.error}>
               {(error) => (
@@ -361,14 +412,17 @@ function CloneProgress(props: { environment: EnvironmentRow; clone: Clone }) {
             }
           >
             <Button size="sm" onClick={() => void onResume()}>
-              Resume
+              {t("environmentsCard.resume")}
             </Button>
           </Show>
         </div>
-        <ol class="m-0 grid list-none grid-cols-4 gap-2 p-0" aria-label="Clone progress">
+        <ol
+          class="m-0 grid list-none grid-cols-4 gap-2 p-0"
+          aria-label={t("environmentsCard.cloneProgress")}
+        >
           <li class="flex flex-col gap-1.5">
             <span class="h-1 rounded-full bg-brand" />
-            <span class="text-xs text-muted">Schema and settings</span>
+            <span class="text-xs text-muted">{t("environmentsCard.schemaAndSettings")}</span>
           </li>
           <For each={PHASES}>
             {(step, index) => (
@@ -453,7 +507,7 @@ function EnvironmentSheet(props: {
             displayName: values.displayName,
             ...(target.isPrimary ? {} : { apiId: values.apiId.trim() }),
           });
-          toast("Environment renamed", { description: values.displayName });
+          toast(t("environmentsCard.environmentRenamed"), { description: values.displayName });
           if (target._id === workspace().environment._id && values.apiId !== target.apiId) {
             void navigate({
               to: "/projects/$slug/settings",
@@ -471,16 +525,21 @@ function EnvironmentSheet(props: {
             includeVersions: values.includeContent && values.includeVersions,
             includeFreezes: values.includeFreezes,
           });
-          toast(values.includeContent ? "Cloning started" : "Environment cloned", {
-            description: `${source?.apiId ?? ""} → ${values.apiId.trim()}`,
-          });
+          toast(
+            values.includeContent
+              ? t("environmentsCard.cloningStarted")
+              : t("environmentsCard.environmentCloned"),
+            {
+              description: `${source?.apiId ?? ""} → ${values.apiId.trim()}`,
+            },
+          );
         } else {
           await create({
             projectId: workspace().project._id,
             apiId: values.apiId.trim(),
             displayName: values.displayName,
           });
-          toast("Environment created", { description: values.displayName });
+          toast(t("environmentsCard.environmentCreated"), { description: values.displayName });
         }
         props.onClose();
       } catch (cause) {
@@ -528,9 +587,11 @@ function EnvironmentSheet(props: {
   const source = () => props.environments.find((row) => row._id === form.values().sourceId);
   const title = () => {
     const target = renaming();
-    if (target) return `Rename ${target.displayName}`;
+    if (target) return t("environmentsCard.rename", { displayName: target.displayName });
     const from = source();
-    return from ? `Clone ${from.displayName}` : "New environment";
+    return from
+      ? t("environmentsCard.clone2", { displayName: from.displayName })
+      : t("environmentsCard.newEnvironment");
   };
 
   return (
@@ -538,8 +599,8 @@ function EnvironmentSheet(props: {
       title={title()}
       description={
         renaming()
-          ? "Clients that name the environment by its API ID need the new one; aliases and tokens keep working."
-          : "Start empty, or copy an environment's schema and settings, with or without its content."
+          ? t("environmentsCard.clientsThatNameTheEnvironmentBy")
+          : t("environmentsCard.startEmptyOrCopyAnEnvironments")
       }
       open={props.state !== null}
       onOpenChange={(open) => {
@@ -547,19 +608,26 @@ function EnvironmentSheet(props: {
       }}
       onSubmit={() => void form.submit()}
       submitLabel={
-        renaming() ? "Save" : form.values().sourceId ? "Clone environment" : "Create environment"
+        renaming()
+          ? t("common.save")
+          : form.values().sourceId
+            ? t("environmentsCard.cloneEnvironment2")
+            : t("environmentsCard.createEnvironment")
       }
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Environment">
+      <FormGroup title={t("common.environment")}>
         <Show when={!renaming()}>
           <SelectField
-            label="Start from"
+            label={t("environmentsCard.startFrom")}
             options={[
-              { value: "", label: "Empty (no models or content)" },
+              { value: "", label: t("environmentsCard.emptyNoModelsOrContent") },
               ...props.environments.map((row) => ({
                 value: row._id,
-                label: `Copy of ${row.displayName} (${row.apiId})`,
+                label: t("environmentsCard.copyOf", {
+                  displayName: row.displayName,
+                  apiId: row.apiId,
+                }),
               })),
             ]}
             value={form.values().sourceId}
@@ -567,8 +635,8 @@ function EnvironmentSheet(props: {
           />
         </Show>
         <TextField
-          label="Name"
-          placeholder="Staging"
+          label={t("common.name")}
+          placeholder={t("environmentsCard.staging")}
           value={form.values().displayName}
           error={form.errors().displayName}
           onValueChange={(value) => {
@@ -577,8 +645,8 @@ function EnvironmentSheet(props: {
           }}
         />
         <TextField
-          label="API ID"
-          description="How APIs and the Studio's ?env= name it: lowercase letters, digits and dashes. It can't be an alias's name."
+          label={t("common.apiId")}
+          description={t("environmentsCard.howApisAndTheStudiosEnv")}
           placeholder="staging"
           disabled={renaming()?.isPrimary === true}
           value={form.values().apiId}
@@ -591,24 +659,24 @@ function EnvironmentSheet(props: {
       </FormGroup>
       <Show when={!renaming() && form.values().sourceId}>
         <FormGroup
-          title="What to copy"
-          description="The schema, locales, stages, glossary, brand kit, public access, workflows, preview URLs and shared views are always copied. Webhooks and API tokens aren't."
+          title={t("environmentsCard.whatToCopy")}
+          description={t("environmentsCard.theSchemaLocalesStagesGlossaryBrand")}
         >
           <SwitchField
-            label="Content"
-            description="Entries in every stage, with references pointing at the copies, and the asset library. Runs in the background."
+            label={t("common.content")}
+            description={t("environmentsCard.entriesInEveryStageWithReferences")}
             checked={form.values().includeContent}
             onCheckedChange={(checked) => form.setValue("includeContent", checked)}
           />
           <SwitchField
-            label="Version history"
-            description="Every published version of each entry."
+            label={t("common.versionHistory")}
+            description={t("environmentsCard.everyPublishedVersionOfEachEntry")}
             disabled={!form.values().includeContent}
             checked={form.values().includeContent && form.values().includeVersions}
             onCheckedChange={(checked) => form.setValue("includeVersions", checked)}
           />
           <SwitchField
-            label="Content freezes"
+            label={t("common.contentFreezes")}
             checked={form.values().includeFreezes}
             onCheckedChange={(checked) => form.setValue("includeFreezes", checked)}
           />

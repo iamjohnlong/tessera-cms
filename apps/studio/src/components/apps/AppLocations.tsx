@@ -4,6 +4,7 @@ import type { ModelDef } from "@tessera/core";
 import { Button, Card, Icon, SidebarGroup, SidebarItem } from "@tessera/ui";
 import { For, Show } from "solid-js";
 import { FieldCell, type Row } from "~/components/table/cells";
+import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { AppFrame } from "./AppFrame";
@@ -126,7 +127,7 @@ export function AppsNavGroup() {
   const pages = () => appsAt(apps(), "page");
   return (
     <Show when={pages().length > 0}>
-      <SidebarGroup label="Apps">
+      <SidebarGroup label={t("common.apps")}>
         <For each={pages()}>
           {(page) => (
             <SidebarItem

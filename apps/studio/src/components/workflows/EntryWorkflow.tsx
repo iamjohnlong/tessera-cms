@@ -20,6 +20,7 @@ import {
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { toast } from "@ui-sdk/solid/toast";
 import { type Accessor, createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { StepPill, useModelWorkflow, type WorkflowStep } from "./workflowParts";
@@ -100,7 +101,10 @@ export function createEntryWorkflow(
           <Popover>
             <PopoverTrigger
               class="rounded-full border-0 bg-transparent p-0 outline-offset-2"
-              aria-label={`Workflow step${perLocale() ? ` in ${languageOf(locale())}` : ""}: ${step().name}. Show the workflow`}
+              aria-label={t("entryWorkflow.workflowStepShowTheWorkflow", {
+                value: perLocale() ? t("entryWorkflow.in", { language: languageOf(locale()) }) : "",
+                name: step().name,
+              })}
             >
               <StepPill
                 name={perLocale() ? `${step().name} · ${locale().toUpperCase()}` : step().name}
@@ -112,17 +116,21 @@ export function createEntryWorkflow(
               <div class="flex flex-col gap-0.5 border-b border-line px-4 py-3">
                 <PopoverTitle class="text-sm font-semibold">{workflow()?.name}</PopoverTitle>
                 <span class="text-xs text-muted">
-                  {step().editable ? "Editable in this step" : "Locked in this step"}
+                  {step().editable
+                    ? t("entryWorkflow.editableInThisStep")
+                    : t("entryWorkflow.lockedInThisStep")}
                   {step().publishStages.length > 0
-                    ? ` · Published to ${step().publishStages.map(stageName).join(", ")} on entry`
+                    ? t("entryWorkflow.publishedToOnEntry", {
+                        publishStages: step().publishStages.map(stageName).join(", "),
+                      })
                     : ""}
-                  {perLocale() ? ` · Each locale moves on its own` : ""}
+                  {perLocale() ? t("entryWorkflow.eachLocaleMovesOnItsOwn") : ""}
                 </span>
               </div>
               <Show when={perLocale() && (state()?.localeSteps.length ?? 0) > 0}>
                 <ul
                   class="m-0 flex list-none flex-col gap-1.5 border-b border-line px-4 py-3"
-                  aria-label="Steps by locale"
+                  aria-label={t("entryWorkflow.stepsByLocale")}
                 >
                   <For each={state()?.localeSteps ?? []}>
                     {(row) => {
@@ -141,7 +149,10 @@ export function createEntryWorkflow(
                   </For>
                 </ul>
               </Show>
-              <ol class="m-0 flex list-none flex-col gap-1 px-4 py-3" aria-label="Steps">
+              <ol
+                class="m-0 flex list-none flex-col gap-1 px-4 py-3"
+                aria-label={t("entryWorkflow.steps")}
+              >
                 <For each={steps()}>
                   {(candidate, index) => (
                     <li
@@ -160,19 +171,28 @@ export function createEntryWorkflow(
                       </span>
                       {candidate.name}
                       <Show when={candidate.publishStages.length > 0}>
-                        <Icon name="send" class="size-3 text-muted" label="Publishes" />
+                        <Icon
+                          name="send"
+                          class="size-3 text-muted"
+                          label={t("entryWorkflow.publishes")}
+                        />
                       </Show>
                     </li>
                   )}
                 </For>
               </ol>
               <div class="flex max-h-64 flex-col gap-3 overflow-y-auto border-t border-line px-4 py-3">
-                <span class="text-xs font-medium text-muted">History</span>
+                <span class="text-xs font-medium text-muted">{t("common.history")}</span>
                 <Show
                   when={(state()?.history.length ?? 0) > 0}
-                  fallback={<span class="text-xs text-muted">Not moved yet.</span>}
+                  fallback={
+                    <span class="text-xs text-muted">{t("entryWorkflow.notMovedYet")}</span>
+                  }
                 >
-                  <ul class="m-0 flex list-none flex-col gap-3 p-0" aria-label="Workflow history">
+                  <ul
+                    class="m-0 flex list-none flex-col gap-3 p-0"
+                    aria-label={t("entryWorkflow.workflowHistory")}
+                  >
                     <For each={state()?.history ?? []}>
                       {(move) => (
                         <li class="flex gap-2.5">
@@ -183,15 +203,21 @@ export function createEntryWorkflow(
                           <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-xs">
                             <span>
                               <span class="font-medium text-ink">
-                                {move.byToken ? "An API token" : (move.actor ?? "Someone")}
+                                {move.byToken
+                                  ? t("entryWorkflow.anApiToken")
+                                  : (move.actor ?? t("common.someone"))}
                               </span>{" "}
                               <span class="text-muted">
-                                moved {move.locale ? languageOf(move.locale) : "it"}
+                                {t("entryWorkflow.moved", {
+                                  value: move.locale
+                                    ? languageOf(move.locale)
+                                    : t("entryWorkflow.it"),
+                                })}
                               </span>{" "}
                               {move.from} <span class="text-muted">→</span> {move.to}
                             </span>
                             <Show when={move.comment}>
-                              <span class="border-l-2 border-line pl-2 text-muted">
+                              <span class="border-s-2 border-line ps-2 text-muted">
                                 {move.comment}
                               </span>
                             </Show>
@@ -224,13 +250,16 @@ export function createEntryWorkflow(
             <span class="min-w-0">
               <span class="font-medium">
                 {perLocale()
-                  ? `The ${languageOf(locale())} content is in ${step().name}, where it can't be edited.`
-                  : `This entry is in ${step().name}, where it can't be edited.`}
+                  ? t("entryWorkflow.theContentIsInWhereIt", {
+                      language: languageOf(locale()),
+                      name: step().name,
+                    })
+                  : t("entryWorkflow.thisEntryIsInWhereIt", { name: step().name })}
               </span>{" "}
               <span class="text-muted">
                 {back()
-                  ? `Send it back to ${back()?.step.name} to make changes.`
-                  : "Fields are read-only until it moves to a step that allows editing."}
+                  ? t("entryWorkflow.sendItBackToToMake", { name: back()?.step.name })
+                  : t("entryWorkflow.fieldsAreReadOnlyUntilIt")}
               </span>
             </span>
           </div>
@@ -261,7 +290,7 @@ export function createEntryWorkflow(
     const primary = () => next() ?? back();
     const others = () => moves().filter((candidate) => candidate.step.id !== primary()?.step.id);
     const label = (candidate: PendingMove) =>
-      `${candidate.kind === "return" ? "Send back to" : "Move to"} ${candidate.step.name}`;
+      `${candidate.kind === "return" ? t("entryWorkflow.sendBackTo") : t("entryWorkflow.moveTo")} ${candidate.step.name}`;
     const ask = (candidate: PendingMove) => {
       setComment("");
       setPending(candidate);
@@ -278,12 +307,20 @@ export function createEntryWorkflow(
             ...(perLocale() ? { locale: locale() } : {}),
           });
           setPending(null);
-          toast(`Moved ${perLocale() ? `${languageOf(locale())} ` : ""}to ${candidate.step.name}`, {
-            description:
-              result.publishedTo.length > 0
-                ? `Published to ${result.publishedTo.map(stageName).join(", ")}`
-                : undefined,
-          });
+          toast(
+            t("entryWorkflow.movedTo", {
+              value: perLocale() ? `${languageOf(locale())} ` : "",
+              name: candidate.step.name,
+            }),
+            {
+              description:
+                result.publishedTo.length > 0
+                  ? t("entryWorkflow.publishedTo", {
+                      publishedTo: result.publishedTo.map(stageName).join(", "),
+                    })
+                  : undefined,
+            },
+          );
         } catch (error) {
           setPending(null);
           props.onError(error);
@@ -297,11 +334,13 @@ export function createEntryWorkflow(
             {(candidate) => (
               <Button
                 variant={candidate().kind === "return" ? undefined : "solid"}
-                class={others().length > 0 || workflow()?.canOverride ? "rounded-r-none" : ""}
+                class={others().length > 0 || workflow()?.canOverride ? "rounded-e-none" : ""}
                 disabled={props.busy}
                 title={
                   candidate().step.publishStages.length > 0
-                    ? `Publishes to ${candidate().step.publishStages.map(stageName).join(", ")}`
+                    ? t("entryWorkflow.publishesTo", {
+                        publishStages: candidate().step.publishStages.map(stageName).join(", "),
+                      })
                     : undefined
                 }
                 onClick={() => ask(candidate())}
@@ -315,16 +354,16 @@ export function createEntryWorkflow(
               <MenuTrigger
                 data-variant={primary()?.kind === "next" ? "solid" : undefined}
                 data-icon-only={primary() ? "" : undefined}
-                aria-label="Workflow actions"
-                title="Workflow actions"
+                aria-label={t("entryWorkflow.workflowActions")}
+                title={t("entryWorkflow.workflowActions")}
                 disabled={props.busy}
                 class={
                   primary()
-                    ? `w-7 rounded-l-none ${primary()?.kind === "next" ? "border-l border-l-white/25" : "-ml-px"}`
+                    ? `w-7 rounded-s-none ${primary()?.kind === "next" ? "border-s border-s-white/25" : "-ms-px"}`
                     : ""
                 }
               >
-                <Show when={!primary()}>Move to…</Show>
+                <Show when={!primary()}>{t("entryWorkflow.moveTo2")}</Show>
                 <Icon name="chevronDown" />
               </MenuTrigger>
               <MenuContent align="end" class="min-w-56">
@@ -349,7 +388,7 @@ export function createEntryWorkflow(
                     <MenuItemIcon>
                       <Icon name="send" />
                     </MenuItemIcon>
-                    Publish outside the workflow
+                    {t("entryWorkflow.publishOutsideTheWorkflow")}
                   </MenuItem>
                 </Show>
               </MenuContent>
@@ -379,14 +418,21 @@ export function createEntryWorkflow(
                       <DialogDescription class="text-[0.8125rem] text-muted">
                         {[
                           // A locked step can't hold unsaved changes.
-                          props.dirty && !locked() ? "Unsaved changes are saved first." : "",
-                          candidate().step.publishStages.length > 0
-                            ? `The draft is published to ${candidate().step.publishStages.map(stageName).join(", ")}; if it can't be, the entry stays in ${current()?.name}.`
+                          props.dirty && !locked()
+                            ? t("entryWorkflow.unsavedChangesAreSavedFirst")
                             : "",
-                          candidate().step.editable ? "" : "Its draft is locked there.",
+                          candidate().step.publishStages.length > 0
+                            ? t("entryWorkflow.theDraftIsPublishedToIf", {
+                                publishStages: candidate()
+                                  .step.publishStages.map(stageName)
+                                  .join(", "),
+                                name: current()?.name,
+                              })
+                            : "",
+                          candidate().step.editable ? "" : t("entryWorkflow.itsDraftIsLockedThere"),
                         ]
                           .filter(Boolean)
-                          .join(" ") || "Add a comment to say why, if you like."}
+                          .join(" ") || t("entryWorkflow.addACommentToSayWhy")}
                       </DialogDescription>
                     </header>
                     <div class="flex flex-col gap-2 px-5 pb-4">
@@ -398,14 +444,14 @@ export function createEntryWorkflow(
                         <StepPill name={candidate().step.name} color={candidate().step.color} />
                       </div>
                       <TextAreaField
-                        label="Comment (optional)"
+                        label={t("entryWorkflow.commentOptional")}
                         rows={3}
                         value={comment()}
                         onValueChange={setComment}
                       />
                     </div>
                     <footer class="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
-                      <DialogClose>Cancel</DialogClose>
+                      <DialogClose>{t("common.cancel")}</DialogClose>
                       <Button
                         type="submit"
                         variant={candidate().kind === "return" ? undefined : "solid"}

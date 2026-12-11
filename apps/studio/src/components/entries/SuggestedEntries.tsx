@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexAction } from "@tessera/convex-solid";
 import { Icon, Skeleton } from "@tessera/ui";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -31,10 +32,13 @@ export function SuggestedEntries(props: {
     props.modelIds.some((modelId) => status.data.modelIds.includes(modelId));
   return (
     <Show when={usable()}>
-      <section aria-label="Suggested related entries" class="border-b border-line pb-1">
+      <section
+        aria-label={t("suggestedEntries.suggestedRelatedEntries")}
+        class="border-b border-line pb-1"
+      >
         <h3 class="m-0 flex items-center gap-1.5 px-5 pt-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted uppercase">
           <Icon name="sparkles" class="size-3 text-brand" />
-          Suggested
+          {t("suggestedEntries.suggested")}
         </h3>
         <Loading
           fallback={
@@ -80,7 +84,7 @@ function SuggestionList(props: Parameters<typeof SuggestedEntries>[0]) {
       when={!results.isError}
       fallback={
         <p class="px-5 pb-2 text-xs text-muted" role="status">
-          Suggestions failed: {toAppError(results.error).message}
+          {t("suggestedEntries.suggestionsFailed", { message: toAppError(results.error).message })}
         </p>
       }
     >
@@ -88,11 +92,14 @@ function SuggestionList(props: Parameters<typeof SuggestedEntries>[0]) {
         when={shown().length > 0}
         fallback={
           <p class="px-5 pb-2 text-xs text-muted">
-            No related entries yet: suggestions follow the entry's saved text.
+            {t("suggestedEntries.noRelatedEntriesYetSuggestionsFollow")}
           </p>
         }
       >
-        <ul class="m-0 flex list-none flex-col p-0" aria-label="Suggested entries">
+        <ul
+          class="m-0 flex list-none flex-col p-0"
+          aria-label={t("suggestedEntries.suggestedEntries")}
+        >
           <For each={shown()}>
             {(entry) => (
               <li>
@@ -102,7 +109,7 @@ function SuggestionList(props: Parameters<typeof SuggestedEntries>[0]) {
                     props.multiple ? (props.isChecked(entry.id) ? "true" : "false") : undefined
                   }
                   onClick={() => props.onChoose(entry.id)}
-                  class={`flex w-full items-center gap-3 px-5 py-2 text-left text-sm transition-colors hover:bg-canvas ${
+                  class={`flex w-full items-center gap-3 px-5 py-2 text-start text-sm transition-colors hover:bg-canvas ${
                     props.isChecked(entry.id) ? "bg-brand-soft" : ""
                   }`}
                 >
@@ -110,10 +117,14 @@ function SuggestionList(props: Parameters<typeof SuggestedEntries>[0]) {
                     <Icon name="sparkles" class="size-3.5" />
                   </span>
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate font-medium">{entry.title ?? "Untitled"}</span>
+                    <span class="block truncate font-medium">
+                      {entry.title ?? t("common.untitled")}
+                    </span>
                     <span class="block text-xs text-muted">
-                      {modelName(entry.modelApiId)} · {Math.round(Math.max(entry.score, 0) * 100)}%
-                      similar
+                      {t("suggestedEntries.similar", {
+                        model: modelName(entry.modelApiId),
+                        value: Math.round(Math.max(entry.score, 0) * 100),
+                      })}
                     </span>
                   </span>
                   <SummaryStatus entry={entry} />

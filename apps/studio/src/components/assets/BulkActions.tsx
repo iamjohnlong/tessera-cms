@@ -21,6 +21,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -63,14 +64,14 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
   const canEdit = () => workspace().permissions.includes("content:update");
   const canDelete = () => workspace().permissions.includes("content:delete");
   const ids = () => props.assets.map((asset) => asset._id);
-  const count = () => (props.assets.length === 1 ? "1 asset" : `${props.assets.length} assets`);
+  const count = () => t("bulkActions.assets", { count: props.assets.length });
 
   const run = async (label: string, work: () => Promise<unknown>) => {
     try {
       await work();
       toast(label, { description: count() });
     } catch (cause) {
-      toast("That didn't work", { description: toAppError(cause).message });
+      toast(t("bulkActions.thatDidntWork"), { description: toAppError(cause).message });
     }
   };
 
@@ -105,7 +106,7 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
   const applySuggestions = async () => {
     const rows = (suggestions() ?? []).filter((row) => row.accepted.length > 0);
     setSuggestions(null);
-    await run("Tags added", async () => {
+    await run(t("bulkActions.tagsAdded"), async () => {
       for (const row of rows) {
         await update({ assetId: row.asset._id, tags: [...row.asset.tags, ...row.accepted] });
       }
@@ -114,15 +115,17 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
 
   return (
     <section
-      aria-label="Selected assets"
+      aria-label={t("bulkActions.selectedAssets")}
       class="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 shadow-sm backdrop-blur"
     >
-      <span class="text-[0.8125rem] font-medium text-brand">{count()} selected</span>
+      <span class="text-[0.8125rem] font-medium text-brand">
+        {t("bulkActions.selected", { count: count() })}
+      </span>
       <span class="mx-1 h-4 w-px bg-brand/20" />
       <Show when={canEdit()}>
         <Menu
           onAction={(value) =>
-            void run("Moved", () =>
+            void run(t("bulkActions.moved"), () =>
               moveMany({
                 assetIds: ids(),
                 folderId: value === "root" ? null : (value as Id<"assetFolders">),
@@ -132,12 +135,12 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
         >
           <MenuTrigger data-size="sm">
             <Icon name="arrowRight" />
-            Move to
+            {t("bulkActions.moveTo")}
           </MenuTrigger>
           <MenuContent class="max-h-80 min-w-52 overflow-y-auto">
             <MenuItem value="root">
               <Icon name="inbox" />
-              Unfiled
+              {t("common.unfiled")}
             </MenuItem>
             <Show when={(folders.data ?? []).length > 0}>
               <MenuSeparator />
@@ -160,16 +163,16 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
         >
           <MenuTrigger data-size="sm">
             <Icon name="hash" />
-            Tags
+            {t("common.tags")}
           </MenuTrigger>
           <MenuContent class="min-w-44">
-            <MenuItem value="add">Add tags…</MenuItem>
-            <MenuItem value="remove">Remove tags…</MenuItem>
+            <MenuItem value="add">{t("bulkActions.addTags")}</MenuItem>
+            <MenuItem value="remove">{t("bulkActions.removeTags")}</MenuItem>
           </MenuContent>
         </Menu>
         <Button size="sm" onClick={() => void suggest()}>
           <Icon name="sparkles" class="text-brand" />
-          Suggest tags
+          {t("common.suggestTags")}
         </Button>
       </Show>
       <Show when={canDelete()}>
@@ -177,21 +180,21 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
           size="sm"
           variant="ghost"
           class="text-red-600 dark:text-red-400"
-          data-agent-confirm="Deletes the selected files from the library"
+          data-agent-confirm={t("bulkActions.deletesTheSelectedFilesFromThe")}
           onClick={async () => {
             if (!(await confirmDelete())) return;
-            await run("Deleted", async () => {
+            await run(t("bulkActions.deleted"), async () => {
               await removeMany({ assetIds: ids() });
               props.onClear();
             });
           }}
         >
           <Icon name="trash" />
-          Delete
+          {t("common.delete")}
         </Button>
       </Show>
-      <Button size="sm" variant="ghost" class="ml-auto" onClick={() => props.onClear()}>
-        Clear selection
+      <Button size="sm" variant="ghost" class="ms-auto" onClick={() => props.onClear()}>
+        {t("bulkActions.clearSelection")}
       </Button>
 
       <Dialog open={tagging() !== null} onOpenChange={(open) => !open && setTagging(null)}>
@@ -203,29 +206,31 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
               event.preventDefault();
               const mode = tagging();
               setTagging(null);
-              void run(mode === "remove" ? "Tags removed" : "Tags added", () =>
-                tagMany({
-                  assetIds: ids(),
-                  ...(mode === "remove" ? { remove: tagDraft() } : { add: tagDraft() }),
-                }),
+              void run(
+                mode === "remove" ? t("bulkActions.tagsRemoved") : t("bulkActions.tagsAdded"),
+                () =>
+                  tagMany({
+                    assetIds: ids(),
+                    ...(mode === "remove" ? { remove: tagDraft() } : { add: tagDraft() }),
+                  }),
               );
             }}
           >
             <div class="flex flex-col gap-1.5">
               <DialogTitle class="text-base font-semibold">
-                {tagging() === "remove" ? "Remove tags" : "Add tags"}
+                {tagging() === "remove" ? t("bulkActions.removeTags2") : t("bulkActions.addTags2")}
               </DialogTitle>
               <DialogDescription class="text-[0.8125rem] text-muted">
                 {tagging() === "remove"
-                  ? `Takes these tags off ${count()}.`
-                  : `Adds these tags to ${count()}; their other tags stay.`}
+                  ? t("bulkActions.takesTheseTagsOff", { count: count() })
+                  : t("bulkActions.addsTheseTagsToTheirOther", { count: count() })}
               </DialogDescription>
             </div>
             <TagEditor value={tagDraft()} onChange={setTagDraft} />
             <div class="flex justify-end gap-2">
-              <DialogClose>Cancel</DialogClose>
+              <DialogClose>{t("common.cancel")}</DialogClose>
               <Button type="submit" variant="solid" disabled={tagDraft().length === 0}>
-                {tagging() === "remove" ? "Remove tags" : "Add tags"}
+                {tagging() === "remove" ? t("bulkActions.removeTags2") : t("bulkActions.addTags2")}
               </Button>
             </div>
           </form>
@@ -237,21 +242,23 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
         <DialogContent class="w-full max-w-xl">
           <div class="flex flex-col gap-4">
             <div class="flex flex-col gap-1.5">
-              <DialogTitle class="text-base font-semibold">Suggested tags</DialogTitle>
+              <DialogTitle class="text-base font-semibold">
+                {t("bulkActions.suggestedTags")}
+              </DialogTitle>
               <DialogDescription class="text-[0.8125rem] text-muted">
-                AI looked at each image. Untick what doesn't fit; nothing changes until you apply.
+                {t("bulkActions.aiLookedAtEachImageUntick")}
               </DialogDescription>
             </div>
             <Show
               when={(suggestions() ?? []).length > 0}
               fallback={
                 <p class="m-0 text-[0.8125rem] text-muted">
-                  None of the selected assets is a JPEG, PNG, GIF or WebP image under 5 MB.
+                  {t("bulkActions.noneOfTheSelectedAssetsIs")}
                 </p>
               }
             >
               <ul
-                aria-label="Suggestions"
+                aria-label={t("common.suggestions")}
                 class="m-0 flex max-h-[50vh] list-none flex-col gap-2 overflow-y-auto p-0"
               >
                 <For each={suggestions() ?? []}>
@@ -268,7 +275,9 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
                         <Show when={row.status === "done"}>
                           <Show
                             when={row.tags.length > 0}
-                            fallback={<span class="text-xs text-muted">No new tags.</span>}
+                            fallback={
+                              <span class="text-xs text-muted">{t("bulkActions.noNewTags")}</span>
+                            }
                           >
                             <div class="flex flex-wrap gap-1">
                               <For each={row.tags}>
@@ -311,7 +320,9 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
                             <Show when={row.status === "loading"}>
                               <SpinnerIcon class="size-3" />
                             </Show>
-                            {row.status === "loading" ? "Looking at the image…" : "Waiting…"}
+                            {row.status === "loading"
+                              ? t("bulkActions.lookingAtTheImage")
+                              : t("bulkActions.waiting")}
                           </span>
                         </Show>
                         <Show when={row.status === "failed"}>
@@ -326,7 +337,7 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
               </ul>
             </Show>
             <div class="flex justify-end gap-2">
-              <DialogClose>Discard</DialogClose>
+              <DialogClose>{t("common.discard")}</DialogClose>
               <Button
                 variant="solid"
                 disabled={
@@ -336,7 +347,7 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
                 }
                 onClick={() => void applySuggestions()}
               >
-                Apply tags
+                {t("bulkActions.applyTags")}
               </Button>
             </div>
           </div>
@@ -347,14 +358,16 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
         <AlertDialogBackdrop />
         <AlertDialogContent>
           <div class="flex flex-col gap-4">
-            <AlertDialogTitle class="text-lg font-semibold">Delete {count()}?</AlertDialogTitle>
+            <AlertDialogTitle class="text-lg font-semibold">
+              {t("bulkActions.delete", { count: count() })}
+            </AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
-              The files are removed. Entries that use them will show nothing in their place.
+              {t("bulkActions.theFilesAreRemovedEntriesThat")}
             </AlertDialogDescription>
             <div class="flex justify-end gap-2">
-              <AlertDialogClose>Cancel</AlertDialogClose>
+              <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
               <AlertDialogClose data-variant="destructive" value="confirm">
-                Delete assets
+                {t("bulkActions.deleteAssets")}
               </AlertDialogClose>
             </div>
           </div>

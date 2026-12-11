@@ -34,6 +34,8 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -52,11 +54,12 @@ export function TrashPage() {
   return (
     <Page>
       <PageHeader
-        title="Trash"
+        title={t("trashPage.trash")}
         description={
           <Loading fallback={<Skeleton class="mt-1 h-3.5 w-64" />}>
-            Deleted entries stay here for {trash.data.retentionDays} days, then they're deleted for
-            good.
+            {t("trashPage.deletedEntriesStayHereForDays", {
+              retentionDays: trash.data.retentionDays,
+            })}
           </Loading>
         }
       />
@@ -67,8 +70,10 @@ export function TrashPage() {
             <Card>
               <EmptyState
                 icon="trash"
-                title="The trash is empty"
-                description={`Deleted entries show up here for ${trash.data.retentionDays} days, so they can be restored.`}
+                title={t("trashPage.theTrashIsEmpty")}
+                description={t("trashPage.deletedEntriesShowUpHereFor", {
+                  retentionDays: trash.data.retentionDays,
+                })}
               />
             </Card>
           }
@@ -88,7 +93,7 @@ function TrashTable(props: { items: TrashItem[] }) {
   const confirmPurge = createConfirm<string>();
   const [busy, setBusy] = createSignal<Id<"entries"> | null>(null);
   const can = (permission: string) => workspace().permissions.some((held) => held === permission);
-  const titleOf = (item: TrashItem) => item.title ?? "Untitled";
+  const titleOf = (item: TrashItem) => item.title ?? t("common.untitled");
 
   // Rows are reused as the list changes, so handlers copy what they need before awaiting.
   const open = (modelApiId: string, entryId: Id<"entries">) =>
@@ -107,26 +112,36 @@ function TrashTable(props: { items: TrashItem[] }) {
       const [conflict] = result.conflicts;
       toast(
         published && result.stages.length > 1
-          ? `Restored “${title}”, published again`
-          : `Restored “${title}” as a draft`,
+          ? t("trashPage.restoredPublishedAgain", { title })
+          : t("trashPage.restoredAsADraft", { title }),
         {
           description: conflict
-            ? `Another published entry uses ${conflict.field} “${conflict.value}”: change it before publishing.`
+            ? t("trashPage.anotherPublishedEntryUsesChangeIt", {
+                field: conflict.field,
+                value: conflict.value,
+              })
             : result.droppedLocales.length > 0
-              ? `Content in ${result.droppedLocales.join(", ")} was left out: those locales are gone.`
+              ? t("trashPage.contentInWasLeftOutThose", {
+                  droppedLocales: result.droppedLocales.join(", "),
+                })
               : undefined,
           ...(modelApiId
-            ? { action: { label: "Open", onAction: () => open(modelApiId, entryId) } }
+            ? { action: { label: t("common.open"), onAction: () => open(modelApiId, entryId) } }
             : {}),
         },
       );
     } catch (error) {
       const appError = toAppError(error);
       // A unique value was taken meanwhile: the draft can still come back.
-      toast(`Couldn't restore “${title}” as published`, {
+      toast(t("trashPage.couldntRestoreAsPublished", { title }), {
         description: appError.message,
         ...(appError.code === "UNIQUE_VIOLATION"
-          ? { action: { label: "Restore as draft", onAction: () => onRestore(copy, false) } }
+          ? {
+              action: {
+                label: t("trashPage.restoreAsDraft"),
+                onAction: () => onRestore(copy, false),
+              },
+            }
           : {}),
       });
     } finally {
@@ -140,9 +155,9 @@ function TrashTable(props: { items: TrashItem[] }) {
     setBusy(entryId);
     try {
       await purge({ entryId });
-      toast(`Deleted “${title}” forever`);
+      toast(t("trashPage.deletedForever", { title }));
     } catch (error) {
-      toast("Couldn't delete", { description: toAppError(error).message });
+      toast(t("trashPage.couldntDelete"), { description: toAppError(error).message });
     } finally {
       setBusy(null);
     }
@@ -154,12 +169,18 @@ function TrashTable(props: { items: TrashItem[] }) {
         <table class={tableClasses.table}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Entry</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Deleted by</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Deleted</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Purged</th>
+              <th class={tableClasses.headCell}>{t("common.entry2")}</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("trashPage.deletedBy")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("trashPage.deleted")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                {t("trashPage.purged")}
+              </th>
               <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -167,7 +188,7 @@ function TrashTable(props: { items: TrashItem[] }) {
             <For each={props.items}>
               {(item) => {
                 const deletedBy = () =>
-                  item.byToken ? "API token" : (item.deletedBy ?? "Unknown user");
+                  item.byToken ? t("common.apiToken") : (item.deletedBy ?? t("common.unknownUser"));
                 const wasPublished = () => item.stages.length > 0;
                 return (
                   <tr class={tableClasses.row}>
@@ -179,15 +200,20 @@ function TrashTable(props: { items: TrashItem[] }) {
                           </span>
                           <Show when={wasPublished()}>
                             <span class="shrink-0">
-                              <Badge tone="success">Was published</Badge>
+                              <Badge tone="success">{t("trashPage.wasPublished")}</Badge>
                             </span>
                           </Show>
                         </span>
                         <span class="text-xs text-muted">
                           {item.modelName}
                           <span class="@2xl/table:hidden">
-                            {" · deleted "}
-                            <RelativeTime time={item.deletedAt} /> by {deletedBy()}
+                            <Trans
+                              message="trashPage.deletedBy2"
+                              values={{
+                                relativeTime: <RelativeTime time={item.deletedAt} />,
+                                deletedBy: deletedBy(),
+                              }}
+                            />
                           </span>
                         </span>
                       </div>
@@ -218,16 +244,18 @@ function TrashTable(props: { items: TrashItem[] }) {
                             onClick={() => void onRestore(item, wasPublished())}
                           >
                             <Icon name="history" class="size-3.5" />
-                            <span aria-hidden="true">Restore</span>
-                            <span class="sr-only">Restore {titleOf(item)}</span>
+                            <span aria-hidden="true">{t("common.restore")}</span>
+                            <span class="sr-only">
+                              {t("trashPage.restore", { title: titleOf(item) })}
+                            </span>
                           </Button>
                           <Menu>
                             <MenuTrigger
                               data-variant="ghost"
                               data-size="sm"
                               data-icon-only=""
-                              aria-label={`More actions for ${titleOf(item)}`}
-                              title="More actions"
+                              aria-label={t("trashPage.moreActionsFor", { title: titleOf(item) })}
+                              title={t("common.moreActions")}
                               disabled={busy() !== null}
                             >
                               <Icon name="ellipsis" />
@@ -238,19 +266,19 @@ function TrashTable(props: { items: TrashItem[] }) {
                                   <MenuItemIcon>
                                     <Icon name="pencil" />
                                   </MenuItemIcon>
-                                  Restore as draft only
+                                  {t("trashPage.restoreAsDraftOnly")}
                                 </MenuItem>
                                 <MenuSeparator />
                               </Show>
                               <MenuItem
                                 class="text-red-600 dark:text-red-400"
-                                data-agent-confirm="Deletes this entry for good: it can't be restored"
+                                data-agent-confirm={t("trashPage.deletesThisEntryForGoodIt")}
                                 onSelect={() => void onPurge(item)}
                               >
                                 <MenuItemIcon>
                                   <Icon name="trash" />
                                 </MenuItemIcon>
-                                Delete forever
+                                {t("trashPage.deleteForever")}
                               </MenuItem>
                             </MenuContent>
                           </Menu>
@@ -270,16 +298,15 @@ function TrashTable(props: { items: TrashItem[] }) {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-base font-semibold">
-                Delete “{state.payload}” forever?
+                {t("trashPage.deleteForever2", { payload: state.payload })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                Its drafts, published versions, history and comments are deleted. This can't be
-                undone.
+                {t("trashPage.itsDraftsPublishedVersionsHistoryAnd")}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete forever
+                  {t("trashPage.deleteForever")}
                 </AlertDialogClose>
               </div>
             </div>

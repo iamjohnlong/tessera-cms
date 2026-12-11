@@ -29,13 +29,24 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "~/components/settings/parts";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 
 const ROLE_OPTIONS = [
-  { value: "member", label: "Member (no project access until granted)" },
-  { value: "admin", label: "Admin (every project)" },
+  {
+    value: "member",
+    get label() {
+      return t("singleSignOnSection.memberNoProjectAccessUntilGranted");
+    },
+  },
+  {
+    value: "admin",
+    get label() {
+      return t("singleSignOnSection.adminEveryProject");
+    },
+  },
 ];
 
 /** What "Test connection" found at the issuer. */
@@ -74,8 +85,8 @@ function SingleSignOn() {
       const outcome = await test({ issuer });
       setResult(outcome);
       if (outcome.ok) {
-        toast("Connection works", {
-          description: `${outcome.keys} signing ${outcome.keys === 1 ? "key" : "keys"}`,
+        toast(t("singleSignOnSection.connectionWorks"), {
+          description: t("singleSignOnSection.signing", { keys: outcome.keys }),
         });
       }
     } catch (error) {
@@ -87,54 +98,52 @@ function SingleSignOn() {
 
   const onRemove = async () => {
     const confirmed = await confirm({
-      title: "Remove the SSO connection?",
-      description:
-        "People can no longer sign in with SSO, and the links between their Tessera accounts and the identity provider are forgotten. Their accounts stay.",
-      action: "Remove connection",
+      title: t("singleSignOnSection.removeTheSsoConnection"),
+      description: t("singleSignOnSection.peopleCanNoLongerSignIn"),
+      action: t("singleSignOnSection.removeConnection"),
     });
     if (!confirmed) return;
     try {
       await remove({});
       setResult(null);
-      toast("SSO connection removed");
+      toast(t("singleSignOnSection.ssoConnectionRemoved"));
     } catch (error) {
-      toast("Couldn't remove the connection", { description: toAppError(error).message });
+      toast(t("singleSignOnSection.couldntRemoveTheConnection"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <SettingsSection
       id="sso"
-      title="Single sign-on"
-      description={
-        <>
-          Let people sign in with your identity provider over OpenID Connect: Okta, Microsoft Entra
-          ID, Google Workspace, or SAML through a bridge. New people are added on their first
-          sign-in.
-        </>
-      }
+      title={t("common.singleSignOn")}
+      description={t("singleSignOnSection.letPeopleSignInWithYour")}
       actions={
-        <Show when={settings.data.canEdit} fallback={<ViewOnlyBadge permission="instance owner" />}>
+        <Show
+          when={settings.data.canEdit}
+          fallback={<ViewOnlyBadge permission={t("singleSignOnSection.instanceOwner")} />}
+        >
           <ConnectionDrawer />
         </Show>
       }
     >
       <Card
-        title="Redirect URI"
-        description="Register this callback with your identity provider."
+        title={t("singleSignOnSection.redirectUri")}
+        description={t("singleSignOnSection.registerThisCallbackWithYourIdentity")}
         flush
       >
         <dl class="m-0 divide-y divide-line">
-          <DetailRow label="Sign-in redirect URI">
+          <DetailRow label={t("singleSignOnSection.signInRedirectUri")}>
             <Mono class="min-w-0 truncate">{settings.data.redirectUri}</Mono>
             <CopyButton
               value={settings.data.redirectUri}
-              label="Copy the redirect URI"
-              copied="Redirect URI copied"
+              label={t("singleSignOnSection.copyTheRedirectUri")}
+              copied={t("singleSignOnSection.redirectUriCopied")}
             />
           </DetailRow>
-          <DetailRow label="Scopes">
-            <Mono>openid email profile</Mono>
+          <DetailRow label={t("singleSignOnSection.scopes")}>
+            <Mono>{t("singleSignOnSection.openidEmailProfile")}</Mono>
           </DetailRow>
         </dl>
       </Card>
@@ -144,8 +153,8 @@ function SingleSignOn() {
           <Card flush>
             <EmptyState
               icon="shield"
-              title="No SSO connection"
-              description="Set one up with your identity provider's issuer URL, client ID and secret, and the email domains it signs in."
+              title={t("singleSignOnSection.noSsoConnection")}
+              description={t("singleSignOnSection.setOneUpWithYourIdentity")}
             />
           </Card>
         }
@@ -162,20 +171,22 @@ function SingleSignOn() {
                   onClick={() => void runTest(connection().issuer)}
                 >
                   <Icon name="zap" class="size-3.5" />
-                  {testing() ? "Testing…" : "Test connection"}
+                  {testing()
+                    ? t("singleSignOnSection.testing")
+                    : t("singleSignOnSection.testConnection")}
                 </Button>
                 <Show when={settings.data.canEdit}>
-                  <RowMenu label="Actions for the SSO connection">
+                  <RowMenu label={t("singleSignOnSection.actionsForTheSsoConnection")}>
                     <MenuItem
                       destructive
                       data-agent-confirm
-                      aria-label="Remove the SSO connection"
+                      aria-label={t("singleSignOnSection.removeTheSsoConnection2")}
                       onSelect={() => void onRemove()}
                     >
                       <MenuItemIcon>
                         <Icon name="trash" class="size-4" />
                       </MenuItemIcon>
-                      Remove connection
+                      {t("singleSignOnSection.removeConnection")}
                     </MenuItem>
                   </RowMenu>
                 </Show>
@@ -184,41 +195,44 @@ function SingleSignOn() {
             flush
           >
             <dl class="m-0 divide-y divide-line">
-              <DetailRow label="Status">
-                <Show when={connection().enabled} fallback={<Badge tone="neutral">Disabled</Badge>}>
-                  <Badge tone="success">Enabled</Badge>
+              <DetailRow label={t("common.status")}>
+                <Show
+                  when={connection().enabled}
+                  fallback={<Badge tone="neutral">{t("singleSignOnSection.disabled")}</Badge>}
+                >
+                  <Badge tone="success">{t("singleSignOnSection.enabled")}</Badge>
                 </Show>
                 <Show when={connection().requireSso}>
-                  <Badge tone="warning">Required for its domains</Badge>
+                  <Badge tone="warning">{t("singleSignOnSection.requiredForItsDomains")}</Badge>
                 </Show>
               </DetailRow>
-              <DetailRow label="Issuer">
+              <DetailRow label={t("singleSignOnSection.issuer")}>
                 <Mono class="min-w-0 truncate">{connection().issuer}</Mono>
               </DetailRow>
-              <DetailRow label="Client ID">
+              <DetailRow label={t("singleSignOnSection.clientId")}>
                 <Mono class="min-w-0 truncate">{connection().clientId}</Mono>
               </DetailRow>
-              <DetailRow label="Client secret">
+              <DetailRow label={t("singleSignOnSection.clientSecret")}>
                 <span class="text-[0.8125rem] text-muted">
                   {connection().hasClientSecret
-                    ? "Stored encrypted; never shown again"
-                    : "None (public client with PKCE)"}
+                    ? t("singleSignOnSection.storedEncryptedNeverShownAgain")
+                    : t("singleSignOnSection.nonePublicClientWithPkce")}
                 </span>
               </DetailRow>
-              <DetailRow label="Email domains">
+              <DetailRow label={t("singleSignOnSection.emailDomains")}>
                 <div class="flex flex-wrap gap-1">
                   <For each={connection().domains}>{(domain) => <Badge>{domain}</Badge>}</For>
                 </div>
               </DetailRow>
-              <DetailRow label="New people join as">
+              <DetailRow label={t("singleSignOnSection.newPeopleJoinAs")}>
                 <span class="text-sm">
-                  {connection().defaultRole === "admin" ? "Admin" : "Member"}
+                  {connection().defaultRole === "admin" ? t("common.admin") : t("common.member")}
                 </span>
               </DetailRow>
               <Show when={connection().trustEmail}>
-                <DetailRow label="Email verification">
+                <DetailRow label={t("singleSignOnSection.emailVerification")}>
                   <span class="text-[0.8125rem] text-muted">
-                    Trusted without an email_verified claim
+                    {t("singleSignOnSection.trustedWithoutAnEmailVerifiedClaim")}
                   </span>
                 </DetailRow>
               </Show>
@@ -246,11 +260,16 @@ function TestOutcome(props: { result: TestResult }) {
       {props.result.ok ? (
         <span class="flex min-w-0 flex-col gap-0.5">
           <span class="font-medium">
-            Discovery document and {props.result.keys} signing{" "}
-            {props.result.keys === 1 ? "key" : "keys"} found
+            {t("singleSignOnSection.discoveryDocumentAndSigningFound", { keys: props.result.keys })}
           </span>
-          <span class="truncate opacity-80">Authorize: {props.result.authorizationEndpoint}</span>
-          <span class="truncate opacity-80">Token: {props.result.tokenEndpoint}</span>
+          <span class="truncate opacity-80">
+            {t("singleSignOnSection.authorize", {
+              authorizationEndpoint: props.result.authorizationEndpoint,
+            })}
+          </span>
+          <span class="truncate opacity-80">
+            {t("singleSignOnSection.token", { tokenEndpoint: props.result.tokenEndpoint })}
+          </span>
         </span>
       ) : (
         <span>{props.result.error}</span>
@@ -312,7 +331,7 @@ function ConnectionDrawer() {
           trustEmail: values.trustEmail,
         });
         setOpen(false);
-        toast("SSO connection saved");
+        toast(t("singleSignOnSection.ssoConnectionSaved"));
       } catch (cause) {
         setError(toAppError(cause).message);
       }
@@ -326,7 +345,7 @@ function ConnectionDrawer() {
       const outcome = await test({ issuer: form.values().issuer });
       if (outcome.ok) {
         setChecked(
-          `Found ${outcome.issuer} with ${outcome.keys} signing ${outcome.keys === 1 ? "key" : "keys"}.`,
+          t("singleSignOnSection.foundWithSigning", { issuer: outcome.issuer, keys: outcome.keys }),
         );
       } else setError(outcome.error);
     } catch (cause) {
@@ -336,10 +355,18 @@ function ConnectionDrawer() {
 
   return (
     <FormDrawer
-      trigger={settings.data.connection ? "Edit connection" : "Set up SSO"}
+      trigger={
+        settings.data.connection
+          ? t("singleSignOnSection.editConnection")
+          : t("singleSignOnSection.setUpSso")
+      }
       triggerVariant={settings.data.connection ? "outline" : "solid"}
-      title={settings.data.connection ? "Edit SSO connection" : "Set up single sign-on"}
-      description="An OpenID Connect application at your identity provider."
+      title={
+        settings.data.connection
+          ? t("singleSignOnSection.editSsoConnection")
+          : t("singleSignOnSection.setUpSingleSignOn")
+      }
+      description={t("singleSignOnSection.anOpenidConnectApplicationAtYour")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -350,21 +377,21 @@ function ConnectionDrawer() {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel="Save connection"
+      submitLabel={t("singleSignOnSection.saveConnection")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Identity provider">
+      <FormGroup title={t("singleSignOnSection.identityProvider")}>
         <TextField
-          label="Name"
-          description="Shown to people when they sign in, e.g. “Okta”."
-          placeholder="Okta"
+          label={t("common.name")}
+          description={t("singleSignOnSection.shownToPeopleWhenTheySign")}
+          placeholder={t("singleSignOnSection.okta")}
           value={form.values().name}
           onValueChange={(value) => form.setValue("name", value)}
         />
         <TextField
-          label="Issuer URL"
+          label={t("singleSignOnSection.issuerUrl")}
           type="url"
-          description="Its discovery document is read from <issuer>/.well-known/openid-configuration."
+          description={t("singleSignOnSection.itsDiscoveryDocumentIsReadFrom")}
           placeholder="https://example.okta.com"
           value={form.values().issuer}
           onValueChange={(value) => form.setValue("issuer", value)}
@@ -376,7 +403,7 @@ function ConnectionDrawer() {
             onClick={() => void checkIssuer()}
           >
             <Icon name="zap" class="size-3.5" />
-            Test connection
+            {t("singleSignOnSection.testConnection")}
           </Button>
           <Show when={checked()}>
             {(message) => (
@@ -385,18 +412,18 @@ function ConnectionDrawer() {
           </Show>
         </div>
         <TextField
-          label="Client ID"
+          label={t("singleSignOnSection.clientId")}
           value={form.values().clientId}
           onValueChange={(value) => form.setValue("clientId", value)}
         />
         <PasswordField
-          label="Client secret"
+          label={t("singleSignOnSection.clientSecret")}
           description={
             settings.data.connection?.hasClientSecret
-              ? "A secret is stored. Leave empty to keep it."
+              ? t("singleSignOnSection.aSecretIsStoredLeaveEmpty")
               : settings.data.canSealSecrets
-                ? "Encrypted before it is stored; never shown again."
-                : "Set the TESSERA_ENCRYPTION_KEY deployment variable first (docs/SSO.md)."
+                ? t("singleSignOnSection.encryptedBeforeItIsStoredNever")
+                : t("singleSignOnSection.setTheTesseraEncryptionKeyDeployment")
           }
           autocomplete="new-password"
           value={form.values().clientSecret}
@@ -404,37 +431,37 @@ function ConnectionDrawer() {
         />
       </FormGroup>
       <FormGroup
-        title="Who signs in"
-        description="People whose verified email is in these domains use this connection."
+        title={t("singleSignOnSection.whoSignsIn")}
+        description={t("singleSignOnSection.peopleWhoseVerifiedEmailIsIn")}
       >
         <TextField
-          label="Email domains"
-          description="Separate several with commas."
+          label={t("singleSignOnSection.emailDomains")}
+          description={t("singleSignOnSection.separateSeveralWithCommas")}
           placeholder="example.com, example.org"
           value={form.values().domains}
           onValueChange={(value) => form.setValue("domains", value)}
         />
         <SelectField
-          label="New people join as"
+          label={t("singleSignOnSection.newPeopleJoinAs")}
           options={ROLE_OPTIONS}
           value={form.values().defaultRole}
           onValueChange={(value) => form.setValue("defaultRole", value ?? "member")}
         />
         <SwitchField
-          label="Enabled"
-          description="Show “Sign in with SSO” on the sign-in page."
+          label={t("singleSignOnSection.enabled")}
+          description={t("singleSignOnSection.showSignInWithSsoOn")}
           checked={form.values().enabled}
           onCheckedChange={(value) => form.setValue("enabled", value)}
         />
         <SwitchField
-          label="Require SSO for these domains"
-          description="Refuse passwords, passkeys and other providers for these people. Instance owners keep their other methods."
+          label={t("singleSignOnSection.requireSsoForTheseDomains")}
+          description={t("singleSignOnSection.refusePasswordsPasskeysAndOtherProviders")}
           checked={form.values().requireSso}
           onCheckedChange={(value) => form.setValue("requireSso", value)}
         />
         <SwitchField
-          label="Trust emails without email_verified"
-          description="For Microsoft Entra ID, which sends no email_verified claim. Only for a provider that owns its users' addresses."
+          label={t("singleSignOnSection.trustEmailsWithoutEmailVerified")}
+          description={t("singleSignOnSection.forMicrosoftEntraIdWhichSends")}
           checked={form.values().trustEmail}
           onCheckedChange={(value) => form.setValue("trustEmail", value)}
         />

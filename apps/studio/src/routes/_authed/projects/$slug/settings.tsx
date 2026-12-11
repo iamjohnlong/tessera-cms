@@ -31,6 +31,7 @@ import { UsageSection } from "~/components/settings/UsageSection";
 import { ValidatorsSection } from "~/components/settings/ValidatorsSection";
 import { WebhooksSection } from "~/components/settings/WebhooksSection";
 import { WorkflowsSection } from "~/components/settings/WorkflowsSection";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 
 const SECTION_IDS = [
@@ -74,152 +75,329 @@ const SECTIONS: {
   group: string;
   permission?: string;
 }[] = [
-  { id: "general", label: "General", icon: "settings", group: "Project" },
-  { id: "locales", label: "Locales", icon: "globe", group: "Project", permission: "settings:read" },
+  {
+    id: "general",
+    get label() {
+      return t("settings.general");
+    },
+    icon: "settings",
+    get group() {
+      return t("common.project");
+    },
+  },
+  {
+    id: "locales",
+    get label() {
+      return t("common.locales");
+    },
+    icon: "globe",
+    get group() {
+      return t("common.project");
+    },
+    permission: "settings:read",
+  },
   // Translation files, memory and connectors (components/settings/TranslationsSection.tsx).
-  { id: "translations", label: "Translations", icon: "type", group: "Project" },
-  { id: "stages", label: "Stages", icon: "layers", group: "Project", permission: "settings:read" },
+  {
+    id: "translations",
+    get label() {
+      return t("common.translations");
+    },
+    icon: "type",
+    get group() {
+      return t("common.project");
+    },
+  },
+  {
+    id: "stages",
+    get label() {
+      return t("common.stages");
+    },
+    icon: "layers",
+    get group() {
+      return t("common.project");
+    },
+    permission: "settings:read",
+  },
   // AI budgets and limits (components/settings/AiSection.tsx).
-  { id: "ai", label: "AI", icon: "sparkles", group: "Project", permission: "settings:read" },
+  {
+    id: "ai",
+    get label() {
+      return t("settings.ai");
+    },
+    icon: "sparkles",
+    get group() {
+      return t("common.project");
+    },
+    permission: "settings:read",
+  },
   // Studio theming (components/settings/AppearanceSection.tsx, docs/THEMING.md).
   {
     id: "appearance",
-    label: "Appearance",
+    get label() {
+      return t("common.appearance");
+    },
     icon: "sun",
-    group: "Project",
+    get group() {
+      return t("common.project");
+    },
     permission: "settings:read",
   },
   // Asset storage, limits and photo locations (components/settings/AssetsSection.tsx).
-  { id: "assets", label: "Assets", icon: "image", group: "Project", permission: "settings:read" },
+  {
+    id: "assets",
+    get label() {
+      return t("common.assets");
+    },
+    icon: "image",
+    get group() {
+      return t("common.project");
+    },
+    permission: "settings:read",
+  },
   {
     id: "brand-kit",
-    label: "Brand kit",
+    get label() {
+      return t("settings.brandKit");
+    },
     icon: "type",
-    group: "Content",
+    get group() {
+      return t("common.content");
+    },
     permission: "settings:read",
   },
   {
     id: "workflows",
-    label: "Workflows",
+    get label() {
+      return t("settings.workflows");
+    },
     icon: "gitBranch",
-    group: "Content",
+    get group() {
+      return t("common.content");
+    },
     permission: "settings:read",
   },
   // Content agents (components/agents/AgentsSection.tsx, docs/AGENTS.md).
   {
     id: "ai-agents",
-    label: "AI agents",
+    get label() {
+      return t("settings.aiAgents");
+    },
     icon: "sparkles",
-    group: "Content",
+    get group() {
+      return t("common.content");
+    },
     permission: "settings:read",
   },
   {
     id: "content-freeze",
-    label: "Content freeze",
+    get label() {
+      return t("common.contentFreeze");
+    },
     icon: "snowflake",
-    group: "Content",
+    get group() {
+      return t("common.content");
+    },
     permission: "settings:read",
   },
-  { id: "previews", label: "Previews", icon: "eye", group: "Content", permission: "settings:read" },
+  {
+    id: "previews",
+    get label() {
+      return t("settings.previews");
+    },
+    icon: "eye",
+    get group() {
+      return t("common.content");
+    },
+    permission: "settings:read",
+  },
   // Custom validators (components/settings/ValidatorsSection.tsx, docs/CUSTOM-VALIDATORS.md).
-  { id: "validators", label: "Validators", icon: "shield", group: "Content" },
+  {
+    id: "validators",
+    get label() {
+      return t("common.validators");
+    },
+    icon: "shield",
+    get group() {
+      return t("common.content");
+    },
+  },
   // Segments and the variant limit (components/settings/SegmentsSection.tsx, docs/VARIANTS.md).
-  { id: "segments", label: "Segments", icon: "users", group: "Content" },
-  { id: "members", label: "Members", icon: "users", group: "Access" },
-  { id: "roles", label: "Roles", icon: "shield", group: "Access", permission: "settings:read" },
+  {
+    id: "segments",
+    get label() {
+      return t("common.segments");
+    },
+    icon: "users",
+    get group() {
+      return t("common.content");
+    },
+  },
+  {
+    id: "members",
+    get label() {
+      return t("common.members");
+    },
+    icon: "users",
+    get group() {
+      return t("common.access");
+    },
+  },
+  {
+    id: "roles",
+    get label() {
+      return t("common.roles");
+    },
+    icon: "shield",
+    get group() {
+      return t("common.access");
+    },
+    permission: "settings:read",
+  },
   {
     id: "api-tokens",
-    label: "API tokens",
+    get label() {
+      return t("common.apiTokens");
+    },
     icon: "key",
-    group: "Access",
+    get group() {
+      return t("common.access");
+    },
     permission: "settings:read",
   },
   {
     id: "public-api",
-    label: "Public API",
+    get label() {
+      return t("settings.publicApi");
+    },
     icon: "link",
-    group: "Access",
+    get group() {
+      return t("common.access");
+    },
     permission: "settings:read",
   },
   {
     id: "persisted-queries",
-    label: "Persisted queries",
+    get label() {
+      return t("settings.persistedQueries");
+    },
     icon: "braces",
-    group: "Access",
+    get group() {
+      return t("common.access");
+    },
     permission: "settings:read",
   },
   {
     id: "webhooks",
-    label: "Webhooks",
+    get label() {
+      return t("settings.webhooks");
+    },
     icon: "zap",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "settings:read",
   },
   {
     id: "remote-sources",
-    label: "Remote sources",
+    get label() {
+      return t("settings.remoteSources");
+    },
     icon: "database",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "settings:read",
   },
   {
     id: "delivery",
-    label: "Delivery",
+    get label() {
+      return t("common.delivery");
+    },
     icon: "globe",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "settings:read",
   },
   {
     id: "search",
-    label: "Search",
+    get label() {
+      return t("common.search");
+    },
     icon: "search",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "settings:read",
   },
   {
     id: "import-export",
-    label: "Import & export",
+    get label() {
+      return t("settings.importExport");
+    },
     icon: "upload",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "content:read",
   },
   // Warehouse export (components/settings/DataExportSection.tsx, docs/DATA-EXPORT.md).
   {
     id: "data-export",
-    label: "Data export",
+    get label() {
+      return t("settings.dataExport");
+    },
     icon: "database",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "settings:read",
   },
   // Apps (components/settings/AppsSection.tsx, docs/APPS.md).
   {
     id: "apps",
-    label: "Apps",
+    get label() {
+      return t("common.apps");
+    },
     icon: "appWindow",
-    group: "Integrations",
+    get group() {
+      return t("settings.integrations");
+    },
     permission: "settings:read",
   },
   {
     id: "audit-log",
-    label: "Audit log",
+    get label() {
+      return t("settings.auditLog");
+    },
     icon: "history",
-    group: "Monitoring",
+    get group() {
+      return t("settings.monitoring");
+    },
     permission: "audit:read",
   },
   // Usage dashboard (components/settings/UsageSection.tsx).
   {
     id: "usage",
-    label: "Usage",
+    get label() {
+      return t("settings.usage");
+    },
     icon: "zap",
-    group: "Monitoring",
+    get group() {
+      return t("settings.monitoring");
+    },
     permission: "settings:read",
   },
   // Background job health (components/settings/HealthSection.tsx, docs/OBSERVABILITY.md).
   {
     id: "health",
-    label: "Health",
+    get label() {
+      return t("settings.health");
+    },
     icon: "circleCheck",
-    group: "Monitoring",
+    get group() {
+      return t("settings.monitoring");
+    },
     permission: "settings:read",
   },
 ];
@@ -274,8 +452,10 @@ function SettingsPage() {
   return (
     <Page width="wide">
       <PageHeader
-        title="Settings"
-        description={`Configure ${workspace().project.name}: its locales, previews, people and API access.`}
+        title={t("common.settings")}
+        description={t("settings.configureItsLocalesPreviewsPeopleAnd", {
+          name: workspace().project.name,
+        })}
         meta={
           <Badge>
             <Icon name="gitBranch" class="size-3" />
@@ -286,7 +466,7 @@ function SettingsPage() {
       <div class="@container/settings">
         <div class="flex flex-col gap-6 @3xl/settings:flex-row @3xl/settings:items-start @3xl/settings:gap-10">
           <nav
-            aria-label="Settings sections"
+            aria-label={t("settings.settingsSections")}
             class="-mx-5 border-b border-line sm:-mx-8 @3xl/settings:sticky @3xl/settings:top-16 @3xl/settings:mx-0 @3xl/settings:w-48 @3xl/settings:shrink-0 @3xl/settings:border-b-0"
           >
             <ul
@@ -302,7 +482,7 @@ function SettingsPage() {
                     <Show when={sections()[index() - 1]?.group !== section.group}>
                       <li
                         aria-hidden="true"
-                        class="hidden px-2.5 pt-4 pb-1 text-[11px] font-medium tracking-wide text-muted/80 uppercase first:pt-0 @3xl/settings:block"
+                        class="hidden px-2.5 pt-4 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase first:pt-0 @3xl/settings:block"
                       >
                         {section.group}
                       </li>

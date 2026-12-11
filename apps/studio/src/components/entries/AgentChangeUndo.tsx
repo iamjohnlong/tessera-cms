@@ -2,6 +2,7 @@ import { useConvexMutation } from "@tessera/convex-solid";
 import { Badge, Button } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -33,13 +34,17 @@ export function AgentChangeUndo(props: {
         at: Date.now(),
       });
       toast(
-        "Agent change undone",
+        t("agentChangeUndo.agentChangeUndone"),
         result.skipped.length > 0
-          ? { description: `Kept newer edits of ${result.skipped.join(", ")}` }
+          ? {
+              description: t("agentChangeUndo.keptNewerEditsOf", {
+                skipped: result.skipped.join(", "),
+              }),
+            }
           : undefined,
       );
     } catch (error) {
-      toast("Couldn't undo the change", { description: toAppError(error).message });
+      toast(t("agentChangeUndo.couldntUndoTheChange"), { description: toAppError(error).message });
     } finally {
       setBusy(false);
     }
@@ -47,7 +52,7 @@ export function AgentChangeUndo(props: {
   return (
     <span class="flex flex-wrap items-center gap-1.5">
       <Badge tone={props.agent.undone ? "neutral" : "info"}>
-        {props.agent.undone ? "Agent · undone" : "Agent"}
+        {props.agent.undone ? t("agentChangeUndo.agentUndone") : t("agentChangeUndo.agent")}
       </Badge>
       <span class="text-xs text-muted">{props.agent.fields.join(", ")}</span>
       <Show when={canUndo()}>
@@ -55,10 +60,12 @@ export function AgentChangeUndo(props: {
           size="sm"
           variant="ghost"
           disabled={busy()}
-          aria-label={`Undo the agent's change to ${props.agent.fields.join(", ")}`}
+          aria-label={t("agentChangeUndo.undoTheAgentsChangeTo", {
+            fields: props.agent.fields.join(", "),
+          })}
           onClick={() => void onUndo()}
         >
-          Undo
+          {t("common.undo")}
         </Button>
       </Show>
     </span>

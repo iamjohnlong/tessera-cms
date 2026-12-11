@@ -8,6 +8,8 @@ import { createSignal, Loading, Match, Show, Switch } from "solid-js";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -30,10 +32,10 @@ function InvitePage() {
     setJoining(true);
     try {
       const slug = await accept({ secret: params().secret });
-      toast("Welcome aboard", { description: `You joined ${projectName}` });
+      toast(t("invite.welcomeAboard"), { description: t("invite.youJoined", { projectName }) });
       await navigate({ to: "/projects/$slug", params: { slug }, search: { env: "main" } });
     } catch (error) {
-      toast("Couldn't accept the invitation", { description: toAppError(error).message });
+      toast(t("invite.couldntAcceptTheInvitation"), { description: toAppError(error).message });
       setJoining(false);
     }
   };
@@ -42,7 +44,7 @@ function InvitePage() {
     <AppShell
       header={<BrandHeader />}
       navigation={<ProjectsGroup />}
-      breadcrumbs={<Breadcrumbs crumbs={[{ label: "Invitation" }]} />}
+      breadcrumbs={<Breadcrumbs crumbs={[{ label: t("common.invitation") }]} />}
     >
       <Page width="narrow">
         <div class="mx-auto flex w-full max-w-md flex-col pt-[8vh]">
@@ -52,7 +54,7 @@ function InvitePage() {
                 role="status"
                 class="flex flex-col items-center gap-4 rounded-2xl border border-line bg-surface p-8"
               >
-                <span class="sr-only">Loading the invitation…</span>
+                <span class="sr-only">{t("invite.loadingTheInvitation")}</span>
                 <Skeleton class="size-14 rounded-2xl opacity-20" />
                 <Skeleton class="h-5 w-48 opacity-25" />
                 <Skeleton class="h-3 w-64 opacity-15" />
@@ -64,11 +66,11 @@ function InvitePage() {
               fallback={
                 <InviteCard
                   icon="link"
-                  title="Invitation not found"
-                  description="This link doesn't exist, was revoked, or was already used. Ask whoever sent it for a new one."
+                  title={t("invite.invitationNotFound")}
+                  description={t("invite.thisLinkDoesntExistWasRevoked")}
                 >
                   <Button render={(attributes) => <Link {...attributes} to="/projects" />}>
-                    Go to your projects
+                    {t("invite.goToYourProjects")}
                   </Button>
                 </InviteCard>
               }
@@ -78,8 +80,8 @@ function InvitePage() {
                   <Match when={offer().alreadyMember}>
                     <InviteCard
                       project={offer().projectName}
-                      title={`You're already in ${offer().projectName}`}
-                      description="This invitation is for a project you're a member of."
+                      title={t("invite.youreAlreadyIn", { projectName: offer().projectName })}
+                      description={t("invite.thisInvitationIsForAProject")}
                     >
                       <Button
                         variant="solid"
@@ -92,7 +94,7 @@ function InvitePage() {
                           />
                         )}
                       >
-                        Open {offer().projectName}
+                        {t("invite.open", { projectName: offer().projectName })}
                         <Icon name="arrowRight" />
                       </Button>
                     </InviteCard>
@@ -100,29 +102,44 @@ function InvitePage() {
                   <Match when={offer().expired}>
                     <InviteCard
                       icon="clock"
-                      title="This invitation has expired"
-                      description={`Invitations last 7 days. Ask ${offer().invitedBy ?? "the inviter"} to send a new one for ${offer().projectName}.`}
+                      title={t("invite.thisInvitationHasExpired")}
+                      description={t("invite.invitationsLast7DaysAskTo", {
+                        invitedBy: offer().invitedBy ?? t("invite.theInviter"),
+                        projectName: offer().projectName,
+                      })}
                     >
                       <Button render={(attributes) => <Link {...attributes} to="/projects" />}>
-                        Go to your projects
+                        {t("invite.goToYourProjects")}
                       </Button>
                     </InviteCard>
                   </Match>
                   <Match when>
                     <InviteCard
                       project={offer().projectName}
-                      title={`Join ${offer().projectName}`}
+                      title={t("invite.join", { projectName: offer().projectName })}
                       description={
                         <span class="inline-flex flex-wrap items-center justify-center gap-1.5">
-                          <Show when={offer().invitedBy} fallback="You've been invited">
+                          <Show when={offer().invitedBy} fallback={t("invite.youveBeenInvited")}>
                             {(name) => (
                               <>
                                 <Avatar name={name()} size="xs" />
-                                <strong class="font-medium text-ink">{name()}</strong> invited you
+                                <Trans
+                                  message="invite.invitedYou"
+                                  values={{ name: name() }}
+                                  tags={{
+                                    strong: (children) => (
+                                      <strong class="font-medium text-ink">{children}</strong>
+                                    ),
+                                  }}
+                                />
                               </>
                             )}
                           </Show>
-                          to join as <Badge tone="info">{offer().roleName}</Badge>
+                          <Trans
+                            message="invite.toJoinAs"
+                            values={{ roleName: offer().roleName }}
+                            tags={{ badge: (children) => <Badge tone="info">{children}</Badge> }}
+                          />
                         </span>
                       }
                     >
@@ -131,13 +148,13 @@ function InvitePage() {
                         disabled={joining()}
                         onClick={() => void onAccept(offer().projectName)}
                       >
-                        {joining() ? "Joining…" : "Accept invitation"}
+                        {joining() ? t("invite.joining") : t("invite.acceptInvitation")}
                       </Button>
                       <Button
                         variant="ghost"
                         render={(attributes) => <Link {...attributes} to="/projects" />}
                       >
-                        Not now
+                        {t("invite.notNow")}
                       </Button>
                     </InviteCard>
                   </Match>

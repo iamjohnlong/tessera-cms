@@ -7,6 +7,7 @@ import {
 } from "@tessera/core";
 import { Icon, SwitchField, TextField } from "@tessera/ui";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { GROUP_KIND_META } from "./labels";
@@ -65,9 +66,9 @@ export function GroupDrawer(props: {
       };
       const snapshot = workspace().snapshot;
       const result = await edit(
-        `${props.group ? "Update" : "Add"} group ${props.model.apiId}.${group.apiId}`,
+        `${props.group ? t("common.update") : t("common.add")} group ${props.model.apiId}.${group.apiId}`,
         { ...snapshot, models: snapshot.models.map((m) => (m.id === model.id ? model : m)) },
-        `${props.group ? "Updated" : "Added"} ${group.displayName}`,
+        `${props.group ? t("common.updated") : t("common.added")} ${group.displayName}`,
       );
       if (result === null) return;
       setIssues(result);
@@ -94,17 +95,23 @@ export function GroupDrawer(props: {
         ) : (
           <>
             <Icon name="plus" class="size-3.5" />
-            Add group
+            {t("groupDrawer.addGroup")}
           </>
         )
       }
-      triggerLabel={props.group ? `Edit group ${props.group.apiId}` : undefined}
+      triggerLabel={
+        props.group ? t("groupDrawer.editGroup", { apiId: props.group.apiId }) : undefined
+      }
       triggerVariant={props.group ? "ghost" : "outline"}
       triggerSize="sm"
       triggerIconOnly={props.group !== undefined}
       triggerRef={props.triggerRef}
-      title={props.group ? `Edit ${props.group.displayName}` : "Add field group"}
-      description="Groups arrange fields in the entry editor as tabs or sections. They don't change the API."
+      title={
+        props.group
+          ? t("groupDrawer.edit", { displayName: props.group.displayName })
+          : t("groupDrawer.addFieldGroup")
+      }
+      description={t("groupDrawer.groupsArrangeFieldsInTheEntry")}
       icon={
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
           <Icon name={GROUP_KIND_META[kind()].icon} class="size-[18px]" />
@@ -113,12 +120,12 @@ export function GroupDrawer(props: {
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
-      submitLabel={props.group ? "Save group" : "Add group"}
+      submitLabel={props.group ? t("groupDrawer.saveGroup") : t("groupDrawer.addGroup")}
       submitting={form.isSubmitting()}
     >
-      <FormSection title="Kind">
+      <FormSection title={t("common.kind")}>
         <fieldset class="grid grid-cols-2 gap-2">
-          <legend class="sr-only">Kind</legend>
+          <legend class="sr-only">{t("common.kind")}</legend>
           <For each={["section", "tab"] as const}>
             {(value) => (
               <label class="flex cursor-pointer flex-col items-start gap-1.5 rounded-lg border border-line bg-surface p-3 shadow-xs transition-colors hover:border-zinc-300 has-checked:border-brand has-checked:bg-brand-soft has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-brand dark:hover:border-zinc-700">
@@ -140,15 +147,12 @@ export function GroupDrawer(props: {
             )}
           </For>
         </fieldset>
-        <p class="text-xs text-muted">
-          Fields without a group come first; with tabs, they sit in a leading Content tab with the
-          sections. Inside components, tabs show as sections.
-        </p>
+        <p class="text-xs text-muted">{t("groupDrawer.fieldsWithoutAGroupComeFirst")}</p>
       </FormSection>
-      <FormSection title="Basics">
+      <FormSection title={t("common.basics")}>
         <div class="grid grid-cols-2 gap-3">
           <TextField
-            label="Display name"
+            label={t("common.displayName")}
             value={form.values().displayName}
             onValueChange={(value) => {
               form.setValue("displayName", value);
@@ -156,8 +160,8 @@ export function GroupDrawer(props: {
             }}
           />
           <TextField
-            label="API ID"
-            description="Names the group in tessera.config.ts."
+            label={t("common.apiId")}
+            description={t("groupDrawer.namesTheGroupInTesseraConfig")}
             value={form.values().apiId}
             onValueChange={(value) => {
               setApiIdEdited(true);
@@ -166,16 +170,16 @@ export function GroupDrawer(props: {
           />
         </div>
         <TextField
-          label="Description"
-          description="Shown to editors under the group's title."
+          label={t("common.description")}
+          description={t("groupDrawer.shownToEditorsUnderTheGroups")}
           value={form.values().description}
           onValueChange={(value) => form.setValue("description", value)}
         />
         <Show when={kind() === "section"}>
           <div class="rounded-lg border border-line px-3.5 py-3">
             <SwitchField
-              label="Start collapsed"
-              description="Editors open it when they need it; it opens by itself on errors."
+              label={t("groupDrawer.startCollapsed")}
+              description={t("groupDrawer.editorsOpenItWhenTheyNeed")}
               checked={form.values().collapsed}
               onCheckedChange={(checked) => form.setValue("collapsed", checked)}
             />

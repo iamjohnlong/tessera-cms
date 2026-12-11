@@ -17,6 +17,7 @@ import {
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createContext, For, Show, snapshot, useContext } from "solid-js";
+import { t } from "~/i18n";
 import { toAppError } from "~/lib/errors";
 import { schemaIssueMessages, useSchemaChange } from "~/lib/schemaChange";
 import { useWorkspace } from "~/lib/workspace";
@@ -69,15 +70,15 @@ function localizedEffects(
     effects.push(
       field.type === "component"
         ? on
-          ? `${name}: every locale gets its own copy of the blocks, with the values it hasn't translated filled in from its fallback, so nothing readers see changes. From then on each locale's blocks are edited separately.`
-          : `${name}: ${defaultLanguage}'s blocks become every locale's. Other locales keep their translations of the blocks ${defaultLanguage} has too; blocks only present in other locales are dropped.`
+          ? t("schemaEdit.everyLocaleGetsItsOwnCopy", { name })
+          : t("schemaEdit.sBlocksBecomeEveryLocalesOther", { name, defaultLanguage })
         : model.kind === "component"
           ? on
-            ? `${name}: in shared blocks, each block's value becomes ${defaultLanguage}'s; other locales show it as their fallback until they're translated.`
-            : `${name}: in shared blocks, ${defaultLanguage}'s value becomes every locale's; other locales' translations are dropped.`
+            ? t("schemaEdit.inSharedBlocksEachBlocksValue", { name, defaultLanguage })
+            : t("schemaEdit.inSharedBlocksSValueBecomes", { name, defaultLanguage })
           : on
-            ? `${name}: the value becomes ${defaultLanguage}'s; other locales show it as their fallback until they're translated.`
-            : `${name}: ${defaultLanguage}'s value becomes every locale's; other locales' values are dropped.`,
+            ? t("schemaEdit.theValueBecomesSOtherLocales", { name, defaultLanguage })
+            : t("schemaEdit.sValueBecomesEveryLocalesOther", { name, defaultLanguage }),
     );
   }
   return { effects, toggles };
@@ -101,14 +102,16 @@ function inverseEffects(
     const name = `${model.displayName} › ${field.displayName}`;
     if (field.config?.inverseOf) {
       harmless.push(op);
-      effects.push(
-        `${name} is an inverse field: deleting it removes no content. The links stay on the entries that hold them, as a one-way reference.`,
-      );
+      effects.push(t("schemaEdit.isAnInverseFieldDeletingIt", { name }));
       continue;
     }
     for (const pair of pairsOfOwner(current, model.id, field.id)) {
       effects.push(
-        `${name} is a two-way reference: its inverse field ${pair.inverseModel.displayName} › ${pair.inverse.displayName} is deleted with it.`,
+        t("schemaEdit.isATwoWayReferenceIts", {
+          name,
+          displayName: pair.inverseModel.displayName,
+          displayName2: pair.inverse.displayName,
+        }),
       );
     }
   }
@@ -147,7 +150,11 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
       const field = model?.fields.find((candidate) => candidate.id === fieldId);
       const migrationValue = fills[fieldId];
       fillEffects.push(
-        `${model?.displayName} › ${field?.displayName}: entries without a value get ${JSON.stringify(migrationValue)}, in every stage and locale.`,
+        t("schemaEdit.entriesWithoutAValueGetIn", {
+          displayName: model?.displayName,
+          displayName2: field?.displayName,
+          value: JSON.stringify(migrationValue),
+        }),
       );
       return { ...op, migrationValue };
     });
@@ -186,7 +193,7 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
       const issues =
         appError.code === "INVALID_SCHEMA" ? schemaIssueMessages(appError.details) : [];
       const messages = issues.length > 0 ? issues : [appError.message];
-      toast("The schema change failed", { description: messages.join(" ") });
+      toast(t("schemaEdit.theSchemaChangeFailed"), { description: messages.join(" ") });
       return messages;
     }
   };
@@ -203,23 +210,25 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
                 {state.payload?.title}?
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                {state.payload?.changes
-                  ? "Existing content changes in every stage (versions keep theirs)."
-                  : ""}{" "}
-                {state.payload?.removes !== false
-                  ? "This change removes content from entries in every stage and locale."
-                  : ""}{" "}
-                It can't be undone.
+                {t("schemaEdit.itCantBeUndone", {
+                  value: state.payload?.changes
+                    ? t("schemaEdit.existingContentChangesInEveryStage")
+                    : "",
+                  value2:
+                    state.payload?.removes !== false
+                      ? t("schemaEdit.thisChangeRemovesContentFromEntries")
+                      : "",
+                })}
               </AlertDialogDescription>
               <Show when={(state.payload?.effects.length ?? 0) > 0}>
-                <ul class="m-0 flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted">
+                <ul class="m-0 flex list-disc flex-col gap-1.5 ps-5 text-sm text-muted">
                   <For each={state.payload?.effects}>{(effect) => <li>{effect}</li>}</For>
                 </ul>
               </Show>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Apply change
+                  {t("schemaEdit.applyChange")}
                 </AlertDialogClose>
               </div>
             </div>
@@ -235,7 +244,7 @@ export function IssueList(props: { issues: string[] }) {
     <Show when={props.issues.length > 0}>
       <ul
         role="alert"
-        class="list-disc space-y-1 rounded-lg border border-red-200 bg-red-50 py-2.5 pr-3 pl-7 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+        class="list-disc space-y-1 rounded-lg border border-red-200 bg-red-50 py-2.5 pe-3 ps-7 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
       >
         <For each={props.issues}>{(issue) => <li>{issue}</li>}</For>
       </ul>

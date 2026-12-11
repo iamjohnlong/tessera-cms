@@ -17,24 +17,66 @@ import {
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
+import { permissionLabel } from "~/lib/permissionText";
 import type { Identity, PlaygroundContext } from "./model";
 
 type Scope = "published" | "preview" | "write" | "manage";
 
 const SCOPE_OPTIONS: { value: Scope; label: string }[] = [
-  { value: "published", label: "Read published content" },
-  { value: "preview", label: "Read every stage" },
-  { value: "write", label: "Read and write content" },
-  { value: "manage", label: "Everything I can do (Management API)" },
+  {
+    value: "published",
+    get label() {
+      return t("identityPicker.readPublishedContent");
+    },
+  },
+  {
+    value: "preview",
+    get label() {
+      return t("identityPicker.readEveryStage");
+    },
+  },
+  {
+    value: "write",
+    get label() {
+      return t("identityPicker.readAndWriteContent");
+    },
+  },
+  {
+    value: "manage",
+    get label() {
+      return t("identityPicker.everythingICanDoManagementApi");
+    },
+  },
 ];
 
 const EXPIRY_OPTIONS = [
-  { value: "15", label: "15 minutes" },
-  { value: "60", label: "1 hour" },
-  { value: "480", label: "8 hours" },
-  { value: "1440", label: "24 hours" },
+  {
+    value: "15",
+    get label() {
+      return t("identityPicker.text15Minutes");
+    },
+  },
+  {
+    value: "60",
+    get label() {
+      return t("identityPicker.text1Hour");
+    },
+  },
+  {
+    value: "480",
+    get label() {
+      return t("identityPicker.text8Hours");
+    },
+  },
+  {
+    value: "1440",
+    get label() {
+      return t("identityPicker.text24Hours");
+    },
+  },
 ];
 
 const IDENTITY_ICONS: Record<Identity["kind"], IconName> = {
@@ -72,8 +114,8 @@ function knownSecrets(projectId: string): Record<string, string> {
   }
 }
 
-const permissionLabel = (permission: string) =>
-  permission in PERMISSION_INFO ? PERMISSION_INFO[permission as Permission].label : permission;
+const permissionName = (permission: string) =>
+  permission in PERMISSION_INFO ? permissionLabel(permission as Permission) : permission;
 
 /**
  * Chooses who playground requests run as: the signed-in member, an API token (pasted, or a
@@ -135,10 +177,10 @@ export function IdentityPicker(props: {
           setViewer(
             response.ok
               ? { secret, data: body }
-              : { secret, error: body?.error?.message ?? "This token doesn't work" },
+              : { secret, error: body?.error?.message ?? t("identityPicker.thisTokenDoesntWork") },
           );
         })
-        .catch(() => setViewer({ secret, error: "The API couldn't be reached" }));
+        .catch(() => setViewer({ secret, error: t("identityPicker.theApiCouldntBeReached") }));
     },
   );
 
@@ -167,8 +209,8 @@ export function IdentityPicker(props: {
         label: created.name,
         tokenId: created.tokenId,
       });
-      toast("Temporary token created", {
-        description: "Requests now run as it. It's listed under Settings → API tokens too.",
+      toast(t("identityPicker.temporaryTokenCreated"), {
+        description: t("identityPicker.requestsNowRunAsItIts"),
       });
     } catch (cause) {
       setError(toAppError(cause).message);
@@ -184,9 +226,9 @@ export function IdentityPicker(props: {
       if (props.identity.kind === "token" && props.identity.tokenId === tokenId) {
         props.onChange({ kind: "session" });
       }
-      toast("Token revoked");
+      toast(t("common.tokenRevoked"));
     } catch (cause) {
-      toast("Couldn't revoke it", { description: toAppError(cause).message });
+      toast(t("identityPicker.couldntRevokeIt"), { description: toAppError(cause).message });
     }
   };
 
@@ -206,9 +248,9 @@ export function IdentityPicker(props: {
 
   const summary = () =>
     props.identity.kind === "session"
-      ? "You"
+      ? t("identityPicker.you")
       : props.identity.kind === "public"
-        ? "Public"
+        ? t("common.public")
         : props.identity.label;
 
   return (
@@ -216,54 +258,54 @@ export function IdentityPicker(props: {
       <PopoverTrigger
         data-size="sm"
         class="max-w-full min-w-0 shrink"
-        aria-label="Run as"
-        title="Who requests run as"
+        aria-label={t("identityPicker.runAs")}
+        title={t("identityPicker.whoRequestsRunAs")}
       >
         <Icon name={IDENTITY_ICONS[props.identity.kind]} class="size-3.5 shrink-0 text-muted" />
-        <span class="shrink-0 text-muted">Run as</span>
+        <span class="shrink-0 text-muted">{t("identityPicker.runAs")}</span>
         <span class="min-w-0 truncate font-medium">{summary()}</span>
         <Show when={!props.sessionAllowed && props.identity.kind === "session"}>
-          <Badge tone="warning">Needs a token</Badge>
+          <Badge tone="warning">{t("identityPicker.needsAToken")}</Badge>
         </Show>
         <Icon name="chevronDown" class="size-3 shrink-0 text-muted" />
       </PopoverTrigger>
       <PopoverContent class="max-h-[min(36rem,80svh)] w-[min(24rem,calc(100vw-2rem))] gap-3 overflow-y-auto p-3">
-        <PopoverTitle class="text-sm font-semibold">Run requests as</PopoverTitle>
+        <PopoverTitle class="text-sm font-semibold">
+          {t("identityPicker.runRequestsAs")}
+        </PopoverTitle>
         <SegmentedControl<Identity["kind"]>
-          aria-label="Identity"
+          aria-label={t("identityPicker.identity")}
           value={mode()}
           onValueChange={(next) => next && choose(next)}
           class="w-full"
         >
           <SegmentedControlIndicator />
           <SegmentedControlItem value="session" class="flex-1">
-            You
+            {t("identityPicker.you")}
           </SegmentedControlItem>
           <SegmentedControlItem value="token" class="flex-1">
-            API token
+            {t("common.apiToken")}
           </SegmentedControlItem>
           <SegmentedControlItem value="public" class="flex-1">
-            Public
+            {t("common.public")}
           </SegmentedControlItem>
         </SegmentedControl>
 
         <Show when={mode() === "session"}>
           <Show when={!props.sessionAllowed}>
             <p class="m-0 rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
-              This API takes API tokens, not Studio sessions. Choose API token and create a
-              temporary one to run requests here.
+              {t("identityPicker.thisApiTakesApiTokensNot")}
             </p>
           </Show>
-          <section aria-label="Your permissions" class="flex flex-col gap-2">
+          <section aria-label={t("identityPicker.yourPermissions")} class="flex flex-col gap-2">
             <p class="m-0 text-xs text-muted">
-              Your Studio session: live results over the WebSocket, every stage readable, writes
-              with your role's permissions.
+              {t("identityPicker.yourStudioSessionLiveResultsOver")}
             </p>
-            <ul aria-label="Permissions" class="m-0 flex list-none flex-wrap gap-1 p-0">
+            <ul aria-label={t("common.permissions")} class="m-0 flex list-none flex-wrap gap-1 p-0">
               <For each={props.permissions}>
                 {(permission) => (
                   <li>
-                    <Badge>{permissionLabel(permission)}</Badge>
+                    <Badge>{permissionName(permission)}</Badge>
                   </li>
                 )}
               </For>
@@ -275,7 +317,7 @@ export function IdentityPicker(props: {
           <Show when={props.identity.kind === "token" ? props.identity : undefined}>
             {(token) => (
               <section
-                aria-label="Token permissions"
+                aria-label={t("identityPicker.tokenPermissions")}
                 class="flex flex-col gap-2 rounded-lg border border-line bg-canvas/50 p-2.5"
               >
                 <div class="flex min-w-0 items-center gap-2">
@@ -283,7 +325,7 @@ export function IdentityPicker(props: {
                   <span class="min-w-0 flex-1 truncate text-[0.8125rem] font-medium">
                     {viewer()?.data?.token.name ?? token().label}
                   </span>
-                  <Badge tone="info">In use</Badge>
+                  <Badge tone="info">{t("identityPicker.inUse")}</Badge>
                 </div>
                 <Show when={viewer()?.error}>
                   {(message) => (
@@ -295,44 +337,49 @@ export function IdentityPicker(props: {
                 <Show when={viewer()?.data}>
                   {(data) => (
                     <>
-                      <ul aria-label="Permissions" class="m-0 flex list-none flex-wrap gap-1 p-0">
+                      <ul
+                        aria-label={t("common.permissions")}
+                        class="m-0 flex list-none flex-wrap gap-1 p-0"
+                      >
                         <For each={data().token.permissions}>
                           {(permission) => (
                             <li>
-                              <Badge>{permissionLabel(permission)}</Badge>
+                              <Badge>{permissionName(permission)}</Badge>
                             </li>
                           )}
                         </For>
                       </ul>
                       <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-                        <dt class="text-muted">Stages</dt>
+                        <dt class="text-muted">{t("common.stages")}</dt>
                         <dd class="m-0 truncate">{data().token.stages.join(", ")}</dd>
-                        <dt class="text-muted">Environment</dt>
+                        <dt class="text-muted">{t("common.environment")}</dt>
                         <dd class="m-0 truncate">
                           {data().token.alias
                             ? `${data().token.alias} → ${data().environment}`
                             : data().environment}
                         </dd>
                         <Show when={data().token.role}>
-                          <dt class="text-muted">Role</dt>
+                          <dt class="text-muted">{t("common.role")}</dt>
                           <dd class="m-0 truncate">{data().token.role}</dd>
                         </Show>
                         <Show when={data().token.expiresAt}>
                           {(expiresAt) => (
                             <>
-                              <dt class="text-muted">Expires</dt>
+                              <dt class="text-muted">{t("common.expires")}</dt>
                               <dd class="m-0 truncate">{relativeTime(Date.parse(expiresAt()))}</dd>
                             </>
                           )}
                         </Show>
                         <Show when={data().token.ipAllowlist.length > 0}>
-                          <dt class="text-muted">IP allowlist</dt>
+                          <dt class="text-muted">{t("identityPicker.ipAllowlist")}</dt>
                           <dd class="m-0 truncate">{data().token.ipAllowlist.join(", ")}</dd>
                         </Show>
                       </dl>
                       <Show when={data().project !== props.projectSlug}>
                         <p class="m-0 text-xs text-amber-700 dark:text-amber-400">
-                          This token belongs to another project: {data().project}.
+                          {t("identityPicker.thisTokenBelongsToAnotherProject", {
+                            project: data().project,
+                          })}
                         </p>
                       </Show>
                     </>
@@ -350,45 +397,47 @@ export function IdentityPicker(props: {
             }}
           >
             <PasswordField
-              label="Paste a token"
-              description="Kept in this tab's memory only, never saved."
+              label={t("identityPicker.pasteAToken")}
+              description={t("identityPicker.keptInThisTabsMemoryOnly")}
               value={pasted()}
               onValueChange={setPasted}
             />
             <Button size="sm" type="submit" disabled={!pasted().trim()}>
-              Use this token
+              {t("identityPicker.useThisToken")}
             </Button>
           </form>
 
           <section
-            aria-label="Temporary tokens"
+            aria-label={t("identityPicker.temporaryTokens")}
             class="flex flex-col gap-2.5 border-t border-line pt-3"
           >
-            <h3 class="m-0 text-[0.8125rem] font-semibold">Or create a temporary token</h3>
+            <h3 class="m-0 text-[0.8125rem] font-semibold">
+              {t("identityPicker.orCreateATemporaryToken")}
+            </h3>
             <Show
               when={props.context.canCreateTokens}
               fallback={
                 <p class="m-0 text-xs text-muted">
-                  Creating tokens takes the Change settings permission. Paste a token someone gave
-                  you instead.
+                  {t("identityPicker.creatingTokensTakesTheChangeSettings")}
                 </p>
               }
             >
               <SelectField
-                label="Scope"
+                label={t("identityPicker.scope")}
                 options={SCOPE_OPTIONS}
                 value={scope()}
                 onValueChange={(next) => next && setScope(next as Scope)}
               />
               <SelectField
-                label="Expires after"
+                label={t("identityPicker.expiresAfter")}
                 options={EXPIRY_OPTIONS}
                 value={expiry()}
                 onValueChange={(next) => next && setExpiry(next)}
               />
               <p class="m-0 text-xs text-muted">
-                It reads the {props.environment} environment, never more than your own role allows,
-                and its secret is shown to this tab once.
+                {t("identityPicker.itReadsTheEnvironmentNeverMore", {
+                  environment: props.environment,
+                })}
               </p>
               <Show when={error()}>
                 {(message) => (
@@ -398,11 +447,14 @@ export function IdentityPicker(props: {
                 )}
               </Show>
               <Button size="sm" variant="solid" disabled={creating()} onClick={() => void create()}>
-                Create and use
+                {t("identityPicker.createAndUse")}
               </Button>
             </Show>
             <Show when={props.context.tokens.length > 0}>
-              <ul aria-label="Your temporary tokens" class="m-0 flex list-none flex-col gap-1 p-0">
+              <ul
+                aria-label={t("identityPicker.yourTemporaryTokens")}
+                class="m-0 flex list-none flex-col gap-1 p-0"
+              >
                 <For each={props.context.tokens}>
                   {(token) => (
                     <li class="flex min-w-0 items-center gap-2 rounded-md border border-line px-2 py-1.5">
@@ -411,7 +463,9 @@ export function IdentityPicker(props: {
                           {token.name}
                         </span>
                         <span class="truncate text-xs text-muted">
-                          Expires {relativeTime(token.expiresAt)}
+                          {t("identityPicker.expires", {
+                            relativeTime: relativeTime(token.expiresAt),
+                          })}
                         </span>
                       </span>
                       <Show when={secrets()[token.tokenId]}>
@@ -419,7 +473,7 @@ export function IdentityPicker(props: {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`Use ${token.name}`}
+                            aria-label={t("identityPicker.use", { name: token.name })}
                             onClick={() =>
                               props.onChange({
                                 kind: "token",
@@ -429,18 +483,18 @@ export function IdentityPicker(props: {
                               })
                             }
                           >
-                            Use
+                            {t("common.use")}
                           </Button>
                         )}
                       </Show>
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`Revoke ${token.name}`}
-                        data-agent-confirm="Revokes this temporary token"
+                        aria-label={t("identityPicker.revoke", { name: token.name })}
+                        data-agent-confirm={t("identityPicker.revokesThisTemporaryToken")}
                         onClick={() => void revoke(token.tokenId)}
                       >
-                        Revoke
+                        {t("identityPicker.revoke2")}
                       </Button>
                     </li>
                   )}
@@ -451,21 +505,22 @@ export function IdentityPicker(props: {
         </Show>
 
         <Show when={mode() === "public"}>
-          <section aria-label="Public access" class="flex flex-col gap-2">
+          <section aria-label={t("identityPicker.publicAccess")} class="flex flex-col gap-2">
             <p class="m-0 text-xs text-muted">
-              No token: what anyone on the internet can read from the {props.environment}{" "}
-              environment. Read-only.
+              {t("identityPicker.noTokenWhatAnyoneOnThe", { environment: props.environment })}
             </p>
             <Show
               when={props.context.publicModels.length > 0}
               fallback={
                 <p class="m-0 rounded-md bg-canvas px-2.5 py-2 text-xs">
-                  Nothing is public here, so requests without a token answer 401. Models are made
-                  public under Settings → Public API access.
+                  {t("identityPicker.nothingIsPublicHereSoRequests")}
                 </p>
               }
             >
-              <ul aria-label="Public models" class="m-0 flex list-none flex-col gap-1 p-0">
+              <ul
+                aria-label={t("identityPicker.publicModels")}
+                class="m-0 flex list-none flex-col gap-1 p-0"
+              >
                 <For each={props.context.publicModels}>
                   {(model) => (
                     <li class="flex items-center justify-between gap-2 text-[0.8125rem]">

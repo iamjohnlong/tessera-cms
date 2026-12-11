@@ -1,4 +1,5 @@
 import { type AgentAction, agentTools, createAgent, registerTools } from "@ui-sdk/solid/agent";
+import { t } from "~/i18n";
 
 /**
  * The Studio's agent bridge (ui-sdk): what the Copilot uses to read and work the open page, and
@@ -19,8 +20,9 @@ export function setPageAgentAsk(next: Ask | null) {
 function questionFor(step: AgentAction, who: string): string | null {
   if (step.confirm) return step.confirm;
   if (step.action === "press") {
-    const name = step.label ?? (typeof step.args[0] === "string" ? step.args[0] : "this button");
-    return `${who} wants to press “${name}”.`;
+    const name =
+      step.label ?? (typeof step.args[0] === "string" ? step.args[0] : t("pageAgent.thisButton"));
+    return t("pageAgent.wantsToPress", { who, name });
   }
   return null;
 }
@@ -37,7 +39,7 @@ function pageBridge(): Bridge {
     // The browser agent's steps are decided by `registerWebMcp`'s own `allow`, which runs next.
     allow: (step, { signal }) => {
       if (copilotCalls === 0) return true;
-      const question = questionFor(step, "The Copilot");
+      const question = questionFor(step, t("pageAgent.theCopilot"));
       if (!question) return true;
       return ask ? ask(question, signal) : false;
     },
@@ -66,7 +68,7 @@ export async function runPageTool(name: string, input: unknown): Promise<unknown
       case "query":
         return await page.query(input as never);
       default:
-        return { error: `No page tool "${name}"` };
+        return { error: t("pageAgent.noPageTool", { name }) };
     }
   } finally {
     copilotCalls -= 1;
@@ -84,7 +86,7 @@ export function registerWebMcp(): () => void {
   if (typeof document === "undefined" || !("modelContext" in document)) return () => {};
   return registerTools(pageBridge(), {
     allow: (step, { signal }) => {
-      const question = questionFor(step, "A browser agent");
+      const question = questionFor(step, t("pageAgent.aBrowserAgent"));
       if (!question) return true;
       return ask ? ask(question, signal) : window.confirm(question);
     },

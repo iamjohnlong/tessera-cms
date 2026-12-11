@@ -5,6 +5,7 @@ import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Loading, Show } from "solid-js";
 import { type Confirmation, ConfirmDialog } from "~/components/settings/parts";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -23,17 +24,19 @@ export function SavedTemplateTiles(props: { value: string; onSelect: (id: string
 
   const onRemove = async (id: string, name: string) => {
     const confirmed = await confirm({
-      title: `Delete the ${name} template?`,
-      description: "Projects made from it keep what they got.",
-      action: "Delete template",
+      title: t("savedTemplates.deleteTheTemplate", { name }),
+      description: t("savedTemplates.projectsMadeFromItKeepWhat"),
+      action: t("savedTemplates.deleteTemplate"),
     });
     if (!confirmed) return;
     try {
       await remove({ id });
       if (props.value === id) props.onSelect("blank");
-      toast("Template deleted", { description: name });
+      toast(t("savedTemplates.templateDeleted"), { description: name });
     } catch (error) {
-      toast("Couldn't delete the template", { description: toAppError(error).message });
+      toast(t("savedTemplates.couldntDeleteTheTemplate"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -53,7 +56,7 @@ export function SavedTemplateTiles(props: { value: string; onSelect: (id: string
                   checked={props.value === template.id}
                   onChange={() => props.onSelect(template.id)}
                 />
-                <span class="flex items-start gap-3 pr-7">
+                <span class="flex items-start gap-3 pe-7">
                   <span
                     aria-hidden="true"
                     class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted group-has-[:checked]/tpl:border-brand/30 group-has-[:checked]/tpl:bg-surface group-has-[:checked]/tpl:text-brand"
@@ -63,10 +66,11 @@ export function SavedTemplateTiles(props: { value: string; onSelect: (id: string
                   <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span class="flex items-center gap-2 text-sm font-semibold">
                       {template.name}
-                      <Badge>Saved</Badge>
+                      <Badge>{t("common.saved")}</Badge>
                     </span>
                     <span class="text-[0.8125rem] leading-snug text-muted">
-                      {template.description ?? `From ${template.sourceName}`}
+                      {template.description ??
+                        t("savedTemplates.from", { sourceName: template.sourceName })}
                     </span>
                   </span>
                 </span>
@@ -79,18 +83,20 @@ export function SavedTemplateTiles(props: { value: string; onSelect: (id: string
                     )}
                   </For>
                   <span class="text-[11px] text-muted">
-                    <Show when={entryModels().length > 5}>+{entryModels().length - 5} more · </Show>
-                    {template.samples} sample {template.samples === 1 ? "entry" : "entries"}
+                    <Show when={entryModels().length > 5}>
+                      {t("savedTemplates.more", { value: entryModels().length - 5 })}
+                    </Show>
+                    {t("savedTemplates.sample", { samples: template.samples })}
                   </span>
                 </span>
               </label>
-              <span class="absolute top-3 right-3">
+              <span class="absolute top-3 end-3">
                 <IconButton
                   icon="trash"
-                  label={`Delete the ${template.name} template`}
+                  label={t("savedTemplates.deleteTheTemplate2", { name: template.name })}
                   variant="ghost"
                   size="sm"
-                  data-agent-confirm="Deletes a saved project template"
+                  data-agent-confirm={t("savedTemplates.deletesASavedProjectTemplate")}
                   onClick={() => void onRemove(template.id, template.name)}
                 />
               </span>
@@ -116,9 +122,11 @@ export function SavedSampleSwitch(props: {
         {(template) => (
           <Show when={template().samples > 0}>
             <SwitchField
-              label="Include sample content"
+              label={t("common.includeSampleContent")}
               name="sampleContent"
-              description={`Adds the template's ${template().samples} entries, published where they were.`}
+              description={t("savedTemplates.addsTheTemplatesEntriesPublishedWhere", {
+                samples: template().samples,
+              })}
               checked={props.checked}
               onCheckedChange={(checked) => props.onCheckedChange(checked)}
             />

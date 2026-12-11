@@ -7,6 +7,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
 import type { EntryView } from "~/components/entries/EntryEditor";
 import { EntryPicker } from "~/components/entries/EntryPicker";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -33,11 +34,11 @@ export function HierarchyCrumbs(props: {
   return (
     <Show when={crumbs.isSuccess}>
       <nav
-        aria-label="Entry breadcrumbs"
+        aria-label={t("hierarchyParts.entryBreadcrumbs")}
         class="flex min-w-0 items-center gap-1 text-xs text-muted"
       >
         <Icon name="gitBranch" class="size-3 shrink-0" />
-        <Show when={ancestors().length > 0} fallback={<span>Top level</span>}>
+        <Show when={ancestors().length > 0} fallback={<span>{t("hierarchyParts.topLevel")}</span>}>
           <ol class="m-0 flex min-w-0 list-none items-center gap-1 p-0">
             <For each={ancestors()}>
               {(ancestor) => (
@@ -52,7 +53,7 @@ export function HierarchyCrumbs(props: {
                     search={{ env: workspace().environment.apiId, locale: props.locale }}
                     class="max-w-40 truncate hover:text-ink hover:underline"
                   >
-                    {ancestor.title ?? "Untitled"}
+                    {ancestor.title ?? t("common.untitled")}
                   </Link>
                   <span aria-hidden="true">›</span>
                 </li>
@@ -88,20 +89,27 @@ export function HierarchyCard(props: { entry: EntryView; model: ModelDef }) {
     setMoving(true);
     try {
       await move({ entryId: props.entry.id, parentId, index: LAST });
-      toast(parentId ? "Moved under a new parent" : "Moved to the top level");
+      toast(
+        parentId
+          ? t("hierarchyParts.movedUnderANewParent")
+          : t("hierarchyParts.movedToTheTopLevel"),
+      );
     } catch (error) {
-      toast("Couldn't move the entry", { description: toAppError(error).message });
+      toast(t("hierarchyParts.couldntMoveTheEntry"), { description: toAppError(error).message });
     } finally {
       setMoving(false);
     }
   };
 
   return (
-    <Card title="Hierarchy">
+    <Card title={t("hierarchyParts.hierarchy")}>
       <dl class="m-0 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-[0.8125rem]">
-        <dt class="text-muted">Parent</dt>
+        <dt class="text-muted">{t("hierarchyParts.parent")}</dt>
         <dd class="m-0 flex min-w-0 items-center gap-1.5">
-          <Show when={parent()} fallback={<span class="min-w-0 flex-1 text-muted">Top level</span>}>
+          <Show
+            when={parent()}
+            fallback={<span class="min-w-0 flex-1 text-muted">{t("hierarchyParts.topLevel")}</span>}
+          >
             {(current) => (
               <Link
                 to="/projects/$slug/content/$modelApiId/$entryId"
@@ -113,33 +121,33 @@ export function HierarchyCard(props: { entry: EntryView; model: ModelDef }) {
                 search={{ env: workspace().environment.apiId, locale: props.entry.locale }}
                 class="min-w-0 flex-1 truncate font-medium hover:underline"
               >
-                {current().title ?? "Untitled"}
+                {current().title ?? t("common.untitled")}
               </Link>
             )}
           </Show>
           <Button size="sm" disabled={moving()} onClick={() => setPicking(true)}>
-            Change
+            {t("common.change")}
           </Button>
           <Show when={parent()}>
             <IconButton
               icon="x"
               variant="ghost"
               size="sm"
-              label="Move to the top level"
+              label={t("hierarchyParts.moveToTheTopLevel")}
               disabled={moving()}
               onClick={() => void moveTo(null)}
             />
           </Show>
         </dd>
-        <dt class="text-muted">Path</dt>
+        <dt class="text-muted">{t("common.path")}</dt>
         <dd class="m-0 flex min-w-0 items-center gap-1">
           <Show
             when={path()}
             fallback={
               <span class="text-xs text-muted">
                 {props.model.fields.some((field) => field.type === "slug" && !field.list)
-                  ? "Needs a slug here and on every parent"
-                  : "Add a slug field to build paths"}
+                  ? t("hierarchyParts.needsASlugHereAndOn")
+                  : t("hierarchyParts.addASlugFieldToBuild")}
               </span>
             }
           >
@@ -152,11 +160,11 @@ export function HierarchyCard(props: { entry: EntryView; model: ModelDef }) {
                   icon="copy"
                   variant="ghost"
                   size="sm"
-                  label="Copy path"
+                  label={t("hierarchyParts.copyPath")}
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(current())
-                      .then(() => toast("Path copied", { description: current() }))
+                      .then(() => toast(t("hierarchyParts.pathCopied"), { description: current() }))
                   }
                 />
               </>
@@ -167,7 +175,7 @@ export function HierarchyCard(props: { entry: EntryView; model: ModelDef }) {
       <EntryPicker
         open={picking()}
         onOpenChange={setPicking}
-        title={`Choose a parent for this ${props.model.displayName}`}
+        title={t("hierarchyParts.chooseAParentForThis", { displayName: props.model.displayName })}
         modelIds={[props.model.id]}
         locale={props.entry.locale}
         multiple={false}

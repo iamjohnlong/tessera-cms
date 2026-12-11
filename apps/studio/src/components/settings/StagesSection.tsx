@@ -8,6 +8,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { StageDot } from "~/components/stages/stageParts";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -29,14 +30,54 @@ type Stage = FunctionReturnType<typeof api.stages.list>[number];
 
 /** Colors offered for a stage; any `#rrggbb` can be typed too. */
 const PALETTE: { color: string; name: string }[] = [
-  { color: "#64748b", name: "Slate" },
-  { color: "#2563eb", name: "Blue" },
-  { color: "#7c3aed", name: "Violet" },
-  { color: "#db2777", name: "Pink" },
-  { color: "#dc2626", name: "Red" },
-  { color: "#d97706", name: "Amber" },
-  { color: "#16a34a", name: "Green" },
-  { color: "#0d9488", name: "Teal" },
+  {
+    color: "#64748b",
+    get name() {
+      return t("stagesSection.slate");
+    },
+  },
+  {
+    color: "#2563eb",
+    get name() {
+      return t("stagesSection.blue");
+    },
+  },
+  {
+    color: "#7c3aed",
+    get name() {
+      return t("stagesSection.violet");
+    },
+  },
+  {
+    color: "#db2777",
+    get name() {
+      return t("stagesSection.pink");
+    },
+  },
+  {
+    color: "#dc2626",
+    get name() {
+      return t("stagesSection.red");
+    },
+  },
+  {
+    color: "#d97706",
+    get name() {
+      return t("stagesSection.amber");
+    },
+  },
+  {
+    color: "#16a34a",
+    get name() {
+      return t("stagesSection.green");
+    },
+  },
+  {
+    color: "#0d9488",
+    get name() {
+      return t("stagesSection.teal");
+    },
+  },
 ];
 
 /** The environment's content stages: Draft and Published, plus custom ones like QA. */
@@ -46,8 +87,8 @@ export function StagesSection() {
   return (
     <SettingsSection
       id="stages"
-      title="Stages"
-      description="Edits always go to Draft. Publishing copies the draft into a stage: Published, or a custom stage like QA or Staging that frontends and API tokens can read on its own."
+      title={t("common.stages")}
+      description={t("stagesSection.editsAlwaysGoToDraftPublishing")}
       actions={
         <Show when={canEdit()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <StageDrawer />
@@ -60,7 +101,7 @@ export function StagesSection() {
         </Loading>
       </Card>
       {/* How long publishes' versions are kept (PUB-03). */}
-      <Loading fallback={<Card title="Version history">{null}</Card>}>
+      <Loading fallback={<Card title={t("common.versionHistory")}>{null}</Card>}>
         <VersionRetentionCard />
       </Loading>
     </SettingsSection>
@@ -86,39 +127,47 @@ function StagesTable() {
     try {
       await reorder({ environmentId: environmentId(), apiIds: order });
     } catch (error) {
-      toast("Couldn't reorder the stages", { description: toAppError(error).message });
+      toast(t("stagesSection.couldntReorderTheStages"), { description: toAppError(error).message });
     }
   };
 
   const onRemove = async (stage: Stage) => {
-    const count = stage.entries > 100 ? "More than 100" : String(stage.entries);
+    const count = stage.entries > 100 ? t("stagesSection.moreThan100") : String(stage.entries);
     const confirmed = await confirm({
-      title: `Delete ${stage.displayName}?`,
+      title: t("stagesSection.delete", { displayName: stage.displayName }),
       description:
         stage.entries > 0
-          ? `${count} ${stage.entries === 1 ? "entry is" : "entries are"} in ${stage.displayName}. ${stage.entries === 1 ? "It's" : "They're"} taken out of it; drafts and other stages stay. API tokens, webhooks and public access can't use the stage any more.`
-          : "No entries are in this stage. API tokens, webhooks and public access can't use the stage any more.",
-      action: "Delete stage",
+          ? t("stagesSection.inTakenOutOfItDrafts", {
+              count,
+              count2: stage.entries,
+              displayName: stage.displayName,
+            })
+          : t("stagesSection.noEntriesAreInThisStage"),
+      action: t("stagesSection.deleteStage"),
     });
     if (!confirmed) return;
     try {
       await remove({ environmentId: environmentId(), apiId: stage.apiId, confirm: true });
-      toast("Stage deleted", { description: stage.displayName });
+      toast(t("stagesSection.stageDeleted"), { description: stage.displayName });
     } catch (error) {
-      toast("Couldn't delete the stage", { description: toAppError(error).message });
+      toast(t("stagesSection.couldntDeleteTheStage"), { description: toAppError(error).message });
     }
   };
 
   return (
     <div class={tableClasses.scroller}>
-      <table class={tableClasses.table} aria-label="Stages">
+      <table class={tableClasses.table} aria-label={t("common.stages")}>
         <thead class={tableClasses.head}>
           <tr>
-            <th class={tableClasses.headCell}>Stage</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>API ID</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Entries</th>
+            <th class={tableClasses.headCell}>{t("common.stage")}</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+              {t("common.apiId")}
+            </th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+              {t("common.entries")}
+            </th>
             <th class={tableClasses.headCell}>
-              <span class="sr-only">Actions</span>
+              <span class="sr-only">{t("common.actions")}</span>
             </th>
           </tr>
         </thead>
@@ -133,7 +182,7 @@ function StagesTable() {
                     </span>
                     <span class="font-medium">{stage().displayName}</span>
                     <Show when={stage().system}>
-                      <Badge>System</Badge>
+                      <Badge>{t("common.system")}</Badge>
                     </Show>
                   </div>
                 </td>
@@ -154,7 +203,7 @@ function StagesTable() {
                             icon="arrowUp"
                             variant="ghost"
                             size="sm"
-                            label={`Move ${stage().displayName} up`}
+                            label={t("stagesSection.moveUp", { displayName: stage().displayName })}
                             disabled={index() <= 1}
                             onClick={() => void move(index(), -1)}
                           />
@@ -162,7 +211,9 @@ function StagesTable() {
                             icon="arrowDown"
                             variant="ghost"
                             size="sm"
-                            label={`Move ${stage().displayName} down`}
+                            label={t("stagesSection.moveDown", {
+                              displayName: stage().displayName,
+                            })}
                             disabled={index() >= stages.data.length - 1}
                             onClick={() => void move(index(), 1)}
                           />
@@ -173,17 +224,23 @@ function StagesTable() {
                         when={!stage().system}
                         fallback={<span class="inline-block size-7" aria-hidden="true" />}
                       >
-                        <RowMenu label={`Actions for stage ${stage().displayName}`}>
+                        <RowMenu
+                          label={t("stagesSection.actionsForStage", {
+                            displayName: stage().displayName,
+                          })}
+                        >
                           <MenuItem
                             destructive
-                            aria-label={`Delete stage ${stage().displayName}`}
-                            data-agent-confirm="Deletes the stage and takes every entry out of it"
+                            aria-label={t("stagesSection.deleteStage2", {
+                              displayName: stage().displayName,
+                            })}
+                            data-agent-confirm={t("stagesSection.deletesTheStageAndTakesEvery")}
                             onSelect={() => void onRemove(stage())}
                           >
                             <MenuItemIcon>
                               <Icon name="trash" class="size-4" />
                             </MenuItemIcon>
-                            Delete stage
+                            {t("stagesSection.deleteStage")}
                           </MenuItem>
                         </RowMenu>
                       </Show>
@@ -229,10 +286,10 @@ function StageDrawer(props: { stage?: Stage }) {
       try {
         if (props.stage) {
           await update({ environmentId, apiId: props.stage.apiId, ...look });
-          toast("Stage saved", { description: look.displayName });
+          toast(t("stagesSection.stageSaved"), { description: look.displayName });
         } else {
           await create({ environmentId, apiId: values.apiId.trim(), ...look });
-          toast("Stage added", { description: look.displayName });
+          toast(t("stagesSection.stageAdded"), { description: look.displayName });
         }
         setOpen(false);
       } catch (cause) {
@@ -246,21 +303,31 @@ function StageDrawer(props: { stage?: Stage }) {
   const apiIdError = () => {
     const apiId = form.values().apiId.trim();
     return apiId && !STAGE_API_ID_PATTERN.test(apiId)
-      ? "Upper case: a letter, then letters, digits or underscores."
+      ? t("stagesSection.upperCaseALetterThenLetters")
       : form.errors().apiId;
   };
 
   return (
     <FormDrawer
-      trigger={props.stage ? "Edit" : "Add stage"}
-      triggerLabel={props.stage ? `Edit stage ${props.stage.displayName}` : undefined}
+      trigger={props.stage ? t("common.edit") : t("stagesSection.addStage")}
+      triggerLabel={
+        props.stage
+          ? t("stagesSection.editStage", { displayName: props.stage.displayName })
+          : undefined
+      }
       triggerVariant={props.stage ? "ghost" : "solid"}
       triggerSize={props.stage ? "sm" : "md"}
-      title={props.stage ? `Edit ${props.stage.displayName}` : "Add a stage"}
+      title={
+        props.stage
+          ? t("stagesSection.edit", { displayName: props.stage.displayName })
+          : t("stagesSection.addAStage")
+      }
       description={
         props.stage
-          ? "A stage's API ID can't change; its name and color can."
-          : `Adds a stage to the ${workspace().environment.displayName} environment. Entries get into it when someone publishes to it.`
+          ? t("stagesSection.aStagesApiIdCantChange")
+          : t("stagesSection.addsAStageToTheEnvironment", {
+              displayName: workspace().environment.displayName,
+            })
       }
       open={open()}
       onOpenChange={(next) => {
@@ -273,11 +340,11 @@ function StageDrawer(props: { stage?: Stage }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.stage ? "Save stage" : "Add stage"}
+      submitLabel={props.stage ? t("stagesSection.saveStage") : t("stagesSection.addStage")}
       submitting={form.isSubmitting()}
     >
       <TextField
-        label="Name"
+        label={t("common.name")}
         placeholder="QA"
         value={form.values().displayName}
         error={form.errors().displayName}
@@ -297,8 +364,8 @@ function StageDrawer(props: { stage?: Stage }) {
         }}
       />
       <TextField
-        label="API ID"
-        description="How the APIs name the stage, e.g. stage: QA. It can't change later."
+        label={t("common.apiId")}
+        description={t("stagesSection.howTheApisNameTheStage")}
         placeholder="QA"
         disabled={props.stage !== undefined}
         value={form.values().apiId}
@@ -309,7 +376,7 @@ function StageDrawer(props: { stage?: Stage }) {
         }}
       />
       <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-        <legend class="mb-2 p-0 text-[0.8125rem] font-medium">Color</legend>
+        <legend class="mb-2 p-0 text-[0.8125rem] font-medium">{t("common.color")}</legend>
         <div class="flex flex-wrap items-center gap-2">
           <For each={PALETTE}>
             {(swatch) => (
@@ -327,7 +394,7 @@ function StageDrawer(props: { stage?: Stage }) {
           </For>
         </div>
         <TextField
-          label="Hex color"
+          label={t("stagesSection.hexColor")}
           placeholder="#d97706"
           value={form.values().color}
           error={form.errors().color}

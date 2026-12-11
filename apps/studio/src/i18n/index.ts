@@ -16,8 +16,12 @@ import { en, type MessageKey, type Messages } from "./locales/en";
  * The Studio's interface language (ED-14, docs/STUDIO-I18N.md).
  *
  * `t("key", values)` returns the active language's message, or the English one where the
- * language has none. It reads a signal: call it where the text is used (JSX, a function, a
- * getter), never once at module scope or at the top of a component body.
+ * language has none. It is a plain function, not a signal read, so it works anywhere a function
+ * runs: JSX, handlers, component bodies. It must not run at module scope, which is evaluated
+ * before the language loads: module constants hold their text behind a getter or a function.
+ *
+ * Switching the language remounts the app (`language()` keys the root route's content), so
+ * every string is read again; nothing subscribes to the language one string at a time.
  *
  * The choice is remembered per browser (`LANGUAGE_SCRIPT` sets `<html lang dir>` before the
  * first paint, and `initLanguage` loads the bundle before the app renders) and saved with the
@@ -38,29 +42,28 @@ const BUNDLES: Record<Exclude<LanguageCode, "en">, () => Promise<Loaded>> = {
 
 interface Active {
   language: LanguageCode;
-  /** The `Intl` locale for dates, numbers and lists. */
+  /** The `Intl` locale for dates, numbers and lists, e.g. `de-AT`. */
   intl: string;
   messages: Partial<Messages>;
 }
 
-const [active, setActive] = createSignal<Active>({ language: "en", intl: "en-US", messages: en });
+let active: Active = { language: "en", intl: "en-US", messages: en };
+const [language, setActiveLanguage] = createSignal<LanguageCode>("en");
 
-/** The active interface language. */
-export const language = () => active().language;
-/** The active `Intl` locale, e.g. `de-AT`. */
-export const locale = () => active().intl;
-export const direction = () => LANGUAGES[active().language].dir;
+/** The active interface language. The one reactive read: the root route remounts on it. */
+export { language };
+/** The active language where nothing should subscribe to it (handlers, plain functions). */
+export const currentLanguage = () => active.language;
+/** The active `Intl` locale. */
+export const locale = () => active.intl;
 
 /** The active language's message for `key`, with `values` filled in. */
 export function t(key: MessageKey, values?: Record<string, MessageValue>): string {
-  const current = active();
-  return formatMessage(current.messages[key] ?? en[key], current.intl, values);
+  return formatMessage(active.messages[key] ?? en[key], active.intl, values);
 }
 
 /** The message source for `key` in the active language (for `Trans`). */
-export const messageSource = (key: MessageKey) => active().messages[key] ?? en[key];
-
-const isMessageKey = (key: string): key is MessageKey => Object.hasOwn(en, key);
+export const messageSource = (key: MessageKey) => active.messages[key] ?? en[key];
 
 /**
  * A message whose key is built at runtime (`error.${code}`, an audit action's name): the
@@ -74,7 +77,7 @@ export function tDynamic(
   values?: Record<string, MessageValue>,
 ): string {
   const key = `${prefix}${id}`;
-  return isMessageKey(key) ? t(key, values) : fallback;
+  return Object.hasOwn(en, key) ? t(key as MessageKey, values) : fallback;
 }
 
 /** The saved choice of this browser. */
@@ -93,7 +96,7 @@ async function activate(choice: LanguageChoice) {
   // A later choice won while this bundle loaded.
   if (mine !== request) return;
   const intl = intlLocale(code, preferred);
-  setActive({ language: code, intl, messages });
+  active = { language: code, intl, messages };
   document.documentElement.lang = code;
   document.documentElement.dir = LANGUAGES[code].dir;
   const message = (key: MessageKey) => messages[key] ?? en[key];
@@ -115,6 +118,7 @@ async function activate(choice: LanguageChoice) {
       statusScheduled: message("ui.statusScheduled"),
     },
   });
+  setActiveLanguage(code);
 }
 
 /** Loads the saved (or the browser's) language. The router waits for it before rendering. */
@@ -135,7 +139,7 @@ export function setLanguage(choice: LanguageChoice): Promise<void> {
 const formatters = new Map<string, unknown>();
 
 function cached<T>(kind: string, options: object | undefined, make: (intl: string) => T): T {
-  const intl = locale();
+  const intl = active.intl;
   const key = `${kind}|${intl}|${options ? JSON.stringify(options) : ""}`;
   let formatter = formatters.get(key) as T | undefined;
   if (!formatter) {
@@ -172,7 +176,11 @@ export const formatRelative = (
   amount: number,
   unit: Intl.RelativeTimeFormatUnit,
   options: Intl.RelativeTimeFormatOptions = { numeric: "auto" },
-) => cached("relative", options, (intl) => new Intl.RelativeTimeFormat(intl, options)).format(amount, unit);
+) =>
+  cached("relative", options, (intl) => new Intl.RelativeTimeFormat(intl, options)).format(
+    amount,
+    unit,
+  );
 
 /** A language's name in the active language ("German", "Deutsch", "الألمانية"). */
 export function languageName(code: string): string {

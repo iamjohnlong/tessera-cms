@@ -9,6 +9,8 @@ import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { SpinnerIcon } from "~/components/Spinner";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -42,13 +44,15 @@ function TermChip(props: {
     });
   return (
     <li
-      class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-amber-50 py-0.5 pr-0.5 pl-2 text-[0.8125rem] ring-1 ring-amber-200/80 ring-inset dark:bg-amber-500/10 dark:ring-amber-400/20"
+      class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-amber-50 py-0.5 pe-0.5 ps-2 text-[0.8125rem] ring-1 ring-amber-200/80 ring-inset dark:bg-amber-500/10 dark:ring-amber-400/20"
       title={props.tree ? termPathText(props.tree, props.termId, props.locale) : props.termId}
     >
       <Show
         when={node()}
         fallback={
-          <span class="truncate text-muted italic">{props.tree ? "Deleted term" : "Loading…"}</span>
+          <span class="truncate text-muted italic">
+            {props.tree ? t("taxonomyField.deletedTerm") : t("common.loading")}
+          </span>
         }
       >
         <span class="flex min-w-0 items-center gap-1">
@@ -72,7 +76,7 @@ function TermChip(props: {
             variant="ghost"
             size="sm"
             class="size-5 min-h-0 text-muted"
-            label={`Remove ${name()}`}
+            label={t("taxonomyField.remove", { name: name() })}
             onClick={() => remove()()}
           />
         )}
@@ -132,7 +136,11 @@ export function TaxonomyField(props: {
       >
         <Show
           when={taxonomyId()}
-          fallback={<span class="px-1 text-xs text-muted">This field has no taxonomy set.</span>}
+          fallback={
+            <span class="px-1 text-xs text-muted">
+              {t("taxonomyField.thisFieldHasNoTaxonomySet")}
+            </span>
+          }
         >
           {(id) => (
             <>
@@ -163,7 +171,7 @@ export function TaxonomyField(props: {
                   rootTermId: props.field.config?.rootTermId,
                 }}
                 onChange={setIds}
-                label={`Choose ${props.field.displayName}`}
+                label={t("taxonomyField.choose", { displayName: props.field.displayName })}
                 triggerSize="sm"
                 triggerVariant="ghost"
                 trigger={
@@ -174,11 +182,11 @@ export function TaxonomyField(props: {
                     />
                     {ids().length === 0
                       ? props.field.list
-                        ? "Add terms"
-                        : "Choose a term"
+                        ? t("taxonomyField.addTerms")
+                        : t("taxonomyField.chooseATerm")
                       : props.field.list
-                        ? "Edit terms"
-                        : "Change"}
+                        ? t("taxonomyField.editTerms")
+                        : t("common.change")}
                   </>
                 }
               />
@@ -266,22 +274,27 @@ export function SuggestTags(props: {
           data-size="sm"
           data-icon-only=""
           class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100 data-[open]:opacity-100"
-          aria-label={`Suggest tags for ${props.field.displayName}`}
-          title="Suggest tags"
+          aria-label={t("taxonomyField.suggestTagsFor", { displayName: props.field.displayName })}
+          title={t("common.suggestTags")}
         >
           <Icon name="sparkles" class="size-3.5" />
         </PopoverTrigger>
-        <PopoverContent class="flex w-96 flex-col gap-2.5 p-2 text-left">
+        <PopoverContent class="flex w-96 flex-col gap-2.5 p-2 text-start">
           <PopoverTitle class="flex items-center gap-2 px-1.5 pt-1 text-[0.8125rem] font-semibold">
             <Icon name="sparkles" class="size-3.5 text-brand" />
-            Suggested tags
-            <span class="truncate font-normal text-muted">{props.field.displayName}</span>
+            <Trans
+              message="taxonomyField.suggestedTags"
+              values={{ displayName: props.field.displayName }}
+              tags={{
+                span: (children) => <span class="truncate font-normal text-muted">{children}</span>,
+              }}
+            />
           </PopoverTitle>
           <Switch>
             <Match when={busy()}>
               <p class="m-0 flex items-center gap-2 px-1.5 py-2 text-sm text-muted" role="status">
                 <SpinnerIcon class="size-3.5 text-brand" />
-                Reading the entry…
+                {t("taxonomyField.readingTheEntry")}
               </p>
             </Match>
             <Match when={error()}>
@@ -293,10 +306,15 @@ export function SuggestTags(props: {
                 <Show
                   when={list().length > 0}
                   fallback={
-                    <p class="m-0 px-1.5 py-2 text-sm text-muted">No more terms fit this entry.</p>
+                    <p class="m-0 px-1.5 py-2 text-sm text-muted">
+                      {t("taxonomyField.noMoreTermsFitThisEntry")}
+                    </p>
                   }
                 >
-                  <ul class="m-0 flex list-none flex-col gap-1 p-0" aria-label="Suggested terms">
+                  <ul
+                    class="m-0 flex list-none flex-col gap-1 p-0"
+                    aria-label={t("taxonomyField.suggestedTerms")}
+                  >
                     <For each={list()}>
                       {(suggestion) => (
                         <li class="flex items-start gap-2.5 rounded-md p-2 ring-1 ring-line ring-inset">
@@ -307,7 +325,7 @@ export function SuggestTags(props: {
                             <span class="text-xs text-muted">{suggestion.reason}</span>
                           </span>
                           <Button size="sm" onClick={() => accept(suggestion)}>
-                            {props.field.list ? "Add" : "Use"}
+                            {props.field.list ? t("common.add") : t("common.use")}
                           </Button>
                         </li>
                       )}
@@ -319,7 +337,7 @@ export function SuggestTags(props: {
           </Switch>
           <div class="flex justify-end">
             <Button variant="ghost" size="sm" disabled={busy()} onClick={() => void run()}>
-              Suggest again
+              {t("taxonomyField.suggestAgain")}
             </Button>
           </div>
         </PopoverContent>

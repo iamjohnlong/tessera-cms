@@ -447,6 +447,15 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Icons that point along the reading direction: mirrored in right-to-left layouts. */
+const DIRECTIONAL: Partial<Record<IconName, true>> = {
+  chevronRight: true,
+  arrowRight: true,
+  panelLeft: true,
+  logOut: true,
+  send: true,
+};
+
 export function Icon(props: { name: IconName; class?: string; label?: string; filled?: boolean }) {
   return (
     <svg
@@ -456,7 +465,7 @@ export function Icon(props: { name: IconName; class?: string; label?: string; fi
       stroke-width="2"
       stroke-linecap="round"
       stroke-linejoin="round"
-      class={props.class ?? "size-4"}
+      class={`${props.class ?? "size-4"}${DIRECTIONAL[props.name] ? " rtl:-scale-x-100" : ""}`}
       role={props.label ? "img" : undefined}
       aria-label={props.label}
       aria-hidden={props.label ? undefined : "true"}

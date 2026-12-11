@@ -31,6 +31,8 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "~/components/settings/parts";
+import { formatDate, t, tDynamic } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -48,7 +50,12 @@ const PRESET_ICONS: Record<Preset["preset"], IconName> = {
   linkChecker: "link",
   contentHealth: "shield",
 };
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** The name of a weekday (0 = Sunday) in the Studio's language; 1 January 2023 was a Sunday. */
+const weekdayName = (weekday: number) =>
+  formatDate(Date.UTC(2023, 0, 1 + weekday), { weekday: "long", timeZone: "UTC" });
+
+/** A preset's name in the Studio's language (the backend holds the English). */
+const presetName = (preset: Preset) => tDynamic("agentPreset.name.", preset.preset, preset.name);
 
 /** A new agent's settings: every model, detected fields, only empty fields. */
 const defaults = (preset: Preset["preset"], enabled: boolean): Settings => ({
@@ -85,8 +92,8 @@ const pad = (value: number) => String(value).padStart(2, "0");
 function describeSchedule(schedule: NonNullable<Settings["schedule"]>): string {
   const time = `${pad(schedule.hour)}:${pad(schedule.minute)} UTC`;
   return schedule.frequency === "daily"
-    ? `Daily at ${time}`
-    : `${WEEKDAYS[schedule.weekday ?? 1]}s at ${time}`;
+    ? t("agentsSection.dailyAt", { time })
+    : t("agentsSection.sAt", { value: weekdayName(schedule.weekday ?? 1), time });
 }
 
 /**
@@ -103,8 +110,8 @@ export function AgentsSection() {
   return (
     <SettingsSection
       id="ai-agents"
-      title="AI agents"
-      description="Agents that work through entries and suggest changes: translations, SEO, summaries, tags, broken links and content health. They never publish or delete; people approve each change in Suggestions."
+      title={t("agentsSection.aiAgents")}
+      description={t("agentsSection.agentsThatWorkThroughEntriesAnd")}
       actions={
         <Show when={!canWrite()}>
           <ViewOnlyBadge permission="settings:write" />
@@ -121,8 +128,7 @@ export function AgentsSection() {
         <Show when={!agents.data.aiAvailable}>
           <p class="m-0 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
             <Icon name="sparkles" class="mt-0.5 size-4 shrink-0" />
-            AI isn't set up on this deployment (ANTHROPIC_API_KEY), so only the link checker and
-            content health can run.
+            {t("agentsSection.aiIsntSetUpOnThis")}
           </p>
         </Show>
         <Card flush>
@@ -133,17 +139,21 @@ export function AgentsSection() {
           </ul>
         </Card>
         <p class="m-0 text-xs text-muted">
-          Run agents from{" "}
-          <Link
-            to="/projects/$slug/suggestions"
-            params={{ slug: workspace().project.slug }}
-            search={{ env: workspace().environment.apiId }}
-            class="link"
-          >
-            Suggestions
-          </Link>
-          , the content list's selection bar or an entry's ⋯ menu, on a schedule, or from a workflow
-          step.
+          <Trans
+            message="agentsSection.runAgentsFromSuggestionsTheContent"
+            tags={{
+              link: (children) => (
+                <Link
+                  to="/projects/$slug/suggestions"
+                  params={{ slug: workspace().project.slug }}
+                  search={{ env: workspace().environment.apiId }}
+                  class="link"
+                >
+                  {children}
+                </Link>
+              ),
+            }}
+          />
         </p>
       </Loading>
     </SettingsSection>
@@ -163,26 +173,30 @@ function AgentRow(props: { preset: Preset; canWrite: boolean }) {
         preset: props.preset.preset,
         settings: { ...settingsOf(props.preset), enabled: next },
       });
-      toast(`${props.preset.name} turned ${next ? "on" : "off"}`);
+      toast(
+        t("agentsSection.turned", {
+          name: presetName(props.preset),
+          value: next ? t("agentsSection.on") : t("agentsSection.off"),
+        }),
+      );
     } catch (error) {
-      toast("Couldn't change the agent", { description: toAppError(error).message });
+      toast(t("agentsSection.couldntChangeTheAgent"), { description: toAppError(error).message });
     }
   };
   const onReset = async () => {
     const agent = props.preset.agent;
     if (!agent) return;
     const confirmed = await confirm({
-      title: `Reset ${props.preset.name}?`,
-      description:
-        "Its settings and schedule go, and workflow steps stop running it. Past runs and their suggestions stay.",
-      action: "Reset agent",
+      title: t("agentsSection.reset", { name: presetName(props.preset) }),
+      description: t("agentsSection.itsSettingsAndScheduleGoAnd"),
+      action: t("agentsSection.resetAgent"),
     });
     if (!confirmed) return;
     try {
       await reset({ agentId: agent._id });
-      toast(`${props.preset.name} reset`);
+      toast(t("agentsSection.reset2", { name: presetName(props.preset) }));
     } catch (error) {
-      toast("Couldn't reset the agent", { description: toAppError(error).message });
+      toast(t("agentsSection.couldntResetTheAgent"), { description: toAppError(error).message });
     }
   };
   return (
@@ -192,9 +206,9 @@ function AgentRow(props: { preset: Preset; canWrite: boolean }) {
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-sm font-medium">{props.preset.name}</span>
+          <span class="text-sm font-medium">{presetName(props.preset)}</span>
           <Show when={!props.preset.usesAi}>
-            <Badge>No AI</Badge>
+            <Badge>{t("agentsSection.noAi")}</Badge>
           </Show>
           <Show when={enabled() && props.preset.agent?.schedule}>
             {(schedule) => (
@@ -207,15 +221,20 @@ function AgentRow(props: { preset: Preset; canWrite: boolean }) {
           <Show when={props.preset.agent?.collectInRelease && enabled()}>
             <Badge>
               <Icon name="layers" class="size-3" />
-              Release
+              {t("common.release")}
             </Badge>
           </Show>
         </div>
-        <p class="m-0 text-[0.8125rem] leading-5 text-muted">{props.preset.description}</p>
+        <p class="m-0 text-[0.8125rem] leading-5 text-muted">
+          {tDynamic("agentPreset.description.", props.preset.preset, props.preset.description)}
+        </p>
         <Show when={enabled() && props.preset.agent?.nextRunAt}>
           {(nextRunAt) => (
             <p class="m-0 text-xs text-muted">
-              Next run <RelativeTime time={nextRunAt()} />
+              <Trans
+                message="agentsSection.nextRun"
+                values={{ relativeTime: <RelativeTime time={nextRunAt()} /> }}
+              />
             </p>
           )}
         </Show>
@@ -224,23 +243,23 @@ function AgentRow(props: { preset: Preset; canWrite: boolean }) {
         <Show when={props.canWrite}>
           <AgentDrawer preset={props.preset} />
           <Show when={props.preset.agent}>
-            <RowMenu label={`More actions for ${props.preset.name}`}>
+            <RowMenu label={t("agentsSection.moreActionsFor", { name: presetName(props.preset) })}>
               <MenuItem
                 class="text-red-600 dark:text-red-400"
-                data-agent-confirm="Forgets the agent's settings and schedule"
+                data-agent-confirm={t("agentsSection.forgetsTheAgentsSettingsAndSchedule")}
                 onSelect={() => void onReset()}
               >
                 <MenuItemIcon>
                   <Icon name="trash" />
                 </MenuItemIcon>
-                Reset
+                {t("agentsSection.reset3")}
               </MenuItem>
             </RowMenu>
           </Show>
         </Show>
         <Switch
-          class="ml-2"
-          aria-label={`${props.preset.name} on`}
+          class="ms-2"
+          aria-label={t("agentsSection.on2", { name: presetName(props.preset) })}
           checked={enabled()}
           disabled={!props.canWrite}
           onCheckedChange={(checked) => void toggle(checked)}
@@ -330,7 +349,7 @@ function AgentDrawer(props: { preset: Preset }) {
           preset: props.preset.preset,
           settings,
         });
-        toast(`${props.preset.name} saved`);
+        toast(t("agentsSection.saved", { name: presetName(props.preset) }));
         setOpen(false);
       } catch (caught) {
         const appError = toAppError(caught);
@@ -366,12 +385,16 @@ function AgentDrawer(props: { preset: Preset }) {
 
   return (
     <FormDrawer
-      trigger="Configure"
-      triggerLabel={`Configure ${props.preset.name}`}
+      trigger={t("agentsSection.configure")}
+      triggerLabel={t("agentsSection.configure2", { name: presetName(props.preset) })}
       triggerVariant="ghost"
       triggerSize="sm"
-      title={props.preset.name}
-      description={props.preset.description}
+      title={presetName(props.preset)}
+      description={tDynamic(
+        "agentPreset.description.",
+        props.preset.preset,
+        props.preset.description,
+      )}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -381,13 +404,13 @@ function AgentDrawer(props: { preset: Preset }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel="Save agent"
+      submitLabel={t("agentsSection.saveAgent")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="What it works on">
+      <FormGroup title={t("agentsSection.whatItWorksOn")}>
         <MultiSelectField
-          label="Models"
-          placeholder="Every model it has fields in"
+          label={t("common.models")}
+          placeholder={t("agentsSection.everyModelItHasFieldsIn")}
           options={props.preset.models
             .filter((model) => model.fieldIds.length > 0)
             .map((model) => ({ value: model.modelId, label: modelName(model.modelId) }))}
@@ -396,12 +419,14 @@ function AgentDrawer(props: { preset: Preset }) {
           onValueChange={(value) => form.setValue("modelIds", value)}
         />
         <MultiSelectField
-          label={writesText() ? "Fields it writes" : "Fields it checks"}
-          placeholder="Picked by name and type"
+          label={
+            writesText() ? t("agentsSection.fieldsItWrites") : t("agentsSection.fieldsItChecks")
+          }
+          placeholder={t("agentsSection.pickedByNameAndType")}
           description={
             detected().length > 0
-              ? `Leave empty to use the fields it finds: ${detected().join(", ")}.`
-              : "Leave empty to let it pick fields by name and type; none match yet."
+              ? t("agentsSection.leaveEmptyToUseTheFields", { detected: detected().join(", ") })
+              : t("agentsSection.leaveEmptyToLetItPick")
           }
           options={scoped().flatMap((model) =>
             model.fieldIds.map((fieldId) => ({
@@ -415,8 +440,16 @@ function AgentDrawer(props: { preset: Preset }) {
         />
         <Show when={writesText() && locales().length > 1}>
           <MultiSelectField
-            label={kind() === "translator" ? "Translate into" : "Write localized fields in"}
-            placeholder={kind() === "translator" ? "Every other locale" : "The default locale"}
+            label={
+              kind() === "translator"
+                ? t("agentsSection.translateInto")
+                : t("agentsSection.writeLocalizedFieldsIn")
+            }
+            placeholder={
+              kind() === "translator"
+                ? t("agentsSection.everyOtherLocale")
+                : t("agentsSection.theDefaultLocale")
+            }
             options={locales()
               .filter(
                 (locale) =>
@@ -430,23 +463,23 @@ function AgentDrawer(props: { preset: Preset }) {
         </Show>
         <Show when={writesText()}>
           <SwitchField
-            label="Only fill empty fields"
-            description="When off, it also suggests new values for fields that have one."
+            label={t("agentsSection.onlyFillEmptyFields")}
+            description={t("agentsSection.whenOffItAlsoSuggestsNew")}
             checked={form.values().onlyEmpty}
             onCheckedChange={(checked) => form.setValue("onlyEmpty", checked)}
           />
         </Show>
         <Show when={kind() === "contentHealth"}>
           <NumberField
-            label="Stale after (days)"
-            description="Entries not updated for longer are reported."
+            label={t("agentsSection.staleAfterDays")}
+            description={t("agentsSection.entriesNotUpdatedForLongerAre")}
             value={form.values().staleAfterDays}
             error={form.errors().staleAfterDays}
             onValueChange={(value) => form.setValue("staleAfterDays", value)}
           />
           <SwitchField
-            label="Readability pass (AI)"
-            description="Also suggests clearer rewrites of long text and Markdown fields."
+            label={t("agentsSection.readabilityPassAi")}
+            description={t("agentsSection.alsoSuggestsClearerRewritesOfLong")}
             checked={form.values().readability}
             onCheckedChange={(checked) => form.setValue("readability", checked)}
           />
@@ -454,11 +487,11 @@ function AgentDrawer(props: { preset: Preset }) {
       </FormGroup>
       <Show when={props.preset.usesAi || kind() === "contentHealth"}>
         <FormGroup
-          title="Instructions"
-          description="Added to the agent's own instructions and the brand kit."
+          title={t("agentsSection.instructions")}
+          description={t("agentsSection.addedToTheAgentsOwnInstructions")}
         >
           <TextAreaField
-            label="Instructions"
+            label={t("agentsSection.instructions")}
             rows={3}
             value={form.values().instructions}
             error={form.errors().instructions}
@@ -467,15 +500,15 @@ function AgentDrawer(props: { preset: Preset }) {
         </FormGroup>
       </Show>
       <FormGroup
-        title="Schedule"
-        description="Scheduled runs cover the newest 500 entries of its models, as you."
+        title={t("common.schedule")}
+        description={t("agentsSection.scheduledRunsCoverTheNewest500")}
       >
         <SelectField
-          label="Runs"
+          label={t("agentsSection.runs")}
           options={[
-            { value: "off", label: "Only when started" },
-            { value: "daily", label: "Every day" },
-            { value: "weekly", label: "Every week" },
+            { value: "off", label: t("agentsSection.onlyWhenStarted") },
+            { value: "daily", label: t("agentsSection.everyDay") },
+            { value: "weekly", label: t("agentsSection.everyWeek") },
           ]}
           value={form.values().frequency}
           error={form.errors().schedule}
@@ -487,14 +520,17 @@ function AgentDrawer(props: { preset: Preset }) {
           <div class="grid grid-cols-2 gap-3">
             <Show when={form.values().frequency === "weekly"}>
               <SelectField
-                label="Day"
-                options={WEEKDAYS.map((day, index) => ({ value: String(index), label: day }))}
+                label={t("agentsSection.day")}
+                options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({
+                  value: String(day),
+                  label: weekdayName(day),
+                }))}
                 value={form.values().weekday}
                 onValueChange={(value) => value && form.setValue("weekday", value)}
               />
             </Show>
             <TextField
-              label="Time (UTC)"
+              label={t("agentsSection.timeUtc")}
               placeholder="06:00"
               value={form.values().time}
               onValueChange={(value) => form.setValue("time", value)}
@@ -502,10 +538,10 @@ function AgentDrawer(props: { preset: Preset }) {
           </div>
         </Show>
       </FormGroup>
-      <FormGroup title="Publishing">
+      <FormGroup title={t("common.publishing")}>
         <SwitchField
-          label="Collect approved changes in a release"
-          description="Each approved change adds its entry to the agent's release, so it goes live when someone who may publish runs the release."
+          label={t("agentsSection.collectApprovedChangesInARelease")}
+          description={t("agentsSection.eachApprovedChangeAddsItsEntry")}
           checked={form.values().collectInRelease}
           onCheckedChange={(checked) => form.setValue("collectInRelease", checked)}
         />

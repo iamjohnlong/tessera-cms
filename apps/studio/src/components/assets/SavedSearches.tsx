@@ -4,6 +4,7 @@ import { Badge, Button, Icon, IconButton, SwitchField, TextField } from "@tesser
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -36,7 +37,7 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
         shared: shared(),
         filters: savedFiltersOf(props.filters),
       });
-      toast("Search saved", { description: name() });
+      toast(t("savedSearches.searchSaved"), { description: name() });
       setSaving(false);
       setName("");
       setShared(false);
@@ -47,16 +48,16 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
 
   return (
     <Popover open={open()} onOpenChange={(next) => setOpen(next)}>
-      <PopoverTrigger data-size="sm" class="shrink-0" aria-label="Saved searches">
+      <PopoverTrigger data-size="sm" class="shrink-0" aria-label={t("savedSearches.savedSearches")}>
         <Icon name="star" />
-        <span>Saved</span>
+        <span>{t("common.saved")}</span>
       </PopoverTrigger>
       <PopoverContent class="w-72 gap-2 p-2">
         <PopoverTitle class="px-2 pt-1 text-xs font-semibold tracking-wide text-muted uppercase">
-          Saved searches
+          {t("savedSearches.savedSearches")}
         </PopoverTitle>
         <ul
-          aria-label="Saved searches"
+          aria-label={t("savedSearches.savedSearches")}
           class="m-0 flex max-h-64 list-none flex-col overflow-y-auto p-0"
         >
           <For each={searches.data ?? []}>
@@ -64,7 +65,7 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
               <li class="group/row flex items-center gap-1 rounded-md hover:bg-zinc-100 dark:hover:bg-white/6">
                 <button
                   type="button"
-                  class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[0.8125rem] outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-start text-[0.8125rem] outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   onClick={() => {
                     applySavedFilters(props.filters, search.filters);
                     setOpen(false);
@@ -72,20 +73,22 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
                 >
                   <span class="min-w-0 flex-1 truncate">{search.name}</span>
                   <Show when={search.shared}>
-                    <Badge tone="info">Shared</Badge>
+                    <Badge tone="info">{t("savedSearches.shared")}</Badge>
                   </Show>
                 </button>
                 <Show when={search.mine || (search.shared && canShare())}>
                   <IconButton
                     icon="trash"
-                    label={`Delete saved search ${search.name}`}
+                    label={t("savedSearches.deleteSavedSearch", { name: search.name })}
                     variant="ghost"
                     size="sm"
                     class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
-                    data-agent-confirm="Deletes this saved search"
+                    data-agent-confirm={t("savedSearches.deletesThisSavedSearch")}
                     onClick={() =>
                       void remove({ searchId: search._id }).catch((cause) =>
-                        toast("Couldn't delete it", { description: toAppError(cause).message }),
+                        toast(t("common.couldntDeleteIt"), {
+                          description: toAppError(cause).message,
+                        }),
                       )
                     }
                   />
@@ -96,7 +99,7 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
         </ul>
         <Show when={(searches.data ?? []).length === 0 && !saving()}>
           <p class="m-0 px-2 py-1 text-xs text-muted">
-            Filter the library by folder, tags, type, text or date, then save it here.
+            {t("savedSearches.filterTheLibraryByFolderTags")}
           </p>
         </Show>
         <Show
@@ -110,7 +113,7 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
               onClick={() => setSaving(true)}
             >
               <Icon name="plus" />
-              Save current filters…
+              {t("savedSearches.saveCurrentFilters")}
             </Button>
           }
         >
@@ -122,24 +125,24 @@ export function SavedSearches(props: { filters: LibraryFilters }) {
             }}
           >
             <TextField
-              label="Name"
+              label={t("common.name")}
               value={name()}
               onValueChange={setName}
               error={error() ?? undefined}
             />
             <Show when={canShare()}>
               <SwitchField
-                label="Share with the project"
+                label={t("savedSearches.shareWithTheProject")}
                 checked={shared()}
                 onCheckedChange={setShared}
               />
             </Show>
             <div class="flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setSaving(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button size="sm" type="submit" variant="solid" disabled={!name().trim()}>
-                Save search
+                {t("savedSearches.saveSearch")}
               </Button>
             </div>
           </form>

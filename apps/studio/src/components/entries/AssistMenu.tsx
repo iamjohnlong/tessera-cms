@@ -6,6 +6,8 @@ import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { SuggestionBrandIssues } from "~/components/brand/EntryBrand";
 import { SpinnerIcon } from "~/components/Spinner";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -20,14 +22,44 @@ type AssistAction =
   | "seoDescription";
 
 const FILLED: { action: AssistAction; label: string }[] = [
-  { action: "improve", label: "Improve" },
-  { action: "shorten", label: "Shorten" },
-  { action: "expand", label: "Expand" },
-  { action: "fixGrammar", label: "Fix spelling and grammar" },
+  {
+    action: "improve",
+    get label() {
+      return t("assistMenu.improve");
+    },
+  },
+  {
+    action: "shorten",
+    get label() {
+      return t("assistMenu.shorten");
+    },
+  },
+  {
+    action: "expand",
+    get label() {
+      return t("common.expand");
+    },
+  },
+  {
+    action: "fixGrammar",
+    get label() {
+      return t("assistMenu.fixSpellingAndGrammar");
+    },
+  },
 ];
 const ALWAYS: { action: AssistAction; label: string }[] = [
-  { action: "seoTitle", label: "SEO title" },
-  { action: "seoDescription", label: "SEO description" },
+  {
+    action: "seoTitle",
+    get label() {
+      return t("assistMenu.seoTitle");
+    },
+  },
+  {
+    action: "seoDescription",
+    get label() {
+      return t("assistMenu.seoDescription");
+    },
+  },
 ];
 
 /** Fields AI Assist writes. */
@@ -69,7 +101,9 @@ export function AssistMenu(props: {
   const actions = () =>
     ASSISTED_TYPES[props.field.type]
       ? [
-          ...(current().trim() ? FILLED : [{ action: "write" as const, label: "Write it" }]),
+          ...(current().trim()
+            ? FILLED
+            : [{ action: "write" as const, label: t("assistMenu.writeIt") }]),
           ...ALWAYS,
         ]
       : [];
@@ -121,22 +155,27 @@ export function AssistMenu(props: {
         data-size="sm"
         data-icon-only=""
         class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100 data-[open]:opacity-100"
-        aria-label={`AI Assist for ${props.field.displayName}`}
-        title="AI Assist"
+        aria-label={t("assistMenu.aiAssistFor", { displayName: props.field.displayName })}
+        title={t("assistMenu.aiAssist")}
       >
         <Icon name="sparkles" class="size-3.5" />
       </PopoverTrigger>
-      <PopoverContent class="flex w-80 flex-col gap-2.5 p-2 text-left">
+      <PopoverContent class="flex w-80 flex-col gap-2.5 p-2 text-start">
         <PopoverTitle class="flex items-center gap-2 px-1.5 pt-1 text-[0.8125rem] font-semibold">
           <Icon name="sparkles" class="size-3.5 text-brand" />
-          AI Assist
-          <span class="truncate font-normal text-muted">{props.field.displayName}</span>
+          <Trans
+            message="assistMenu.aiAssist2"
+            values={{ displayName: props.field.displayName }}
+            tags={{
+              span: (children) => <span class="truncate font-normal text-muted">{children}</span>,
+            }}
+          />
         </PopoverTitle>
         <Switch>
           <Match when={busy()}>
             <p class="flex items-center gap-2 px-1.5 py-2 text-sm text-muted" role="status">
               <SpinnerIcon class="size-3.5 text-brand" />
-              Writing…
+              {t("assistMenu.writing")}
             </p>
           </Match>
           <Match when={error()}>
@@ -146,7 +185,7 @@ export function AssistMenu(props: {
                 <AiLimitNotice error={failure()} class="mx-1.5" />
                 <div class="flex justify-end">
                   <Button variant="outline" size="sm" onClick={backToMenu}>
-                    Back
+                    {t("assistMenu.back")}
                   </Button>
                 </div>
               </>
@@ -162,7 +201,7 @@ export function AssistMenu(props: {
                 <SuggestionBrandIssues text={text()} markdown={props.field.type === "markdown"} />
                 <div class="flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={backToMenu}>
-                    Back
+                    {t("assistMenu.back")}
                   </Button>
                   <Button
                     variant="solid"
@@ -172,7 +211,7 @@ export function AssistMenu(props: {
                       setOpen(false);
                     }}
                   >
-                    Use it
+                    {t("assistMenu.useIt")}
                   </Button>
                 </div>
               </>
@@ -185,14 +224,14 @@ export function AssistMenu(props: {
                   <>
                     <button
                       type="button"
-                      class="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-canvas"
+                      class="flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-canvas"
                       onClick={() => {
                         setOpen(false);
                         translate()();
                       }}
                     >
                       <Icon name="globe" class="size-3.5 text-muted" />
-                      Translate from {props.translateFrom}
+                      {t("assistMenu.translateFrom", { translateFrom: props.translateFrom })}
                     </button>
                     <Show when={actions().length > 0}>
                       <span aria-hidden="true" class="mx-2 my-1 h-px bg-line" />
@@ -204,7 +243,7 @@ export function AssistMenu(props: {
                 {(item) => (
                   <button
                     type="button"
-                    class="rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-canvas"
+                    class="rounded-md px-2 py-1.5 text-start text-sm transition-colors hover:bg-canvas"
                     onClick={() => void run(item.action)}
                   >
                     {item.label}

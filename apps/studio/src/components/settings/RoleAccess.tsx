@@ -37,8 +37,11 @@ import {
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
+import { roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import { FormError } from "./parts";
 
@@ -61,10 +64,10 @@ export function RoleAccessSummary(props: { role: RoleWithAccess }) {
   const parts = () =>
     [
       props.role.contentRules?.length
-        ? `${props.role.contentRules.length} content rule${props.role.contentRules.length === 1 ? "" : "s"}`
+        ? t("roleAccess.content", { count: props.role.contentRules.length })
         : "",
       props.role.fieldAccess?.length
-        ? `${props.role.fieldAccess.length} field${props.role.fieldAccess.length === 1 ? "" : "s"} limited`
+        ? t("roleAccess.limited", { count: props.role.fieldAccess.length })
         : "",
     ].filter(Boolean);
   return (
@@ -78,9 +81,24 @@ export function RoleAccessSummary(props: { role: RoleWithAccess }) {
 }
 
 const OPS: { value: ConditionOp; label: string }[] = [
-  { value: "eq", label: "is" },
-  { value: "not", label: "is not" },
-  { value: "in", label: "is one of" },
+  {
+    value: "eq",
+    get label() {
+      return t("roleAccess.is");
+    },
+  },
+  {
+    value: "not",
+    get label() {
+      return t("common.isNot");
+    },
+  },
+  {
+    value: "in",
+    get label() {
+      return t("roleAccess.isOneOf");
+    },
+  },
 ];
 
 const CONDITION_TYPES: Partial<Record<string, true>> = Object.fromEntries(
@@ -88,9 +106,24 @@ const CONDITION_TYPES: Partial<Record<string, true>> = Object.fromEntries(
 );
 
 const LEVELS: { value: FieldAccessLevel | "visible"; label: string }[] = [
-  { value: "visible", label: "Visible" },
-  { value: "readOnly", label: "Read-only" },
-  { value: "hidden", label: "Hidden" },
+  {
+    value: "visible",
+    get label() {
+      return t("roleAccess.visible");
+    },
+  },
+  {
+    value: "readOnly",
+    get label() {
+      return t("common.readOnly");
+    },
+  },
+  {
+    value: "hidden",
+    get label() {
+      return t("roleAccess.hidden");
+    },
+  },
 ];
 
 /**
@@ -106,11 +139,11 @@ export function TokenRoleField(props: {
   const custom = () => (roles.isSuccess ? roles.data.filter((role) => !role.system) : []);
   return (
     <SelectField
-      label="Content rules"
-      description="Follow a custom role's content rules and hidden or read-only fields."
+      label={t("roleAccess.contentRules")}
+      description={t("roleAccess.followACustomRolesContentRules")}
       options={[
-        { value: "none", label: "None: every entry and field" },
-        ...custom().map((role) => ({ value: role._id, label: role.name })),
+        { value: "none", label: t("roleAccess.noneEveryEntryAndField") },
+        ...custom().map((role) => ({ value: role._id, label: roleText(role.name) })),
       ]}
       value={props.value || "none"}
       onValueChange={(value) =>
@@ -257,13 +290,13 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
     try {
       await update({
         roleId: props.role._id,
-        name: props.role.name,
+        name: roleText(props.role.name),
         permissions: props.role.permissions,
         ...(props.role.publishStages ? { publishStages: props.role.publishStages } : {}),
         contentRules,
         fieldAccess: access(),
       });
-      toast("Content access saved", { description: props.role.name });
+      toast(t("roleAccess.contentAccessSaved"), { description: roleText(props.role.name) });
       setOpen(false);
     } catch (cause) {
       setError(toAppError(cause).message);
@@ -288,13 +321,13 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
   };
 
   return (
-    <Drawer side="right" open={open()} onOpenChange={onOpenChange}>
+    <Drawer side="end" open={open()} onOpenChange={onOpenChange}>
       <DrawerTrigger
         data-variant="ghost"
         data-size="sm"
-        aria-label={`Content access of ${props.role.name}`}
+        aria-label={t("roleAccess.contentAccessOf", { name: roleText(props.role.name) })}
       >
-        Access
+        {t("common.access")}
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent class="w-[min(46rem,95vw)] max-w-none gap-0 p-0">
@@ -308,15 +341,14 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
           <header class="flex flex-col gap-3 border-b border-line px-6 py-5">
             <div class="flex flex-col gap-1">
               <DrawerTitle class="text-base font-semibold tracking-tight">
-                Content access · {props.role.name}
+                {t("roleAccess.contentAccess", { name: roleText(props.role.name) })}
               </DrawerTitle>
               <DrawerDescription class="text-[0.8125rem] text-muted">
-                Narrow what this role's permissions allow: which entries its members can act on, and
-                which fields they can't see or change.
+                {t("roleAccess.narrowWhatThisRolesPermissionsAllow")}
               </DrawerDescription>
             </div>
             <SegmentedControl<string>
-              aria-label="Content access"
+              aria-label={t("roleAccess.contentAccess2")}
               value={tab()}
               onValueChange={(value) => {
                 if (value === "rules" || value === "fields") setTab(value);
@@ -325,12 +357,26 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
             >
               <SegmentedControlIndicator />
               <SegmentedControlItem value="rules" class="h-[1.625rem] gap-1.5 px-2.5">
-                Content rules
-                <span class="text-xs text-muted tabular-nums">{rules().length}</span>
+                <Trans
+                  message="roleAccess.contentRules2"
+                  values={{ count: rules().length }}
+                  tags={{
+                    span: (children) => (
+                      <span class="text-xs text-muted tabular-nums">{children}</span>
+                    ),
+                  }}
+                />
               </SegmentedControlItem>
               <SegmentedControlItem value="fields" class="h-[1.625rem] gap-1.5 px-2.5">
-                Field access
-                <span class="text-xs text-muted tabular-nums">{access().length}</span>
+                <Trans
+                  message="roleAccess.fieldAccess"
+                  values={{ count: access().length }}
+                  tags={{
+                    span: (children) => (
+                      <span class="text-xs text-muted tabular-nums">{children}</span>
+                    ),
+                  }}
+                />
               </SegmentedControlItem>
             </SegmentedControl>
           </header>
@@ -338,9 +384,7 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
           <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
             <Show when={tab() === "rules"}>
               <p class="m-0 rounded-lg bg-canvas px-3 py-2.5 text-[0.8125rem] text-muted">
-                An action no rule names works as the role's permissions say. Once rules name an
-                action, members can do it only where one of those rules matches. Empty lists mean
-                every model, locale, stage or environment.
+                {t("roleAccess.anActionNoRuleNamesWorks")}
               </p>
               <For each={rules()} keyed={(rule) => rule.key}>
                 {(rule, index) => {
@@ -353,20 +397,24 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                   return (
                     <section
                       class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-xs"
-                      aria-label={`Rule ${index() + 1}`}
+                      aria-label={t("roleAccess.rule", { value: index() + 1 })}
                     >
                       <div class="flex items-center justify-between gap-3">
-                        <span class="text-sm font-semibold">Rule {index() + 1}</span>
+                        <span class="text-sm font-semibold">
+                          {t("roleAccess.rule", { value: index() + 1 })}
+                        </span>
                         <IconButton
                           icon="trash"
                           variant="ghost"
                           size="sm"
-                          label={`Remove rule ${index() + 1}`}
+                          label={t("roleAccess.removeRule", { value: index() + 1 })}
                           onClick={() => setRules(rules().filter((r) => r.key !== rule().key))}
                         />
                       </div>
                       <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-                        <legend class="mb-2 p-0 text-[0.8125rem] font-medium">Actions</legend>
+                        <legend class="mb-2 p-0 text-[0.8125rem] font-medium">
+                          {t("common.actions")}
+                        </legend>
                         <div class="flex flex-wrap gap-1.5">
                           <For each={CONTENT_ACTIONS}>
                             {(action) => {
@@ -379,7 +427,9 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                   title={
                                     allowsAction(action)
                                       ? undefined
-                                      : `The role doesn't have ${CONTENT_ACTION_INFO[action].permission}`
+                                      : t("roleAccess.theRoleDoesntHave", {
+                                          permission: CONTENT_ACTION_INFO[action].permission,
+                                        })
                                   }
                                   class={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[0.8125rem] ring-1 ring-inset transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                                     on()
@@ -406,8 +456,8 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                       </fieldset>
                       <div class="grid gap-3 sm:grid-cols-2">
                         <MultiSelectField
-                          label="Models"
-                          placeholder="Every model"
+                          label={t("common.models")}
+                          placeholder={t("common.everyModel")}
                           options={modelOptions()}
                           value={rule().modelIds}
                           onValueChange={(modelIds) =>
@@ -419,27 +469,27 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                           }
                         />
                         <MultiSelectField
-                          label="Locales"
-                          placeholder="Every locale"
+                          label={t("common.locales")}
+                          placeholder={t("common.everyLocale")}
                           options={localeOptions()}
                           value={rule().locales}
                           onValueChange={(locales) => patchRule(rule().key, { locales })}
                         />
                         <MultiSelectField
-                          label="Stages"
-                          placeholder="Every stage"
+                          label={t("common.stages")}
+                          placeholder={t("common.everyStage")}
                           description={
                             rule().actions.some((action) => STAGED_ACTIONS[action])
-                              ? "For reading, publishing and unpublishing."
-                              : "Only reading, publishing and unpublishing use stages."
+                              ? t("roleAccess.forReadingPublishingAndUnpublishing")
+                              : t("roleAccess.onlyReadingPublishingAndUnpublishingUse")
                           }
                           options={stageOptions()}
                           value={rule().stages}
                           onValueChange={(stages) => patchRule(rule().key, { stages })}
                         />
                         <MultiSelectField
-                          label="Environments"
-                          placeholder="Every environment"
+                          label={t("common.environments")}
+                          placeholder={t("roleAccess.everyEnvironment")}
                           options={environmentOptions()}
                           value={rule().environments}
                           onValueChange={(environments) => patchRule(rule().key, { environments })}
@@ -447,16 +497,20 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                       </div>
                       <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
                         <legend class="mb-2 p-0 text-[0.8125rem] font-medium">
-                          Only when
-                          <span class="ml-1.5 font-normal text-muted">
-                            in the locale acted on, every condition holds
-                          </span>
+                          <Trans
+                            message="roleAccess.onlyWhenInTheLocaleActed"
+                            tags={{
+                              span: (children) => (
+                                <span class="ms-1.5 font-normal text-muted">{children}</span>
+                              ),
+                            }}
+                          />
                         </legend>
                         <Show
                           when={ruleModel()}
                           fallback={
                             <p class="m-0 text-xs text-muted">
-                              Choose exactly one model to add conditions on its fields.
+                              {t("roleAccess.chooseExactlyOneModelToAdd")}
                             </p>
                           }
                         >
@@ -472,7 +526,7 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                     label: value.displayName,
                                   })) ?? [];
                               const label = (part: string) =>
-                                `Condition ${conditionIndex() + 1} ${part}`;
+                                t("roleAccess.condition", { value: conditionIndex() + 1, part });
                               const set = (patch: Partial<DraftCondition>) =>
                                 patchCondition(rule(), condition().key, patch);
                               return (
@@ -481,7 +535,7 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                     label={label("field")}
                                     options={conditionFields().map((f) => ({
                                       value: f.id,
-                                      label: `${f.displayName}${f.localized ? " (localized)" : ""}`,
+                                      label: `${f.displayName}${f.localized ? t("roleAccess.localized") : ""}`,
                                     }))}
                                     value={condition().fieldId || null}
                                     onValueChange={(fieldId) =>
@@ -503,7 +557,7 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                       <TextField
                                         label={label("value")}
                                         value=""
-                                        placeholder="Choose a field first"
+                                        placeholder={t("roleAccess.chooseAFieldFirst")}
                                         disabled
                                         onValueChange={() => {}}
                                       />
@@ -527,10 +581,10 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                                     label={label("value")}
                                                     placeholder={
                                                       condition().op === "in"
-                                                        ? "Comma-separated values"
+                                                        ? t("roleAccess.commaSeparatedValues")
                                                         : chosen().type === "reference"
-                                                          ? "Entry ID"
-                                                          : "Value"
+                                                          ? t("roleAccess.entryId")
+                                                          : t("common.value")
                                                     }
                                                     value={condition().text}
                                                     onValueChange={(text) => set({ text })}
@@ -552,8 +606,8 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                             <SelectField
                                               label={label("value")}
                                               options={[
-                                                { value: "true", label: "Yes" },
-                                                { value: "false", label: "No" },
+                                                { value: "true", label: t("common.yes") },
+                                                { value: "false", label: t("common.no") },
                                               ]}
                                               value={
                                                 typeof condition().value === "boolean"
@@ -599,7 +653,9 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                                     variant="ghost"
                                     size="sm"
                                     class="mb-1"
-                                    label={`Remove condition ${conditionIndex() + 1}`}
+                                    label={t("roleAccess.removeCondition", {
+                                      value: conditionIndex() + 1,
+                                    })}
                                     onClick={() =>
                                       patchRule(rule().key, {
                                         where: rule().where.filter(
@@ -634,7 +690,7 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                               }
                             >
                               <Icon name="plus" />
-                              Add condition
+                              {t("roleAccess.addCondition")}
                             </Button>
                           </div>
                         </Show>
@@ -663,24 +719,25 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                   }
                 >
                   <Icon name="plus" />
-                  Add rule
+                  {t("roleAccess.addRule")}
                 </Button>
               </div>
             </Show>
 
             <Show when={tab() === "fields"}>
               <p class="m-0 rounded-lg bg-canvas px-3 py-2.5 text-[0.8125rem] text-muted">
-                Hidden fields are left out of everything members read: the editor, lists, search,
-                versions and the content APIs. Read-only fields show, but can't be changed.
+                {t("roleAccess.hiddenFieldsAreLeftOutOf")}
               </p>
               <SelectField
-                label="Model"
+                label={t("common.model")}
                 options={models().map((model) => {
                   const limited = access().filter((entry) => entry.modelId === model.id).length;
                   return {
                     value: model.id,
                     label:
-                      limited > 0 ? `${model.displayName} (${limited} limited)` : model.displayName,
+                      limited > 0
+                        ? t("roleAccess.limited2", { displayName: model.displayName, limited })
+                        : model.displayName,
                   };
                 })}
                 value={modelId()}
@@ -699,7 +756,9 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
                             </span>
                           </div>
                           <SegmentedControl<string>
-                            aria-label={`Access to ${field.displayName}`}
+                            aria-label={t("roleAccess.accessTo", {
+                              displayName: field.displayName,
+                            })}
                             value={levelOf(field)}
                             onValueChange={(level) => {
                               if (level) setLevel(field, level);
@@ -728,9 +787,9 @@ export function RoleAccessDrawer(props: { role: RoleWithAccess }) {
           </div>
 
           <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
-            <DrawerClose>Cancel</DrawerClose>
+            <DrawerClose>{t("common.cancel")}</DrawerClose>
             <Button type="submit" variant="solid" disabled={saving()}>
-              Save access
+              {t("roleAccess.saveAccess")}
             </Button>
           </footer>
         </form>

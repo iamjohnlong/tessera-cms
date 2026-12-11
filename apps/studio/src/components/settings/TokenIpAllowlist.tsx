@@ -11,6 +11,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -20,8 +21,7 @@ import { toAppError } from "~/lib/errors";
  * Studio checks the syntax as you type.
  */
 
-const DESCRIPTION =
-  "One IPv4 or IPv6 address or CIDR range per line, like 203.0.113.0/24 or 2001:db8::/32. Requests from anywhere else are refused. Leave empty to allow any address.";
+const description = () => t("tokenIpAllowlist.description");
 
 /** The text box's entries; commas separate them too. */
 export const ipAllowlistEntries = (text: string) =>
@@ -33,7 +33,9 @@ export const ipAllowlistEntries = (text: string) =>
 /** The message for entries that aren't addresses or ranges, or undefined. */
 export function ipAllowlistError(text: string): string | undefined {
   const result = normalizeIpAllowlist(ipAllowlistEntries(text));
-  return result.ok ? undefined : `Not an IP address or CIDR range: ${result.invalid.join(", ")}`;
+  return result.ok
+    ? undefined
+    : t("tokenIpAllowlist.notAnIpAddressOrCidr", { invalid: result.invalid.join(", ") });
 }
 
 export function IpAllowlistField(props: {
@@ -43,8 +45,8 @@ export function IpAllowlistField(props: {
 }) {
   return (
     <TextAreaField
-      label="IP allowlist"
-      description={DESCRIPTION}
+      label={t("tokenIpAllowlist.ipAllowlist")}
+      description={description()}
       rows={3}
       value={props.value}
       onValueChange={(value) => props.onValueChange(value)}
@@ -89,9 +91,14 @@ function IpAllowlistForm(props: { token: RestrictableToken; onClose: () => void 
         tokenId: props.token._id,
         ipAllowlist: ipAllowlistEntries(text()),
       });
-      toast(saved.length > 0 ? "IP allowlist saved" : "Token usable from any address", {
-        description: props.token.name,
-      });
+      toast(
+        saved.length > 0
+          ? t("tokenIpAllowlist.ipAllowlistSaved")
+          : t("tokenIpAllowlist.tokenUsableFromAnyAddress"),
+        {
+          description: props.token.name,
+        },
+      );
       props.onClose();
     } catch (cause) {
       setError(toAppError(cause).message);
@@ -109,17 +116,18 @@ function IpAllowlistForm(props: { token: RestrictableToken; onClose: () => void 
       }}
     >
       <div class="flex flex-col gap-1.5">
-        <DialogTitle class="text-base font-semibold">Restrict {props.token.name}</DialogTitle>
+        <DialogTitle class="text-base font-semibold">
+          {t("tokenIpAllowlist.restrict", { name: props.token.name })}
+        </DialogTitle>
         <DialogDescription class="text-[0.8125rem] text-muted">
-          Choose where requests with this token may come from. It applies to the GraphQL, REST, MCP
-          and management APIs at once.
+          {t("tokenIpAllowlist.chooseWhereRequestsWithThisToken")}
         </DialogDescription>
       </div>
       <IpAllowlistField value={text()} onValueChange={setText} error={error()} />
       <div class="flex justify-end gap-2">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button type="submit" variant="solid" disabled={saving()}>
-          Save
+          {t("common.save")}
         </Button>
       </div>
     </form>

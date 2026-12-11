@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import { Badge, Card, Icon, type IconName, RelativeTime } from "@tessera/ui";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { CopyButton, DetailRow, Mono, RowsSkeleton, SettingsSection } from "./parts";
@@ -21,19 +23,37 @@ const STATUS: Record<
   }
 > = {
   ok: {
-    label: "Healthy",
+    get label() {
+      return t("healthSection.healthy");
+    },
     tone: "success",
     icon: "circleCheck",
     color: "text-emerald-600 dark:text-emerald-400",
   },
   warn: {
-    label: "Degraded",
+    get label() {
+      return t("healthSection.degraded");
+    },
     tone: "warning",
     icon: "clock",
     color: "text-amber-600 dark:text-amber-400",
   },
-  error: { label: "Failing", tone: "danger", icon: "x", color: "text-red-600 dark:text-red-400" },
-  off: { label: "Off", tone: "neutral", icon: "toggleLeft", color: "text-muted" },
+  error: {
+    get label() {
+      return t("healthSection.failing");
+    },
+    tone: "danger",
+    icon: "x",
+    color: "text-red-600 dark:text-red-400",
+  },
+  off: {
+    get label() {
+      return t("common.off");
+    },
+    tone: "neutral",
+    icon: "toggleLeft",
+    color: "text-muted",
+  },
 };
 
 /** Each check's icon, by check id. */
@@ -63,24 +83,29 @@ export function HealthSection() {
   return (
     <SettingsSection
       id="health"
-      title="Health"
-      description="Background jobs of this project, judged from their recent runs. Logs and traces go to your observability stack through Convex log streams and OpenTelemetry."
+      title={t("healthSection.health")}
+      description={t("healthSection.backgroundJobsOfThisProjectJudged")}
       actions={
         <Show when={report.data}>
           {(data) => (
             <Badge tone={STATUS[data().status].tone}>
               <Icon name={STATUS[data().status].icon} class="size-3" />
-              {data().status === "off" ? "Nothing to check" : STATUS[data().status].label}
+              {data().status === "off"
+                ? t("healthSection.nothingToCheck")
+                : STATUS[data().status].label}
             </Badge>
           )}
         </Show>
       }
     >
-      <Card title="Background jobs" flush>
+      <Card title={t("healthSection.backgroundJobs")} flush>
         <Loading fallback={<RowsSkeleton rows={8} />}>
           <Show when={report.data}>
             {(data) => (
-              <ul class="m-0 list-none divide-y divide-line p-0" aria-label="Health checks">
+              <ul
+                class="m-0 list-none divide-y divide-line p-0"
+                aria-label={t("healthSection.healthChecks")}
+              >
                 <For each={data().checks}>
                   {(check) => {
                     const status = () => STATUS[check.status as Status] ?? STATUS.off;
@@ -137,41 +162,44 @@ export function HealthSection() {
       </Card>
 
       <Card
-        title="Monitoring endpoints"
-        description="Point an uptime monitor at the health endpoint; it needs no token and shows nothing about projects."
+        title={t("healthSection.monitoringEndpoints")}
+        description={t("healthSection.pointAnUptimeMonitorAtThe")}
         flush
       >
         <dl class="m-0 divide-y divide-line">
-          <DetailRow label="Health endpoint">
+          <DetailRow label={t("healthSection.healthEndpoint")}>
             <Show when={SITE_URL} fallback={<Mono>/health</Mono>}>
               {(site) => (
                 <>
                   <Mono class="truncate">{`${site()}/health`}</Mono>
                   <CopyButton
                     value={`${site()}/health`}
-                    label="Copy the health endpoint URL"
-                    copied="URL copied"
+                    label={t("healthSection.copyTheHealthEndpointUrl")}
+                    copied={t("common.urlCopied")}
                   />
                 </>
               )}
             </Show>
           </DetailRow>
-          <DetailRow label="Logs">
+          <DetailRow label={t("healthSection.logs")}>
             <span class="text-[0.8125rem] text-muted">
-              One JSON line per API request, webhook delivery, purge and job failure: stream them
-              with a Convex log stream (Axiom, Datadog, webhook; Convex Pro), or read them with{" "}
-              <Mono>npx convex logs</Mono> or the self-hosted backend's output.
+              <Trans
+                message="healthSection.oneJsonLinePerApiRequest"
+                tags={{ mono: (children) => <Mono>{children}</Mono> }}
+              />
             </span>
           </DetailRow>
-          <DetailRow label="Traces and metrics">
+          <DetailRow label={t("healthSection.tracesAndMetrics")}>
             <span class="text-[0.8125rem] text-muted">
-              Set <Mono>TESSERA_OTEL_ENDPOINT</Mono> on the deployment to send OTLP request spans
-              and metrics.
+              <Trans
+                message="healthSection.setTesseraOtelEndpointOnThe"
+                tags={{ mono: (children) => <Mono>{children}</Mono> }}
+              />
             </span>
           </DetailRow>
           <Show when={report.data}>
             {(data) => (
-              <DetailRow label="Checked">
+              <DetailRow label={t("healthSection.checked")}>
                 <RelativeTime time={data().checkedAt} class="text-[0.8125rem] text-muted" />
               </DetailRow>
             )}

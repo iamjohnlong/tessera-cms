@@ -12,6 +12,7 @@ import { useConvexMutation } from "@tessera/convex-solid";
 import { Icon } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -128,7 +129,7 @@ export function AppFrame(props: {
     "picker.entry": async ({ models, multiple }) => {
       const modelIds = (models ?? []).map((apiId) => {
         const id = modelIdOf(apiId);
-        if (!id) throw new HostError("NOT_FOUND", `There's no model ${apiId}`);
+        if (!id) throw new HostError("NOT_FOUND", t("appFrame.theresNoModel", { apiId }));
         return id;
       });
       const entryIds = await pickEntriesForApp({
@@ -139,7 +140,7 @@ export function AppFrame(props: {
                 .snapshot.models.filter((model) => model.kind !== "component")
                 .map((model) => model.id),
         multiple: multiple ?? false,
-        title: `Choose for ${props.app.manifest.name}`,
+        title: t("appFrame.chooseFor", { name: props.app.manifest.name }),
       });
       return { entryIds };
     },
@@ -147,7 +148,7 @@ export function AppFrame(props: {
       assetIds: await pickAssetsForApp({
         multiple: multiple ?? false,
         mimeTypes,
-        title: `Choose for ${props.app.manifest.name}`,
+        title: t("appFrame.chooseFor", { name: props.app.manifest.name }),
       }),
     }),
     navigate: async (target) => {
@@ -160,7 +161,10 @@ export function AppFrame(props: {
           search,
         });
       } else if (!modelIdOf(target.modelApiId)) {
-        throw new HostError("NOT_FOUND", `There's no model ${target.modelApiId}`);
+        throw new HostError(
+          "NOT_FOUND",
+          t("appFrame.theresNoModel2", { modelApiId: target.modelApiId }),
+        );
       } else if (target.to === "model") {
         await navigate({
           to: "/projects/$slug/content/$modelApiId",
@@ -177,7 +181,8 @@ export function AppFrame(props: {
       return null;
     },
     "api.session": async () => {
-      if (!SITE_URL) throw new HostError("UNSUPPORTED", "The Content API URL isn't configured");
+      if (!SITE_URL)
+        throw new HostError("UNSUPPORTED", t("appFrame.theContentApiUrlIsntConfigured"));
       try {
         const { token, expiresAt } = await session();
         return { url: SITE_URL, token, expiresAt };
@@ -250,7 +255,7 @@ export function AppFrame(props: {
       fallback={
         <p class="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
           <Icon name="x" class="size-3.5" />
-          {props.app.manifest.name} has no page here
+          {t("appFrame.hasNoPageHere", { name: props.app.manifest.name })}
         </p>
       }
     >

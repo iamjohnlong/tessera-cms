@@ -11,6 +11,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -36,11 +37,10 @@ export function AddToReleaseDialog(props: {
       <DialogContent class="w-full max-w-md gap-0 p-0">
         <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
           <DialogTitle class="text-base font-semibold">
-            Add {props.entryIds.length === 1 ? "entry" : `${props.entryIds.length} entries`} to a
-            release
+            {t("addToReleaseDialog.addToARelease", { count: props.entryIds.length })}
           </DialogTitle>
           <DialogDescription class="text-[0.8125rem] text-muted">
-            A release publishes and unpublishes its entries together, now or at a set time.
+            {t("addToReleaseDialog.aReleasePublishesAndUnpublishesIts")}
           </DialogDescription>
         </header>
         <Show when={props.open}>
@@ -103,9 +103,10 @@ function AddFormBody(
       const releaseName =
         releaseId() === NEW_RELEASE
           ? name().trim()
-          : (editable().find((release) => release._id === target)?.name ?? "the release");
-      toast(`Added to ${releaseName}`, {
-        description: `${props.entryIds.length} ${props.entryIds.length === 1 ? "entry" : "entries"} to ${action()}`,
+          : (editable().find((release) => release._id === target)?.name ??
+            t("addToReleaseDialog.theRelease"));
+      toast(t("addToReleaseDialog.addedTo", { releaseName }), {
+        description: t("addToReleaseDialog.to", { count: props.entryIds.length, action: action() }),
       });
       props.onAdded?.();
       props.onOpenChange(false);
@@ -126,18 +127,18 @@ function AddFormBody(
     >
       <div class="flex flex-col gap-4 border-y border-line px-5 py-4">
         <SelectField
-          label="Release"
+          label={t("common.release")}
           options={[
             ...editable().map((release) => ({ value: release._id, label: release.name })),
-            { value: NEW_RELEASE, label: "New release…" },
+            { value: NEW_RELEASE, label: t("addToReleaseDialog.newRelease") },
           ]}
           value={releaseId()}
           onValueChange={(value) => value && setReleaseId(value)}
         />
         <Show when={releaseId() === NEW_RELEASE}>
           <TextField
-            label="Name"
-            placeholder="e.g. Spring launch"
+            label={t("common.name")}
+            placeholder={t("addToReleaseDialog.eGSpringLaunch")}
             value={name()}
             onValueChange={setName}
             required
@@ -145,10 +146,10 @@ function AddFormBody(
         </Show>
         <div class="grid grid-cols-2 gap-3">
           <SelectField
-            label="Action"
+            label={t("common.action")}
             options={[
-              { value: "publish", label: "Publish" },
-              { value: "unpublish", label: "Unpublish" },
+              { value: "publish", label: t("common.publish") },
+              { value: "unpublish", label: t("common.unpublish") },
             ]}
             value={action()}
             onValueChange={(value) =>
@@ -156,7 +157,11 @@ function AddFormBody(
             }
           />
           <SelectField
-            label={action() === "publish" ? "To stage" : "From stage"}
+            label={
+              action() === "publish"
+                ? t("addToReleaseDialog.toStage")
+                : t("addToReleaseDialog.fromStage")
+            }
             options={stages().map((candidate) => ({
               value: candidate.apiId,
               label: candidate.displayName,
@@ -167,9 +172,9 @@ function AddFormBody(
         </div>
         <Show when={workspace().environment.locales.length > 1}>
           <MultiSelectField
-            label="Locales"
-            description="Leave empty for every locale."
-            placeholder="All locales"
+            label={t("common.locales")}
+            description={t("addToReleaseDialog.leaveEmptyForEveryLocale")}
+            placeholder={t("common.allLocales")}
             options={workspace().environment.locales.map((locale) => ({
               value: locale.code,
               label: locale.displayName,
@@ -185,13 +190,13 @@ function AddFormBody(
         </Show>
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button
           type="submit"
           variant="solid"
           disabled={busy() || (releaseId() === NEW_RELEASE && !name().trim())}
         >
-          Add to release
+          {t("addToReleaseDialog.addToRelease")}
         </Button>
       </footer>
     </form>
@@ -204,7 +209,7 @@ export function AddToReleaseButton(props: { entryIds: Id<"entries">[]; disabled:
   return (
     <>
       <Button variant="ghost" size="sm" disabled={props.disabled} onClick={() => setOpen(true)}>
-        Add to release
+        {t("addToReleaseDialog.addToRelease")}
       </Button>
       <AddToReleaseDialog entryIds={props.entryIds} open={open()} onOpenChange={setOpen} />
     </>

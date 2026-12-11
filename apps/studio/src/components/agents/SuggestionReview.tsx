@@ -8,6 +8,7 @@ import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { announceRestored } from "~/components/entries/restoredValues";
 import { ItemList, Notes, Segments } from "~/components/entries/VersionCompare";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -16,10 +17,30 @@ export type Suggestion = FunctionReturnType<typeof api.agentSuggestions.forEntry
 
 const SEVERITY_TONES = { info: "info", warning: "warning", error: "danger" } as const;
 const STATUS_LABELS = {
-  pending: { label: "Pending", tone: "neutral" },
-  approved: { label: "Approved", tone: "success" },
-  rejected: { label: "Rejected", tone: "neutral" },
-  superseded: { label: "Superseded", tone: "neutral" },
+  pending: {
+    get label() {
+      return t("suggestionReview.pending");
+    },
+    tone: "neutral",
+  },
+  approved: {
+    get label() {
+      return t("suggestionReview.approved");
+    },
+    tone: "success",
+  },
+  rejected: {
+    get label() {
+      return t("suggestionReview.rejected");
+    },
+    tone: "neutral",
+  },
+  superseded: {
+    get label() {
+      return t("suggestionReview.superseded");
+    },
+    tone: "neutral",
+  },
 } as const;
 
 /**
@@ -40,7 +61,10 @@ export function SuggestionReview(props: {
     return [...byEntry.values()];
   };
   return (
-    <ul class="m-0 flex list-none flex-col gap-5 p-0" aria-label="Suggestions by entry">
+    <ul
+      class="m-0 flex list-none flex-col gap-5 p-0"
+      aria-label={t("suggestionReview.suggestionsByEntry")}
+    >
       <For each={groups()}>
         {(group) => <EntryGroup suggestions={group} showEntry={props.showEntry} />}
       </For>
@@ -71,11 +95,17 @@ function EntryGroup(props: { suggestions: Suggestion[]; showEntry: boolean }) {
         announceRestored({ ...written, at: Date.now() });
       }
       toast(
-        `Approved ${result.approved} ${result.approved === 1 ? "change" : "changes"}${result.failed.length > 0 ? `, ${result.failed.length} not` : ""}`,
+        t("suggestionReview.approved2", {
+          approved: result.approved,
+          value:
+            result.failed.length > 0
+              ? t("suggestionReview.not", { count: result.failed.length })
+              : "",
+        }),
         failure ? { description: failure.message } : undefined,
       );
     } catch (caught) {
-      toast("Couldn't approve", { description: toAppError(caught).message });
+      toast(t("suggestionReview.couldntApprove"), { description: toAppError(caught).message });
     } finally {
       setBusy(false);
     }
@@ -87,18 +117,18 @@ function EntryGroup(props: { suggestions: Suggestion[]; showEntry: boolean }) {
           <EntryTitle entryId={first().entryId} modelApiId={first().modelApiId} />
         </Show>
         <span class="text-xs text-muted">
-          {props.suggestions.length} {props.suggestions.length === 1 ? "item" : "items"}
+          {t("suggestionReview.items", { count: props.suggestions.length })}
         </span>
         <Show when={canDecide() && approvable().length > 1}>
           <Button
             size="sm"
             variant="ghost"
-            class="ml-auto"
+            class="ms-auto"
             disabled={busy()}
             onClick={() => void approveAll()}
           >
             <Icon name="check" class="size-3.5" />
-            Approve all for this entry
+            {t("suggestionReview.approveAllForThisEntry")}
           </Button>
         </Show>
       </div>
@@ -129,7 +159,7 @@ function EntryTitle(props: { entryId: Id<"entries">; modelApiId: string | null }
       <Loading fallback={<Skeleton class="h-4 w-40" />}>
         <Show
           when={props.modelApiId && summaries.data[0]}
-          fallback={<span class="text-sm text-muted">Deleted entry</span>}
+          fallback={<span class="text-sm text-muted">{t("common.deletedEntry")}</span>}
         >
           <Link
             to="/projects/$slug/content/$modelApiId/$entryId"
@@ -141,7 +171,7 @@ function EntryTitle(props: { entryId: Id<"entries">; modelApiId: string | null }
             search={{ env: workspace().environment.apiId }}
             class="truncate text-sm font-semibold hover:text-brand"
           >
-            {summaries.data[0]?.title ?? "Untitled"}
+            {summaries.data[0]?.title ?? t("common.untitled")}
           </Link>
         </Show>
       </Loading>
@@ -192,19 +222,21 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
       if (kind === "approve") {
         const result = await approve({ suggestionIds: [props.suggestion._id] });
         const [failure] = result.failed;
-        if (failure) toast("Not approved", { description: failure.message });
+        if (failure) toast(t("suggestionReview.notApproved"), { description: failure.message });
         else {
           // The open editor puts the saved values in its form (components/entries/restoredValues).
           for (const written of result.written) {
             announceRestored({ ...written, at: Date.now() });
           }
-          toast(`${props.suggestion.title}: approved`, { description: "Saved to the draft." });
+          toast(t("suggestionReview.approved3", { title: props.suggestion.title }), {
+            description: t("suggestionReview.savedToTheDraft"),
+          });
         }
       } else {
         await reject({ suggestionIds: [props.suggestion._id] });
       }
     } catch (caught) {
-      toast("Something went wrong", { description: toAppError(caught).message });
+      toast(t("common.somethingWentWrong"), { description: toAppError(caught).message });
     } finally {
       setBusy(false);
     }
@@ -236,10 +268,10 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
         <Show when={props.suggestion.kind === "finding"}>
           <Badge tone={SEVERITY_TONES[props.suggestion.severity]}>
             {props.suggestion.severity === "error"
-              ? "Error"
+              ? t("common.error")
               : props.suggestion.severity === "warning"
-                ? "Warning"
-                : "Info"}
+                ? t("suggestionReview.warning")
+                : t("suggestionReview.info")}
           </Badge>
         </Show>
         <Show when={locales() && (field()?.localized || inner()?.localized)}>
@@ -251,20 +283,22 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
         <Show when={!pending()}>
           <Badge tone={STATUS_LABELS[props.suggestion.status].tone}>
             {STATUS_LABELS[props.suggestion.status].label}
-            <Show when={props.suggestion.decidedByName}>{(name) => ` by ${name()}`}</Show>
+            <Show when={props.suggestion.decidedByName}>
+              {(name) => t("suggestionReview.by", { name: name() })}
+            </Show>
           </Badge>
         </Show>
         <Show when={pending() && props.canDecide}>
-          <div class="ml-auto flex items-center gap-1">
+          <div class="ms-auto flex items-center gap-1">
             <Button
               size="sm"
               variant="ghost"
               disabled={busy()}
-              title={`${fixable() ? "Reject" : "Dismiss"} ${label()}`}
+              title={`${fixable() ? t("suggestionReview.reject") : t("common.dismiss")} ${label()}`}
               onClick={() => void decide("reject")}
             >
               <Icon name="x" class="size-3.5" />
-              {fixable() ? "Reject" : "Dismiss"}
+              {fixable() ? t("suggestionReview.reject") : t("common.dismiss")}
               <span class="sr-only"> {label()}</span>
             </Button>
             <Show when={fixable()}>
@@ -273,13 +307,15 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
                 disabled={busy() || props.suggestion.problems.length > 0}
                 title={
                   props.suggestion.problems.length > 0
-                    ? "Fails the field's validation, so it can't be approved"
-                    : `Approve ${label()}`
+                    ? t("suggestionReview.failsTheFieldsValidationSoIt")
+                    : t("suggestionReview.approve", { label: label() })
                 }
                 onClick={() => void decide("approve")}
               >
                 <Icon name="check" class="size-3.5" />
-                {props.suggestion.kind === "finding" ? "Apply fix" : "Approve"}
+                {props.suggestion.kind === "finding"
+                  ? t("suggestionReview.applyFix")
+                  : t("suggestionReview.approve2")}
                 <span class="sr-only"> {label()}</span>
               </Button>
             </Show>
@@ -299,7 +335,10 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
       </Show>
       <p class="m-0 text-[0.8125rem] leading-5 text-muted">{props.suggestion.reasoning}</p>
       <Show when={props.suggestion.problems.length > 0}>
-        <ul class="m-0 flex list-none flex-col gap-1 p-0" aria-label="Validation problems">
+        <ul
+          class="m-0 flex list-none flex-col gap-1 p-0"
+          aria-label={t("suggestionReview.validationProblems")}
+        >
           <For each={props.suggestion.problems}>
             {(problem) => (
               <li class="flex items-start gap-1.5 text-xs text-red-700 dark:text-red-300">
@@ -311,7 +350,10 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
         </ul>
       </Show>
       <Show when={props.suggestion.brandWarnings.length > 0}>
-        <ul class="m-0 flex list-none flex-col gap-1 p-0" aria-label="Brand kit warnings">
+        <ul
+          class="m-0 flex list-none flex-col gap-1 p-0"
+          aria-label={t("suggestionReview.brandKitWarnings")}
+        >
           <For each={props.suggestion.brandWarnings}>
             {(warning) => (
               <li class="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
@@ -324,7 +366,7 @@ function SuggestionCard(props: { suggestion: Suggestion; canDecide: boolean }) {
       </Show>
       <Show when={pending() && props.suggestion.error}>
         <p role="alert" class="m-0 text-xs text-red-700 dark:text-red-300">
-          Last attempt: {props.suggestion.error}
+          {t("suggestionReview.lastAttempt", { error: props.suggestion.error })}
         </p>
       </Show>
     </li>
@@ -361,10 +403,10 @@ function ChangeDetail(props: { change: FieldChange; field: FieldDef; locale: str
         {(detail) => (
           <p class="m-0 flex flex-wrap items-center gap-2 text-[0.8125rem]">
             <span class="text-muted line-through decoration-red-500/60">
-              {detail().before || "Empty"}
+              {detail().before || t("common.empty")}
             </span>
             <Icon name="arrowRight" class="size-3.5 text-muted" />
-            <span>{detail().after || "Empty"}</span>
+            <span>{detail().after || t("common.empty")}</span>
           </p>
         )}
       </Match>

@@ -39,6 +39,8 @@ import { KIND_META } from "~/components/schema/labels";
 import { IssueList, useSchemaEdit } from "~/components/schema/schemaEdit";
 import { CopyValue, FormSection, SchemaDrawer } from "~/components/schema/schemaUi";
 import { createTreeDrag } from "~/components/schema/treeDrag";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -69,9 +71,9 @@ export function TaxonomyDetail(props: { taxonomy: TaxonomyDef }) {
     const taxonomies = (snapshot.taxonomies ?? []).filter((t) => t.id !== props.taxonomy.id);
     const { taxonomies: _, ...rest } = snapshot;
     void edit(
-      `Delete taxonomy ${props.taxonomy.apiId}`,
+      t("taxonomyPanel.deleteTaxonomy", { apiId: props.taxonomy.apiId }),
       taxonomies.length > 0 ? { ...rest, taxonomies } : rest,
-      `Deleted ${props.taxonomy.displayName}`,
+      t("taxonomyPanel.deleted", { displayName: props.taxonomy.displayName }),
     );
   };
 
@@ -87,16 +89,19 @@ export function TaxonomyDetail(props: { taxonomy: TaxonomyDef }) {
               <h1 class="truncate text-[1.375rem] leading-8 font-semibold tracking-tight">
                 {props.taxonomy.displayName}
               </h1>
-              <Badge tone="warning">Taxonomy</Badge>
+              <Badge tone="warning">{t("common.taxonomy")}</Badge>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span class="flex items-center gap-1.5">
-                API ID <CopyValue value={props.taxonomy.apiId} label="API ID" />
+                <Trans
+                  message="taxonomyPanel.apiId"
+                  values={{
+                    copyValue: <CopyValue value={props.taxonomy.apiId} label={t("common.apiId")} />,
+                  }}
+                />
               </span>
               <Show when={tree()}>
-                <span>
-                  {termCount()} {termCount() === 1 ? "term" : "terms"}
-                </span>
+                <span>{t("taxonomyPanel.terms", { termCount: termCount() })}</span>
               </Show>
             </div>
             <Show when={props.taxonomy.description}>
@@ -107,21 +112,26 @@ export function TaxonomyDetail(props: { taxonomy: TaxonomyDef }) {
         <Show when={canEdit()}>
           <div class="flex shrink-0 items-center gap-2">
             <Menu>
-              <MenuTrigger aria-label="Taxonomy actions" title="Taxonomy actions">
+              <MenuTrigger
+                aria-label={t("taxonomyPanel.taxonomyActions")}
+                title={t("taxonomyPanel.taxonomyActions")}
+              >
                 <Icon name="ellipsis" />
               </MenuTrigger>
               <MenuContent align="end" class="min-w-56">
                 <MenuItem
                   destructive
                   disabled={usedBy().length > 0}
-                  data-agent-confirm="Deletes this taxonomy and all of its terms"
+                  data-agent-confirm={t("taxonomyPanel.deletesThisTaxonomyAndAllOf")}
                   onSelect={remove}
                 >
                   <Icon name="trash" />
                   <span class="flex flex-col">
-                    Delete taxonomy
+                    {t("taxonomyPanel.deleteTaxonomy2")}
                     <Show when={usedBy().length > 0}>
-                      <span class="text-xs text-muted">Remove the fields that use it first</span>
+                      <span class="text-xs text-muted">
+                        {t("taxonomyPanel.removeTheFieldsThatUseIt")}
+                      </span>
                     </Show>
                   </span>
                 </MenuItem>
@@ -132,14 +142,16 @@ export function TaxonomyDetail(props: { taxonomy: TaxonomyDef }) {
         </Show>
       </header>
       <TermEditor taxonomy={props.taxonomy} tree={tree()} canEdit={canEdit()} />
-      <Card title="Used by" flush>
+      <Card title={t("common.usedBy")} flush>
         <Show
           when={usedBy().length > 0}
           fallback={
-            <p class="px-5 py-4 text-[0.8125rem] text-muted">No fields use this taxonomy yet.</p>
+            <p class="px-5 py-4 text-[0.8125rem] text-muted">
+              {t("taxonomyPanel.noFieldsUseThisTaxonomyYet")}
+            </p>
           }
         >
-          <ul aria-label="Fields using this taxonomy" class="divide-y divide-line">
+          <ul aria-label={t("taxonomyPanel.fieldsUsingThisTaxonomy")} class="divide-y divide-line">
             <For each={usedBy()}>
               {(use) => (
                 <li>
@@ -160,9 +172,9 @@ export function TaxonomyDetail(props: { taxonomy: TaxonomyDef }) {
                     <span class="text-muted">›</span>
                     <span>{use.field.displayName}</span>
                     <Show when={use.field.list}>
-                      <Badge>List</Badge>
+                      <Badge>{t("common.list")}</Badge>
                     </Show>
-                    <span class="ml-auto font-mono text-xs text-muted">
+                    <span class="ms-auto font-mono text-xs text-muted">
                       {use.model.apiId}.{use.field.apiId}
                     </span>
                   </Link>
@@ -267,7 +279,7 @@ function TermEditor(props: {
     parentId === null ? tree.roots : (tree.byId[parentId]?.children ?? []);
   const place = (termId: string, parentId: string | null, index: number) => {
     if (parentId !== null) setCollapsed({ ...collapsed(), [parentId]: false });
-    void run("Couldn't move the term", () =>
+    void run(t("taxonomyPanel.couldntMoveTheTerm"), () =>
       moveTerm({ environmentId: environmentId(), termId, parentId, index }),
     );
   };
@@ -302,7 +314,7 @@ function TermEditor(props: {
     const base = toFieldApiId(trimmed) || "term";
     let apiId = base;
     for (let n = 2; taken.includes(apiId); n++) apiId = `${base}${n}`;
-    await run("Couldn't add the term", () =>
+    await run(t("taxonomyPanel.couldntAddTheTerm"), () =>
       createTerm({
         environmentId: environmentId(),
         taxonomyId: props.taxonomy.id,
@@ -319,7 +331,7 @@ function TermEditor(props: {
     if (!trimmed || trimmed === term.name) return;
     // The API ID follows the name while it still matches it.
     const follows = term.apiId === toFieldApiId(term.name);
-    void run("Couldn't rename the term", () =>
+    void run(t("taxonomyPanel.couldntRenameTheTerm"), () =>
       updateTerm({
         environmentId: environmentId(),
         termId: term.id,
@@ -331,7 +343,7 @@ function TermEditor(props: {
 
   const remove = async (term: Term) => {
     if (!(await confirmDelete(term))) return;
-    await run("Couldn't delete the term", () =>
+    await run(t("taxonomyPanel.couldntDeleteTheTerm"), () =>
       deleteTerm({ environmentId: environmentId(), termId: term.id }),
     );
   };
@@ -351,14 +363,14 @@ function TermEditor(props: {
         ref={(element) => {
           row = element;
         }}
-        class={`group/row relative flex h-9 items-center gap-1.5 pr-3 transition-colors hover:bg-canvas/70 ${drag.rowClass(node().term.id)}`}
+        class={`group/row relative flex h-9 items-center gap-1.5 pe-3 transition-colors hover:bg-canvas/70 ${drag.rowClass(node().term.id)}`}
         style={{ "padding-left": `${0.75 + depth() * 1.375}rem` }}
         {...(props.canEdit ? drag.row(node().term.id) : {})}
       >
         <Show when={props.canEdit}>
           <span
             aria-hidden="true"
-            title="Drag to reorder, or onto a term to move it there"
+            title={t("taxonomyPanel.dragToReorderOrOntoA")}
             class="flex h-7 w-4 shrink-0 cursor-grab items-center justify-center text-zinc-300 opacity-0 transition-opacity group-hover/row:opacity-100 active:cursor-grabbing dark:text-zinc-600"
             {...drag.handle(node().term.id, () => row)}
           >
@@ -376,7 +388,7 @@ function TermEditor(props: {
           <button
             type="button"
             class="flex size-6 shrink-0 items-center justify-center rounded text-muted hover:bg-zinc-200/60 hover:text-ink dark:hover:bg-white/10"
-            aria-label={`${isCollapsed() ? "Expand" : "Collapse"} ${node().term.name}`}
+            aria-label={`${isCollapsed() ? t("common.expand") : t("taxonomyPanel.collapse")} ${node().term.name}`}
             aria-expanded={isCollapsed() ? "false" : "true"}
             onClick={() => setCollapsed({ ...collapsed(), [node().term.id]: !isCollapsed() })}
           >
@@ -398,9 +410,9 @@ function TermEditor(props: {
               >
                 <button
                   type="button"
-                  class="min-w-0 truncate rounded px-1 text-left text-sm font-medium hover:bg-zinc-200/60 dark:hover:bg-white/10"
-                  title="Rename"
-                  aria-label={`Rename ${node().term.name}`}
+                  class="min-w-0 truncate rounded px-1 text-start text-sm font-medium hover:bg-zinc-200/60 dark:hover:bg-white/10"
+                  title={t("taxonomyPanel.rename")}
+                  aria-label={t("taxonomyPanel.rename2", { name: node().term.name })}
                   onClick={() => setRenaming(node().term.id)}
                 >
                   {node().term.name}
@@ -426,7 +438,7 @@ function TermEditor(props: {
             return (
               <input
                 ref={focusOnMount}
-                aria-label={`Name of ${node().term.name}`}
+                aria-label={t("taxonomyPanel.nameOf", { name: node().term.name })}
                 class={INLINE_INPUT_CLASS}
                 value={node().term.name}
                 onKeyDown={(event) => {
@@ -443,9 +455,12 @@ function TermEditor(props: {
             );
           })()}
         </Show>
-        <span class="ml-auto flex shrink-0 items-center gap-1">
+        <span class="ms-auto flex shrink-0 items-center gap-1">
           <Show when={node().children.length > 0}>
-            <span class="mr-1 text-xs text-muted tabular-nums" title="Terms directly below">
+            <span
+              class="me-1 text-xs text-muted tabular-nums"
+              title={t("taxonomyPanel.termsDirectlyBelow")}
+            >
               {node().children.length}
             </span>
           </Show>
@@ -455,7 +470,7 @@ function TermEditor(props: {
                 icon="plus"
                 variant="ghost"
                 size="sm"
-                label={`Add a term under ${node().term.name}`}
+                label={t("taxonomyPanel.addATermUnder", { name: node().term.name })}
                 onClick={() => startAdding(node().term.id)}
               />
               <Menu>
@@ -463,19 +478,19 @@ function TermEditor(props: {
                   data-variant="ghost"
                   data-size="sm"
                   data-icon-only=""
-                  aria-label={`Actions for ${node().term.name}`}
-                  title="Term actions"
+                  aria-label={t("taxonomyPanel.actionsFor", { name: node().term.name })}
+                  title={t("taxonomyPanel.termActions")}
                 >
                   <Icon name="ellipsis" class="size-3.5" />
                 </MenuTrigger>
                 <MenuContent align="end" class="min-w-52">
                   <MenuItem onSelect={() => setRenaming(node().term.id)}>
                     <Icon name="pencil" />
-                    Rename
+                    {t("taxonomyPanel.rename")}
                   </MenuItem>
                   <MenuItem onSelect={() => void termDialog.open({ payload: node().term })}>
                     <Icon name="globe" />
-                    API ID and translations…
+                    {t("taxonomyPanel.apiIdAndTranslations")}
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem
@@ -483,14 +498,14 @@ function TermEditor(props: {
                     onSelect={() => place(node().term.id, node().term.parentId, index() - 1)}
                   >
                     <Icon name="arrowUp" />
-                    Move up
+                    {t("common.moveUp")}
                   </MenuItem>
                   <MenuItem
                     disabled={index() >= siblings().length - 1}
                     onSelect={() => place(node().term.id, node().term.parentId, index() + 1)}
                   >
                     <Icon name="arrowDown" />
-                    Move down
+                    {t("common.moveDown")}
                   </MenuItem>
                   <MenuItem
                     disabled={index() <= 0}
@@ -501,7 +516,7 @@ function TermEditor(props: {
                     }}
                   >
                     <Icon name="arrowRight" />
-                    Move under the term above
+                    {t("taxonomyPanel.moveUnderTheTermAbove")}
                   </MenuItem>
                   <MenuItem
                     disabled={node().term.parentId === null}
@@ -515,16 +530,16 @@ function TermEditor(props: {
                     }}
                   >
                     <Icon name="arrowLeft" />
-                    Move out a level
+                    {t("taxonomyPanel.moveOutALevel")}
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem
                     destructive
-                    data-agent-confirm="Deletes this term and every term below it"
+                    data-agent-confirm={t("taxonomyPanel.deletesThisTermAndEveryTerm")}
                     onSelect={() => void remove(node().term)}
                   >
                     <Icon name="trash" />
-                    Delete term
+                    {t("taxonomyPanel.deleteTerm")}
                   </MenuItem>
                 </MenuContent>
               </Menu>
@@ -540,7 +555,7 @@ function TermEditor(props: {
     const parentName = () => (parentId ? props.tree?.byId[parentId]?.term.name : undefined);
     return (
       <li
-        class="flex h-9 items-center gap-1.5 pr-3"
+        class="flex h-9 items-center gap-1.5 pe-3"
         style={{ "padding-left": `${0.75 + depth * 1.375}rem` }}
       >
         <span class="flex size-6 shrink-0 items-center justify-center text-brand">
@@ -548,8 +563,16 @@ function TermEditor(props: {
         </span>
         <input
           ref={focusOnMount}
-          aria-label={parentName() ? `New term under ${parentName()}` : "New term"}
-          placeholder={parentName() ? `New term under ${parentName()}…` : "New term…"}
+          aria-label={
+            parentName()
+              ? t("taxonomyPanel.newTermUnder", { parentName: parentName() })
+              : t("taxonomyPanel.newTerm")
+          }
+          placeholder={
+            parentName()
+              ? t("taxonomyPanel.newTermUnder2", { parentName: parentName() })
+              : t("taxonomyPanel.newTerm2")
+          }
           class={INLINE_INPUT_CLASS}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -569,31 +592,33 @@ function TermEditor(props: {
             setAdding(undefined);
           }}
         />
-        <span class="hidden shrink-0 text-xs text-muted sm:inline">Enter adds · Esc closes</span>
+        <span class="hidden shrink-0 text-xs text-muted sm:inline">
+          {t("taxonomyPanel.enterAddsEscCloses")}
+        </span>
       </li>
     );
   };
 
   return (
     <Card
-      title="Terms"
+      title={t("common.terms")}
       description={
         props.canEdit
-          ? "Drag a term to reorder it, or onto another term to move it there. Entries keep their tags when terms are renamed or moved."
-          : "The tree editors tag entries with."
+          ? t("taxonomyPanel.dragATermToReorderIt")
+          : t("taxonomyPanel.theTreeEditorsTagEntriesWith")
       }
       actions={
         <>
           <div class="relative">
             <Icon
               name="search"
-              class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted"
+              class="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted"
             />
             <Input
               type="search"
-              aria-label="Search terms"
-              placeholder="Search terms"
-              class="h-8 w-44 pl-8 text-[0.8125rem]"
+              aria-label={t("taxonomyPanel.searchTerms")}
+              placeholder={t("taxonomyPanel.searchTerms")}
+              class="h-8 w-44 ps-8 text-[0.8125rem]"
               value={query()}
               onValueChange={setQuery}
             />
@@ -601,7 +626,7 @@ function TermEditor(props: {
           <Show when={props.canEdit}>
             <Button size="sm" onClick={() => startAdding(null)}>
               <Icon name="plus" class="size-3.5" />
-              Add term
+              {t("taxonomyPanel.addTerm")}
             </Button>
           </Show>
         </>
@@ -626,13 +651,13 @@ function TermEditor(props: {
               fallback={
                 <EmptyState
                   icon="gitBranch"
-                  title="No terms yet"
-                  description="Terms are what editors tag entries with. Nest them to build a tree: Topics › Tech › Web."
+                  title={t("taxonomyPanel.noTermsYet")}
+                  description={t("taxonomyPanel.termsAreWhatEditorsTagEntries")}
                   action={
                     props.canEdit ? (
                       <Button size="sm" onClick={() => startAdding(null)}>
                         <Icon name="plus" class="size-3.5" />
-                        Add the first term
+                        {t("taxonomyPanel.addTheFirstTerm")}
                       </Button>
                     ) : undefined
                   }
@@ -640,12 +665,15 @@ function TermEditor(props: {
               }
             >
               <p class="px-5 py-6 text-center text-[0.8125rem] text-muted">
-                No terms match “{query().trim()}”.
+                {t("taxonomyPanel.noTermsMatch", { query: query().trim() })}
               </p>
             </Show>
           }
         >
-          <ul aria-label={`${props.taxonomy.displayName} terms`} class="m-0 list-none py-1.5 pl-0">
+          <ul
+            aria-label={t("taxonomyPanel.terms2", { displayName: props.taxonomy.displayName })}
+            class="m-0 list-none py-1.5 ps-0"
+          >
             <For each={rows()} keyed={(row) => row.key}>
               {(row) => (
                 <Show when={row().node} fallback={addRow(row().parentId, row().depth)}>
@@ -687,27 +715,36 @@ function DeleteTermBody(props: { term: Term }) {
   };
   return (
     <div class="flex flex-col gap-4">
-      <AlertDialogTitle class="text-lg font-semibold">Delete “{props.term.name}”?</AlertDialogTitle>
+      <AlertDialogTitle class="text-lg font-semibold">
+        {t("taxonomyPanel.delete", { name: props.term.name })}
+      </AlertDialogTitle>
       <AlertDialogDescription class="flex flex-col gap-2 text-sm text-muted">
-        <Show when={loaded()} fallback={<span>Checking what uses it…</span>}>
+        <Show when={loaded()} fallback={<span>{t("taxonomyPanel.checkingWhatUsesIt")}</span>}>
           {(current) => (
             <>
               <span>
-                {current().terms > 1
-                  ? `This deletes it and the ${current().terms - 1} ${current().terms === 2 ? "term" : "terms"} below it.`
-                  : "This deletes the term."}
+                {t("taxonomyPanel.thisDeletesItAndTheBelow", {
+                  count: current().terms,
+                  value: current().terms - 1,
+                  value2: current().terms === 2 ? "term" : "terms",
+                })}
               </span>
               <Show when={current().entries > 0}>
                 <span class="text-red-600 dark:text-red-400">
-                  {current().entries >= 100 ? "100 or more" : current().entries}{" "}
-                  {current().entries === 1 ? "entry is" : "entries are"} tagged with it or a term
-                  below it. Untag them first.
+                  {t("taxonomyPanel.taggedWithItOrATerm", {
+                    value:
+                      current().entries >= 100
+                        ? t("taxonomyPanel.text100OrMore")
+                        : current().entries,
+                    count: current().entries,
+                  })}
                 </span>
               </Show>
               <Show when={current().fields.length > 0}>
                 <span class="text-red-600 dark:text-red-400">
-                  {current().fields.join(", ")} only take terms below it. Change their subtree
-                  first.
+                  {t("taxonomyPanel.onlyTakeTermsBelowItChange", {
+                    fields: current().fields.join(", "),
+                  })}
                 </span>
               </Show>
             </>
@@ -715,9 +752,9 @@ function DeleteTermBody(props: { term: Term }) {
         </Show>
       </AlertDialogDescription>
       <div class="flex justify-end gap-2">
-        <AlertDialogClose>Cancel</AlertDialogClose>
+        <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
         <AlertDialogClose data-variant="destructive" value="confirm" disabled={blocked()}>
-          Delete term
+          {t("taxonomyPanel.deleteTerm")}
         </AlertDialogClose>
       </div>
     </div>
@@ -770,7 +807,7 @@ function TermForm(props: { term: Term; onClose: () => void }) {
           others().map((locale) => [locale.code, names()[locale.code] ?? ""]),
         ),
       });
-      toast("Term saved", { description: name() });
+      toast(t("taxonomyPanel.termSaved"), { description: name() });
       props.onClose();
     } catch (cause) {
       setError(toAppError(cause).message);
@@ -782,22 +819,25 @@ function TermForm(props: { term: Term; onClose: () => void }) {
   return (
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-1">
-        <DialogTitle class="text-lg font-semibold">Edit {props.term.name}</DialogTitle>
+        <DialogTitle class="text-lg font-semibold">
+          {t("taxonomyPanel.edit", { name: props.term.name })}
+        </DialogTitle>
         <DialogDescription class="text-sm text-muted">
-          Tags point at the term itself, so they stay put when its name or API ID changes.
+          {t("taxonomyPanel.tagsPointAtTheTermItself")}
         </DialogDescription>
       </div>
       <div class="grid grid-cols-2 gap-3">
-        <TextField label={`Name (${defaultLanguage()})`} value={name()} onValueChange={setName} />
-        <TextField label="API ID" value={apiId()} onValueChange={setApiId} />
+        <TextField
+          label={t("taxonomyPanel.name", { defaultLanguage: defaultLanguage() })}
+          value={name()}
+          onValueChange={setName}
+        />
+        <TextField label={t("common.apiId")} value={apiId()} onValueChange={setApiId} />
       </div>
       <Show when={others().length > 0}>
         <fieldset class="m-0 flex flex-col gap-3 border-0 border-t border-line p-0 pt-4">
-          <legend class="sr-only">Translations</legend>
-          <p class="m-0 text-xs text-muted">
-            Translated names show in the editor and the API for that locale; empty ones fall back to
-            the name.
-          </p>
+          <legend class="sr-only">{t("common.translations")}</legend>
+          <p class="m-0 text-xs text-muted">{t("taxonomyPanel.translatedNamesShowInTheEditor")}</p>
           <For each={others()}>
             {(locale) => (
               <TextField
@@ -814,9 +854,9 @@ function TermForm(props: { term: Term; onClose: () => void }) {
         <IssueList issues={[error() ?? ""]} />
       </Show>
       <div class="flex justify-end gap-2">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button variant="solid" disabled={saving()} onClick={() => void save()}>
-          Save term
+          {t("taxonomyPanel.saveTerm")}
         </Button>
       </div>
     </div>
@@ -863,9 +903,12 @@ export function TaxonomyDrawer(props: { taxonomy?: TaxonomyDef; compact?: boolea
         ? current.map((t) => (t.id === taxonomy.id ? taxonomy : t))
         : [...current, taxonomy];
       const result = await edit(
-        `${props.taxonomy ? "Update" : "Create"} taxonomy ${taxonomy.apiId}`,
+        t("taxonomyPanel.taxonomy", {
+          value: props.taxonomy ? t("common.update") : t("common.create"),
+          apiId: taxonomy.apiId,
+        }),
         { ...snapshot, taxonomies },
-        `${props.taxonomy ? "Updated" : "Created"} ${taxonomy.displayName}`,
+        `${props.taxonomy ? t("common.updated") : t("common.created")} ${taxonomy.displayName}`,
       );
       if (result === null) return;
       setIssues(result);
@@ -891,14 +934,24 @@ export function TaxonomyDrawer(props: { taxonomy?: TaxonomyDef; compact?: boolea
   return (
     <SchemaDrawer
       trigger={
-        props.compact ? <Icon name="plus" /> : props.taxonomy ? "Edit taxonomy" : "Add taxonomy"
+        props.compact ? (
+          <Icon name="plus" />
+        ) : props.taxonomy ? (
+          t("taxonomyPanel.editTaxonomy")
+        ) : (
+          t("taxonomyPanel.addTaxonomy")
+        )
       }
-      triggerLabel={props.compact ? "Add taxonomy" : undefined}
+      triggerLabel={props.compact ? t("taxonomyPanel.addTaxonomy") : undefined}
       triggerVariant={props.compact ? "ghost" : "outline"}
       triggerSize={props.compact ? "sm" : undefined}
       triggerIconOnly={props.compact}
-      title={props.taxonomy ? `Edit ${props.taxonomy.displayName}` : "Add taxonomy"}
-      description="A tree of terms editors tag entries with, like Topics › Tech › Web."
+      title={
+        props.taxonomy
+          ? t("taxonomyPanel.edit2", { displayName: props.taxonomy.displayName })
+          : t("taxonomyPanel.addTaxonomy")
+      }
+      description={t("taxonomyPanel.aTreeOfTermsEditorsTag")}
       icon={
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
           <Icon name="tag" class="size-[18px]" />
@@ -907,16 +960,18 @@ export function TaxonomyDrawer(props: { taxonomy?: TaxonomyDef; compact?: boolea
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
-      submitLabel={props.taxonomy ? "Save taxonomy" : "Create taxonomy"}
+      submitLabel={
+        props.taxonomy ? t("taxonomyPanel.saveTaxonomy") : t("taxonomyPanel.createTaxonomy")
+      }
       submitting={form.isSubmitting()}
     >
       <FormSection
-        title="Basics"
-        description="The API ID names the taxonomy in schema as code and the management API."
+        title={t("common.basics")}
+        description={t("taxonomyPanel.theApiIdNamesTheTaxonomy")}
       >
         <div class="grid grid-cols-2 gap-3">
           <TextField
-            label="Display name"
+            label={t("common.displayName")}
             value={form.values().displayName}
             onValueChange={(value) => {
               form.setValue("displayName", value);
@@ -924,7 +979,7 @@ export function TaxonomyDrawer(props: { taxonomy?: TaxonomyDef; compact?: boolea
             }}
           />
           <TextField
-            label="API ID"
+            label={t("common.apiId")}
             value={form.values().apiId}
             onValueChange={(value) => {
               setApiIdEdited(true);
@@ -933,16 +988,13 @@ export function TaxonomyDrawer(props: { taxonomy?: TaxonomyDef; compact?: boolea
           />
         </div>
         <TextField
-          label="Description"
+          label={t("common.description")}
           value={form.values().description}
           onValueChange={(value) => form.setValue("description", value)}
         />
       </FormSection>
       <Show when={!props.taxonomy}>
-        <p class="m-0 text-xs text-muted">
-          You add its terms after creating it. Terms aren't part of schema changes: they're edited
-          live.
-        </p>
+        <p class="m-0 text-xs text-muted">{t("taxonomyPanel.youAddItsTermsAfterCreating")}</p>
       </Show>
       <IssueList issues={issues()} />
     </SchemaDrawer>

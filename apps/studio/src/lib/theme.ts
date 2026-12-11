@@ -9,6 +9,7 @@ const THEME_KEY = "tessera:theme";
 
 export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}")||"system";document.documentElement.dataset.theme=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}catch(e){}`;
 
+// i18n-ignore: a media query
 const SYSTEM_DARK = "(prefers-color-scheme: dark)";
 
 export function storedTheme(): ThemeChoice {

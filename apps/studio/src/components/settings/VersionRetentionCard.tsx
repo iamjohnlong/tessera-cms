@@ -3,6 +3,7 @@ import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { Button, Card, NumberField, SwitchField } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -35,11 +36,16 @@ export function VersionRetentionCard() {
     try {
       await save({ environmentId: environmentId(), days: next });
       setDraft(null);
-      toast("Version history saved", {
-        description: next === null ? "Versions are kept forever" : `Versions are kept ${next} days`,
+      toast(t("versionRetentionCard.versionHistorySaved"), {
+        description:
+          next === null
+            ? t("versionRetentionCard.versionsAreKeptForever")
+            : t("versionRetentionCard.versionsAreKeptDays", { next }),
       });
     } catch (error) {
-      toast("Couldn't save version history", { description: toAppError(error).message });
+      toast(t("versionRetentionCard.couldntSaveVersionHistory"), {
+        description: toAppError(error).message,
+      });
     } finally {
       setSaving(false);
     }
@@ -47,13 +53,13 @@ export function VersionRetentionCard() {
 
   return (
     <Card
-      title="Version history"
-      description="Every publish keeps a version of the entry, for its history in the Studio and the API's history and version fields. Keep them forever, or delete those older than some days. Live content is never affected."
+      title={t("common.versionHistory")}
+      description={t("versionRetentionCard.everyPublishKeepsAVersionOf")}
     >
       <div class="flex flex-col gap-4">
         <SwitchField
-          label="Delete old versions"
-          description="Checked hourly; restoring a deleted version isn't possible."
+          label={t("versionRetentionCard.deleteOldVersions")}
+          description={t("versionRetentionCard.checkedHourlyRestoringADeletedVersion")}
           checked={days() !== null}
           disabled={!canEdit()}
           onCheckedChange={(on) => edit(on ? (retention.data.days ?? DEFAULT_DAYS) : null)}
@@ -62,7 +68,7 @@ export function VersionRetentionCard() {
           <Show when={days() !== null}>
             <div class="max-w-48">
               <NumberField
-                label="Keep versions for (days)"
+                label={t("versionRetentionCard.keepVersionsForDays")}
                 value={days()}
                 disabled={!canEdit()}
                 onValueChange={(next) => {
@@ -73,7 +79,7 @@ export function VersionRetentionCard() {
           </Show>
           <Show when={canEdit()}>
             <Button size="sm" disabled={draft() === null || saving()} onClick={() => void onSave()}>
-              Save
+              {t("common.save")}
             </Button>
           </Show>
         </div>

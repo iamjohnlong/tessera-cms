@@ -8,6 +8,7 @@ import {
 } from "@ui-sdk/solid/select";
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
 import type { Endpoint, Identity, PlaygroundContext, ReadContext } from "./model";
 
 interface Choice {
@@ -128,7 +129,7 @@ export function ContextBar(props: {
   const tokenRun = () => props.identity.kind === "token";
 
   return (
-    <Toolbar label="Read context">
+    <Toolbar label={t("contextBar.readContext")}>
       <Select<string>
         value={props.environment}
         onValueChange={(next) => typeof next === "string" && props.onEnvironment(next)}
@@ -138,8 +139,12 @@ export function ContextBar(props: {
         disabled={tokenRun()}
       >
         <SelectTrigger
-          aria-label="Environment"
-          title={tokenRun() ? "A token reads its own environment" : "Environment or alias"}
+          aria-label={t("common.environment")}
+          title={
+            tokenRun()
+              ? t("contextBar.aTokenReadsItsOwnEnvironment")
+              : t("contextBar.environmentOrAlias")
+          }
           class={TRIGGER_CLASS}
         >
           <Icon name="gitBranch" class="size-3.5 shrink-0 text-muted" />
@@ -153,46 +158,46 @@ export function ContextBar(props: {
         </SelectContent>
       </Select>
       <ContextSelect
-        label="Stage"
+        label={t("common.stage")}
         icon="layers"
         value={props.context.stage}
-        placeholder="Default stage"
+        placeholder={t("contextBar.defaultStage")}
         choices={props.playground.stages.map((stage) => ({ value: stage, label: stage }))}
         onChange={(stage) => set({ stage })}
-        title="Stage: the stage argument of root fields that don't set one"
+        title={t("contextBar.stageTheStageArgumentOfRoot")}
       />
       <ContextMultiSelect
-        label="Locale chain"
+        label={t("contextBar.localeChain")}
         icon="globe"
         value={props.context.locales}
-        placeholder="Default locales"
+        placeholder={t("contextBar.defaultLocales")}
         choices={props.playground.locales.map((locale) => ({
           value: locale.code,
           label: `${locale.displayName} (${locale.code})`,
         }))}
         onChange={(locales) => set({ locales })}
-        title="Locale chain, in the order picked: the Tessera-Locales header"
+        title={t("contextBar.localeChainInTheOrderPicked")}
       />
       <Show when={props.playground.segments.length > 0}>
         <ContextMultiSelect
-          label="Segments"
+          label={t("common.segments")}
           icon="users"
           value={props.context.segments}
-          placeholder="No segments"
+          placeholder={t("contextBar.noSegments")}
           choices={props.playground.segments.map((segment) => ({
             value: segment.apiId,
             label: segment.name,
           }))}
           onChange={(segments) => set({ segments })}
-          title="Segments, most specific first: the segments argument"
+          title={t("contextBar.segmentsMostSpecificFirstTheSegments")}
         />
       </Show>
       <Show when={props.playground.releases.length > 0}>
         <ContextSelect
-          label="Release perspective"
+          label={t("contextBar.releasePerspective")}
           icon="send"
           value={props.context.release}
-          placeholder="No release"
+          placeholder={t("contextBar.noRelease")}
           choices={props.playground.releases.map((release) => ({
             value: release.id,
             label: release.name,
@@ -201,8 +206,8 @@ export function ContextBar(props: {
           disabled={!graphql() || props.identity.kind === "public"}
           title={
             graphql()
-              ? "Read as if this release had run: the release argument (needs DRAFT access)"
-              : "Release perspectives are a GraphQL argument"
+              ? t("contextBar.readAsIfThisReleaseHad")
+              : t("contextBar.releasePerspectivesAreAGraphqlArgument")
           }
         />
       </Show>
@@ -211,19 +216,19 @@ export function ContextBar(props: {
         aria-disabled={!graphql() || props.identity.kind === "public" ? "true" : "false"}
         title={
           graphql()
-            ? "Stega: text fields carry invisible edit links (X-Tessera-Stega), for visual editing"
-            : "Stega applies to GraphQL reads"
+            ? t("contextBar.stegaTextFieldsCarryInvisibleEdit")
+            : t("contextBar.stegaAppliesToGraphqlReads")
         }
       >
         <Switch
           checked={props.context.stega}
           onCheckedChange={(stega) => set({ stega })}
           disabled={!graphql() || props.identity.kind === "public"}
-          aria-label="Stega"
+          aria-label={t("contextBar.stega")}
         >
           <SwitchThumb />
         </Switch>
-        Stega
+        {t("contextBar.stega")}
       </span>
     </Toolbar>
   );

@@ -5,6 +5,7 @@ import { SelectField, TextField } from "@tessera/ui";
 import { graphqlLanguageSupport } from "cm6-graphql";
 import { For, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
+import { t } from "~/i18n";
 import { toAppError } from "~/lib/errors";
 
 /** The issues a VALIDATION_FAILED error lists (`details.issues`), else its message. */
@@ -101,24 +102,24 @@ export function RequestEditor(props: {
         fallback={
           <>
             <CodeField
-              label={name("Query")}
+              label={name(t("common.query"))}
               language="graphql"
               value={props.value.query ?? ""}
               onChange={(query) => set({ query })}
             />
             <CodeField
-              label={name("Variables")}
+              label={name(t("remoteUi.variables"))}
               language="json"
               value={props.value.variables ?? ""}
               onChange={(variables) => set({ variables })}
-              description='A JSON template. "{{doc.price}}" as a whole string keeps the value&apos;s type.'
+              description={t("remoteUi.aJsonTemplateAsAWhole")}
             />
           </>
         }
       >
         <div class="grid grid-cols-[minmax(7.5rem,max-content)_minmax(0,1fr)] gap-3">
           <SelectField
-            label={name("Method")}
+            label={name(t("remoteUi.method"))}
             options={[
               { value: "GET", label: "GET" },
               { value: "POST", label: "POST" },
@@ -127,7 +128,7 @@ export function RequestEditor(props: {
             onValueChange={(method) => set({ method: method === "POST" ? "POST" : "GET" })}
           />
           <TextField
-            label={name("Path")}
+            label={name(t("common.path"))}
             placeholder="/products/{{doc.sku}}"
             value={props.value.path ?? ""}
             onValueChange={(path) => set({ path })}
@@ -135,7 +136,7 @@ export function RequestEditor(props: {
         </div>
         <Show when={props.value.method === "POST"}>
           <CodeField
-            label={name("Body")}
+            label={name(t("common.body"))}
             language="json"
             value={props.value.body ?? ""}
             onChange={(body) => set({ body })}
@@ -143,9 +144,9 @@ export function RequestEditor(props: {
         </Show>
       </Show>
       <TextField
-        label={name("Result path")}
-        description="A dot path to the value, e.g. items or data.edges[].node; empty for the whole response."
-        placeholder="The whole response"
+        label={name(t("remoteUi.resultPath"))}
+        description={t("remoteUi.aDotPathToTheValue")}
+        placeholder={t("remoteUi.theWholeResponse")}
         value={props.value.resultPath ?? ""}
         onValueChange={(resultPath) => set({ resultPath })}
       />
@@ -189,7 +190,7 @@ function Scalar(props: { value: unknown }) {
         <span
           class={`font-mono ${props.value === null || props.value === undefined ? "text-muted" : "text-indigo-600 dark:text-indigo-300"}`}
         >
-          {props.value === undefined ? "null" : JSON.stringify(props.value)}
+          {props.value === undefined ? t("remoteUi.null") : JSON.stringify(props.value)}
         </span>
       }
     >
@@ -226,10 +227,10 @@ export function JsonTree(props: { value: unknown; depth?: number }) {
                         <details open={depth() < 1} class="group/tree">
                           <summary class="cursor-pointer text-muted select-none hover:text-ink">
                             {Array.isArray(item)
-                              ? `${item.length} ${item.length === 1 ? "item" : "items"}`
-                              : `${nested().length} ${nested().length === 1 ? "field" : "fields"}`}
+                              ? t("remoteUi.items", { count: item.length })
+                              : t("remoteUi.fields", { count: nested().length })}
                           </summary>
-                          <div class="mt-1 mb-1.5 border-l border-line pl-3">
+                          <div class="mt-1 mb-1.5 border-s border-line ps-3">
                             <JsonTree value={item} depth={depth() + 1} />
                           </div>
                         </details>

@@ -9,6 +9,7 @@ import {
   DrawerTitle,
 } from "@ui-sdk/solid/drawer";
 import { Show } from "solid-js";
+import { t } from "~/i18n";
 
 /**
  * A sheet from the right that something else opens: a row's ⋯ menu or a card's button. Like
@@ -28,7 +29,7 @@ export function Sheet(props: {
   children: JSX.Element;
 }) {
   return (
-    <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+    <Drawer side="end" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <Portal>
         <DrawerBackdrop />
         <DrawerContent class={`${props.wide ? "w-[36rem]" : "w-[30rem]"} max-w-[92vw] gap-0 p-0`}>
@@ -53,7 +54,9 @@ export function Sheet(props: {
               {props.children}
             </div>
             <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
-              <DrawerClose>{props.submitLabel ? "Cancel" : "Close"}</DrawerClose>
+              <DrawerClose>
+                {props.submitLabel ? t("common.cancel") : t("common.close")}
+              </DrawerClose>
               <Show when={props.submitLabel}>
                 <Button
                   type="submit"

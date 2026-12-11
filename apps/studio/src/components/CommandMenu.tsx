@@ -21,6 +21,8 @@ import {
   DialogTrigger,
 } from "@ui-sdk/solid/dialog";
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { recentEntries } from "~/lib/recent";
@@ -38,9 +40,24 @@ type Target =
 type CommandGroupKey = "content" | "create" | "pages";
 
 const COMMAND_GROUPS: { key: CommandGroupKey; label: string }[] = [
-  { key: "content", label: "Content" },
-  { key: "create", label: "Create" },
-  { key: "pages", label: "Go to" },
+  {
+    key: "content",
+    get label() {
+      return t("common.content");
+    },
+  },
+  {
+    key: "create",
+    get label() {
+      return t("common.create");
+    },
+  },
+  {
+    key: "pages",
+    get label() {
+      return t("commandMenu.goTo");
+    },
+  },
 ];
 
 interface PageCommand {
@@ -65,12 +82,14 @@ export function CommandMenu() {
         class="flex h-8 w-8 items-center justify-center gap-2 rounded-lg border-transparent bg-transparent px-0 text-[0.8125rem] font-normal text-muted shadow-none @2xl/header:w-56 @2xl/header:justify-start @2xl/header:border-line @2xl/header:bg-canvas/60 @2xl/header:px-2.5 @2xl/header:shadow-xs"
       >
         <Icon name="search" class="size-4 shrink-0" />
-        <span class="sr-only flex-1 text-left @2xl/header:not-sr-only">Search…</span>
+        <span class="sr-only flex-1 text-start @2xl/header:not-sr-only">
+          {t("commandMenu.search")}
+        </span>
         <DialogShortcut class="hidden h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-sans text-[11px] font-medium text-muted @2xl/header:inline-flex" />
       </DialogTrigger>
       <DialogBackdrop class="bg-zinc-950/25 backdrop-blur-[2px] dark:bg-black/50" />
       <DialogContent class="mt-[12vh] mb-auto w-[min(40rem,calc(100%-2rem))] max-w-none gap-0 overflow-hidden p-0 shadow-2xl ring-1 ring-black/5 dark:ring-white/5">
-        <DialogTitle class="sr-only">Command menu</DialogTitle>
+        <DialogTitle class="sr-only">{t("commandMenu.commandMenu")}</DialogTitle>
         {/* Created when the menu opens, so each opening starts from an empty search. */}
         <Show when={open()}>
           <CommandBody onDone={() => setOpen(false)} />
@@ -118,7 +137,7 @@ function CommandBody(props: { onDone: () => void }) {
             (model): PageCommand => ({
               value: `new:${model.apiId}`,
               group: "create",
-              label: `New ${model.displayName}`,
+              label: t("commandMenu.new", { displayName: model.displayName }),
               icon: "plus",
               keywords: ["create", "add", model.apiId],
               target: { page: "new", modelApiId: model.apiId },
@@ -128,7 +147,7 @@ function CommandBody(props: { onDone: () => void }) {
     {
       value: "go:schema",
       group: "pages",
-      label: "Schema",
+      label: t("common.schema"),
       icon: "database",
       keywords: ["models", "fields"],
       target: { page: "schema" },
@@ -136,7 +155,7 @@ function CommandBody(props: { onDone: () => void }) {
     {
       value: "go:assets",
       group: "pages",
-      label: "Assets",
+      label: t("common.assets"),
       icon: "image",
       keywords: ["media", "files", "images"],
       target: { page: "assets" },
@@ -144,7 +163,7 @@ function CommandBody(props: { onDone: () => void }) {
     {
       value: "go:playground",
       group: "pages",
-      label: "API playground",
+      label: t("common.apiPlayground"),
       icon: "terminal",
       keywords: ["graphql", "query"],
       target: { page: "playground" },
@@ -152,7 +171,7 @@ function CommandBody(props: { onDone: () => void }) {
     {
       value: "go:settings",
       group: "pages",
-      label: "Settings",
+      label: t("common.settings"),
       icon: "settings",
       keywords: ["members", "roles", "tokens", "locales", "webhooks"],
       target: { page: "settings" },
@@ -219,8 +238,8 @@ function CommandBody(props: { onDone: () => void }) {
       <div class="flex items-center gap-3 border-b border-line px-4">
         <Icon name="search" class="size-[18px] text-muted" />
         <CommandInput
-          aria-label="Search the project"
-          placeholder="Search entries, or jump to a page…"
+          aria-label={t("commandMenu.searchTheProject")}
+          placeholder={t("commandMenu.searchEntriesOrJumpToA")}
           class="h-14 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted"
         />
         {/* Semantic search (docs/SEMANTIC-SEARCH.md): by meaning instead of words, when it's on. */}
@@ -230,14 +249,14 @@ function CommandBody(props: { onDone: () => void }) {
             size="sm"
             class="gap-1.5 text-[0.8125rem] aria-pressed:bg-brand-soft aria-pressed:text-brand"
             aria-pressed={semantic() ? "true" : "false"}
-            title="Search by meaning instead of words"
+            title={t("commandMenu.searchByMeaningInsteadOfWords")}
             onClick={() => setSemantic(!semantic())}
           >
             <Icon name="sparkles" class="size-3.5" />
-            Semantic
+            {t("commandMenu.semantic")}
           </Button>
         </Show>
-        <Kbd>Esc</Kbd>
+        <Kbd>{t("commandMenu.esc")}</Kbd>
       </div>
       <CommandList class="max-h-[min(26rem,55vh)] scroll-py-2 overflow-y-auto p-2">
         <Show
@@ -253,7 +272,7 @@ function CommandBody(props: { onDone: () => void }) {
               fallback={
                 <p class="flex items-center gap-2 px-2.5 py-2 text-xs text-muted" role="status">
                   <SpinnerIcon class="size-3.5" />
-                  Searching entries…
+                  {t("commandMenu.searchingEntries")}
                 </p>
               }
             >
@@ -293,22 +312,27 @@ function CommandBody(props: { onDone: () => void }) {
         <span class="mb-1 flex size-10 items-center justify-center rounded-xl border border-line bg-canvas text-muted shadow-xs">
           <Icon name="search" class="size-[18px]" />
         </span>
-        <p class="text-sm font-medium">No results for “{text().trim()}”</p>
-        <p class="text-[0.8125rem] text-muted">Try an entry title, a model or a page name.</p>
+        <p class="text-sm font-medium">{t("commandMenu.noResultsFor", { text: text().trim() })}</p>
+        <p class="text-[0.8125rem] text-muted">{t("commandMenu.tryAnEntryTitleAModel")}</p>
       </CommandEmpty>
       <div class="flex h-10 shrink-0 items-center gap-4 border-t border-line bg-canvas/50 px-4 text-xs text-muted">
         <span class="flex items-center gap-1.5">
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd>
-          to navigate
+          <Trans
+            message="commandMenu.toNavigate"
+            tags={{
+              kbd: (children) => <Kbd>{children}</Kbd>,
+              kbd2: (children) => <Kbd>{children}</Kbd>,
+            }}
+          />
         </span>
         <span class="flex items-center gap-1.5">
-          <Kbd>↵</Kbd>
-          to open
+          <Trans message="commandMenu.toOpen" tags={{ kbd: (children) => <Kbd>{children}</Kbd> }} />
         </span>
-        <span class="ml-auto flex items-center gap-1.5">
-          <Kbd>Esc</Kbd>
-          to close
+        <span class="ms-auto flex items-center gap-1.5">
+          <Trans
+            message="commandMenu.escToClose"
+            tags={{ kbd: (children) => <Kbd>{children}</Kbd> }}
+          />
         </span>
       </div>
     </Command>
@@ -353,14 +377,14 @@ function EntryItems(props: {
                 modelApiId: entry.modelApiId,
                 entryId: entry.id,
               })}
-              label={entry.title ?? "Untitled"}
+              label={entry.title ?? t("common.untitled")}
               class={ITEM}
             >
               <CommandItemIcon class={ITEM_ICON}>
                 <Icon name={props.icon} class="size-3.5" />
               </CommandItemIcon>
               <span class={`min-w-0 flex-1 truncate ${entry.title ? "" : "text-muted italic"}`}>
-                {entry.title ?? "Untitled"}
+                {entry.title ?? t("common.untitled")}
               </span>
               <span class="shrink-0 rounded-md bg-zinc-100 px-1.5 text-[11px] leading-5 text-muted dark:bg-white/5">
                 {modelName(entry.modelApiId)}
@@ -411,14 +435,14 @@ function SavedEntryList(props: { starred: readonly Id<"entries">[]; remember: Re
   return (
     <>
       <EntryItems
-        label="Starred"
+        label={t("commandMenu.starred")}
         icon="star"
         prefix="starred"
         entries={pick(props.starred)}
         remember={props.remember}
       />
       <EntryItems
-        label="Recent"
+        label={t("commandMenu.recent")}
         icon="clock"
         prefix="recent"
         entries={pick(recent)}
@@ -454,7 +478,7 @@ function FoundEntries(props: {
   );
   return (
     <EntryItems
-      label="Entries"
+      label={t("common.entries")}
       icon="fileText"
       prefix="found"
       entries={results.data}
@@ -495,12 +519,12 @@ function SemanticEntries(props: {
       when={!results.isError}
       fallback={
         <p class="px-2.5 py-2 text-xs text-muted" role="status">
-          Semantic search failed: {toAppError(results.error).message}
+          {t("commandMenu.semanticSearchFailed", { message: toAppError(results.error).message })}
         </p>
       }
     >
       <EntryItems
-        label="Closest in meaning"
+        label={t("commandMenu.closestInMeaning")}
         icon="sparkles"
         prefix="semantic"
         entries={results.data ?? []}

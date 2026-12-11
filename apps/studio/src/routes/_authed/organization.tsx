@@ -12,6 +12,7 @@ import { RowsSkeleton } from "~/components/settings/parts";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 
 export const Route = createFileRoute("/_authed/organization")({
@@ -25,12 +26,12 @@ function OrganizationPage() {
     <AppShell
       header={<BrandHeader />}
       navigation={<ProjectsGroup />}
-      breadcrumbs={<Breadcrumbs crumbs={[{ label: "Organization" }]} />}
+      breadcrumbs={<Breadcrumbs crumbs={[{ label: t("organization.organization") }]} />}
     >
       <Page>
         <PageHeader
-          title="Organization"
-          description="Sign-in, provisioning and people for this whole Tessera install."
+          title={t("organization.organization")}
+          description={t("organization.signInProvisioningAndPeopleFor")}
         />
         <Loading fallback={<RowsSkeleton rows={4} />}>
           <OrganizationSections />
@@ -49,8 +50,8 @@ function OrganizationSections() {
         <Card flush>
           <EmptyState
             icon="shield"
-            title="For instance owners and admins"
-            description="Ask an owner of this install if you need single sign-on, provisioning or member changes."
+            title={t("organization.forInstanceOwnersAndAdmins")}
+            description={t("organization.askAnOwnerOfThisInstall")}
           />
         </Card>
       }

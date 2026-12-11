@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 import { ExternalSearchCard } from "./ExternalSearchCard";
 import { SettingsSection } from "./parts";
@@ -9,8 +10,10 @@ export function SearchSection() {
   return (
     <SettingsSection
       id="search"
-      title="Search"
-      description={`How ${workspace().environment.displayName}'s content is found beyond full-text search: by meaning, with embeddings, and in external search engines fed by the change feed.`}
+      title={t("common.search")}
+      description={t("searchSection.howSContentIsFoundBeyond", {
+        displayName: workspace().environment.displayName,
+      })}
     >
       <SemanticSearchCard />
       <ExternalSearchCard

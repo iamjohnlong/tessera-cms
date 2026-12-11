@@ -8,6 +8,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { getVersion, sendableSteps } from "prosemirror-collab";
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import type { CoEditing } from "~/components/entries/liveEditing";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -47,7 +48,7 @@ const RemoteCursors = Extension.create({
             return DecorationSet.create(
               tr.doc,
               cursors.flatMap((cursor) => {
-                const name = cursor.username ?? "Someone";
+                const name = cursor.username ?? t("common.someone");
                 let hash = 0;
                 for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
                 const color = CARET_COLORS[Math.abs(hash) % CARET_COLORS.length] ?? "#6366f1";

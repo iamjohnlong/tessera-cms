@@ -1,5 +1,6 @@
 import { Icon } from "@tessera/ui";
 import { For, Show } from "solid-js";
+import { locale, t } from "~/i18n";
 import type { AssetView } from "./AssetThumb";
 
 /** `0.004` as `1/250 s`, `2` as `2 s`. */
@@ -13,7 +14,7 @@ const exposureText = (seconds: number) =>
 function takenText(takenAt: string): string {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})([+-]\d{2}:\d{2})?$/.exec(takenAt);
   if (!match) return takenAt;
-  const text = new Date(`${match[1]}Z`).toLocaleString(undefined, {
+  const text = new Date(`${match[1]}Z`).toLocaleString(locale(), {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "UTC",
@@ -38,21 +39,23 @@ export function PhotoMetadata(props: { asset: AssetView }) {
       exif.exposureTime !== undefined ? exposureText(exif.exposureTime) : null,
       exif.fNumber !== undefined ? `f/${exif.fNumber}` : null,
       exif.iso !== undefined ? `ISO ${exif.iso}` : null,
-      exif.focalLength !== undefined ? `${exif.focalLength} mm` : null,
+      exif.focalLength !== undefined
+        ? t("photoMetadata.mm", { focalLength: exif.focalLength })
+        : null,
     ]
       .filter((part) => part !== null)
       .join(" · ");
     return [
-      ["Camera", camera],
-      ["Lens", exif.lens],
-      ["Exposure", exposure || undefined],
-      ["Taken", exif.takenAt ? takenText(exif.takenAt) : undefined],
+      [t("photoMetadata.camera"), camera],
+      [t("photoMetadata.lens"), exif.lens],
+      [t("photoMetadata.exposure"), exposure || undefined],
+      [t("photoMetadata.taken"), exif.takenAt ? takenText(exif.takenAt) : undefined],
     ].filter((row): row is [string, string] => row[1] !== undefined);
   };
 
   return (
     <Show when={props.asset.exif || props.asset.transformLimit || props.asset.locationCheck}>
-      <section aria-label="Photo details" class="flex flex-col gap-2.5">
+      <section aria-label={t("photoMetadata.photoDetails")} class="flex flex-col gap-2.5">
         {/* Images aren't served until the server has removed their location (AST-02). */}
         <Show when={props.asset.locationCheck}>
           {(check) => (
@@ -67,8 +70,8 @@ export function PhotoMetadata(props: { asset: AssetView }) {
               <Icon name="mapPin" class="mt-px size-3.5 shrink-0" />
               <span>
                 {check() === "failed"
-                  ? (props.asset.locationCheckError ?? "The location check failed.")
-                  : "Checking the photo for a location. The file is shared once that's done."}
+                  ? (props.asset.locationCheckError ?? t("photoMetadata.theLocationCheckFailed"))
+                  : t("photoMetadata.checkingThePhotoForALocation")}
               </span>
             </p>
           )}
@@ -76,7 +79,7 @@ export function PhotoMetadata(props: { asset: AssetView }) {
         <Show when={props.asset.exif}>
           {(exif) => (
             <>
-              <h3 class="m-0 text-[0.8125rem] font-semibold">Photo</h3>
+              <h3 class="m-0 text-[0.8125rem] font-semibold">{t("photoMetadata.photo")}</h3>
               <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[0.8125rem]">
                 <For each={rows()}>
                   {([term, value]) => (
@@ -88,17 +91,17 @@ export function PhotoMetadata(props: { asset: AssetView }) {
                     </>
                   )}
                 </For>
-                <dt class="text-muted">Location</dt>
+                <dt class="text-muted">{t("photoMetadata.location")}</dt>
                 <dd class="m-0 min-w-0">
                   <Show
                     when={exif().gps}
                     fallback={
                       <span class="text-muted">
                         {exif().gpsRemoved
-                          ? "Removed on upload"
+                          ? t("photoMetadata.removedOnUpload")
                           : exif().gpsInFile
-                            ? "In the file; it couldn't be removed"
-                            : "None"}
+                            ? t("photoMetadata.inTheFileItCouldntBe")
+                            : t("common.none")}
                       </span>
                     }
                   >
@@ -126,7 +129,9 @@ export function PhotoMetadata(props: { asset: AssetView }) {
           {(limit) => (
             <p class="m-0 flex items-start gap-1.5 text-xs text-muted">
               <Icon name="image" class="mt-px size-3.5 shrink-0" />
-              <span>Resized versions serve the original as it is. {limit()}.</span>
+              <span>
+                {t("photoMetadata.resizedVersionsServeTheOriginalAs", { limit: limit() })}
+              </span>
             </p>
           )}
         </Show>

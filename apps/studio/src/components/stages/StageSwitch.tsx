@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 import { StageDot, SYSTEM_STAGES } from "./stageParts";
 
@@ -31,7 +32,7 @@ export function StageSwitch(props: { value: string; onChange: (stage: string) =>
       when={stages().length > SEGMENTED_MAX}
       fallback={
         <SegmentedControl<string>
-          aria-label="Stage"
+          aria-label={t("common.stage")}
           value={props.value}
           onValueChange={(stage) => {
             if (stage) props.onChange(stage);
@@ -60,7 +61,11 @@ export function StageSwitch(props: { value: string; onChange: (stage: string) =>
           stages().find((stage) => stage.apiId === apiId)?.displayName ?? apiId
         }
       >
-        <SelectTrigger aria-label="Stage" title="Stage" class="min-w-0 gap-1.5 px-2.5">
+        <SelectTrigger
+          aria-label={t("common.stage")}
+          title={t("common.stage")}
+          class="min-w-0 gap-1.5 px-2.5"
+        >
           <StageDot
             color={stages().find((stage) => stage.apiId === props.value)?.color ?? "#71717a"}
           />

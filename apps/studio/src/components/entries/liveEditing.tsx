@@ -10,6 +10,7 @@ import {
 } from "@tessera/core";
 import { Icon } from "@tessera/ui";
 import { createContext, createEffect, createMemo, createSignal, Show, snapshot } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import type { EntryView } from "./EntryEditor";
 import { componentByApiId, type FormValues, toData, toFormValue, toFormValues } from "./formValues";
@@ -443,15 +444,17 @@ export function RemoteEditBadge(props: { entryId: Id<"entries">; mark: RemoteEdi
           role="status"
           title={
             mark().conflict
-              ? `${name() ?? "Someone"} changed this field while you were editing it. Your version is kept and replaces theirs (the last save wins).`
-              : `${name() ?? "Someone"} changed this field just now`
+              ? t("liveEditing.changedThisFieldWhileYouWere", {
+                  name: name() ?? t("common.someone"),
+                })
+              : t("liveEditing.changedThisFieldJustNow", { name: name() ?? t("common.someone") })
           }
           class={`inline-flex items-center gap-1 text-xs ${
             mark().conflict ? "text-amber-700 dark:text-amber-300" : "text-muted"
           }`}
         >
           <Icon name={mark().conflict ? "zap" : "history"} class="size-3" />
-          {name() ? `Updated by ${name()}` : "Updated just now"}
+          {name() ? t("liveEditing.updatedBy", { name: name() }) : t("liveEditing.updatedJustNow")}
         </span>
       )}
     </Show>

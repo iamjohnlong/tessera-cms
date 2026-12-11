@@ -15,6 +15,7 @@ import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -78,9 +79,11 @@ export function TranslationReview(props: {
     ),
   );
   const providerOptions = () => [
-    { value: "ai", label: "AI model" },
+    { value: "ai", label: t("translationReview.aiModel") },
     ...(providers.data?.deepl ? [{ value: "deepl", label: "DeepL" }] : []),
-    ...(providers.data?.google ? [{ value: "google", label: "Google Translate" }] : []),
+    ...(providers.data?.google
+      ? [{ value: "google", label: t("translationReview.googleTranslate") }]
+      : []),
     ...(providers.data?.connectors ?? []).map((connector) => ({
       value: `webhook:${connector._id}`,
       label: connector.name,
@@ -104,17 +107,18 @@ export function TranslationReview(props: {
           <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
             <DialogTitle class="flex items-center gap-2 text-base font-semibold">
               <Icon name="sparkles" class="size-4 text-brand" />
-              Translate from {languageOf(props.sourceLocale)} into {languageOf(props.targetLocale)}
+              {t("translationReview.translateFromInto", {
+                language: languageOf(props.sourceLocale),
+                language2: languageOf(props.targetLocale),
+              })}
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
-              Suggestions follow the glossary (Settings → Locales) and the brand kit (Settings →
-              Brand kit). Accept the ones to use; nothing changes until you apply them. Approved
-              translations in the translation memory are used first.
+              {t("translationReview.suggestionsFollowTheGlossarySettingsLocales")}
             </DialogDescription>
             <Show when={providerOptions().length > 1}>
               <div class="mt-2 max-w-60">
                 <SelectField
-                  label="Translate with"
+                  label={t("translationReview.translateWith")}
                   options={providerOptions()}
                   value={provider()}
                   onValueChange={(value) => value && setProvider(value)}
@@ -172,7 +176,10 @@ function ReviewBody(
           </Match>
           <Match when={results()}>
             {(list) => (
-              <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Fields">
+              <ul
+                class="m-0 flex list-none flex-col divide-y divide-line p-0"
+                aria-label={t("common.fields")}
+              >
                 <For each={list()}>
                   {(result) => {
                     const field = fieldOf(result.apiId);
@@ -184,43 +191,47 @@ function ReviewBody(
                             <div class="flex items-center gap-2">
                               <span class="text-sm font-medium">{def().displayName}</span>
                               <Show when={result.fromMemory}>
-                                <Badge tone="success">From translation memory</Badge>
+                                <Badge tone="success">
+                                  {t("translationReview.fromTranslationMemory")}
+                                </Badge>
                               </Show>
                               <Show
                                 when={result.suggestion !== null}
                                 fallback={
-                                  <span class="ml-auto text-xs text-muted">
+                                  <span class="ms-auto text-xs text-muted">
                                     {result.source === null
-                                      ? "Nothing to translate"
-                                      : "No suggestion"}
+                                      ? t("translationReview.nothingToTranslate")
+                                      : t("translationReview.noSuggestion")}
                                   </span>
                                 }
                               >
                                 <fieldset
-                                  class="m-0 ml-auto flex shrink-0 rounded-md border-0 p-0 ring-1 ring-line ring-inset"
-                                  aria-label={`${def().displayName} translation`}
+                                  class="m-0 ms-auto flex shrink-0 rounded-md border-0 p-0 ring-1 ring-line ring-inset"
+                                  aria-label={t("translationReview.translation", {
+                                    displayName: def().displayName,
+                                  })}
                                 >
                                   <button
                                     type="button"
                                     aria-pressed={isAccepted() ? "true" : "false"}
-                                    class="inline-flex h-7 items-center gap-1 rounded-l-md px-2.5 text-xs font-medium text-muted transition-colors aria-pressed:bg-brand-soft aria-pressed:text-brand"
+                                    class="inline-flex h-7 items-center gap-1 rounded-s-md px-2.5 text-xs font-medium text-muted transition-colors aria-pressed:bg-brand-soft aria-pressed:text-brand"
                                     onClick={() =>
                                       setAccepted({ ...accepted(), [result.apiId]: true })
                                     }
                                   >
                                     <Icon name="check" class="size-3" />
-                                    Accept
+                                    {t("translationReview.accept")}
                                   </button>
                                   <button
                                     type="button"
                                     aria-pressed={isAccepted() ? "false" : "true"}
-                                    class="inline-flex h-7 items-center gap-1 rounded-r-md px-2.5 text-xs font-medium text-muted transition-colors aria-pressed:bg-canvas aria-pressed:text-ink"
+                                    class="inline-flex h-7 items-center gap-1 rounded-e-md px-2.5 text-xs font-medium text-muted transition-colors aria-pressed:bg-canvas aria-pressed:text-ink"
                                     onClick={() =>
                                       setAccepted({ ...accepted(), [result.apiId]: false })
                                     }
                                   >
                                     <Icon name="x" class="size-3" />
-                                    Reject
+                                    {t("translationReview.reject")}
                                   </button>
                                 </fieldset>
                               </Show>
@@ -244,7 +255,9 @@ function ReviewBody(
                                   <Show when={result.suggestion !== null}>
                                     <div class="flex min-w-0 flex-col gap-1">
                                       <span class="text-xs text-muted">
-                                        {props.languageOf(props.targetLocale)} · suggestion
+                                        {t("translationReview.suggestion", {
+                                          language: props.languageOf(props.targetLocale),
+                                        })}
                                       </span>
                                       <div
                                         class={`rounded-lg px-3 py-2 ring-1 ring-inset transition-opacity ${
@@ -311,19 +324,18 @@ function ReviewBody(
           <Match when>
             <p class="m-0 flex items-center gap-2 px-5 py-6 text-sm text-muted" role="status">
               <SpinnerIcon class="size-3.5 text-brand" />
-              Translating{" "}
-              {props.fieldApiIds.length === 1 ? "1 field" : `${props.fieldApiIds.length} fields`}…
+              {t("translationReview.translating", { count: props.fieldApiIds.length })}
             </p>
           </Match>
         </Switch>
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
         <Show when={results()}>
-          <span class="mr-auto text-xs text-muted">
-            {chosen().length} of {usable().length} accepted
+          <span class="me-auto text-xs text-muted">
+            {t("translationReview.ofAccepted", { count: chosen().length, count2: usable().length })}
           </span>
         </Show>
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button
           variant="solid"
           disabled={chosen().length === 0}
@@ -376,7 +388,7 @@ function ReviewBody(
                 targetLocale: props.targetLocale,
                 texts: texts.slice(0, 200),
               }).catch((cause: unknown) =>
-                toast("The translations weren't remembered", {
+                toast(t("translationReview.theTranslationsWerentRemembered"), {
                   description: toAppError(cause).message,
                 }),
               );
@@ -384,7 +396,7 @@ function ReviewBody(
             props.onOpenChange(false);
           }}
         >
-          {chosen().length === 1 ? "Apply 1 translation" : `Apply ${chosen().length} translations`}
+          {t("translationReview.applyTranslations", { count: chosen().length })}
         </Button>
       </footer>
     </>

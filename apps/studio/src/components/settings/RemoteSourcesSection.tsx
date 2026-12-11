@@ -26,6 +26,7 @@ import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { issuesOf } from "~/components/remote/remoteUi";
 import { IssueList } from "~/components/schema/schemaEdit";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -45,9 +46,9 @@ type Source = FunctionReturnType<typeof api.remoteSources.list>[number];
 
 /** A duration in seconds as short text: "Off", "45 s", "5 min", "2 h", "1 d". */
 export function formatSeconds(seconds: number): string {
-  if (seconds === 0) return "Off";
+  if (seconds === 0) return t("common.off");
   if (seconds < 60) return `${seconds} s`;
-  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 3600) return t("remoteSourcesSection.min", { value: Math.round(seconds / 60) });
   if (seconds < 86_400) return `${Math.round(seconds / 3600)} h`;
   return `${Math.round(seconds / 86_400)} d`;
 }
@@ -70,41 +71,44 @@ export function RemoteSourcesSection() {
 
   const onDelete = async (source: Source) => {
     const confirmed = await confirm({
-      title: `Delete ${source.name}?`,
-      description:
-        "Its secrets, cached responses and debug log are removed. Fields that read it must be deleted first.",
-      action: "Delete source",
+      title: t("remoteSourcesSection.delete", { name: source.name }),
+      description: t("remoteSourcesSection.itsSecretsCachedResponsesAndDebug"),
+      action: t("remoteSourcesSection.deleteSource"),
     });
     if (!confirmed) return;
     try {
       await remove({ id: source._id });
-      toast("Remote source deleted", { description: source.name });
+      toast(t("remoteSourcesSection.remoteSourceDeleted"), { description: source.name });
     } catch (error) {
-      toast("Couldn't delete the source", { description: toAppError(error).message });
+      toast(t("remoteSourcesSection.couldntDeleteTheSource"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   const onClearCache = async (source: Source) => {
     try {
       const count = await clearCache({ id: source._id });
-      toast("Cache cleared", {
-        description: `${count} cached ${count === 1 ? "response" : "responses"} of ${source.name} removed.`,
+      toast(t("remoteSourcesSection.cacheCleared"), {
+        description: t("remoteSourcesSection.cachedOfRemoved", { count, name: source.name }),
       });
     } catch (error) {
-      toast("Couldn't clear the cache", { description: toAppError(error).message });
+      toast(t("remoteSourcesSection.couldntClearTheCache"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <SettingsSection
       id="remote-sources"
-      title="Remote sources"
-      description="REST and GraphQL APIs your content reads from: remote fields, external references and top-level Query fields."
+      title={t("remoteSourcesSection.remoteSources")}
+      description={t("remoteSourcesSection.restAndGraphqlApisYourContent")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <Button variant="solid" onClick={() => setAdding(true)}>
             <Icon name="plus" class="size-4" />
-            Add source
+            {t("remoteSourcesSection.addSource")}
           </Button>
         </Show>
       }
@@ -116,12 +120,12 @@ export function RemoteSourcesSection() {
             fallback={
               <EmptyState
                 icon="database"
-                title="No remote sources yet"
-                description="Connect a product catalog, a pricing API or any REST or GraphQL service, then add remote fields and external references to your models."
+                title={t("remoteSourcesSection.noRemoteSourcesYet")}
+                description={t("remoteSourcesSection.connectAProductCatalogAPricing")}
                 action={
                   <Show when={canWrite()}>
                     <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-                      Add source
+                      {t("remoteSourcesSection.addSource")}
                     </Button>
                   </Show>
                 }
@@ -129,18 +133,25 @@ export function RemoteSourcesSection() {
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Remote sources">
+              <table
+                class={tableClasses.table}
+                aria-label={t("remoteSourcesSection.remoteSources")}
+              >
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Source</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Host</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
-                      Type prefix
+                    <th class={tableClasses.headCell}>{t("common.source")}</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("remoteSourcesSection.host")}
                     </th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Cache</th>
-                    <th class={tableClasses.headCell}>Status</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                      {t("remoteSourcesSection.typePrefix")}
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                      {t("remoteSourcesSection.cache")}
+                    </th>
+                    <th class={tableClasses.headCell}>{t("common.status")}</th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -166,10 +177,13 @@ export function RemoteSourcesSection() {
                               <div class="flex min-w-0 flex-col">
                                 <span class="truncate font-medium">{source.name}</span>
                                 <span class="truncate text-xs text-muted">
-                                  {source.kind === "graphql" ? "GraphQL" : "REST"}
-                                  {source.preset ? ` · ${source.preset} preset` : ""} ·{" "}
-                                  {source.types.length}{" "}
-                                  {source.types.length === 1 ? "type" : "types"}
+                                  {t("remoteSourcesSection.types", {
+                                    value: source.kind === "graphql" ? "GraphQL" : "REST",
+                                    value2: source.preset
+                                      ? t("remoteSourcesSection.preset", { preset: source.preset })
+                                      : "",
+                                    count: source.types.length,
+                                  })}
                                 </span>
                               </div>
                             </div>
@@ -191,9 +205,13 @@ export function RemoteSourcesSection() {
                             <div class="flex items-center gap-2">
                               <Show
                                 when={source.debug}
-                                fallback={<Badge tone="success">Ready</Badge>}
+                                fallback={
+                                  <Badge tone="success">{t("remoteSourcesSection.ready")}</Badge>
+                                }
                               >
-                                <Badge tone="warning">Debug logging</Badge>
+                                <Badge tone="warning">
+                                  {t("remoteSourcesSection.debugLogging")}
+                                </Badge>
                               </Show>
                               <span class="text-xs text-muted">
                                 <RelativeTime time={source.updatedAt} />
@@ -207,34 +225,42 @@ export function RemoteSourcesSection() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    aria-label={`Edit remote source ${source.name}`}
+                                    aria-label={t("remoteSourcesSection.editRemoteSource", {
+                                      name: source.name,
+                                    })}
                                     onClick={() => setEditing(source._id)}
                                   >
-                                    Edit
+                                    {t("common.edit")}
                                   </Button>
                                 </div>
-                                <RowMenu label={`Actions for remote source ${source.name}`}>
+                                <RowMenu
+                                  label={t("remoteSourcesSection.actionsForRemoteSource", {
+                                    name: source.name,
+                                  })}
+                                >
                                   <MenuItem onSelect={() => setEditing(source._id)}>
                                     <MenuItemIcon>
                                       <Icon name="pencil" class="size-4" />
                                     </MenuItemIcon>
-                                    Edit source
+                                    {t("remoteSourcesSection.editSource")}
                                   </MenuItem>
                                   <MenuItem onSelect={() => void onClearCache(source)}>
                                     <MenuItemIcon>
                                       <Icon name="history" class="size-4" />
                                     </MenuItemIcon>
-                                    Clear cache
+                                    {t("remoteSourcesSection.clearCache")}
                                   </MenuItem>
                                   <MenuItem
                                     destructive
-                                    aria-label={`Delete remote source ${source.name}`}
+                                    aria-label={t("remoteSourcesSection.deleteRemoteSource", {
+                                      name: source.name,
+                                    })}
                                     onSelect={() => void onDelete(source)}
                                   >
                                     <MenuItemIcon>
                                       <Icon name="trash" class="size-4" />
                                     </MenuItemIcon>
-                                    Delete source
+                                    {t("remoteSourcesSection.deleteSource")}
                                   </MenuItem>
                                 </RowMenu>
                               </div>
@@ -286,13 +312,17 @@ const BLANK_CHOICES = [
   {
     id: "rest",
     name: "REST",
-    description: "JSON over HTTP: you describe the responses in SDL.",
+    get description() {
+      return t("remoteSourcesSection.jsonOverHttpYouDescribeThe");
+    },
     icon: "database",
   },
   {
     id: "graphql",
     name: "GraphQL",
-    description: "Any GraphQL endpoint; import its types by introspection.",
+    get description() {
+      return t("remoteSourcesSection.anyGraphqlEndpointImportItsTypes");
+    },
     icon: "braces",
   },
 ] as const;
@@ -320,7 +350,9 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
         ...(chosen ? { preset: chosen.id, inputs: inputs() } : {}),
         ...(name().trim() ? { name: name().trim() } : {}),
       });
-      toast("Remote source added", { description: name().trim() || chosen?.name });
+      toast(t("remoteSourcesSection.remoteSourceAdded"), {
+        description: name().trim() || chosen?.name,
+      });
       props.onCreated(id);
     } catch (error) {
       setIssues(issuesOf(error));
@@ -330,7 +362,7 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
   };
 
   const optionClass =
-    "flex items-start gap-3 rounded-lg border border-line bg-surface p-3 text-left shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas/60 focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand dark:hover:border-zinc-700";
+    "flex items-start gap-3 rounded-lg border border-line bg-surface p-3 text-start shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas/60 focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand dark:hover:border-zinc-700";
 
   return (
     <form
@@ -341,14 +373,18 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
       }}
     >
       <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
-        <DialogTitle class="text-base font-semibold">Add remote source</DialogTitle>
+        <DialogTitle class="text-base font-semibold">
+          {t("remoteSourcesSection.addRemoteSource")}
+        </DialogTitle>
         <DialogDescription class="text-[0.8125rem] text-muted">
-          Start blank or from a commerce preset. Everything a preset fills in stays editable.
+          {t("remoteSourcesSection.startBlankOrFromACommerce")}
         </DialogDescription>
       </header>
       <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
         <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend class="mb-2 text-xs font-medium text-muted">Blank</legend>
+          <legend class="mb-2 text-xs font-medium text-muted">
+            {t("remoteSourcesSection.blank")}
+          </legend>
           <div class="grid grid-cols-2 gap-2">
             <For each={BLANK_CHOICES}>
               {(option) => (
@@ -371,7 +407,9 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
           </div>
         </fieldset>
         <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend class="mb-2 text-xs font-medium text-muted">Presets</legend>
+          <legend class="mb-2 text-xs font-medium text-muted">
+            {t("remoteSourcesSection.presets")}
+          </legend>
           <Loading fallback={<RowsSkeleton rows={2} />}>
             <div class="grid grid-cols-3 gap-2">
               <For each={presets.data}>
@@ -392,9 +430,12 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
         </fieldset>
         <div class="flex flex-col gap-3 border-t border-line pt-4">
           <TextField
-            label="Name"
+            label={t("common.name")}
             placeholder={
-              preset()?.name ?? (choice() === "graphql" ? "GraphQL source" : "REST source")
+              preset()?.name ??
+              (choice() === "graphql"
+                ? t("remoteSourcesSection.graphqlSource")
+                : t("remoteSourcesSection.restSource"))
             }
             value={name()}
             onValueChange={setName}
@@ -416,7 +457,9 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
                   >
                     <PasswordField
                       label={input.label}
-                      description={`Stored sealed as the secret "${input.name}"; it can't be read back.`}
+                      description={t("remoteSourcesSection.storedSealedAsTheSecretIt", {
+                        name: input.name,
+                      })}
                       autocomplete="new-password"
                       value={inputs()[input.name] ?? ""}
                       onValueChange={(value) => setInputs({ ...inputs(), [input.name]: value })}
@@ -430,9 +473,9 @@ function AddSourceBody(props: { onCreated: (id: Id<"remoteSources">) => void }) 
         <IssueList issues={issues()} />
       </div>
       <footer class="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button type="submit" variant="solid" disabled={busy()}>
-          Add source
+          {t("remoteSourcesSection.addSource")}
         </Button>
       </footer>
     </form>

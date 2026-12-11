@@ -19,6 +19,8 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, Errored, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
@@ -49,25 +51,58 @@ const PROVIDERS: { value: Provider; label: string }[] = [
 const URL_PLACEHOLDERS: Record<Provider, string> = {
   meilisearch: "https://search.example.com",
   typesense: "https://xyz.a1.typesense.net",
-  algolia: "Optional: a proxy in front of Algolia",
+  get algolia() {
+    return t("externalSearchCard.optionalAProxyInFrontOf");
+  },
 };
 
 const STATES: Record<
   string,
   { label: string; tone: "success" | "danger" | "warning" | "info" | "neutral" }
 > = {
-  synced: { label: "In sync", tone: "success" },
-  syncing: { label: "Syncing", tone: "info" },
-  reindexing: { label: "Reindexing", tone: "info" },
-  retrying: { label: "Retrying", tone: "danger" },
-  off: { label: "Paused", tone: "neutral" },
+  synced: {
+    get label() {
+      return t("externalSearchCard.inSync");
+    },
+    tone: "success",
+  },
+  syncing: {
+    get label() {
+      return t("externalSearchCard.syncing");
+    },
+    tone: "info",
+  },
+  reindexing: {
+    get label() {
+      return t("externalSearchCard.reindexing");
+    },
+    tone: "info",
+  },
+  retrying: {
+    get label() {
+      return t("common.retrying");
+    },
+    tone: "danger",
+  },
+  off: {
+    get label() {
+      return t("externalSearchCard.paused");
+    },
+    tone: "neutral",
+  },
 };
 
 /** What a synced field becomes in the engine (lib/searchMapping.ts in the backend). */
 const ROLE_HINTS: Record<string, string> = {
-  text: "searchable text",
-  facet: "facet and filter",
-  number: "range filter and sort",
+  get text() {
+    return t("externalSearchCard.searchableText");
+  },
+  get facet() {
+    return t("externalSearchCard.facetAndFilter");
+  },
+  get number() {
+    return t("externalSearchCard.rangeFilterAndSort");
+  },
 };
 
 /** The form: keys are only ever typed in, never shown; `clear…` removes a stored one. */
@@ -122,9 +157,11 @@ export function ExternalSearchCard(props: {
     // A failing read shows here instead of taking down the whole Settings page.
     <Errored
       fallback={(error) => (
-        <Card title="External search engine">
+        <Card title={t("externalSearchCard.externalSearchEngine")}>
           <p role="alert" class="text-[0.8125rem] text-muted">
-            Couldn't load the search engine settings: {toAppError(error()).message}
+            {t("externalSearchCard.couldntLoadTheSearchEngineSettings", {
+              message: toAppError(error()).message,
+            })}
           </p>
         </Card>
       )}
@@ -158,24 +195,27 @@ function ExternalSearch(props: {
   const onReindex = async () => {
     try {
       await reindex({ environmentId: props.environmentId });
-      toast("Reindex started", { description: "The indexes are emptied and filled again." });
+      toast(t("externalSearchCard.reindexStarted"), {
+        description: t("externalSearchCard.theIndexesAreEmptiedAndFilled"),
+      });
     } catch (error) {
-      toast("Couldn't start the reindex", { description: toAppError(error).message });
+      toast(t("externalSearchCard.couldntStartTheReindex"), {
+        description: toAppError(error).message,
+      });
     }
   };
   const onRemove = async () => {
     const confirmed = await confirm({
-      title: "Disconnect the search engine?",
-      description:
-        "Tessera stops syncing and forgets the keys. The engine keeps its indexes and documents; delete them there.",
-      action: "Disconnect",
+      title: t("externalSearchCard.disconnectTheSearchEngine"),
+      description: t("externalSearchCard.tesseraStopsSyncingAndForgetsThe"),
+      action: t("externalSearchCard.disconnect"),
     });
     if (!confirmed) return;
     try {
       await remove({ environmentId: props.environmentId });
-      toast("Search engine disconnected");
+      toast(t("externalSearchCard.searchEngineDisconnected"));
     } catch (error) {
-      toast("Couldn't disconnect", { description: toAppError(error).message });
+      toast(t("externalSearchCard.couldntDisconnect"), { description: toAppError(error).message });
     }
   };
 
@@ -183,8 +223,8 @@ function ExternalSearch(props: {
     <div class="flex flex-col gap-5">
       <Show when={props.saved.config && props.saved.status}>
         <Card
-          title="External search engine"
-          description="Content is copied to your engine as it changes."
+          title={t("externalSearchCard.externalSearchEngine")}
+          description={t("externalSearchCard.contentIsCopiedToYourEngine")}
           actions={
             <Show when={canWrite()}>
               <Button
@@ -193,18 +233,18 @@ function ExternalSearch(props: {
                 onClick={() => void onReindex()}
               >
                 <Icon name="history" class="size-4" />
-                Reindex now
+                {t("externalSearchCard.reindexNow")}
               </Button>
-              <RowMenu label="More search engine actions">
+              <RowMenu label={t("externalSearchCard.moreSearchEngineActions")}>
                 <MenuItem
                   destructive
-                  data-agent-confirm="Stops syncing and forgets the engine's keys"
+                  data-agent-confirm={t("externalSearchCard.stopsSyncingAndForgetsTheEngines")}
                   onSelect={() => void onRemove()}
                 >
                   <MenuItemIcon>
                     <Icon name="trash" class="size-4" />
                   </MenuItemIcon>
-                  Disconnect
+                  {t("externalSearchCard.disconnect")}
                 </MenuItem>
               </RowMenu>
             </Show>
@@ -223,13 +263,13 @@ function ExternalSearch(props: {
         />
       </Show>
       <Show when={(props.saved.status?.errors.length ?? 0) > 0}>
-        <Card title="Recent sync errors" flush>
+        <Card title={t("externalSearchCard.recentSyncErrors")} flush>
           <div class={tableClasses.scroller}>
-            <table class={tableClasses.table} aria-label="Recent sync errors">
+            <table class={tableClasses.table} aria-label={t("externalSearchCard.recentSyncErrors")}>
               <thead class={tableClasses.head}>
                 <tr>
-                  <th class={tableClasses.headCell}>When</th>
-                  <th class={tableClasses.headCell}>Error</th>
+                  <th class={tableClasses.headCell}>{t("common.when")}</th>
+                  <th class={tableClasses.headCell}>{t("common.error")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -261,53 +301,72 @@ function ExternalSearch(props: {
 function SyncStatus(props: { saved: Settings; projectSlug: string }) {
   const status = () => props.saved.status;
   const config = () => props.saved.config;
-  const state = () => STATES[status()?.state ?? "off"] ?? { label: "Unknown", tone: "neutral" };
+  const state = () =>
+    STATES[status()?.state ?? "off"] ?? { label: t("externalSearchCard.unknown"), tone: "neutral" };
   const proxyUrl = (site: string) => `${site}/rest/v1/search?project=${props.projectSlug}&q=`;
   return (
     <dl class="m-0 divide-y divide-line">
-      <DetailRow label="Status">
+      <DetailRow label={t("common.status")}>
         <Badge tone={state().tone}>{state().label}</Badge>
         <Show when={status()?.reindex}>
           {(reindex) => (
             <span class="text-xs text-muted">
-              {reindex().documents} documents sent · step{" "}
-              {Math.min(reindex().step + 1, reindex().steps)} of {reindex().steps}
+              {t("externalSearchCard.documentsSentStepOf", {
+                documents: reindex().documents,
+                value: Math.min(reindex().step + 1, reindex().steps),
+                steps: reindex().steps,
+              })}
             </span>
           )}
         </Show>
         <Show when={status()?.state === "retrying" && status()?.retryAt}>
           {(retryAt) => (
             <span class="text-xs text-muted">
-              attempt {(status()?.attempts ?? 0) + 1} <RelativeTime time={retryAt()} />
+              <Trans
+                message="externalSearchCard.attempt"
+                values={{
+                  value: (status()?.attempts ?? 0) + 1,
+                  relativeTime: <RelativeTime time={retryAt()} />,
+                }}
+              />
             </span>
           )}
         </Show>
       </DetailRow>
-      <DetailRow label="Last sync">
-        <Show when={status()?.lastSyncedAt} fallback={<span class="text-muted">Not yet</span>}>
+      <DetailRow label={t("externalSearchCard.lastSync")}>
+        <Show
+          when={status()?.lastSyncedAt}
+          fallback={<span class="text-muted">{t("externalSearchCard.notYet")}</span>}
+        >
           {(at) => <RelativeTime time={at()} />}
         </Show>
         <Show when={(status()?.backlog ?? 0) > 0}>
           <span class="text-xs text-muted">
-            · {status()?.backlog} changes waiting
+            {t("externalSearchCard.changesWaiting", { backlog: status()?.backlog })}
             <Show when={status()?.oldestPendingAt}>
               {(oldest) => (
                 <>
-                  , oldest <RelativeTime time={oldest()} />
+                  <Trans
+                    message="externalSearchCard.oldest"
+                    values={{ relativeTime: <RelativeTime time={oldest()} /> }}
+                  />
                 </>
               )}
             </Show>
           </span>
         </Show>
       </DetailRow>
-      <DetailRow label="Last full reindex">
-        <Show when={status()?.lastReindexAt} fallback={<span class="text-muted">Not yet</span>}>
+      <DetailRow label={t("externalSearchCard.lastFullReindex")}>
+        <Show
+          when={status()?.lastReindexAt}
+          fallback={<span class="text-muted">{t("externalSearchCard.notYet")}</span>}
+        >
           {(at) => <RelativeTime time={at()} />}
         </Show>
       </DetailRow>
       <Show when={status()?.lastError}>
         {(message) => (
-          <DetailRow label="Last error">
+          <DetailRow label={t("externalSearchCard.lastError")}>
             <span
               class="min-w-0 truncate font-mono text-xs text-red-600 dark:text-red-400"
               title={message()}
@@ -317,16 +376,19 @@ function SyncStatus(props: { saved: Settings; projectSlug: string }) {
           </DetailRow>
         )}
       </Show>
-      <DetailRow label="Indexes">
+      <DetailRow label={t("externalSearchCard.indexes")}>
         <span class="flex min-w-0 flex-wrap gap-1.5">
           <For each={config()?.indexes ?? []}>{(name) => <Mono>{name}</Mono>}</For>
         </span>
       </DetailRow>
       <Show when={SITE_URL && config()?.hasSearchApiKey ? SITE_URL : undefined}>
         {(site) => (
-          <DetailRow label="Search proxy">
+          <DetailRow label={t("externalSearchCard.searchProxy")}>
             <Mono class="min-w-0 truncate">{proxyUrl(site())}</Mono>
-            <CopyButton value={proxyUrl(site())} label="Copy the search proxy URL" />
+            <CopyButton
+              value={proxyUrl(site())}
+              label={t("externalSearchCard.copyTheSearchProxyUrl")}
+            />
           </DetailRow>
         )}
       </Show>
@@ -379,9 +441,16 @@ function SettingsForm(props: {
         roleId: props.saved.roles.find((role) => role.id === value.roleId)?.id ?? null,
       });
       patch({ apiKey: "", searchApiKey: "", clearSearchApiKey: false });
-      toast(configured() ? "Saved search engine settings" : "Search engine connected", {
-        description: value.enabled ? "Syncing starts in a moment." : "Syncing is paused.",
-      });
+      toast(
+        configured()
+          ? t("externalSearchCard.savedSearchEngineSettings")
+          : t("externalSearchCard.searchEngineConnected"),
+        {
+          description: value.enabled
+            ? t("externalSearchCard.syncingStartsInAMoment")
+            : t("externalSearchCard.syncingIsPaused"),
+        },
+      );
     } catch (cause) {
       const appError = toAppError(cause);
       const byField = fieldErrorsOf(appError);
@@ -403,44 +472,48 @@ function SettingsForm(props: {
       label: `${locale.displayName} (${locale.code})`,
     }));
   const roleOptions = () => [
-    { value: "", label: "None: every field" },
+    { value: "", label: t("externalSearchCard.noneEveryField") },
     ...props.saved.roles.map((role) => ({ value: role.id, label: role.name })),
   ];
 
   return (
     <form
       class="flex flex-col gap-5"
-      aria-label="Search engine settings"
+      aria-label={t("externalSearchCard.searchEngineSettings")}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
       <Card
-        title={configured() ? "Engine" : "Connect a search engine"}
-        description={
+        title={
           configured()
-            ? undefined
-            : "Copy content to Meilisearch, Typesense or Algolia for typo tolerance, facets and CJK search. Tessera keeps it in sync from the change feed."
+            ? t("externalSearchCard.engine")
+            : t("externalSearchCard.connectASearchEngine")
+        }
+        description={
+          configured() ? undefined : t("externalSearchCard.copyContentToMeilisearchTypesenseOr")
         }
       >
         <div class="flex flex-col gap-5">
           <Show when={!props.saved.canSealSecrets}>
             <p class="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
-              Set the <Mono>TESSERA_ENCRYPTION_KEY</Mono> deployment variable (32+ random
-              characters) before storing engine keys.
+              <Trans
+                message="externalSearchCard.setTheTesseraEncryptionKeyDeployment"
+                tags={{ mono: (children) => <Mono>{children}</Mono> }}
+              />
             </p>
           </Show>
           <SwitchField
-            label="Sync to the engine"
-            description="Off: syncing pauses; the engine keeps what it has."
+            label={t("externalSearchCard.syncToTheEngine")}
+            description={t("externalSearchCard.offSyncingPausesTheEngineKeeps")}
             disabled={disabled()}
             checked={draft().enabled}
             onCheckedChange={(enabled) => patch({ enabled })}
           />
           <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
             <SelectField
-              label="Engine"
+              label={t("externalSearchCard.engine")}
               options={PROVIDERS}
               disabled={disabled()}
               value={draft().provider}
@@ -463,7 +536,7 @@ function SettingsForm(props: {
               }
             >
               <TextField
-                label="Application ID"
+                label={t("externalSearchCard.applicationId")}
                 placeholder="e.g. ABC123XYZ"
                 disabled={disabled()}
                 error={fieldErrors().appId}
@@ -472,11 +545,11 @@ function SettingsForm(props: {
               />
             </Show>
             <PasswordField
-              label="Admin API key"
+              label={t("externalSearchCard.adminApiKey")}
               description={
                 storedKey()
-                  ? "Stored; type a new one to replace it. Writes and configures indexes."
-                  : "A key that can write documents and change index settings."
+                  ? t("externalSearchCard.storedTypeANewOneTo")
+                  : t("externalSearchCard.aKeyThatCanWriteDocuments")
               }
               autocomplete="new-password"
               disabled={disabled()}
@@ -486,11 +559,11 @@ function SettingsForm(props: {
             />
             <div class="flex flex-col gap-2">
               <PasswordField
-                label="Search-only key"
+                label={t("externalSearchCard.searchOnlyKey")}
                 description={
                   storedSearchKey() && !draft().clearSearchApiKey
-                    ? "Stored; type a new one to replace it. Used by the search proxy."
-                    : "Optional: lets /rest/v1/search answer frontends. Never give it write rights."
+                    ? t("externalSearchCard.storedTypeANewOneTo2")
+                    : t("externalSearchCard.optionalLetsRestV1SearchAnswer")
                 }
                 autocomplete="new-password"
                 disabled={disabled()}
@@ -505,29 +578,31 @@ function SettingsForm(props: {
                   onClick={() => patch({ clearSearchApiKey: !draft().clearSearchApiKey })}
                 >
                   {draft().clearSearchApiKey
-                    ? "Keep the search-only key"
-                    : "Remove the search-only key"}
+                    ? t("externalSearchCard.keepTheSearchOnlyKey")
+                    : t("externalSearchCard.removeTheSearchOnlyKey")}
                 </Button>
               </Show>
             </div>
           </div>
           <Show when={props.saved.config && draft().provider !== "algolia"}>
             <p class="text-xs text-muted">
-              Local engines (localhost, private networks) need{" "}
-              <Mono>TESSERA_REMOTE_ALLOW_PRIVATE=1</Mono> on the deployment.
+              <Trans
+                message="externalSearchCard.localEnginesLocalhostPrivateNetworksNeed"
+                tags={{ mono: (children) => <Mono>{children}</Mono> }}
+              />
             </p>
           </Show>
         </div>
       </Card>
 
       <Card
-        title="What's synced"
-        description="One search document per entry, stage and locale, holding only the fields you pick."
+        title={t("externalSearchCard.whatsSynced")}
+        description={t("externalSearchCard.oneSearchDocumentPerEntryStage")}
       >
         <div class="flex flex-col gap-5">
           <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
             <MultiSelectField
-              label="Stages"
+              label={t("common.stages")}
               options={stageOptions()}
               disabled={disabled()}
               error={fieldErrors().stages}
@@ -535,7 +610,7 @@ function SettingsForm(props: {
               onValueChange={(stages) => patch({ stages })}
             />
             <MultiSelectField
-              label="Locales"
+              label={t("common.locales")}
               options={localeOptions()}
               disabled={disabled()}
               error={fieldErrors().locales}
@@ -544,8 +619,8 @@ function SettingsForm(props: {
             />
           </div>
           <TextField
-            label="Index name"
-            description="Placeholders: {project} {environment} {stage} {locale} {model}. With {locale}, each index gets its language's tokenizing."
+            label={t("externalSearchCard.indexName")}
+            description={t("externalSearchCard.placeholdersWithEachIndexGetsIts")}
             disabled={disabled()}
             error={fieldErrors().indexPattern}
             value={draft().indexPattern}
@@ -557,21 +632,22 @@ function SettingsForm(props: {
               class="flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
             >
               <Icon name="shield" class="mt-0.5 size-4 shrink-0" />
-              Drafts will be in the engine: anyone holding a search key for it can find unpublished
-              work.
+              {t("externalSearchCard.draftsWillBeInTheEngine")}
             </p>
           </Show>
           <fieldset class="m-0 flex min-w-0 flex-col border-0 p-0">
-            <legend class="mb-2 text-[0.8125rem] font-medium">Models and fields</legend>
+            <legend class="mb-2 text-[0.8125rem] font-medium">
+              {t("externalSearchCard.modelsAndFields")}
+            </legend>
             <div class={tableClasses.frame}>
-              <table class={tableClasses.table} aria-label="Synced models">
+              <table class={tableClasses.table} aria-label={t("externalSearchCard.syncedModels")}>
                 <thead class={tableClasses.head}>
                   <tr>
                     <th class={`${tableClasses.headCell} w-10`}>
-                      <span class="sr-only">Synced</span>
+                      <span class="sr-only">{t("externalSearchCard.synced")}</span>
                     </th>
-                    <th class={tableClasses.headCell}>Model</th>
-                    <th class={tableClasses.headCell}>Fields</th>
+                    <th class={tableClasses.headCell}>{t("common.model")}</th>
+                    <th class={tableClasses.headCell}>{t("common.fields")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -582,7 +658,9 @@ function SettingsForm(props: {
                         <tr class={tableClasses.row}>
                           <td class={tableClasses.cell}>
                             <CheckboxControl
-                              label={`Sync ${model.displayName}`}
+                              label={t("externalSearchCard.sync", {
+                                displayName: model.displayName,
+                              })}
                               disabled={disabled()}
                               checked={fieldIds() !== undefined}
                               onCheckedChange={(checked) => {
@@ -611,21 +689,29 @@ function SettingsForm(props: {
                             >
                               <span
                                 class="mt-1 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300"
-                                title="Only public content is on, and this model isn't public in the synced stages (Settings → Public API)"
+                                title={t("externalSearchCard.onlyPublicContentIsOnAnd")}
                               >
                                 <Icon name="eye" class="size-3" />
-                                Not public: nothing sent
+                                {t("externalSearchCard.notPublicNothingSent")}
                               </span>
                             </Show>
                           </td>
                           <td class={`${tableClasses.cell} w-full`}>
                             <Show
                               when={fieldIds()}
-                              fallback={<span class="text-xs text-muted">Not synced</span>}
+                              fallback={
+                                <span class="text-xs text-muted">
+                                  {t("externalSearchCard.notSynced")}
+                                </span>
+                              }
                             >
                               {(chosen) => (
                                 <fieldset class="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
-                                  <legend class="sr-only">Fields of {model.displayName}</legend>
+                                  <legend class="sr-only">
+                                    {t("externalSearchCard.fieldsOf", {
+                                      displayName: model.displayName,
+                                    })}
+                                  </legend>
                                   <For each={model.fields}>
                                     {(field) => {
                                       const on = () => chosen().includes(field.id);
@@ -680,21 +766,18 @@ function SettingsForm(props: {
         </div>
       </Card>
 
-      <Card
-        title="Access"
-        description="The sync runs on the server and isn't limited by anyone's role: decide here what may leave Tessera."
-      >
+      <Card title={t("common.access")} description={t("externalSearchCard.theSyncRunsOnTheServer")}>
         <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
           <SwitchField
-            label="Only public content"
-            description="Send only models and stages the Public API makes readable without a token."
+            label={t("externalSearchCard.onlyPublicContent")}
+            description={t("externalSearchCard.sendOnlyModelsAndStagesThe")}
             disabled={disabled()}
             checked={draft().publicOnly}
             onCheckedChange={(publicOnly) => patch({ publicOnly })}
           />
           <SelectField
-            label="Follow a role"
-            description="Leave out entries the role can't read and fields hidden from it."
+            label={t("externalSearchCard.followARole")}
+            description={t("externalSearchCard.leaveOutEntriesTheRoleCant")}
             options={roleOptions()}
             disabled={disabled()}
             error={fieldErrors().roleId}
@@ -708,13 +791,15 @@ function SettingsForm(props: {
       <Show when={props.canWrite}>
         <div class="flex items-center justify-end gap-3">
           <Show when={dirty()}>
-            <span class="text-xs text-muted">Unsaved changes</span>
+            <span class="text-xs text-muted">{t("common.unsavedChanges")}</span>
             <Button variant="ghost" onClick={() => setDraft(initial())}>
-              Discard
+              {t("common.discard")}
             </Button>
           </Show>
           <Button type="submit" variant="solid" disabled={saving() || (configured() && !dirty())}>
-            {configured() ? "Save search engine settings" : "Connect search engine"}
+            {configured()
+              ? t("externalSearchCard.saveSearchEngineSettings")
+              : t("externalSearchCard.connectSearchEngine")}
           </Button>
         </div>
       </Show>

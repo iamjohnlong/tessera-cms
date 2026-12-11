@@ -30,6 +30,7 @@ import { Textarea } from "@ui-sdk/solid/textarea";
 import { toast } from "@ui-sdk/solid/toast";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { brandMarkClass } from "~/components/richtext/brandLint";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -48,8 +49,8 @@ export function BrandKitSection() {
   return (
     <SettingsSection
       id="brand-kit"
-      title="Brand kit"
-      description="How content should sound and read in this environment. AI Assist, translation, alt text and the Copilot write by it, and the entry editor checks people's writing against its terms and checks."
+      title={t("brandKitSection.brandKit")}
+      description={t("brandKitSection.howContentShouldSoundAndRead")}
       actions={
         <Show when={!workspace().permissions.includes("settings:write")}>
           <ViewOnlyBadge permission="settings:write" />
@@ -174,17 +175,66 @@ function fromDraft(draft: Draft): BrandKit {
 }
 
 const OXFORD_OPTIONS = [
-  { value: "off", label: "Don't check" },
-  { value: "always", label: "Always (red, white, and blue)" },
-  { value: "never", label: "Never (red, white and blue)" },
+  {
+    value: "off",
+    get label() {
+      return t("brandKitSection.dontCheck");
+    },
+  },
+  {
+    value: "always",
+    get label() {
+      return t("brandKitSection.alwaysRedWhiteAndBlue");
+    },
+  },
+  {
+    value: "never",
+    get label() {
+      return t("brandKitSection.neverRedWhiteAndBlue");
+    },
+  },
 ];
 const SPELLING_OPTIONS = [
-  { value: "off", label: "Don't check" },
-  { value: "us", label: "US (color, organize)" },
-  { value: "uk", label: "UK (colour, organise)" },
+  {
+    value: "off",
+    get label() {
+      return t("brandKitSection.dontCheck");
+    },
+  },
+  {
+    value: "us",
+    get label() {
+      return t("brandKitSection.usColorOrganize");
+    },
+  },
+  {
+    value: "uk",
+    get label() {
+      return t("brandKitSection.ukColourOrganise");
+    },
+  },
 ];
-const INHERIT = { value: "inherit", label: "Same as the base kit" };
-const ON_OFF_OPTIONS = [INHERIT, { value: "on", label: "On" }, { value: "off", label: "Off" }];
+const INHERIT = {
+  value: "inherit",
+  get label() {
+    return t("brandKitSection.sameAsTheBaseKit");
+  },
+};
+const ON_OFF_OPTIONS = [
+  INHERIT,
+  {
+    value: "on",
+    get label() {
+      return t("common.on");
+    },
+  },
+  {
+    value: "off",
+    get label() {
+      return t("common.off");
+    },
+  },
+];
 
 const INPUT_CLASS = "h-8 w-full text-[0.8125rem]";
 
@@ -225,7 +275,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
     setError(null);
     try {
       await save({ environmentId: environment()._id, kit: value() });
-      toast("Saved the brand kit");
+      toast(t("brandKitSection.savedTheBrandKit"));
     } catch (cause) {
       setError(toAppError(cause).message);
     } finally {
@@ -237,43 +287,43 @@ function BrandKitForm(props: { saved: BrandKit }) {
     <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <form
         class="flex min-w-0 flex-col gap-5"
-        aria-label="Brand kit"
+        aria-label={t("brandKitSection.brandKit")}
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
         <Card
-          title="Voice and audience"
-          description="Who you write for and how you sound. AI features follow it; “Check with AI” in the editor reviews text against it."
+          title={t("brandKitSection.voiceAndAudience")}
+          description={t("brandKitSection.whoYouWriteForAndHow")}
         >
           <div class="flex flex-col gap-5">
             <TextAreaField
-              label="Voice and tone"
-              description="How content should sound: personality, formality, warmth."
+              label={t("brandKitSection.voiceAndTone")}
+              description={t("brandKitSection.howContentShouldSoundPersonalityFormality")}
               rows={3}
               disabled={!canEdit()}
               value={draft().voice}
               onValueChange={(voice) => patch({ voice })}
             />
             <TextField
-              label="Audience"
-              placeholder="Small-business owners new to e-commerce"
+              label={t("brandKitSection.audience")}
+              placeholder={t("brandKitSection.smallBusinessOwnersNewToE")}
               disabled={!canEdit()}
               value={draft().audience}
               onValueChange={(audience) => patch({ audience })}
             />
             <div class="grid gap-5 md:grid-cols-2">
               <StringList
-                label="Do"
-                placeholder="Lead with the benefit"
+                label={t("brandKitSection.do")}
+                placeholder={t("brandKitSection.leadWithTheBenefit")}
                 rows={draft().dos}
                 onChange={(dos) => patch({ dos })}
                 disabled={!canEdit()}
               />
               <StringList
-                label="Don't"
-                placeholder="Use jargon"
+                label={t("brandKitSection.dont")}
+                placeholder={t("brandKitSection.useJargon")}
                 rows={draft().donts}
                 onChange={(donts) => patch({ donts })}
                 disabled={!canEdit()}
@@ -283,8 +333,8 @@ function BrandKitForm(props: { saved: BrandKit }) {
         </Card>
 
         <Card
-          title="Terms"
-          description="Whole words, in any capitalization unless “Match case” is on. The editor offers each replacement as a quick fix."
+          title={t("common.terms")}
+          description={t("brandKitSection.wholeWordsInAnyCapitalizationUnless")}
         >
           <div class="flex flex-col gap-6">
             <BannedTerms
@@ -301,20 +351,20 @@ function BrandKitForm(props: { saved: BrandKit }) {
         </Card>
 
         <Card
-          title="Style"
-          description="Checks run as people type; free-text rules guide AI and “Check with AI”."
+          title={t("brandKitSection.style")}
+          description={t("brandKitSection.checksRunAsPeopleTypeFree")}
         >
           <div class="flex flex-col gap-5">
             <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
               <NumberField
-                label="Longest sentence (words)"
-                description="0 for no limit."
+                label={t("brandKitSection.longestSentenceWords")}
+                description={t("brandKitSection.text0ForNoLimit")}
                 disabled={!canEdit()}
                 value={draft().checks.maxSentenceWords}
                 onValueChange={(words) => patchChecks({ maxSentenceWords: words ?? 0 })}
               />
               <SelectField
-                label="Spelling"
+                label={t("brandKitSection.spelling")}
                 disabled={!canEdit()}
                 options={SPELLING_OPTIONS}
                 value={draft().checks.spelling}
@@ -325,7 +375,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
                 }
               />
               <SelectField
-                label="Oxford comma"
+                label={t("brandKitSection.oxfordComma")}
                 disabled={!canEdit()}
                 options={OXFORD_OPTIONS}
                 value={draft().checks.oxfordComma}
@@ -337,13 +387,13 @@ function BrandKitForm(props: { saved: BrandKit }) {
               />
               <div class="flex flex-col justify-center gap-3">
                 <SwitchField
-                  label="Headings in sentence case"
+                  label={t("brandKitSection.headingsInSentenceCase")}
                   disabled={!canEdit()}
                   checked={draft().checks.sentenceCaseHeadings}
                   onCheckedChange={(sentenceCaseHeadings) => patchChecks({ sentenceCaseHeadings })}
                 />
                 <SwitchField
-                  label="No exclamation marks"
+                  label={t("brandKitSection.noExclamationMarks")}
                   disabled={!canEdit()}
                   checked={draft().checks.noExclamationMarks}
                   onCheckedChange={(noExclamationMarks) => patchChecks({ noExclamationMarks })}
@@ -351,17 +401,17 @@ function BrandKitForm(props: { saved: BrandKit }) {
               </div>
             </div>
             <StringList
-              label="Names"
-              description="Product names and proper nouns that keep their capitals in sentence-case headings."
+              label={t("brandKitSection.names")}
+              description={t("brandKitSection.productNamesAndProperNounsThat")}
               placeholder="Tessera"
               rows={draft().properNouns}
               onChange={(properNouns) => patch({ properNouns })}
               disabled={!canEdit()}
             />
             <StringList
-              label="Style rules"
-              description="Anything else, in your own words."
-              placeholder="Use numerals for numbers over nine"
+              label={t("brandKitSection.styleRules")}
+              description={t("brandKitSection.anythingElseInYourOwnWords")}
+              placeholder={t("brandKitSection.useNumeralsForNumbersOverNine")}
               rows={draft().rules}
               onChange={(rules) => patch({ rules })}
               disabled={!canEdit()}
@@ -370,14 +420,14 @@ function BrandKitForm(props: { saved: BrandKit }) {
         </Card>
 
         <Card
-          title="Locale overrides"
-          description="Extra voice, terms and rules for one language, and checks that differ there. A language's override (de) also covers its regions (de-AT)."
+          title={t("brandKitSection.localeOverrides")}
+          description={t("brandKitSection.extraVoiceTermsAndRulesFor")}
           actions={
             <Show when={canEdit() && overridable().length > 0}>
               <Menu>
                 <MenuTrigger data-variant="ghost" data-size="sm">
                   <Icon name="plus" />
-                  Add override
+                  {t("brandKitSection.addOverride")}
                 </MenuTrigger>
                 <MenuContent align="end" class="min-w-44">
                   <For each={overridable()}>
@@ -414,7 +464,9 @@ function BrandKitForm(props: { saved: BrandKit }) {
           <Show
             when={draft().locales.length > 0}
             fallback={
-              <p class="m-0 text-[0.8125rem] text-muted">Every locale uses the base kit.</p>
+              <p class="m-0 text-[0.8125rem] text-muted">
+                {t("brandKitSection.everyLocaleUsesTheBaseKit")}
+              </p>
             }
           >
             <div class="flex flex-col gap-4">
@@ -422,7 +474,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
                 {(row) => (
                   <section
                     class="flex flex-col gap-5 rounded-lg border border-line p-4"
-                    aria-label={`Override for ${row().value.locale}`}
+                    aria-label={t("brandKitSection.overrideFor", { locale: row().value.locale })}
                   >
                     <header class="flex items-center justify-between gap-3">
                       <h3 class="m-0 flex items-center gap-2 text-sm font-semibold">
@@ -437,7 +489,9 @@ function BrandKitForm(props: { saved: BrandKit }) {
                           icon="trash"
                           variant="ghost"
                           size="sm"
-                          label={`Remove the ${row().value.locale} override`}
+                          label={t("brandKitSection.removeTheOverride", {
+                            locale: row().value.locale,
+                          })}
                           onClick={() =>
                             patch({
                               locales: draft().locales.filter((other) => other.key !== row().key),
@@ -447,8 +501,8 @@ function BrandKitForm(props: { saved: BrandKit }) {
                       </Show>
                     </header>
                     <TextAreaField
-                      label="Voice"
-                      description="Added to the base voice in this locale."
+                      label={t("brandKitSection.voice")}
+                      description={t("brandKitSection.addedToTheBaseVoiceIn")}
                       rows={2}
                       disabled={!canEdit()}
                       value={row().value.voice}
@@ -456,8 +510,8 @@ function BrandKitForm(props: { saved: BrandKit }) {
                     />
                     <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
                       <NumberField
-                        label="Longest sentence (words)"
-                        description="Empty: same as the base kit."
+                        label={t("brandKitSection.longestSentenceWords")}
+                        description={t("brandKitSection.emptySameAsTheBaseKit")}
                         disabled={!canEdit()}
                         value={row().value.checks.maxSentenceWords ?? null}
                         onValueChange={(words) =>
@@ -471,7 +525,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
                         }
                       />
                       <SelectField
-                        label="Spelling"
+                        label={t("brandKitSection.spelling")}
                         disabled={!canEdit()}
                         options={[INHERIT, ...SPELLING_OPTIONS]}
                         value={row().value.checks.spelling ?? "inherit"}
@@ -488,7 +542,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
                         }
                       />
                       <SelectField
-                        label="Headings in sentence case"
+                        label={t("brandKitSection.headingsInSentenceCase")}
                         disabled={!canEdit()}
                         options={ON_OFF_OPTIONS}
                         value={onOff(row().value.checks.sentenceCaseHeadings)}
@@ -503,7 +557,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
                         }
                       />
                       <SelectField
-                        label="No exclamation marks"
+                        label={t("brandKitSection.noExclamationMarks")}
                         disabled={!canEdit()}
                         options={ON_OFF_OPTIONS}
                         value={onOff(row().value.checks.noExclamationMarks)}
@@ -529,8 +583,8 @@ function BrandKitForm(props: { saved: BrandKit }) {
                       disabled={!canEdit()}
                     />
                     <StringList
-                      label="Style rules"
-                      placeholder="Address readers informally"
+                      label={t("brandKitSection.styleRules")}
+                      placeholder={t("brandKitSection.addressReadersInformally")}
                       rows={row().value.rules}
                       onChange={(rules) => updateLocale(row().key, { rules })}
                       disabled={!canEdit()}
@@ -542,10 +596,10 @@ function BrandKitForm(props: { saved: BrandKit }) {
           </Show>
         </Card>
 
-        <Card title="Publishing">
+        <Card title={t("common.publishing")}>
           <SwitchField
-            label="Block publishing on banned terms"
-            description="Off: brand issues are warnings only. On: an entry that uses a banned term can't be published until it's fixed."
+            label={t("brandKitSection.blockPublishingOnBannedTerms")}
+            description={t("brandKitSection.offBrandIssuesAreWarningsOnly")}
             disabled={!canEdit()}
             checked={draft().blockPublishOnBannedTerms}
             onCheckedChange={(blockPublishOnBannedTerms) => patch({ blockPublishOnBannedTerms })}
@@ -556,13 +610,13 @@ function BrandKitForm(props: { saved: BrandKit }) {
         <Show when={canEdit()}>
           <div class="flex items-center justify-end gap-3">
             <Show when={dirty()}>
-              <span class="text-xs text-muted">Unsaved changes</span>
+              <span class="text-xs text-muted">{t("common.unsavedChanges")}</span>
               <Button variant="ghost" onClick={() => setDraft(toDraft(props.saved))}>
-                Discard
+                {t("common.discard")}
               </Button>
             </Show>
             <Button type="submit" variant="solid" disabled={saving() || !dirty()}>
-              Save brand kit
+              {t("brandKitSection.saveBrandKit")}
             </Button>
           </div>
         </Show>
@@ -628,7 +682,7 @@ function StringList(props: {
     <ListGroup
       label={props.label}
       description={props.description}
-      addLabel="Add"
+      addLabel={t("common.add")}
       disabled={props.disabled}
       onAdd={() => props.onChange([...props.rows, { key: nextKey++, value: "" }])}
     >
@@ -656,7 +710,9 @@ function StringList(props: {
                     icon="x"
                     variant="ghost"
                     size="sm"
-                    label={`Remove ${row().value || "item"}`}
+                    label={t("brandKitSection.remove", {
+                      value: row().value || t("brandKitSection.item"),
+                    })}
                     onClick={() =>
                       props.onChange(props.rows.filter((other) => other.key !== row().key))
                     }
@@ -701,7 +757,7 @@ function TermTable<T>(props: {
                 {(column) => <th class={`${HEAD_CELL} ${column.class}`}>{column.label}</th>}
               </For>
               <th class={`${HEAD_CELL} w-10`}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -715,7 +771,7 @@ function TermTable<T>(props: {
                     colspan={props.columns.length + 1}
                     class={`${tableClasses.cell} text-center text-[0.8125rem] text-muted`}
                   >
-                    None yet.
+                    {t("brandKitSection.noneYet")}
                   </td>
                 </tr>
               }
@@ -737,7 +793,9 @@ function TermTable<T>(props: {
                         icon="x"
                         variant="ghost"
                         size="sm"
-                        label={`Remove ${props.name(row()) || "term"}`}
+                        label={t("brandKitSection.remove2", {
+                          name: props.name(row()) || t("brandKitSection.term"),
+                        })}
                         onClick={() =>
                           props.onChange(props.rows.filter((other) => other.key !== row().key))
                         }
@@ -765,14 +823,14 @@ function BannedTerms(props: {
 }) {
   return (
     <TermTable<BannedTerm>
-      label="Banned terms"
-      description="Never used. Banned terms are errors, and can block publishing."
-      addLabel="Add banned term"
+      label={t("brandKitSection.bannedTerms")}
+      description={t("brandKitSection.neverUsedBannedTermsAreErrors")}
+      addLabel={t("brandKitSection.addBannedTerm")}
       columns={[
-        { label: "Term", class: "w-[30%]" },
-        { label: "Write instead", class: "w-[28%]" },
-        { label: "Why", class: tableClasses.hideBelow.sm },
-        { label: "Match case", class: "w-16 text-center whitespace-normal" },
+        { label: t("common.term"), class: "w-[30%]" },
+        { label: t("brandKitSection.writeInstead"), class: "w-[28%]" },
+        { label: t("brandKitSection.why"), class: tableClasses.hideBelow.sm },
+        { label: t("brandKitSection.matchCase"), class: "w-16 text-center whitespace-normal" },
       ]}
       rows={props.rows}
       empty={{ term: "" }}
@@ -784,7 +842,7 @@ function BannedTerms(props: {
           <td class={CELL}>
             <Input
               class={INPUT_CLASS}
-              aria-label="Banned term"
+              aria-label={t("brandKitSection.bannedTerm")}
               placeholder="utilize"
               disabled={props.disabled}
               value={row.value.term}
@@ -794,7 +852,9 @@ function BannedTerms(props: {
           <td class={CELL}>
             <Input
               class={INPUT_CLASS}
-              aria-label={`Write instead of ${row.value.term || "the term"}`}
+              aria-label={t("brandKitSection.writeInsteadOf", {
+                term: row.value.term || t("brandKitSection.theTerm"),
+              })}
               placeholder="use"
               disabled={props.disabled}
               value={row.value.replacement ?? ""}
@@ -803,8 +863,10 @@ function BannedTerms(props: {
             {/* Narrow tables have no Why column: its input moves under this one. */}
             <Input
               class={`${INPUT_CLASS} mt-1.5 @md/table:hidden`}
-              aria-label={`Why ${row.value.term || "the term"} is banned`}
-              placeholder="Why (optional)"
+              aria-label={t("brandKitSection.whyIsBanned", {
+                term: row.value.term || t("brandKitSection.theTerm"),
+              })}
+              placeholder={t("brandKitSection.whyOptional")}
               disabled={props.disabled}
               value={row.value.reason ?? ""}
               onValueChange={(reason) => update({ reason })}
@@ -813,8 +875,10 @@ function BannedTerms(props: {
           <td class={`${CELL} ${tableClasses.hideBelow.sm}`}>
             <Input
               class={INPUT_CLASS}
-              aria-label={`Why ${row.value.term || "the term"} is banned`}
-              placeholder="Plain words"
+              aria-label={t("brandKitSection.whyIsBanned", {
+                term: row.value.term || t("brandKitSection.theTerm"),
+              })}
+              placeholder={t("brandKitSection.plainWords")}
               disabled={props.disabled}
               value={row.value.reason ?? ""}
               onValueChange={(reason) => update({ reason })}
@@ -822,7 +886,9 @@ function BannedTerms(props: {
           </td>
           <td class={`${CELL} text-center`}>
             <CheckboxControl
-              label={`Match case of ${row.value.term || "the term"}`}
+              label={t("brandKitSection.matchCaseOf", {
+                term: row.value.term || t("brandKitSection.theTerm"),
+              })}
               disabled={props.disabled}
               checked={row.value.matchCase ?? false}
               onCheckedChange={(matchCase) => update({ matchCase })}
@@ -841,13 +907,13 @@ function PreferredTerms(props: {
 }) {
   return (
     <TermTable<PreferredTerm>
-      label="Preferred terms"
-      description="Use one term, not another."
-      addLabel="Add preferred term"
+      label={t("brandKitSection.preferredTerms")}
+      description={t("brandKitSection.useOneTermNotAnother")}
+      addLabel={t("brandKitSection.addPreferredTerm")}
       columns={[
-        { label: "Use", class: "" },
-        { label: "Not", class: "" },
-        { label: "Match case", class: "w-16 text-center whitespace-normal" },
+        { label: t("common.use"), class: "" },
+        { label: t("brandKitSection.not"), class: "" },
+        { label: t("brandKitSection.matchCase"), class: "w-16 text-center whitespace-normal" },
       ]}
       rows={props.rows}
       empty={{ use: "", avoid: "" }}
@@ -859,8 +925,8 @@ function PreferredTerms(props: {
           <td class={CELL}>
             <Input
               class={INPUT_CLASS}
-              aria-label="Preferred term"
-              placeholder="sign in"
+              aria-label={t("brandKitSection.preferredTerm")}
+              placeholder={t("brandKitSection.signIn")}
               disabled={props.disabled}
               value={row.value.use}
               onValueChange={(use) => update({ use })}
@@ -869,7 +935,9 @@ function PreferredTerms(props: {
           <td class={CELL}>
             <Input
               class={INPUT_CLASS}
-              aria-label={`Instead of ${row.value.use || "the preferred term"}`}
+              aria-label={t("brandKitSection.insteadOf", {
+                use: row.value.use || t("brandKitSection.thePreferredTerm"),
+              })}
               placeholder="login"
               disabled={props.disabled}
               value={row.value.avoid}
@@ -878,7 +946,9 @@ function PreferredTerms(props: {
           </td>
           <td class={`${CELL} text-center`}>
             <CheckboxControl
-              label={`Match case of ${row.value.avoid || "the term"}`}
+              label={t("brandKitSection.matchCaseOf2", {
+                avoid: row.value.avoid || t("brandKitSection.theTerm"),
+              })}
               disabled={props.disabled}
               checked={row.value.matchCase ?? false}
               onCheckedChange={(matchCase) => update({ matchCase })}
@@ -920,14 +990,14 @@ function BrandPreview(props: { kit: BrandKit }) {
   };
   return (
     <Card
-      title="Preview"
-      description="Paste text to check it against the kit as edited, before you save."
+      title={t("common.preview")}
+      description={t("brandKitSection.pasteTextToCheckItAgainst")}
       class="xl:sticky xl:top-16"
     >
       <div class="flex flex-col gap-3">
         <Show when={workspace().environment.locales.length > 1}>
           <SelectField
-            label="Locale"
+            label={t("common.locale")}
             options={workspace().environment.locales.map((option) => ({
               value: option.code,
               label: option.displayName,
@@ -938,12 +1008,12 @@ function BrandPreview(props: { kit: BrandKit }) {
         </Show>
         <SwitchField
           label="Markdown"
-          description="# headings are checked as headings; code is skipped."
+          description={t("brandKitSection.headingsAreCheckedAsHeadingsCode")}
           checked={markdown()}
           onCheckedChange={setMarkdown}
         />
         <Textarea
-          aria-label="Text to check"
+          aria-label={t("brandKitSection.textToCheck")}
           placeholder={"## Getting Started\nWe utilize the best tools!"}
           rows={5}
           class="text-[0.8125rem]"
@@ -952,7 +1022,9 @@ function BrandPreview(props: { kit: BrandKit }) {
         />
         <Show
           when={text().trim()}
-          fallback={<p class="m-0 text-xs text-muted">Issues show here as you type.</p>}
+          fallback={
+            <p class="m-0 text-xs text-muted">{t("brandKitSection.issuesShowHereAsYouType")}</p>
+          }
         >
           <p class="m-0 max-h-56 overflow-y-auto rounded-md bg-canvas p-2.5 text-[0.8125rem] leading-6 break-words whitespace-pre-wrap ring-1 ring-line ring-inset">
             <For each={pieces()}>
@@ -985,13 +1057,13 @@ function BrandPreview(props: { kit: BrandKit }) {
             fallback={
               <p class="m-0 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
                 <Icon name="circleCheck" class="size-3.5" />
-                Follows the kit's checks.
+                {t("brandKitSection.followsTheKitsChecks")}
               </p>
             }
           >
             <ul
               class="m-0 flex list-none flex-col gap-1.5 p-0 text-xs"
-              aria-label="Issues in the preview"
+              aria-label={t("brandKitSection.issuesInThePreview")}
             >
               <For each={issues()}>
                 {(issue) => (

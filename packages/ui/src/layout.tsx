@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { omit, Show } from "solid-js";
 import { Button } from "./display";
+import { uiLocale, uiStrings } from "./i18n";
 import { Icon, type IconName } from "./icons";
 
 /**
@@ -149,18 +150,22 @@ export function Toolbar(props: { children: JSX.Element; label?: string }) {
 
 const STATUSES = {
   published: {
-    label: "Published",
+    label: "statusPublished",
     dot: "bg-emerald-500",
     text: "text-emerald-700 dark:text-emerald-300",
   },
-  changed: { label: "Changed", dot: "bg-amber-500", text: "text-amber-700 dark:text-amber-300" },
-  draft: { label: "Draft", dot: "bg-zinc-400", text: "text-muted" },
+  changed: {
+    label: "statusChanged",
+    dot: "bg-amber-500",
+    text: "text-amber-700 dark:text-amber-300",
+  },
+  draft: { label: "statusDraft", dot: "bg-zinc-400", text: "text-muted" },
   scheduled: {
-    label: "Scheduled",
+    label: "statusScheduled",
     dot: "bg-indigo-500",
     text: "text-indigo-700 dark:text-indigo-300",
   },
-};
+} as const;
 
 export type EntryStatus = keyof typeof STATUSES;
 
@@ -175,7 +180,7 @@ export function StatusBadge(props: { status: EntryStatus; title?: string }) {
       class={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-medium ${STATUSES[props.status].text}`}
     >
       <span aria-hidden="true" class={`size-1.5 rounded-full ${STATUSES[props.status].dot}`} />
-      {STATUSES[props.status].label}
+      {uiStrings()[STATUSES[props.status].label]}
     </span>
   );
 }
@@ -190,21 +195,35 @@ const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", Number.POSITIVE_INFINITY],
 ];
 
-const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-const absoluteFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+const formats = new Map<
+  string,
+  { relative: Intl.RelativeTimeFormat; absolute: Intl.DateTimeFormat }
+>();
+
+/** The formatters of the kit's locale (`configureUi`), made once per locale. */
+function timeFormats() {
+  const locale = uiLocale();
+  let found = formats.get(locale ?? "");
+  if (!found) {
+    found = {
+      relative: new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
+      absolute: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
+    };
+    formats.set(locale ?? "", found);
+  }
+  return found;
+}
 
 /** "3 hours ago", "in 2 days"; under a minute, "just now". */
 export function relativeTime(time: number, now = Date.now()): string {
   let amount = (time - now) / 1000;
-  if (Math.abs(amount) < 45) return "just now";
+  if (Math.abs(amount) < 45) return uiStrings().justNow;
+  const { relative, absolute } = timeFormats();
   for (const [unit, size] of RELATIVE_STEPS) {
-    if (Math.abs(amount) < size) return relativeFormat.format(Math.round(amount), unit);
+    if (Math.abs(amount) < size) return relative.format(Math.round(amount), unit);
     amount /= size;
   }
-  return absoluteFormat.format(time);
+  return absolute.format(time);
 }
 
 /** A time shown relative to now, with the exact date and time on hover. */
@@ -212,7 +231,7 @@ export function RelativeTime(props: { time: number; class?: string }) {
   return (
     <time
       datetime={new Date(props.time).toISOString()}
-      title={absoluteFormat.format(props.time)}
+      title={timeFormats().absolute.format(props.time)}
       class={props.class}
     >
       {relativeTime(props.time)}

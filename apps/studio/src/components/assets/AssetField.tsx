@@ -20,6 +20,8 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { AssetDetail } from "./AssetDetail";
@@ -113,7 +115,11 @@ export function AssetField(props: {
                       when={asset()}
                       fallback={
                         <span class="min-w-0 flex-1 px-1 text-muted">
-                          Missing asset <code class="text-xs">{id}</code>
+                          <Trans
+                            message="assetField.missingAsset"
+                            values={{ id }}
+                            tags={{ code: (children) => <code class="text-xs">{children}</code> }}
+                          />
                         </span>
                       }
                     >
@@ -137,10 +143,10 @@ export function AssetField(props: {
                           <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`Details of ${current().fileName}`}
+                            aria-label={t("assetField.detailsOf", { fileName: current().fileName })}
                             onClick={() => setDetail(current()._id)}
                           >
-                            Details
+                            {t("common.details")}
                           </Button>
                         </>
                       )}
@@ -151,7 +157,7 @@ export function AssetField(props: {
                           icon="arrowUp"
                           variant="ghost"
                           size="sm"
-                          label="Move up"
+                          label={t("common.moveUp")}
                           disabled={index() === 0}
                           onClick={() => move(index(), -1)}
                         />
@@ -159,7 +165,7 @@ export function AssetField(props: {
                           icon="arrowDown"
                           variant="ghost"
                           size="sm"
-                          label="Move down"
+                          label={t("common.moveDown")}
                           disabled={index() === ids().length - 1}
                           onClick={() => move(index(), 1)}
                         />
@@ -169,7 +175,9 @@ export function AssetField(props: {
                       icon="x"
                       variant="ghost"
                       size="sm"
-                      label={`Remove ${asset()?.fileName ?? "asset"}`}
+                      label={t("assetField.remove", {
+                        fileName: asset()?.fileName ?? t("assetField.asset"),
+                      })}
                       onClick={() => setIds(ids().filter((_, i) => i !== index()))}
                     />
                   </li>
@@ -188,7 +196,7 @@ export function AssetField(props: {
           onClick={() => setPicking(true)}
         >
           <Icon name={ids().length === 0 ? "upload" : "plus"} class="size-4" />
-          {props.field.list ? "Add assets" : "Choose asset"}
+          {props.field.list ? t("assetField.addAssets") : t("assetField.chooseAsset")}
         </button>
       </Show>
       <FieldFooter
@@ -203,7 +211,7 @@ export function AssetField(props: {
       <AssetPicker
         open={picking()}
         onOpenChange={setPicking}
-        title={`Choose ${props.label}`}
+        title={t("assetField.choose", { label: props.label })}
         allowedMimeTypes={props.field.config?.allowedMimeTypes}
         assetRules={props.field.config?.assetRules}
         multiple={props.field.list}
@@ -263,8 +271,8 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
       <DialogDescription class="text-sm text-muted">
         {[
           patterns().length > 0
-            ? `Accepts ${patterns().join(", ")}.`
-            : "Choose from the library, or upload new files.",
+            ? t("assetField.accepts", { patterns: patterns().join(", ") })
+            : t("assetField.chooseFromTheLibraryOrUpload"),
           describeAssetRules(props.assetRules),
         ]
           .filter(Boolean)
@@ -285,7 +293,7 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
         selected={props.multiple ? checked() : undefined}
         unavailable={(asset) => {
           const problem = assetRuleProblem(props.assetRules, asset);
-          return problem ? `This file ${problem}` : undefined;
+          return problem ? t("assetField.thisFile", { problem }) : undefined;
         }}
         onChoose={(asset) => {
           if (!mimeAllowed(patterns(), asset.mimeType)) return;
@@ -299,14 +307,14 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
         }}
       />
       <div class="sticky bottom-0 flex justify-end gap-2 bg-surface pt-2">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Show when={props.multiple}>
           <Button
             variant="solid"
             disabled={checked().length === 0}
             onClick={() => choose(checked())}
           >
-            {checked().length > 1 ? `Add ${checked().length} assets` : "Add asset"}
+            {t("assetField.addAssets2", { count: checked().length })}
           </Button>
         </Show>
       </div>

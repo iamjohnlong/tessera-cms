@@ -16,6 +16,8 @@ import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -36,9 +38,15 @@ type Alias = Overview["aliases"][number];
 type SheetState = { kind: "new" } | { kind: "promote"; alias: Alias };
 
 const ACTION_LABELS: Record<string, string> = {
-  create: "Created",
-  promote: "Promoted",
-  rollback: "Rolled back",
+  get create() {
+    return t("common.created");
+  },
+  get promote() {
+    return t("aliasesCard.promoted");
+  },
+  get rollback() {
+    return t("aliasesCard.rolledBack");
+  },
 };
 
 /**
@@ -57,14 +65,14 @@ export function AliasesCard() {
 
   return (
     <Card
-      title="Aliases"
-      description="API clients and tokens can name an alias instead of an environment. Promoting re-points the alias at once; tokens that follow it read the new environment from the next request."
+      title={t("aliasesCard.aliases")}
+      description={t("aliasesCard.apiClientsAndTokensCanName")}
       flush
       actions={
         <Show when={canEdit()}>
           <Button size="sm" onClick={() => setSheet({ kind: "new" })}>
             <Icon name="plus" class="size-4" />
-            New alias
+            {t("aliasesCard.newAlias")}
           </Button>
         </Show>
       }
@@ -81,8 +89,8 @@ export function AliasesCard() {
           onClose={() => setSheet(null)}
         />
         <Sheet
-          title={`History of ${history()?.name ?? ""}`}
-          description="Every time the alias was created, promoted or rolled back, newest first."
+          title={t("aliasesCard.historyOf", { name: history()?.name ?? "" })}
+          description={t("aliasesCard.everyTimeTheAliasWasCreated")}
           open={history() !== null}
           onOpenChange={(open) => {
             if (!open) setHistory(null);
@@ -114,33 +122,43 @@ function AliasesTable(props: {
 
   const onRollback = async (alias: Alias) => {
     const confirmed = await confirm({
-      title: `Roll ${alias.name} back to ${alias.previousEnvironment}?`,
-      description: `Requests for ${alias.name}, and tokens that follow it, read ${alias.previousEnvironment} again instead of ${alias.environment}.`,
-      action: "Roll back",
+      title: t("aliasesCard.rollBackTo", {
+        name: alias.name,
+        previousEnvironment: alias.previousEnvironment,
+      }),
+      description: t("aliasesCard.requestsForAndTokensThatFollow", {
+        name: alias.name,
+        previousEnvironment: alias.previousEnvironment,
+        environment: alias.environment,
+      }),
+      action: t("aliasesCard.rollBack"),
     });
     if (!confirmed) return;
     try {
       await rollback({ aliasId: alias.id });
-      toast("Alias rolled back", {
+      toast(t("aliasesCard.aliasRolledBack"), {
         description: `${alias.name} → ${alias.previousEnvironment}`,
       });
     } catch (error) {
-      toast("Couldn't roll back", { description: toAppError(error).message });
+      toast(t("aliasesCard.couldntRollBack"), { description: toAppError(error).message });
     }
   };
 
   const onDelete = async (alias: Alias) => {
     const confirmed = await confirm({
-      title: `Delete the alias ${alias.name}?`,
-      description: `Requests that name ${alias.name} fail from now on. ${alias.environment} itself stays.`,
-      action: "Delete alias",
+      title: t("aliasesCard.deleteTheAlias", { name: alias.name }),
+      description: t("aliasesCard.requestsThatNameFailFromNow", {
+        name: alias.name,
+        environment: alias.environment,
+      }),
+      action: t("aliasesCard.deleteAlias"),
     });
     if (!confirmed) return;
     try {
       await removeAlias({ aliasId: alias.id });
-      toast("Alias deleted", { description: alias.name });
+      toast(t("aliasesCard.aliasDeleted"), { description: alias.name });
     } catch (error) {
-      toast("Couldn't delete the alias", { description: toAppError(error).message });
+      toast(t("aliasesCard.couldntDeleteTheAlias"), { description: toAppError(error).message });
     }
   };
 
@@ -150,21 +168,25 @@ function AliasesTable(props: {
       fallback={
         <EmptyState
           icon="link"
-          title="No aliases yet"
-          description="Point an alias like production at an environment, give your site a token that follows it, and promote a tested clone without touching the site."
+          title={t("aliasesCard.noAliasesYet")}
+          description={t("aliasesCard.pointAnAliasLikeProductionAt")}
         />
       }
     >
       <div class={tableClasses.scroller}>
-        <table class={tableClasses.table} aria-label="Aliases">
+        <table class={tableClasses.table} aria-label={t("aliasesCard.aliases")}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Alias</th>
-              <th class={tableClasses.headCell}>Points to</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Tokens</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Changed</th>
+              <th class={tableClasses.headCell}>{t("aliasesCard.alias")}</th>
+              <th class={tableClasses.headCell}>{t("aliasesCard.pointsTo")}</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("common.tokens")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                {t("aliasesCard.changed")}
+              </th>
               <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -182,7 +204,11 @@ function AliasesTable(props: {
                     <div class="flex flex-col items-start gap-0.5">
                       <Badge tone="success">{alias().environment}</Badge>
                       <Show when={alias().previousEnvironment}>
-                        {(previous) => <span class="text-xs text-muted">before: {previous()}</span>}
+                        {(previous) => (
+                          <span class="text-xs text-muted">
+                            {t("aliasesCard.before", { previous: previous() })}
+                          </span>
+                        )}
                       </Show>
                     </div>
                   </td>
@@ -207,38 +233,47 @@ function AliasesTable(props: {
                               onClick={() => void onRollback(alias())}
                             >
                               <Icon name="history" class="size-4" />
-                              Roll back
-                              <span class="sr-only">
-                                {" "}
-                                {alias().name} to {alias().previousEnvironment}
-                              </span>
+                              <Trans
+                                message="aliasesCard.rollBackTo2"
+                                values={{
+                                  name: alias().name,
+                                  previousEnvironment: alias().previousEnvironment,
+                                }}
+                                tags={{
+                                  span: (children) => <span class="sr-only">{children}</span>,
+                                }}
+                              />
                             </Button>
                           </Show>
                           <Button size="sm" onClick={() => props.onPromote(alias())}>
                             <Icon name="arrowUp" class="size-4" />
-                            Promote<span class="sr-only"> {alias().name}</span>
+                            <Trans
+                              message="aliasesCard.promote"
+                              values={{ name: alias().name }}
+                              tags={{ span: (children) => <span class="sr-only">{children}</span> }}
+                            />
                           </Button>
                         </div>
                       </Show>
-                      <RowMenu label={`Actions for alias ${alias().name}`}>
+                      <RowMenu label={t("aliasesCard.actionsForAlias", { name: alias().name })}>
                         <MenuItem onSelect={() => props.onHistory(alias())}>
                           <MenuItemIcon>
                             <Icon name="history" class="size-4" />
                           </MenuItemIcon>
-                          History
+                          {t("common.history")}
                         </MenuItem>
                         <Show when={canEdit()}>
                           <MenuSeparator />
                           <MenuItem
                             destructive
-                            aria-label={`Delete alias ${alias().name}`}
-                            data-agent-confirm="Deletes the alias; requests naming it fail"
+                            aria-label={t("aliasesCard.deleteAlias2", { name: alias().name })}
+                            data-agent-confirm={t("aliasesCard.deletesTheAliasRequestsNamingIt")}
                             onSelect={() => void onDelete(alias())}
                           >
                             <MenuItemIcon>
                               <Icon name="trash" class="size-4" />
                             </MenuItemIcon>
-                            Delete alias
+                            {t("aliasesCard.deleteAlias")}
                           </MenuItem>
                         </Show>
                       </RowMenu>
@@ -260,7 +295,7 @@ function AliasHistory(props: { aliasId: Alias["id"] }) {
     convexQuery(api.environments.aliasHistory, { aliasId: props.aliasId }),
   );
   return (
-    <ol class="m-0 flex list-none flex-col gap-0 p-0" aria-label="Alias history">
+    <ol class="m-0 flex list-none flex-col gap-0 p-0" aria-label={t("aliasesCard.aliasHistory")}>
       <For each={events.data}>
         {(event) => (
           <li class="relative flex gap-3 pb-5 last:pb-0">
@@ -275,7 +310,7 @@ function AliasHistory(props: { aliasId: Alias["id"] }) {
               </span>
               <span class="text-xs text-muted">
                 <RelativeTime time={event._creationTime} />
-                {event.actorId.startsWith("token:") ? " · by an API token" : ""}
+                {event.actorId.startsWith("token:") ? t("aliasesCard.byAnApiToken") : ""}
               </span>
             </div>
           </li>
@@ -316,13 +351,13 @@ function AliasSheet(props: {
   const onSubmit = async () => {
     const environment = target();
     if (!environment) {
-      setError("Choose an environment");
+      setError(t("aliasesCard.chooseAnEnvironment"));
       return;
     }
     setSubmitting(true);
     try {
       await promote({ name: name().trim(), environmentId: environment._id });
-      toast(promoting() ? "Alias promoted" : "Alias created", {
+      toast(promoting() ? t("aliasesCard.aliasPromoted") : t("aliasesCard.aliasCreated"), {
         description: `${name().trim()} → ${environment.apiId}`,
       });
       props.onClose();
@@ -335,32 +370,39 @@ function AliasSheet(props: {
 
   return (
     <Sheet
-      title={promoting() ? `Promote ${promoting()?.name}` : "New alias"}
+      title={
+        promoting()
+          ? t("aliasesCard.promote2", { name: promoting()?.name })
+          : t("aliasesCard.newAlias")
+      }
       description={
         promoting()
-          ? `${promoting()?.name} points at ${promoting()?.environment}. Promoting re-points it in one step, and Roll back returns it to ${promoting()?.environment}.`
-          : "A name API clients use instead of an environment's API ID, like production or staging."
+          ? t("aliasesCard.pointsAtPromotingRePointsIt", {
+              name: promoting()?.name,
+              environment: promoting()?.environment,
+            })
+          : t("aliasesCard.aNameApiClientsUseInstead")
       }
       open={props.state !== null}
       onOpenChange={(open) => {
         if (!open) props.onClose();
       }}
       onSubmit={() => void onSubmit()}
-      submitLabel={promoting() ? "Promote" : "Create alias"}
+      submitLabel={promoting() ? t("aliasesCard.promote3") : t("aliasesCard.createAlias")}
       submitting={submitting()}
       submitDisabled={!target() || target()?._id === promoting()?.environmentId}
     >
       <Show when={!promoting()}>
         <TextField
-          label="Alias"
-          description="Lowercase letters, digits and dashes; not an environment's API ID."
+          label={t("aliasesCard.alias")}
+          description={t("aliasesCard.lowercaseLettersDigitsAndDashesNot")}
           placeholder="production"
           value={name()}
           onValueChange={setName}
         />
       </Show>
       <SelectField
-        label={promoting() ? "Promote to" : "Points to"}
+        label={promoting() ? t("aliasesCard.promoteTo") : t("aliasesCard.pointsTo")}
         options={props.environments
           .filter((row) => row._id !== promoting()?.environmentId)
           .map((row) => ({ value: row._id, label: `${row.displayName} (${row.apiId})` }))}

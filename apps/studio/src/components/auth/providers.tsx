@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import type { OAuthCompleteRef, OAuthStartRef } from "@tessera/convex-solid";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 
 /** The OAuth providers of convex/auth.ts, in the order the sign-in page lists them. */
@@ -76,71 +77,81 @@ export const OAUTH_PROVIDERS: OAuthProvider[] = [
 
 /** Names for the sign-in methods an account can have, as the Account page lists them. */
 export const METHOD_LABELS: Record<string, string> = {
-  usernamePassword: "Username and password",
-  usernamePasskey: "Passkey",
-  emailMagicLink: "Email link",
+  get usernamePassword() {
+    return t("authProviders.usernameAndPassword");
+  },
+  get usernamePasskey() {
+    return t("authProviders.passkey");
+  },
+  get emailMagicLink() {
+    return t("authProviders.emailLink");
+  },
   github: "GitHub",
   google: "Google",
   discord: "Discord",
   apple: "Apple",
-  sso: "Single sign-on",
+  get sso() {
+    return t("common.singleSignOn");
+  },
 };
 
 /** Messages for the `userError` codes of every sign-in method. */
 export function describeAuthError(error: { error: string } & Record<string, unknown>): string {
   switch (error.error) {
     case "USERNAME_TAKEN":
-      return "That username is already taken.";
+      return t("authProviders.thatUsernameIsAlreadyTaken");
     case "USER_NOT_FOUND":
-      return "No account exists with that username.";
+      return t("authProviders.noAccountExistsWithThatUsername");
     case "INVALID_CREDENTIALS":
-      return "Incorrect username or password.";
+      return t("authProviders.incorrectUsernameOrPassword");
     case "PASSWORD_TOO_SHORT":
-      return `Password must be at least ${String(error.minimumLength)} characters.`;
+      return t("authProviders.passwordMustBeAtLeastCharacters", {
+        minimumLength: String(error.minimumLength),
+      });
     case "PASSWORD_TOO_COMMON":
-      return "That password is too common. Choose another one.";
+      return t("authProviders.thatPasswordIsTooCommonChoose");
     case "USERNAME_HAS_INVALID_CHARACTERS":
-      return "The username contains characters that aren't allowed.";
+      return t("authProviders.theUsernameContainsCharactersThatArent");
     case "RATE_LIMITED":
-      return "Too many attempts. Try again in a minute.";
+      return t("authProviders.tooManyAttemptsTryAgainIn");
     case "INVALID_EMAIL":
-      return "Enter a valid email address.";
+      return t("authProviders.enterAValidEmailAddress");
     case "ACCESS_DENIED":
-      return "Sign-in was cancelled at the provider.";
+      return t("authProviders.signInWasCancelledAtThe");
     case "EXPIRED":
     case "INVALID_CODE":
     case "INVALID_FLOW":
     case "INVALID_CHALLENGE":
     case "INCORRECT_CODE":
-      return "That sign-in link has expired or was already used. Start again.";
+      return t("authProviders.thatSignInLinkHasExpired");
     case "OTHER_BROWSER":
-      return "Open the sign-in link in the browser where you asked for it.";
+      return t("authProviders.openTheSignInLinkIn");
     case "CHALLENGE_EXPIRED":
-      return "The passkey prompt timed out. Try again.";
+      return t("authProviders.thePasskeyPromptTimedOutTry");
     case "UNKNOWN_CREDENTIAL":
     case "PASSKEY_NOT_FOUND":
-      return "That passkey isn't registered with this account.";
+      return t("authProviders.thatPasskeyIsntRegisteredWithThis");
     case "LAST_PASSKEY":
-      return "This is your only passkey; add another before removing it.";
+      return t("authProviders.thisIsYourOnlyPasskeyAdd");
     case "TOO_MANY_PASSKEYS":
-      return "You've reached the limit of 20 passkeys.";
+      return t("authProviders.youveReachedTheLimitOf20");
     case "PROTOCOL_ERROR":
-      return "The passkey couldn't be verified. Try again.";
+      return t("authProviders.thePasskeyCouldntBeVerifiedTry");
     // Enterprise SSO (convex/lib/ssoHttp.ts, lib/sso.ts)
     case "INVALID_ID_TOKEN":
     case "TOKEN_EXCHANGE_FAILED":
     case "SSO_FAILED":
-      return "Your identity provider's response couldn't be verified. Try again, or ask your administrator to test the SSO connection.";
+      return t("authProviders.yourIdentityProvidersResponseCouldntBe");
     case "EMAIL_NOT_VERIFIED":
-      return "Your identity provider didn't confirm your email address.";
+      return t("authProviders.yourIdentityProviderDidntConfirmYour");
     case "DOMAIN_NOT_ALLOWED":
-      return "That email domain isn't allowed to sign in with this SSO connection.";
+      return t("authProviders.thatEmailDomainIsntAllowedTo");
     case "ACCOUNT_DEACTIVATED":
-      return "This account is deactivated. Ask an administrator to reactivate it.";
+      return t("authProviders.thisAccountIsDeactivatedAskAn");
     case "SSO_NOT_CONFIGURED":
-      return "Single sign-on is no longer set up. Sign in another way.";
+      return t("authProviders.singleSignOnIsNoLonger");
     default:
-      return "Something went wrong. Please try again.";
+      return t("authProviders.somethingWentWrongPleaseTryAgain");
   }
 }
 

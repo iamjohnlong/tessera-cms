@@ -35,6 +35,8 @@ import { AddToReleaseButton } from "~/components/publishing/AddToReleaseDialog";
 import { BulkStageActions } from "~/components/stages/BulkStageActions";
 import { BulkTranslationFiles } from "~/components/translations/TranslationFiles";
 import { toastMovedToTrash } from "~/components/trash/trashToast";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -46,10 +48,18 @@ type BulkAction = FunctionArgs<typeof api.entries.bulk>["action"];
 const CHUNK = 50;
 
 const DONE: Record<BulkAction["type"], string> = {
-  publish: "Published",
-  unpublish: "Unpublished",
-  delete: "Deleted",
-  set: "Updated",
+  get publish() {
+    return t("common.published");
+  },
+  get unpublish() {
+    return t("bulkActions.unpublished");
+  },
+  get delete() {
+    return t("bulkActions.deleted");
+  },
+  get set() {
+    return t("common.updated");
+  },
 };
 
 /**
@@ -86,13 +96,17 @@ export function BulkActions(props: {
       if (action.type === "delete" && failed.length === 0) toastMovedToTrash(done, restoreTrashed);
       else
         toast(
-          `${DONE[action.type]} ${succeeded} ${succeeded === 1 ? "entry" : "entries"}${failed.length > 0 ? `, ${failed.length} failed` : ""}`,
+          t("bulkActions.entries", {
+            value: DONE[action.type],
+            succeeded,
+            value2: failed.length > 0 ? t("bulkActions.failed", { count: failed.length }) : "",
+          }),
           first ? { description: first.message } : undefined,
         );
       props.onDone(failed.map((item) => item.entryId));
       return true;
     } catch (error) {
-      toast("Something went wrong", { description: toAppError(error).message });
+      toast(t("common.somethingWentWrong"), { description: toAppError(error).message });
       return false;
     } finally {
       setBusy(false);
@@ -104,14 +118,21 @@ export function BulkActions(props: {
     // while the list scrolls and rests under the list when the list is short.
     <div class="pointer-events-none sticky bottom-[4.5rem] z-30 -mt-3 flex h-0 items-start justify-center">
       <section
-        class="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border border-line bg-surface p-1.5 pl-3 text-[0.8125rem] shadow-lg ring-1 ring-black/5 dark:ring-white/5"
-        aria-label="Bulk actions"
+        class="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border border-line bg-surface p-1.5 ps-3 text-[0.8125rem] shadow-lg ring-1 ring-black/5 dark:ring-white/5"
+        aria-label={t("bulkActions.bulkActions")}
       >
-        <span class="flex shrink-0 items-center gap-1.5 pr-1 font-medium whitespace-nowrap">
-          <span class="min-w-5 rounded-md bg-brand-soft px-1.5 text-center text-xs leading-5 text-brand tabular-nums">
-            {props.selectedIds.length}
-          </span>
-          selected
+        <span class="flex shrink-0 items-center gap-1.5 pe-1 font-medium whitespace-nowrap">
+          <Trans
+            message="bulkActions.selected2"
+            values={{ count: props.selectedIds.length }}
+            tags={{
+              span: (children) => (
+                <span class="min-w-5 rounded-md bg-brand-soft px-1.5 text-center text-xs leading-5 text-brand tabular-nums">
+                  {children}
+                </span>
+              ),
+            }}
+          />
         </span>
         <span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line" />
         <Show when={workspace().permissions.includes("content:publish")}>
@@ -167,7 +188,7 @@ export function BulkActions(props: {
             }
           >
             <Icon name="trash" class="size-3.5" />
-            Delete
+            {t("common.delete")}
           </Button>
         </Show>
         <span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line" />
@@ -175,7 +196,7 @@ export function BulkActions(props: {
           icon="x"
           variant="ghost"
           size="sm"
-          label="Clear selection"
+          label={t("bulkActions.clearSelection")}
           disabled={busy()}
           onClick={() => props.onDone([])}
         />
@@ -185,16 +206,15 @@ export function BulkActions(props: {
             {(state) => (
               <div class="flex flex-col gap-4">
                 <AlertDialogTitle class="text-lg font-semibold">
-                  Delete {state.payload} {state.payload === 1 ? "entry" : "entries"}?
+                  {t("bulkActions.delete2", { payload: state.payload })}
                 </AlertDialogTitle>
                 <AlertDialogDescription class="text-sm text-muted">
-                  They move to the trash with every locale, published or not, until restored or
-                  purged.
+                  {t("bulkActions.theyMoveToTheTrashWith")}
                 </AlertDialogDescription>
                 <div class="flex justify-end gap-2">
-                  <AlertDialogClose>Cancel</AlertDialogClose>
+                  <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                   <AlertDialogClose data-variant="destructive" value="confirm">
-                    Delete entries
+                    {t("bulkActions.deleteEntries")}
                   </AlertDialogClose>
                 </div>
               </div>
@@ -246,14 +266,14 @@ function SetFieldControl(props: {
     >
       <PopoverTrigger data-variant="ghost" data-size="sm" disabled={props.disabled}>
         <Icon name="pencil" class="size-3.5" />
-        Set field…
+        {t("bulkActions.setField")}
       </PopoverTrigger>
       <PopoverContent class="flex w-80 flex-col gap-3">
         <PopoverTitle class="text-[0.8125rem] font-semibold">
-          Set a field on the selected entries
+          {t("bulkActions.setAFieldOnTheSelected")}
         </PopoverTitle>
         <SelectField
-          label="Field"
+          label={t("common.field")}
           options={fields().map((candidate) => ({
             value: candidate.id,
             label: candidate.displayName,
@@ -266,14 +286,18 @@ function SetFieldControl(props: {
         />
         <Switch>
           <Match when={kind() === "boolean"}>
-            <SwitchField label="Value" checked={value() === true} onCheckedChange={setValue} />
+            <SwitchField
+              label={t("common.value")}
+              checked={value() === true}
+              onCheckedChange={setValue}
+            />
           </Match>
           <Match when={kind() === "number"}>
-            <NumberField label="Value" value={number()} onValueChange={setValue} />
+            <NumberField label={t("common.value")} value={number()} onValueChange={setValue} />
           </Match>
           <Match when={kind() === "enum"}>
             <SelectField
-              label="Value"
+              label={t("common.value")}
               options={(() => {
                 const current = field();
                 return current
@@ -289,18 +313,20 @@ function SetFieldControl(props: {
           </Match>
           <Match when={kind()}>
             <TextField
-              label={kind() === "date" ? "Value (YYYY-MM-DD)" : "Value"}
-              description="Leave empty to clear the field."
+              label={kind() === "date" ? t("bulkActions.valueYyyyMmDd") : t("common.value")}
+              description={t("bulkActions.leaveEmptyToClearTheField")}
               value={text() ?? ""}
               onValueChange={setValue}
             />
           </Match>
         </Switch>
         <Show when={field()?.localized}>
-          <p class="m-0 text-xs text-muted">Localized: sets the {props.locale} value.</p>
+          <p class="m-0 text-xs text-muted">
+            {t("bulkActions.localizedSetsTheValue", { locale: props.locale })}
+          </p>
         </Show>
         <div class="flex justify-end gap-2 border-t border-line pt-3">
-          <PopoverClose class="h-7 px-2.5 text-xs">Cancel</PopoverClose>
+          <PopoverClose class="h-7 px-2.5 text-xs">{t("common.cancel")}</PopoverClose>
           <Button
             variant="solid"
             size="sm"
@@ -321,7 +347,7 @@ function SetFieldControl(props: {
                 });
             }}
           >
-            Apply to selected
+            {t("bulkActions.applyToSelected")}
           </Button>
         </div>
       </PopoverContent>

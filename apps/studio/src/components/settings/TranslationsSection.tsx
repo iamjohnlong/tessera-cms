@@ -9,6 +9,8 @@ import {
   TranslationExportDialog,
   TranslationImportDialog,
 } from "~/components/translations/TranslationFiles";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -37,19 +39,19 @@ export function TranslationsSection() {
   return (
     <SettingsSection
       id="translations"
-      title="Translations"
-      description="Send texts to translation vendors as XLIFF or CSV and import their work, reuse approved translations, and connect machine translation."
+      title={t("common.translations")}
+      description={t("translationsSection.sendTextsToTranslationVendorsAs")}
       actions={
         <>
           <Show when={workspace().permissions.includes("content:update")}>
             <Button onClick={() => setImporting(true)}>
               <Icon name="upload" class="size-3.5" />
-              Import translations
+              {t("translationsSection.importTranslations")}
             </Button>
           </Show>
           <Button variant="solid" onClick={() => setExporting(true)}>
             <Icon name="arrowDown" class="size-3.5" />
-            Export for translation
+            {t("translationsSection.exportForTranslation")}
           </Button>
         </>
       }
@@ -84,11 +86,13 @@ function MemoryCard() {
   const onClear = async (pair?: { sourceLocale: string; targetLocale: string }) => {
     const confirmed = await confirm({
       title: pair
-        ? `Clear ${languageOf(pair.sourceLocale)} → ${languageOf(pair.targetLocale)}?`
-        : "Clear the translation memory?",
-      description:
-        "Remembered translations are deleted; exports and translate-from-locale no longer pre-fill them. Content isn't changed.",
-      action: "Clear memory",
+        ? t("translationsSection.clear", {
+            language: languageOf(pair.sourceLocale),
+            language2: languageOf(pair.targetLocale),
+          })
+        : t("translationsSection.clearTheTranslationMemory"),
+      description: t("translationsSection.rememberedTranslationsAreDeletedExportsAnd"),
+      action: t("translationsSection.clearMemory"),
     });
     if (!confirmed) return;
     try {
@@ -98,21 +102,23 @@ function MemoryCard() {
         deleted += result.deleted;
         if (result.done) break;
       }
-      toast(`Cleared ${deleted} remembered ${deleted === 1 ? "translation" : "translations"}`);
+      toast(t("translationsSection.clearedRemembered", { deleted }));
     } catch (error) {
-      toast("Couldn't clear the memory", { description: toAppError(error).message });
+      toast(t("translationsSection.couldntClearTheMemory"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <Card
-      title="Translation memory"
-      description="Approved segment pairs from imported files and accepted translations. Exact matches pre-fill exports and translate-from-locale."
+      title={t("translationsSection.translationMemory")}
+      description={t("translationsSection.approvedSegmentPairsFromImportedFiles")}
       flush
       actions={
         <Show when={canWrite() && (stats.data?.pairs.length ?? 0) > 0}>
           <Button size="sm" variant="ghost" onClick={() => void onClear()}>
-            Clear all
+            {t("translationsSection.clearAll")}
           </Button>
         </Show>
       }
@@ -123,8 +129,7 @@ function MemoryCard() {
             when={data().pairs.length > 0}
             fallback={
               <p class="m-0 px-5 py-4 text-[0.8125rem] text-muted">
-                Nothing remembered yet. Importing a translated file, or accepting suggestions in
-                translate-from-locale, adds to it.
+                {t("translationsSection.nothingRememberedYetImportingATranslated")}
               </p>
             }
           >
@@ -136,23 +141,30 @@ function MemoryCard() {
                       label={`${languageOf(pair.sourceLocale)} → ${languageOf(pair.targetLocale)}`}
                     >
                       <span class="tabular-nums">
-                        {pair.count}
-                        {data().truncated ? "+" : ""} {pair.count === 1 ? "segment" : "segments"}
+                        {t("translationsSection.segments", {
+                          count: pair.count,
+                          value: data().truncated ? "+" : "",
+                        })}
                       </span>
                       <Show when={canWrite()}>
-                        <span class={`ml-auto ${REVEAL_ON_HOVER}`}>
+                        <span class={`ms-auto ${REVEAL_ON_HOVER}`}>
                           <RowMenu
-                            label={`Actions for ${pair.sourceLocale} → ${pair.targetLocale}`}
+                            label={t("translationsSection.actionsFor", {
+                              sourceLocale: pair.sourceLocale,
+                              targetLocale: pair.targetLocale,
+                            })}
                           >
                             <MenuItem
                               class="text-red-600 dark:text-red-400"
-                              data-agent-confirm="Deletes the remembered translations of this pair of locales"
+                              data-agent-confirm={t(
+                                "translationsSection.deletesTheRememberedTranslationsOfThis",
+                              )}
                               onSelect={() => void onClear(pair)}
                             >
                               <MenuItemIcon>
                                 <Icon name="trash" />
                               </MenuItemIcon>
-                              Clear
+                              {t("common.clear")}
                             </MenuItem>
                           </RowMenu>
                         </span>
@@ -164,11 +176,11 @@ function MemoryCard() {
             </dl>
             <Show when={(recent.data?.page.length ?? 0) > 0}>
               <div class="border-t border-line px-5 pt-3 pb-1 text-xs font-medium text-muted">
-                Recently remembered
+                {t("translationsSection.recentlyRemembered")}
               </div>
               <ul
                 class="m-0 flex list-none flex-col divide-y divide-line p-0"
-                aria-label="Recently remembered"
+                aria-label={t("translationsSection.recentlyRemembered")}
               >
                 <For each={recent.data?.page ?? []}>
                   {(row) => (
@@ -180,16 +192,20 @@ function MemoryCard() {
                         <SegmentText text={row.target} />
                       </span>
                       <span class="flex items-center gap-2 text-xs text-muted">
-                        <Badge>{row.origin === "import" ? "Imported" : "Accepted"}</Badge>
+                        <Badge>
+                          {row.origin === "import"
+                            ? t("translationsSection.imported")
+                            : t("translationsSection.accepted")}
+                        </Badge>
                         <RelativeTime time={row.updatedAt} />
                         <Show when={canWrite()}>
                           <span class={REVEAL_ON_HOVER}>
-                            <RowMenu label="Remembered translation actions">
+                            <RowMenu label={t("translationsSection.rememberedTranslationActions")}>
                               <MenuItem
                                 class="text-red-600 dark:text-red-400"
                                 onSelect={() =>
                                   void removeRow({ rowId: row._id }).catch((error: unknown) =>
-                                    toast("Couldn't delete it", {
+                                    toast(t("common.couldntDeleteIt"), {
                                       description: toAppError(error).message,
                                     }),
                                   )
@@ -198,7 +214,7 @@ function MemoryCard() {
                                 <MenuItemIcon>
                                   <Icon name="trash" />
                                 </MenuItemIcon>
-                                Forget
+                                {t("translationsSection.forget")}
                               </MenuItem>
                             </RowMenu>
                           </span>
@@ -249,7 +265,7 @@ function ConnectorsCard() {
     setProblem(null);
     try {
       await create({ environmentId: workspace().environment._id, name: name(), url: url() });
-      toast("Connector added", { description: name() });
+      toast(t("translationsSection.connectorAdded"), { description: name() });
       setName("");
       setUrl("");
     } catch (error) {
@@ -261,8 +277,8 @@ function ConnectorsCard() {
 
   return (
     <Card
-      title="Connectors"
-      description="Machine translation and translation memory services that translate-from-locale can use instead of the AI model."
+      title={t("translationsSection.connectors")}
+      description={t("translationsSection.machineTranslationAndTranslationMemory")}
       flush
     >
       <Show when={providers.data} fallback={<RowsSkeleton rows={2} />}>
@@ -274,23 +290,29 @@ function ConnectorsCard() {
                   when={data().deepl}
                   fallback={
                     <span class="text-[0.8125rem] text-muted">
-                      Set <Mono>DEEPL_API_KEY</Mono> on the deployment
+                      <Trans
+                        message="translationsSection.setDeeplApiKeyOnThe"
+                        tags={{ mono: (children) => <Mono>{children}</Mono> }}
+                      />
                     </span>
                   }
                 >
-                  <Badge tone="success">Configured</Badge>
+                  <Badge tone="success">{t("translationsSection.configured")}</Badge>
                 </Show>
               </DetailRow>
-              <DetailRow label="Google Translate">
+              <DetailRow label={t("translationsSection.googleTranslate")}>
                 <Show
                   when={data().google}
                   fallback={
                     <span class="text-[0.8125rem] text-muted">
-                      Set <Mono>GOOGLE_TRANSLATE_API_KEY</Mono> on the deployment
+                      <Trans
+                        message="translationsSection.setGoogleTranslateApiKeyOn"
+                        tags={{ mono: (children) => <Mono>{children}</Mono> }}
+                      />
                     </span>
                   }
                 >
-                  <Badge tone="success">Configured</Badge>
+                  <Badge tone="success">{t("translationsSection.configured")}</Badge>
                 </Show>
               </DetailRow>
               <For each={data().connectors}>
@@ -304,28 +326,35 @@ function ConnectorsCard() {
                         {(secret) => (
                           <CopyButton
                             value={secret()}
-                            label={`Copy ${connector.name}'s signing secret`}
-                            copied="Signing secret copied"
+                            label={t("translationsSection.copySSigningSecret", {
+                              name: connector.name,
+                            })}
+                            copied={t("translationsSection.signingSecretCopied")}
                           />
                         )}
                       </Show>
                       <Show when={canWrite()}>
-                        <span class={`ml-auto ${REVEAL_ON_HOVER}`}>
-                          <RowMenu label={`Actions for ${connector.name}`}>
+                        <span class={`ms-auto ${REVEAL_ON_HOVER}`}>
+                          <RowMenu
+                            label={t("translationsSection.actionsFor2", { name: connector.name })}
+                          >
                             <MenuItem
                               class="text-red-600 dark:text-red-400"
-                              data-agent-confirm="Deletes this translation connector"
+                              data-agent-confirm={t(
+                                "translationsSection.deletesThisTranslationConnector",
+                              )}
                               onSelect={async () => {
                                 const confirmed = await confirm({
-                                  title: `Delete ${connector.name}?`,
-                                  description:
-                                    "Translate-from-locale no longer offers it. Translations it made stay.",
-                                  action: "Delete connector",
+                                  title: t("translationsSection.delete", { name: connector.name }),
+                                  description: t(
+                                    "translationsSection.translateFromLocaleNoLongerOffers",
+                                  ),
+                                  action: t("translationsSection.deleteConnector"),
                                 });
                                 if (!confirmed) return;
                                 await remove({ connectorId: connector._id }).catch(
                                   (error: unknown) =>
-                                    toast("Couldn't delete it", {
+                                    toast(t("common.couldntDeleteIt"), {
                                       description: toAppError(error).message,
                                     }),
                                 );
@@ -334,7 +363,7 @@ function ConnectorsCard() {
                               <MenuItemIcon>
                                 <Icon name="trash" />
                               </MenuItemIcon>
-                              Delete
+                              {t("common.delete")}
                             </MenuItem>
                           </RowMenu>
                         </span>
@@ -352,13 +381,14 @@ function ConnectorsCard() {
                   void add();
                 }}
               >
-                <span class="text-[0.8125rem] font-medium">Add a webhook connector</span>
+                <span class="text-[0.8125rem] font-medium">
+                  {t("translationsSection.addAWebhookConnector")}
+                </span>
                 <p class="m-0 text-xs text-muted">
-                  Tessera POSTs the segments to translate, signed with the connector's secret, and
-                  reads the translations from the response (docs/TRANSLATION-FILES.md).
+                  {t("translationsSection.tesseraPostsTheSegmentsToTranslate")}
                 </p>
                 <div class="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-                  <TextField label="Name" value={name()} onValueChange={setName} />
+                  <TextField label={t("common.name")} value={name()} onValueChange={setName} />
                   <TextField
                     label="URL"
                     type="url"
@@ -367,7 +397,7 @@ function ConnectorsCard() {
                     onValueChange={setUrl}
                   />
                   <Button type="submit" disabled={busy() || !name().trim() || !url().trim()}>
-                    Add connector
+                    {t("translationsSection.addConnector")}
                   </Button>
                 </div>
                 <FormError message={problem()} />

@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/s
 import { toast } from "@ui-sdk/solid/toast";
 import { type Accessor, createContext, createSignal, onSettled, Show, useContext } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useUploader } from "~/lib/upload";
@@ -48,9 +49,7 @@ export function AssetUploads(props: {
 
   const send = async (files: File[]) => {
     if (files.length === 0 || busy()) return;
-    setBusy(
-      files.length === 1 ? `Uploading ${files[0]?.name}…` : `Uploading ${files.length} files…`,
-    );
+    setBusy(t("assetUpload.uploadingFiles", { count: files.length, name: files[0]?.name }));
     try {
       // Large files report how far they are (multipart uploads to R2 take a while).
       const results = await upload(
@@ -58,17 +57,22 @@ export function AssetUploads(props: {
         files,
         props.folderId,
         (file, sent) =>
-          setBusy(`Uploading ${file.name}… ${Math.floor((sent / Math.max(file.size, 1)) * 100)}%`),
+          setBusy(
+            t("assetUpload.uploading", {
+              name: file.name,
+              value: Math.floor((sent / Math.max(file.size, 1)) * 100),
+            }),
+          ),
       );
       const duplicates = results.filter((result) => result.duplicate).length;
-      toast(results.length === 1 ? "File uploaded" : `${results.length} files uploaded`, {
+      toast(t("assetUpload.filesUploaded", { count: results.length }), {
         ...(duplicates > 0
-          ? { description: `${duplicates} already in the library; the existing asset is used.` }
+          ? { description: t("assetUpload.alreadyInTheLibraryTheExisting", { duplicates }) }
           : {}),
       });
       props.onUploaded?.(results.map((result) => result.assetId));
     } catch (error) {
-      toast("Upload failed", { description: toAppError(error).message });
+      toast(t("assetUpload.uploadFailed"), { description: toAppError(error).message });
     } finally {
       setBusy(null);
     }
@@ -76,14 +80,16 @@ export function AssetUploads(props: {
 
   /** Imports one file; failures are thrown for the form to show. */
   const importUrl = async (url: string) => {
-    setBusy("Importing…");
+    setBusy(t("assetUpload.importing"));
     try {
       const result = await importFromUrl({
         environmentId: workspace().environment._id,
         url,
         ...(props.folderId ? { folderId: props.folderId } : {}),
       });
-      toast(result.duplicate ? "Already in the library" : "File imported");
+      toast(
+        result.duplicate ? t("assetUpload.alreadyInTheLibrary") : t("assetUpload.fileImported"),
+      );
       props.onUploaded?.([result.assetId]);
     } finally {
       setBusy(null);
@@ -141,7 +147,7 @@ export function UploadButton(props: {
       <Show when={uploads.busy()} fallback={<Icon name="upload" />}>
         <SpinnerIcon class="size-4" />
       </Show>
-      {props.label ?? "Upload"}
+      {props.label ?? t("assetUpload.upload")}
     </Button>
   );
 }
@@ -168,7 +174,7 @@ export function ImportFromUrlButton(props: { size?: "sm" | "md" }) {
     <Popover open={open()} onOpenChange={setOpen}>
       <PopoverTrigger data-size={props.size === "sm" ? "sm" : undefined}>
         <Icon name="link" />
-        Import from URL
+        {t("assetUpload.importFromUrl")}
       </PopoverTrigger>
       <PopoverContent class="w-96">
         <form
@@ -179,11 +185,13 @@ export function ImportFromUrlButton(props: { size?: "sm" | "md" }) {
           }}
         >
           <div class="flex flex-col gap-0.5">
-            <PopoverTitle class="text-sm font-semibold">Import from URL</PopoverTitle>
-            <p class="text-xs text-muted">The file is downloaded and stored in the library.</p>
+            <PopoverTitle class="text-sm font-semibold">
+              {t("assetUpload.importFromUrl")}
+            </PopoverTitle>
+            <p class="text-xs text-muted">{t("assetUpload.theFileIsDownloadedAndStored")}</p>
           </div>
           <TextField
-            label="File URL"
+            label={t("assetUpload.fileUrl")}
             type="url"
             placeholder="https://example.com/photo.jpg"
             value={url()}
@@ -197,7 +205,7 @@ export function ImportFromUrlButton(props: { size?: "sm" | "md" }) {
               size="sm"
               disabled={uploads.busy() !== null || !url().trim()}
             >
-              Import
+              {t("assetUpload.import")}
             </Button>
           </div>
         </form>
@@ -260,8 +268,8 @@ export function AssetDropTarget(props: {
             <span class="flex size-12 items-center justify-center rounded-full bg-surface shadow-sm">
               <Icon name="upload" class="size-5" />
             </span>
-            <p class="text-sm font-semibold">Drop files to upload</p>
-            <p class="text-xs opacity-80">Files already in the library aren't stored twice.</p>
+            <p class="text-sm font-semibold">{t("assetUpload.dropFilesToUpload")}</p>
+            <p class="text-xs opacity-80">{t("assetUpload.filesAlreadyInTheLibraryArent")}</p>
           </div>
         </div>
       </Show>
@@ -291,22 +299,24 @@ export function AssetUpload(props: {
   return (
     <AssetUploads accept={props.accept} onUploaded={props.onUploaded}>
       <AssetDropTarget
-        label="Upload files"
+        label={t("assetUpload.uploadFiles")}
         class="group/drop flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-zinc-300 bg-canvas/50 px-4 py-3 transition-colors data-[dragging]:border-brand data-[dragging]:bg-brand-soft dark:border-zinc-700"
       >
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted shadow-xs group-data-[dragging]/drop:text-brand">
           <Icon name="upload" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-[0.8125rem] font-medium">Drop files here, or paste them</span>
+          <span class="text-[0.8125rem] font-medium">
+            {t("assetUpload.dropFilesHereOrPasteThem")}
+          </span>
           <UploadStatus
             class="truncate text-xs text-muted"
-            idle="Or choose them from your device."
+            idle={t("assetUpload.orChooseThemFromYourDevice")}
           />
         </span>
         <span class="flex items-center gap-2">
           <ImportFromUrlButton size="sm" />
-          <UploadButton label="Choose files" size="sm" />
+          <UploadButton label={t("assetUpload.chooseFiles")} size="sm" />
         </span>
       </AssetDropTarget>
     </AssetUploads>

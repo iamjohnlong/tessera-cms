@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import type { AssetKind } from "@tessera/core";
 import type { FunctionReturnType } from "convex/server";
 import { Show } from "solid-js";
+import { t } from "~/i18n";
 import type { api } from "~/lib/convex";
 
 export type AssetView = NonNullable<FunctionReturnType<typeof api.assets.get>>;
@@ -23,7 +24,9 @@ export const ASSET_KIND_INFO: Record<
   { label: string; tile: string; icon: () => JSX.Element }
 > = {
   image: {
-    label: "Image",
+    get label() {
+      return t("assetThumb.image");
+    },
     tile: "bg-indigo-50 text-indigo-500 dark:bg-indigo-500/10 dark:text-indigo-300",
     icon: () => (
       <>
@@ -34,7 +37,9 @@ export const ASSET_KIND_INFO: Record<
     ),
   },
   video: {
-    label: "Video",
+    get label() {
+      return t("assetThumb.video");
+    },
     tile: "bg-violet-50 text-violet-500 dark:bg-violet-500/10 dark:text-violet-300",
     icon: () => (
       <>
@@ -44,7 +49,9 @@ export const ASSET_KIND_INFO: Record<
     ),
   },
   audio: {
-    label: "Audio",
+    get label() {
+      return t("common.audio");
+    },
     tile: "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300",
     icon: () => (
       <>
@@ -55,7 +62,9 @@ export const ASSET_KIND_INFO: Record<
     ),
   },
   document: {
-    label: "Document",
+    get label() {
+      return t("assetThumb.document");
+    },
     tile: "bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300",
     icon: () => (
       <>
@@ -65,7 +74,9 @@ export const ASSET_KIND_INFO: Record<
     ),
   },
   other: {
-    label: "File",
+    get label() {
+      return t("assetThumb.file");
+    },
     tile: "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400",
     icon: () => (
       <>

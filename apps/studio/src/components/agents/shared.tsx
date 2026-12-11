@@ -1,6 +1,7 @@
 import { Badge } from "@tessera/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal } from "solid-js";
+import { t } from "~/i18n";
 import type { api, Id } from "~/lib/convex";
 
 /** Content agents in the Studio (docs/AGENTS.md): what several components share. */
@@ -17,11 +18,36 @@ export interface RunAgentRequest {
 export const [runAgentRequest, openRunAgent] = createSignal<RunAgentRequest | null>(null);
 
 const RUN_STATUS = {
-  queued: { label: "Queued", tone: "neutral" },
-  running: { label: "Running", tone: "info" },
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+  queued: {
+    get label() {
+      return t("agentsShared.queued");
+    },
+    tone: "neutral",
+  },
+  running: {
+    get label() {
+      return t("common.running");
+    },
+    tone: "info",
+  },
+  done: {
+    get label() {
+      return t("common.done");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
+  cancelled: {
+    get label() {
+      return t("agentsShared.cancelled");
+    },
+    tone: "neutral",
+  },
 } as const;
 
 export function RunStatusBadge(props: { status: AgentRun["status"] }) {
@@ -29,9 +55,15 @@ export function RunStatusBadge(props: { status: AgentRun["status"] }) {
 }
 
 export const TRIGGER_LABELS: Record<AgentRun["trigger"], string> = {
-  manual: "Manual",
-  schedule: "Schedule",
-  workflow: "Workflow",
+  get manual() {
+    return t("agentsShared.manual");
+  },
+  get schedule() {
+    return t("common.schedule");
+  },
+  get workflow() {
+    return t("common.workflow");
+  },
 };
 
 /** Token counts, compact: 1.2k, 34k. */

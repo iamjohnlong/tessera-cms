@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { PERMISSION_INFO } from "@tessera/core";
 import {
   Badge,
   Button,
@@ -27,9 +26,12 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { TokenAliasField } from "~/components/environments/TokenAliasField";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { permissionLabel } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import {
   type Confirmation,
@@ -57,8 +59,18 @@ import {
 const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
 
 const ACCESS_OPTIONS = [
-  { value: "published", label: "Published content" },
-  { value: "preview", label: "Published and draft content (preview)" },
+  {
+    value: "published",
+    get label() {
+      return t("apiTokensSection.publishedContent");
+    },
+  },
+  {
+    value: "preview",
+    get label() {
+      return t("apiTokensSection.publishedAndDraftContentPreview");
+    },
+  },
 ];
 const STAGES_BY_ACCESS: Record<string, string[]> = {
   published: ["PUBLISHED"],
@@ -67,37 +79,66 @@ const STAGES_BY_ACCESS: Record<string, string[]> = {
 /** Write permissions a token may have, with the short label the token list shows. */
 const WRITE_OPTIONS = (
   [
-    ["content:create", "Create"],
-    ["content:update", "Update"],
-    ["content:delete", "Delete"],
-    ["content:publish", "Publish"],
-    ["schema:write", "Schema"],
-    ["settings:write", "Settings"],
-    ["members:manage", "Roles"],
+    ["content:create", "common.create"],
+    ["content:update", "apiTokensSection.update"],
+    ["content:delete", "common.delete"],
+    ["content:publish", "common.publish"],
+    ["schema:write", "common.schema"],
+    ["settings:write", "common.settings"],
+    ["members:manage", "common.roles"],
   ] as const
 ).map(([permission, short]) => ({
   value: permission,
-  label:
-    permission === "members:manage"
-      ? "Edit custom roles (for the CLI)"
+  get label() {
+    return permission === "members:manage"
+      ? t("apiTokensSection.editCustomRolesForTheCli")
       : permission === "schema:write" || permission === "settings:write"
-        ? `${PERMISSION_INFO[permission].label} (for the CLI)`
-        : PERMISSION_INFO[permission].label,
-  short,
+        ? t("apiTokensSection.forTheCli", { label: permissionLabel(permission) })
+        : permissionLabel(permission);
+  },
+  get short() {
+    return t(short);
+  },
 }));
 const EXPIRY_OPTIONS = [
-  { value: "never", label: "Never" },
-  { value: "30", label: "In 30 days" },
-  { value: "90", label: "In 90 days" },
-  { value: "365", label: "In a year" },
+  {
+    value: "never",
+    get label() {
+      return t("common.never");
+    },
+  },
+  {
+    value: "30",
+    get label() {
+      return t("apiTokensSection.in30Days");
+    },
+  },
+  {
+    value: "90",
+    get label() {
+      return t("apiTokensSection.in90Days");
+    },
+  },
+  {
+    value: "365",
+    get label() {
+      return t("apiTokensSection.inAYear");
+    },
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** MCP OAuth access levels (backend lib/oauth.ts `OAUTH_SCOPES`), as the token list names them. */
 const OAUTH_LEVELS: Record<string, string> = {
-  "content:read": "Read content",
-  "content:write": "Edit content",
-  "schema:write": "Manage schema",
+  get "content:read"() {
+    return t("common.readContent");
+  },
+  get "content:write"() {
+    return t("common.editContent");
+  },
+  get "schema:write"() {
+    return t("common.manageSchema");
+  },
 };
 
 export function ApiTokensSection() {
@@ -107,13 +148,14 @@ export function ApiTokensSection() {
   return (
     <SettingsSection
       id="api-tokens"
-      title="API tokens"
+      title={t("common.apiTokens")}
       description={
-        <>
-          Tokens read, and with write permissions change, this environment's content over the
-          GraphQL and REST APIs. Send one as{" "}
-          <code class="font-mono text-xs text-ink">Authorization: Bearer …</code>.
-        </>
+        <Trans
+          message="apiTokensSection.tokensReadAndWithWritePermissions"
+          tags={{
+            code: (children) => <code class="font-mono text-xs text-ink">{children}</code>,
+          }}
+        />
       }
       actions={
         <Show
@@ -126,30 +168,30 @@ export function ApiTokensSection() {
     >
       <Show when={SITE_URL}>
         {(site) => (
-          <Card title="Endpoints" flush>
+          <Card title={t("apiTokensSection.endpoints")} flush>
             <dl class="m-0 divide-y divide-line">
               <DetailRow label="GraphQL">
                 <Mono class="min-w-0 truncate">{`${site()}/graphql`}</Mono>
                 <CopyButton
                   value={`${site()}/graphql`}
-                  label="Copy the GraphQL endpoint"
-                  copied="Endpoint copied"
+                  label={t("apiTokensSection.copyTheGraphqlEndpoint")}
+                  copied={t("apiTokensSection.endpointCopied")}
                 />
               </DetailRow>
               <DetailRow label="REST">
                 <Mono class="min-w-0 truncate">{`${site()}/rest/v1`}</Mono>
                 <CopyButton
                   value={`${site()}/rest/v1`}
-                  label="Copy the REST base URL"
-                  copied="Endpoint copied"
+                  label={t("apiTokensSection.copyTheRestBaseUrl")}
+                  copied={t("apiTokensSection.endpointCopied")}
                 />
               </DetailRow>
               <DetailRow label="OpenAPI">
                 <Mono class="min-w-0 truncate">{`${site()}/rest/v1/openapi.json`}</Mono>
                 <CopyButton
                   value={`${site()}/rest/v1/openapi.json`}
-                  label="Copy the OpenAPI document URL"
-                  copied="URL copied"
+                  label={t("apiTokensSection.copyTheOpenapiDocumentUrl")}
+                  copied={t("common.urlCopied")}
                 />
               </DetailRow>
               {/* AI-04: MCP clients connect here, with a token or through OAuth (docs/MCP.md). */}
@@ -157,15 +199,15 @@ export function ApiTokensSection() {
                 <Mono class="min-w-0 truncate">{`${site()}/mcp`}</Mono>
                 <CopyButton
                   value={`${site()}/mcp`}
-                  label="Copy the MCP server URL"
-                  copied="URL copied"
+                  label={t("apiTokensSection.copyTheMcpServerUrl")}
+                  copied={t("common.urlCopied")}
                 />
               </DetailRow>
             </dl>
           </Card>
         )}
       </Show>
-      <Card title="Tokens" flush>
+      <Card title={t("common.tokens")} flush>
         <Loading fallback={<RowsSkeleton />}>
           <TokensTable />
         </Loading>
@@ -175,13 +217,14 @@ export function ApiTokensSection() {
         <DialogContent class="w-full max-w-lg">
           <div class="flex flex-col gap-4">
             <div class="flex flex-col gap-1.5">
-              <DialogTitle class="text-base font-semibold">Copy your token</DialogTitle>
+              <DialogTitle class="text-base font-semibold">
+                {t("apiTokensSection.copyYourToken")}
+              </DialogTitle>
               <DialogDescription class="text-[0.8125rem] text-muted">
-                This is the only time it is shown. Store it somewhere safe; if it's lost, revoke it
-                and create another.
+                {t("apiTokensSection.thisIsTheOnlyTimeIt")}
               </DialogDescription>
             </div>
-            <div class="flex items-start gap-2 rounded-lg border border-line bg-canvas py-2 pr-2 pl-3">
+            <div class="flex items-start gap-2 rounded-lg border border-line bg-canvas py-2 pe-2 ps-3">
               <Icon name="key" class="mt-0.5 size-3.5 shrink-0 text-muted" />
               <code class="min-w-0 flex-1 font-mono text-xs leading-5 break-all select-all">
                 {created()}
@@ -192,13 +235,13 @@ export function ApiTokensSection() {
                 variant="outline"
                 onClick={() => {
                   void navigator.clipboard.writeText(created() ?? "");
-                  toast("Token copied");
+                  toast(t("common.tokenCopied"));
                 }}
               >
                 <Icon name="copy" class="size-3.5" />
-                Copy
+                {t("apiTokensSection.copy")}
               </Button>
-              <DialogClose data-variant="solid">Done</DialogClose>
+              <DialogClose data-variant="solid">{t("common.done")}</DialogClose>
             </div>
           </div>
         </DialogContent>
@@ -223,16 +266,18 @@ function TokensTable() {
 
   const onRevoke = async (tokenId: Id<"apiTokens">, name: string) => {
     const confirmed = await confirm({
-      title: `Revoke ${name}?`,
-      description: "Requests with this token fail from now on.",
-      action: "Revoke token",
+      title: t("apiTokensSection.revoke", { name }),
+      description: t("apiTokensSection.requestsWithThisTokenFailFrom"),
+      action: t("apiTokensSection.revokeToken"),
     });
     if (!confirmed) return;
     try {
       await revoke({ tokenId });
-      toast("Token revoked", { description: name });
+      toast(t("common.tokenRevoked"), { description: name });
     } catch (error) {
-      toast("Couldn't revoke the token", { description: toAppError(error).message });
+      toast(t("apiTokensSection.couldntRevokeTheToken"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -242,23 +287,35 @@ function TokensTable() {
       fallback={
         <EmptyState
           icon="key"
-          title="No API tokens yet"
-          description={`Create one for each site or app that reads ${workspace().environment.displayName} content, so you can revoke them one by one.`}
+          title={t("apiTokensSection.noApiTokensYet")}
+          description={t("apiTokensSection.createOneForEachSiteOr", {
+            displayName: workspace().environment.displayName,
+          })}
         />
       }
     >
       <div class={tableClasses.scroller}>
-        <table class={tableClasses.table} aria-label="API tokens">
+        <table class={tableClasses.table} aria-label={t("common.apiTokens")}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Name</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Token</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Reads</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Writes</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Last used</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Expires</th>
+              <th class={tableClasses.headCell}>{t("common.name")}</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                {t("common.token")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                {t("apiTokensSection.reads")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                {t("apiTokensSection.writes")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("apiTokensSection.lastUsed")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("common.expires")}
+              </th>
               <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -270,12 +327,16 @@ function TokensTable() {
                     <span class="inline-flex items-center gap-2">
                       {token.name}
                       <Show when={token.alias}>
-                        {(alias) => <Badge tone="info">Follows {alias()}</Badge>}
+                        {(alias) => (
+                          <Badge tone="info">
+                            {t("apiTokensSection.follows", { alias: alias() })}
+                          </Badge>
+                        )}
                       </Show>
                       <Show when={token.ipAllowlist?.length}>
                         {(count) => (
                           <Badge tone="neutral">
-                            {count() === 1 ? "1 IP range" : `${count()} IP ranges`}
+                            {t("apiTokensSection.ipRanges", { count: count() })}
                           </Badge>
                         )}
                       </Show>
@@ -283,7 +344,9 @@ function TokensTable() {
                       <Show when={token.oauth}>
                         {(grant) => (
                           <Badge tone="info">
-                            MCP · {OAUTH_LEVELS[grant().scope] ?? grant().scope}
+                            {t("apiTokensSection.mcp", {
+                              value: OAUTH_LEVELS[grant().scope] ?? grant().scope,
+                            })}
                           </Badge>
                         )}
                       </Show>
@@ -294,8 +357,8 @@ function TokensTable() {
                       <Mono>{token.prefix}••••••••</Mono>
                       <CopyButton
                         value={token.prefix}
-                        label={`Copy the prefix of ${token.name}`}
-                        copied="Token prefix copied"
+                        label={t("apiTokensSection.copyThePrefixOf", { name: token.name })}
+                        copied={t("apiTokensSection.tokenPrefixCopied")}
                       />
                     </span>
                   </td>
@@ -316,7 +379,9 @@ function TokensTable() {
                         each={WRITE_OPTIONS.filter((option) =>
                           token.permissions.includes(option.value),
                         )}
-                        fallback={<span class="text-[0.8125rem] text-muted">Read-only</span>}
+                        fallback={
+                          <span class="text-[0.8125rem] text-muted">{t("common.readOnly")}</span>
+                        }
                       >
                         {(option) => <Badge tone="warning">{option.short}</Badge>}
                       </For>
@@ -325,18 +390,21 @@ function TokensTable() {
                   <td
                     class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
                   >
-                    <Show when={token.lastUsedAt} fallback="Never">
+                    <Show when={token.lastUsedAt} fallback={t("common.never")}>
                       {(time) => <RelativeTime time={time()} />}
                     </Show>
                   </td>
                   <td
                     class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.md}`}
                   >
-                    <Show when={token.oauth?.refreshExpiresAt ?? token.expiresAt} fallback="Never">
+                    <Show
+                      when={token.oauth?.refreshExpiresAt ?? token.expiresAt}
+                      fallback={t("common.never")}
+                    >
                       {(time) => (
                         <Show
                           when={time() > Date.now()}
-                          fallback={<Badge tone="danger">Expired</Badge>}
+                          fallback={<Badge tone="danger">{t("apiTokensSection.expired")}</Badge>}
                         >
                           <RelativeTime time={time()} />
                         </Show>
@@ -346,25 +414,29 @@ function TokensTable() {
                   <td class={`${tableClasses.cell} w-px`}>
                     <Show when={workspace().permissions.includes("settings:write")}>
                       <div class="flex justify-end">
-                        <RowMenu label={`Actions for token ${token.name}`}>
+                        <RowMenu
+                          label={t("apiTokensSection.actionsForToken", { name: token.name })}
+                        >
                           <MenuItem
-                            aria-label={`Restrict IP addresses of ${token.name}`}
+                            aria-label={t("apiTokensSection.restrictIpAddressesOf", {
+                              name: token.name,
+                            })}
                             onSelect={() => setRestricting(token)}
                           >
                             <MenuItemIcon>
                               <Icon name="shield" class="size-4" />
                             </MenuItemIcon>
-                            Restrict IP addresses…
+                            {t("apiTokensSection.restrictIpAddresses")}
                           </MenuItem>
                           <MenuItem
                             destructive
-                            aria-label={`Revoke token ${token.name}`}
+                            aria-label={t("apiTokensSection.revokeToken2", { name: token.name })}
                             onSelect={() => void onRevoke(token._id, token.name)}
                           >
                             <MenuItemIcon>
                               <Icon name="x" class="size-4" />
                             </MenuItemIcon>
-                            Revoke token
+                            {t("apiTokensSection.revokeToken")}
                           </MenuItem>
                         </RowMenu>
                       </div>
@@ -419,7 +491,7 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         values.writes.some((permission) => permission.startsWith("content:")) &&
         values.access === "published"
       ) {
-        setError("A token that writes needs to read drafts: choose “Published and draft content”.");
+        setError(t("apiTokensSection.aTokenThatWritesNeedsTo"));
         return;
       }
       if (ipAllowlistError(values.ipAllowlist)) return;
@@ -447,9 +519,11 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
 
   return (
     <FormDrawer
-      trigger="Create token"
-      title="Create API token"
-      description={`For the ${workspace().environment.displayName} environment.`}
+      trigger={t("apiTokensSection.createToken")}
+      title={t("apiTokensSection.createApiToken")}
+      description={t("apiTokensSection.forTheEnvironment", {
+        displayName: workspace().environment.displayName,
+      })}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -459,14 +533,14 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel="Create token"
+      submitLabel={t("apiTokensSection.createToken")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Token">
+      <FormGroup title={t("common.token")}>
         <TextField
-          label="Name"
-          description="Where the token is used, like “Website” or “Mobile app”."
-          placeholder="Website"
+          label={t("common.name")}
+          description={t("apiTokensSection.whereTheTokenIsUsedLike")}
+          placeholder={t("apiTokensSection.website")}
           value={form.values().name}
           onValueChange={(value) => form.setValue("name", value)}
         />
@@ -475,23 +549,26 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
           onValueChange={(value) => form.setValue("alias", value)}
         />
         <SelectField
-          label="Expires"
+          label={t("common.expires")}
           options={EXPIRY_OPTIONS}
           value={form.values().expiry}
           onValueChange={(value) => form.setValue("expiry", value ?? "never")}
         />
       </FormGroup>
-      <FormGroup title="Access" description="What requests with this token may read and change.">
+      <FormGroup
+        title={t("common.access")}
+        description={t("apiTokensSection.whatRequestsWithThisTokenMay")}
+      >
         <SelectField
-          label="Can read"
+          label={t("apiTokensSection.canRead")}
           options={ACCESS_OPTIONS}
           value={form.values().access}
           onValueChange={(value) => form.setValue("access", value ?? "published")}
         />
         <MultiSelectField
-          label="Can write"
-          description="Content writes let the token run mutations; schema, settings and role changes let the CLI apply tessera.config.ts. Leave empty for a read-only token."
-          placeholder="Nothing (read-only)"
+          label={t("apiTokensSection.canWrite")}
+          description={t("apiTokensSection.contentWritesLetTheTokenRun")}
+          placeholder={t("apiTokensSection.nothingReadOnly")}
           options={WRITE_OPTIONS}
           value={form.values().writes}
           onValueChange={(value) => form.setValue("writes", value)}

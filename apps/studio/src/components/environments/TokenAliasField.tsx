@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import { SelectField } from "@tessera/ui";
 import { Loading } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -17,8 +18,8 @@ export function TokenAliasField(props: { value: string; onValueChange: (value: s
   return (
     <Loading>
       <SelectField
-        label="Environment"
-        description="A token that follows an alias reads whatever environment the alias points at, also after a promotion or roll back."
+        label={t("common.environment")}
+        description={t("tokenAliasField.aTokenThatFollowsAnAlias")}
         options={[
           {
             value: "",
@@ -26,7 +27,10 @@ export function TokenAliasField(props: { value: string; onValueChange: (value: s
           },
           ...(overview.data?.aliases ?? []).map((alias) => ({
             value: alias.name,
-            label: `Follow the alias ${alias.name} (now ${alias.environment})`,
+            label: t("tokenAliasField.followTheAliasNow", {
+              name: alias.name,
+              environment: alias.environment,
+            }),
           })),
         ]}
         value={props.value}

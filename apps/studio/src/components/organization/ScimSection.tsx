@@ -35,6 +35,8 @@ import {
   SettingsSection,
   ViewOnlyBadge,
 } from "~/components/settings/parts";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -55,70 +57,81 @@ function Scim() {
   return (
     <SettingsSection
       id="scim"
-      title="User provisioning (SCIM)"
-      description={
-        <>
-          Your identity provider creates, updates and deactivates people here, and its groups grant
-          project roles. Deactivated people are signed out everywhere and lose their project access;
-          their history stays.
-        </>
-      }
+      title={t("scimSection.userProvisioningScim")}
+      description={t("scimSection.yourIdentityProviderCreatesUpdatesAnd")}
       actions={
-        <Show when={settings.data.canEdit} fallback={<ViewOnlyBadge permission="instance owner" />}>
+        <Show
+          when={settings.data.canEdit}
+          fallback={<ViewOnlyBadge permission={t("scimSection.instanceOwner")} />}
+        >
           <TokenDrawer onCreated={setCreated} />
         </Show>
       }
     >
-      <Card title="Endpoint" flush>
+      <Card title={t("common.endpoint")} flush>
         <dl class="m-0 divide-y divide-line">
-          <DetailRow label="SCIM base URL">
+          <DetailRow label={t("scimSection.scimBaseUrl")}>
             <Mono class="min-w-0 truncate">{settings.data.baseUrl}</Mono>
             <CopyButton
               value={settings.data.baseUrl}
-              label="Copy the SCIM base URL"
-              copied="Base URL copied"
+              label={t("scimSection.copyTheScimBaseUrl")}
+              copied={t("scimSection.baseUrlCopied")}
             />
           </DetailRow>
-          <DetailRow label="Authentication">
+          <DetailRow label={t("scimSection.authentication")}>
             <span class="text-[0.8125rem] text-muted">
-              HTTP header <code class="font-mono text-xs text-ink">Authorization: Bearer …</code>{" "}
-              with a SCIM token
+              <Trans
+                message="scimSection.httpHeaderAuthorizationBearerWithA"
+                tags={{
+                  code: (children) => <code class="font-mono text-xs text-ink">{children}</code>,
+                }}
+              />
             </span>
           </DetailRow>
-          <DetailRow label="Unique identifier">
+          <DetailRow label={t("scimSection.uniqueIdentifier")}>
             <span class="text-[0.8125rem] text-muted">
-              <code class="font-mono text-xs text-ink">userName</code> (usually the work email)
+              <Trans
+                message="scimSection.usernameUsuallyTheWorkEmail"
+                tags={{
+                  code: (children) => <code class="font-mono text-xs text-ink">{children}</code>,
+                }}
+              />
             </span>
           </DetailRow>
         </dl>
       </Card>
-      <Card title="Tokens" flush>
+      <Card title={t("common.tokens")} flush>
         <TokensTable tokens={settings.data.tokens} canEdit={settings.data.canEdit} />
       </Card>
       <Card
-        title="Group mapping"
-        description="Push groups named after a project and role to give their members that role."
+        title={t("scimSection.groupMapping")}
+        description={t("scimSection.pushGroupsNamedAfterAProject")}
       >
         <div class="flex flex-col gap-3 text-[0.8125rem] leading-5 text-muted">
           <p>
-            Name a group{" "}
-            <code class="rounded bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink">
-              tessera:&lt;project slug&gt;:&lt;role key&gt;
-            </code>
-            , for example{" "}
-            <code class="rounded bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink">
-              tessera:demo:editor
-            </code>
-            . Role keys are <span class="text-ink">owner</span>, <span class="text-ink">admin</span>
-            , <span class="text-ink">developer</span>, <span class="text-ink">editor</span>,{" "}
-            <span class="text-ink">contributor</span>, <span class="text-ink">viewer</span>, or a
-            custom role's key.
+            <Trans
+              message="scimSection.nameAGroupTesseraProjectSlug"
+              tags={{
+                code: (children) => (
+                  <code class="rounded bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink">
+                    {children}
+                  </code>
+                ),
+                code2: (children) => (
+                  <code class="rounded bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink">
+                    {children}
+                  </code>
+                ),
+                span: (children) => <span class="text-ink">{children}</span>,
+                span2: (children) => <span class="text-ink">{children}</span>,
+                span3: (children) => <span class="text-ink">{children}</span>,
+                span4: (children) => <span class="text-ink">{children}</span>,
+                span5: (children) => <span class="text-ink">{children}</span>,
+                span6: (children) => <span class="text-ink">{children}</span>,
+              }}
+            />
           </p>
-          <p>
-            Someone in several groups for one project gets the role with the most permissions.
-            Removing them from the group removes the role it granted; memberships added in the
-            Studio are never removed by SCIM. Other groups are kept but grant nothing.
-          </p>
+          <p>{t("scimSection.someoneInSeveralGroupsForOne")}</p>
         </div>
       </Card>
       <Dialog open={created() !== null} onOpenChange={(open) => !open && setCreated(null)}>
@@ -126,13 +139,14 @@ function Scim() {
         <DialogContent class="w-full max-w-lg">
           <div class="flex flex-col gap-4">
             <div class="flex flex-col gap-1.5">
-              <DialogTitle class="text-base font-semibold">Copy your SCIM token</DialogTitle>
+              <DialogTitle class="text-base font-semibold">
+                {t("scimSection.copyYourScimToken")}
+              </DialogTitle>
               <DialogDescription class="text-[0.8125rem] text-muted">
-                Paste it into your identity provider's provisioning settings. This is the only time
-                it is shown.
+                {t("scimSection.pasteItIntoYourIdentityProviders")}
               </DialogDescription>
             </div>
-            <div class="flex items-start gap-2 rounded-lg border border-line bg-canvas py-2 pr-2 pl-3">
+            <div class="flex items-start gap-2 rounded-lg border border-line bg-canvas py-2 pe-2 ps-3">
               <Icon name="key" class="mt-0.5 size-3.5 shrink-0 text-muted" />
               <code class="min-w-0 flex-1 font-mono text-xs leading-5 break-all select-all">
                 {created()}
@@ -143,13 +157,13 @@ function Scim() {
                 variant="outline"
                 onClick={() => {
                   void navigator.clipboard.writeText(created() ?? "");
-                  toast("Token copied");
+                  toast(t("common.tokenCopied"));
                 }}
               >
                 <Icon name="copy" class="size-3.5" />
-                Copy
+                {t("scimSection.copy")}
               </Button>
-              <DialogClose data-variant="solid">Done</DialogClose>
+              <DialogClose data-variant="solid">{t("common.done")}</DialogClose>
             </div>
           </div>
         </DialogContent>
@@ -173,16 +187,16 @@ function TokensTable(props: {
 
   const onRevoke = async (tokenId: Id<"scimTokens">, name: string) => {
     const confirmed = await confirm({
-      title: `Revoke ${name}?`,
-      description: "Provisioning with this token stops working at once.",
-      action: "Revoke token",
+      title: t("scimSection.revoke", { name }),
+      description: t("scimSection.provisioningWithThisTokenStopsWorking"),
+      action: t("scimSection.revokeToken"),
     });
     if (!confirmed) return;
     try {
       await revoke({ tokenId });
-      toast("SCIM token revoked", { description: name });
+      toast(t("scimSection.scimTokenRevoked"), { description: name });
     } catch (error) {
-      toast("Couldn't revoke the token", { description: toAppError(error).message });
+      toast(t("scimSection.couldntRevokeTheToken"), { description: toAppError(error).message });
     }
   };
 
@@ -192,21 +206,27 @@ function TokensTable(props: {
       fallback={
         <EmptyState
           icon="key"
-          title="No SCIM tokens"
-          description="Create one for your identity provider to start provisioning."
+          title={t("scimSection.noScimTokens")}
+          description={t("scimSection.createOneForYourIdentityProvider")}
         />
       }
     >
       <div class={tableClasses.scroller}>
-        <table class={tableClasses.table} aria-label="SCIM tokens">
+        <table class={tableClasses.table} aria-label={t("scimSection.scimTokens")}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Name</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Token</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Created</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Last used</th>
+              <th class={tableClasses.headCell}>{t("common.name")}</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                {t("common.token")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("common.created")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                {t("scimSection.lastUsed")}
+              </th>
               <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -228,24 +248,24 @@ function TokensTable(props: {
                   <td
                     class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
                   >
-                    <Show when={token.lastUsedAt} fallback="Never">
+                    <Show when={token.lastUsedAt} fallback={t("common.never")}>
                       {(time) => <RelativeTime time={time()} />}
                     </Show>
                   </td>
                   <td class={`${tableClasses.cell} w-px`}>
                     <Show when={props.canEdit}>
                       <div class="flex justify-end">
-                        <RowMenu label={`Actions for SCIM token ${token.name}`}>
+                        <RowMenu label={t("scimSection.actionsForScimToken", { name: token.name })}>
                           <MenuItem
                             destructive
                             data-agent-confirm
-                            aria-label={`Revoke SCIM token ${token.name}`}
+                            aria-label={t("scimSection.revokeScimToken", { name: token.name })}
                             onSelect={() => void onRevoke(token._id, token.name)}
                           >
                             <MenuItemIcon>
                               <Icon name="x" class="size-4" />
                             </MenuItemIcon>
-                            Revoke token
+                            {t("scimSection.revokeToken")}
                           </MenuItem>
                         </RowMenu>
                       </div>
@@ -281,10 +301,10 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
 
   return (
     <FormDrawer
-      trigger="Create SCIM token"
+      trigger={t("scimSection.createScimToken")}
       triggerVariant="outline"
-      title="Create SCIM token"
-      description="A bearer token for your identity provider's provisioning app."
+      title={t("scimSection.createScimToken")}
+      description={t("scimSection.aBearerTokenForYourIdentity")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -294,14 +314,14 @@ function TokenDrawer(props: { onCreated: (token: string) => void }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel="Create token"
+      submitLabel={t("scimSection.createToken")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Token">
+      <FormGroup title={t("common.token")}>
         <TextField
-          label="Name"
-          description="The identity provider that uses it, like “Okta” or “Entra ID”."
-          placeholder="Okta"
+          label={t("common.name")}
+          description={t("scimSection.theIdentityProviderThatUsesIt")}
+          placeholder={t("scimSection.okta")}
           value={form.values().name}
           onValueChange={(value) => form.setValue("name", value)}
         />

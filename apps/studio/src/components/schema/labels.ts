@@ -1,10 +1,17 @@
 import type { FieldGroupKind, FieldType, ModelKind } from "@tessera/core";
 import type { IconName } from "@tessera/ui";
+import { t } from "~/i18n";
 
 export const KIND_LABELS: Record<ModelKind, string> = {
-  model: "Model",
-  singleton: "Singleton",
-  component: "Component",
+  get model() {
+    return t("common.model");
+  },
+  get singleton() {
+    return t("schemaLabels.singleton");
+  },
+  get component() {
+    return t("common.component");
+  },
 };
 
 /** How each kind of model reads in the schema list and the kind picker. */
@@ -14,21 +21,39 @@ export const KIND_META: Record<
 > = {
   model: {
     icon: "box",
-    group: "Models",
-    description: "A collection of entries, like posts or products.",
-    empty: "No models yet",
+    get group() {
+      return t("common.models");
+    },
+    get description() {
+      return t("schemaLabels.aCollectionOfEntriesLikePosts");
+    },
+    get empty() {
+      return t("common.noModelsYet");
+    },
   },
   component: {
     icon: "layers",
-    group: "Components",
-    description: "A reusable group of fields embedded in entries.",
-    empty: "No components yet",
+    get group() {
+      return t("common.components");
+    },
+    get description() {
+      return t("schemaLabels.aReusableGroupOfFieldsEmbedded");
+    },
+    get empty() {
+      return t("schemaLabels.noComponentsYet");
+    },
   },
   singleton: {
     icon: "appWindow",
-    group: "Singletons",
-    description: "Exactly one entry, like site settings or the home page.",
-    empty: "No singletons yet",
+    get group() {
+      return t("schemaLabels.singletons");
+    },
+    get description() {
+      return t("schemaLabels.exactlyOneEntryLikeSiteSettings");
+    },
+    get empty() {
+      return t("schemaLabels.noSingletonsYet");
+    },
   },
 };
 
@@ -38,41 +63,83 @@ export const GROUP_KIND_META: Record<
   { label: string; icon: IconName; description: string }
 > = {
   tab: {
-    label: "Tab",
+    get label() {
+      return t("schemaLabels.tab");
+    },
     icon: "columns",
-    description: "Its own tab above the fields.",
+    get description() {
+      return t("schemaLabels.itsOwnTabAboveTheFields");
+    },
   },
   section: {
-    label: "Section",
+    get label() {
+      return t("schemaLabels.section");
+    },
     icon: "list",
-    description: "A titled block that can be collapsed.",
+    get description() {
+      return t("schemaLabels.aTitledBlockThatCanBe");
+    },
   },
 };
 
 export const TYPE_LABELS: Record<FieldType, string> = {
-  string: "Single-line text",
-  text: "Multi-line text",
+  get string() {
+    return t("schemaLabels.singleLineText");
+  },
+  get text() {
+    return t("schemaLabels.multiLineText");
+  },
   markdown: "Markdown",
   code: "Code",
   slug: "Slug",
-  richText: "Rich text",
-  int: "Integer",
-  float: "Float",
-  boolean: "Boolean",
-  date: "Date",
-  datetime: "Date & time",
+  get richText() {
+    return t("schemaLabels.richText");
+  },
+  get int() {
+    return t("schemaLabels.integer");
+  },
+  get float() {
+    return t("schemaLabels.float");
+  },
+  get boolean() {
+    return t("schemaLabels.boolean");
+  },
+  get date() {
+    return t("schemaLabels.date");
+  },
+  get datetime() {
+    return t("schemaLabels.dateTime");
+  },
   json: "JSON",
   color: "Color",
-  location: "Location",
-  enum: "Enumeration",
-  reference: "Reference",
-  component: "Component",
-  email: "Email",
+  get location() {
+    return t("schemaLabels.location");
+  },
+  get enum() {
+    return t("common.enumeration");
+  },
+  get reference() {
+    return t("schemaLabels.reference");
+  },
+  get component() {
+    return t("common.component");
+  },
+  get email() {
+    return t("common.email");
+  },
   url: "URL",
-  asset: "Asset",
-  taxonomy: "Taxonomy",
-  remote: "Remote data",
-  externalReference: "External reference",
+  get asset() {
+    return t("common.asset");
+  },
+  get taxonomy() {
+    return t("common.taxonomy");
+  },
+  get remote() {
+    return t("schemaLabels.remoteData");
+  },
+  get externalReference() {
+    return t("schemaLabels.externalReference");
+  },
 };
 
 /** Colour families for type chips, so related types read as related. */
@@ -92,11 +159,21 @@ export const TYPE_TONES = {
 
 /** The type picker's sections, in order. */
 export const TYPE_GROUPS = {
-  text: "Text",
-  number: "Numbers & choices",
-  time: "Dates & places",
-  relation: "Relations & media",
-  data: "Structured data",
+  get text() {
+    return t("schemaLabels.text");
+  },
+  get number() {
+    return t("schemaLabels.numbersChoices");
+  },
+  get time() {
+    return t("schemaLabels.datesPlaces");
+  },
+  get relation() {
+    return t("schemaLabels.relationsMedia");
+  },
+  get data() {
+    return t("schemaLabels.structuredData");
+  },
 } as const;
 
 /** Each field type's icon, colour, picker section and one-line explanation. */
@@ -109,77 +186,188 @@ export const TYPE_META: Record<
     description: string;
   }
 > = {
-  string: { icon: "type", tone: "text", group: "text", description: "Titles, names, short text" },
-  text: { icon: "alignLeft", tone: "text", group: "text", description: "Plain paragraphs" },
+  string: {
+    icon: "type",
+    tone: "text",
+    group: "text",
+    get description() {
+      return t("schemaLabels.titlesNamesShortText");
+    },
+  },
+  text: {
+    icon: "alignLeft",
+    tone: "text",
+    group: "text",
+    get description() {
+      return t("schemaLabels.plainParagraphs");
+    },
+  },
   richText: {
     icon: "alignLeft",
     tone: "text",
     group: "text",
-    description: "Formatted text with embeds",
+    get description() {
+      return t("schemaLabels.formattedTextWithEmbeds");
+    },
   },
   markdown: {
     icon: "fileText",
     tone: "text",
     group: "text",
-    description: "Text written in Markdown",
+    get description() {
+      return t("schemaLabels.textWrittenInMarkdown");
+    },
   },
-  slug: { icon: "globe", tone: "text", group: "text", description: "URL-friendly identifier" },
-  email: { icon: "send", tone: "text", group: "text", description: "A validated email address" },
-  url: { icon: "externalLink", tone: "text", group: "text", description: "A web address" },
-  int: { icon: "hash", tone: "number", group: "number", description: "Whole numbers" },
-  float: { icon: "hash", tone: "number", group: "number", description: "Decimal numbers" },
-  boolean: { icon: "toggleLeft", tone: "choice", group: "number", description: "Yes or no" },
+  slug: {
+    icon: "globe",
+    tone: "text",
+    group: "text",
+    get description() {
+      return t("schemaLabels.urlFriendlyIdentifier");
+    },
+  },
+  email: {
+    icon: "send",
+    tone: "text",
+    group: "text",
+    get description() {
+      return t("schemaLabels.aValidatedEmailAddress");
+    },
+  },
+  url: {
+    icon: "externalLink",
+    tone: "text",
+    group: "text",
+    get description() {
+      return t("schemaLabels.aWebAddress");
+    },
+  },
+  int: {
+    icon: "hash",
+    tone: "number",
+    group: "number",
+    get description() {
+      return t("schemaLabels.wholeNumbers");
+    },
+  },
+  float: {
+    icon: "hash",
+    tone: "number",
+    group: "number",
+    get description() {
+      return t("schemaLabels.decimalNumbers");
+    },
+  },
+  boolean: {
+    icon: "toggleLeft",
+    tone: "choice",
+    group: "number",
+    get description() {
+      return t("schemaLabels.yesOrNo");
+    },
+  },
   enum: {
     icon: "list",
     tone: "choice",
     group: "number",
-    description: "One of a fixed set of values",
+    get description() {
+      return t("schemaLabels.oneOfAFixedSetOf");
+    },
   },
   taxonomy: {
     icon: "tag",
     tone: "choice",
     group: "number",
-    description: "Terms from a taxonomy tree",
+    get description() {
+      return t("schemaLabels.termsFromATaxonomyTree");
+    },
   },
-  color: { icon: "sparkles", tone: "choice", group: "number", description: "A hex colour" },
-  date: { icon: "calendar", tone: "time", group: "time", description: "A calendar day" },
-  datetime: { icon: "clock", tone: "time", group: "time", description: "A moment in UTC" },
-  location: { icon: "mapPin", tone: "time", group: "time", description: "Latitude and longitude" },
+  color: {
+    icon: "sparkles",
+    tone: "choice",
+    group: "number",
+    get description() {
+      return t("schemaLabels.aHexColour");
+    },
+  },
+  date: {
+    icon: "calendar",
+    tone: "time",
+    group: "time",
+    get description() {
+      return t("schemaLabels.aCalendarDay");
+    },
+  },
+  datetime: {
+    icon: "clock",
+    tone: "time",
+    group: "time",
+    get description() {
+      return t("schemaLabels.aMomentInUtc");
+    },
+  },
+  location: {
+    icon: "mapPin",
+    tone: "time",
+    group: "time",
+    get description() {
+      return t("schemaLabels.latitudeAndLongitude");
+    },
+  },
   reference: {
     icon: "link",
     tone: "relation",
     group: "relation",
-    description: "Links to other entries",
+    get description() {
+      return t("schemaLabels.linksToOtherEntries");
+    },
   },
   asset: {
     icon: "image",
     tone: "media",
     group: "relation",
-    description: "Images, video and files",
+    get description() {
+      return t("schemaLabels.imagesVideoAndFiles");
+    },
   },
   component: {
     icon: "layers",
     tone: "relation",
     group: "relation",
-    description: "Embedded groups of fields",
+    get description() {
+      return t("schemaLabels.embeddedGroupsOfFields");
+    },
   },
-  json: { icon: "braces", tone: "data", group: "data", description: "Any JSON value" },
+  json: {
+    icon: "braces",
+    tone: "data",
+    group: "data",
+    get description() {
+      return t("schemaLabels.anyJsonValue");
+    },
+  },
   code: {
     icon: "terminal",
     tone: "data",
     group: "data",
-    description: "Source code in one language, highlighted",
+    get description() {
+      return t("schemaLabels.sourceCodeInOneLanguageHighlighted");
+    },
   },
   remote: {
     icon: "database",
     tone: "data",
     group: "data",
-    description: "Data fetched from a REST or GraphQL API",
+    get description() {
+      return t("schemaLabels.dataFetchedFromARestOr");
+    },
   },
   externalReference: {
     icon: "box",
     tone: "relation",
     group: "relation",
-    description: "A record picked from an external API",
+    get description() {
+      return t("schemaLabels.aRecordPickedFromAnExternal");
+    },
   },
 };

@@ -5,6 +5,7 @@ import { type FieldDef, type ModelDef, pairOfInverse, type ReferencePair } from 
 import { Badge, Button, Icon, IconButton, Skeleton } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -46,7 +47,7 @@ export function InverseReferenceField(props: {
         label={
           <span id={labelId()} class="flex items-center gap-2 text-sm font-medium">
             <FieldName field={props.field} />
-            <Badge tone="neutral">Inverse</Badge>
+            <Badge tone="neutral">{t("inverseReferenceField.inverse")}</Badge>
           </span>
         }
       />
@@ -56,7 +57,9 @@ export function InverseReferenceField(props: {
             when={props.entryId}
             fallback={
               <p class="m-0 rounded-lg border border-dashed border-zinc-300 px-3 py-2.5 text-xs text-muted dark:border-zinc-700">
-                Save this entry first. Then link {found().ownerModel.displayName} entries here.
+                {t("inverseReferenceField.saveThisEntryFirstThenLink", {
+                  displayName: found().ownerModel.displayName,
+                })}
               </p>
             }
           >
@@ -124,7 +127,7 @@ function InverseLinks(props: {
   );
   const titleOf = (id: Id<"entries">) =>
     (summaries.isSuccess ? summaries.data : []).find((entry) => entry?.id === id)?.title ??
-    "Untitled";
+    t("common.untitled");
 
   const owners = () => props.pair.ownerModel.displayName;
   /** A single field holds one entry: linking another unlinks the ones before. */
@@ -166,7 +169,7 @@ function InverseLinks(props: {
       });
       setAdded([]);
       setRemoved([]);
-      toast(`Saved ${saved.length} ${owners()} ${saved.length === 1 ? "entry" : "entries"}`);
+      toast(t("inverseReferenceField.saved", { count: saved.length, owners: owners() }));
     } catch (caught) {
       setError(toAppError(caught).message);
     } finally {
@@ -206,9 +209,9 @@ function InverseLinks(props: {
                           class={`block truncate font-medium ${
                             state() === "remove" ? "text-muted line-through" : ""
                           }`}
-                          title={summary()?.title ?? "Untitled"}
+                          title={summary()?.title ?? t("common.untitled")}
                         >
-                          {summary()?.title ?? "Untitled"}
+                          {summary()?.title ?? t("common.untitled")}
                         </span>
                         <span class="block text-xs text-muted">{owners()}</span>
                       </span>
@@ -221,14 +224,18 @@ function InverseLinks(props: {
                         }
                       >
                         <Badge tone={state() === "add" ? "info" : "warning"}>
-                          {state() === "add" ? "Will be linked" : "Will be unlinked"}
+                          {state() === "add"
+                            ? t("inverseReferenceField.willBeLinked")
+                            : t("inverseReferenceField.willBeUnlinked")}
                         </Badge>
                       </Show>
                       <IconButton
                         icon="pencil"
                         variant="ghost"
                         size="sm"
-                        label={`Edit ${summary()?.title ?? "entry"}`}
+                        label={t("inverseReferenceField.edit", {
+                          title: summary()?.title ?? t("common.entry"),
+                        })}
                         onClick={() => edit(id)}
                       />
                       <Show when={!replaced().includes(id)}>
@@ -238,8 +245,12 @@ function InverseLinks(props: {
                           size="sm"
                           label={
                             state() === "kept"
-                              ? `Unlink ${summary()?.title ?? "entry"}`
-                              : `Undo for ${summary()?.title ?? "entry"}`
+                              ? t("inverseReferenceField.unlink", {
+                                  title: summary()?.title ?? t("common.entry"),
+                                })
+                              : t("inverseReferenceField.undoFor", {
+                                  title: summary()?.title ?? t("common.entry"),
+                                })
                           }
                           onClick={() => toggle(id)}
                         />
@@ -252,8 +263,11 @@ function InverseLinks(props: {
           </Show>
           <Show when={links.isSuccess && links.data.more}>
             <p class="m-0 border-t border-line px-3 py-2 text-xs text-muted">
-              Showing the latest {linked().length}. Filter {owners()} entries by “
-              {props.pair.owner.displayName}” to see them all.
+              {t("inverseReferenceField.showingTheLatestFilterEntriesBy", {
+                count: linked().length,
+                owners: owners(),
+                displayName: props.pair.owner.displayName,
+              })}
             </p>
           </Show>
         </Loading>
@@ -264,14 +278,18 @@ function InverseLinks(props: {
         >
           <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
             <Icon name="link" class="size-3.5" />
-            {props.field.list ? `Link ${owners()} entries` : `Choose a ${owners()} entry`}
+            {props.field.list
+              ? t("inverseReferenceField.linkEntries", { owners: owners() })
+              : t("inverseReferenceField.chooseAEntry", { owners: owners() })}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => edit(null)}>
             <Icon name="plus" class="size-3.5" />
-            Create {owners()}
+            {t("inverseReferenceField.create", { owners: owners() })}
           </Button>
           <Show when={shown().length === 0}>
-            <span class="ml-auto text-xs text-muted">Nothing linked yet</span>
+            <span class="ms-auto text-xs text-muted">
+              {t("inverseReferenceField.nothingLinkedYet")}
+            </span>
           </Show>
         </div>
         <Show when={changes() > 0}>
@@ -280,15 +298,20 @@ function InverseLinks(props: {
             role="status"
           >
             <p class="m-0 text-xs">
-              These links are stored on the {owners()} entries, in “{props.pair.owner.displayName}”.
-              Saving changes {changes()} {changes() === 1 ? "entry" : "entries"}, as drafts:
+              {t("inverseReferenceField.theseLinksAreStoredOnThe", {
+                owners: owners(),
+                displayName: props.pair.owner.displayName,
+                changes: changes(),
+              })}
             </p>
             <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-xs">
               <For each={connecting()}>
                 {(id) => (
                   <li>
                     <span class="font-medium">{titleOf(id)}</span>: “{props.pair.owner.displayName}”
-                    {props.pair.owner.list ? " gains this entry" : " becomes this entry"}
+                    {props.pair.owner.list
+                      ? t("inverseReferenceField.gainsThisEntry")
+                      : t("inverseReferenceField.becomesThisEntry")}
                   </li>
                 )}
               </For>
@@ -296,14 +319,16 @@ function InverseLinks(props: {
                 {(id) => (
                   <li>
                     <span class="font-medium">{titleOf(id)}</span>: “{props.pair.owner.displayName}”
-                    {props.pair.owner.list ? " loses this entry" : " is cleared"}
+                    {props.pair.owner.list
+                      ? t("inverseReferenceField.losesThisEntry")
+                      : t("inverseReferenceField.isCleared")}
                   </li>
                 )}
               </For>
             </ul>
             <Show when={changes() > limit()}>
               <p class="m-0 text-xs text-red-600 dark:text-red-400">
-                One save can change at most {limit()} entries. Save in smaller steps.
+                {t("inverseReferenceField.oneSaveCanChangeAtMost", { limit: limit() })}
               </p>
             </Show>
             <div class="flex items-center gap-2">
@@ -314,19 +339,21 @@ function InverseLinks(props: {
                 onClick={save}
               >
                 {busy()
-                  ? "Saving…"
-                  : `Save ${changes()} ${owners()} ${changes() === 1 ? "entry" : "entries"}`}
+                  ? t("common.saving")
+                  : t("inverseReferenceField.save", { changes: changes(), owners: owners() })}
               </Button>
               <Button size="sm" variant="ghost" disabled={busy()} onClick={discard}>
-                Discard
+                {t("common.discard")}
               </Button>
             </div>
           </div>
         </Show>
       </div>
       <p class="m-0 text-xs text-muted">
-        Read from {owners()} → {props.pair.owner.displayName}. A link shows on the published site
-        once its {owners()} entry is published.
+        {t("inverseReferenceField.readFromALinkShowsOn", {
+          owners: owners(),
+          displayName: props.pair.owner.displayName,
+        })}
       </p>
       <Show when={error()}>
         <p role="alert" class="m-0 text-xs text-red-600 dark:text-red-400">
@@ -336,7 +363,7 @@ function InverseLinks(props: {
       <EntryPicker
         open={picking()}
         onOpenChange={setPicking}
-        title={`Link ${owners()} entries`}
+        title={t("inverseReferenceField.linkEntries", { owners: owners() })}
         modelIds={[props.pair.ownerModel.id]}
         locale={props.locale}
         multiple={props.field.list}

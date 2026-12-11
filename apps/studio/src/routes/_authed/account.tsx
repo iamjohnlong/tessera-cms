@@ -36,6 +36,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import { ConnectedApps } from "~/components/account/ConnectedApps";
+import { LanguagePreference } from "~/components/account/LanguagePreference";
 import { NotificationSettings } from "~/components/account/NotificationSettings";
 import {
   describeAuthError,
@@ -53,6 +54,8 @@ import {
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -62,7 +65,17 @@ export const Route = createFileRoute("/_authed/account")({
   component: AccountPage,
 });
 
-const ROLE_LABELS: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+const ROLE_LABELS: Record<string, string> = {
+  get owner() {
+    return t("common.owner");
+  },
+  get admin() {
+    return t("common.admin");
+  },
+  get member() {
+    return t("common.member");
+  },
+};
 
 function AccountPage() {
   const auth = useConvexAuth();
@@ -72,15 +85,17 @@ function AccountPage() {
     void auth
       .completeRedirect()
       .then((result) => {
-        if (result.status === "complete") toast("Sign-in method connected");
+        if (result.status === "complete") toast(t("account.signInMethodConnected"));
         if (result.status === "error") {
-          toast("Couldn't connect the sign-in method", {
+          toast(t("account.couldntConnectTheSignInMethod"), {
             description: describeAuthError({ error: result.error }),
           });
         }
       })
       .catch((error: unknown) =>
-        toast("Couldn't connect the sign-in method", { description: toAppError(error).message }),
+        toast(t("account.couldntConnectTheSignInMethod"), {
+          description: toAppError(error).message,
+        }),
       );
   });
 
@@ -88,16 +103,16 @@ function AccountPage() {
     <AppShell
       header={<BrandHeader />}
       navigation={<ProjectsGroup />}
-      breadcrumbs={<Breadcrumbs crumbs={[{ label: "Account" }]} />}
+      breadcrumbs={<Breadcrumbs crumbs={[{ label: t("common.account") }]} />}
     >
       <Page width="narrow">
         <PageHeader
-          title="Account"
-          description="Your profile, the ways you sign in to this workspace, and your notifications."
+          title={t("common.account")}
+          description={t("account.yourProfileTheWaysYouSign")}
           actions={
             <Button onClick={() => void auth.signOut()}>
               <Icon name="logOut" class="size-4" />
-              Sign out
+              {t("account.signOut")}
             </Button>
           }
         />
@@ -155,7 +170,7 @@ function AccountSections() {
       const started = await convex.mutation(api.auth.startAddPasskeyWithPassword, { password });
       if (!started.success) return describeAuthError(started.userError);
       return await register(started.options);
-    }, "Passkey added");
+    }, t("account.passkeyAdded"));
 
   const removeWithPassword = (passkeyId: string, password: string) =>
     runPasskeyChange(async () => {
@@ -164,7 +179,7 @@ function AccountSections() {
         password,
       });
       return removed.success ? null : describeAuthError(removed.userError);
-    }, "Passkey removed");
+    }, t("account.passkeyRemoved"));
 
   const addWithPasskey = async () => {
     const error = await runPasskeyChange(async () => {
@@ -174,15 +189,15 @@ function AccountSections() {
       const verified = await convex.mutation(api.auth.verifyAddPasskey, { response: assertion });
       if (!verified.success) return describeAuthError(verified.userError);
       return await register(verified.options);
-    }, "Passkey added");
-    if (error) toast("Couldn't add the passkey", { description: error });
+    }, t("account.passkeyAdded"));
+    if (error) toast(t("account.couldntAddThePasskey"), { description: error });
   };
 
   const removeWithPasskey = async (passkeyId: string, name: string) => {
     const confirmed = await confirm({
-      title: `Remove ${name}?`,
-      description: "You can't sign in with it afterwards. Confirm with one of your other passkeys.",
-      action: "Remove passkey",
+      title: t("account.remove", { name }),
+      description: t("account.youCantSignInWithIt"),
+      action: t("account.removePasskey"),
     });
     if (!confirmed) return;
     const error = await runPasskeyChange(async () => {
@@ -191,8 +206,8 @@ function AccountSections() {
       const response = await getPasskey(started.options);
       const removed = await convex.mutation(api.auth.finishRemovePasskey, { passkeyId, response });
       return removed.success ? null : describeAuthError(removed.userError);
-    }, "Passkey removed");
-    if (error) toast("Couldn't remove the passkey", { description: error });
+    }, t("account.passkeyRemoved"));
+    if (error) toast(t("account.couldntRemoveThePasskey"), { description: error });
   };
 
   const connect = async (provider: (typeof OAUTH_PROVIDERS)[number]) => {
@@ -200,7 +215,9 @@ function AccountSections() {
       const url = await auth.startOAuth(provider.start, provider.complete, window.location.href);
       window.location.assign(url);
     } catch (error) {
-      toast(`Couldn't connect ${provider.label}`, { description: toAppError(error).message });
+      toast(t("account.couldntConnect", { label: provider.label }), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -211,16 +228,22 @@ function AccountSections() {
           <Avatar name={account.data.username ?? "?"} size="md" class="size-11 text-base" />
           <div class="flex min-w-0 flex-col gap-0.5">
             <span class="truncate text-[0.9375rem] font-semibold">
-              {account.data.username ?? "No username"}
+              {account.data.username ?? t("account.noUsername")}
             </span>
             <span class="text-[0.8125rem] text-muted">
-              {ROLE_LABELS[me.data.role ?? ""] ?? "Member"} of this workspace
+              {t("account.ofThisWorkspace", {
+                value: ROLE_LABELS[me.data.role ?? ""] ?? t("common.member"),
+              })}
             </span>
           </div>
         </div>
       </Card>
 
-      <Card title="Sign-in methods" description="Every way you can sign in to this account." flush>
+      <Card
+        title={t("account.signInMethods")}
+        description={t("account.everyWayYouCanSignIn")}
+        flush
+      >
         <ul class="divide-y divide-line">
           <For each={account.data.identities}>
             {(identity) => {
@@ -257,7 +280,10 @@ function AccountSections() {
                   >
                     {(time) => (
                       <span class="text-xs text-muted">
-                        Last used <RelativeTime time={time()} />
+                        <Trans
+                          message="account.lastUsed"
+                          values={{ relativeTime: <RelativeTime time={time()} /> }}
+                        />
                       </span>
                     )}
                   </Show>
@@ -270,16 +296,13 @@ function AccountSections() {
           when={connectable().length > 0 || (methods.data.emailLink && !linked("emailMagicLink"))}
         >
           <div class="flex flex-col gap-3 border-t border-line bg-canvas/60 px-5 py-4">
-            <p class="text-[0.8125rem] text-muted">
-              Connect another provider to sign in with it too. If that account already belongs to
-              someone else here, you'll be signed in as them instead.
-            </p>
+            <p class="text-[0.8125rem] text-muted">{t("account.connectAnotherProviderToSignIn")}</p>
             <div class="flex flex-wrap gap-2">
               <For each={connectable()}>
                 {(provider) => (
                   <Button size="sm" onClick={() => void connect(provider)}>
                     {provider.mark()}
-                    Connect {provider.label}
+                    {t("account.connect", { label: provider.label })}
                   </Button>
                 )}
               </For>
@@ -292,8 +315,8 @@ function AccountSections() {
       </Card>
 
       <Card
-        title="Passkeys"
-        description="Sign in with your fingerprint, face or device PIN instead of a password."
+        title={t("account.passkeys")}
+        description={t("account.signInWithYourFingerprintFace")}
         flush
         actions={
           <Show when={passkeysSupported() && canManagePasskeys()}>
@@ -305,7 +328,7 @@ function AccountSections() {
               }
             >
               <Icon name="plus" class="size-3.5" />
-              Add passkey
+              {t("account.addPasskey")}
             </Button>
           </Show>
         }
@@ -315,13 +338,13 @@ function AccountSections() {
           fallback={
             <EmptyState
               icon="key"
-              title="No passkeys yet"
+              title={t("account.noPasskeysYet")}
               description={
                 !passkeysSupported()
-                  ? "This browser doesn't support passkeys."
+                  ? t("account.thisBrowserDoesntSupportPasskeys")
                   : canManagePasskeys()
-                    ? "Add one to sign in without typing your password."
-                    : "Passkeys need a password or another passkey to confirm it's you, and this account has neither."
+                    ? t("account.addOneToSignInWithout")
+                    : t("account.passkeysNeedAPasswordOrAnother")
               }
             />
           }
@@ -329,7 +352,7 @@ function AccountSections() {
           <ul class="divide-y divide-line">
             <For each={account.data.passkeys}>
               {(passkey) => {
-                const name = () => passkey.name ?? "Passkey";
+                const name = () => passkey.name ?? t("account.passkey");
                 return (
                   <li class="group/row flex items-center gap-3 px-5 py-3">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas">
@@ -338,10 +361,13 @@ function AccountSections() {
                     <span class="flex min-w-0 flex-1 flex-col">
                       <span class="truncate text-sm font-medium">{name()}</span>
                       <span class="text-xs text-muted">
-                        Added <RelativeTime time={passkey.createdAt} />
+                        <Trans
+                          message="account.added"
+                          values={{ relativeTime: <RelativeTime time={passkey.createdAt} /> }}
+                        />
                       </span>
                     </span>
-                    <RowMenu label={`Actions for ${name()}`}>
+                    <RowMenu label={t("account.actionsFor", { name: name() })}>
                       <MenuItem
                         value="remove"
                         data-agent-confirm=""
@@ -358,7 +384,7 @@ function AccountSections() {
                         <MenuItemIcon>
                           <Icon name="trash" />
                         </MenuItemIcon>
-                        Remove
+                        {t("common.remove")}
                       </MenuItem>
                     </RowMenu>
                   </li>
@@ -374,6 +400,7 @@ function AccountSections() {
       </Show>
 
       {/* Notification channels, the digest and the notification email (COL-05). */}
+      <LanguagePreference />
       <NotificationSettings />
 
       {/* MCP clients connected through OAuth (AI-04). */}
@@ -425,7 +452,7 @@ function ConnectEmail() {
         >
           <div class="flex-1">
             <TextField
-              label="Email address"
+              label={t("account.emailAddress")}
               type="email"
               autocomplete="email"
               value={email()}
@@ -435,15 +462,18 @@ function ConnectEmail() {
           </div>
           <Button type="submit" disabled={!email().includes("@")}>
             <Icon name="send" class="size-3.5" />
-            Send link
+            {t("account.sendLink")}
           </Button>
         </form>
       }
     >
       {(address) => (
         <p role="status" class="text-[0.8125rem]">
-          Open the link sent to <span class="font-medium">{address()}</span> in this browser to
-          connect it.
+          <Trans
+            message="account.openTheLinkSentToIn"
+            values={{ address: address() }}
+            tags={{ span: (children) => <span class="font-medium">{children}</span> }}
+          />
         </p>
       )}
     </Show>
@@ -451,8 +481,8 @@ function ConnectEmail() {
 }
 
 const passwordSchema = z.object({
-  currentPassword: z.string().min(1, "Enter your current password"),
-  newPassword: z.string().min(8, "Use at least 8 characters"),
+  currentPassword: z.string().min(1, { error: () => t("account.enterYourCurrentPassword") }),
+  newPassword: z.string().min(8, { error: () => t("signIn.useAtLeast8Characters") }),
 });
 
 function ChangePasswordCard() {
@@ -470,7 +500,7 @@ function ChangePasswordCard() {
           return;
         }
         form.reset();
-        toast("Password changed");
+        toast(t("account.passwordChanged"));
       } catch (cause) {
         setError(toAppError(cause).message);
       }
@@ -478,7 +508,7 @@ function ChangePasswordCard() {
   });
 
   return (
-    <Card title="Password" description="Change the password you sign in with.">
+    <Card title={t("account.password")} description={t("account.changeThePasswordYouSignIn")}>
       <form
         class="flex max-w-sm flex-col gap-4"
         onSubmit={(event) => {
@@ -487,7 +517,7 @@ function ChangePasswordCard() {
         }}
       >
         <PasswordField
-          label="Current password"
+          label={t("account.currentPassword")}
           name="currentPassword"
           autocomplete="current-password"
           value={form.values().currentPassword}
@@ -495,7 +525,7 @@ function ChangePasswordCard() {
           error={form.errors().currentPassword}
         />
         <PasswordField
-          label="New password"
+          label={t("account.newPassword")}
           name="newPassword"
           autocomplete="new-password"
           value={form.values().newPassword}
@@ -505,7 +535,7 @@ function ChangePasswordCard() {
         <FormError message={error()} />
         <div>
           <Button type="submit" variant="solid" disabled={form.isSubmitting()}>
-            {form.isSubmitting() ? "Changing…" : "Change password"}
+            {form.isSubmitting() ? t("account.changing") : t("account.changePassword")}
           </Button>
         </div>
       </form>
@@ -546,16 +576,18 @@ function PasswordDialog(props: {
         >
           <div class="flex flex-col gap-1.5">
             <DialogTitle class="text-base font-semibold">
-              {props.prompt?.kind === "remove" ? `Remove ${props.prompt.name}?` : "Add a passkey"}
+              {props.prompt?.kind === "remove"
+                ? t("account.remove", { name: props.prompt.name })
+                : t("account.addAPasskey")}
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
               {props.prompt?.kind === "remove"
-                ? "Confirm with your password. You can't sign in with this passkey afterwards."
-                : "Confirm with your password, then follow your browser's prompt to create the passkey."}
+                ? t("account.confirmWithYourPasswordYouCant")
+                : t("account.confirmWithYourPasswordThenFollow")}
             </DialogDescription>
           </div>
           <PasswordField
-            label="Password"
+            label={t("account.password")}
             name="password"
             autocomplete="current-password"
             value={password()}
@@ -563,7 +595,7 @@ function PasswordDialog(props: {
           />
           <FormError message={error()} />
           <div class="flex justify-end gap-2">
-            <DialogClose>Cancel</DialogClose>
+            <DialogClose>{t("common.cancel")}</DialogClose>
             <Button
               type="submit"
               variant={props.prompt?.kind === "remove" ? "destructive" : "solid"}
@@ -571,10 +603,10 @@ function PasswordDialog(props: {
               data-agent-confirm={props.prompt?.kind === "remove" ? "" : undefined}
             >
               {working()
-                ? "Confirming…"
+                ? t("account.confirming")
                 : props.prompt?.kind === "remove"
-                  ? "Remove passkey"
-                  : "Continue"}
+                  ? t("account.removePasskey")
+                  : t("account.continue")}
             </Button>
           </div>
         </form>

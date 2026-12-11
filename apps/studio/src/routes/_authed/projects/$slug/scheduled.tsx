@@ -21,13 +21,29 @@ import { z } from "zod";
 import { AgendaList } from "~/components/publishing/Agenda";
 import { MonthCalendar, monthGrid } from "~/components/publishing/Calendar";
 import { zoneLabel } from "~/components/publishing/shared";
+import { dateFormatter, t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
 const FILTERS = [
-  { value: "pending", label: "Upcoming" },
-  { value: "completed", label: "Completed" },
-  { value: "failed", label: "Failed" },
+  {
+    value: "pending",
+    get label() {
+      return t("scheduled.upcoming");
+    },
+  },
+  {
+    value: "completed",
+    get label() {
+      return t("scheduled.completed");
+    },
+  },
+  {
+    value: "failed",
+    get label() {
+      return t("common.failed");
+    },
+  },
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["value"];
@@ -47,7 +63,7 @@ export const Route = createFileRoute("/_authed/projects/$slug/scheduled")({
   component: ScheduledPage,
 });
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const monthFormat = () => dateFormatter({ month: "long", year: "numeric" });
 const monthParam = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
@@ -89,8 +105,10 @@ function ScheduledPage() {
   return (
     <Page width="wide">
       <PageHeader
-        title="Scheduled"
-        description={`Publishes, unpublishes and releases planned for later. Times are in your time zone, ${zoneLabel()}.`}
+        title={t("common.scheduled")}
+        description={t("scheduled.publishesUnpublishesAndReleasesPlannedFor", {
+          zoneLabel: zoneLabel(),
+        })}
         actions={
           <Button
             render={(attributes) => (
@@ -103,31 +121,31 @@ function ScheduledPage() {
             )}
           >
             <Icon name="layers" />
-            Releases
+            {t("common.releases")}
           </Button>
         }
       />
       <Card
-        title={monthFormat.format(month())}
+        title={monthFormat().format(month())}
         flush
         actions={
           <div class="flex items-center gap-1">
             <Button size="sm" variant="ghost" onClick={() => shift(null)}>
-              Today
+              {t("scheduled.today")}
             </Button>
             <IconButton
               icon="chevronRight"
               class="rotate-180"
               size="sm"
               variant="ghost"
-              label="Previous month"
+              label={t("scheduled.previousMonth")}
               onClick={() => shift(-1)}
             />
             <IconButton
               icon="chevronRight"
               size="sm"
               variant="ghost"
-              label="Next month"
+              label={t("scheduled.nextMonth")}
               onClick={() => shift(1)}
             />
           </div>
@@ -138,11 +156,11 @@ function ScheduledPage() {
         </Loading>
       </Card>
       <Card
-        title="Agenda"
+        title={t("scheduled.agenda")}
         flush
         actions={
           <SegmentedControl<Filter>
-            aria-label="Show"
+            aria-label={t("common.show")}
             value={filter()}
             onValueChange={(value) =>
               value && void navigate({ search: (prev) => ({ ...prev, filter: value }) })
@@ -167,15 +185,15 @@ function ScheduledPage() {
                 icon="calendar"
                 title={
                   filter() === "pending"
-                    ? "Nothing scheduled"
+                    ? t("scheduled.nothingScheduled")
                     : filter() === "failed"
-                      ? "Nothing failed"
-                      : "Nothing has run yet"
+                      ? t("scheduled.nothingFailed")
+                      : t("scheduled.nothingHasRunYet")
                 }
                 description={
                   filter() === "pending"
-                    ? "Schedule a publish from an entry's ⋯ menu, or schedule a release."
-                    : "Scheduled actions and releases show up here once they've run."
+                    ? t("scheduled.scheduleAPublishFromAnEntrys")
+                    : t("scheduled.scheduledActionsAndReleasesShowUp")
                 }
               />
             }

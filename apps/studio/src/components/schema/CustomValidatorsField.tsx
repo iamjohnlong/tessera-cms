@@ -3,6 +3,7 @@ import { Link } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import { MultiSelectField, Skeleton } from "@tessera/ui";
 import { Loading } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { FormSection } from "./schemaUi";
@@ -18,8 +19,8 @@ export function CustomValidatorsSection(props: {
   const workspace = useWorkspace();
   return (
     <FormSection
-      title="Custom validation"
-      description="Your own checks, written in TypeScript and run on the server when entries are saved or published."
+      title={t("customValidatorsField.customValidation")}
+      description={t("customValidatorsField.yourOwnChecksWrittenInTypescript")}
     >
       <Loading fallback={<Skeleton class="h-9 w-full" />}>
         <ValidatorPicker value={props.value} onChange={props.onChange} />
@@ -30,7 +31,7 @@ export function CustomValidatorsSection(props: {
         search={{ section: "validators" }}
         class="link self-start text-xs"
       >
-        Manage validators
+        {t("customValidatorsField.manageValidators")}
       </Link>
     </FormSection>
   );
@@ -43,8 +44,10 @@ function ValidatorPicker(props: { value: string[]; onChange: (value: string[]) =
   );
   return (
     <MultiSelectField
-      label="Validators"
-      placeholder={validators.data.length > 0 ? "None" : "No validators yet"}
+      label={t("common.validators")}
+      placeholder={
+        validators.data.length > 0 ? t("common.none") : t("customValidatorsField.noValidatorsYet")
+      }
       options={validators.data.map((validator) => ({
         value: validator.validatorId,
         label: validator.name,

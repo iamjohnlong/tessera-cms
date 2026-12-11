@@ -23,6 +23,7 @@ import {
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -50,14 +51,19 @@ export function EntryTemplatesMenu(props: { model: ModelDef; locale: string }) {
         environmentId: workspace().environment._id,
         locale: props.locale,
       });
-      toast(`New entry from “${name}”`, notes[0] ? { description: notes.join("; ") } : undefined);
+      toast(
+        t("entryTemplatesMenu.newEntryFrom", { name }),
+        notes[0] ? { description: notes.join("; ") } : undefined,
+      );
       await navigate({
         to: "/projects/$slug/content/$modelApiId/$entryId",
         params: { slug: workspace().project.slug, modelApiId: props.model.apiId, entryId },
         search: { env: workspace().environment.apiId, locale: props.locale },
       });
     } catch (error) {
-      toast("Couldn't create the entry", { description: toAppError(error).message });
+      toast(t("entryTemplatesMenu.couldntCreateTheEntry"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -66,19 +72,19 @@ export function EntryTemplatesMenu(props: { model: ModelDef; locale: string }) {
       <Menu>
         <MenuTrigger
           data-icon-only=""
-          aria-label="New entry from a template"
-          title="New entry from a template"
+          aria-label={t("entryTemplatesMenu.newEntryFromATemplate")}
+          title={t("entryTemplatesMenu.newEntryFromATemplate")}
         >
           <Icon name="layers" />
         </MenuTrigger>
         <MenuContent align="end" class="min-w-64">
           <MenuGroup>
-            <MenuGroupLabel>New from template</MenuGroupLabel>
+            <MenuGroupLabel>{t("entryTemplatesMenu.newFromTemplate")}</MenuGroupLabel>
             <Loading fallback={<Skeleton class="m-1 h-7" />}>
               <For
                 each={templates.data}
                 fallback={
-                  <MenuItem disabled>No templates yet: save one from an entry's ⋯ menu</MenuItem>
+                  <MenuItem disabled>{t("entryTemplatesMenu.noTemplatesYetSaveOneFrom")}</MenuItem>
                 }
               >
                 {(template) => (
@@ -102,7 +108,7 @@ export function EntryTemplatesMenu(props: { model: ModelDef; locale: string }) {
             <MenuItemIcon>
               <Icon name="settings" />
             </MenuItemIcon>
-            Manage templates…
+            {t("entryTemplatesMenu.manageTemplates")}
           </MenuItem>
         </MenuContent>
       </Menu>
@@ -111,17 +117,17 @@ export function EntryTemplatesMenu(props: { model: ModelDef; locale: string }) {
         <DialogContent class="w-full max-w-lg gap-0 p-0">
           <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
             <DialogTitle class="text-base font-semibold">
-              {props.model.displayName} templates
+              {t("entryTemplatesMenu.templates", { displayName: props.model.displayName })}
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
-              Shared with everyone in the project. Save new ones from an entry's ⋯ menu.
+              {t("entryTemplatesMenu.sharedWithEveryoneInTheProject")}
             </DialogDescription>
           </header>
           <Loading fallback={<Skeleton class="mx-5 mb-5 h-24" />}>
             <TemplateList templates={templates.data} />
           </Loading>
           <footer class="flex justify-end border-t border-line px-5 py-3.5">
-            <DialogClose>Done</DialogClose>
+            <DialogClose>{t("common.done")}</DialogClose>
           </footer>
         </DialogContent>
       </Dialog>
@@ -142,9 +148,11 @@ function TemplateList(props: {
   const onRemove = async (templateId: Id<"entryTemplates">, name: string) => {
     try {
       await remove({ templateId });
-      toast(`Deleted template “${name}”`);
+      toast(t("entryTemplatesMenu.deletedTemplate", { name }));
     } catch (error) {
-      toast("Couldn't delete the template", { description: toAppError(error).message });
+      toast(t("entryTemplatesMenu.couldntDeleteTheTemplate"), {
+        description: toAppError(error).message,
+      });
     }
   };
   return (
@@ -152,7 +160,7 @@ function TemplateList(props: {
       when={props.templates.length > 0}
       fallback={
         <div class="border-t border-line">
-          <EmptyState icon="layers" title="No templates yet" />
+          <EmptyState icon="layers" title={t("entryTemplatesMenu.noTemplatesYet")} />
         </div>
       }
     >
@@ -165,7 +173,7 @@ function TemplateList(props: {
                 <span class="truncate text-sm font-medium">{template.name}</span>
                 <span class="truncate text-xs text-muted">
                   {template.description ? `${template.description} · ` : ""}
-                  {template.createdBy ?? "Unknown user"} ·{" "}
+                  {template.createdBy ?? t("common.unknownUser")} ·{" "}
                   <RelativeTime time={template.createdAt} />
                 </span>
               </div>
@@ -173,8 +181,8 @@ function TemplateList(props: {
                 icon="trash"
                 variant="ghost"
                 size="sm"
-                label={`Delete template ${template.name}`}
-                data-agent-confirm="Deletes this template for everyone in the project"
+                label={t("entryTemplatesMenu.deleteTemplate", { name: template.name })}
+                data-agent-confirm={t("entryTemplatesMenu.deletesThisTemplateForEveryoneIn")}
                 onClick={() => void onRemove(template._id, template.name)}
               />
             </li>

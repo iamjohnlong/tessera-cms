@@ -24,6 +24,7 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { createSignal, For, Loading, onSettled, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { followSystemTheme, setTheme, storedTheme, type ThemeChoice } from "~/lib/theme";
 import { NotificationsMenu } from "./Notifications";
@@ -41,7 +42,7 @@ export function AppShell(props: {
 }) {
   return (
     <SidebarProvider>
-      <Sidebar label="Studio">
+      <Sidebar label={t("common.studio")}>
         <SidebarHeader>{props.header}</SidebarHeader>
         <SidebarContent>{props.navigation}</SidebarContent>
         <SidebarFooter>
@@ -53,9 +54,9 @@ export function AppShell(props: {
       <SidebarInset>
         <header class="@container/header sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md sm:px-4">
           <SidebarTrigger />
-          <div class="mr-1 h-4 w-px bg-line" />
+          <div class="me-1 h-4 w-px bg-line" />
           {props.breadcrumbs}
-          <div class="ml-auto flex items-center gap-1.5">
+          <div class="ms-auto flex items-center gap-1.5">
             {props.actions}
             <NotificationsMenu />
           </div>
@@ -79,18 +80,46 @@ export function Monogram(props: { text: string }) {
 }
 
 const THEMES: { value: ThemeChoice; label: string; icon: "sun" | "moon" | "appWindow" }[] = [
-  { value: "light", label: "Light", icon: "sun" },
-  { value: "dark", label: "Dark", icon: "moon" },
-  { value: "system", label: "System", icon: "appWindow" },
+  {
+    value: "light",
+    get label() {
+      return t("appShell.light");
+    },
+    icon: "sun",
+  },
+  {
+    value: "dark",
+    get label() {
+      return t("appShell.dark");
+    },
+    icon: "moon",
+  },
+  {
+    value: "system",
+    get label() {
+      return t("common.system");
+    },
+    icon: "appWindow",
+  },
 ];
 
-const ROLE_LABELS: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+const ROLE_LABELS: Record<string, string> = {
+  get owner() {
+    return t("common.owner");
+  },
+  get admin() {
+    return t("common.admin");
+  },
+  get member() {
+    return t("common.member");
+  },
+};
 
 function AccountMenu() {
   const auth = useConvexAuth();
   const navigate = useNavigate();
   const me = useQuery(() => convexQuery(api.instance.me, {}));
-  const name = () => me.data.username ?? "Account";
+  const name = () => me.data.username ?? t("common.account");
   const [theme, setThemeChoice] = createSignal<ThemeChoice>("system");
   onSettled(() => {
     setThemeChoice(storedTheme());
@@ -111,7 +140,10 @@ function AccountMenu() {
         }
       }}
     >
-      <MenuTrigger class={sidebarItemClass("lg")} aria-label={`Account: ${name()}`}>
+      <MenuTrigger
+        class={sidebarItemClass("lg")}
+        aria-label={t("appShell.account", { name: name() })}
+      >
         <span class="flex size-8 shrink-0 items-center justify-center">
           <Avatar name={name()} size="md" />
         </span>
@@ -119,36 +151,36 @@ function AccountMenu() {
           <span class="truncate font-medium">{name()}</span>
           <span class="truncate text-xs text-muted">{ROLE_LABELS[me.data.role ?? ""] ?? "—"}</span>
         </span>
-        <Icon name="chevronsUpDown" class="ml-auto size-4 text-muted" />
+        <Icon name="chevronsUpDown" class="ms-auto size-4 text-muted" />
       </MenuTrigger>
       <MenuContent side="top" align="start" class="min-w-56">
         <MenuGroup>
-          <MenuGroupLabel>Signed in as {name()}</MenuGroupLabel>
+          <MenuGroupLabel>{t("appShell.signedInAs", { name: name() })}</MenuGroupLabel>
           <MenuItem value="projects">
             <Icon name="layoutGrid" />
-            All projects
+            {t("appShell.allProjects")}
           </MenuItem>
           <MenuItem value="account">
             <Icon name="key" />
-            Account
+            {t("common.account")}
           </MenuItem>
           <Show when={me.data.role === "owner" || me.data.role === "admin"}>
             <MenuItem value="organization">
               <Icon name="users" />
-              Organization
+              {t("appShell.organization")}
             </MenuItem>
           </Show>
         </MenuGroup>
         <MenuSeparator />
         <MenuGroup>
-          <MenuGroupLabel>Theme</MenuGroupLabel>
+          <MenuGroupLabel>{t("common.theme")}</MenuGroupLabel>
           <For each={THEMES}>
             {(option) => (
               <MenuItem value={`theme:${option.value}`}>
                 <Icon name={option.icon} />
                 <span class="flex-1">{option.label}</span>
                 <Show when={theme() === option.value}>
-                  <Icon name="check" label="Current theme" />
+                  <Icon name="check" label={t("appShell.currentTheme")} />
                 </Show>
               </MenuItem>
             )}
@@ -157,7 +189,7 @@ function AccountMenu() {
         <MenuSeparator />
         <MenuItem value="sign-out">
           <Icon name="logOut" />
-          Sign out
+          {t("appShell.signOut")}
         </MenuItem>
       </MenuContent>
     </Menu>

@@ -38,6 +38,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { Sheet } from "~/components/environments/Sheet";
+import { dateFormatter, t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -50,7 +51,7 @@ import { useWorkspace } from "~/lib/workspace";
 export type Task = FunctionReturnType<typeof api.tasks.list>[number];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const shortDate = () => dateFormatter({ month: "short", day: "numeric" });
 
 /** "Due today", "Due tomorrow", "Overdue by 3 days", "Due Dec 14", and how urgent it reads. */
 export function dueLabel(
@@ -64,13 +65,22 @@ export function dueLabel(
   const days = Math.round((startOf(dueAt) - startOf(now)) / DAY_MS);
   if (dueAt < now) {
     return {
-      text: days >= 0 ? "Overdue" : `Overdue by ${-days} ${days === -1 ? "day" : "days"}`,
+      text:
+        days >= 0
+          ? t("collaborationTasks.overdue")
+          : t("collaborationTasks.overdueBy", {
+              value: -days,
+              value2: days === -1 ? "day" : "days",
+            }),
       tone: "danger",
     };
   }
-  if (days === 0) return { text: "Due today", tone: "warning" };
-  if (days === 1) return { text: "Due tomorrow", tone: "warning" };
-  return { text: `Due ${shortDate.format(dueAt)}`, tone: "neutral" };
+  if (days === 0) return { text: t("collaborationTasks.dueToday"), tone: "warning" };
+  if (days === 1) return { text: t("collaborationTasks.dueTomorrow"), tone: "warning" };
+  return {
+    text: t("collaborationTasks.due", { shortDate: shortDate().format(dueAt) }),
+    tone: "neutral",
+  };
 }
 
 /**
@@ -143,7 +153,7 @@ export function TaskSheet(props: {
           assigneeIds: assignees(),
           dueAt,
         });
-        toast("Task saved", { description: title() });
+        toast(t("collaborationTasks.taskSaved"), { description: title() });
       } else {
         await create({
           environmentId: workspace().environment._id,
@@ -156,7 +166,7 @@ export function TaskSheet(props: {
           ...(props.entry && locale() ? { locale: locale() ?? undefined } : {}),
           ...(props.initial?.commentId ? { commentId: props.initial.commentId } : {}),
         });
-        toast("Task created", { description: title() });
+        toast(t("collaborationTasks.taskCreated"), { description: title() });
       }
       props.onOpenChange(false);
       props.onSaved?.();
@@ -168,7 +178,7 @@ export function TaskSheet(props: {
           ? String(details.field)
           : null;
       if (key) setErrors({ [key]: appError.message });
-      else toast("Couldn't save the task", { description: appError.message });
+      else toast(t("collaborationTasks.couldntSaveTheTask"), { description: appError.message });
     } finally {
       setBusy(false);
     }
@@ -176,32 +186,34 @@ export function TaskSheet(props: {
 
   return (
     <Sheet
-      title={props.task ? "Edit task" : "New task"}
+      title={props.task ? t("collaborationTasks.editTask") : t("collaborationTasks.newTask")}
       description={
         props.entry
-          ? "A to-do on this entry. Assignees are notified, and reminded when it's due."
-          : "A to-do for your team. Assignees are notified, and reminded when it's due."
+          ? t("collaborationTasks.aToDoOnThisEntry")
+          : t("collaborationTasks.aToDoForYourTeam")
       }
       open={props.open}
       onOpenChange={props.onOpenChange}
       onSubmit={() => void submit()}
-      submitLabel={props.task ? "Save task" : "Create task"}
+      submitLabel={
+        props.task ? t("collaborationTasks.saveTask") : t("collaborationTasks.createTask")
+      }
       submitting={busy()}
       submitDisabled={!title().trim()}
     >
       <TextField
-        label="Title"
+        label={t("common.title")}
         name="title"
         value={title()}
         onValueChange={setTitle}
-        placeholder="What needs doing?"
+        placeholder={t("collaborationTasks.whatNeedsDoing")}
         error={errors().title}
         required
       />
       <TextAreaField
-        label="Description"
+        label={t("common.description")}
         name="description"
-        description="Optional. @username mentions notify that member."
+        description={t("collaborationTasks.optionalUsernameMentionsNotifyThatMember")}
         value={description()}
         onValueChange={setDescription}
         rows={4}
@@ -209,24 +221,29 @@ export function TaskSheet(props: {
       />
       <Loading fallback={<Skeleton class="h-14" />}>
         <MultiSelectField
-          label="Assignees"
+          label={t("collaborationTasks.assignees")}
           name="assigneeIds"
-          placeholder="Nobody yet"
+          placeholder={t("collaborationTasks.nobodyYet")}
           options={members.data.map((person) => ({ value: person.id, label: person.name }))}
           value={assignees()}
           onValueChange={setAssignees}
           error={errors().assigneeIds}
         />
       </Loading>
-      <DateField label="Due date" name="dueAt" value={due()} onValueChange={setDue} />
+      <DateField
+        label={t("collaborationTasks.dueDate")}
+        name="dueAt"
+        value={due()}
+        onValueChange={setDue}
+      />
       <Show when={!props.task && props.entry}>
         {(entry) => (
           <div class="grid gap-4 sm:grid-cols-2">
             <SelectField
-              label="About"
+              label={t("collaborationTasks.about")}
               name="field"
               options={[
-                { value: "", label: "The whole entry" },
+                { value: "", label: t("collaborationTasks.theWholeEntry") },
                 ...entry().model.fields.map((f) => ({ value: f.apiId, label: f.displayName })),
               ]}
               value={field() ?? ""}
@@ -234,10 +251,10 @@ export function TaskSheet(props: {
             />
             <Show when={workspace().environment.locales.length > 1}>
               <SelectField
-                label="Locale"
+                label={t("common.locale")}
                 name="locale"
                 options={[
-                  { value: "", label: "Any locale" },
+                  { value: "", label: t("collaborationTasks.anyLocale") },
                   ...workspace().environment.locales.map((l) => ({
                     value: l.code,
                     label: l.displayName,
@@ -266,7 +283,7 @@ function Assignees(props: { people: Task["assignees"] }) {
           {(person) => <Avatar name={person.name} size="xs" class="ring-2 ring-surface" />}
         </For>
         <Show when={props.people.length > 3}>
-          <span class="pl-2.5 text-[11px] text-muted">+{props.people.length - 3}</span>
+          <span class="ps-2.5 text-[11px] text-muted">+{props.people.length - 3}</span>
         </Show>
       </span>
     </Show>
@@ -301,12 +318,16 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
     <li class="group/row flex items-start gap-3 px-5 py-3 transition-colors hover:bg-canvas/70">
       <span class="pt-0.5">
         <CheckboxControl
-          label={done() ? `Reopen “${props.task.title}”` : `Complete “${props.task.title}”`}
+          label={
+            done()
+              ? t("collaborationTasks.reopen", { title: props.task.title })
+              : t("collaborationTasks.complete", { title: props.task.title })
+          }
           checked={done()}
           disabled={!props.task.canComplete}
           onCheckedChange={(checked) =>
             void setDone({ taskId: props.task._id, done: checked }).catch(
-              report("Couldn't update the task"),
+              report(t("collaborationTasks.couldntUpdateTheTask")),
             )
           }
         />
@@ -337,7 +358,7 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
               >
                 <Icon name="fileText" class="size-3 shrink-0" />
                 <span class={`truncate ${entry().title ? "" : "italic"}`}>
-                  {entry().title ?? "Untitled"}
+                  {entry().title ?? t("common.untitled")}
                 </span>
                 <span class="shrink-0">· {entry().modelName}</span>
               </Link>
@@ -353,10 +374,14 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
               </Show>
             }
           >
-            <span>Done by {props.task.completedBy?.name ?? "someone"}</span>
+            <span>
+              {t("collaborationTasks.doneBy", {
+                name: props.task.completedBy?.name ?? t("collaborationTasks.someone"),
+              })}
+            </span>
           </Show>
           <Show when={!props.showEntry || !props.task.entry}>
-            <span>From {props.task.createdBy.name}</span>
+            <span>{t("collaborationTasks.from", { name: props.task.createdBy.name })}</span>
           </Show>
         </div>
       </div>
@@ -367,8 +392,8 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
             data-variant="ghost"
             data-icon-only=""
             data-size="sm"
-            aria-label={`Options for “${props.task.title}”`}
-            title="Options"
+            aria-label={t("collaborationTasks.optionsFor", { title: props.task.title })}
+            title={t("common.options")}
             class="pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-fine:aria-expanded:opacity-100"
           >
             <Icon name="ellipsis" />
@@ -378,24 +403,25 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
               <MenuItemIcon>
                 <Icon name="pencil" />
               </MenuItemIcon>
-              Edit…
+              {t("collaborationTasks.edit")}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
               class="text-red-600 dark:text-red-400"
-              data-agent-confirm="Deletes this task"
+              data-agent-confirm={t("collaborationTasks.deletesThisTask")}
               onSelect={async () => {
                 if (!(await confirmDelete())) return;
                 await remove({ taskId: props.task._id }).then(
-                  () => toast("Task deleted", { description: props.task.title }),
-                  report("Couldn't delete the task"),
+                  () =>
+                    toast(t("collaborationTasks.taskDeleted"), { description: props.task.title }),
+                  report(t("collaborationTasks.couldntDeleteTheTask")),
                 );
               }}
             >
               <MenuItemIcon>
                 <Icon name="trash" />
               </MenuItemIcon>
-              Delete
+              {t("common.delete")}
             </MenuItem>
           </MenuContent>
         </Menu>
@@ -404,14 +430,18 @@ export function TaskRow(props: { task: Task; showEntry?: boolean; model?: ModelD
           <AlertDialogBackdrop />
           <AlertDialogContent>
             <div class="flex flex-col gap-4">
-              <AlertDialogTitle class="text-lg font-semibold">Delete this task?</AlertDialogTitle>
+              <AlertDialogTitle class="text-lg font-semibold">
+                {t("collaborationTasks.deleteThisTask")}
+              </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                “{props.task.title}” and its notifications are removed for everyone.
+                {t("collaborationTasks.andItsNotificationsAreRemovedFor", {
+                  title: props.task.title,
+                })}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete task
+                  {t("collaborationTasks.deleteTask")}
                 </AlertDialogClose>
               </div>
             </div>
@@ -432,13 +462,13 @@ export function EntryTasksCard(props: { entryId: Id<"entries">; model: ModelDef 
   const finished = () => tasks.data.filter((task) => task.status === "done");
   return (
     <Card
-      title="Tasks"
+      title={t("common.tasks")}
       flush
       actions={
         <Show when={workspace().permissions.includes("content:update")}>
           <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
             <Icon name="plus" class="size-3.5" />
-            Add task
+            {t("collaborationTasks.addTask")}
           </Button>
           <TaskSheet
             open={adding()}
@@ -453,11 +483,14 @@ export function EntryTasksCard(props: { entryId: Id<"entries">; model: ModelDef 
           when={tasks.data.length > 0}
           fallback={
             <p class="m-0 px-5 py-4 text-xs text-muted">
-              No tasks yet. Add one to hand work on this entry to someone.
+              {t("collaborationTasks.noTasksYetAddOneTo")}
             </p>
           }
         >
-          <ul class="m-0 list-none divide-y divide-line p-0" aria-label="Entry tasks">
+          <ul
+            class="m-0 list-none divide-y divide-line p-0"
+            aria-label={t("collaborationTasks.entryTasks")}
+          >
             <For each={open()} keyed={(task) => task._id}>
               {(task) => <TaskRow task={task()} model={props.model} />}
             </For>
@@ -474,7 +507,10 @@ export function EntryTasksCard(props: { entryId: Id<"entries">; model: ModelDef 
                   name="chevronRight"
                   class={`size-3.5 transition-transform ${showDone() ? "rotate-90" : ""}`}
                 />
-                {showDone() ? "Hide" : "Show"} {finished().length} done
+                {t("collaborationTasks.done", {
+                  value: showDone() ? t("collaborationTasks.hide") : t("common.show"),
+                  count: finished().length,
+                })}
               </Button>
             </div>
           </Show>
@@ -492,8 +528,8 @@ export function MyTasksCard() {
   );
   return (
     <Card
-      title="My tasks"
-      description="Open tasks assigned to you, soonest due first."
+      title={t("common.myTasks")}
+      description={t("collaborationTasks.openTasksAssignedToYouSoonest")}
       flush
       actions={
         <Link
@@ -502,13 +538,13 @@ export function MyTasksCard() {
           search={{ env: workspace().environment.apiId }}
           class="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
         >
-          All tasks
+          {t("collaborationTasks.allTasks")}
           <Icon name="arrowRight" class="size-3.5" />
         </Link>
       }
     >
       <Loading fallback={<Skeleton class="m-4 h-16" />}>
-        <ul class="m-0 list-none divide-y divide-line p-0" aria-label="My tasks">
+        <ul class="m-0 list-none divide-y divide-line p-0" aria-label={t("common.myTasks")}>
           <For
             each={tasks.data.slice(0, 6)}
             keyed={(task) => task._id}
@@ -516,8 +552,8 @@ export function MyTasksCard() {
               <li>
                 <EmptyState
                   icon="circleCheck"
-                  title="Nothing on your plate"
-                  description="Tasks assigned to you on entries or the project show up here."
+                  title={t("collaborationTasks.nothingOnYourPlate")}
+                  description={t("collaborationTasks.tasksAssignedToYouOnEntries")}
                 />
               </li>
             }
@@ -527,7 +563,7 @@ export function MyTasksCard() {
         </ul>
         <Show when={tasks.data.length > 6}>
           <p class="m-0 border-t border-line px-5 py-2.5 text-xs text-muted">
-            And {tasks.data.length - 6} more on the Tasks page.
+            {t("collaborationTasks.andMoreOnTheTasksPage", { value: tasks.data.length - 6 })}
           </p>
         </Show>
       </Loading>

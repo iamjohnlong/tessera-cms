@@ -14,6 +14,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { FormError } from "~/components/settings/parts";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -33,18 +35,63 @@ type UnitReport = Preview["units"][number];
 type Status = UnitReport["status"];
 
 const FORMATS: { value: Format; label: string }[] = [
-  { value: "xliff2", label: "XLIFF 2.0 (recommended)" },
-  { value: "xliff12", label: "XLIFF 1.2 (older translation tools)" },
-  { value: "csv", label: "CSV (spreadsheets)" },
+  {
+    value: "xliff2",
+    get label() {
+      return t("translationFiles.xliff20Recommended");
+    },
+  },
+  {
+    value: "xliff12",
+    get label() {
+      return t("translationFiles.xliff12OlderTranslationTools");
+    },
+  },
+  {
+    value: "csv",
+    get label() {
+      return t("translationFiles.csvSpreadsheets");
+    },
+  },
 ];
 
 const STATUS: Record<Status, { label: string; tone: "info" | "neutral" | "warning" | "danger" }> = {
-  ready: { label: "Ready", tone: "info" },
-  unchanged: { label: "Unchanged", tone: "neutral" },
-  outdated: { label: "Outdated", tone: "warning" },
-  untranslated: { label: "Not translated", tone: "neutral" },
-  invalid: { label: "Invalid", tone: "danger" },
-  missing: { label: "Missing", tone: "danger" },
+  ready: {
+    get label() {
+      return t("translationFiles.ready");
+    },
+    tone: "info",
+  },
+  unchanged: {
+    get label() {
+      return t("translationFiles.unchanged");
+    },
+    tone: "neutral",
+  },
+  outdated: {
+    get label() {
+      return t("translationFiles.outdated");
+    },
+    tone: "warning",
+  },
+  untranslated: {
+    get label() {
+      return t("common.notTranslated");
+    },
+    tone: "neutral",
+  },
+  invalid: {
+    get label() {
+      return t("translationFiles.invalid");
+    },
+    tone: "danger",
+  },
+  missing: {
+    get label() {
+      return t("translationFiles.missing");
+    },
+    tone: "danger",
+  },
 };
 
 /** Saves `content` as a file the browser downloads. */
@@ -77,11 +124,10 @@ export function TranslationExportDialog(props: ExportProps) {
         <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
           <DialogTitle class="flex items-center gap-2 text-base font-semibold">
             <Icon name="globe" class="size-4 text-brand" />
-            Export for translation
+            {t("translationFiles.exportForTranslation")}
           </DialogTitle>
           <DialogDescription class="text-[0.8125rem] text-muted">
-            A file of the drafts' texts in the source locale: localized fields, texts inside blocks,
-            and rich text with its formatting kept as tags translators can't break.
+            {t("translationFiles.aFileOfTheDraftsTexts")}
           </DialogDescription>
         </header>
         <Show when={props.open}>
@@ -134,16 +180,13 @@ function ExportForm(props: ExportProps) {
       ? [
           {
             value: "entries",
-            label:
-              props.entryIds.length === 1
-                ? "This entry"
-                : `The ${props.entryIds.length} selected entries`,
+            label: t("translationFiles.theSelectedEntries", { count: props.entryIds.length }),
           },
         ]
       : []),
     ...models().map((model) => ({
       value: `model:${model.apiId}`,
-      label: `${model.kind === "singleton" ? model.displayName : `Every ${model.displayName}`}`,
+      label: `${model.kind === "singleton" ? model.displayName : t("translationFiles.every", { displayName: model.displayName })}`,
     })),
     ...(props.entryIds?.length
       ? []
@@ -151,7 +194,7 @@ function ExportForm(props: ExportProps) {
           .filter((release) => release.status === "open" || release.status === "scheduled")
           .map((release) => ({
             value: `release:${release._id}`,
-            label: `Release: ${release.name}`,
+            label: t("translationFiles.release", { name: release.name }),
           }))),
   ];
   const selection = (): Selection | null => {
@@ -187,8 +230,8 @@ function ExportForm(props: ExportProps) {
       if (file.units === 0) {
         setProblem(
           onlyMissing()
-            ? "Every text is translated already: nothing to export."
-            : "These entries have no localized text in that locale.",
+            ? t("translationFiles.everyTextIsTranslatedAlreadyNothing")
+            : t("translationFiles.theseEntriesHaveNoLocalizedText"),
         );
         return;
       }
@@ -197,11 +240,13 @@ function ExportForm(props: ExportProps) {
         file.content,
         file.format === "csv" ? "text/csv;charset=utf-8" : "application/xliff+xml",
       );
-      toast(`Exported ${file.units} ${file.units === 1 ? "text" : "texts"}`, {
+      toast(t("translationFiles.exported", { units: file.units }), {
         description: [
-          `${file.entries} ${file.entries === 1 ? "entry" : "entries"}, ${file.segments} segments`,
-          file.prefilled > 0 ? `${file.prefilled} from the translation memory` : "",
-          file.truncated ? "more entries than one file holds: narrow it for the rest" : "",
+          t("translationFiles.segments", { entries: file.entries, segments: file.segments }),
+          file.prefilled > 0
+            ? t("translationFiles.fromTheTranslationMemory", { prefilled: file.prefilled })
+            : "",
+          file.truncated ? t("translationFiles.moreEntriesThanOneFileHolds") : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -224,7 +269,7 @@ function ExportForm(props: ExportProps) {
     >
       <div class="flex flex-col gap-4 border-t border-line px-5 py-4">
         <SelectField
-          label="Entries"
+          label={t("common.entries")}
           options={whatOptions()}
           value={what()}
           onValueChange={(value) => {
@@ -234,10 +279,10 @@ function ExportForm(props: ExportProps) {
         />
         <Show when={chosenModel() && (views.data?.length ?? 0) > 0}>
           <SelectField
-            label="Saved view"
-            description="Only the entries the view's filters match"
+            label={t("translationFiles.savedView")}
+            description={t("translationFiles.onlyTheEntriesTheViewsFilters")}
             options={[
-              { value: "all", label: "All entries" },
+              { value: "all", label: t("translationFiles.allEntries") },
               ...(views.data ?? []).map((view) => ({ value: view._id, label: view.name })),
             ]}
             value={viewId()}
@@ -246,20 +291,20 @@ function ExportForm(props: ExportProps) {
         </Show>
         <div class="grid gap-4 sm:grid-cols-2">
           <SelectField
-            label="From"
+            label={t("translationFiles.from")}
             options={localeOptions()}
             value={source()}
             onValueChange={(value) => value && setSource(value)}
           />
           <SelectField
-            label="Into"
+            label={t("translationFiles.into")}
             options={localeOptions().filter((option) => option.value !== source())}
             value={target()}
             onValueChange={(value) => value && setTarget(value)}
           />
         </div>
         <SelectField
-          label="Format"
+          label={t("translationFiles.format")}
           options={FORMATS}
           value={format()}
           onValueChange={(value) => {
@@ -268,28 +313,28 @@ function ExportForm(props: ExportProps) {
           }}
         />
         <SwitchField
-          label="Only texts not yet translated"
-          description="Leave out texts the target locale already has"
+          label={t("translationFiles.onlyTextsNotYetTranslated")}
+          description={t("translationFiles.leaveOutTextsTheTargetLocale")}
           checked={onlyMissing()}
           onCheckedChange={setOnlyMissing}
         />
         <SwitchField
-          label="Pre-fill from the translation memory"
-          description="Exact matches of approved translations start translated"
+          label={t("translationFiles.preFillFromTheTranslationMemory")}
+          description={t("translationFiles.exactMatchesOfApprovedTranslationsStart")}
           checked={useMemory()}
           onCheckedChange={setUseMemory}
         />
         <FormError message={problem()} />
       </div>
       <footer class="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button
           type="submit"
           variant="solid"
           disabled={busy() || !selection() || !target() || source() === target()}
         >
           <Icon name="arrowDown" class="size-3.5" />
-          Export file
+          {t("translationFiles.exportFile")}
         </Button>
       </footer>
     </form>
@@ -311,11 +356,10 @@ export function TranslationImportDialog(props: ImportProps) {
           <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
             <DialogTitle class="flex items-center gap-2 text-base font-semibold">
               <Icon name="upload" class="size-4 text-brand" />
-              Import translations
+              {t("translationFiles.importTranslations")}
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
-              An XLIFF or CSV file exported here, with translations filled in. You see every change
-              before anything is saved; translations go into the target locale's drafts.
+              {t("translationFiles.anXliffOrCsvFileExported")}
             </DialogDescription>
           </header>
           <Show when={props.open}>
@@ -379,10 +423,13 @@ function ImportBody(props: ImportProps) {
       });
       setResult(done);
       const failed = done.units.filter((unit) => unit.written === false).length;
-      toast(`Imported ${done.written} ${done.written === 1 ? "translation" : "translations"}`, {
+      toast(t("translationFiles.imported", { written: done.written }), {
         description: [
-          `${done.entries} ${done.entries === 1 ? "entry" : "entries"} in ${languageOf(done.targetLocale)}`,
-          failed > 0 ? `${failed} couldn't be saved` : "",
+          t("translationFiles.in", {
+            entries: done.entries,
+            language: languageOf(done.targetLocale),
+          }),
+          failed > 0 ? t("translationFiles.couldntBeSaved", { failed }) : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -415,9 +462,9 @@ function ImportBody(props: ImportProps) {
           <input
             type="file"
             accept=".xlf,.xliff,.xml,.csv,application/xliff+xml,text/csv"
-            aria-label="Translation file"
+            aria-label={t("translationFiles.translationFile")}
             disabled={busy()}
-            class="max-w-full text-[0.8125rem] text-muted file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-3 file:text-[0.8125rem] file:font-medium file:text-white hover:file:opacity-90"
+            class="max-w-full text-[0.8125rem] text-muted file:me-3 file:h-7 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-3 file:text-[0.8125rem] file:font-medium file:text-white hover:file:opacity-90"
             onChange={(event) => {
               const chosen = event.currentTarget.files?.[0];
               if (chosen) void load(chosen);
@@ -428,11 +475,23 @@ function ImportBody(props: ImportProps) {
           {(report) => (
             <div class="flex flex-col gap-3 px-5 pb-4">
               <p class="m-0 text-[0.8125rem]">
-                {report().format === "csv" ? "CSV" : "XLIFF"} from{" "}
-                <span class="font-medium">{languageOf(report().sourceLocale)}</span> into{" "}
-                <span class="font-medium">{languageOf(report().targetLocale)}</span>
+                <Trans
+                  message="translationFiles.fromInto"
+                  values={{
+                    value: report().format === "csv" ? "CSV" : "XLIFF",
+                    language: languageOf(report().sourceLocale),
+                    language2: languageOf(report().targetLocale),
+                  }}
+                  tags={{
+                    span: (children) => <span class="font-medium">{children}</span>,
+                    span2: (children) => <span class="font-medium">{children}</span>,
+                  }}
+                />
               </p>
-              <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="Summary">
+              <ul
+                class="m-0 flex list-none flex-wrap gap-1.5 p-0"
+                aria-label={t("translationFiles.summary")}
+              >
                 <For each={Object.entries(STATUS)}>
                   {([status, look]) => {
                     const count = () =>
@@ -451,8 +510,10 @@ function ImportBody(props: ImportProps) {
               </ul>
               <Show when={report().counts.outdated > 0 && !result()}>
                 <SwitchField
-                  label={`Also import the ${report().counts.outdated} outdated ${report().counts.outdated === 1 ? "translation" : "translations"}`}
-                  description="Their source changed since the export, so they translate an older text. They aren't added to the translation memory."
+                  label={t("translationFiles.alsoImportTheOutdated", {
+                    outdated: report().counts.outdated,
+                  })}
+                  description={t("translationFiles.theirSourceChangedSinceTheExport")}
                   checked={applyOutdated()}
                   onCheckedChange={setApplyOutdated}
                 />
@@ -465,12 +526,16 @@ function ImportBody(props: ImportProps) {
             aria-hidden="true"
             class="hidden grid-cols-2 gap-2 border-t border-line px-5 py-2 text-xs text-muted sm:grid"
           >
-            <span>{languageOf((result() ?? preview())?.targetLocale ?? "")} now</span>
-            <span>Imported</span>
+            <span>
+              {t("translationFiles.now", {
+                language: languageOf((result() ?? preview())?.targetLocale ?? ""),
+              })}
+            </span>
+            <span>{t("translationFiles.imported2")}</span>
           </div>
           <ul
             class="m-0 flex list-none flex-col divide-y divide-line border-t border-line p-0"
-            aria-label="Translations"
+            aria-label={t("common.translations")}
           >
             <For each={shown()}>
               {(unit) => (
@@ -480,15 +545,15 @@ function ImportBody(props: ImportProps) {
                       <span class="font-medium">{unit.entryTitle ?? unit.entryId}</span>
                       <span class="text-muted"> › {unit.location}</span>
                     </span>
-                    <span class="ml-auto flex shrink-0 items-center gap-1.5">
+                    <span class="ms-auto flex shrink-0 items-center gap-1.5">
                       <Show when={unit.written === true}>
                         <Badge tone="success">
                           <Icon name="check" class="size-3" />
-                          Saved
+                          {t("common.saved")}
                         </Badge>
                       </Show>
                       <Show when={unit.written === false}>
-                        <Badge tone="danger">Not saved</Badge>
+                        <Badge tone="danger">{t("translationFiles.notSaved")}</Badge>
                       </Show>
                       <Show when={unit.written === undefined}>
                         <Badge tone={STATUS[unit.status].tone}>{STATUS[unit.status].label}</Badge>
@@ -502,15 +567,18 @@ function ImportBody(props: ImportProps) {
                     <div class="grid gap-2 text-[0.8125rem] sm:grid-cols-2">
                       <p
                         class="m-0 rounded-md bg-canvas px-2.5 py-1.5 whitespace-pre-line break-words text-muted ring-1 ring-line ring-inset"
-                        title="Now"
+                        title={t("translationFiles.now2")}
                       >
-                        <Show when={unit.before} fallback={<span class="italic">Empty</span>}>
+                        <Show
+                          when={unit.before}
+                          fallback={<span class="italic">{t("common.empty")}</span>}
+                        >
                           <span class="line-through decoration-red-400/70">{unit.before}</span>
                         </Show>
                       </p>
                       <p
                         class="m-0 rounded-md bg-brand-soft/40 px-2.5 py-1.5 whitespace-pre-line break-words ring-1 ring-brand/30 ring-inset"
-                        title="Imported"
+                        title={t("translationFiles.imported2")}
                       >
                         {unit.after}
                       </p>
@@ -530,13 +598,13 @@ function ImportBody(props: ImportProps) {
           when={!result()}
           fallback={
             <Button variant="solid" onClick={() => props.onOpenChange(false)}>
-              Done
+              {t("common.done")}
             </Button>
           }
         >
-          <DialogClose>Cancel</DialogClose>
+          <DialogClose>{t("common.cancel")}</DialogClose>
           <Button variant="solid" disabled={busy() || writable() === 0} onClick={() => void run()}>
-            {writable() === 1 ? "Import 1 translation" : `Import ${writable()} translations`}
+            {t("translationFiles.importTranslations2", { count: writable() })}
           </Button>
         </Show>
       </footer>
@@ -559,7 +627,7 @@ export function BulkTranslationFiles(props: {
       <Menu>
         <MenuTrigger data-variant="ghost" data-size="sm" disabled={props.disabled}>
           <Icon name="globe" class="size-3.5" />
-          Translations
+          {t("common.translations")}
           <Icon name="chevronDown" class="size-3.5" />
         </MenuTrigger>
         <MenuContent align="center" class="min-w-52">
@@ -567,14 +635,14 @@ export function BulkTranslationFiles(props: {
             <MenuItemIcon>
               <Icon name="arrowDown" />
             </MenuItemIcon>
-            Export for translation…
+            {t("translationFiles.exportForTranslation2")}
           </MenuItem>
           <Show when={workspace().permissions.includes("content:update")}>
             <MenuItem onSelect={() => setImporting(true)}>
               <MenuItemIcon>
                 <Icon name="upload" />
               </MenuItemIcon>
-              Import translations…
+              {t("translationFiles.importTranslations3")}
             </MenuItem>
           </Show>
         </MenuContent>
@@ -606,14 +674,14 @@ export function EntryTranslationFileItems(props: { entryId: Id<"entries"> }) {
         <MenuItemIcon>
           <Icon name="arrowDown" />
         </MenuItemIcon>
-        Export for translation…
+        {t("translationFiles.exportForTranslation2")}
       </MenuItem>
       <Show when={workspace().permissions.includes("content:update")}>
         <MenuItem onSelect={() => setEntryRequest({ kind: "import", entryId: props.entryId })}>
           <MenuItemIcon>
             <Icon name="upload" />
           </MenuItemIcon>
-          Import translations…
+          {t("translationFiles.importTranslations3")}
         </MenuItem>
       </Show>
     </Show>

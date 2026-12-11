@@ -3,6 +3,7 @@ import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { Badge, Button, Card, RelativeTime, SwitchField } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Loading, Show } from "solid-js";
+import { t, tDynamic } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -41,8 +42,8 @@ export function AssetsSection() {
   return (
     <SettingsSection
       id="assets"
-      title="Assets"
-      description="Where uploaded files are kept, how large they can be, and what's kept of photos' metadata."
+      title={t("common.assets")}
+      description={t("assetsSection.whereUploadedFilesAreKeptHow")}
       actions={
         <Show when={!canWrite()}>
           <ViewOnlyBadge permission="settings:write" />
@@ -51,68 +52,86 @@ export function AssetsSection() {
     >
       <Loading fallback={<RowsSkeleton rows={4} />}>
         <Card
-          title="Storage"
-          description="Chosen for the whole install with environment variables (docs/SELF-HOSTING.md)."
+          title={t("assetsSection.storage")}
+          description={t("assetsSection.chosenForTheWholeInstallWith")}
           flush
         >
           <dl class="m-0 divide-y divide-line">
-            <DetailRow label="Files are kept in">
-              <Show when={settings.data.storage === "r2"} fallback={<span>Convex storage</span>}>
-                <span>Cloudflare R2</span>
+            <DetailRow label={t("assetsSection.filesAreKeptIn")}>
+              <Show
+                when={settings.data.storage === "r2"}
+                fallback={<span>{t("assetsSection.convexStorage")}</span>}
+              >
+                <span>{t("assetsSection.cloudflareR2")}</span>
                 <Show when={settings.data.bucket}>{(bucket) => <Mono>{bucket()}</Mono>}</Show>
               </Show>
               <Show when={settings.data.r2Missing}>
-                <Badge tone="warning">R2 chosen but not configured</Badge>
+                <Badge tone="warning">{t("assetsSection.r2ChosenButNotConfigured")}</Badge>
               </Show>
             </DetailRow>
             <Show when={settings.data.publicUrl}>
               {(url) => (
-                <DetailRow label="Public URL">
+                <DetailRow label={t("assetsSection.publicUrl")}>
                   <Mono>{url()}</Mono>
                 </DetailRow>
               )}
             </Show>
-            <DetailRow label="Largest file">{sizeText(settings.data.maxBytes)}</DetailRow>
+            <DetailRow label={t("assetsSection.largestFile")}>
+              {sizeText(settings.data.maxBytes)}
+            </DetailRow>
             <Show when={settings.data.multipartThresholdBytes}>
               {(threshold) => (
-                <DetailRow label="Uploaded in parts">
-                  Files over {sizeText(threshold())}, resumable
+                <DetailRow label={t("assetsSection.uploadedInParts")}>
+                  {t("assetsSection.filesOverResumable", { sizeText: sizeText(threshold()) })}
                 </DetailRow>
               )}
             </Show>
-            <DetailRow label="Image transforms">
-              Originals up to{" "}
-              {settings.data.transformMaxMegapixels > 0
-                ? `${settings.data.transformMaxMegapixels} megapixels`
-                : "any size"}
-              {settings.data.transformMaxBytes > 0
-                ? ` and ${sizeText(settings.data.transformMaxBytes)}`
-                : ""}
-              ; larger ones are{" "}
-              {settings.data.oversizeTransforms === "refuse" ? "refused" : "served as they are"}
+            <DetailRow label={t("assetsSection.imageTransforms")}>
+              {t("assetsSection.originalsUpToLargerOnesAre", {
+                value:
+                  settings.data.transformMaxMegapixels > 0
+                    ? t("assetsSection.megapixels", {
+                        transformMaxMegapixels: settings.data.transformMaxMegapixels,
+                      })
+                    : t("assetsSection.anySize"),
+                value2:
+                  settings.data.transformMaxBytes > 0
+                    ? t("assetsSection.and", {
+                        sizeText: sizeText(settings.data.transformMaxBytes),
+                      })
+                    : "",
+                value3:
+                  settings.data.oversizeTransforms === "refuse"
+                    ? t("assetsSection.refused")
+                    : t("assetsSection.servedAsTheyAre"),
+              })}
             </DetailRow>
           </dl>
         </Card>
-        <Card title="Photos">
+        <Card title={t("assetsSection.photos")}>
           <SwitchField
-            label="Keep the location of photos"
-            description="Off: the place a photo was taken (GPS in its EXIF and XMP) is removed from the file when it's uploaded. Camera, lens and time are kept."
+            label={t("assetsSection.keepTheLocationOfPhotos")}
+            description={t("assetsSection.offThePlaceAPhotoWas")}
             checked={settings.data.keepLocation}
             disabled={!canWrite()}
             onCheckedChange={async (keepLocation) => {
               try {
                 await setKeepLocation({ projectId: workspace().project._id, keepLocation });
-                toast(keepLocation ? "Locations are kept" : "Locations are removed on upload");
+                toast(
+                  keepLocation
+                    ? t("assetsSection.locationsAreKept")
+                    : t("assetsSection.locationsAreRemovedOnUpload"),
+                );
               } catch (error) {
-                toast("Couldn't save", { description: toAppError(error).message });
+                toast(t("assetsSection.couldntSave"), { description: toAppError(error).message });
               }
             }}
           />
         </Card>
         <Show when={settings.data.canMigrate}>
           <Card
-            title="Move files"
-            description="Copies every asset file of the install into the other storage, in batches; links keep working. Also available as `npx convex run assetMigration:start`."
+            title={t("assetsSection.moveFiles")}
+            description={t("assetsSection.copiesEveryAssetFileOfThe")}
             actions={
               <Show when={settings.data.storage === "r2" || settings.data.bucket}>
                 <Button
@@ -124,13 +143,17 @@ export function AssetsSection() {
                         projectId: workspace().project._id,
                         to: settings.data.storage,
                       });
-                      toast("Moving files");
+                      toast(t("assetsSection.movingFiles"));
                     } catch (error) {
-                      toast("Couldn't start", { description: toAppError(error).message });
+                      toast(t("assetsSection.couldntStart"), {
+                        description: toAppError(error).message,
+                      });
                     }
                   }}
                 >
-                  Move all to {settings.data.storage === "r2" ? "R2" : "Convex storage"}
+                  {t("assetsSection.moveAllTo", {
+                    value: settings.data.storage === "r2" ? "R2" : t("assetsSection.convexStorage"),
+                  })}
                 </Button>
               </Show>
             }
@@ -138,18 +161,32 @@ export function AssetsSection() {
           >
             <Show
               when={settings.data.migrations.length > 0}
-              fallback={<p class="m-0 px-5 py-4 text-[0.8125rem] text-muted">No moves yet.</p>}
+              fallback={
+                <p class="m-0 px-5 py-4 text-[0.8125rem] text-muted">
+                  {t("assetsSection.noMovesYet")}
+                </p>
+              }
             >
               <ul class="m-0 list-none divide-y divide-line p-0">
                 <For each={settings.data.migrations}>
                   {(run) => (
                     <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[0.8125rem]">
-                      <Badge tone={MIGRATION_TONES[run.status]}>{run.status}</Badge>
-                      <span>To {run.to === "r2" ? "R2" : "Convex storage"}</span>
-                      <span class="text-muted">
-                        {run.moved} moved · {run.skipped} already there · {run.failed} failed
+                      <Badge tone={MIGRATION_TONES[run.status]}>
+                        {tDynamic("assetsSection.status.", run.status, run.status)}
+                      </Badge>
+                      <span>
+                        {t("assetsSection.to", {
+                          value: run.to === "r2" ? "R2" : t("assetsSection.convexStorage"),
+                        })}
                       </span>
-                      <span class="ml-auto text-xs text-muted">
+                      <span class="text-muted">
+                        {t("assetsSection.movedAlreadyThereFailed", {
+                          moved: run.moved,
+                          skipped: run.skipped,
+                          failed: run.failed,
+                        })}
+                      </span>
+                      <span class="ms-auto text-xs text-muted">
                         <RelativeTime time={run.updatedAt} />
                       </span>
                       <Show when={run.errors.at(-1)}>

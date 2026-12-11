@@ -18,6 +18,7 @@ import {
   ENVIRONMENT_ITEM_PREFIX,
   EnvironmentMenuGroup,
 } from "~/components/environments/EnvironmentMenuGroup";
+import { t } from "~/i18n";
 import { productName } from "~/lib/branding";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
@@ -45,7 +46,7 @@ export function BrandHeader() {
       </BrandLogo>
       <span class="flex min-w-0 flex-col leading-tight">
         <span class="truncate font-semibold">{productName()}</span>
-        <span class="truncate text-xs text-muted">Studio</span>
+        <span class="truncate text-xs text-muted">{t("common.studio")}</span>
       </span>
     </div>
   );
@@ -55,7 +56,7 @@ export function BrandHeader() {
 export function ProjectsGroup() {
   const projects = useQuery(() => convexQuery(api.projects.list, {}));
   return (
-    <SidebarGroup label="Projects">
+    <SidebarGroup label={t("common.projects")}>
       <Loading>
         <For each={projects.data}>
           {(project) => (
@@ -105,7 +106,7 @@ export function ProjectSwitcher() {
     >
       <MenuTrigger
         class={sidebarItemClass("lg")}
-        aria-label={`Project: ${workspace().project.name}`}
+        aria-label={t("navigation.project", { name: workspace().project.name })}
       >
         <BrandLogo class="size-8">
           <Monogram text={workspace().project.name} />
@@ -114,11 +115,11 @@ export function ProjectSwitcher() {
           <span class="truncate font-semibold">{workspace().project.name}</span>
           <span class="truncate text-xs text-muted">{workspace().environment.displayName}</span>
         </span>
-        <Icon name="chevronsUpDown" class="ml-auto size-4 text-muted" />
+        <Icon name="chevronsUpDown" class="ms-auto size-4 text-muted" />
       </MenuTrigger>
       <MenuContent side="bottom" align="start" class="min-w-60">
         <MenuGroup>
-          <MenuGroupLabel>Projects</MenuGroupLabel>
+          <MenuGroupLabel>{t("common.projects")}</MenuGroupLabel>
           <Loading>
             <For each={projects.data}>
               {(project) => (
@@ -126,7 +127,7 @@ export function ProjectSwitcher() {
                   <ProjectIcon name={project.name} />
                   <span class="flex-1">{project.name}</span>
                   <Show when={project.slug === workspace().project.slug}>
-                    <Icon name="check" label="Current project" />
+                    <Icon name="check" label={t("navigation.currentProject")} />
                   </Show>
                 </MenuItem>
               )}
@@ -138,7 +139,7 @@ export function ProjectSwitcher() {
         <MenuSeparator />
         <MenuItem value="__all">
           <Icon name="layoutGrid" />
-          All projects
+          {t("navigation.allProjects")}
         </MenuItem>
       </MenuContent>
     </Menu>
@@ -157,7 +158,7 @@ export function ProjectNavigation() {
     <>
       <SidebarGroup>
         <SidebarItem
-          label="Home"
+          label={t("navigation.home")}
           icon={<Icon name="house" />}
           render={(attributes) => (
             <Link
@@ -170,9 +171,9 @@ export function ProjectNavigation() {
           )}
         />
       </SidebarGroup>
-      <SidebarGroup label="Content">
+      <SidebarGroup label={t("common.content")}>
         <SidebarItem
-          label="Assets"
+          label={t("common.assets")}
           icon={<Icon name="image" />}
           render={(attributes) => (
             <Link
@@ -187,7 +188,7 @@ export function ProjectNavigation() {
           each={contentModels()}
           fallback={
             <li class="px-2 py-1 text-xs text-muted group-data-[state=collapsed]/sidebar:hidden">
-              No models yet
+              {t("common.noModelsYet")}
             </li>
           }
         >
@@ -207,10 +208,10 @@ export function ProjectNavigation() {
           )}
         </For>
       </SidebarGroup>
-      <SidebarGroup label="Publishing">
+      <SidebarGroup label={t("common.publishing")}>
         {/* Scheduled publishing and releases (components/publishing). */}
         <SidebarItem
-          label="Scheduled"
+          label={t("common.scheduled")}
           icon={<Icon name="calendar" />}
           render={(attributes) => (
             <Link
@@ -222,7 +223,7 @@ export function ProjectNavigation() {
           )}
         />
         <SidebarItem
-          label="Releases"
+          label={t("common.releases")}
           icon={<Icon name="layers" />}
           render={(attributes) => (
             <Link
@@ -234,10 +235,10 @@ export function ProjectNavigation() {
           )}
         />
       </SidebarGroup>
-      <SidebarGroup label="Tools">
+      <SidebarGroup label={t("navigation.tools")}>
         {/* Tasks and the activity feed (components/collaboration, docs/COLLABORATION.md). */}
         <SidebarItem
-          label="Tasks"
+          label={t("common.tasks")}
           icon={<Icon name="circleCheck" />}
           render={(attributes) => (
             <Link
@@ -249,7 +250,7 @@ export function ProjectNavigation() {
           )}
         />
         <SidebarItem
-          label="Activity"
+          label={t("common.activity")}
           icon={<Icon name="history" />}
           render={(attributes) => (
             <Link
@@ -262,7 +263,7 @@ export function ProjectNavigation() {
         />
         {/* Content agents' suggestions inbox (components/agents, docs/AGENTS.md). */}
         <SidebarItem
-          label="Suggestions"
+          label={t("common.suggestions")}
           icon={<Icon name="sparkles" />}
           render={(attributes) => (
             <Link
@@ -274,7 +275,7 @@ export function ProjectNavigation() {
           )}
         />
         <SidebarItem
-          label="Find & replace"
+          label={t("common.findReplace")}
           icon={<Icon name="search" />}
           render={(attributes) => (
             <Link
@@ -286,7 +287,7 @@ export function ProjectNavigation() {
           )}
         />
         <SidebarItem
-          label="Trash"
+          label={t("navigation.trash")}
           icon={<Icon name="trash" />}
           render={(attributes) => (
             <Link
@@ -300,9 +301,9 @@ export function ProjectNavigation() {
       </SidebarGroup>
       {/* Apps: their pages (components/apps, docs/APPS.md); hidden when no app has one. */}
       <AppsNavGroup />
-      <SidebarGroup label="Build">
+      <SidebarGroup label={t("navigation.build")}>
         <SidebarItem
-          label="Schema"
+          label={t("common.schema")}
           icon={<Icon name="database" />}
           render={(attributes) => (
             <Link
@@ -314,7 +315,7 @@ export function ProjectNavigation() {
           )}
         />
         <SidebarItem
-          label="API playground"
+          label={t("common.apiPlayground")}
           icon={<Icon name="terminal" />}
           render={(attributes) => (
             <Link
@@ -326,9 +327,9 @@ export function ProjectNavigation() {
           )}
         />
       </SidebarGroup>
-      <SidebarGroup label="Project">
+      <SidebarGroup label={t("common.project")}>
         <SidebarItem
-          label="Settings"
+          label={t("common.settings")}
           icon={<Icon name="settings" />}
           render={(attributes) => (
             <Link
@@ -345,20 +346,42 @@ export function ProjectNavigation() {
 }
 
 const PAGE_LABELS: Record<string, string> = {
-  "/_authed/projects/$slug/schema": "Schema",
-  "/_authed/projects/$slug/playground": "API playground",
-  "/_authed/projects/$slug/settings": "Settings",
-  "/_authed/projects/$slug/assets": "Assets",
-  "/_authed/projects/$slug/find-replace": "Find & replace",
-  "/_authed/projects/$slug/trash": "Trash",
-  "/_authed/projects/$slug/scheduled": "Scheduled",
-  "/_authed/projects/$slug/releases/": "Releases",
+  get "/_authed/projects/$slug/schema"() {
+    return t("common.schema");
+  },
+  get "/_authed/projects/$slug/playground"() {
+    return t("common.apiPlayground");
+  },
+  get "/_authed/projects/$slug/settings"() {
+    return t("common.settings");
+  },
+  get "/_authed/projects/$slug/assets"() {
+    return t("common.assets");
+  },
+  get "/_authed/projects/$slug/find-replace"() {
+    return t("common.findReplace");
+  },
+  get "/_authed/projects/$slug/trash"() {
+    return t("navigation.trash");
+  },
+  get "/_authed/projects/$slug/scheduled"() {
+    return t("common.scheduled");
+  },
+  get "/_authed/projects/$slug/releases/"() {
+    return t("common.releases");
+  },
   "/_authed/projects/$slug/releases/$releaseId": "Release",
-  "/_authed/projects/$slug/suggestions/": "Suggestions",
+  get "/_authed/projects/$slug/suggestions/"() {
+    return t("common.suggestions");
+  },
   "/_authed/projects/$slug/suggestions/$runId": "Agent run",
   "/_authed/projects/$slug/apps/$installationId": "App",
-  "/_authed/projects/$slug/tasks": "Tasks",
-  "/_authed/projects/$slug/activity": "Activity",
+  get "/_authed/projects/$slug/tasks"() {
+    return t("common.tasks");
+  },
+  get "/_authed/projects/$slug/activity"() {
+    return t("common.activity");
+  },
 };
 const CRUMB_LINK = "truncate transition-colors hover:text-ink";
 
@@ -372,7 +395,11 @@ function EntryCrumb(props: { entryId: string }) {
       locale: workspace().environment.defaultLocale,
     }),
   );
-  return <Loading fallback="Entry">{summaries.data[0]?.title ?? "Untitled"}</Loading>;
+  return (
+    <Loading fallback={t("common.entry2")}>
+      {summaries.data[0]?.title ?? t("common.untitled")}
+    </Loading>
+  );
 }
 
 /** The trail for the current project page, from the route that matched. */
@@ -419,17 +446,22 @@ export function ProjectBreadcrumbs() {
     const page = PAGE_LABELS[routeId];
     if (page) return [project(), { label: page }];
     if (routeId === "/_authed/projects/$slug/content/$modelApiId/") {
-      return [project(), { label: "Content" }, modelCrumb()];
+      return [project(), { label: t("common.content") }, modelCrumb()];
     }
     if (routeId === "/_authed/projects/$slug/content/$modelApiId/$entryId") {
       const entryId = String(params().entryId);
       if (entryId === "new")
-        return [project(), { label: "Content" }, modelCrumb(), { label: "New entry" }];
+        return [
+          project(),
+          { label: t("common.content") },
+          modelCrumb(),
+          { label: t("common.newEntry") },
+        ];
       return [
         project(),
-        { label: "Content" },
+        { label: t("common.content") },
         modelCrumb(),
-        { label: "Entry", render: () => <EntryCrumb entryId={entryId} /> },
+        { label: t("common.entry2"), render: () => <EntryCrumb entryId={entryId} /> },
       ];
     }
     return [project()];

@@ -2,6 +2,8 @@ import { Link, useNavigate } from "@tanstack/solid-router";
 import { Icon, RelativeTime, relativeTime } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -34,26 +36,34 @@ export function useAiErrorToast(): (title: string, cause: unknown) => void {
       return;
     }
     const resetsAt = resetsAtOf(error);
-    toast(error.code === "RATE_LIMITED" ? "Slow down a moment" : "AI budget used up", {
-      type: "warning",
-      duration: 10_000,
-      description: resetsAt
-        ? `${error.message} Available again ${relativeTime(resetsAt)}.`
-        : error.message,
-      ...(error.code === "BUDGET_EXCEEDED" && workspace().permissions.includes("settings:read")
-        ? {
-            action: {
-              label: "AI settings",
-              onAction: () =>
-                navigate({
-                  to: "/projects/$slug/settings",
-                  params: { slug: workspace().project.slug },
-                  search: (prev) => ({ ...prev, section: "ai" }),
-                }),
-            },
-          }
-        : {}),
-    });
+    toast(
+      error.code === "RATE_LIMITED"
+        ? t("aiLimitNotice.slowDownAMoment")
+        : t("aiLimitNotice.aiBudgetUsedUp"),
+      {
+        type: "warning",
+        duration: 10_000,
+        description: resetsAt
+          ? t("aiLimitNotice.availableAgain", {
+              message: error.message,
+              relativeTime: relativeTime(resetsAt),
+            })
+          : error.message,
+        ...(error.code === "BUDGET_EXCEEDED" && workspace().permissions.includes("settings:read")
+          ? {
+              action: {
+                label: t("aiLimitNotice.aiSettings"),
+                onAction: () =>
+                  navigate({
+                    to: "/projects/$slug/settings",
+                    params: { slug: workspace().project.slug },
+                    search: (prev) => ({ ...prev, section: "ai" }),
+                  }),
+              },
+            }
+          : {}),
+      },
+    );
   };
 }
 
@@ -84,14 +94,19 @@ export function AiLimitNotice(props: { error: AppError; class?: string }) {
         />
         <div class="flex min-w-0 flex-col gap-1">
           <p class="m-0 font-medium">
-            {props.error.code === "RATE_LIMITED" ? "Slow down a moment" : "AI budget used up"}
+            {props.error.code === "RATE_LIMITED"
+              ? t("aiLimitNotice.slowDownAMoment")
+              : t("aiLimitNotice.aiBudgetUsedUp")}
           </p>
           <p class="m-0 text-amber-800 dark:text-amber-200/90">{props.error.message}</p>
           <p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-amber-800/90 dark:text-amber-200/80">
             <Show when={resetsAt()}>
               {(time) => (
                 <span>
-                  Available again <RelativeTime time={time()} class="font-medium" />
+                  <Trans
+                    message="aiLimitNotice.availableAgain2"
+                    values={{ relativeTime: <RelativeTime time={time()} class="font-medium" /> }}
+                  />
                 </span>
               )}
             </Show>
@@ -107,7 +122,7 @@ export function AiLimitNotice(props: { error: AppError; class?: string }) {
                 search={(prev) => ({ ...prev, section: "ai" })}
                 class="font-medium underline underline-offset-2 hover:text-amber-950 dark:hover:text-white"
               >
-                AI settings
+                {t("aiLimitNotice.aiSettings")}
               </Link>
             </Show>
           </p>

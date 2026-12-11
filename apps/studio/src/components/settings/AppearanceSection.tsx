@@ -1,4 +1,5 @@
 import { ThemeForm } from "~/components/branding/ThemeForm";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 import { SettingsSection } from "./parts";
 
@@ -8,8 +9,8 @@ export function AppearanceSection() {
   return (
     <SettingsSection
       id="appearance"
-      title="Appearance"
-      description="White-label the Studio for this project. Anything left empty uses the install's theme from the Organization page."
+      title={t("common.appearance")}
+      description={t("appearanceSection.whiteLabelTheStudioForThis")}
     >
       <ThemeForm projectId={workspace().project._id} />
     </SettingsSection>

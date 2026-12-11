@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { Avatar } from "@tessera/ui";
 import { createEffect, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 
 /** How often an open editor tells the server it's still there; matches `presence.HEARTBEAT_MS`. */
@@ -46,17 +47,17 @@ export function PresenceAvatars(props: {
   return (
     <Loading fallback={null}>
       <Show when={others.data.length > 0}>
-        <ul class="m-0 flex list-none -space-x-1.5 p-0" aria-label="Also here">
+        <ul class="m-0 flex list-none -space-x-1.5 p-0" aria-label={t("presence.alsoHere")}>
           <For each={others.data}>
             {(person) => {
               const where = () =>
-                `${person.username ?? "Someone"}${person.field ? ` is in ${props.fieldName(person.field)}` : " is viewing"}`;
+                `${person.username ?? t("common.someone")}${person.field ? t("presence.isIn", { field: props.fieldName(person.field) }) : t("presence.isViewing")}`;
               return (
                 <li class="relative flex rounded-full ring-2 ring-surface" title={where()}>
                   <Avatar name={person.username ?? "?"} size="sm" />
                   <span
                     aria-hidden="true"
-                    class="absolute -right-px -bottom-px size-2 rounded-full bg-emerald-500 ring-2 ring-surface"
+                    class="absolute -end-px -bottom-px size-2 rounded-full bg-emerald-500 ring-2 ring-surface"
                   />
                   <span class="sr-only">{where()}</span>
                 </li>
@@ -76,12 +77,12 @@ export function FieldPresence(props: { entryId: Id<"entries">; field: string }) 
   return (
     <Loading fallback={null}>
       <Show when={here().length > 0}>
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 py-0.5 pr-2 pl-0.5 text-xs text-emerald-800 ring-1 ring-emerald-200 ring-inset dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/30">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 py-0.5 pe-2 ps-0.5 text-xs text-emerald-800 ring-1 ring-emerald-200 ring-inset dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/30">
           <Avatar name={here()[0]?.username ?? "?"} size="xs" />
           {here()
-            .map((person) => person.username ?? "Someone")
+            .map((person) => person.username ?? t("common.someone"))
             .join(", ")}{" "}
-          {here().length === 1 ? "is" : "are"} here
+          {t("presence.here", { count: here().length })}
         </span>
       </Show>
     </Loading>

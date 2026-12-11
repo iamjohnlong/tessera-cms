@@ -22,9 +22,11 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { createClock, type Freeze, formatFreezeTime } from "~/components/freeze/Freeze";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import {
   type Confirmation,
@@ -41,9 +43,24 @@ import {
 type FreezeState = "active" | "scheduled" | "ended";
 
 const STATE_BADGES: Record<FreezeState, { label: string; tone: "warning" | "info" | "neutral" }> = {
-  active: { label: "Active", tone: "warning" },
-  scheduled: { label: "Scheduled", tone: "info" },
-  ended: { label: "Ended", tone: "neutral" },
+  active: {
+    get label() {
+      return t("freezeSection.active");
+    },
+    tone: "warning",
+  },
+  scheduled: {
+    get label() {
+      return t("common.scheduled");
+    },
+    tone: "info",
+  },
+  ended: {
+    get label() {
+      return t("freezeSection.ended");
+    },
+    tone: "neutral",
+  },
 };
 
 /** Active freezes first, then those to come (soonest first), then past ones (latest first). */
@@ -70,7 +87,7 @@ export function FreezeSection() {
     );
   const modelNames = (freeze: Freeze) =>
     freeze.modelIds.length === 0
-      ? "All models"
+      ? t("freezeSection.allModels")
       : freeze.modelIds
           .map(
             (id) => workspace().snapshot.models.find((model) => model.id === id)?.displayName ?? id,
@@ -88,34 +105,34 @@ export function FreezeSection() {
   const onEnd = async (freeze: Freeze) => {
     try {
       await end({ freezeId: freeze._id });
-      toast("Freeze ended", { description: freeze.name });
+      toast(t("freezeSection.freezeEnded"), { description: freeze.name });
     } catch (error) {
-      toast("Couldn't end the freeze", { description: toAppError(error).message });
+      toast(t("freezeSection.couldntEndTheFreeze"), { description: toAppError(error).message });
     }
   };
   const onDelete = async (freeze: Freeze) => {
     const confirmed = await confirm({
-      title: `Delete ${freeze.name}?`,
+      title: t("freezeSection.delete", { name: freeze.name }),
       description:
         stateOf(freeze) === "active"
-          ? "It stops blocking changes at once, and it's no longer listed here. The audit log keeps its history."
-          : "It's no longer listed here. The audit log keeps its history.",
-      action: "Delete freeze",
+          ? t("freezeSection.itStopsBlockingChangesAtOnce")
+          : t("freezeSection.itsNoLongerListedHereThe"),
+      action: t("freezeSection.deleteFreeze"),
     });
     if (!confirmed) return;
     try {
       await remove({ freezeId: freeze._id });
-      toast("Freeze deleted", { description: freeze.name });
+      toast(t("freezeSection.freezeDeleted"), { description: freeze.name });
     } catch (error) {
-      toast("Couldn't delete the freeze", { description: toAppError(error).message });
+      toast(t("freezeSection.couldntDeleteTheFreeze"), { description: toAppError(error).message });
     }
   };
 
   return (
     <SettingsSection
       id="content-freeze"
-      title="Content freeze"
-      description="Block editing, publishing or unpublishing for some models during a time window, like a launch or the holidays. Every way of changing content respects it; roles you exempt can override it with a reason that's audited."
+      title={t("common.contentFreeze")}
+      description={t("freezeSection.blockEditingPublishingOrUnpublishingFor")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <FreezeDrawer />
@@ -129,20 +146,24 @@ export function FreezeSection() {
             fallback={
               <EmptyState
                 icon="snowflake"
-                title="No freezes"
-                description="Add one to stop changes going live during a launch, an audit or a holiday."
+                title={t("freezeSection.noFreezes")}
+                description={t("freezeSection.addOneToStopChangesGoing")}
               />
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Content freezes">
+              <table class={tableClasses.table} aria-label={t("common.contentFreezes")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Freeze</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Blocks</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>When</th>
+                    <th class={tableClasses.headCell}>{t("freezeSection.freeze")}</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("freezeSection.blocks")}
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                      {t("common.when")}
+                    </th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -185,10 +206,12 @@ export function FreezeSection() {
                             </span>
                             <span class="text-xs text-muted">
                               {freeze.stages.length > 0
-                                ? `To ${stageNames(freeze)}`
-                                : "Every stage"}
+                                ? t("freezeSection.to", { stageNames: stageNames(freeze) })
+                                : t("common.everyStage")}
                               <Show when={freeze.exemptRoleKeys.length > 0}>
-                                {` · ${freeze.exemptRoleKeys.length === 1 ? "1 role" : `${freeze.exemptRoleKeys.length} roles`} can override`}
+                                {t("freezeSection.canOverride", {
+                                  count: freeze.exemptRoleKeys.length,
+                                })}
                               </Show>
                             </span>
                           </div>
@@ -199,7 +222,7 @@ export function FreezeSection() {
                           {formatFreezeTime(freeze.startsAt)}
                           <span class="text-muted"> → </span>
                           {freeze.endsAt === undefined
-                            ? "until ended"
+                            ? t("freezeSection.untilEnded")
                             : formatFreezeTime(freeze.endsAt)}
                         </td>
                         <td class={`${tableClasses.cell} w-px`}>
@@ -210,24 +233,30 @@ export function FreezeSection() {
                               </div>
                             </Show>
                             <Show when={canWrite()}>
-                              <RowMenu label={`Actions for freeze ${freeze.name}`}>
+                              <RowMenu
+                                label={t("freezeSection.actionsForFreeze", { name: freeze.name })}
+                              >
                                 <Show when={stateOf(freeze) !== "ended"}>
                                   <MenuItem onSelect={() => void onEnd(freeze)}>
                                     <MenuItemIcon>
                                       <Icon name="check" class="size-4" />
                                     </MenuItemIcon>
-                                    {stateOf(freeze) === "active" ? "End now" : "Cancel"}
+                                    {stateOf(freeze) === "active"
+                                      ? t("freezeSection.endNow")
+                                      : t("common.cancel")}
                                   </MenuItem>
                                 </Show>
                                 <MenuItem
                                   destructive
-                                  aria-label={`Delete freeze ${freeze.name}`}
+                                  aria-label={t("freezeSection.deleteFreeze2", {
+                                    name: freeze.name,
+                                  })}
                                   onSelect={() => void onDelete(freeze)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="trash" class="size-4" />
                                   </MenuItemIcon>
-                                  Delete freeze
+                                  {t("freezeSection.deleteFreeze")}
                                 </MenuItem>
                               </RowMenu>
                             </Show>
@@ -294,7 +323,9 @@ function FreezeDrawer(props: { freeze?: Freeze }) {
       try {
         if (props.freeze) await update({ freezeId: props.freeze._id, ...fields });
         else await create({ environmentId: workspace().environment._id, ...fields });
-        toast(props.freeze ? "Freeze saved" : "Freeze added", { description: values.name });
+        toast(props.freeze ? t("freezeSection.freezeSaved") : t("freezeSection.freezeAdded"), {
+          description: values.name,
+        });
         setOpen(false);
       } catch (cause) {
         const appError = toAppError(cause);
@@ -307,12 +338,18 @@ function FreezeDrawer(props: { freeze?: Freeze }) {
 
   return (
     <FormDrawer
-      trigger={props.freeze ? "Edit" : "Add freeze"}
-      triggerLabel={props.freeze ? `Edit freeze ${props.freeze.name}` : undefined}
+      trigger={props.freeze ? t("common.edit") : t("freezeSection.addFreeze")}
+      triggerLabel={
+        props.freeze ? t("freezeSection.editFreeze", { name: props.freeze.name }) : undefined
+      }
       triggerVariant={props.freeze ? "ghost" : "solid"}
       triggerSize={props.freeze ? "sm" : "md"}
-      title={props.freeze ? `Edit ${props.freeze.name}` : "Add content freeze"}
-      description="While it's in force, the blocked changes are refused everywhere: the Studio, the APIs, imports and scheduled publishing."
+      title={
+        props.freeze
+          ? t("freezeSection.edit", { name: props.freeze.name })
+          : t("freezeSection.addContentFreeze")
+      }
+      description={t("freezeSection.whileItsInForceTheBlocked")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -322,24 +359,24 @@ function FreezeDrawer(props: { freeze?: Freeze }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.freeze ? "Save freeze" : "Add freeze"}
+      submitLabel={props.freeze ? t("freezeSection.saveFreeze") : t("freezeSection.addFreeze")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Freeze">
+      <FormGroup title={t("freezeSection.freeze")}>
         <TextField
-          label="Name"
-          placeholder="Launch freeze"
+          label={t("common.name")}
+          placeholder={t("freezeSection.launchFreeze")}
           value={form.values().name}
           error={form.errors().name}
           onValueChange={(value) => form.setValue("name", value)}
         />
         <MultiSelectField
-          label="Block"
+          label={t("freezeSection.block")}
           options={FREEZE_ACTIONS.map((action: FreezeAction) => ({
             value: action,
             label:
               action === "edit"
-                ? "Editing drafts (create, edit, delete)"
+                ? t("freezeSection.editingDraftsCreateEditDelete")
                 : FREEZE_ACTION_LABELS[action],
           }))}
           value={form.values().actions}
@@ -347,9 +384,9 @@ function FreezeDrawer(props: { freeze?: Freeze }) {
           onValueChange={(value) => form.setValue("actions", value)}
         />
         <MultiSelectField
-          label="Models"
-          description="Leave empty to freeze every model."
-          placeholder="Every model"
+          label={t("common.models")}
+          description={t("freezeSection.leaveEmptyToFreezeEveryModel")}
+          placeholder={t("common.everyModel")}
           options={workspace()
             .snapshot.models.filter((model) => model.kind !== "component")
             .map((model) => ({ value: model.id, label: model.displayName }))}
@@ -358,9 +395,9 @@ function FreezeDrawer(props: { freeze?: Freeze }) {
           onValueChange={(value) => form.setValue("modelIds", value)}
         />
         <MultiSelectField
-          label="Stages"
-          description="Publishing to and unpublishing from these stages only. Leave empty for every stage."
-          placeholder="Every stage"
+          label={t("common.stages")}
+          description={t("freezeSection.publishingToAndUnpublishingFromThese")}
+          placeholder={t("common.everyStage")}
           options={workspace()
             .environment.stages.filter((stage) => stage.apiId !== "DRAFT")
             .map((stage) => ({ value: stage.apiId, label: stage.displayName }))}
@@ -369,31 +406,31 @@ function FreezeDrawer(props: { freeze?: Freeze }) {
           onValueChange={(value) => form.setValue("stages", value)}
         />
       </FormGroup>
-      <FormGroup title="When" description="In your time zone.">
+      <FormGroup title={t("common.when")} description={t("freezeSection.inYourTimeZone")}>
         <DateTimeField
-          label="Starts"
-          description="Leave empty to start now."
+          label={t("freezeSection.starts")}
+          description={t("freezeSection.leaveEmptyToStartNow")}
           value={form.values().startsAt}
           error={form.errors().startsAt}
           onValueChange={(value) => form.setValue("startsAt", value)}
         />
         <DateTimeField
-          label="Ends"
-          description="Leave empty to keep it until someone ends it."
+          label={t("freezeSection.ends")}
+          description={t("freezeSection.leaveEmptyToKeepItUntil")}
           value={form.values().endsAt}
           error={form.errors().endsAt}
           onValueChange={(value) => form.setValue("endsAt", value)}
         />
       </FormGroup>
       <FormGroup
-        title="Exceptions"
-        description="Members with these roles may override the freeze. They're asked why, and the reason and their changes go into the audit log."
+        title={t("freezeSection.exceptions")}
+        description={t("freezeSection.membersWithTheseRolesMayOverride")}
       >
         <Loading fallback={null}>
           <MultiSelectField
-            label="Roles that can override"
-            placeholder="Nobody"
-            options={roles.data.map((role) => ({ value: role.key, label: role.name }))}
+            label={t("freezeSection.rolesThatCanOverride")}
+            placeholder={t("freezeSection.nobody")}
+            options={roles.data.map((role) => ({ value: role.key, label: roleText(role.name) }))}
             value={form.values().exemptRoleKeys}
             error={form.errors().exemptRoleKeys}
             onValueChange={(value) => form.setValue("exemptRoleKeys", value)}

@@ -11,6 +11,8 @@ import {
 import { Badge, Card, EmptyState, Icon, SelectField, SwitchField, TextField } from "@tessera/ui";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { createDragReorder } from "./dragReorder";
@@ -87,9 +89,9 @@ export function ModelDetail(props: { model: ModelDef }) {
     }
     setPendingRows(next);
     void edit(
-      `Reorder fields of ${props.model.apiId}`,
+      t("modelPanel.reorderFieldsOf", { apiId: props.model.apiId }),
       withModel({ ...props.model, fields }),
-      "Fields reordered",
+      t("modelPanel.fieldsReordered"),
     ).finally(() => setPendingRows(null));
   };
 
@@ -110,9 +112,9 @@ export function ModelDetail(props: { model: ModelDef }) {
     if (!group) return;
     next.splice(to, 0, group);
     void edit(
-      `Reorder groups of ${props.model.apiId}`,
+      t("modelPanel.reorderGroupsOf", { apiId: props.model.apiId }),
       withModel({ ...props.model, groups: next }),
-      "Groups reordered",
+      t("modelPanel.groupsReordered"),
     );
   };
 
@@ -130,9 +132,9 @@ export function ModelDetail(props: { model: ModelDef }) {
       ...(remaining.length > 0 ? { groups: remaining } : {}),
     };
     void edit(
-      `Delete group ${props.model.apiId}.${group.apiId}`,
+      t("modelPanel.deleteGroup", { apiId: props.model.apiId, apiId2: group.apiId }),
       withModel(model),
-      `Deleted ${group.displayName}`,
+      t("modelPanel.deleted", { displayName: group.displayName }),
     );
   };
 
@@ -144,18 +146,18 @@ export function ModelDetail(props: { model: ModelDef }) {
       ...(titleFieldId && titleFieldId !== field.id ? { titleFieldId } : {}),
     };
     void edit(
-      `Delete field ${props.model.apiId}.${field.apiId}`,
+      t("modelPanel.deleteField", { apiId: props.model.apiId, apiId2: field.apiId }),
       withModel(model),
-      `Deleted ${field.displayName}`,
+      t("modelPanel.deleted", { displayName: field.displayName }),
     );
   };
 
   const deleteModel = () => {
     const snapshot = workspace().snapshot;
     void edit(
-      `Delete model ${props.model.apiId}`,
+      t("modelPanel.deleteModel", { apiId: props.model.apiId }),
       { ...snapshot, models: snapshot.models.filter((m) => m.id !== props.model.id) },
-      `Deleted ${props.model.displayName}`,
+      t("modelPanel.deleted", { displayName: props.model.displayName }),
     );
   };
 
@@ -173,11 +175,11 @@ export function ModelDetail(props: { model: ModelDef }) {
         class={`relative flex items-baseline gap-2 bg-canvas/60 px-3 py-1.5 text-xs ${drag.rowClass(UNGROUPED)}`}
         {...(canEdit() ? drag.row(UNGROUPED) : {})}
       >
-        <span class="font-medium text-ink">Ungrouped</span>
+        <span class="font-medium text-ink">{t("modelPanel.ungrouped")}</span>
         <span class="text-muted">
           {groups().some((group) => group.kind === "tab")
-            ? "Shown in the Content tab, before the sections"
-            : "Shown first, above the sections"}
+            ? t("modelPanel.shownInTheContentTabBefore")
+            : t("modelPanel.shownFirstAboveTheSections")}
         </span>
       </li>
     </Show>
@@ -189,7 +191,7 @@ export function ModelDetail(props: { model: ModelDef }) {
     const count = () => props.model.fields.filter((field) => field.groupId === group.id).length;
     return (
       <li
-        class={`group/row relative flex items-center gap-3 bg-canvas/60 py-2 pr-3 pl-3 ${drag.rowClass(`@${group.id}`)}`}
+        class={`group/row relative flex items-center gap-3 bg-canvas/60 py-2 pe-3 ps-3 ${drag.rowClass(`@${group.id}`)}`}
         {...(canEdit() ? drag.row(`@${group.id}`) : {})}
       >
         <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted shadow-xs">
@@ -202,7 +204,7 @@ export function ModelDetail(props: { model: ModelDef }) {
               {GROUP_KIND_META[group.kind].label}
             </Badge>
             <Show when={group.collapsed}>
-              <span class={SETTING_CLASS}>Collapsed</span>
+              <span class={SETTING_CLASS}>{t("modelPanel.collapsed")}</span>
             </Show>
           </div>
           <span class="truncate font-mono text-xs text-muted">{group.apiId}</span>
@@ -210,9 +212,9 @@ export function ModelDetail(props: { model: ModelDef }) {
         <span class="hidden shrink-0 text-xs text-muted sm:inline">
           {count() === 0
             ? canEdit()
-              ? "Empty: drag fields here"
-              : "No fields"
-            : `${count()} ${count() === 1 ? "field" : "fields"}`}
+              ? t("modelPanel.emptyDragFieldsHere")
+              : t("modelPanel.noFields")
+            : t("modelPanel.fields", { count: count() })}
         </span>
         <Show when={canEdit()}>
           <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100">
@@ -220,8 +222,8 @@ export function ModelDetail(props: { model: ModelDef }) {
               <button
                 type="button"
                 class={MOVE_CLASS}
-                aria-label={`Move group ${group.apiId} up`}
-                title="Move group up"
+                aria-label={t("modelPanel.moveGroupUp", { apiId: group.apiId })}
+                title={t("modelPanel.moveGroupUp2")}
                 disabled={position() <= 0}
                 onClick={() => moveGroup(position(), position() - 1)}
               >
@@ -230,8 +232,8 @@ export function ModelDetail(props: { model: ModelDef }) {
               <button
                 type="button"
                 class={MOVE_CLASS}
-                aria-label={`Move group ${group.apiId} down`}
-                title="Move group down"
+                aria-label={t("modelPanel.moveGroupDown", { apiId: group.apiId })}
+                title={t("modelPanel.moveGroupDown2")}
                 disabled={position() === groups().length - 1}
                 onClick={() => moveGroup(position(), position() + 1)}
               >
@@ -241,8 +243,8 @@ export function ModelDetail(props: { model: ModelDef }) {
             <GroupDrawer model={props.model} group={group} />
             <button
               type="button"
-              aria-label={`Delete group ${group.apiId}`}
-              title="Delete group (its fields stay, ungrouped)"
+              aria-label={t("modelPanel.deleteGroup2", { apiId: group.apiId })}
+              title={t("modelPanel.deleteGroupItsFieldsStayUngrouped")}
               class="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
               onClick={() => deleteGroup(group)}
             >
@@ -270,22 +272,35 @@ export function ModelDetail(props: { model: ModelDef }) {
                 {KIND_LABELS[props.model.kind]}
               </Badge>
               <Show when={props.model.hierarchical}>
-                <Badge tone="info">Hierarchical</Badge>
+                <Badge tone="info">{t("modelPanel.hierarchical")}</Badge>
               </Show>
               <Show when={props.model.variants}>
-                <Badge tone="info">Variants</Badge>
+                <Badge tone="info">{t("modelPanel.variants")}</Badge>
               </Show>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span class="flex items-center gap-1.5">
-                API ID <CopyValue value={props.model.apiId} label="API ID" />
+                <Trans
+                  message="modelPanel.apiId"
+                  values={{
+                    copyValue: <CopyValue value={props.model.apiId} label={t("common.apiId")} />,
+                  }}
+                />
               </span>
               <span class="flex items-center gap-1.5">
-                Plural <CopyValue value={props.model.pluralApiId} label="plural API ID" />
+                <Trans
+                  message="modelPanel.plural"
+                  values={{
+                    copyValue: (
+                      <CopyValue
+                        value={props.model.pluralApiId}
+                        label={t("modelPanel.pluralApiId")}
+                      />
+                    ),
+                  }}
+                />
               </span>
-              <span>
-                {props.model.fields.length} {props.model.fields.length === 1 ? "field" : "fields"}
-              </span>
+              <span>{t("modelPanel.fields", { count: props.model.fields.length })}</span>
             </div>
             <Show when={props.model.description}>
               <p class="max-w-2xl text-sm text-muted">{props.model.description}</p>
@@ -295,7 +310,10 @@ export function ModelDetail(props: { model: ModelDef }) {
         <Show when={canEdit()}>
           <div class="flex shrink-0 items-center gap-2">
             <Menu>
-              <MenuTrigger aria-label="Model actions" title="Model actions">
+              <MenuTrigger
+                aria-label={t("modelPanel.modelActions")}
+                title={t("modelPanel.modelActions")}
+              >
                 <Icon name="ellipsis" />
               </MenuTrigger>
               <MenuContent align="end" class="min-w-48">
@@ -310,17 +328,17 @@ export function ModelDetail(props: { model: ModelDef }) {
                     }
                   >
                     <Icon name="arrowRight" />
-                    View entries
+                    {t("modelPanel.viewEntries")}
                   </MenuItem>
                   <MenuSeparator />
                 </Show>
                 <MenuItem
                   destructive
-                  data-agent-confirm="Deletes this model and all its entries"
+                  data-agent-confirm={t("modelPanel.deletesThisModelAndAllIts")}
                   onSelect={deleteModel}
                 >
                   <Icon name="trash" />
-                  Delete model
+                  {t("modelPanel.deleteModel2")}
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -330,13 +348,13 @@ export function ModelDetail(props: { model: ModelDef }) {
         </Show>
       </header>
       <Card
-        title="Fields"
+        title={t("common.fields")}
         description={
           canEdit()
             ? groups().length > 0
-              ? "The order here is the order editors see. Drag a field into a group to move it."
-              : "The order here is the order editors see. Click a field to edit it."
-            : "The order here is the order editors see."
+              ? t("modelPanel.theOrderHereIsTheOrder")
+              : t("modelPanel.theOrderHereIsTheOrder2")
+            : t("modelPanel.theOrderHereIsTheOrder3")
         }
         actions={canEdit() ? <GroupDrawer model={props.model} /> : undefined}
         flush
@@ -347,11 +365,13 @@ export function ModelDetail(props: { model: ModelDef }) {
           fallback={
             <EmptyState
               icon="type"
-              title="No fields yet"
-              description={`Fields define what editors fill in for each ${props.model.displayName}.`}
+              title={t("modelPanel.noFieldsYet")}
+              description={t("modelPanel.fieldsDefineWhatEditorsFillIn", {
+                displayName: props.model.displayName,
+              })}
               action={
                 canEdit() ? (
-                  <FieldDrawer model={props.model} trigger="Add your first field" />
+                  <FieldDrawer model={props.model} trigger={t("modelPanel.addYourFirstField")} />
                 ) : undefined
               }
             />
@@ -359,7 +379,7 @@ export function ModelDetail(props: { model: ModelDef }) {
         >
           {/* Rows follow the list's own width: the type and settings move under the name when
               their columns don't fit, and the actions stay shown until there's room to hover. */}
-          <ul aria-label="Fields" class="@container/fields divide-y divide-line">
+          <ul aria-label={t("common.fields")} class="@container/fields divide-y divide-line">
             <For each={rowItems()}>
               {(item, index) => {
                 if (typeof item === "string") return ungroupedHeader();
@@ -373,7 +393,7 @@ export function ModelDetail(props: { model: ModelDef }) {
                     ref={(element) => {
                       row = element;
                     }}
-                    class={`group/row relative flex items-center gap-3 py-2.5 pr-3 pl-1.5 transition-colors hover:bg-canvas/70 ${canEdit() ? "cursor-pointer" : ""} ${drag.rowClass(field.id)}`}
+                    class={`group/row relative flex items-center gap-3 py-2.5 pe-3 ps-1.5 transition-colors hover:bg-canvas/70 ${canEdit() ? "cursor-pointer" : ""} ${drag.rowClass(field.id)}`}
                     onClick={(event) => {
                       if (!(event.target instanceof Element)) return;
                       // Popups render in place, so clicks inside the field's drawer (its labels,
@@ -392,7 +412,7 @@ export function ModelDetail(props: { model: ModelDef }) {
                       <span
                         aria-hidden="true"
                         data-drag-handle
-                        title={canEdit() ? "Drag to reorder" : undefined}
+                        title={canEdit() ? t("common.dragToReorder") : undefined}
                         class={`flex h-8 w-4 items-center justify-center rounded text-zinc-300 dark:text-zinc-600 ${canEdit() ? "cursor-grab group-hover/row:text-zinc-500 active:cursor-grabbing dark:group-hover/row:text-zinc-400" : ""}`}
                         {...(canEdit() ? drag.handle(field.id, () => row) : {})}
                       >
@@ -403,8 +423,8 @@ export function ModelDetail(props: { model: ModelDef }) {
                           <button
                             type="button"
                             class={MOVE_CLASS}
-                            aria-label={`Move ${field.apiId} up`}
-                            title="Move up"
+                            aria-label={t("modelPanel.moveUp", { apiId: field.apiId })}
+                            title={t("common.moveUp")}
                             disabled={index() <= 1}
                             onClick={() => move(index(), index() - 1)}
                           >
@@ -413,8 +433,8 @@ export function ModelDetail(props: { model: ModelDef }) {
                           <button
                             type="button"
                             class={MOVE_CLASS}
-                            aria-label={`Move ${field.apiId} down`}
-                            title="Move down"
+                            aria-label={t("modelPanel.moveDown", { apiId: field.apiId })}
+                            title={t("common.moveDown")}
                             disabled={index() === rows().length - 1}
                             onClick={() => move(index(), index() + 1)}
                           >
@@ -430,14 +450,14 @@ export function ModelDetail(props: { model: ModelDef }) {
                           {field.displayName}
                         </span>
                         <Show when={props.model.titleFieldId === field.id}>
-                          <Badge tone="info">Title</Badge>
+                          <Badge tone="info">{t("common.title")}</Badge>
                         </Show>
                         {/* Deprecation (FS-08): the field still works, its API marks it. */}
                         <Show when={field.deprecated}>
-                          <span title={field.deprecationReason ?? "Deprecated"}>
+                          <span title={field.deprecationReason ?? t("common.deprecated")}>
                             <Badge tone="warning">
                               <Icon name="triangleAlert" class="size-3" />
-                              Deprecated
+                              {t("common.deprecated")}
                             </Badge>
                           </span>
                         </Show>
@@ -446,9 +466,11 @@ export function ModelDetail(props: { model: ModelDef }) {
                         {field.apiId}
                       </span>
                       <div class="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted @3xl/fields:hidden">
-                        <span class="mr-0.5 @xl/fields:hidden">{TYPE_LABELS[field.type]}</span>
+                        <span class="me-0.5 @xl/fields:hidden">{TYPE_LABELS[field.type]}</span>
                         <Show when={field.list}>
-                          <span class={`${SETTING_CLASS} @xl/fields:hidden`}>List</span>
+                          <span class={`${SETTING_CLASS} @xl/fields:hidden`}>
+                            {t("common.list")}
+                          </span>
                         </Show>
                         <FieldSettings field={field} />
                       </div>
@@ -456,8 +478,8 @@ export function ModelDetail(props: { model: ModelDef }) {
                     <div class="hidden w-36 shrink-0 items-center gap-1.5 text-[0.8125rem] text-muted @xl/fields:flex">
                       <span class="truncate">{TYPE_LABELS[field.type]}</span>
                       <Show when={field.list}>
-                        <span class={SETTING_CLASS} title="Holds several values">
-                          List
+                        <span class={SETTING_CLASS} title={t("modelPanel.holdsSeveralValues")}>
+                          {t("common.list")}
                         </span>
                       </Show>
                     </div>
@@ -475,8 +497,8 @@ export function ModelDetail(props: { model: ModelDef }) {
                         />
                         <button
                           type="button"
-                          aria-label={`Delete field ${field.apiId}`}
-                          title="Delete field"
+                          aria-label={t("modelPanel.deleteField2", { apiId: field.apiId })}
+                          title={t("modelPanel.deleteField3")}
                           class="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
                           onClick={() => deleteField(field)}
                         >
@@ -502,36 +524,36 @@ function FieldSettings(props: { field: FieldDef }) {
       {/* Two-way references: the other side of the field's pair. */}
       <PairBadge field={props.field} class={SETTING_CLASS} />
       <Show when={props.field.required}>
-        <span class={SETTING_CLASS}>Required</span>
+        <span class={SETTING_CLASS}>{t("common.required")}</span>
       </Show>
       <Show when={props.field.unique}>
-        <span class={SETTING_CLASS}>Unique</span>
+        <span class={SETTING_CLASS}>{t("modelPanel.unique")}</span>
       </Show>
       <Show when={props.field.localized}>
-        <span class={SETTING_CLASS}>Localized</span>
+        <span class={SETTING_CLASS}>{t("modelPanel.localized")}</span>
       </Show>
       <Show when={props.field.filterable}>
-        <span class={SETTING_CLASS}>Filterable</span>
+        <span class={SETTING_CLASS}>{t("modelPanel.filterable")}</span>
       </Show>
       <Show when={props.field.searchable}>
-        <span class={SETTING_CLASS}>Searchable</span>
+        <span class={SETTING_CLASS}>{t("modelPanel.searchable")}</span>
       </Show>
       <Show when={props.field.variant}>
-        <span class={SETTING_CLASS} title="Variants can give it their own value">
-          Variant
+        <span class={SETTING_CLASS} title={t("modelPanel.variantsCanGiveItTheirOwn")}>
+          {t("modelPanel.variant")}
         </span>
       </Show>
       <Show when={props.field.config?.slugTemplate}>
-        <span class={SETTING_CLASS}>Template</span>
+        <span class={SETTING_CLASS}>{t("common.template")}</span>
       </Show>
       <Show when={props.field.config?.jsonSchema}>
-        <span class={SETTING_CLASS}>JSON Schema</span>
+        <span class={SETTING_CLASS}>{t("modelPanel.jsonSchema")}</span>
       </Show>
       <Show when={props.field.config?.codeLanguage}>
         {(language) => <span class={SETTING_CLASS}>{language()}</span>}
       </Show>
       <Show when={props.field.config?.assetRules}>
-        <span class={SETTING_CLASS}>Asset rules</span>
+        <span class={SETTING_CLASS}>{t("modelPanel.assetRules")}</span>
       </Show>
     </>
   );
@@ -601,9 +623,12 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
         ? snapshot.models.map((m) => (m.id === model.id ? model : m))
         : [...snapshot.models, model];
       const result = await edit(
-        `${props.model ? "Update" : "Create"} model ${model.apiId}`,
+        t("modelPanel.model", {
+          value: props.model ? t("common.update") : t("common.create"),
+          apiId: model.apiId,
+        }),
         { ...snapshot, models },
-        `${props.model ? "Updated" : "Created"} ${model.displayName}`,
+        `${props.model ? t("common.updated") : t("common.created")} ${model.displayName}`,
       );
       if (result === null) return;
       setIssues(result);
@@ -633,20 +658,24 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
         props.kind ? (
           <Icon name="plus" />
         ) : (
-          (props.trigger ?? (props.model ? "Edit model" : "Add model"))
+          (props.trigger ?? (props.model ? t("modelPanel.editModel") : t("modelPanel.addModel")))
         )
       }
-      triggerLabel={props.kind ? `Add ${KIND_LABELS[props.kind].toLowerCase()}` : undefined}
+      triggerLabel={
+        props.kind
+          ? t("modelPanel.add", { value: KIND_LABELS[props.kind].toLowerCase() })
+          : undefined
+      }
       triggerVariant={props.kind ? "ghost" : props.model ? "outline" : "solid"}
       triggerSize={props.kind ? "sm" : undefined}
       triggerIconOnly={props.kind !== undefined}
       title={
-        props.model ? `Edit ${props.model.displayName}` : `Add ${KIND_LABELS[kind()].toLowerCase()}`
+        props.model
+          ? t("modelPanel.edit", { displayName: props.model.displayName })
+          : t("modelPanel.add", { value: KIND_LABELS[kind()].toLowerCase() })
       }
       description={
-        props.model
-          ? "Rename it or change how its entries are named."
-          : KIND_META[kind()].description
+        props.model ? t("modelPanel.renameItOrChangeHowIts") : KIND_META[kind()].description
       }
       icon={
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
@@ -656,13 +685,17 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
-      submitLabel={props.model ? "Save model" : `Create ${KIND_LABELS[kind()].toLowerCase()}`}
+      submitLabel={
+        props.model
+          ? t("modelPanel.saveModel")
+          : t("modelPanel.create", { value: KIND_LABELS[kind()].toLowerCase() })
+      }
       submitting={form.isSubmitting()}
     >
       <Show when={!props.model}>
-        <FormSection title="Kind">
+        <FormSection title={t("common.kind")}>
           <fieldset class="grid grid-cols-3 gap-2">
-            <legend class="sr-only">Kind</legend>
+            <legend class="sr-only">{t("common.kind")}</legend>
             <For each={["model", "component", "singleton"] as const}>
               {(value) => (
                 <label class="flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-line bg-surface p-3 shadow-xs transition-colors hover:border-zinc-300 has-checked:border-brand has-checked:bg-brand-soft has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-brand dark:hover:border-zinc-700">
@@ -685,9 +718,9 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
           </fieldset>
         </FormSection>
       </Show>
-      <FormSection title="Basics">
+      <FormSection title={t("common.basics")}>
         <TextField
-          label="Display name"
+          label={t("common.displayName")}
           value={form.values().displayName}
           onValueChange={(value) => {
             form.setValue("displayName", value);
@@ -697,15 +730,15 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
           }}
         />
         <TextField
-          label="Description"
+          label={t("common.description")}
           value={form.values().description}
           onValueChange={(value) => form.setValue("description", value)}
         />
       </FormSection>
-      <FormSection title="API" description="How this model is named in the GraphQL and REST APIs.">
+      <FormSection title="API" description={t("modelPanel.howThisModelIsNamedIn")}>
         <div class="grid grid-cols-2 gap-3">
           <TextField
-            label="API ID"
+            label={t("common.apiId")}
             value={form.values().apiId}
             onValueChange={(value) => {
               setApiIdEdited(true);
@@ -714,7 +747,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
             }}
           />
           <TextField
-            label="Plural API ID"
+            label={t("modelPanel.pluralApiId2")}
             value={form.values().pluralApiId}
             onValueChange={(value) => {
               setPluralEdited(true);
@@ -725,11 +758,11 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
       </FormSection>
       <Show when={props.model}>
         {(model) => (
-          <FormSection title="Entries">
+          <FormSection title={t("common.entries")}>
             <SelectField
-              label="Title field"
-              description="Names entries in lists and pickers."
-              placeholder="None"
+              label={t("modelPanel.titleField")}
+              description={t("modelPanel.namesEntriesInListsAndPickers")}
+              placeholder={t("common.none")}
               options={model()
                 .fields.filter((field) => field.type === "string" && !field.list)
                 .map((field) => ({ value: field.id, label: field.displayName }))}
@@ -737,20 +770,20 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
               onValueChange={(value) => form.setValue("titleFieldId", value)}
             />
             <p class="text-xs text-muted">
-              Kind: {KIND_LABELS[model().kind]}. A model's kind can't change after it's created.
+              {t("modelPanel.kindAModelsKindCantChange", { value: KIND_LABELS[model().kind] })}
             </p>
           </FormSection>
         )}
       </Show>
       <Show when={kind() === "model"}>
         <FormSection
-          title="Hierarchy"
-          description="For pages and folders: each entry can sit under a parent entry, with breadcrumbs and a full path in the API."
+          title={t("modelPanel.hierarchy")}
+          description={t("modelPanel.forPagesAndFoldersEachEntry")}
         >
           <div class="rounded-lg border border-line px-3.5 py-3">
             <SwitchField
-              label="Hierarchical"
-              description="Entries get a parent, an order among their siblings, and a path from their slugs."
+              label={t("modelPanel.hierarchical")}
+              description={t("modelPanel.entriesGetAParentAnOrder")}
               checked={form.values().hierarchical}
               onCheckedChange={(checked) => form.setValue("hierarchical", checked)}
             />
@@ -761,21 +794,20 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
               class="m-0 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
             >
               <Icon name="triangleAlert" class="mt-px size-3.5 shrink-0" />
-              Turning the hierarchy off moves every entry back to the top level. Their parents and
-              order are lost; you'll be asked to confirm.
+              {t("modelPanel.turningTheHierarchyOffMovesEvery")}
             </p>
           </Show>
         </FormSection>
       </Show>
       <Show when={kind() !== "component"}>
         <FormSection
-          title="Variants"
-          description="Personalization: an entry can have variants for segments like VIP customers, each with its own values for the fields you mark as variant fields."
+          title={t("modelPanel.variants")}
+          description={t("modelPanel.personalizationAnEntryCanHaveVariants")}
         >
           <div class="rounded-lg border border-line px-3.5 py-3">
             <SwitchField
-              label="Variants"
-              description="Entries get variants, drafted and published on their own. Mark fields as variant fields in their settings."
+              label={t("modelPanel.variants")}
+              description={t("modelPanel.entriesGetVariantsDraftedAndPublished")}
               checked={form.values().variants}
               onCheckedChange={(checked) => form.setValue("variants", checked)}
             />
@@ -786,8 +818,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
               class="m-0 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
             >
               <Icon name="triangleAlert" class="mt-px size-3.5 shrink-0" />
-              Turning variants off deletes every entry's variants, published ones too; you'll be
-              asked to confirm.
+              {t("modelPanel.turningVariantsOffDeletesEveryEntrys")}
             </p>
           </Show>
         </FormSection>

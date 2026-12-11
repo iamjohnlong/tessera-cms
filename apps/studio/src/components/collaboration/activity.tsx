@@ -15,6 +15,7 @@ import {
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { Sheet } from "~/components/environments/Sheet";
+import { t, tDynamic } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -26,6 +27,21 @@ import { useWorkspace } from "~/lib/workspace";
 
 export type ActivityScope = FunctionArgs<typeof api.activity.list>["scope"];
 type ActivityItem = FunctionReturnType<typeof api.activity.list>["items"][number];
+
+/**
+ * What the actor did, in the Studio's language: the `activityFeed.<action>` message filled
+ * with the summary's parts, or the server's English summary for an action without one.
+ */
+function summaryOf(item: ActivityItem): string {
+  const { parts } = item;
+  return tDynamic("activityFeed.", item.action, item.summary, {
+    ...parts,
+    hasField: parts.field ? "yes" : "no",
+    hasVariant: parts.variant ? "yes" : "no",
+    hasVersion: parts.version ? "yes" : "no",
+    hasAgent: parts.agent ? "yes" : "no",
+  });
+}
 
 const KIND_ICONS: Record<ActivityItem["kind"], IconName> = {
   create: "plus",
@@ -62,7 +78,7 @@ function ActivityRows(props: { items: ActivityItem[]; showEntry: boolean }) {
             <Show when={index() < props.items.length - 1}>
               <span
                 aria-hidden="true"
-                class="absolute top-9 bottom-0 left-[2.0625rem] w-px bg-line"
+                class="absolute top-9 bottom-0 start-[2.0625rem] w-px bg-line"
               />
             </Show>
             <span
@@ -76,15 +92,17 @@ function ActivityRows(props: { items: ActivityItem[]; showEntry: boolean }) {
             <div class="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
               <p class="m-0 text-[0.8125rem] leading-snug text-muted">
                 <span class="font-medium text-ink">{item().actor.name}</span>
-                {item().summary.startsWith("'") ? "" : " "}
-                {item().summary}
+                {item().action === "schedule.fail" ? "" : " "}
+                {summaryOf(item())}
                 <Show when={props.showEntry && item().entry}>
                   {(entry) => (
                     <>
                       {" · "}
                       <Show
                         when={!entry().deleted && entry().modelApiId}
-                        fallback={<span class="italic">{entry().title ?? "Deleted entry"}</span>}
+                        fallback={
+                          <span class="italic">{entry().title ?? t("common.deletedEntry")}</span>
+                        }
                       >
                         <Link
                           to="/projects/$slug/content/$modelApiId/$entryId"
@@ -96,16 +114,19 @@ function ActivityRows(props: { items: ActivityItem[]; showEntry: boolean }) {
                           search={{ env: workspace().environment.apiId }}
                           class={`font-medium text-ink hover:underline ${entry().title ? "" : "italic"}`}
                         >
-                          {entry().title ?? "Untitled"}
+                          {entry().title ?? t("common.untitled")}
                         </Link>
                       </Show>
-                      <span class="text-xs"> in {entry().modelName}</span>
+                      <span class="text-xs">
+                        {" "}
+                        {t("activity.in", { modelName: entry().modelName })}
+                      </span>
                     </>
                   )}
                 </Show>
               </p>
               <Show when={item().excerpt}>
-                <p class="m-0 line-clamp-2 border-l-2 border-line pl-2 text-xs text-muted">
+                <p class="m-0 line-clamp-2 border-s-2 border-line ps-2 text-xs text-muted">
                   {item().excerpt}
                 </p>
               </Show>
@@ -148,7 +169,11 @@ export function ActivityFeed(props: {
       <Show
         when={feed.data.items.length > 0}
         fallback={
-          <EmptyState icon="history" title="No activity yet" description={props.emptyDescription} />
+          <EmptyState
+            icon="history"
+            title={t("activity.noActivityYet")}
+            description={props.emptyDescription}
+          />
         }
       >
         <ActivityRows items={feed.data.items} showEntry={props.showEntry} />
@@ -156,7 +181,7 @@ export function ActivityFeed(props: {
           <div class="border-t border-line px-3 py-1.5">
             <Button variant="ghost" size="sm" onClick={() => setLimit(Math.min(limit() + 30, 200))}>
               <Icon name="chevronDown" class="size-3.5" />
-              Show more
+              {t("activity.showMore")}
             </Button>
           </div>
         </Show>
@@ -173,7 +198,7 @@ export function EntryActivity(props: { entryId: Id<"entries"> }) {
         scope={{ kind: "entry", entryId: props.entryId }}
         limit={20}
         showEntry={false}
-        emptyDescription="Edits, publishes, comments and tasks on this entry show up here."
+        emptyDescription={t("activity.editsPublishesCommentsAndTasksOn")}
       />
     </div>
   );
@@ -186,12 +211,12 @@ export function ModelActivityButton(props: { model: ModelDef }) {
     <>
       <IconButton
         icon="history"
-        label={`${props.model.displayName} activity`}
+        label={t("activity.activity", { displayName: props.model.displayName })}
         onClick={() => setOpen(true)}
       />
       <Sheet
-        title={`${props.model.displayName} activity`}
-        description="What people did to this model's entries, newest first."
+        title={t("activity.activity", { displayName: props.model.displayName })}
+        description={t("activity.whatPeopleDidToThisModels")}
         open={open()}
         onOpenChange={setOpen}
       >
@@ -200,7 +225,7 @@ export function ModelActivityButton(props: { model: ModelDef }) {
             <ActivityFeed
               scope={{ kind: "model", modelApiId: props.model.apiId }}
               showEntry
-              emptyDescription="Edits, publishes, comments and tasks on its entries show up here."
+              emptyDescription={t("activity.editsPublishesCommentsAndTasksOn2")}
             />
           </div>
         </Show>
@@ -214,8 +239,8 @@ export function RecentActivityCard() {
   const workspace = useWorkspace();
   return (
     <Card
-      title="Recent activity"
-      description="What your team did lately."
+      title={t("activity.recentActivity")}
+      description={t("activity.whatYourTeamDidLately")}
       flush
       actions={
         <Link
@@ -224,7 +249,7 @@ export function RecentActivityCard() {
           search={{ env: workspace().environment.apiId }}
           class="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
         >
-          View all
+          {t("activity.viewAll")}
           <Icon name="arrowRight" class="size-3.5" />
         </Link>
       }
@@ -234,7 +259,7 @@ export function RecentActivityCard() {
         limit={8}
         more={false}
         showEntry
-        emptyDescription="Edits, publishes, comments and tasks show up here as they happen."
+        emptyDescription={t("activity.editsPublishesCommentsAndTasksShow")}
       />
     </Card>
   );

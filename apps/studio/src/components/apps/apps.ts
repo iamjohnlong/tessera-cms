@@ -12,6 +12,7 @@ import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal } from "solid-js";
 import { toData, toFormValues } from "~/components/entries/formValues";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -83,7 +84,7 @@ const oneField = (field: FieldDef): ModelDef => ({
   id: "app",
   apiId: "App",
   pluralApiId: "Apps",
-  displayName: "App",
+  displayName: t("apps.app"),
   kind: "component",
   fields: [field],
 });

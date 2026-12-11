@@ -39,6 +39,8 @@ const itemV = v.object({
   kind: kindV,
   /** What the actor did, as a phrase after their name: "published 3 locales". */
   summary: v.string(),
+  /** The summary's parts, for a client that words it in another language (the Studio). */
+  parts: v.record(v.string(), v.union(v.string(), v.number())),
   /** A comment's text or a task's title. */
   excerpt: v.union(v.string(), v.null()),
   actor: v.object({ id: v.string(), name: v.string() }),
@@ -76,6 +78,37 @@ const strings = (value: unknown) =>
   Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
+
+/**
+ * The values `describe` puts into its English summary, by name. `locales` and `fields` come
+ * ready to append (" (en, de)"); an empty string means the detail is absent.
+ */
+function summaryParts(
+  row: Doc<"activity">,
+  environment: Doc<"environments">,
+  fieldName: (field: string) => string,
+): Record<string, string | number> {
+  const details: Record<string, unknown> = row.details ?? {};
+  const order = environment.locales.map((locale) => locale.code);
+  const locales = strings(details.locales).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const fields = strings(details.fields).map(fieldName);
+  return {
+    count: row.count,
+    stage:
+      environment.stages.find((candidate) => candidate.apiId === details.stage)?.displayName ??
+      text(details.stage),
+    locales: locales.length > 0 ? ` (${locales.join(", ")})` : "",
+    field: text(details.field) ? fieldName(text(details.field)) : "",
+    fields: fields.length > 0 ? ` (${fields.join(", ")})` : "",
+    variant: text(details.variant),
+    from: text(details.from),
+    to: text(details.to),
+    version: text(details.version),
+    agent: text(details.agent),
+    scheduled: text(details.action) || "publish",
+    reply: details.reply === true ? "yes" : "no",
+  };
+}
 
 /** A row in words: its icon and the phrase after the actor's name. */
 function describe(
@@ -259,6 +292,7 @@ export const list = query({
         id: row._id,
         action: row.action,
         ...describe(row, environment, fieldName),
+        parts: summaryParts(row, environment, fieldName),
         actor: { id: row.actorId, name: names.get(row.actorId) ?? "Someone" },
         at: row.at,
         count: row.count,

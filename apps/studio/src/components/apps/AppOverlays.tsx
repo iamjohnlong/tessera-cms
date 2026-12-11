@@ -4,6 +4,7 @@ import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/soli
 import { For, Show } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";
 import { EntryPicker } from "~/components/entries/EntryPicker";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 import { AppFrame } from "./AppFrame";
 import {
@@ -47,7 +48,7 @@ export function AppOverlays() {
                   icon="x"
                   variant="ghost"
                   size="sm"
-                  label="Close"
+                  label={t("common.close")}
                   onClick={() => closeAppDialog(dialog().key, null)}
                 />
               </div>

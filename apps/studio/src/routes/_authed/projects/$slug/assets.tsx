@@ -18,6 +18,7 @@ import { FolderTree, useFolders } from "~/components/assets/FolderTree";
 import { createLibraryFilters, type FolderFilter } from "~/components/assets/filters";
 import { SavedSearches } from "~/components/assets/SavedSearches";
 import { TagFilter } from "~/components/assets/Tags";
+import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -58,13 +59,11 @@ function AssetsPage() {
   const page = () => (
     <Page width="full">
       <PageHeader
-        title="Assets"
+        title={t("common.assets")}
         description={
           <>
-            Images, videos and documents for {workspace().project.name}.{" "}
-            <Show when={canUpload()}>
-              Drop or paste files anywhere on this page; they go into the folder you're in.
-            </Show>
+            {t("assets.imagesVideosAndDocumentsFor", { name: workspace().project.name })}{" "}
+            <Show when={canUpload()}>{t("assets.dropOrPasteFilesAnywhereOn")}</Show>
           </>
         }
         meta={
@@ -90,14 +89,15 @@ function AssetsPage() {
             onClick={() => setFoldersOpen(!foldersOpen())}
           >
             <Icon name="folder" class="size-4 shrink-0 text-muted" />
-            <span class="text-muted">Folder</span>
+            <span class="text-muted">{t("common.folder")}</span>
             <Loading fallback={<span class="flex-1" />}>
-              <span class="min-w-0 flex-1 truncate text-left font-medium">
+              <span class="min-w-0 flex-1 truncate text-start font-medium">
                 {folder() === "all"
-                  ? "All assets"
+                  ? t("assets.allAssets")
                   : folder() === "root"
-                    ? "Unfiled"
-                    : (folders.data.find((row) => row._id === folder())?.name ?? "Folder")}
+                    ? t("common.unfiled")
+                    : (folders.data.find((row) => row._id === folder())?.name ??
+                      t("common.folder"))}
               </span>
             </Loading>
             <Icon
@@ -142,7 +142,7 @@ function AssetsPage() {
             }
             emptyAction={
               <Show when={canUpload()}>
-                <UploadButton label="Upload files" variant="outline" />
+                <UploadButton label={t("assets.uploadFiles")} variant="outline" />
               </Show>
             }
           />
@@ -163,7 +163,7 @@ function AssetsPage() {
         folderId={uploadFolder()}
         onUploaded={(ids) => ids.length === 1 && open(ids[0])}
       >
-        <AssetDropTarget label="Asset library" overlay class="min-h-[calc(100svh-4rem)]">
+        <AssetDropTarget label={t("assets.assetLibrary")} overlay class="min-h-[calc(100svh-4rem)]">
           {page()}
         </AssetDropTarget>
       </AssetUploads>

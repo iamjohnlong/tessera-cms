@@ -14,6 +14,7 @@ import {
   ViewOnlyBadge,
 } from "~/components/settings/parts";
 import { Monogram } from "~/components/shell/AppShell";
+import { t } from "~/i18n";
 import { DEFAULT_PRODUCT_NAME, previewTheme } from "~/lib/branding";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
@@ -65,7 +66,8 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
   const [saving, setSaving] = createSignal(false);
   const inherited = () => props.initial.inherited;
   const canEdit = () => props.initial.canEdit;
-  const scope = () => (props.projectId ? "this project" : "the whole install");
+  const scope = () =>
+    props.projectId ? t("themeForm.thisProject") : t("themeForm.theWholeInstall");
 
   const validAccent = () => (HEX_COLOR.test(accent()) ? accent().toLowerCase() : null);
   const effectiveAccent = () => validAccent() ?? inherited().accentColor ?? DEFAULT_ACCENT;
@@ -149,7 +151,7 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
         logo: reset ? null : (logo()?.url ?? null),
         favicon: reset ? null : (favicon()?.url ?? null),
       });
-      toast(reset ? "Theme reset to the defaults" : "Theme saved");
+      toast(reset ? t("themeForm.themeResetToTheDefaults") : t("themeForm.themeSaved"));
     } catch (cause) {
       const appError = toAppError(cause);
       const fieldErrors = fieldErrorsOf(appError);
@@ -162,30 +164,32 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
 
   const onReset = async () => {
     const confirmed = await confirm({
-      title: "Reset the theme?",
+      title: t("themeForm.resetTheTheme"),
       description: props.projectId
-        ? "The project goes back to the install's theme: its name, logo, favicon and accent colour are cleared."
-        : "The Studio goes back to Tessera's name, logo and colours. Projects keep their own themes.",
-      action: "Reset theme",
+        ? t("themeForm.theProjectGoesBackToThe")
+        : t("themeForm.theStudioGoesBackToTesseras"),
+      action: t("themeForm.resetTheme"),
     });
     if (confirmed) await save(true);
   };
 
   return (
     <Card
-      title="Theme"
-      description={`The product name, logo and accent colour people see in ${scope()}.`}
+      title={t("common.theme")}
+      description={t("themeForm.theProductNameLogoAndAccent", { scope: scope() })}
       actions={
         <Show when={!canEdit()}>
-          <ViewOnlyBadge permission={props.projectId ? "settings:write" : "instance admin"} />
+          <ViewOnlyBadge
+            permission={props.projectId ? "settings:write" : t("themeForm.instanceAdmin")}
+          />
         </Show>
       }
     >
       <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <fieldset disabled={!canEdit()} class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
           <TextField
-            label="Product name"
-            description="Replaces “Tessera” in the sidebar, on the sign-in page and in the browser tab."
+            label={t("themeForm.productName")}
+            description={t("themeForm.replacesTesseraInTheSidebarOn")}
             placeholder={inherited().productName ?? DEFAULT_PRODUCT_NAME}
             value={name()}
             error={errors().productName}
@@ -195,14 +199,14 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
             <div class="flex items-end gap-2">
               <input
                 type="color"
-                aria-label="Pick the accent colour"
+                aria-label={t("themeForm.pickTheAccentColour")}
                 class="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-line bg-surface p-1"
                 value={effectiveAccent()}
                 onInput={(event) => setAccent(event.currentTarget.value)}
               />
               <div class="min-w-0 flex-1">
                 <TextField
-                  label="Accent colour"
+                  label={t("themeForm.accentColour")}
                   placeholder={inherited().accentColor ?? DEFAULT_ACCENT}
                   value={accent()}
                   error={errors().accentColor}
@@ -211,18 +215,17 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
               </div>
               <Show when={accent()}>
                 <Button variant="ghost" size="sm" class="mb-1" onClick={() => setAccent("")}>
-                  Clear
+                  {t("common.clear")}
                 </Button>
               </Show>
             </div>
             <p class="m-0 text-xs text-muted">
-              Buttons, links, focus rings and highlights. Shades for light and dark mode are made
-              from it, darkened or lightened where needed to stay readable.
+              {t("themeForm.buttonsLinksFocusRingsAndHighlights")}
             </p>
           </div>
           <ImageField
-            label="Logo"
-            description="Square works best: shown at 32 px in the sidebar and on the sign-in page. PNG, JPEG, WebP, GIF or SVG up to 1 MB."
+            label={t("themeForm.logo")}
+            description={t("themeForm.squareWorksBestShownAt32")}
             image={logo()}
             inheritedUrl={inherited().logoUrl}
             error={errors().logo}
@@ -230,8 +233,8 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
             onRemove={() => setLogo(null)}
           />
           <ImageField
-            label="Favicon"
-            description="The browser tab icon. A 32 × 32 or larger square PNG, SVG or ICO."
+            label={t("themeForm.favicon")}
+            description={t("themeForm.theBrowserTabIconA32")}
             image={favicon()}
             inheritedUrl={inherited().faviconUrl}
             error={errors().favicon}
@@ -247,7 +250,7 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
                 disabled={!dirty() || saving()}
                 onClick={() => void save(false)}
               >
-                {saving() ? "Saving…" : "Save theme"}
+                {saving() ? t("common.saving") : t("themeForm.saveTheme")}
               </Button>
               <Button
                 variant="ghost"
@@ -255,16 +258,16 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
                 data-agent-confirm
                 onClick={() => void onReset()}
               >
-                Reset to defaults
+                {t("themeForm.resetToDefaults")}
               </Button>
               <Show when={dirty()}>
-                <span class="text-xs text-muted">Previewing unsaved changes</span>
+                <span class="text-xs text-muted">{t("themeForm.previewingUnsavedChanges")}</span>
               </Show>
             </div>
           </Show>
         </fieldset>
-        <aside aria-label="Theme preview" class="flex flex-col gap-3">
-          <p class="m-0 text-xs font-medium text-muted">Preview</p>
+        <aside aria-label={t("themeForm.themePreview")} class="flex flex-col gap-3">
+          <p class="m-0 text-xs font-medium text-muted">{t("common.preview")}</p>
           <div class="flex items-center gap-2.5 rounded-lg border border-line bg-canvas px-3 py-2.5">
             <Show
               when={logo()?.url ?? inherited().logoUrl}
@@ -280,12 +283,12 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
               <span class="truncate text-sm font-semibold">
                 {name().trim() || inherited().productName || DEFAULT_PRODUCT_NAME}
               </span>
-              <span class="truncate text-xs text-muted">Studio</span>
+              <span class="truncate text-xs text-muted">{t("common.studio")}</span>
             </span>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <Swatch
-              label="Light"
+              label={t("themeForm.light")}
               surface="#ffffff"
               text="#18181b"
               accent={contrast().light.primary}
@@ -294,7 +297,7 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
               adjusted={contrast().adjusted.light}
             />
             <Swatch
-              label="Dark"
+              label={t("themeForm.dark")}
               surface="#141416"
               text="#f4f4f5"
               accent={contrast().dark.primary}
@@ -303,9 +306,7 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
               adjusted={contrast().adjusted.dark}
             />
           </div>
-          <p class="m-0 text-xs text-muted">
-            Contrast of the accent on the page, for links and text. WCAG AA needs 4.5:1.
-          </p>
+          <p class="m-0 text-xs text-muted">{t("themeForm.contrastOfTheAccentOnThe")}</p>
         </aside>
       </div>
       <ConfirmDialog controller={confirm.controller} />
@@ -333,13 +334,13 @@ function Swatch(props: {
         class="inline-flex h-7 items-center justify-center rounded-md px-2.5 text-xs font-medium"
         style={{ background: props.accent, color: props.onAccent }}
       >
-        Publish
+        {t("common.publish")}
       </span>
       <span class="text-xs font-medium underline" style={{ color: props.accent }}>
-        A link
+        {t("themeForm.aLink")}
       </span>
       <span class="font-mono text-[0.6875rem] opacity-70">
-        {props.accent} · {props.ratio.toFixed(1)}:1{props.adjusted ? " · adjusted" : ""}
+        {props.accent} · {props.ratio.toFixed(1)}:1{props.adjusted ? t("themeForm.adjusted") : ""}
       </span>
     </div>
   );
@@ -376,25 +377,25 @@ function ImageField(props: {
           type="file"
           accept={props.accept ?? IMAGE_ACCEPT}
           class="sr-only"
-          aria-label={`Upload a ${props.label.toLowerCase()}`}
+          aria-label={t("themeForm.uploadA", { label: props.label.toLowerCase() })}
           onChange={(event) => props.onPick(event)}
         />
         <Button size="sm" onClick={() => input?.click()}>
           <Icon name="upload" class="size-3.5" />
-          {props.image ? "Replace" : "Upload"}
+          {props.image ? t("themeForm.replace") : t("themeForm.upload")}
         </Button>
         <Show when={props.image}>
           <Button
             size="sm"
             variant="ghost"
-            aria-label={`Remove the ${props.label.toLowerCase()}`}
+            aria-label={t("themeForm.removeThe", { label: props.label.toLowerCase() })}
             onClick={() => props.onRemove()}
           >
-            Remove
+            {t("common.remove")}
           </Button>
         </Show>
         <Show when={!props.image && props.inheritedUrl}>
-          <span class="text-xs text-muted">From the install</span>
+          <span class="text-xs text-muted">{t("themeForm.fromTheInstall")}</span>
         </Show>
       </div>
       <p class="m-0 text-xs text-muted">{props.description}</p>

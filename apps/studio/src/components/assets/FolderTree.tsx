@@ -22,6 +22,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -85,7 +86,7 @@ const accepts = (event: DragEvent) =>
   event.dataTransfer?.types.includes(FOLDER_DRAG_TYPE);
 
 const ROW_CLASS =
-  "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-2 text-[0.8125rem] text-ink outline-none select-none hover:bg-zinc-100 data-[selected]:bg-brand-soft data-[selected]:font-medium data-[selected]:text-brand dark:hover:bg-white/6 data-[drop]:ring-2 data-[drop]:ring-brand data-[drop]:ring-inset";
+  "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-md pe-2 text-[0.8125rem] text-ink outline-none select-none hover:bg-zinc-100 data-[selected]:bg-brand-soft data-[selected]:font-medium data-[selected]:text-brand dark:hover:bg-white/6 data-[drop]:ring-2 data-[drop]:ring-brand data-[drop]:ring-inset";
 
 /**
  * The library's folder sidebar (AST-04): All assets, Unfiled and the folder tree. Choosing a
@@ -117,7 +118,8 @@ export function FolderTree(props: {
       ? null
       : ((folders.data ?? []).find((folder) => folder._id === props.value) ?? null);
   const pathOf = (folderId: Id<"assetFolders"> | undefined) =>
-    folderPaths(folders.data ?? []).find((entry) => entry.id === folderId)?.path ?? "the top level";
+    folderPaths(folders.data ?? []).find((entry) => entry.id === folderId)?.path ??
+    t("folderTree.theTopLevel");
 
   const openDialog = (next: FolderDialog) => {
     setName(next.kind === "rename" ? next.folder.name : "");
@@ -155,18 +157,21 @@ export function FolderTree(props: {
     try {
       if ("assets" in payload) {
         await moveAssets({ assetIds: payload.assets, folderId: target });
-        toast(
-          payload.assets.length === 1 ? "Asset moved" : `${payload.assets.length} assets moved`,
-          { description: target ? `To ${pathOf(target)}` : "Out of folders" },
-        );
+        toast(t("folderTree.assetsMoved", { count: payload.assets.length }), {
+          description: target
+            ? t("folderTree.to", { path: pathOf(target) })
+            : t("folderTree.outOfFolders"),
+        });
       } else if (payload.folder !== target) {
         await move({ folderId: payload.folder, parentId: target });
-        toast("Folder moved", {
-          description: target ? `Into ${pathOf(target)}` : "To the top level",
+        toast(t("folderTree.folderMoved"), {
+          description: target
+            ? t("folderTree.into", { path: pathOf(target) })
+            : t("folderTree.toTheTopLevel"),
         });
       }
     } catch (cause) {
-      toast("Couldn't move it", { description: toAppError(cause).message });
+      toast(t("folderTree.couldntMoveIt"), { description: toAppError(cause).message });
     }
   };
 
@@ -192,9 +197,9 @@ export function FolderTree(props: {
     try {
       await remove({ folderId: folder._id, moveContentsUp: true });
       props.onChange(folder.parentId ?? "all");
-      toast("Folder deleted", { description: folder.name });
+      toast(t("folderTree.folderDeleted"), { description: folder.name });
     } catch (cause) {
-      toast("Couldn't delete the folder", { description: toAppError(cause).message });
+      toast(t("folderTree.couldntDeleteTheFolder"), { description: toAppError(cause).message });
     }
   };
 
@@ -235,14 +240,20 @@ export function FolderTree(props: {
   );
 
   return (
-    <nav aria-label="Folders" class="flex min-w-0 flex-col gap-1">
-      <div class="flex h-8 items-center justify-between gap-2 pl-2">
-        <h2 class="text-xs font-semibold tracking-wide text-muted uppercase">Folders</h2>
+    <nav aria-label={t("folderTree.folders")} class="flex min-w-0 flex-col gap-1">
+      <div class="flex h-8 items-center justify-between gap-2 ps-2">
+        <h2 class="text-xs font-semibold tracking-wide text-muted uppercase">
+          {t("folderTree.folders")}
+        </h2>
         <Show when={canEdit()}>
           <div class="flex items-center">
             <IconButton
               icon="plus"
-              label={selected() ? `New folder in ${selected()?.name}` : "New folder"}
+              label={
+                selected()
+                  ? t("folderTree.newFolderIn", { name: selected()?.name })
+                  : t("folderTree.newFolder")
+              }
               variant="ghost"
               size="sm"
               onClick={() =>
@@ -257,7 +268,7 @@ export function FolderTree(props: {
                     if (value === "child") openDialog({ kind: "create", parentId: folder()._id });
                     if (value === "top") {
                       void move({ folderId: folder()._id, parentId: null }).catch((cause) =>
-                        toast("Couldn't move the folder", {
+                        toast(t("folderTree.couldntMoveTheFolder"), {
                           description: toAppError(cause).message,
                         }),
                       );
@@ -269,34 +280,34 @@ export function FolderTree(props: {
                     data-icon-only=""
                     data-size="sm"
                     data-variant="ghost"
-                    aria-label={`Folder actions for ${folder().name}`}
-                    title="Folder actions"
+                    aria-label={t("folderTree.folderActionsFor", { name: folder().name })}
+                    title={t("folderTree.folderActions")}
                   >
                     <Icon name="ellipsis" />
                   </MenuTrigger>
                   <MenuContent align="end" class="min-w-48">
                     <MenuItem value="rename">
                       <Icon name="pencil" />
-                      Rename…
+                      {t("common.rename")}
                     </MenuItem>
                     <MenuItem value="child">
                       <Icon name="plus" />
-                      New subfolder…
+                      {t("folderTree.newSubfolder")}
                     </MenuItem>
                     <Show when={folder().parentId}>
                       <MenuItem value="top">
                         <Icon name="arrowUp" />
-                        Move to top level
+                        {t("folderTree.moveToTopLevel")}
                       </MenuItem>
                     </Show>
                     <MenuSeparator />
                     <MenuItem
                       value="delete"
-                      data-agent-confirm="Deletes this folder; its files move up a level"
+                      data-agent-confirm={t("folderTree.deletesThisFolderItsFilesMove")}
                       class="text-red-600 dark:text-red-400"
                     >
                       <Icon name="trash" />
-                      Delete folder…
+                      {t("folderTree.deleteFolder")}
                     </MenuItem>
                   </MenuContent>
                 </Menu>
@@ -306,7 +317,7 @@ export function FolderTree(props: {
         </Show>
       </div>
       <Tree
-        aria-label="Asset folders"
+        aria-label={t("folderTree.assetFolders")}
         value={props.value}
         onValueChange={(value) => value && props.onChange(value as FolderFilter)}
         expanded={expanded()}
@@ -314,25 +325,23 @@ export function FolderTree(props: {
         expandOnPress={false}
         class="flex flex-col gap-px"
       >
-        <TreeItem value="all" label="All assets">
-          <TreeItemLabel class={`${ROW_CLASS} pl-1.5`} {...dropProps("all", null)}>
+        <TreeItem value="all" label={t("folderTree.allAssets")}>
+          <TreeItemLabel class={`${ROW_CLASS} ps-1.5`} {...dropProps("all", null)}>
             <Icon name="layoutGrid" class="size-4 shrink-0 text-muted" />
-            All assets
+            {t("folderTree.allAssets")}
           </TreeItemLabel>
         </TreeItem>
-        <TreeItem value="root" label="Unfiled">
-          <TreeItemLabel class={`${ROW_CLASS} pl-1.5`} {...dropProps("root", null)}>
+        <TreeItem value="root" label={t("common.unfiled")}>
+          <TreeItemLabel class={`${ROW_CLASS} ps-1.5`} {...dropProps("root", null)}>
             <Icon name="inbox" class="size-4 shrink-0 text-muted" />
-            Unfiled
+            {t("common.unfiled")}
           </TreeItemLabel>
         </TreeItem>
         <Nodes nodes={tree()} />
       </Tree>
       <Show when={(folders.data?.length ?? 0) === 0}>
         <p class="m-0 px-2 py-1.5 text-xs text-muted">
-          {canEdit()
-            ? "No folders yet. Add one with +, then drag files onto it."
-            : "No folders yet."}
+          {canEdit() ? t("folderTree.noFoldersYetAddOneWith") : t("folderTree.noFoldersYet")}
         </p>
       </Show>
       <Dialog open={dialog() !== null} onOpenChange={(open) => !open && setDialog(null)}>
@@ -348,22 +357,24 @@ export function FolderTree(props: {
             <DialogTitle class="text-base font-semibold">
               {(() => {
                 const current = dialog();
-                if (current?.kind === "rename") return "Rename folder";
+                if (current?.kind === "rename") return t("folderTree.renameFolder");
                 return current?.parentId
-                  ? `New folder in ${pathOf(current.parentId)}`
-                  : "New folder";
+                  ? t("folderTree.newFolderIn2", { path: pathOf(current.parentId) })
+                  : t("folderTree.newFolder");
               })()}
             </DialogTitle>
             <TextField
-              label="Name"
+              label={t("common.name")}
               value={name()}
               onValueChange={setName}
               error={error() ?? undefined}
             />
             <div class="flex justify-end gap-2">
-              <DialogClose>Cancel</DialogClose>
+              <DialogClose>{t("common.cancel")}</DialogClose>
               <Button type="submit" variant="solid" disabled={!name().trim()}>
-                {dialog()?.kind === "rename" ? "Rename" : "Create folder"}
+                {dialog()?.kind === "rename"
+                  ? t("folderTree.rename")
+                  : t("folderTree.createFolder")}
               </Button>
             </div>
           </form>
@@ -374,16 +385,15 @@ export function FolderTree(props: {
         <AlertDialogContent>
           <div class="flex flex-col gap-4">
             <AlertDialogTitle class="text-lg font-semibold">
-              Delete “{selected()?.name}”?
+              {t("folderTree.delete", { name: selected()?.name })}
             </AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
-              Its files and subfolders move up to {pathOf(selected()?.parentId)}. No files are
-              deleted.
+              {t("folderTree.itsFilesAndSubfoldersMoveUp", { path: pathOf(selected()?.parentId) })}
             </AlertDialogDescription>
             <div class="flex justify-end gap-2">
-              <AlertDialogClose>Cancel</AlertDialogClose>
+              <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
               <AlertDialogClose data-variant="destructive" value="confirm">
-                Delete folder
+                {t("folderTree.deleteFolder2")}
               </AlertDialogClose>
             </div>
           </div>

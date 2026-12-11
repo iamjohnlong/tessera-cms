@@ -10,6 +10,7 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { BarChart, type ChartSeries, LineChart } from "~/components/usage/Charts";
+import { locale, t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -17,7 +18,7 @@ import { SettingsSection } from "./parts";
 
 /** `1234` → `1.2K`. */
 const compact = (value: number) =>
-  new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 /** `1536` → `1.5 KB`. */
 function bytes(value: number): string {
@@ -35,30 +36,69 @@ const KIND_LABELS: Record<string, string> = {
   graphql: "GraphQL",
   rest: "REST",
   mcp: "MCP",
-  live: "Live SDK",
-  management: "Management API",
+  get live() {
+    return t("usageSection.liveSdk");
+  },
+  get management() {
+    return t("usageSection.managementApi");
+  },
 };
 
 /** Feature keys of AI usage, in the Studio's words; `agent:<key>` reads as the agent's key. */
 const FEATURE_LABELS: Record<string, string> = {
-  assist: "AI Assist",
-  altText: "Alt text",
-  translate: "Translation",
-  copilot: "Copilot",
-  brandKit: "Brand check",
-  suggestTags: "Tag suggestions",
-  assetTags: "Asset tags",
-  focalPoint: "Focal points",
-  embeddings: "Embeddings",
+  get assist() {
+    return t("usageSection.aiAssist");
+  },
+  get altText() {
+    return t("common.altText");
+  },
+  get translate() {
+    return t("usageSection.translation");
+  },
+  get copilot() {
+    return t("usageSection.copilot");
+  },
+  get brandKit() {
+    return t("usageSection.brandCheck");
+  },
+  get suggestTags() {
+    return t("usageSection.tagSuggestions");
+  },
+  get assetTags() {
+    return t("usageSection.assetTags");
+  },
+  get focalPoint() {
+    return t("usageSection.focalPoints");
+  },
+  get embeddings() {
+    return t("usageSection.embeddings");
+  },
 };
 const featureLabel = (feature: string) =>
   FEATURE_LABELS[feature] ??
-  (feature.startsWith("agent:") ? `Agent: ${feature.slice("agent:".length)}` : feature);
+  (feature.startsWith("agent:")
+    ? t("usageSection.agent", { feature: feature.slice("agent:".length) })
+    : feature);
 
 const RANGES = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
+  {
+    days: 7,
+    get label() {
+      return t("usageSection.text7Days");
+    },
+  },
+  {
+    days: 30,
+    get label() {
+      return t("usageSection.text30Days");
+    },
+  },
+  {
+    days: 90,
+    get label() {
+      return t("usageSection.text90Days");
+    },
+  },
 ] as const;
 
 /** OPS-03 and AI-08: API requests, AI tokens, bandwidth and storage per day, and a CSV export. */
@@ -81,7 +121,7 @@ export function UsageSection() {
       link.click();
       URL.revokeObjectURL(link.href);
     } catch (error) {
-      toast("Couldn't export usage", { description: toAppError(error).message });
+      toast(t("usageSection.couldntExportUsage"), { description: toAppError(error).message });
     } finally {
       setExporting(false);
     }
@@ -90,12 +130,12 @@ export function UsageSection() {
   return (
     <SettingsSection
       id="usage"
-      title="Usage"
-      description="Content API requests, AI tokens, asset bandwidth and storage of this project, per day (UTC). Counts cover every environment."
+      title={t("usageSection.usage")}
+      description={t("usageSection.contentApiRequestsAiTokensAsset")}
       actions={
         <>
           <SegmentedControl<string>
-            aria-label="Period"
+            aria-label={t("usageSection.period")}
             value={String(days())}
             onValueChange={(value) => value && setDays(Number(value))}
             class="text-[0.8125rem]"
@@ -111,7 +151,7 @@ export function UsageSection() {
           </SegmentedControl>
           <Button disabled={exporting()} onClick={() => void exportCsv()}>
             <Icon name="arrowDown" class="size-4" />
-            Export CSV
+            {t("usageSection.exportCsv")}
           </Button>
         </>
       }
@@ -119,11 +159,7 @@ export function UsageSection() {
       <Loading fallback={<UsageSkeleton />}>
         <UsageCharts days={days()} />
       </Loading>
-      <p class="text-xs leading-5 text-muted">
-        API requests are counted as they're admitted by the rate limiter; live SDK reads are
-        reported by the SDK. Bandwidth through redirects to file storage is estimated at the file's
-        size. Storage is a daily snapshot. See docs/USAGE.md for how each number is measured.
-      </p>
+      <p class="text-xs leading-5 text-muted">{t("usageSection.apiRequestsAreCountedAsTheyre")}</p>
     </SettingsSection>
   );
 }
@@ -168,7 +204,7 @@ function SplitCard<View extends string>(props: {
       description={props.description}
       actions={
         <SegmentedControl<View>
-          aria-label={`${props.title} breakdown`}
+          aria-label={t("usageSection.breakdown", { title: props.title })}
           value={props.view}
           onValueChange={(value) => value && props.onView(value)}
           class="text-xs"
@@ -233,54 +269,64 @@ function UsageCharts(props: { days: number }) {
           const assets = latest(data().storage.assets);
           const entries = latest(data().storage.entries);
           return assets === null || entries === null
-            ? "Snapshot taken daily"
-            : `${compact(assets)} assets, ${compact(entries)} entries`;
+            ? t("usageSection.snapshotTakenDaily")
+            : t("usageSection.assetsEntries", {
+                assets: compact(assets),
+                entries: compact(entries),
+              });
         };
         return (
           <div class="flex flex-col gap-5">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Stat
                 icon="zap"
-                label="API requests"
+                label={t("usageSection.apiRequests")}
                 value={compact(apiTotal())}
-                hint={`${data().api.tokens.length} ${data().api.tokens.length === 1 ? "caller" : "callers"}`}
+                hint={t("usageSection.callers", { count: data().api.tokens.length })}
               />
               <Stat
                 icon="sparkles"
-                label="AI tokens"
+                label={t("usageSection.aiTokens")}
                 value={compact(data().ai.inputTokens + data().ai.outputTokens)}
-                hint={`${compact(data().ai.calls)} calls${data().ai.errors ? `, ${data().ai.errors} failed` : ""}`}
+                hint={t("usageSection.calls", {
+                  calls: compact(data().ai.calls),
+                  value: data().ai.errors
+                    ? t("usageSection.failed", { errors: data().ai.errors })
+                    : "",
+                })}
               />
               <Stat
                 icon="arrowDown"
-                label="Bandwidth"
+                label={t("usageSection.bandwidth")}
                 value={bytes(served())}
-                hint={`${compact(sum(data().bandwidth.requests))} file requests`}
+                hint={t("usageSection.fileRequests", {
+                  sum: compact(sum(data().bandwidth.requests)),
+                })}
               />
               <Stat
                 icon="database"
-                label="Asset storage"
+                label={t("usageSection.assetStorage")}
                 value={storedBytes() === null ? "—" : bytes(storedBytes() ?? 0)}
                 hint={storageHint()}
               />
             </div>
 
             <SplitCard
-              title="API requests"
-              description="GraphQL, REST, MCP and live SDK reads per day."
+              title={t("usageSection.apiRequests")}
+              description={t("usageSection.graphqlRestMcpAndLiveSdk")}
               views={[
-                { value: "kind", label: "By API" },
-                { value: "token", label: "By token" },
+                { value: "kind", label: t("usageSection.byApi") },
+                { value: "token", label: t("usageSection.byToken") },
               ]}
               view={apiView()}
               onView={setApiView}
             >
               <Show
                 when={apiSeries().length > 0}
-                fallback={<ChartEmpty text="No API requests in this period." />}
+                fallback={<ChartEmpty text={t("usageSection.noApiRequestsInThisPeriod")} />}
               >
                 <BarChart
-                  label="API requests per day"
+                  label={t("usageSection.apiRequestsPerDay")}
                   days={data().days}
                   series={apiSeries()}
                   format={compact}
@@ -289,21 +335,21 @@ function UsageCharts(props: { days: number }) {
             </SplitCard>
 
             <SplitCard
-              title="AI tokens"
-              description="Input and output tokens of every AI call, per day."
+              title={t("usageSection.aiTokens")}
+              description={t("usageSection.inputAndOutputTokensOfEvery")}
               views={[
-                { value: "feature", label: "By feature" },
-                { value: "user", label: "By person" },
+                { value: "feature", label: t("usageSection.byFeature") },
+                { value: "user", label: t("usageSection.byPerson") },
               ]}
               view={aiView()}
               onView={setAiView}
             >
               <Show
                 when={aiSeries().length > 0}
-                fallback={<ChartEmpty text="No AI calls in this period." />}
+                fallback={<ChartEmpty text={t("usageSection.noAiCallsInThisPeriod")} />}
               >
                 <BarChart
-                  label="AI tokens per day"
+                  label={t("usageSection.aiTokensPerDay")}
                   days={data().days}
                   series={aiSeries()}
                   format={compact}
@@ -312,21 +358,25 @@ function UsageCharts(props: { days: number }) {
             </SplitCard>
 
             <Card
-              title="Bandwidth"
-              description="Asset files served through Tessera's asset URLs. Files streamed by signed URLs are measured; redirects to storage are estimated at the file's size."
+              title={t("usageSection.bandwidth")}
+              description={t("usageSection.assetFilesServedThroughTesserasAsset")}
             >
               <Show
                 when={served() > 0}
-                fallback={<ChartEmpty text="No asset files served in this period." />}
+                fallback={<ChartEmpty text={t("usageSection.noAssetFilesServedInThis")} />}
               >
                 <BarChart
-                  label="Asset bandwidth per day"
+                  label={t("usageSection.assetBandwidthPerDay")}
                   days={data().days}
                   series={[
-                    { key: "exact", label: "Streamed", values: data().bandwidth.bytes },
+                    {
+                      key: "exact",
+                      label: t("usageSection.streamed"),
+                      values: data().bandwidth.bytes,
+                    },
                     {
                       key: "estimated",
-                      label: "Redirected (estimated)",
+                      label: t("usageSection.redirectedEstimated"),
                       values: data().bandwidth.estimatedBytes,
                     },
                   ]}
@@ -337,16 +387,23 @@ function UsageCharts(props: { days: number }) {
             </Card>
 
             <div class="grid gap-5 *:min-w-0 lg:grid-cols-2">
-              <Card title="Asset storage" description="Files and their kept previous versions.">
+              <Card
+                title={t("usageSection.assetStorage")}
+                description={t("usageSection.filesAndTheirKeptPreviousVersions")}
+              >
                 <Show
                   when={latest(data().storage.assetBytes) !== null}
-                  fallback={<ChartEmpty text="The first daily snapshot hasn't run yet." />}
+                  fallback={<ChartEmpty text={t("usageSection.theFirstDailySnapshotHasntRun")} />}
                 >
                   <LineChart
-                    label="Asset storage per day"
+                    label={t("usageSection.assetStoragePerDay")}
                     days={data().days}
                     series={[
-                      { key: "assetBytes", label: "Assets", values: data().storage.assetBytes },
+                      {
+                        key: "assetBytes",
+                        label: t("common.assets"),
+                        values: data().storage.assetBytes,
+                      },
                     ]}
                     format={bytes}
                     binary
@@ -354,19 +411,27 @@ function UsageCharts(props: { days: number }) {
                 </Show>
               </Card>
               <Card
-                title="Content"
-                description="Entries, and their stored documents per stage and locale."
+                title={t("common.content")}
+                description={t("usageSection.entriesAndTheirStoredDocumentsPer")}
               >
                 <Show
                   when={latest(data().storage.entries) !== null}
-                  fallback={<ChartEmpty text="The first daily snapshot hasn't run yet." />}
+                  fallback={<ChartEmpty text={t("usageSection.theFirstDailySnapshotHasntRun")} />}
                 >
                   <LineChart
-                    label="Entries and documents per day"
+                    label={t("usageSection.entriesAndDocumentsPerDay")}
                     days={data().days}
                     series={[
-                      { key: "documents", label: "Documents", values: data().storage.documents },
-                      { key: "entries", label: "Entries", values: data().storage.entries },
+                      {
+                        key: "documents",
+                        label: t("common.documents"),
+                        values: data().storage.documents,
+                      },
+                      {
+                        key: "entries",
+                        label: t("common.entries"),
+                        values: data().storage.entries,
+                      },
                     ]}
                     format={compact}
                   />

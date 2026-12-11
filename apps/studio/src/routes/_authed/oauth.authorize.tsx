@@ -16,6 +16,8 @@ import {
 } from "solid-js";
 import { z } from "zod";
 import { BrandLogo } from "~/components/branding/BrandLogo";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { productName } from "~/lib/branding";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -48,18 +50,30 @@ export const Route = createFileRoute("/_authed/oauth/authorize")({
 const LEVELS = [
   {
     value: "content:read",
-    label: "Read content",
-    description: "Read the schema, entries, assets and releases.",
+    get label() {
+      return t("common.readContent");
+    },
+    get description() {
+      return t("oauthAuthorize.readTheSchemaEntriesAssetsAnd");
+    },
   },
   {
     value: "content:write",
-    label: "Edit content",
-    description: "Also create, change, publish and delete entries, assets and releases.",
+    get label() {
+      return t("common.editContent");
+    },
+    get description() {
+      return t("oauthAuthorize.alsoCreateChangePublishAndDelete");
+    },
   },
   {
     value: "schema:write",
-    label: "Manage schema",
-    description: "Also propose schema changes, which a person reviews and applies.",
+    get label() {
+      return t("common.manageSchema");
+    },
+    get description() {
+      return t("oauthAuthorize.alsoProposeSchemaChangesWhichA");
+    },
   },
 ] as const;
 type Level = (typeof LEVELS)[number]["value"];
@@ -77,11 +91,11 @@ function ConsentPage() {
     () => [search().client_id, search().redirect_uri, search().response_type] as const,
     ([clientId, redirectUri, responseType]) => {
       if (!clientId || !redirectUri) {
-        setProblem("This link is missing the app's details. Start connecting from the app again.");
+        setProblem(t("oauthAuthorize.thisLinkIsMissingTheApps"));
         return;
       }
       if (responseType !== "code") {
-        setProblem("The app asked for an unsupported kind of authorization.");
+        setProblem(t("oauthAuthorize.theAppAskedForAnUnsupported"));
         return;
       }
       describe({ clientId, redirectUri }).then(
@@ -100,7 +114,9 @@ function ConsentPage() {
               <Icon name="layers" class="size-4" />
             </span>
           </BrandLogo>
-          <span class="text-[0.9375rem] font-semibold tracking-tight">{productName()} Studio</span>
+          <span class="text-[0.9375rem] font-semibold tracking-tight">
+            {t("oauthAuthorize.studio", { productName: productName() })}
+          </span>
         </div>
         <section
           aria-labelledby="consent-title"
@@ -109,7 +125,7 @@ function ConsentPage() {
           <Switch
             fallback={
               <div role="status" class="flex flex-col gap-3">
-                <span class="sr-only">Loading the request…</span>
+                <span class="sr-only">{t("oauthAuthorize.loadingTheRequest")}</span>
                 <Skeleton class="h-6 w-56" />
                 <Skeleton class="h-4 w-72" />
                 <Skeleton class="h-24 w-full" />
@@ -123,7 +139,7 @@ function ConsentPage() {
                     <Icon name="shield" class="size-5" />
                   </span>
                   <h1 id="consent-title" class="text-lg font-semibold">
-                    Can't connect this app
+                    {t("oauthAuthorize.cantConnectThisApp")}
                   </h1>
                   <p class="text-sm text-muted">{message()}</p>
                 </div>
@@ -139,7 +155,7 @@ function ConsentPage() {
           </Switch>
         </section>
         <p class="text-center text-xs text-muted">
-          You can disconnect it any time under Settings → API tokens, or on your account page.
+          {t("oauthAuthorize.youCanDisconnectItAnyTime")}
         </p>
       </div>
     </main>
@@ -232,22 +248,25 @@ function ConsentForm(props: {
     <div class="flex flex-col gap-6">
       <div class="flex flex-col gap-2">
         <h1 id="consent-title" class="text-xl font-semibold tracking-tight text-balance">
-          Connect {props.client.clientName} to Tessera
+          {t("oauthAuthorize.connectToTessera", { clientName: props.client.clientName })}
         </h1>
         <p class="flex flex-wrap items-center gap-1.5 text-sm text-muted">
           <Show
             when={props.client.verifiedDomain}
             fallback={
-              <>
-                <Badge tone="warning">Unverified</Badge>
-                The app named itself; only continue if you started this.
-              </>
+              <Trans
+                message="oauthAuthorize.unverifiedTheAppNamedItselfOnly"
+                tags={{ badge: (children) => <Badge tone="warning">{children}</Badge> }}
+              />
             }
           >
             {(domain) => (
               <>
-                <Badge tone="success">{domain()}</Badge>
-                An AI app wants to work with your content.
+                <Trans
+                  message="oauthAuthorize.anAiAppWantsToWork"
+                  values={{ domain: domain() }}
+                  tags={{ badge: (children) => <Badge tone="success">{children}</Badge> }}
+                />
               </>
             )}
           </Show>
@@ -255,15 +274,11 @@ function ConsentForm(props: {
       </div>
       <Show
         when={options.data.length > 0}
-        fallback={
-          <p class="text-sm text-muted">
-            You aren't in any project yet, so there's nothing to connect it to.
-          </p>
-        }
+        fallback={<p class="text-sm text-muted">{t("oauthAuthorize.youArentInAnyProjectYet")}</p>}
       >
         <div class="flex flex-col gap-4">
           <SelectField
-            label="Project"
+            label={t("common.project")}
             options={options.data.map((option) => ({
               value: option.projectId,
               label: option.name,
@@ -276,7 +291,7 @@ function ConsentForm(props: {
           />
           <Show when={(project()?.environments.length ?? 0) > 1}>
             <SelectField
-              label="Environment"
+              label={t("common.environment")}
               options={(project()?.environments ?? []).map((candidate) => ({
                 value: candidate._id,
                 label: candidate.displayName,
@@ -286,7 +301,7 @@ function ConsentForm(props: {
             />
           </Show>
           <Field>
-            <FieldLabel class="text-[0.8125rem] font-medium">Access</FieldLabel>
+            <FieldLabel class="text-[0.8125rem] font-medium">{t("common.access")}</FieldLabel>
             <RadioGroup
               value={chosenLevel()}
               onValueChange={(value) => setLevel(value as Level)}
@@ -311,10 +326,7 @@ function ConsentForm(props: {
               </For>
             </RadioGroup>
           </Field>
-          <p class="text-xs text-muted">
-            The app acts with your permissions, never more, and every change it makes is in the
-            audit log. It can't apply schema changes: it proposes them for someone to review.
-          </p>
+          <p class="text-xs text-muted">{t("oauthAuthorize.theAppActsWithYourPermissions")}</p>
         </div>
       </Show>
       <Show when={error()}>
@@ -326,14 +338,14 @@ function ConsentForm(props: {
       </Show>
       <div class="flex justify-end gap-2">
         <Button variant="ghost" disabled={busy()} onClick={() => void onDeny()}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button
           variant="solid"
           disabled={busy() || !environment() || !chosenLevel()}
           onClick={() => void onApprove()}
         >
-          {busy() ? "Connecting…" : "Allow access"}
+          {busy() ? t("oauthAuthorize.connecting") : t("oauthAuthorize.allowAccess")}
         </Button>
       </div>
     </div>

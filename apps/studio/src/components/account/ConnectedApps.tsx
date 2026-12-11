@@ -11,22 +11,30 @@ import {
   RowMenu,
   RowsSkeleton,
 } from "~/components/settings/parts";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
 /** MCP OAuth access levels (backend lib/oauth.ts `OAUTH_SCOPES`). */
 const LEVELS: Record<string, string> = {
-  "content:read": "Read content",
-  "content:write": "Edit content",
-  "schema:write": "Manage schema",
+  get "content:read"() {
+    return t("common.readContent");
+  },
+  get "content:write"() {
+    return t("common.editContent");
+  },
+  get "schema:write"() {
+    return t("common.manageSchema");
+  },
 };
 
 /** AI-04: the MCP clients this person connected through OAuth, in every project (docs/MCP.md). */
 export function ConnectedApps() {
   return (
     <Card
-      title="Connected AI apps"
-      description="MCP clients you allowed to work with a project's content. They act with your permissions."
+      title={t("connectedApps.connectedAiApps")}
+      description={t("connectedApps.mcpClientsYouAllowedToWork")}
       flush
     >
       <Loading fallback={<RowsSkeleton />}>
@@ -42,16 +50,16 @@ function GrantList() {
   const confirm = createConfirm<Confirmation>();
   const onRevoke = async (tokenId: Id<"apiTokens">, name: string) => {
     const confirmed = await confirm({
-      title: `Disconnect ${name}?`,
-      description: "It loses access right away; connecting again needs your approval.",
-      action: "Disconnect",
+      title: t("connectedApps.disconnect", { name }),
+      description: t("connectedApps.itLosesAccessRightAwayConnecting"),
+      action: t("connectedApps.disconnect2"),
     });
     if (!confirmed) return;
     try {
       await revoke({ tokenId });
-      toast("Disconnected", { description: name });
+      toast(t("connectedApps.disconnected"), { description: name });
     } catch (error) {
-      toast("Couldn't disconnect it", { description: toAppError(error).message });
+      toast(t("connectedApps.couldntDisconnectIt"), { description: toAppError(error).message });
     }
   };
   return (
@@ -60,8 +68,8 @@ function GrantList() {
       fallback={
         <EmptyState
           icon="sparkles"
-          title="No connected apps"
-          description="Connect an MCP client (Claude, Cursor and others) to the MCP URL in Settings → API tokens; it asks you here to approve."
+          title={t("connectedApps.noConnectedApps")}
+          description={t("connectedApps.connectAnMcpClientClaudeCursor")}
         />
       }
     >
@@ -78,29 +86,37 @@ function GrantList() {
                   <Badge tone="info">{LEVELS[grant.scope] ?? grant.scope}</Badge>
                 </span>
                 <span class="text-xs text-muted">
-                  {grant.projectName} · {grant.environment} · connected{" "}
-                  <RelativeTime time={grant.createdAt} />
+                  <Trans
+                    message="connectedApps.connected"
+                    values={{
+                      projectName: grant.projectName,
+                      environment: grant.environment,
+                      relativeTime: <RelativeTime time={grant.createdAt} />,
+                    }}
+                  />
                   <Show when={grant.lastUsedAt}>
                     {(time) => (
                       <>
-                        {" "}
-                        · last used <RelativeTime time={time()} />
+                        <Trans
+                          message="connectedApps.lastUsed"
+                          values={{ relativeTime: <RelativeTime time={time()} /> }}
+                        />
                       </>
                     )}
                   </Show>
                 </span>
               </span>
-              <RowMenu label={`Actions for ${grant.clientName}`}>
+              <RowMenu label={t("connectedApps.actionsFor", { clientName: grant.clientName })}>
                 <MenuItem
                   destructive
                   data-agent-confirm=""
-                  aria-label={`Disconnect ${grant.clientName}`}
+                  aria-label={t("connectedApps.disconnect3", { clientName: grant.clientName })}
                   onSelect={() => void onRevoke(grant.tokenId, grant.clientName)}
                 >
                   <MenuItemIcon>
                     <Icon name="x" class="size-4" />
                   </MenuItemIcon>
-                  Disconnect
+                  {t("connectedApps.disconnect2")}
                 </MenuItem>
               </RowMenu>
             </li>

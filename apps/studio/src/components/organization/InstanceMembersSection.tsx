@@ -12,18 +12,29 @@ import {
   RowsSkeleton,
   SettingsSection,
 } from "~/components/settings/parts";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
-const ROLE_LABELS: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+const ROLE_LABELS: Record<string, string> = {
+  get owner() {
+    return t("common.owner");
+  },
+  get admin() {
+    return t("common.admin");
+  },
+  get member() {
+    return t("common.member");
+  },
+};
 
 /** Everyone in the install: role, how they sign in, last sign-in; deactivate or reactivate. */
 export function InstanceMembersSection() {
   return (
     <SettingsSection
       id="members"
-      title="Members"
-      description="Everyone who has joined this Tessera install. Deactivated people can't sign in and hold no project roles; their history stays."
+      title={t("common.members")}
+      description={t("instanceMembersSection.everyoneWhoHasJoinedThisTessera")}
     >
       <Card flush>
         <Loading fallback={<RowsSkeleton rows={4} />}>
@@ -42,51 +53,59 @@ function MembersTable() {
 
   const onDeactivate = async (userId: string, name: string) => {
     const confirmed = await confirm({
-      title: `Deactivate ${name}?`,
-      description:
-        "They are signed out everywhere, can't sign in again, and lose every project role. You can reactivate them later; roles from SCIM groups come back, others must be granted again.",
-      action: "Deactivate",
+      title: t("instanceMembersSection.deactivate", { name }),
+      description: t("instanceMembersSection.theyAreSignedOutEverywhereCant"),
+      action: t("instanceMembersSection.deactivate2"),
     });
     if (!confirmed) return;
     try {
       await deactivate({ userId });
-      toast("Member deactivated", { description: name });
+      toast(t("instanceMembersSection.memberDeactivated"), { description: name });
     } catch (error) {
-      toast("Couldn't deactivate", { description: toAppError(error).message });
+      toast(t("instanceMembersSection.couldntDeactivate"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   const onReactivate = async (userId: string, name: string) => {
     try {
       await reactivate({ userId });
-      toast("Member reactivated", { description: name });
+      toast(t("instanceMembersSection.memberReactivated"), { description: name });
     } catch (error) {
-      toast("Couldn't reactivate", { description: toAppError(error).message });
+      toast(t("instanceMembersSection.couldntReactivate"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <Show
       when={data.data.members.length > 0}
-      fallback={<EmptyState icon="users" title="No members yet" />}
+      fallback={<EmptyState icon="users" title={t("instanceMembersSection.noMembersYet")} />}
     >
       <div class={tableClasses.scroller}>
-        <table class={tableClasses.table} aria-label="Instance members">
+        <table class={tableClasses.table} aria-label={t("instanceMembersSection.instanceMembers")}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Member</th>
-              <th class={tableClasses.headCell}>Role</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Provisioning</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Last sign-in</th>
+              <th class={tableClasses.headCell}>{t("common.member")}</th>
+              <th class={tableClasses.headCell}>{t("common.role")}</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("instanceMembersSection.provisioning")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                {t("instanceMembersSection.lastSignIn")}
+              </th>
               <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             <For each={data.data.members}>
               {(member) => {
-                const name = member.username ?? member.email ?? "Unnamed user";
+                const name =
+                  member.username ?? member.email ?? t("instanceMembersSection.unnamedUser");
                 const self = member.userId === data.data.callerId;
                 const manageable =
                   !self && (member.role !== "owner" || data.data.callerRole === "owner");
@@ -102,7 +121,9 @@ function MembersTable() {
                           >
                             {name}
                             <Show when={self}>
-                              <span class="ml-1.5 text-xs font-normal text-muted">(you)</span>
+                              <span class="ms-1.5 text-xs font-normal text-muted">
+                                {t("instanceMembersSection.you")}
+                              </span>
                             </Show>
                           </span>
                           <Show when={member.email && member.email !== name}>
@@ -122,7 +143,7 @@ function MembersTable() {
                           {ROLE_LABELS[member.role]}
                         </Badge>
                         <Show when={member.deactivatedAt}>
-                          <Badge tone="danger">Deactivated</Badge>
+                          <Badge tone="danger">{t("instanceMembersSection.deactivated")}</Badge>
                         </Show>
                       </div>
                     </td>
@@ -137,45 +158,45 @@ function MembersTable() {
                           <Badge>SSO</Badge>
                         </Show>
                         <Show when={!member.scim && !member.sso}>
-                          <span class="text-[0.8125rem] text-muted">Studio</span>
+                          <span class="text-[0.8125rem] text-muted">{t("common.studio")}</span>
                         </Show>
                       </div>
                     </td>
                     <td
                       class={`${tableClasses.cell} text-[0.8125rem] whitespace-nowrap text-muted ${tableClasses.hideBelow.sm}`}
                     >
-                      <Show when={member.lastSignInAt} fallback="Never">
+                      <Show when={member.lastSignInAt} fallback={t("common.never")}>
                         {(time) => <RelativeTime time={time()} />}
                       </Show>
                     </td>
                     <td class={`${tableClasses.cell} w-px`}>
                       <Show when={manageable}>
                         <div class="flex justify-end">
-                          <RowMenu label={`Actions for ${name}`}>
+                          <RowMenu label={t("instanceMembersSection.actionsFor", { name })}>
                             <Show
                               when={member.deactivatedAt}
                               fallback={
                                 <MenuItem
                                   destructive
                                   data-agent-confirm
-                                  aria-label={`Deactivate ${name}`}
+                                  aria-label={t("instanceMembersSection.deactivate3", { name })}
                                   onSelect={() => void onDeactivate(member.userId, name)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="x" class="size-4" />
                                   </MenuItemIcon>
-                                  Deactivate
+                                  {t("instanceMembersSection.deactivate2")}
                                 </MenuItem>
                               }
                             >
                               <MenuItem
-                                aria-label={`Reactivate ${name}`}
+                                aria-label={t("instanceMembersSection.reactivate", { name })}
                                 onSelect={() => void onReactivate(member.userId, name)}
                               >
                                 <MenuItemIcon>
                                   <Icon name="check" class="size-4" />
                                 </MenuItemIcon>
-                                Reactivate
+                                {t("instanceMembersSection.reactivate2")}
                               </MenuItem>
                             </Show>
                           </RowMenu>

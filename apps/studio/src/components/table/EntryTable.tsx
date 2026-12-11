@@ -8,13 +8,14 @@ import { createMemo, For, Loading, Show } from "solid-js";
 import { AppFieldCell } from "~/components/apps/AppLocations";
 import { AssetThumb } from "~/components/assets/AssetThumb";
 import { entryTitle } from "~/components/entries/EntryEditor";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { type Row, SystemCell } from "./cells";
 import { columnLabel, columnOf } from "./ViewControls";
 
 const ROW_CELL = "px-4 py-3 align-middle";
-const CHECK_CELL = "w-11 py-3 pr-0 pl-4 align-middle leading-none *:align-middle";
+const CHECK_CELL = "w-11 py-3 pe-0 ps-4 align-middle leading-none *:align-middle";
 const PRIORITY = [tableClasses.hideBelow.md, tableClasses.hideBelow.lg, tableClasses.hideBelow.xl];
 
 /**
@@ -66,14 +67,17 @@ export function EntryTable(props: {
   const priority = createMemo(() => priorityClasses(props.columns));
   return (
     <div class={tableClasses.scroller}>
-      <table class={tableClasses.table} aria-label={`${props.model.displayName} entries`}>
+      <table
+        class={tableClasses.table}
+        aria-label={t("entryTable.entries", { displayName: props.model.displayName })}
+      >
         <thead class={tableClasses.head}>
           <tr>
             <th class={`${CHECK_CELL} py-2.5`}>
               <Show when={selection()} keyed>
                 {(state) => (
                   <CheckboxControl
-                    label="Select all loaded entries"
+                    label={t("entryTable.selectAllLoadedEntries")}
                     checked={state === "all" ? true : state === "some" ? "indeterminate" : false}
                     disabled={props.rows.length === 0}
                     onCheckedChange={(checked) =>
@@ -110,7 +114,9 @@ export function EntryTable(props: {
               >
                 <td class={CHECK_CELL}>
                   <CheckboxControl
-                    label={`Select ${entryTitle(props.model, row.data)}`}
+                    label={t("entryTable.select", {
+                      entryTitle: entryTitle(props.model, row.data),
+                    })}
                     checked={isSelected(row.id)}
                     onCheckedChange={(checked) => props.onSelect([row.id], checked)}
                   />
@@ -224,7 +230,7 @@ function RowThumb(props: { value: unknown }) {
 /** Placeholder rows under the real column headings while the first page loads. */
 export function EntryTableSkeleton(props: { labels: string[] }) {
   return (
-    <div class={tableClasses.scroller} role="status" aria-label="Loading entries">
+    <div class={tableClasses.scroller} role="status" aria-label={t("entryTable.loadingEntries")}>
       <table class={tableClasses.table}>
         <thead class={tableClasses.head}>
           <tr>

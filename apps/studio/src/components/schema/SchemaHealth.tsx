@@ -24,6 +24,8 @@ import {
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show, snapshot } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -45,24 +47,36 @@ const SEVERITY_META: Record<
   }
 > = {
   error: {
-    label: "Error",
-    plural: "Errors",
+    get label() {
+      return t("common.error");
+    },
+    get plural() {
+      return t("schemaHealth.errors");
+    },
     tone: "danger",
     icon: "x",
     class:
       "bg-red-50 text-red-600 ring-red-200 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20",
   },
   warning: {
-    label: "Warning",
-    plural: "Warnings",
+    get label() {
+      return t("schemaHealth.warning");
+    },
+    get plural() {
+      return t("schemaHealth.warnings");
+    },
     tone: "warning",
     icon: "zap",
     class:
       "bg-amber-50 text-amber-600 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20",
   },
   info: {
-    label: "Note",
-    plural: "Notes",
+    get label() {
+      return t("schemaHealth.note");
+    },
+    get plural() {
+      return t("schemaHealth.notes");
+    },
     tone: "info",
     icon: "sparkles",
     class:
@@ -80,15 +94,15 @@ export function SchemaHealth() {
   );
   const summary = () => lintSummary(health.data?.findings ?? []);
   return (
-    <Drawer side="right" open={open()} onOpenChange={(next) => setOpen(next)}>
+    <Drawer side="end" open={open()} onOpenChange={(next) => setOpen(next)}>
       <DrawerTrigger
         data-variant="ghost"
         data-size="sm"
         class="w-full justify-start gap-2"
-        aria-label="Schema health"
+        aria-label={t("schemaHealth.schemaHealth")}
       >
         <Icon name="shield" class="size-3.5" />
-        <span class="flex-1 text-left">Schema health</span>
+        <span class="flex-1 text-start">{t("schemaHealth.schemaHealth")}</span>
         <Show when={health.data}>
           <span class="flex items-center gap-1" aria-hidden="true">
             <Show when={summary().error > 0}>
@@ -111,18 +125,28 @@ export function SchemaHealth() {
               <Icon name="shield" class="size-[18px]" />
             </span>
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DrawerTitle class="text-[0.9375rem] font-semibold">Schema health</DrawerTitle>
+              <DrawerTitle class="text-[0.9375rem] font-semibold">
+                {t("schemaHealth.schemaHealth")}
+              </DrawerTitle>
               <DrawerDescription class="text-[0.8125rem] text-muted">
-                Advice on titles, nesting, indexes, uniqueness, naming and unused definitions. Fixes
-                are proposed as changes for you to review.
+                {t("schemaHealth.adviceOnTitlesNestingIndexesUniqueness")}
               </DrawerDescription>
             </div>
-            <DrawerClose data-variant="ghost" data-size="sm" data-icon-only="" aria-label="Close">
+            <DrawerClose
+              data-variant="ghost"
+              data-size="sm"
+              data-icon-only=""
+              aria-label={t("common.close")}
+            >
               <Icon name="x" class="size-4" />
             </DrawerClose>
           </header>
           <Loading
-            fallback={<p class="px-6 py-5 text-[0.8125rem] text-muted">Checking the schema…</p>}
+            fallback={
+              <p class="px-6 py-5 text-[0.8125rem] text-muted">
+                {t("schemaHealth.checkingTheSchema")}
+              </p>
+            }
           >
             <HealthBody findings={health.data?.findings ?? []} onJump={() => setOpen(false)} />
           </Loading>
@@ -141,7 +165,7 @@ function HealthBody(props: { findings: SchemaLintFinding[]; onJump: () => void }
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex flex-wrap items-center gap-3 border-b border-line px-6 py-3">
         <SegmentedControl<Filter>
-          aria-label="Show findings"
+          aria-label={t("schemaHealth.showFindings")}
           value={filter()}
           onValueChange={(value) => {
             if (value) setFilter(value);
@@ -149,7 +173,11 @@ function HealthBody(props: { findings: SchemaLintFinding[]; onJump: () => void }
         >
           <SegmentedControlIndicator />
           <SegmentedControlItem value="all" class="h-[1.625rem] gap-1.5 px-2.5">
-            All <span class="tabular-nums text-muted">{props.findings.length}</span>
+            <Trans
+              message="schemaHealth.all"
+              values={{ count: props.findings.length }}
+              tags={{ span: (children) => <span class="tabular-nums text-muted">{children}</span> }}
+            />
           </SegmentedControlItem>
           <For each={["error", "warning", "info"] as const}>
             {(severity) => (
@@ -167,16 +195,23 @@ function HealthBody(props: { findings: SchemaLintFinding[]; onJump: () => void }
           fallback={
             <EmptyState
               icon="circleCheck"
-              title={props.findings.length === 0 ? "The schema looks healthy" : "Nothing here"}
+              title={
+                props.findings.length === 0
+                  ? t("schemaHealth.theSchemaLooksHealthy")
+                  : t("schemaHealth.nothingHere")
+              }
               description={
                 props.findings.length === 0
-                  ? "No advice for this schema. Lint runs again whenever it changes."
-                  : "No findings of this kind."
+                  ? t("schemaHealth.noAdviceForThisSchemaLint")
+                  : t("schemaHealth.noFindingsOfThisKind")
               }
             />
           }
         >
-          <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Findings">
+          <ul
+            class="m-0 flex list-none flex-col divide-y divide-line p-0"
+            aria-label={t("schemaHealth.findings")}
+          >
             <For each={shown()}>
               {(finding) => <FindingRow finding={finding} onJump={props.onJump} />}
             </For>
@@ -220,10 +255,12 @@ function FindingRow(props: { finding: SchemaLintFinding; onJump: () => void }) {
         source: "ui",
         ops: snapshot(proposal.ops),
       });
-      toast("Fix proposed", { description: "Review and apply it under Proposed changes." });
+      toast(t("schemaHealth.fixProposed"), {
+        description: t("schemaHealth.reviewAndApplyItUnderProposed"),
+      });
       props.onJump();
     } catch (error) {
-      toast("Couldn't propose the fix", { description: toAppError(error).message });
+      toast(t("schemaHealth.couldntProposeTheFix"), { description: toAppError(error).message });
     } finally {
       setBusy(false);
     }
@@ -249,7 +286,7 @@ function FindingRow(props: { finding: SchemaLintFinding; onJump: () => void }) {
             <button
               type="button"
               class="inline-flex items-center gap-1 rounded font-mono text-xs text-brand hover:underline"
-              aria-label={`Go to ${props.finding.target}`}
+              aria-label={t("schemaHealth.goTo", { target: props.finding.target })}
               onClick={jump}
             >
               {props.finding.target}
@@ -265,10 +302,10 @@ function FindingRow(props: { finding: SchemaLintFinding; onJump: () => void }) {
           size="sm"
           disabled={busy()}
           title={props.finding.fix?.title}
-          aria-label={`Fix: ${props.finding.fix?.title}`}
+          aria-label={t("schemaHealth.fix2", { title: props.finding.fix?.title })}
           onClick={() => void fix()}
         >
-          Fix
+          {t("schemaHealth.fix")}
         </Button>
       </Show>
     </li>

@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { currentLanguage, tDynamic } from "~/i18n";
 import type { FormErrors } from "./form";
 
 /** The structured error every Tessera function throws (`lib/errors.ts` in the backend). */
@@ -6,6 +7,14 @@ export interface AppError {
   code: string;
   message: string;
   details?: unknown;
+}
+
+/**
+ * The backend writes its messages in English. In another language the Studio shows its own
+ * message for the error's code (`error.*`, `issue.*`), and the server's where it has none.
+ */
+function localized(prefix: string, code: string, serverMessage: string): string {
+  return currentLanguage() === "en" ? serverMessage : tDynamic(prefix, code, serverMessage);
 }
 
 export function toAppError(error: unknown): AppError {
@@ -20,7 +29,7 @@ export function toAppError(error: unknown): AppError {
   ) {
     return {
       code: data.code,
-      message: data.message,
+      message: localized("error.", data.code, data.message),
       details: "details" in data ? data.details : undefined,
     };
   }
@@ -45,7 +54,8 @@ export function fieldErrorsOf(error: AppError, locale?: string): FormErrors {
     if (typeof issue !== "object" || issue === null) continue;
     if (locale && "locale" in issue && issue.locale !== locale) continue;
     if ("path" in issue && typeof issue.path === "string" && "message" in issue) {
-      errors[issue.path] ??= String(issue.message);
+      const code = "code" in issue && typeof issue.code === "string" ? issue.code : "";
+      errors[issue.path] ??= localized("issue.", code, String(issue.message));
     }
   }
   return errors;

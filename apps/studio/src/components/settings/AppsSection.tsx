@@ -27,6 +27,7 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -148,12 +149,14 @@ function useEnvironmentOptions() {
 function TokenOnce(props: { token: string }) {
   return (
     <div class="flex flex-col gap-2 rounded-lg border border-line bg-canvas/60 p-3">
-      <p class="m-0 text-[0.8125rem]">
-        The app's API token, for its own server. Copy it now: it isn't shown again.
-      </p>
+      <p class="m-0 text-[0.8125rem]">{t("appsSection.theAppsApiTokenForIts")}</p>
       <div class="flex min-w-0 items-center gap-1">
         <Mono class="min-w-0 truncate">{props.token}</Mono>
-        <CopyButton value={props.token} label="Copy token" copied="Token copied" />
+        <CopyButton
+          value={props.token}
+          label={t("appsSection.copyToken")}
+          copied={t("common.tokenCopied")}
+        />
       </div>
     </div>
   );
@@ -176,41 +179,39 @@ export function AppsSection() {
 
   const onUninstall = async (installation: Installation) => {
     const confirmed = await confirm({
-      title: `Uninstall ${installation.manifest.name}?`,
-      description:
-        "Its fields go back to their built-in editors, its token is revoked, and it disappears from every environment. Content isn't changed.",
-      action: "Uninstall",
+      title: t("appsSection.uninstall", { name: installation.manifest.name }),
+      description: t("appsSection.itsFieldsGoBackToTheir"),
+      action: t("appsSection.uninstall2"),
     });
     if (!confirmed) return;
     try {
       await uninstall({ installationId: installation._id });
-      toast(`${installation.manifest.name} uninstalled`);
+      toast(t("appsSection.uninstalled", { name: installation.manifest.name }));
     } catch (error) {
-      toast("Couldn't uninstall the app", { description: toAppError(error).message });
+      toast(t("appsSection.couldntUninstallTheApp"), { description: toAppError(error).message });
     }
   };
 
   const onReissue = async (installation: Installation) => {
     const confirmed = await confirm({
-      title: `New token for ${installation.manifest.name}?`,
-      description:
-        "Its current token stops working, and so do the sessions of people using it now. The app's server needs the new one.",
-      action: "Issue new token",
+      title: t("appsSection.newTokenFor", { name: installation.manifest.name }),
+      description: t("appsSection.itsCurrentTokenStopsWorkingAnd"),
+      action: t("appsSection.issueNewToken"),
     });
     if (!confirmed) return;
     try {
       const token = await reissue({ installationId: installation._id });
       setSecret({ name: installation.manifest.name, token });
     } catch (error) {
-      toast("Couldn't issue a token", { description: toAppError(error).message });
+      toast(t("appsSection.couldntIssueAToken"), { description: toAppError(error).message });
     }
   };
 
   return (
     <SettingsSection
       id="apps"
-      title="Apps"
-      description="Extend the Studio with apps: custom field editors, sidebar panels, pages, dashboard widgets and actions. Apps run in sandboxed frames with the permissions you grant."
+      title={t("common.apps")}
+      description={t("appsSection.extendTheStudioWithAppsCustom")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <InstallDrawer />
@@ -220,10 +221,10 @@ export function AppsSection() {
       <Show when={secret()}>
         {(shown) => (
           <Card
-            title={`New token for ${shown().name}`}
+            title={t("appsSection.newTokenFor2", { name: shown().name })}
             actions={
               <Button variant="ghost" size="sm" onClick={() => setSecret(null)}>
-                Done
+                {t("common.done")}
               </Button>
             }
           >
@@ -238,23 +239,27 @@ export function AppsSection() {
             fallback={
               <EmptyState
                 icon="appWindow"
-                title="No apps installed"
-                description="Install one from its manifest URL to add field editors, panels and pages to the Studio."
+                title={t("appsSection.noAppsInstalled")}
+                description={t("appsSection.installOneFromItsManifestUrl")}
               />
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Installed apps">
+              <table class={tableClasses.table} aria-label={t("appsSection.installedApps")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>App</th>
+                    <th class={tableClasses.headCell}>{t("appsSection.app")}</th>
                     <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
-                      Shows up in
+                      {t("appsSection.showsUpIn")}
                     </th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>Token</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Updated</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg}`}>
+                      {t("common.token")}
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                      {t("common.updated")}
+                    </th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -298,8 +303,7 @@ export function AppsSection() {
                           </div>
                           <Show when={installation.fieldCount > 0}>
                             <p class="mt-1 text-xs text-muted">
-                              Edits {installation.fieldCount}{" "}
-                              {installation.fieldCount === 1 ? "field" : "fields"}
+                              {t("appsSection.edits", { fieldCount: installation.fieldCount })}
                             </p>
                           </Show>
                         </td>
@@ -308,7 +312,7 @@ export function AppsSection() {
                         >
                           <Show
                             when={installation.tokenPrefix}
-                            fallback={<Badge tone="warning">Revoked</Badge>}
+                            fallback={<Badge tone="warning">{t("appsSection.revoked")}</Badge>}
                           >
                             {(prefix) => <Mono>{prefix()}…</Mono>}
                           </Show>
@@ -324,23 +328,31 @@ export function AppsSection() {
                               <div class={REVEAL_ON_HOVER}>
                                 <ConfigureDrawer installation={installation} />
                               </div>
-                              <RowMenu label={`Actions for app ${installation.manifest.name}`}>
+                              <RowMenu
+                                label={t("appsSection.actionsForApp", {
+                                  name: installation.manifest.name,
+                                })}
+                              >
                                 <MenuItem onSelect={() => void onReissue(installation)}>
                                   <MenuItemIcon>
                                     <Icon name="key" class="size-4" />
                                   </MenuItemIcon>
-                                  Issue new token
+                                  {t("appsSection.issueNewToken")}
                                 </MenuItem>
                                 <MenuItem
                                   destructive
-                                  aria-label={`Uninstall ${installation.manifest.name}`}
-                                  data-agent-confirm="Uninstalls the app: its field assignments go and its token is revoked"
+                                  aria-label={t("appsSection.uninstall3", {
+                                    name: installation.manifest.name,
+                                  })}
+                                  data-agent-confirm={t(
+                                    "appsSection.uninstallsTheAppItsFieldAssignments",
+                                  )}
                                   onSelect={() => void onUninstall(installation)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="trash" class="size-4" />
                                   </MenuItemIcon>
-                                  Uninstall
+                                  {t("appsSection.uninstall2")}
                                 </MenuItem>
                               </RowMenu>
                             </Show>
@@ -418,7 +430,7 @@ function InstallDrawer() {
           environmentIds: environmentIds(),
           config: config(),
         });
-        toast(`${review.manifest.name} installed`);
+        toast(t("appsSection.installed", { name: review.manifest.name }));
         setInstalled({ name: review.manifest.name, token });
       }
     } catch (cause) {
@@ -430,9 +442,9 @@ function InstallDrawer() {
 
   return (
     <FormDrawer
-      trigger="Install app"
-      title="Install an app"
-      description="Apps are web pages the Studio shows in sandboxed frames. Review what an app asks for before installing it."
+      trigger={t("appsSection.installApp")}
+      title={t("appsSection.installAnApp")}
+      description={t("appsSection.appsAreWebPagesTheStudio")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -445,16 +457,22 @@ function InstallDrawer() {
         setOpen(next);
       }}
       onSubmit={() => void submit()}
-      submitLabel={installed() ? "Done" : reviewed() ? "Install" : "Review app"}
+      submitLabel={
+        installed()
+          ? t("common.done")
+          : reviewed()
+            ? t("appsSection.install")
+            : t("appsSection.reviewApp")
+      }
       submitting={busy()}
     >
       <Switch>
         <Match when={!reviewed()}>
           <TextField
-            label="Manifest URL"
+            label={t("appsSection.manifestUrl")}
             type="url"
             placeholder="https://apps.example.com/my-app/manifest.json"
-            description="The app's manifest.json. It's fetched by the server, which refuses private addresses unless the deployment allows them (local development)."
+            description={t("appsSection.theAppsManifestJsonItsFetched")}
             value={url()}
             onValueChange={setUrl}
             required
@@ -465,7 +483,7 @@ function InstallDrawer() {
             const manifest = () => review().manifest;
             return (
               <>
-                <FormGroup title="App">
+                <FormGroup title={t("appsSection.app")}>
                   <div class="flex items-start gap-3">
                     <AppIcon manifest={manifest()} />
                     <div class="flex min-w-0 flex-col gap-0.5">
@@ -484,7 +502,9 @@ function InstallDrawer() {
                             {location.title ?? APP_LOCATION_INFO[location.type].description}
                             <Show when={location.fieldTypes}>
                               {(types) => (
-                                <span class="text-muted"> · {types().join(", ")} fields</span>
+                                <span class="text-muted">
+                                  {t("appsSection.fields", { types: types().join(", ") })}
+                                </span>
                               )}
                             </Show>
                           </span>
@@ -494,16 +514,20 @@ function InstallDrawer() {
                   </dl>
                 </FormGroup>
                 <FormGroup
-                  title="Permissions"
-                  description="What the app may do. It never does more than the person using it may."
+                  title={t("common.permissions")}
+                  description={t("appsSection.whatTheAppMayDoIt")}
                 >
                   <Show
                     when={manifest().permissions.length > 0}
-                    fallback={<p class="m-0 text-[0.8125rem] text-muted">None: it only shows.</p>}
+                    fallback={
+                      <p class="m-0 text-[0.8125rem] text-muted">
+                        {t("appsSection.noneItOnlyShows")}
+                      </p>
+                    }
                   >
                     <ul
                       class="m-0 flex list-none flex-col gap-2 p-0"
-                      aria-label="Permissions asked for"
+                      aria-label={t("appsSection.permissionsAskedFor")}
                     >
                       <For each={manifest().permissions}>
                         {(scope) => (
@@ -519,7 +543,9 @@ function InstallDrawer() {
                               <span class="text-xs text-muted">
                                 {holds(APP_SCOPE_INFO[scope].permission)
                                   ? APP_SCOPE_INFO[scope].description
-                                  : `Not granted: your role doesn't have ${APP_SCOPE_INFO[scope].permission}.`}
+                                  : t("appsSection.notGrantedYourRoleDoesntHave", {
+                                      permission: APP_SCOPE_INFO[scope].permission,
+                                    })}
                               </span>
                             </span>
                           </li>
@@ -528,9 +554,9 @@ function InstallDrawer() {
                     </ul>
                   </Show>
                 </FormGroup>
-                <FormGroup title="Availability">
+                <FormGroup title={t("appsSection.availability")}>
                   <MultiSelectField
-                    label="Environments"
+                    label={t("common.environments")}
                     options={environmentOptions()}
                     value={environmentIds()}
                     // The options' values are environment ids.
@@ -540,8 +566,8 @@ function InstallDrawer() {
                 </FormGroup>
                 <Show when={(manifest().config ?? []).length > 0}>
                   <FormGroup
-                    title="Settings"
-                    description="Apps can read these; don't put secrets here."
+                    title={t("common.settings")}
+                    description={t("appsSection.appsCanReadTheseDontPut")}
                   >
                     <ConfigFields
                       fields={manifest().config ?? []}
@@ -561,19 +587,17 @@ function InstallDrawer() {
             <div class="flex flex-col gap-3">
               <p class="m-0 flex items-center gap-2 text-sm font-medium">
                 <Icon name="circleCheck" class="size-4 text-emerald-600 dark:text-emerald-400" />
-                {done().name} is installed
+                {t("appsSection.isInstalled", { name: done().name })}
               </p>
               <TokenOnce token={done().token} />
-              <p class="m-0 text-xs text-muted">
-                Assign its field editor to fields in Schema (a field's Appearance).
-              </p>
+              <p class="m-0 text-xs text-muted">{t("appsSection.assignItsFieldEditorToFields")}</p>
             </div>
           )}
         </Match>
       </Switch>
       <FormError message={error()} />
       <Show when={issues().length > 1}>
-        <ul class="m-0 mt-2 list-disc pl-5 text-xs text-red-600 dark:text-red-400">
+        <ul class="m-0 mt-2 list-disc ps-5 text-xs text-red-600 dark:text-red-400">
           <For each={issues()}>{(issue) => <li>{issue}</li>}</For>
         </ul>
       </Show>
@@ -593,12 +617,12 @@ function ConfigureDrawer(props: { installation: Installation }) {
 
   return (
     <FormDrawer
-      trigger="Configure"
-      triggerLabel={`Configure ${props.installation.manifest.name}`}
+      trigger={t("appsSection.configure")}
+      triggerLabel={t("appsSection.configure2", { name: props.installation.manifest.name })}
       triggerVariant="ghost"
       triggerSize="sm"
-      title={`Configure ${props.installation.manifest.name}`}
-      description="Its settings and where it's available. Changes apply the next time a frame of it opens."
+      title={t("appsSection.configure2", { name: props.installation.manifest.name })}
+      description={t("appsSection.itsSettingsAndWhereItsAvailable")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -617,18 +641,18 @@ function ConfigureDrawer(props: { installation: Installation }) {
           environmentIds: environmentIds(),
         })
           .then(() => {
-            toast(`${props.installation.manifest.name} saved`);
+            toast(t("appsSection.saved", { name: props.installation.manifest.name }));
             setOpen(false);
           })
           .catch((cause: unknown) => setError(toAppError(cause).message))
           .finally(() => setBusy(false));
       }}
-      submitLabel="Save"
+      submitLabel={t("common.save")}
       submitting={busy()}
     >
-      <FormGroup title="Availability">
+      <FormGroup title={t("appsSection.availability")}>
         <MultiSelectField
-          label="Environments"
+          label={t("common.environments")}
           options={environmentOptions()}
           value={environmentIds()}
           // The options' values are environment ids.
@@ -637,7 +661,10 @@ function ConfigureDrawer(props: { installation: Installation }) {
         />
       </FormGroup>
       <Show when={(props.installation.manifest.config ?? []).length > 0}>
-        <FormGroup title="Settings" description="Apps can read these; don't put secrets here.">
+        <FormGroup
+          title={t("common.settings")}
+          description={t("appsSection.appsCanReadTheseDontPut")}
+        >
           <ConfigFields
             fields={props.installation.manifest.config ?? []}
             values={config()}
@@ -645,11 +672,11 @@ function ConfigureDrawer(props: { installation: Installation }) {
           />
         </FormGroup>
       </Show>
-      <FormGroup title="Permissions granted">
+      <FormGroup title={t("appsSection.permissionsGranted")}>
         <div class="flex flex-wrap gap-1">
           <For
             each={props.installation.scopes}
-            fallback={<span class="text-[0.8125rem] text-muted">None</span>}
+            fallback={<span class="text-[0.8125rem] text-muted">{t("common.none")}</span>}
           >
             {(scope) => <Badge>{APP_SCOPE_INFO[scope].label}</Badge>}
           </For>

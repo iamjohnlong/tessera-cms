@@ -5,6 +5,7 @@ import { EmptyState, Page, PageHeader, Skeleton } from "@tessera/ui";
 import { Loading, Show } from "solid-js";
 import { AppFrame } from "~/components/apps/AppFrame";
 import { appsAt } from "~/components/apps/apps";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -30,8 +31,8 @@ function AppPage() {
           fallback={
             <EmptyState
               icon="appWindow"
-              title="App not found"
-              description="It may have been uninstalled, or it isn't available in this environment."
+              title={t("appPage.appNotFound")}
+              description={t("appPage.itMayHaveBeenUninstalledOr")}
             />
           }
         >

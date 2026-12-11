@@ -5,6 +5,7 @@ import { SelectField } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
 import { FormSection } from "~/components/schema/schemaUi";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -35,18 +36,18 @@ export function FieldAppearance(props: { model: ModelDef; field: FieldDef }) {
         assignment.modelId === props.model.id && assignment.fieldId === props.field.id,
     )?.installationId ?? null;
   const options = () => [
-    { value: BUILT_IN, label: "Built-in editor" },
+    { value: BUILT_IN, label: t("fieldAppearance.builtInEditor") },
     ...candidates().map((app) => ({ value: app._id, label: app.manifest.name })),
   ];
 
   return (
     <Show when={candidates().length > 0 || current()}>
       <FormSection
-        title="Appearance"
-        description="How editors fill in this field. Saved right away; the schema doesn't change."
+        title={t("common.appearance")}
+        description={t("fieldAppearance.howEditorsFillInThisField")}
       >
         <SelectField
-          label="Editor"
+          label={t("fieldAppearance.editor")}
           options={options()}
           value={current() ?? BUILT_IN}
           disabled={saving() || !workspace().permissions.includes("schema:write")}
@@ -63,12 +64,19 @@ export function FieldAppearance(props: { model: ModelDef; field: FieldDef }) {
               .then(() =>
                 toast(
                   installation
-                    ? `${props.field.displayName} is edited with ${installation.manifest.name}`
-                    : `${props.field.displayName} uses its built-in editor`,
+                    ? t("fieldAppearance.isEditedWith", {
+                        displayName: props.field.displayName,
+                        name: installation.manifest.name,
+                      })
+                    : t("fieldAppearance.usesItsBuiltInEditor", {
+                        displayName: props.field.displayName,
+                      }),
                 ),
               )
               .catch((error: unknown) =>
-                toast("Couldn't change the editor", { description: toAppError(error).message }),
+                toast(t("fieldAppearance.couldntChangeTheEditor"), {
+                  description: toAppError(error).message,
+                }),
               )
               .finally(() => setSaving(false));
           }}

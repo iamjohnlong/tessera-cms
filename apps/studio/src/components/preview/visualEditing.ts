@@ -18,6 +18,7 @@ import {
   initialData,
   newBlock,
 } from "~/components/entries/formValues";
+import { t } from "~/i18n";
 
 /**
  * Visual editing (docs/VISUAL-EDITING.md), the Studio's side: the preview frame runs the overlay
@@ -248,20 +249,21 @@ export function createEditorHandle(args: {
         return;
       }
       if (!args.canEdit()) {
-        toast("This entry can't be edited right now");
+        toast(t("visualEditing.thisEntryCantBeEditedRight"));
         return;
       }
       const before = blockValuesOf(args.values()[field.apiId]);
       const next = [...before];
       const name = (apiId: string | undefined) =>
-        (apiId && componentByApiId(args.snapshot(), apiId)?.displayName) ?? "Block";
+        (apiId && componentByApiId(args.snapshot(), apiId)?.displayName) ??
+        t("visualEditing.block");
       let message: string;
       // The preview names the block it shows at that position; if the form has another block
       // there (edited meanwhile, or not saved yet), the position is stale.
       const at = op.kind === "move" ? op.from : op.index;
       if (op.kind !== "insert" && op.type && next[at]?.component !== op.type) {
-        toast("The preview is behind the editor", {
-          description: "Wait for it to update, then try again.",
+        toast(t("visualEditing.thePreviewIsBehindTheEditor"), {
+          description: t("visualEditing.waitForItToUpdateThen"),
         });
         return;
       }
@@ -269,22 +271,25 @@ export function createEditorHandle(args: {
         const [moved] = next.splice(op.from, 1);
         if (!moved || op.to > next.length) return;
         next.splice(op.to, 0, moved);
-        message = `Moved ${name(moved.component)} ${op.to < op.from ? "up" : "down"}`;
+        message = t("visualEditing.moved", {
+          name: name(moved.component),
+          value: op.to < op.from ? "up" : "down",
+        });
       } else if (op.kind === "remove") {
         const [removed] = next.splice(op.index, 1);
         if (!removed) return;
-        message = `Removed ${name(removed.component)}`;
+        message = t("visualEditing.removed", { name: name(removed.component) });
       } else {
         const component = componentByApiId(args.snapshot(), op.component);
         const allowed = field.config?.allowedComponentIds ?? [];
         if (!component || !allowed.includes(component.id) || op.index > next.length) return;
         next.splice(op.index, 0, newBlock(args.snapshot(), component, initialData(component)));
-        message = `Added ${component.displayName}`;
+        message = t("visualEditing.added", { displayName: component.displayName });
       }
       args.setValue(field.apiId, next);
       toast(message, {
-        description: `${field.displayName}, from the preview`,
-        action: { label: "Undo", onAction: () => args.setValue(field.apiId, before) },
+        description: t("visualEditing.fromThePreview", { displayName: field.displayName }),
+        action: { label: t("common.undo"), onAction: () => args.setValue(field.apiId, before) },
       });
       if (op.kind === "insert") {
         const path = `${field.apiId}[${op.index}]`;

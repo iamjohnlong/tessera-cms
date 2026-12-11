@@ -4,6 +4,7 @@ import { IconButton } from "@tessera/ui";
 import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { type Accessor, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace, type Workspace } from "~/lib/workspace";
@@ -68,7 +69,7 @@ export function EntryStageRows(props: { entryId: Id<"entries">; documentInStages
   const workspace = useWorkspace();
   return (
     <Show when={workspace().environment.stages.some((stage) => !SYSTEM_STAGES[stage.apiId])}>
-      <dt class="self-start pt-0.5 text-muted">Stages</dt>
+      <dt class="self-start pt-0.5 text-muted">{t("common.stages")}</dt>
       <dd class="m-0 min-w-0">
         <Loading fallback={null}>
           <StageList entryId={props.entryId} documentInStages={props.documentInStages} />
@@ -87,9 +88,9 @@ function StageList(props: { entryId: Id<"entries">; documentInStages: string[] }
   const remove = async (stage: { apiId: string; displayName: string }) => {
     try {
       await unpublish({ entryId: props.entryId, fromStage: stage.apiId });
-      toast(`Removed from ${stage.displayName}`);
+      toast(t("entryStages.removedFrom", { displayName: stage.displayName }));
     } catch (error) {
-      toast(`Couldn't remove it from ${stage.displayName}`, {
+      toast(t("entryStages.couldntRemoveItFrom", { displayName: stage.displayName }), {
         description: toAppError(error).message,
       });
     }
@@ -105,14 +106,16 @@ function StageList(props: { entryId: Id<"entries">; documentInStages: string[] }
               <span class={`min-w-0 flex-1 truncate ${present() ? "text-ink" : "text-muted"}`}>
                 {stage.displayName}
               </span>
-              <span class="text-xs text-muted">{present() ? "In stage" : "Not in stage"}</span>
+              <span class="text-xs text-muted">
+                {present() ? t("entryStages.inStage") : t("entryStages.notInStage")}
+              </span>
               <Show when={present() && publishable.data.includes(stage.apiId)}>
                 <IconButton
                   icon="x"
                   variant="ghost"
                   size="sm"
                   class="size-6"
-                  label={`Remove from ${stage.displayName}`}
+                  label={t("entryStages.removeFrom", { displayName: stage.displayName })}
                   onClick={() => void remove(stage)}
                 />
               </Show>

@@ -3,6 +3,7 @@ import { useConvexMutation } from "@tessera/convex-solid";
 import { Button, Icon } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -27,9 +28,11 @@ export function SampleEntries(props: { model: string; output: Record<string, unk
     try {
       await remove({ entryIds: created().map((entry) => entry.id), action: { type: "delete" } });
       setDiscarded(true);
-      toast("Samples discarded", { description: "They're in the trash." });
+      toast(t("sampleEntries.samplesDiscarded"), {
+        description: t("sampleEntries.theyreInTheTrash"),
+      });
     } catch (error) {
-      toast("Couldn't discard them", { description: toAppError(error).message });
+      toast(t("sampleEntries.couldntDiscardThem"), { description: toAppError(error).message });
     }
   };
   return (
@@ -40,12 +43,14 @@ export function SampleEntries(props: { model: string; output: Record<string, unk
         </span>
         <div class="flex min-w-0 flex-1 flex-col">
           <p class="text-[0.8125rem] font-medium">
-            {created().length} sample {created().length === 1 ? "draft" : "drafts"} of {props.model}
+            {t("sampleEntries.sampleOf", { count: created().length, model: props.model })}
           </p>
           <p class="text-xs text-muted">
             {discarded()
-              ? "Discarded."
-              : `Review them before publishing.${failed() > 0 ? ` ${failed()} couldn't be made.` : ""}`}
+              ? t("sampleEntries.discarded")
+              : t("sampleEntries.reviewThemBeforePublishing", {
+                  value: failed() > 0 ? t("sampleEntries.couldntBeMade", { failed: failed() }) : "",
+                })}
           </p>
         </div>
       </div>
@@ -73,7 +78,7 @@ export function SampleEntries(props: { model: string; output: Record<string, unk
         </ul>
         <div class="flex justify-end border-t border-line px-3 py-2">
           <Button size="sm" variant="ghost" data-agent-confirm="" onClick={() => void discard()}>
-            Discard samples
+            {t("sampleEntries.discardSamples")}
           </Button>
         </div>
       </Show>

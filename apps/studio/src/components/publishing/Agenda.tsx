@@ -13,6 +13,8 @@ import {
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -47,7 +49,7 @@ export function AgendaList(props: {
       await run();
       toast(done);
     } catch (caught) {
-      toast("Something went wrong", { description: toAppError(caught).message });
+      toast(t("common.somethingWentWrong"), { description: toAppError(caught).message });
     }
   };
   const linkClass =
@@ -81,12 +83,16 @@ export function AgendaList(props: {
                           {release().name}
                         </Link>
                         <span class="text-xs text-muted">
-                          Release · {release().itemCount}{" "}
-                          {release().itemCount === 1 ? "entry" : "entries"}
-                          <span class="@xl:hidden">
-                            {" · "}
-                            <RelativeTime time={release().runAt} />
-                          </span>
+                          <Trans
+                            message="agenda.release"
+                            values={{
+                              itemCount: release().itemCount,
+                              relativeTime: <RelativeTime time={release().runAt} />,
+                            }}
+                            tags={{
+                              span: (children) => <span class="@xl:hidden">{children}</span>,
+                            }}
+                          />
                         </span>
                       </>
                     )}
@@ -96,7 +102,11 @@ export function AgendaList(props: {
                       <>
                         <Show
                           when={schedule().entry}
-                          fallback={<span class="text-sm text-muted italic">Deleted entry</span>}
+                          fallback={
+                            <span class="text-sm text-muted italic">
+                              {t("common.deletedEntry")}
+                            </span>
+                          }
                         >
                           {(entry) => (
                             <Link
@@ -108,16 +118,18 @@ export function AgendaList(props: {
                               }}
                               search={{ env: workspace().environment.apiId }}
                               class={`${linkClass} ${entry().title ? "" : "text-muted italic"}`}
-                              title={entry().title ?? "Untitled"}
+                              title={entry().title ?? t("common.untitled")}
                             >
-                              {entry().title ?? "Untitled"}
+                              {entry().title ?? t("common.untitled")}
                             </Link>
                           )}
                         </Show>
                         <span class="text-xs text-muted">
                           {describeAction(schedule(), stageName)}
                           {schedule().entry ? ` · ${schedule().entry?.modelName}` : ""}
-                          {schedule().createdBy ? ` · by ${schedule().createdBy}` : ""}
+                          {schedule().createdBy
+                            ? t("agenda.by", { createdBy: schedule().createdBy })
+                            : ""}
                           <span class="@xl:hidden">
                             {" · "}
                             <RelativeTime time={schedule().runAt} />
@@ -159,8 +171,8 @@ export function AgendaList(props: {
                         data-variant="ghost"
                         data-icon-only=""
                         data-size="sm"
-                        aria-label="Scheduled item options"
-                        title="Options"
+                        aria-label={t("agenda.scheduledItemOptions")}
+                        title={t("common.options")}
                       >
                         <Icon name="ellipsis" />
                       </MenuTrigger>
@@ -172,23 +184,23 @@ export function AgendaList(props: {
                                 <MenuItemIcon>
                                   <Icon name="calendar" />
                                 </MenuItemIcon>
-                                Reschedule…
+                                {t("agenda.reschedule")}
                               </MenuItem>
                               <MenuSeparator />
                               <MenuItem
                                 class="text-red-600 dark:text-red-400"
-                                data-agent-confirm="Cancels this scheduled action"
+                                data-agent-confirm={t("agenda.cancelsThisScheduledAction")}
                                 onSelect={() =>
                                   void attempt(
                                     () => cancelSchedule({ scheduleId: schedule().id }),
-                                    "Schedule cancelled",
+                                    t("common.scheduleCancelled"),
                                   )
                                 }
                               >
                                 <MenuItemIcon>
                                   <Icon name="x" />
                                 </MenuItemIcon>
-                                Cancel schedule
+                                {t("agenda.cancelSchedule")}
                               </MenuItem>
                             </>
                           )}
@@ -197,18 +209,18 @@ export function AgendaList(props: {
                           {(release) => (
                             <MenuItem
                               class="text-red-600 dark:text-red-400"
-                              data-agent-confirm="Takes this release off the schedule; it stays open"
+                              data-agent-confirm={t("agenda.takesThisReleaseOffTheSchedule")}
                               onSelect={() =>
                                 void attempt(
                                   () => unscheduleRelease({ releaseId: release().id }),
-                                  "Release unscheduled",
+                                  t("agenda.releaseUnscheduled"),
                                 )
                               }
                             >
                               <MenuItemIcon>
                                 <Icon name="x" />
                               </MenuItemIcon>
-                              Cancel schedule
+                              {t("agenda.cancelSchedule")}
                             </MenuItem>
                           )}
                         </Show>
@@ -250,8 +262,8 @@ export function UpcomingCard() {
   );
   return (
     <Card
-      title="Scheduled"
-      description="What goes live (or offline) next."
+      title={t("common.scheduled")}
+      description={t("agenda.whatGoesLiveOrOfflineNext")}
       flush
       actions={
         <Link
@@ -260,7 +272,7 @@ export function UpcomingCard() {
           search={{ env: workspace().environment.apiId }}
           class="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink"
         >
-          View all
+          {t("agenda.viewAll")}
           <Icon name="arrowRight" class="size-3.5" />
         </Link>
       }
@@ -271,8 +283,8 @@ export function UpcomingCard() {
           empty={
             <EmptyState
               icon="calendar"
-              title="Nothing scheduled"
-              description="Schedule a publish from an entry's ⋯ menu, or schedule a release."
+              title={t("agenda.nothingScheduled")}
+              description={t("agenda.scheduleAPublishFromAnEntrys")}
             />
           }
         />

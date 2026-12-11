@@ -14,17 +14,28 @@ import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { CustomStageBadges } from "~/components/stages/stageParts";
 import { TaxonomyCellText } from "~/components/taxonomies/TaxonomyField";
 import { StepCell } from "~/components/workflows/workflowParts";
+import { locale, t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
 
 export const SYSTEM_LABELS: Record<SystemColumn, string> = {
-  updatedAt: "Updated",
-  createdAt: "Created",
-  publishedAt: "Published",
-  stages: "Status",
-  workflowStep: "Step",
+  get updatedAt() {
+    return t("common.updated");
+  },
+  get createdAt() {
+    return t("common.created");
+  },
+  get publishedAt() {
+    return t("common.published");
+  },
+  get stages() {
+    return t("common.status");
+  },
+  get workflowStep() {
+    return t("tableCells.step");
+  },
 };
 
 export interface Row {
@@ -37,8 +48,6 @@ export interface Row {
   workflowStep?: string | null;
   data: Record<string, unknown>;
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** A field value as short text for a table cell. */
 export function cellText(
@@ -56,8 +65,8 @@ export function cellText(
       .join(", ");
   }
   if (Array.isArray(value)) {
-    if (field.type === "reference") return plural(value.length, "entry", "entries");
-    if (field.type === "asset") return plural(value.length, "file", "files");
+    if (field.type === "reference") return t("tableCells.entries", { count: value.length });
+    if (field.type === "asset") return t("tableCells.files", { count: value.length });
     if (field.type === "component") {
       return value
         .map((item) =>
@@ -71,15 +80,15 @@ export function cellText(
   }
   switch (field.type) {
     case "boolean":
-      return value === true ? "Yes" : "No";
+      return value === true ? t("common.yes") : t("common.no");
     case "datetime":
-      return typeof value === "string" ? new Date(value).toLocaleString() : "";
+      return typeof value === "string" ? new Date(value).toLocaleString(locale()) : "";
     case "enum":
       return enumLabel(String(value));
     case "reference":
-      return "1 entry";
+      return t("tableCells.entries", { count: 1 });
     case "asset":
-      return "1 file";
+      return t("tableCells.files", { count: 1 });
     case "richText": {
       const parsed = parseRichText(value);
       return "document" in parsed ? richTextToPlainText(parsed.document).slice(0, 200) : "";
@@ -150,7 +159,11 @@ export function SystemCell(props: { column: SystemColumn; row: Row }) {
         <span class="inline-flex items-center gap-1">
           <StatusBadge
             status={entryStatus(props.row)}
-            title={`In ${props.row.documentInStages.map((stage) => stage.toLowerCase()).join(" and ")}`}
+            title={t("tableCells.in", {
+              documentInStages: props.row.documentInStages
+                .map((stage) => stage.toLowerCase())
+                .join(t("common.and")),
+            })}
           />
           <CustomStageBadges stages={props.row.documentInStages} />
         </span>
@@ -192,7 +205,9 @@ export function FieldCell(props: {
         data: { [props.field.apiId]: next === "" ? null : next },
       });
     } catch (error) {
-      toast(`Couldn't save ${props.field.displayName}`, { description: toAppError(error).message });
+      toast(t("tableCells.couldntSave", { displayName: props.field.displayName }), {
+        description: toAppError(error).message,
+      });
     } finally {
       setSaving(false);
     }
@@ -215,7 +230,7 @@ export function FieldCell(props: {
               <span class="line-clamp-2 break-words" title={text()}>
                 <Show when={props.field.type === "color" && typeof value() === "string"}>
                   <span
-                    class="mr-1.5 inline-block size-3 rounded-sm border border-line align-middle"
+                    class="me-1.5 inline-block size-3 rounded-sm border border-line align-middle"
                     style={{ "background-color": String(value()) }}
                   />
                 </Show>
@@ -253,8 +268,11 @@ export function FieldCell(props: {
       <Match when={kind()}>
         <button
           type="button"
-          class={`-mx-1 block min-h-6 w-full rounded px-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${saving() ? "opacity-50" : ""}`}
-          aria-label={`Edit ${props.field.displayName}: ${text() || "empty"}`}
+          class={`-mx-1 block min-h-6 w-full rounded px-1 text-start hover:bg-slate-100 dark:hover:bg-slate-800 ${saving() ? "opacity-50" : ""}`}
+          aria-label={t("tableCells.edit", {
+            displayName: props.field.displayName,
+            text: text() || t("tableCells.empty"),
+          })}
           onClick={() => setEditing(true)}
         >
           <span class="line-clamp-2 break-words">{text()}</span>

@@ -6,6 +6,7 @@ import { type EditorView, hoverTooltip } from "@codemirror/view";
 import { getSchema, offsetToPos } from "cm6-graphql";
 import { Kind, parse } from "graphql";
 import { getHoverInformation } from "graphql-language-service";
+import { t } from "~/i18n";
 
 /** CodeMirror extensions of the playground's editors, beyond cm6-graphql's own. */
 
@@ -95,12 +96,54 @@ export function variablesExtensions(query: () => string): Extension[] {
 }
 
 const KNOWN_HEADERS = [
-  { label: "Tessera-Locales", detail: "locale chain, e.g. de,en" },
-  { label: "X-Tessera-Stega", detail: "1: stega-encode text fields" },
-  { label: "X-Tessera-Source-Map", detail: "1: add a content source map" },
-  { label: "X-Tessera-Project", detail: "project slug, without a token" },
-  { label: "X-Tessera-Environment", detail: "environment, without a token" },
-  { label: "If-None-Match", detail: "an ETag: answers 304 when unchanged" },
+  {
+    get label() {
+      return t("playgroundEditors.tesseraLocales");
+    },
+    get detail() {
+      return t("playgroundEditors.localeChainEGDeEn");
+    },
+  },
+  {
+    get label() {
+      return t("playgroundEditors.xTesseraStega");
+    },
+    get detail() {
+      return t("playgroundEditors.text1StegaEncodeTextFields");
+    },
+  },
+  {
+    get label() {
+      return t("playgroundEditors.xTesseraSourceMap");
+    },
+    get detail() {
+      return t("playgroundEditors.text1AddAContentSourceMap");
+    },
+  },
+  {
+    get label() {
+      return t("playgroundEditors.xTesseraProject");
+    },
+    get detail() {
+      return t("playgroundEditors.projectSlugWithoutAToken");
+    },
+  },
+  {
+    get label() {
+      return t("playgroundEditors.xTesseraEnvironment");
+    },
+    get detail() {
+      return t("playgroundEditors.environmentWithoutAToken");
+    },
+  },
+  {
+    get label() {
+      return t("playgroundEditors.ifNoneMatch");
+    },
+    get detail() {
+      return t("playgroundEditors.anEtagAnswers304WhenUnchanged");
+    },
+  },
 ];
 
 /** The headers editor: JSON errors, and completion of the API's own headers. */

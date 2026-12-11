@@ -11,6 +11,8 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { Input } from "@ui-sdk/solid/input";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
@@ -109,19 +111,19 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
       <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
         <DialogTitle class="text-base font-semibold">{props.title}</DialogTitle>
         <DialogDescription class="text-[0.8125rem] text-muted">
-          Recently edited entries are listed first; search by title or text.
+          {t("entryPicker.recentlyEditedEntriesAreListedFirst")}
         </DialogDescription>
       </header>
       <div class="relative mx-5 mb-3">
         <Icon
           name="search"
-          class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
+          class="pointer-events-none absolute top-1/2 start-2.5 size-4 -translate-y-1/2 text-muted"
         />
         <Input
           type="search"
-          aria-label="Search"
-          placeholder="Search entries…"
-          class="w-full pl-8"
+          aria-label={t("common.search")}
+          placeholder={t("entryPicker.searchEntries")}
+          class="w-full ps-8"
           value={text()}
           onValueChange={setText}
         />
@@ -155,14 +157,19 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
             fallback={
               <EmptyState
                 icon="search"
-                title="No entries found"
+                title={t("entryPicker.noEntriesFound")}
                 description={
-                  query() ? "Try another search." : "There are no entries to choose yet."
+                  query()
+                    ? t("entryPicker.tryAnotherSearch")
+                    : t("entryPicker.thereAreNoEntriesToChoose")
                 }
               />
             }
           >
-            <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Entries">
+            <ul
+              class="m-0 flex list-none flex-col divide-y divide-line p-0"
+              aria-label={t("common.entries")}
+            >
               <For each={available()}>
                 {(entry) => {
                   const isChecked = () => checked().includes(entry.id);
@@ -172,7 +179,7 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
                         type="button"
                         aria-pressed={props.multiple ? (isChecked() ? "true" : "false") : undefined}
                         onClick={() => (props.multiple ? toggle(entry.id) : choose([entry.id]))}
-                        class={`flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm transition-colors hover:bg-canvas ${
+                        class={`flex w-full items-center gap-3 px-5 py-2.5 text-start text-sm transition-colors hover:bg-canvas ${
                           isChecked() ? "bg-brand-soft" : ""
                         }`}
                       >
@@ -200,13 +207,18 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
                         <span class="min-w-0 flex-1">
                           <span
                             class="block truncate font-medium"
-                            title={entry.title ?? "Untitled"}
+                            title={entry.title ?? t("common.untitled")}
                           >
-                            {entry.title ?? "Untitled"}
+                            {entry.title ?? t("common.untitled")}
                           </span>
                           <span class="block text-xs text-muted">
-                            {modelName(entry.modelApiId)} · edited{" "}
-                            <RelativeTime time={entry.updatedAt} />
+                            <Trans
+                              message="entryPicker.edited"
+                              values={{
+                                model: modelName(entry.modelApiId),
+                                relativeTime: <RelativeTime time={entry.updatedAt} />,
+                              }}
+                            />
                           </span>
                         </span>
                         <SummaryStatus entry={entry} />
@@ -221,16 +233,18 @@ function PickerBody(props: Parameters<typeof EntryPicker>[0]) {
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
         <Show when={props.multiple && checked().length > 0}>
-          <span class="mr-auto text-xs text-muted">{checked().length} selected</span>
+          <span class="me-auto text-xs text-muted">
+            {t("entryPicker.selected", { count: checked().length })}
+          </span>
         </Show>
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Show when={props.multiple}>
           <Button
             variant="solid"
             disabled={checked().length === 0}
             onClick={() => choose(checked())}
           >
-            {checked().length > 1 ? `Add ${checked().length} entries` : "Add entry"}
+            {t("entryPicker.addEntries", { count: checked().length })}
           </Button>
         </Show>
       </footer>

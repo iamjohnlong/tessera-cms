@@ -5,6 +5,8 @@ import type { FieldDef, ModelDef } from "@tessera/core";
 import { Button, Icon, IconButton, Skeleton } from "@tessera/ui";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { EntryDrawer } from "./EntryDrawer";
@@ -124,7 +126,11 @@ export function ReferenceField(props: {
                         when={summary()}
                         fallback={
                           <span class="min-w-0 flex-1 text-muted">
-                            Missing entry <code class="text-xs">{id}</code>
+                            <Trans
+                              message="referenceField.missingEntry"
+                              values={{ id }}
+                              tags={{ code: (children) => <code class="text-xs">{children}</code> }}
+                            />
                           </span>
                         }
                       >
@@ -133,9 +139,9 @@ export function ReferenceField(props: {
                             <span class="min-w-0 flex-1">
                               <span
                                 class="block truncate font-medium"
-                                title={entry().title ?? "Untitled"}
+                                title={entry().title ?? t("common.untitled")}
                               >
-                                {entry().title ?? "Untitled"}
+                                {entry().title ?? t("common.untitled")}
                               </span>
                               <span class="block text-xs text-muted">
                                 {modelName(entry().modelApiId)}
@@ -146,7 +152,9 @@ export function ReferenceField(props: {
                               icon="pencil"
                               variant="ghost"
                               size="sm"
-                              label={`Edit ${entry().title ?? "entry"}`}
+                              label={t("referenceField.edit", {
+                                title: entry().title ?? t("common.entry"),
+                              })}
                               onClick={() => {
                                 const model = workspace().snapshot.models.find(
                                   (candidate) => candidate.apiId === entry().modelApiId,
@@ -163,7 +171,7 @@ export function ReferenceField(props: {
                             icon="arrowUp"
                             variant="ghost"
                             size="sm"
-                            label="Move up"
+                            label={t("common.moveUp")}
                             disabled={index() === 0}
                             onClick={() => move(index(), -1)}
                           />
@@ -171,7 +179,7 @@ export function ReferenceField(props: {
                             icon="arrowDown"
                             variant="ghost"
                             size="sm"
-                            label="Move down"
+                            label={t("common.moveDown")}
                             disabled={index() === ids().length - 1}
                             onClick={() => move(index(), 1)}
                           />
@@ -181,7 +189,9 @@ export function ReferenceField(props: {
                         icon="x"
                         variant="ghost"
                         size="sm"
-                        label={`Remove ${summary()?.title ?? "entry"}`}
+                        label={t("referenceField.remove", {
+                          title: summary()?.title ?? t("common.entry"),
+                        })}
                         onClick={() => setIds(ids().filter((_, i) => i !== index()))}
                       />
                     </li>
@@ -199,7 +209,9 @@ export function ReferenceField(props: {
           >
             <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
               <Icon name="link" class="size-3.5" />
-              {props.field.list ? "Add existing" : "Choose existing"}
+              {props.field.list
+                ? t("referenceField.addExisting")
+                : t("referenceField.chooseExisting")}
             </Button>
             <Show
               when={allowedModels().length > 1}
@@ -212,7 +224,7 @@ export function ReferenceField(props: {
                       onClick={() => setEditing({ model: model(), entryId: null })}
                     >
                       <Icon name="plus" class="size-3.5" />
-                      Create {model().displayName}
+                      {t("referenceField.create", { displayName: model().displayName })}
                     </Button>
                   )}
                 </Show>
@@ -226,7 +238,7 @@ export function ReferenceField(props: {
               >
                 <MenuTrigger data-variant="ghost" data-size="sm">
                   <Icon name="plus" class="size-3.5" />
-                  Create new
+                  {t("referenceField.createNew")}
                 </MenuTrigger>
                 <MenuContent align="start">
                   <For each={allowedModels()}>
@@ -236,7 +248,7 @@ export function ReferenceField(props: {
               </Menu>
             </Show>
             <Show when={ids().length === 0}>
-              <span class="ml-auto text-xs text-muted">Nothing linked yet</span>
+              <span class="ms-auto text-xs text-muted">{t("referenceField.nothingLinkedYet")}</span>
             </Show>
           </div>
         </Show>
@@ -245,7 +257,7 @@ export function ReferenceField(props: {
       <EntryPicker
         open={picking()}
         onOpenChange={setPicking}
-        title={`Choose ${props.label}`}
+        title={t("referenceField.choose", { label: props.label })}
         modelIds={props.field.config?.allowedModelIds ?? []}
         locale={props.locale}
         multiple={props.field.list}

@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
+import { dateFormatter, formatDate, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { useWorkspace } from "~/lib/workspace";
 import { type AgendaItem, formatTime } from "./shared";
 
@@ -36,12 +38,13 @@ const DOT: Record<AgendaItem["status"], string> = {
   cancelled: "bg-zinc-400",
 };
 
-const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const dayHeadingFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
+const weekdayFormat = () => dateFormatter({ weekday: "short" });
+const dayHeadingFormat = () =>
+  dateFormatter({
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 
 /** One scheduled action or release on the calendar: a link to it, with its time and outcome dot. */
 function CalendarItem(props: { item: AgendaItem; class: string }) {
@@ -54,8 +57,12 @@ function CalendarItem(props: { item: AgendaItem; class: string }) {
           when={props.item.kind === "schedule" ? props.item.entry : undefined}
           fallback={
             <span class={`${props.class} text-muted italic`}>
-              <span class={`size-1.5 shrink-0 rounded-full ${DOT[props.item.status]}`} />
-              Deleted entry
+              <Trans
+                message="calendar.deletedEntry"
+                values={{
+                  span: <span class={`size-1.5 shrink-0 rounded-full ${DOT[props.item.status]}`} />,
+                }}
+              />
             </span>
           }
         >
@@ -69,15 +76,15 @@ function CalendarItem(props: { item: AgendaItem; class: string }) {
               }}
               search={{ env: workspace().environment.apiId }}
               class={props.class}
-              title={`${props.item.kind === "schedule" && props.item.action === "unpublish" ? "Unpublish" : "Publish"} ${entry().title ?? "Untitled"}, ${props.item.status}`}
+              title={`${props.item.kind === "schedule" && props.item.action === "unpublish" ? t("common.unpublish") : t("common.publish")} ${entry().title ?? t("common.untitled")}, ${props.item.status}`}
             >
               <span class={`size-1.5 shrink-0 rounded-full ${DOT[props.item.status]}`} />
               <span class="shrink-0 text-muted tabular-nums">{formatTime(props.item.runAt)}</span>
               <span class="truncate">
                 {props.item.kind === "schedule" && props.item.action === "unpublish"
-                  ? "Unpublish "
+                  ? t("calendar.unpublish")
                   : ""}
-                {entry().title ?? "Untitled"}
+                {entry().title ?? t("common.untitled")}
               </span>
             </Link>
           )}
@@ -90,7 +97,7 @@ function CalendarItem(props: { item: AgendaItem; class: string }) {
           params={{ slug: workspace().project.slug, releaseId: release().id }}
           search={{ env: workspace().environment.apiId }}
           class={props.class}
-          title={`Release ${release().name}, ${release().status}`}
+          title={t("calendar.release", { name: release().name, status: release().status })}
         >
           <span class={`size-1.5 shrink-0 rounded-full ${DOT[release().status]}`} />
           <span class="shrink-0 text-muted tabular-nums">{formatTime(release().runAt)}</span>
@@ -136,7 +143,7 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
         <For each={grid().days.slice(0, 7)}>
           {(day) => (
             <div class="border-b border-line px-2 py-1.5 text-[11px] font-medium text-muted uppercase">
-              {weekdayFormat.format(day)}
+              {weekdayFormat().format(day)}
             </div>
           )}
         </For>
@@ -145,14 +152,14 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
             const items = () => byDay().get(dayKey(day)) ?? [];
             return (
               <section
-                aria-label={day.toDateString()}
+                aria-label={formatDate(day, { dateStyle: "full" })}
                 class={`flex min-h-24 min-w-0 flex-col gap-0.5 border-line p-1 ${
-                  index() % 7 === 6 ? "" : "border-r"
+                  index() % 7 === 6 ? "" : "border-e"
                 } ${index() < grid().days.length - 7 ? "border-b" : ""} ${
                   day.getMonth() === props.month.getMonth() ? "" : "bg-canvas/60"
                 }`}
               >
-                <span class={`ml-auto ${dayNumberClass(day)}`}>{day.getDate()}</span>
+                <span class={`ms-auto ${dayNumberClass(day)}`}>{day.getDate()}</span>
                 <For each={items().slice(0, MAX_PER_DAY)}>
                   {(item) => (
                     <CalendarItem
@@ -163,7 +170,7 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
                 </For>
                 <Show when={items().length > MAX_PER_DAY}>
                   <span class="px-1 text-[11px] text-muted">
-                    +{items().length - MAX_PER_DAY} more
+                    {t("calendar.more", { value: items().length - MAX_PER_DAY })}
                   </span>
                 </Show>
               </section>
@@ -176,7 +183,7 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
           <For each={grid().days.slice(0, 7)}>
             {(day) => (
               <div class="pb-1 text-center text-[11px] font-medium text-muted uppercase">
-                {weekdayFormat.format(day)}
+                {weekdayFormat().format(day)}
               </div>
             )}
           </For>
@@ -186,7 +193,10 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
                 class="flex flex-col items-center gap-0.5 py-0.5"
                 title={
                   byDay().has(dayKey(day))
-                    ? `${day.toDateString()}: ${byDay().get(dayKey(day))?.length} scheduled`
+                    ? t("calendar.scheduled", {
+                        date: formatDate(day, { dateStyle: "full" }),
+                        count: byDay().get(dayKey(day))?.length,
+                      })
                     : undefined
                 }
               >
@@ -206,7 +216,7 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
           when={busyDays().length > 0}
           fallback={
             <p class="px-4 py-6 text-center text-[0.8125rem] text-muted">
-              Nothing scheduled this month.
+              {t("calendar.nothingScheduledThisMonth")}
             </p>
           }
         >
@@ -217,7 +227,7 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
                   <span
                     class={`px-1 text-xs font-medium ${dayKey(day) === today ? "text-brand" : "text-muted"}`}
                   >
-                    {dayHeadingFormat.format(day)}
+                    {dayHeadingFormat().format(day)}
                   </span>
                   <For each={byDay().get(dayKey(day)) ?? []}>
                     {(item) => (

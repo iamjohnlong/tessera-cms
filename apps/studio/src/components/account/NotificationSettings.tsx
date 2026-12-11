@@ -9,6 +9,8 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -22,30 +24,99 @@ type Channel = "inApp" | "email" | "off";
 type PreferencesChange = FunctionArgs<typeof api.notificationEmails.updatePreferences>;
 
 const KINDS: Record<string, { label: string; description: string }> = {
-  mention: { label: "Mentions", description: "Someone @mentions you in a comment or task." },
-  reply: { label: "Replies", description: "Someone replies in a comment thread you're in." },
-  workflow: {
-    label: "Workflow steps",
-    description: "An entry moves into a workflow step you act on.",
+  mention: {
+    get label() {
+      return t("notificationSettings.mentions");
+    },
+    get description() {
+      return t("notificationSettings.someoneMentionsYouInAComment");
+    },
   },
-  taskAssigned: { label: "Task assignments", description: "You're assigned a task." },
-  taskDue: { label: "Tasks due soon", description: "A task of yours is due within a day." },
-  taskOverdue: { label: "Overdue tasks", description: "A task of yours is past its due date." },
-  taskCompleted: { label: "Completed tasks", description: "A task you created is completed." },
+  reply: {
+    get label() {
+      return t("notificationSettings.replies");
+    },
+    get description() {
+      return t("notificationSettings.someoneRepliesInACommentThread");
+    },
+  },
+  workflow: {
+    get label() {
+      return t("notificationSettings.workflowSteps");
+    },
+    get description() {
+      return t("notificationSettings.anEntryMovesIntoAWorkflow");
+    },
+  },
+  taskAssigned: {
+    get label() {
+      return t("notificationSettings.taskAssignments");
+    },
+    get description() {
+      return t("notificationSettings.youreAssignedATask");
+    },
+  },
+  taskDue: {
+    get label() {
+      return t("notificationSettings.tasksDueSoon");
+    },
+    get description() {
+      return t("notificationSettings.aTaskOfYoursIsDue");
+    },
+  },
+  taskOverdue: {
+    get label() {
+      return t("notificationSettings.overdueTasks");
+    },
+    get description() {
+      return t("notificationSettings.aTaskOfYoursIsPast");
+    },
+  },
+  taskCompleted: {
+    get label() {
+      return t("notificationSettings.completedTasks");
+    },
+    get description() {
+      return t("notificationSettings.aTaskYouCreatedIsCompleted");
+    },
+  },
   publishFailed: {
-    label: "Failed scheduled publishing",
-    description: "A publish you scheduled, or a release you ran, failed.",
+    get label() {
+      return t("notificationSettings.failedScheduledPublishing");
+    },
+    get description() {
+      return t("notificationSettings.aPublishYouScheduledOrA");
+    },
   },
   aiBudget: {
-    label: "AI budget warnings",
-    description: "A project you own used 80% of its monthly AI budget.",
+    get label() {
+      return t("notificationSettings.aiBudgetWarnings");
+    },
+    get description() {
+      return t("notificationSettings.aProjectYouOwnUsed80");
+    },
   },
 };
 
 const CHANNELS: { value: Channel; label: string }[] = [
-  { value: "inApp", label: "In app" },
-  { value: "email", label: "Email" },
-  { value: "off", label: "Off" },
+  {
+    value: "inApp",
+    get label() {
+      return t("notificationSettings.inApp");
+    },
+  },
+  {
+    value: "email",
+    get label() {
+      return t("common.email");
+    },
+  },
+  {
+    value: "off",
+    get label() {
+      return t("common.off");
+    },
+  },
 ];
 
 export function NotificationSettings() {
@@ -54,7 +125,7 @@ export function NotificationSettings() {
 
   const save = (change: PreferencesChange) =>
     void update(change).catch((error) =>
-      toast("Couldn't save your notification settings", {
+      toast(t("notificationSettings.couldntSaveYourNotificationSettings"), {
         description: toAppError(error).message,
       }),
     );
@@ -62,8 +133,8 @@ export function NotificationSettings() {
   return (
     <Card
       id="notifications"
-      title="Notifications"
-      description="Choose where each kind of notification reaches you: in the app's bell, also by email, or not at all."
+      title={t("notificationSettings.notifications")}
+      description={t("notificationSettings.chooseWhereEachKindOfNotification")}
       flush
     >
       <Show when={!settings.data.emailConfigured}>
@@ -71,12 +142,11 @@ export function NotificationSettings() {
           role="note"
           class="mx-5 mt-4 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"
         >
-          Email isn't set up on this workspace, so notifications show in the app only. Your email
-          choices are kept and apply once an administrator sets it up.
+          {t("notificationSettings.emailIsntSetUpOnThis")}
         </p>
       </Show>
       <EmailAddress />
-      <ul class="divide-y divide-line" aria-label="Notification channels">
+      <ul class="divide-y divide-line" aria-label={t("notificationSettings.notificationChannels")}>
         <For each={settings.data.channels}>
           {(row) => {
             const kind = () => KINDS[row.kind] ?? { label: row.kind, description: "" };
@@ -87,7 +157,9 @@ export function NotificationSettings() {
                   <span class="text-xs text-muted">{kind().description}</span>
                 </span>
                 <SegmentedControl<Channel>
-                  aria-label={`Where ${kind().label.toLowerCase()} go`}
+                  aria-label={t("notificationSettings.whereGo", {
+                    label: kind().label.toLowerCase(),
+                  })}
                   value={row.channel}
                   onValueChange={(channel) =>
                     channel &&
@@ -112,8 +184,8 @@ export function NotificationSettings() {
       </ul>
       <div class="border-t border-line bg-canvas/60 px-5 py-4">
         <SwitchField
-          label="Daily digest"
-          description="Collect notification emails into one email a day (08:00 UTC) instead of sending each as it happens."
+          label={t("notificationSettings.dailyDigest")}
+          description={t("notificationSettings.collectNotificationEmailsIntoOneEmail")}
           checked={settings.data.digest}
           onCheckedChange={(digest) => save({ digest })}
         />
@@ -139,10 +211,10 @@ function EmailAddress() {
       setEditing(false);
       toast(
         outcome === "confirmationSent"
-          ? "Check your inbox to confirm the address"
+          ? t("notificationSettings.checkYourInboxToConfirmThe")
           : outcome === "set"
-            ? "Notification email updated"
-            : "Notification email reset",
+            ? t("notificationSettings.notificationEmailUpdated")
+            : t("notificationSettings.notificationEmailReset"),
       );
     } catch (cause) {
       setError(toAppError(cause).message);
@@ -161,13 +233,13 @@ function EmailAddress() {
               <Icon name="send" class="size-4 text-muted" />
             </span>
             <span class="flex min-w-52 flex-1 flex-col">
-              <span class="text-xs text-muted">Emails go to</span>
+              <span class="text-xs text-muted">{t("notificationSettings.emailsGoTo")}</span>
               <Show
                 when={settings.data.address}
                 fallback={
                   <Show when={!settings.data.pendingEmail}>
                     <span class="text-sm text-muted">
-                      No address yet. Add one, or connect a sign-in method with an email.
+                      {t("notificationSettings.noAddressYetAddOneOr")}
                     </span>
                   </Show>
                 }
@@ -178,7 +250,9 @@ function EmailAddress() {
                       {address().email}
                     </span>
                     <Badge tone={address().source === "custom" ? "success" : "neutral"}>
-                      {address().source === "custom" ? "Confirmed" : "From sign-in"}
+                      {address().source === "custom"
+                        ? t("notificationSettings.confirmed")
+                        : t("notificationSettings.fromSignIn")}
                     </Badge>
                   </span>
                 )}
@@ -186,7 +260,13 @@ function EmailAddress() {
               <Show when={settings.data.pendingEmail}>
                 {(pending) => (
                   <span class="text-xs text-muted">
-                    Waiting for you to confirm <span class="font-medium text-ink">{pending()}</span>
+                    <Trans
+                      message="notificationSettings.waitingForYouToConfirm"
+                      values={{ pending: pending() }}
+                      tags={{
+                        span: (children) => <span class="font-medium text-ink">{children}</span>,
+                      }}
+                    />
                   </span>
                 )}
               </Show>
@@ -199,7 +279,9 @@ function EmailAddress() {
                   disabled={busy()}
                   onClick={() => void submit(null)}
                 >
-                  {settings.data.signInEmails.length > 0 ? "Use sign-in email" : "Remove"}
+                  {settings.data.signInEmails.length > 0
+                    ? t("notificationSettings.useSignInEmail")
+                    : t("common.remove")}
                 </Button>
               </Show>
               <Button
@@ -211,7 +293,9 @@ function EmailAddress() {
                 }}
               >
                 <Icon name="pencil" class="size-3.5" />
-                {settings.data.address || settings.data.pendingEmail ? "Change" : "Add email"}
+                {settings.data.address || settings.data.pendingEmail
+                  ? t("common.change")
+                  : t("notificationSettings.addEmail")}
               </Button>
             </div>
           </div>
@@ -226,8 +310,8 @@ function EmailAddress() {
         >
           <div class="min-w-0 flex-1">
             <TextField
-              label="Notification email"
-              description="Another address than your sign-in's gets a confirmation link first."
+              label={t("notificationSettings.notificationEmail")}
+              description={t("notificationSettings.anotherAddressThanYourSignIns")}
               type="email"
               autocomplete="email"
               value={email()}
@@ -237,10 +321,10 @@ function EmailAddress() {
           </div>
           <div class="flex gap-2 sm:pb-5">
             <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="solid" disabled={busy() || !email().includes("@")}>
-              Save
+              {t("common.save")}
             </Button>
           </div>
         </form>

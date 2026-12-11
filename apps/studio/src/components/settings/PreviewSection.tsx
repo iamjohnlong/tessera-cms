@@ -16,6 +16,7 @@ import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -32,9 +33,12 @@ import {
   ViewOnlyBadge,
 } from "./parts";
 
-const PLACEHOLDER_HELP = `Use {apiId} for a field's value, plus ${Object.keys(PREVIEW_PLACEHOLDERS)
-  .map((name) => `{${name}}`)
-  .join(", ")}. Pass {token} to your site: it reads drafts.`;
+const placeholderHelp = () =>
+  t("previewSection.placeholderHelp", {
+    placeholders: Object.keys(PREVIEW_PLACEHOLDERS)
+      .map((name) => `{${name}}`)
+      .join(", "),
+  });
 
 /** Preview URLs per model, and the shared preview links that are still valid. */
 export function PreviewSection() {
@@ -55,66 +59,68 @@ export function PreviewSection() {
 
   const onRemove = async (previewUrlId: Id<"previewUrls">, name: string) => {
     const confirmed = await confirm({
-      title: `Remove ${name}?`,
-      description: "Editors won't see this preview any more.",
-      action: "Remove URL",
+      title: t("previewSection.remove", { name }),
+      description: t("previewSection.editorsWontSeeThisPreviewAny"),
+      action: t("previewSection.removeUrl"),
     });
     if (!confirmed) return;
     try {
       await removeUrl({ previewUrlId });
-      toast("Preview URL removed", { description: name });
+      toast(t("previewSection.previewUrlRemoved"), { description: name });
     } catch (error) {
-      toast("Couldn't remove the URL", { description: toAppError(error).message });
+      toast(t("previewSection.couldntRemoveTheUrl"), { description: toAppError(error).message });
     }
   };
 
   const onRevoke = async (tokenId: Id<"apiTokens">, name: string) => {
     const confirmed = await confirm({
-      title: `Revoke ${name}?`,
-      description: "The link stops working for everyone who has it.",
-      action: "Revoke link",
+      title: t("previewSection.revoke", { name }),
+      description: t("previewSection.theLinkStopsWorkingForEveryone"),
+      action: t("previewSection.revokeLink"),
     });
     if (!confirmed) return;
     try {
       await revokeLink({ tokenId });
-      toast("Preview link revoked", { description: name });
+      toast(t("previewSection.previewLinkRevoked"), { description: name });
     } catch (error) {
-      toast("Couldn't revoke the link", { description: toAppError(error).message });
+      toast(t("previewSection.couldntRevokeTheLink"), { description: toAppError(error).message });
     }
   };
 
   return (
     <SettingsSection
       id="previews"
-      title="Previews"
-      description="Where your site shows an entry. Editors see it next to the editor, with drafts."
+      title={t("previewSection.previews")}
+      description={t("previewSection.whereYourSiteShowsAnEntry")}
       actions={
         <Show when={canManage()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <PreviewUrlDrawer />
         </Show>
       }
     >
-      <Card title="Preview URLs" flush>
+      <Card title={t("previewSection.previewUrls")} flush>
         <Loading fallback={<RowsSkeleton />}>
           <Show
             when={urls.data.length > 0}
             fallback={
               <EmptyState
                 icon="eye"
-                title="No preview URLs yet"
-                description="Add one per model so editors see entries on your site, drafts included, right next to the editor."
+                title={t("previewSection.noPreviewUrlsYet")}
+                description={t("previewSection.addOnePerModelSoEditors")}
               />
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Preview URLs">
+              <table class={tableClasses.table} aria-label={t("previewSection.previewUrls")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Model</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Name</th>
+                    <th class={tableClasses.headCell}>{t("common.model")}</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                      {t("common.name")}
+                    </th>
                     <th class={tableClasses.headCell}>URL</th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -150,16 +156,20 @@ export function PreviewSection() {
                               <div class={REVEAL_ON_HOVER}>
                                 <PreviewUrlDrawer url={url} />
                               </div>
-                              <RowMenu label={`Actions for preview URL ${url.name}`}>
+                              <RowMenu
+                                label={t("previewSection.actionsForPreviewUrl", { name: url.name })}
+                              >
                                 <MenuItem
                                   destructive
-                                  aria-label={`Remove preview URL ${url.name}`}
+                                  aria-label={t("previewSection.removePreviewUrl", {
+                                    name: url.name,
+                                  })}
                                   onSelect={() => void onRemove(url._id, url.name)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="trash" class="size-4" />
                                   </MenuItemIcon>
-                                  Remove URL
+                                  {t("previewSection.removeUrl")}
                                 </MenuItem>
                               </RowMenu>
                             </div>
@@ -175,8 +185,8 @@ export function PreviewSection() {
         </Loading>
       </Card>
       <Card
-        title="Shared preview links"
-        description="Links that let people without an account preview drafts, until they expire."
+        title={t("previewSection.sharedPreviewLinks")}
+        description={t("previewSection.linksThatLetPeopleWithoutAn")}
         flush
       >
         <Loading fallback={<RowsSkeleton rows={2} />}>
@@ -185,21 +195,27 @@ export function PreviewSection() {
             fallback={
               <EmptyState
                 icon="link"
-                title="No active links"
-                description="Share one from an entry's preview. Links show up here until they expire or you revoke them."
+                title={t("previewSection.noActiveLinks")}
+                description={t("previewSection.shareOneFromAnEntrysPreview")}
               />
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Shared preview links">
+              <table class={tableClasses.table} aria-label={t("previewSection.sharedPreviewLinks")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Name</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Token</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Created</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Expires</th>
+                    <th class={tableClasses.headCell}>{t("common.name")}</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("common.token")}
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("common.created")}
+                    </th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                      {t("common.expires")}
+                    </th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -224,16 +240,22 @@ export function PreviewSection() {
                         <td class={`${tableClasses.cell} w-px`}>
                           <Show when={link.createdByMe || canManage()}>
                             <div class="flex justify-end">
-                              <RowMenu label={`Actions for preview link ${link.name}`}>
+                              <RowMenu
+                                label={t("previewSection.actionsForPreviewLink", {
+                                  name: link.name,
+                                })}
+                              >
                                 <MenuItem
                                   destructive
-                                  aria-label={`Revoke preview link ${link.name}`}
+                                  aria-label={t("previewSection.revokePreviewLink", {
+                                    name: link.name,
+                                  })}
                                   onSelect={() => void onRevoke(link._id, link.name)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="x" class="size-4" />
                                   </MenuItemIcon>
-                                  Revoke link
+                                  {t("previewSection.revokeLink")}
                                 </MenuItem>
                               </RowMenu>
                             </div>
@@ -272,7 +294,7 @@ function PreviewUrlDrawer(props: {
 
   const initialValues = (): PreviewUrlValues => ({
     modelId: props.url?.modelId ?? models()[0]?.id ?? "",
-    name: props.url?.name ?? "Website",
+    name: props.url?.name ?? t("previewSection.website"),
     template: props.url?.template ?? "",
   });
 
@@ -304,7 +326,10 @@ function PreviewUrlDrawer(props: {
             template: values.template,
           });
         }
-        toast(props.url ? "Preview URL saved" : "Preview URL added", { description: values.name });
+        toast(
+          props.url ? t("previewSection.previewUrlSaved") : t("previewSection.previewUrlAdded"),
+          { description: values.name },
+        );
         setOpen(false);
       } catch (cause) {
         const appError = toAppError(cause);
@@ -317,12 +342,18 @@ function PreviewUrlDrawer(props: {
 
   return (
     <FormDrawer
-      trigger={props.url ? "Edit" : "Add preview URL"}
-      triggerLabel={props.url ? `Edit preview URL ${props.url.name}` : undefined}
+      trigger={props.url ? t("common.edit") : t("previewSection.addPreviewUrl")}
+      triggerLabel={
+        props.url ? t("previewSection.editPreviewUrl", { name: props.url.name }) : undefined
+      }
       triggerVariant={props.url ? "ghost" : "solid"}
       triggerSize={props.url ? "sm" : "md"}
-      title={props.url ? `Edit ${props.url.name}` : "Add preview URL"}
-      description="Where your site shows an entry of this model, with drafts."
+      title={
+        props.url
+          ? t("previewSection.edit", { name: props.url.name })
+          : t("previewSection.addPreviewUrl")
+      }
+      description={t("previewSection.whereYourSiteShowsAnEntry2")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -333,12 +364,12 @@ function PreviewUrlDrawer(props: {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.url ? "Save URL" : "Add URL"}
+      submitLabel={props.url ? t("previewSection.saveUrl") : t("previewSection.addUrl")}
       submitting={form.isSubmitting()}
     >
       <Show when={!props.url}>
         <SelectField
-          label="Model"
+          label={t("common.model")}
           options={models().map((model) => ({ value: model.id, label: model.displayName }))}
           value={form.values().modelId}
           error={form.errors().modelId}
@@ -346,15 +377,15 @@ function PreviewUrlDrawer(props: {
         />
       </Show>
       <TextField
-        label="Name"
-        description="Shown when a model has several, like “Website” or “App”."
+        label={t("common.name")}
+        description={t("previewSection.shownWhenAModelHasSeveral")}
         value={form.values().name}
         error={form.errors().name}
         onValueChange={(value) => form.setValue("name", value)}
       />
       <TextAreaField
         label="URL"
-        description={PLACEHOLDER_HELP}
+        description={placeholderHelp()}
         rows={3}
         value={form.values().template}
         error={form.errors().template}

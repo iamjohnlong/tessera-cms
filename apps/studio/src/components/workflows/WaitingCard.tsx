@@ -3,6 +3,7 @@ import { Link } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import { Card, EmptyState, RelativeTime } from "@tessera/ui";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { StepPill, useWorkflows } from "./workflowParts";
@@ -28,7 +29,11 @@ function WaitingList() {
     convexQuery(api.workflows.waiting, { environmentId: workspace().environment._id }),
   );
   return (
-    <Card title="Waiting for you" description="Entries in a workflow step you can move on." flush>
+    <Card
+      title={t("waitingCard.waitingForYou")}
+      description={t("waitingCard.entriesInAWorkflowStepYou")}
+      flush
+    >
       <ul class="m-0 list-none divide-y divide-line p-0">
         <For
           each={waiting.data}
@@ -36,8 +41,8 @@ function WaitingList() {
             <li>
               <EmptyState
                 icon="inbox"
-                title="Nothing waiting"
-                description="Entries others move into a step you act on show up here."
+                title={t("waitingCard.nothingWaiting")}
+                description={t("waitingCard.entriesOthersMoveIntoAStep")}
               />
             </li>
           }
@@ -58,10 +63,10 @@ function WaitingList() {
                   }}
                   class={`truncate rounded-sm text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset ${item.entry.title ? "" : "text-muted italic"}`}
                 >
-                  {item.entry.title ?? "Untitled"}
+                  {item.entry.title ?? t("common.untitled")}
                 </Link>
                 <span class="truncate text-xs text-muted">
-                  {item.entry.modelName} · Move on to {item.next}
+                  {t("waitingCard.moveOnTo", { modelName: item.entry.modelName, next: item.next })}
                 </span>
               </div>
               <StepPill
@@ -72,7 +77,7 @@ function WaitingList() {
               />
               <RelativeTime
                 time={item.since}
-                class="hidden w-20 shrink-0 text-right text-xs text-muted sm:block"
+                class="hidden w-20 shrink-0 text-end text-xs text-muted sm:block"
               />
             </li>
           )}

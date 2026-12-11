@@ -2,19 +2,44 @@ import { useQuery } from "@tanstack/solid-query";
 import { convexQuery } from "@tessera/convex-solid";
 import { Badge, Card, Icon, RelativeTime } from "@tessera/ui";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 
 const PHASES: Record<string, string> = {
-  assets: "Copying assets",
-  entries: "Copying entries",
-  documents: "Copying content",
-  done: "Done",
+  get assets() {
+    return t("cloneProgress.copyingAssets");
+  },
+  get entries() {
+    return t("cloneProgress.copyingEntries");
+  },
+  get documents() {
+    return t("cloneProgress.copyingContent");
+  },
+  get done() {
+    return t("common.done");
+  },
 };
 
 const STATUS: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = {
-  running: { label: "Copying", tone: "neutral" },
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
+  running: {
+    get label() {
+      return t("cloneProgress.copying");
+    },
+    tone: "neutral",
+  },
+  done: {
+    get label() {
+      return t("common.done");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
 };
 
 /** How the clone that made `projectId` is going: overall, then per environment. */
@@ -31,10 +56,14 @@ export function CloneProgress(props: { projectId: Id<"projects">; compact?: bool
             <span class="text-muted">
               <Show
                 when={data().status === "running"}
-                fallback={`Cloned from ${data().sourceName ?? "a deleted project"}`}
+                fallback={t("cloneProgress.clonedFrom", {
+                  sourceName: data().sourceName ?? t("cloneProgress.aDeletedProject"),
+                })}
               >
-                Cloning {data().sourceName ?? "a deleted project"}
-                {data().includeContent ? " with its content" : ""}…
+                {t("cloneProgress.cloning", {
+                  sourceName: data().sourceName ?? t("cloneProgress.aDeletedProject"),
+                  value: data().includeContent ? t("cloneProgress.withItsContent") : "",
+                })}
               </Show>
             </span>
             <span class="font-medium tabular-nums">{Math.round(data().fraction * 100)}%</span>
@@ -42,7 +71,7 @@ export function CloneProgress(props: { projectId: Id<"projects">; compact?: bool
           <div
             class="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/8"
             role="progressbar"
-            aria-label="Clone progress"
+            aria-label={t("cloneProgress.cloneProgress")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(data().fraction * 100)}
@@ -53,7 +82,7 @@ export function CloneProgress(props: { projectId: Id<"projects">; compact?: bool
             />
           </div>
           <Show when={!props.compact}>
-            <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Environments">
+            <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("common.environments")}>
               <For each={data().environments}>
                 {(environment) => (
                   <li class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
@@ -65,8 +94,11 @@ export function CloneProgress(props: { projectId: Id<"projects">; compact?: bool
                         : (STATUS[environment.status]?.label ?? environment.status)}
                     </Badge>
                     <span class="text-xs text-muted tabular-nums">
-                      {environment.copied.entries} entries · {environment.copied.documents}{" "}
-                      documents · {environment.copied.assets} assets
+                      {t("cloneProgress.entriesDocumentsAssets", {
+                        entries: environment.copied.entries,
+                        documents: environment.copied.documents,
+                        assets: environment.copied.assets,
+                      })}
                     </span>
                     <Show when={environment.error}>
                       {(error) => (
@@ -79,7 +111,10 @@ export function CloneProgress(props: { projectId: Id<"projects">; compact?: bool
             </ul>
           </Show>
           <span class="text-xs text-muted">
-            Started <RelativeTime time={data().startedAt} />
+            <Trans
+              message="cloneProgress.started"
+              values={{ relativeTime: <RelativeTime time={data().startedAt} /> }}
+            />
           </span>
         </div>
       )}
@@ -95,8 +130,8 @@ export function CloneStatusCard(props: { projectId: Id<"projects"> }) {
   return (
     <Show when={progress.data && progress.data.status !== "done"}>
       <Card
-        title="Project clone"
-        description="Content keeps arriving in the background; you can work meanwhile."
+        title={t("cloneProgress.projectClone")}
+        description={t("cloneProgress.contentKeepsArrivingInTheBackground")}
       >
         <CloneProgress projectId={props.projectId} />
       </Card>

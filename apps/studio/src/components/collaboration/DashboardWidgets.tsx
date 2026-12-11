@@ -13,6 +13,8 @@ import {
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -24,14 +26,54 @@ import { useWorkspace } from "~/lib/workspace";
 
 /** The widgets a person can hide, in the order the menu lists them. */
 export const DASHBOARD_WIDGETS = [
-  { key: "tasks", label: "My tasks" },
-  { key: "waiting", label: "Waiting for you" },
-  { key: "recent", label: "Recently edited" },
-  { key: "activity", label: "Recent activity" },
-  { key: "upcoming", label: "Scheduled" },
-  { key: "translation", label: "Translation status" },
-  { key: "health", label: "Content health" },
-  { key: "quickActions", label: "Quick actions" },
+  {
+    key: "tasks",
+    get label() {
+      return t("common.myTasks");
+    },
+  },
+  {
+    key: "waiting",
+    get label() {
+      return t("dashboardWidgets.waitingForYou");
+    },
+  },
+  {
+    key: "recent",
+    get label() {
+      return t("dashboardWidgets.recentlyEdited");
+    },
+  },
+  {
+    key: "activity",
+    get label() {
+      return t("dashboardWidgets.recentActivity");
+    },
+  },
+  {
+    key: "upcoming",
+    get label() {
+      return t("common.scheduled");
+    },
+  },
+  {
+    key: "translation",
+    get label() {
+      return t("dashboardWidgets.translationStatus");
+    },
+  },
+  {
+    key: "health",
+    get label() {
+      return t("dashboardWidgets.contentHealth");
+    },
+  },
+  {
+    key: "quickActions",
+    get label() {
+      return t("dashboardWidgets.quickActions");
+    },
+  },
 ] as const;
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number]["key"];
 
@@ -51,12 +93,16 @@ export function WidgetsMenu() {
   const setHidden = useConvexMutation(api.dashboardWidgets.setHidden);
   return (
     <Menu>
-      <MenuTrigger data-icon-only="" aria-label="Customize dashboard" title="Customize dashboard">
+      <MenuTrigger
+        data-icon-only=""
+        aria-label={t("dashboardWidgets.customizeDashboard")}
+        title={t("dashboardWidgets.customizeDashboard")}
+      >
         <Icon name="layoutGrid" />
       </MenuTrigger>
       <MenuContent align="end" class="min-w-52">
         <MenuGroup>
-          <MenuGroupLabel>Show on this dashboard</MenuGroupLabel>
+          <MenuGroupLabel>{t("dashboardWidgets.showOnThisDashboard")}</MenuGroupLabel>
           <For each={DASHBOARD_WIDGETS}>
             {(widget) => (
               <MenuCheckboxItem
@@ -68,7 +114,7 @@ export function WidgetsMenu() {
                     widget: widget.key,
                     hidden: checked !== true,
                   }).catch((error) =>
-                    toast("Couldn't save your dashboard", {
+                    toast(t("dashboardWidgets.couldntSaveYourDashboard"), {
                       description: toAppError(error).message,
                     }),
                   )
@@ -105,22 +151,30 @@ export function TranslationStatusCard() {
     <Loading fallback={<Skeleton class="h-40 rounded-xl" />}>
       <Show when={status.data.locales.length > 0}>
         <Card
-          title="Translation status"
-          description={`${
-            status.data.models.length > 2
-              ? `${status.data.models.length} models with localized fields`
-              : status.data.models.map((model) => model.displayName).join(" and ")
-          }, compared with ${
-            workspace().environment.locales.find(
-              (l) => l.code === workspace().environment.defaultLocale,
-            )?.displayName ?? workspace().environment.defaultLocale
-          }.`}
+          title={t("dashboardWidgets.translationStatus")}
+          description={t("dashboardWidgets.comparedWith", {
+            value:
+              status.data.models.length > 2
+                ? t("dashboardWidgets.modelsWithLocalizedFields", {
+                    count: status.data.models.length,
+                  })
+                : status.data.models.map((model) => model.displayName).join(t("common.and")),
+            displayName:
+              workspace().environment.locales.find(
+                (l) => l.code === workspace().environment.defaultLocale,
+              )?.displayName ?? workspace().environment.defaultLocale,
+          })}
         >
           <Show
             when={status.data.sampled > 0}
-            fallback={<p class="m-0 text-xs text-muted">No entries to translate yet.</p>}
+            fallback={
+              <p class="m-0 text-xs text-muted">{t("dashboardWidgets.noEntriesToTranslateYet")}</p>
+            }
           >
-            <ul class="m-0 flex list-none flex-col gap-4 p-0" aria-label="Translation status">
+            <ul
+              class="m-0 flex list-none flex-col gap-4 p-0"
+              aria-label={t("dashboardWidgets.translationStatus")}
+            >
               <For each={status.data.locales}>
                 {(locale) => {
                   const fresh = () => locale.translated - locale.outdated;
@@ -129,13 +183,20 @@ export function TranslationStatusCard() {
                       <div class="flex items-baseline justify-between gap-2 text-[0.8125rem]">
                         <span class="font-medium">{locale.displayName}</span>
                         <span class="text-xs text-muted tabular-nums">
-                          {Math.round(percent(locale.translated))}% translated
+                          {t("dashboardWidgets.translated", {
+                            value: Math.round(percent(locale.translated)),
+                          })}
                         </span>
                       </div>
                       <div
                         class="flex h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/8"
                         role="img"
-                        aria-label={`${locale.displayName}: ${fresh()} up to date, ${locale.outdated} outdated, ${locale.missing} missing`}
+                        aria-label={t("dashboardWidgets.upToDateOutdatedMissing", {
+                          displayName: locale.displayName,
+                          fresh: fresh(),
+                          outdated: locale.outdated,
+                          missing: locale.missing,
+                        })}
                       >
                         <span class="bg-emerald-500" style={{ width: `${percent(fresh())}%` }} />
                         <span
@@ -145,19 +206,46 @@ export function TranslationStatusCard() {
                       </div>
                       <div class="flex gap-3 text-xs text-muted">
                         <span class="inline-flex items-center gap-1">
-                          <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                          {fresh()} up to date
-                        </span>
-                        <span class="inline-flex items-center gap-1">
-                          <span class="size-1.5 rounded-full bg-amber-400" aria-hidden="true" />
-                          {locale.outdated} outdated
-                        </span>
-                        <span class="inline-flex items-center gap-1">
-                          <span
-                            class="size-1.5 rounded-full bg-zinc-300 dark:bg-zinc-600"
-                            aria-hidden="true"
+                          <Trans
+                            message="dashboardWidgets.upToDate"
+                            values={{
+                              span: (
+                                <span
+                                  class="size-1.5 rounded-full bg-emerald-500"
+                                  aria-hidden="true"
+                                />
+                              ),
+                              fresh: fresh(),
+                            }}
                           />
-                          {locale.missing} missing
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                          <Trans
+                            message="dashboardWidgets.outdated"
+                            values={{
+                              span: (
+                                <span
+                                  class="size-1.5 rounded-full bg-amber-400"
+                                  aria-hidden="true"
+                                />
+                              ),
+                              outdated: locale.outdated,
+                            }}
+                          />
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                          <Trans
+                            message="dashboardWidgets.missing"
+                            values={{
+                              span: (
+                                <span
+                                  class="size-1.5 rounded-full bg-zinc-300 dark:bg-zinc-600"
+                                  aria-hidden="true"
+                                />
+                              ),
+                              missing: locale.missing,
+                            }}
+                          />
                         </span>
                       </div>
                     </li>
@@ -167,8 +255,10 @@ export function TranslationStatusCard() {
             </ul>
             <Show when={status.data.sampled < status.data.total}>
               <p class="m-0 mt-4 text-xs text-muted">
-                Based on the {status.data.sampled} most recently edited of{" "}
-                {status.data.total >= 500 ? "500+" : status.data.total} entries.
+                {t("dashboardWidgets.basedOnTheMostRecentlyEdited", {
+                  sampled: status.data.sampled,
+                  value: status.data.total >= 500 ? "500+" : status.data.total,
+                })}
               </p>
             </Show>
           </Show>
@@ -193,23 +283,31 @@ export function ContentHealthCard() {
   const ROW =
     "flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 -mx-2 text-[0.8125rem] transition-colors hover:bg-canvas";
   return (
-    <Card title="Content health" description="What needs attention in this environment.">
+    <Card
+      title={t("dashboardWidgets.contentHealth")}
+      description={t("dashboardWidgets.whatNeedsAttentionInThisEnvironment")}
+    >
       <Loading fallback={<Skeleton class="h-24" />}>
         <div class="flex flex-col gap-3">
           <Show
             when={health.data.run}
             fallback={
               <p class="m-0 text-xs text-muted">
-                Run the Content health agent from{" "}
-                <Link
-                  to="/projects/$slug/suggestions"
-                  params={{ slug: workspace().project.slug }}
-                  search={search()}
-                  class="link"
-                >
-                  Suggestions
-                </Link>{" "}
-                to find empty required fields, images without alt text and brand issues.
+                <Trans
+                  message="dashboardWidgets.runTheContentHealthAgentFrom"
+                  tags={{
+                    link: (children) => (
+                      <Link
+                        to="/projects/$slug/suggestions"
+                        params={{ slug: workspace().project.slug }}
+                        search={search()}
+                        class="link"
+                      >
+                        {children}
+                      </Link>
+                    ),
+                  }}
+                />
               </p>
             }
           >
@@ -222,17 +320,21 @@ export function ContentHealthCard() {
               >
                 <span class="flex items-center justify-between gap-3 text-[0.8125rem]">
                   <span class="font-medium">
-                    {run().open} open {run().open === 1 ? "finding" : "findings"}
+                    {t("dashboardWidgets.open", { open: run().open })}
                   </span>
                   <span class="flex gap-1">
                     <Show when={run().errors > 0}>
-                      <Badge tone="danger">{run().errors} errors</Badge>
+                      <Badge tone="danger">
+                        {t("dashboardWidgets.errors", { errors: run().errors })}
+                      </Badge>
                     </Show>
                     <Show when={run().warnings > 0}>
-                      <Badge tone="warning">{run().warnings} warnings</Badge>
+                      <Badge tone="warning">
+                        {t("dashboardWidgets.warnings", { warnings: run().warnings })}
+                      </Badge>
                     </Show>
                     <Show when={run().info > 0}>
-                      <Badge tone="info">{run().info} info</Badge>
+                      <Badge tone="info">{t("dashboardWidgets.info", { info: run().info })}</Badge>
                     </Show>
                   </span>
                 </span>
@@ -249,8 +351,11 @@ export function ContentHealthCard() {
                   </ul>
                 </Show>
                 <span class="text-xs text-muted">
-                  Latest run checked {run().processed} entries ·{" "}
-                  <span class="text-brand">Review in Suggestions</span>
+                  <Trans
+                    message="dashboardWidgets.latestRunCheckedEntriesReviewIn"
+                    values={{ processed: run().processed }}
+                    tags={{ span: (children) => <span class="text-brand">{children}</span> }}
+                  />
                 </span>
               </Link>
             )}
@@ -264,7 +369,7 @@ export function ContentHealthCard() {
             >
               <span class="flex items-center gap-2">
                 <Icon name="clock" class="size-3.5 text-muted" />
-                Overdue tasks
+                {t("dashboardWidgets.overdueTasks")}
               </span>
               <Badge tone={health.data.overdueTasks > 0 ? "danger" : "neutral"}>
                 {health.data.overdueTasks >= 500 ? "500+" : health.data.overdueTasks}
@@ -273,7 +378,7 @@ export function ContentHealthCard() {
             <div class={ROW}>
               <span class="flex items-center gap-2">
                 <Icon name="history" class="size-3.5 text-muted" />
-                Not edited for {health.data.stale.days}+ days
+                {t("dashboardWidgets.notEditedForDays", { days: health.data.stale.days })}
               </span>
               <Badge tone={health.data.stale.count > 0 ? "warning" : "neutral"}>
                 {health.data.stale.count >= 500 ? "500+" : health.data.stale.count}

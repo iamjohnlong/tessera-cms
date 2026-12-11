@@ -1,5 +1,6 @@
 import { Skeleton } from "@tessera/ui";
 import { For } from "solid-js";
+import { t } from "~/i18n";
 
 /** A small spinning ring, sized and coloured by its class (it inherits the text colour). */
 export function SpinnerIcon(props: { class?: string }) {
@@ -29,7 +30,7 @@ export function Spinner(props: { label?: string }) {
       role="status"
     >
       <SpinnerIcon class="size-4 text-brand" />
-      {props.label ?? "Loading…"}
+      {props.label ?? t("common.loading")}
     </div>
   );
 }
@@ -38,7 +39,7 @@ export function Spinner(props: { label?: string }) {
 export function ShellSkeleton(props: { label?: string }) {
   return (
     <div class="flex h-svh bg-canvas" role="status">
-      <span class="sr-only">{props.label ?? "Loading…"}</span>
+      <span class="sr-only">{props.label ?? t("common.loading")}</span>
       <div class="hidden w-60 shrink-0 flex-col gap-6 p-3 md:flex">
         <div class="flex items-center gap-2.5 px-1 py-0.5">
           <Skeleton class="size-8 rounded-lg opacity-25" />
@@ -63,11 +64,11 @@ export function ShellSkeleton(props: { label?: string }) {
           )}
         </For>
       </div>
-      <div class="flex min-w-0 flex-1 flex-col bg-surface md:my-2 md:mr-2 md:rounded-xl md:border md:border-line md:shadow-sm">
+      <div class="flex min-w-0 flex-1 flex-col bg-surface md:my-2 md:me-2 md:rounded-xl md:border md:border-line md:shadow-sm">
         <div class="flex h-12 shrink-0 items-center gap-3 border-b border-line px-4">
           <Skeleton class="size-5 rounded opacity-20" />
           <Skeleton class="h-3 w-36 opacity-20" />
-          <div class="ml-auto flex items-center gap-2">
+          <div class="ms-auto flex items-center gap-2">
             <Skeleton class="h-7 w-20 rounded-md opacity-15" />
             <Skeleton class="hidden h-7 w-52 rounded-md opacity-15 sm:block" />
             <Skeleton class="size-7 rounded-md opacity-15" />
@@ -84,7 +85,7 @@ export function ShellSkeleton(props: { label?: string }) {
                 <div class="flex items-center gap-4 border-b border-line px-4 py-3.5 last:border-b-0">
                   <Skeleton class="h-3 w-1/3 opacity-20" />
                   <Skeleton class="h-3 w-1/6 opacity-15" />
-                  <Skeleton class="ml-auto h-3 w-16 opacity-15" />
+                  <Skeleton class="ms-auto h-3 w-16 opacity-15" />
                 </div>
               )}
             </For>

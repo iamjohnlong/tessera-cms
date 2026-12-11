@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { Icon } from "@tessera/ui";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
 
 /** One step of the trail: a link while it's an ancestor, plain text for the current page. */
 export interface Crumb {
@@ -13,7 +14,7 @@ export interface Crumb {
 
 export function Breadcrumbs(props: { crumbs: Crumb[] }) {
   return (
-    <nav aria-label="Breadcrumb" class="min-w-0">
+    <nav aria-label={t("breadcrumbs.breadcrumb")} class="min-w-0">
       <ol class="flex min-w-0 items-center gap-1 text-[0.8125rem] text-muted">
         <For each={props.crumbs}>
           {(crumb, index) => (

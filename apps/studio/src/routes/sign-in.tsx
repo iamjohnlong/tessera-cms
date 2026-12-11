@@ -25,6 +25,8 @@ import {
 } from "~/components/auth/providers";
 import { SsoSignIn } from "~/components/auth/SsoSignIn";
 import { BrandLogo } from "~/components/branding/BrandLogo";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { DEFAULT_PRODUCT_NAME, productName, studioTheme } from "~/lib/branding";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -45,8 +47,11 @@ export const Route = createFileRoute("/sign-in")({
 });
 
 const credentialsSchema = z.object({
-  username: z.string().trim().min(3, "Use at least 3 characters"),
-  password: z.string().min(8, "Use at least 8 characters"),
+  username: z
+    .string()
+    .trim()
+    .min(3, { error: () => t("signIn.useAtLeast3Characters") }),
+  password: z.string().min(8, { error: () => t("signIn.useAtLeast8Characters") }),
 });
 
 type Mode = "signIn" | "signUp";
@@ -119,7 +124,7 @@ function SignInPage() {
     setFormError("");
     const username = form.values().username.trim();
     if (mode() === "signUp" && username.length < 3) {
-      setFormError("Pick a username (at least 3 characters) for your new account first.");
+      setFormError(t("signIn.pickAUsernameAtLeast3"));
       return;
     }
     setBusy("passkey");
@@ -163,26 +168,26 @@ function SignInPage() {
                 <TesseraMark class="size-8" />
               </BrandLogo>
               <span class="text-[0.9375rem] font-semibold tracking-tight">
-                {productName()} Studio
+                {t("signIn.studio", { productName: productName() })}
               </span>
             </span>
             <div class="flex flex-col gap-1.5">
               <h1 class="text-2xl font-semibold tracking-tight">
-                {mode() === "signIn" ? "Welcome back" : "Create your account"}
+                {mode() === "signIn" ? t("signIn.welcomeBack") : t("signIn.createYourAccount")}
               </h1>
               <p class="text-sm text-muted">
                 {invited()
-                  ? "Sign in, or create an account, to accept your invitation."
+                  ? t("signIn.signInOrCreateAnAccount")
                   : mode() === "signIn"
-                    ? "Sign in to your workspace to keep building."
-                    : "Pick a username and password to join this workspace."}
+                    ? t("signIn.signInToYourWorkspaceTo")
+                    : t("signIn.pickAUsernameAndPasswordTo")}
               </p>
             </div>
           </div>
           <Show when={invited()}>
             <p class="flex items-center gap-2.5 rounded-lg border border-indigo-200 bg-brand-soft px-3 py-2.5 text-[0.8125rem] text-indigo-800 dark:border-indigo-500/30 dark:text-indigo-200">
               <Icon name="send" class="size-4 shrink-0" />
-              You've been invited to a project.
+              {t("signIn.youveBeenInvitedToAProject")}
             </p>
           </Show>
           <div class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-6 shadow-sm">
@@ -194,7 +199,7 @@ function SignInPage() {
               }}
             >
               <SegmentedControl<Mode>
-                aria-label="Account"
+                aria-label={t("common.account")}
                 value={mode()}
                 onValueChange={(value) => {
                   if (!value) return;
@@ -203,11 +208,13 @@ function SignInPage() {
                 }}
               >
                 <SegmentedControlIndicator />
-                <SegmentedControlItem value="signIn">Sign in</SegmentedControlItem>
-                <SegmentedControlItem value="signUp">Create account</SegmentedControlItem>
+                <SegmentedControlItem value="signIn">{t("signIn.signIn")}</SegmentedControlItem>
+                <SegmentedControlItem value="signUp">
+                  {t("signIn.createAccount")}
+                </SegmentedControlItem>
               </SegmentedControl>
               <TextField
-                label="Username"
+                label={t("signIn.username")}
                 name="username"
                 autocomplete="username webauthn"
                 value={form.values().username}
@@ -215,7 +222,7 @@ function SignInPage() {
                 error={form.errors().username}
               />
               <PasswordField
-                label="Password"
+                label={t("signIn.password")}
                 name="password"
                 autocomplete={mode() === "signUp" ? "new-password" : "current-password"}
                 value={form.values().password}
@@ -235,20 +242,18 @@ function SignInPage() {
                 class="mt-1 w-full"
               >
                 {busy() === "redirect"
-                  ? "Checking…"
+                  ? t("signIn.checking")
                   : form.isSubmitting()
                     ? mode() === "signIn"
-                      ? "Signing in…"
-                      : "Creating account…"
+                      ? t("signIn.signingIn")
+                      : t("signIn.creatingAccount")
                     : mode() === "signIn"
-                      ? "Sign in"
-                      : "Create account"}
+                      ? t("signIn.signIn")
+                      : t("signIn.createAccount")}
               </Button>
             </form>
             <div class="flex items-center gap-3 text-xs text-muted" aria-hidden="true">
-              <span class="h-px flex-1 bg-line" />
-              or
-              <span class="h-px flex-1 bg-line" />
+              <Trans message="signIn.or" values={{ span: <span class="h-px flex-1 bg-line" /> }} />
             </div>
             <div class="flex flex-col gap-2">
               <Show when={passkeysSupported()}>
@@ -259,10 +264,10 @@ function SignInPage() {
                 >
                   <Icon name="key" class="size-4" />
                   {busy() === "passkey"
-                    ? "Waiting for your passkey…"
+                    ? t("signIn.waitingForYourPasskey")
                     : mode() === "signIn"
-                      ? "Sign in with a passkey"
-                      : "Create account with a passkey"}
+                      ? t("signIn.signInWithAPasskey")
+                      : t("signIn.createAccountWithAPasskey")}
                 </Button>
               </Show>
               <Loading fallback={null}>
@@ -276,8 +281,8 @@ function SignInPage() {
           </div>
           <p class="text-center text-xs text-muted">
             {productName() === DEFAULT_PRODUCT_NAME
-              ? "Tessera is open source and self-hosted. Your content stays on your own deployment."
-              : "Powered by Tessera: open source and self-hosted. Your content stays on your own deployment."}
+              ? t("signIn.tesseraIsOpenSourceAndSelf")
+              : t("signIn.poweredByTesseraOpenSourceAnd")}
           </p>
         </div>
       </div>
@@ -336,7 +341,7 @@ function OtherMethods(props: {
                 onClick={() => void continueWith(provider)}
               >
                 {provider.mark()}
-                <span class="sr-only">Continue with </span>
+                <span class="sr-only">{t("signIn.continueWith")}</span>
                 {provider.label}
               </Button>
             )}
@@ -358,7 +363,7 @@ function OtherMethods(props: {
               }}
             >
               <TextField
-                label="Email"
+                label={t("common.email")}
                 name="email"
                 type="email"
                 autocomplete="email"
@@ -372,7 +377,7 @@ function OtherMethods(props: {
                 disabled={props.disabled || sending() || !email().includes("@")}
               >
                 <Icon name="send" class="size-4" />
-                {sending() ? "Sending…" : "Email me a sign-in link"}
+                {sending() ? t("signIn.sending") : t("signIn.emailMeASignInLink")}
               </Button>
             </form>
           }
@@ -384,8 +389,11 @@ function OtherMethods(props: {
             >
               <Icon name="inbox" class="mt-0.5 size-4 shrink-0 text-brand" />
               <span>
-                Check <span class="font-medium">{address()}</span> for a sign-in link. It works for
-                10 minutes, in this browser only.
+                <Trans
+                  message="signIn.checkForASignInLink"
+                  values={{ address: address() }}
+                  tags={{ span: (children) => <span class="font-medium">{children}</span> }}
+                />
               </span>
             </p>
           )}
@@ -398,18 +406,30 @@ function OtherMethods(props: {
 const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "layers",
-    title: "Model anything",
-    text: "Schema changes are reviewable changesets, from the UI, code or Copilot.",
+    get title() {
+      return t("signIn.modelAnything");
+    },
+    get text() {
+      return t("signIn.schemaChangesAreReviewableChangesetsFrom");
+    },
   },
   {
     icon: "zap",
-    title: "Live by default",
-    text: "Edits, presence and previews update in real time.",
+    get title() {
+      return t("signIn.liveByDefault");
+    },
+    get text() {
+      return t("signIn.editsPresenceAndPreviewsUpdateIn");
+    },
   },
   {
     icon: "globe",
-    title: "Every feature, free",
-    text: "Unlimited locales, stages, environments and roles.",
+    get title() {
+      return t("signIn.everyFeatureFree");
+    },
+    get text() {
+      return t("signIn.unlimitedLocalesStagesEnvironmentsAndRoles");
+    },
   },
 ];
 
@@ -436,7 +456,7 @@ function BrandPanel() {
     };
   };
   return (
-    <aside class="relative hidden overflow-hidden border-r border-white/10 bg-zinc-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <aside class="relative hidden overflow-hidden border-e border-white/10 bg-zinc-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
       <div
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_40rem_at_0%_0%,rgb(99_102_241/0.45),transparent_60%),radial-gradient(40rem_30rem_at_100%_100%,rgb(168_85_247/0.35),transparent_60%)]"
@@ -453,17 +473,17 @@ function BrandPanel() {
         <span class="flex flex-col leading-tight">
           <span class="font-semibold tracking-tight">{productName()}</span>
           <span class="text-xs text-white/60" style={muted()}>
-            Studio
+            {t("common.studio")}
           </span>
         </span>
       </span>
       <div class="relative flex max-w-md flex-col gap-8">
         <div class="flex flex-col gap-3">
           <p class="text-[2rem] leading-tight font-semibold tracking-tight text-balance">
-            Structured content, composed piece by piece.
+            {t("signIn.structuredContentComposedPieceByPiece")}
           </p>
           <p class="text-[0.9375rem] text-white/65" style={muted()}>
-            The open-source headless CMS on Convex: GraphQL-native, real-time, and yours to host.
+            {t("signIn.theOpenSourceHeadlessCmsOn")}
           </p>
         </div>
         <ul class="flex flex-col gap-4">
@@ -487,7 +507,7 @@ function BrandPanel() {
         </ul>
       </div>
       <p class="relative text-xs text-white/45" style={muted()}>
-        MIT licensed · Built on Convex
+        {t("signIn.mitLicensedBuiltOnConvex")}
       </p>
     </aside>
   );

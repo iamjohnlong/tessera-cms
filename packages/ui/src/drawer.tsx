@@ -9,6 +9,7 @@ import {
   DrawerTrigger,
 } from "@ui-sdk/solid/drawer";
 import { Button } from "./display";
+import { uiStrings } from "./i18n";
 
 /**
  * A form in a sheet that slides in from the right: a trigger button, a fixed header and footer,
@@ -32,7 +33,7 @@ export function FormDrawer(props: {
   children: JSX.Element;
 }) {
   return (
-    <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+    <Drawer side="end" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DrawerTrigger
         data-variant={
           props.triggerVariant === "outline" ? undefined : (props.triggerVariant ?? "solid")
@@ -66,7 +67,7 @@ export function FormDrawer(props: {
               {props.children}
             </div>
             <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
-              <DrawerClose>Cancel</DrawerClose>
+              <DrawerClose>{uiStrings().cancel}</DrawerClose>
               <Button type="submit" variant="solid" disabled={props.submitting}>
                 {props.submitLabel}
               </Button>

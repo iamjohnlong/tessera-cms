@@ -14,6 +14,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
 import { SpinnerIcon } from "~/components/Spinner";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { cacheSummary, type HttpAnswer, type HttpRequest, type Pair, send } from "./model";
@@ -44,7 +46,7 @@ export function PanelHeader(props: { icon: IconName; title: string; children?: J
     <div class="flex h-9 shrink-0 items-center gap-2 border-b border-line bg-canvas/50 px-3">
       <Icon name={props.icon} class="size-3.5 shrink-0 text-muted" />
       <span class="shrink-0 text-xs font-medium">{props.title}</span>
-      <div class="ml-auto flex min-w-0 items-center gap-2">{props.children}</div>
+      <div class="ms-auto flex min-w-0 items-center gap-2">{props.children}</div>
     </div>
   );
 }
@@ -58,12 +60,18 @@ export function ResponsePanel(props: { run: Run | null }) {
         <div class="flex flex-1 items-center justify-center">
           <EmptyState
             icon="terminal"
-            title="Run a request to see its response"
-            description="The body, status, timing and caching headers show up here. As you, query results stay live; mutations run once."
+            title={t("response.runARequestToSeeIts")}
+            description={t("response.theBodyStatusTimingAndCaching")}
             action={
               <span class="flex items-center gap-1 text-xs text-muted">
-                Press <Kbd>{IS_MAC ? "⌘" : "Ctrl"}</Kbd>
-                <Kbd>↵</Kbd>
+                <Trans
+                  message="response.press"
+                  values={{ value: IS_MAC ? "⌘" : t("response.ctrl") }}
+                  tags={{
+                    kbd: (children) => <Kbd>{children}</Kbd>,
+                    kbd2: (children) => <Kbd>{children}</Kbd>,
+                  }}
+                />
               </span>
             }
           />
@@ -101,7 +109,7 @@ function Running() {
     <div class="flex flex-1 items-center justify-center">
       <span class="flex items-center gap-1.5 text-xs text-muted" role="status">
         <SpinnerIcon class="size-3.5 text-brand" />
-        Running…
+        {t("response.running")}
       </span>
     </div>
   );
@@ -153,7 +161,7 @@ function SessionQuery(props: { run: SessionRun }) {
       body={result.data}
       ms={ms()}
       errors={errorCount(result.data)}
-      note="Live: updates when the content it reads changes."
+      note={t("response.liveUpdatesWhenTheContentIt")}
       live
     />
   );
@@ -177,7 +185,7 @@ function SessionMutation(props: { run: SessionRun }) {
           body={result().body}
           ms={result().ms}
           errors={errorCount(result().body)}
-          note="Mutations run once, as you, with your permissions."
+          note={t("response.mutationsRunOnceAsYouWith")}
         />
       )}
     </Show>
@@ -194,8 +202,7 @@ function HttpResult(props: { run: Extract<Run, { transport: "http" }> }) {
       (answer) => setOutcome({ answer }),
       () =>
         setOutcome({
-          failure:
-            "The request didn't reach the API: the browser blocked it (a header the API doesn't accept cross-origin?) or the network failed.",
+          failure: t("response.theRequestDidntReachTheApi"),
         }),
     );
   });
@@ -206,7 +213,11 @@ function HttpResult(props: { run: Extract<Run, { transport: "http" }> }) {
           when={result().answer}
           fallback={
             <div class="flex flex-1 items-center justify-center">
-              <EmptyState icon="zap" title="No response" description={result().failure} />
+              <EmptyState
+                icon="zap"
+                title={t("response.noResponse")}
+                description={result().failure}
+              />
             </div>
           }
         >
@@ -275,14 +286,14 @@ function ResponseView(props: {
       <div class="flex h-9 shrink-0 items-center gap-2 border-b border-line bg-canvas/50 px-2">
         <Show when={props.headers}>
           <SegmentedControl<"body" | "headers">
-            aria-label="Response part"
+            aria-label={t("response.responsePart")}
             value={tab()}
             onValueChange={(next) => next && setTab(next)}
             data-size="sm"
           >
             <SegmentedControlIndicator />
-            <SegmentedControlItem value="body">Body</SegmentedControlItem>
-            <SegmentedControlItem value="headers">Headers</SegmentedControlItem>
+            <SegmentedControlItem value="body">{t("common.body")}</SegmentedControlItem>
+            <SegmentedControlItem value="headers">{t("common.headers")}</SegmentedControlItem>
           </SegmentedControl>
         </Show>
         <span
@@ -291,9 +302,11 @@ function ResponseView(props: {
         >
           {props.note}
         </span>
-        <div class="ml-auto flex shrink-0 items-center gap-2">
+        <div class="ms-auto flex shrink-0 items-center gap-2">
           <Show when={props.ms !== undefined}>
-            <span class="text-xs whitespace-nowrap text-muted tabular-nums">{props.ms} ms</span>
+            <span class="text-xs whitespace-nowrap text-muted tabular-nums">
+              {t("response.ms", { ms: props.ms })}
+            </span>
           </Show>
           <Show when={props.bytes !== undefined}>
             <span class="hidden text-xs whitespace-nowrap text-muted tabular-nums 2xl:inline">
@@ -307,11 +320,7 @@ function ResponseView(props: {
           </Show>
           <Show
             when={props.errors === 0}
-            fallback={
-              <Badge tone="danger">
-                {props.errors === 1 ? "1 error" : `${props.errors} errors`}
-              </Badge>
-            }
+            fallback={<Badge tone="danger">{t("response.errors", { count: props.errors })}</Badge>}
           >
             <Show when={props.live || props.status === undefined}>
               <Badge tone="success">
@@ -320,7 +329,7 @@ function ResponseView(props: {
                     <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
                     <span class="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
                   </span>
-                  Live
+                  {t("response.live")}
                 </Show>
               </Badge>
             </Show>
@@ -328,7 +337,7 @@ function ResponseView(props: {
           <div class={tab() === "body" ? "flex items-center" : "hidden"}>
             <IconButton
               icon="chevronsUpDown"
-              label="Collapse all"
+              label={t("response.collapseAll")}
               variant="ghost"
               size="sm"
               onClick={() => {
@@ -338,7 +347,7 @@ function ResponseView(props: {
             />
             <IconButton
               icon="list"
-              label="Expand all"
+              label={t("response.expandAll")}
               variant="ghost"
               size="sm"
               onClick={() => {
@@ -348,12 +357,12 @@ function ResponseView(props: {
             />
             <IconButton
               icon="copy"
-              label="Copy the response"
+              label={t("response.copyTheResponse")}
               variant="ghost"
               size="sm"
               onClick={() => {
                 void navigator.clipboard.writeText(pretty());
-                toast("Response copied");
+                toast(t("response.responseCopied"));
               }}
             />
           </div>
@@ -361,7 +370,7 @@ function ResponseView(props: {
       </div>
       <div class={tab() === "body" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
         <CodeEditor
-          label="Response"
+          label={t("common.response")}
           class="min-h-0 flex-1"
           readOnly
           value={pretty()}
@@ -376,7 +385,7 @@ function ResponseView(props: {
             {props.note}
           </p>
           <dl
-            aria-label="Response headers"
+            aria-label={t("response.responseHeaders")}
             class="m-0 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs"
           >
             <For each={headers()}>
@@ -393,7 +402,7 @@ function ResponseView(props: {
                       fallback={<span class="font-mono break-all">{header.value}</span>}
                     >
                       <ul
-                        aria-label="Surrogate keys"
+                        aria-label={t("response.surrogateKeys")}
                         class="m-0 flex list-none flex-wrap gap-1 p-0"
                       >
                         <For each={header.value.split(" ")}>
@@ -411,8 +420,7 @@ function ResponseView(props: {
             </For>
           </dl>
           <p class="m-0 mt-4 text-xs text-muted">
-            Browsers show scripts only the headers the API exposes cross-origin; cURL shows them
-            all.
+            {t("response.browsersShowScriptsOnlyTheHeaders")}
           </p>
         </div>
       </Show>

@@ -76,6 +76,8 @@ import {
 } from "~/components/playground/model";
 import { IS_MAC, PanelHeader, ResponsePanel, type Run } from "~/components/playground/Response";
 import { RestConsole, type RestSuggestion } from "~/components/playground/RestConsole";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -386,9 +388,9 @@ function PlaygroundPage() {
     endpoint() !== "rest"
       ? undefined
       : identity().kind === "session"
-        ? "Choose an API token or public access to load this environment's paths from its OpenAPI document."
+        ? t("playground.chooseAnApiTokenOrPublic")
         : openapi()?.failed
-          ? "The OpenAPI document didn't load for this identity."
+          ? t("playground.theOpenapiDocumentDidntLoadFor")
           : undefined;
 
   const operations = createMemo(() => (isGraphql(endpoint()) ? operationsOf(draft().query) : []));
@@ -417,9 +419,8 @@ function PlaygroundPage() {
           id,
           startedAt,
           transport: "refused",
-          title: "This API takes API tokens",
-          message:
-            "The Management and REST APIs don't take Studio sessions. Under Run as, choose API token and create a temporary one.",
+          title: t("playground.thisApiTakesApiTokens"),
+          message: t("playground.theManagementAndRestApisDont"),
         });
         return true;
       }
@@ -444,8 +445,8 @@ function PlaygroundPage() {
         id,
         startedAt,
         transport: "refused",
-        title: "The API's address isn't configured",
-        message: "Set VITE_CONVEX_SITE_URL so the Studio knows where the HTTP APIs are served.",
+        title: t("playground.theApisAddressIsntConfigured"),
+        message: t("playground.setViteConvexSiteUrlSo"),
       });
       return true;
     }
@@ -456,7 +457,7 @@ function PlaygroundPage() {
             id,
             startedAt,
             transport: "refused",
-            title: "The request isn't valid",
+            title: t("playground.theRequestIsntValid"),
             message: built.error,
           }
         : { id, startedAt, transport: "http", request: built.request, graphql: isGraphql(target) },
@@ -508,8 +509,8 @@ function PlaygroundPage() {
       const query = queries.find((candidate) => candidate._id === id);
       if (query) open(query.request, query._id);
       else {
-        toast("That saved query isn't available", {
-          description: "It was deleted, or it's personal to someone else.",
+        toast(t("playground.thatSavedQueryIsntAvailable"), {
+          description: t("playground.itWasDeletedOrItsPersonal"),
         });
       }
     },
@@ -529,8 +530,8 @@ function PlaygroundPage() {
       return true;
     }
     void update({ savedQueryId: current._id, request: currentRequest() }).then(
-      () => toast("Saved", { description: current.name }),
-      (cause) => toast("Couldn't save it", { description: toAppError(cause).message }),
+      () => toast(t("common.saved"), { description: current.name }),
+      (cause) => toast(t("playground.couldntSaveIt"), { description: toAppError(cause).message }),
     );
     return true;
   };
@@ -539,7 +540,7 @@ function PlaygroundPage() {
 
   const copy = (text: string, what: string) => {
     void navigator.clipboard.writeText(text);
-    toast(what, { description: "The token is $TESSERA_TOKEN, never the secret." });
+    toast(what, { description: t("playground.theTokenIsTesseraTokenNever") });
   };
   /** The request as HTTP for copies: a member's session becomes a token placeholder. */
   const copyable = () => {
@@ -549,7 +550,7 @@ function PlaygroundPage() {
       "$TESSERA_TOKEN",
     );
     if ("error" in built) {
-      toast("The request isn't valid", { description: built.error });
+      toast(t("playground.theRequestIsntValid"), { description: built.error });
       return null;
     }
     return built.request;
@@ -579,20 +580,20 @@ function PlaygroundPage() {
       }}
     >
       <PageHeader
-        title="API playground"
-        description="Run the Content and Management APIs as you, as an API token or as the public, and keep the queries worth keeping."
+        title={t("common.apiPlayground")}
+        description={t("playground.runTheContentAndManagementApis")}
         actions={
           <>
             <Menu>
-              <MenuTrigger data-size="sm" aria-label="Copy as" class="shrink-0">
+              <MenuTrigger data-size="sm" aria-label={t("playground.copyAs")} class="shrink-0">
                 <Icon name="copy" class="size-3.5" />
-                <span class="hidden sm:inline">Copy as</span>
+                <span class="hidden sm:inline">{t("playground.copyAs")}</span>
               </MenuTrigger>
               <MenuContent align="end" class="min-w-52">
                 <MenuItem
                   onSelect={() => {
                     const request = copyable();
-                    if (request) copy(curlOf(request), "cURL command copied");
+                    if (request) copy(curlOf(request), t("playground.curlCommandCopied"));
                   }}
                 >
                   <MenuItemIcon>
@@ -603,13 +604,13 @@ function PlaygroundPage() {
                 <MenuItem
                   onSelect={() => {
                     const request = copyable();
-                    if (request) copy(fetchCodeOf(request), "fetch code copied");
+                    if (request) copy(fetchCodeOf(request), t("playground.fetchCodeCopied"));
                   }}
                 >
                   <MenuItemIcon>
                     <Icon name="braces" class="size-4" />
                   </MenuItemIcon>
-                  JavaScript fetch
+                  {t("playground.javascriptFetch")}
                 </MenuItem>
                 <Show when={endpoint() === "content"}>
                   <MenuItem
@@ -631,18 +632,18 @@ function PlaygroundPage() {
             <div class="flex shrink-0 items-center">
               <Button
                 size="sm"
-                class="rounded-r-none"
+                class="rounded-e-none"
                 onClick={save}
                 aria-keyshortcuts={IS_MAC ? "Meta+S" : "Control+S"}
               >
                 <Icon name="star" class="size-3.5" />
-                Save
+                {t("common.save")}
               </Button>
               <Menu>
                 <MenuTrigger
                   data-size="sm"
-                  aria-label="More ways to save"
-                  class="-ml-px w-7 shrink-0 rounded-l-none px-0"
+                  aria-label={t("playground.moreWaysToSave")}
+                  class="-ms-px w-7 shrink-0 rounded-s-none px-0"
                 >
                   <Icon name="chevronDown" class="size-3.5" />
                 </MenuTrigger>
@@ -651,24 +652,24 @@ function PlaygroundPage() {
                     <MenuItemIcon>
                       <Icon name="plus" class="size-4" />
                     </MenuItemIcon>
-                    Save as a new query…
+                    {t("playground.saveAsANewQuery")}
                   </MenuItem>
                   <Show when={active()}>
                     {(current) => (
                       <MenuItem
                         onSelect={() => {
                           void navigator.clipboard.writeText(linkOf(current()));
-                          toast("Link copied", {
+                          toast(t("common.linkCopied"), {
                             description: current().shared
-                              ? "Anyone in the project can open it."
-                              : "Only you can open it: share the query to let others.",
+                              ? t("playground.anyoneInTheProjectCanOpen")
+                              : t("playground.onlyYouCanOpenItShare"),
                           });
                         }}
                       >
                         <MenuItemIcon>
                           <Icon name="link" class="size-4" />
                         </MenuItemIcon>
-                        Copy link
+                        {t("common.copyLink")}
                       </MenuItem>
                     )}
                   </Show>
@@ -677,8 +678,8 @@ function PlaygroundPage() {
                       disabled={!playground.data.canPersist}
                       title={
                         playground.data.canPersist
-                          ? "Register the query by its SHA-256, so clients can send its id"
-                          : "Registering persisted queries takes the Change settings permission"
+                          ? t("playground.registerTheQueryByItsSha")
+                          : t("playground.registeringPersistedQueriesTakesTheChange")
                       }
                       onSelect={() =>
                         void persist({
@@ -688,13 +689,12 @@ function PlaygroundPage() {
                         }).then(
                           (hash) => {
                             void navigator.clipboard.writeText(hash);
-                            toast("Saved as a persisted query", {
-                              description:
-                                "Its id is copied. Manage it under Settings → Persisted queries.",
+                            toast(t("playground.savedAsAPersistedQuery"), {
+                              description: t("playground.itsIdIsCopiedManageIt"),
                             });
                           },
                           (cause) =>
-                            toast("Couldn't persist it", {
+                            toast(t("playground.couldntPersistIt"), {
                               description: toAppError(cause).message,
                             }),
                         )
@@ -703,7 +703,7 @@ function PlaygroundPage() {
                       <MenuItemIcon>
                         <Icon name="hash" class="size-4" />
                       </MenuItemIcon>
-                      Save as persisted query
+                      {t("playground.saveAsPersistedQuery")}
                     </MenuItem>
                   </Show>
                 </MenuContent>
@@ -713,12 +713,19 @@ function PlaygroundPage() {
               variant="solid"
               onClick={send}
               aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}
-              aria-label="Run"
+              aria-label={t("playground.run")}
             >
-              Run
-              <kbd class="ml-0.5 inline-flex h-5 items-center rounded bg-white/20 px-1 font-sans text-[11px] font-medium">
-                {IS_MAC ? "⌘↵" : "Ctrl ↵"}
-              </kbd>
+              <Trans
+                message="playground.run2"
+                values={{ value: IS_MAC ? "⌘↵" : t("playground.ctrl") }}
+                tags={{
+                  kbd: (children) => (
+                    <kbd class="ms-0.5 inline-flex h-5 items-center rounded bg-white/20 px-1 font-sans text-[11px] font-medium">
+                      {children}
+                    </kbd>
+                  ),
+                }}
+              />
             </Button>
           </>
         }
@@ -727,7 +734,9 @@ function PlaygroundPage() {
         <IconButton
           icon="panelLeft"
           label={
-            libraryOpen() ? "Hide saved queries and history" : "Show saved queries and history"
+            libraryOpen()
+              ? t("playground.hideSavedQueriesAndHistory")
+              : t("playground.showSavedQueriesAndHistory")
           }
           size="sm"
           class="hidden lg:inline-flex"
@@ -755,11 +764,13 @@ function PlaygroundPage() {
           }
         >
           <SegmentedControlIndicator />
-          <SegmentedControlItem value="content">Content</SegmentedControlItem>
-          <SegmentedControlItem value="management">Management</SegmentedControlItem>
+          <SegmentedControlItem value="content">{t("common.content")}</SegmentedControlItem>
+          <SegmentedControlItem value="management">
+            {t("playground.management")}
+          </SegmentedControlItem>
         </SegmentedControl>
         <SegmentedControl<"graphql" | "rest">
-          aria-label="Protocol"
+          aria-label={t("playground.protocol")}
           value={isGraphql(endpoint()) ? "graphql" : "rest"}
           onValueChange={(next) =>
             next &&
@@ -811,7 +822,7 @@ function PlaygroundPage() {
         }`}
       >
         <section
-          aria-label="Saved queries and history"
+          aria-label={t("playground.savedQueriesAndHistory")}
           class={`${PANEL_CLASS} order-last h-[26rem] lg:order-none lg:row-span-2 xl:row-span-1 ${libraryOpen() ? "" : "lg:hidden"}`}
         >
           <Library
@@ -831,7 +842,7 @@ function PlaygroundPage() {
             linkOf={linkOf}
           />
         </section>
-        <section aria-label="Request" class={PANEL_CLASS}>
+        <section aria-label={t("playground.request")} class={PANEL_CLASS}>
           {/* Keyed by the endpoint: each API has its own editors and undo history. */}
           <For each={[endpoint()]}>
             {(target) => (
@@ -839,11 +850,11 @@ function PlaygroundPage() {
                 when={isGraphql(target)}
                 fallback={
                   <>
-                    <PanelHeader icon="send" title="Request">
+                    <PanelHeader icon="send" title={t("playground.request")}>
                       <SavedName query={active()} dirty={dirty()} />
                       <IconButton
                         icon="alignLeft"
-                        label="Prettify"
+                        label={t("playground.prettify")}
                         variant="ghost"
                         size="sm"
                         onClick={tidy}
@@ -873,7 +884,7 @@ function PlaygroundPage() {
                     minSize="96px"
                     class="flex min-h-0 flex-col p-0"
                   >
-                    <PanelHeader icon="braces" title="Query">
+                    <PanelHeader icon="braces" title={t("common.query")}>
                       <SavedName query={active()} dirty={dirty()} />
                       <Show when={operations().length > 1}>
                         <Select<string>
@@ -881,11 +892,11 @@ function PlaygroundPage() {
                           onValueChange={(next) =>
                             typeof next === "string" && setOperationName(next || null)
                           }
-                          itemToLabel={(value) => value || "Unnamed operation"}
+                          itemToLabel={(value) => value || t("playground.unnamedOperation")}
                         >
                           <SelectTrigger
-                            aria-label="Operation to run"
-                            title="Operation to run"
+                            aria-label={t("playground.operationToRun")}
+                            title={t("playground.operationToRun")}
                             class="h-6 max-w-40 min-w-0 gap-1 px-1.5 text-xs"
                           >
                             <SelectValue class="min-w-0 truncate" />
@@ -895,7 +906,7 @@ function PlaygroundPage() {
                             <For each={operations()}>
                               {(operation) => (
                                 <SelectItem value={operation.name ?? ""}>
-                                  {operation.name ?? "Unnamed operation"}
+                                  {operation.name ?? t("playground.unnamedOperation")}
                                 </SelectItem>
                               )}
                             </For>
@@ -904,7 +915,7 @@ function PlaygroundPage() {
                       </Show>
                       <IconButton
                         icon="alignLeft"
-                        label="Prettify"
+                        label={t("playground.prettify")}
                         variant="ghost"
                         size="sm"
                         aria-keyshortcuts={IS_MAC ? "Shift+Meta+P" : "Shift+Control+P"}
@@ -912,7 +923,7 @@ function PlaygroundPage() {
                       />
                     </PanelHeader>
                     <CodeEditor
-                      label="Query"
+                      label={t("common.query")}
                       class="min-h-0 flex-1"
                       value={draft().query}
                       onChange={(query) => patchDraft({ query })}
@@ -932,7 +943,7 @@ function PlaygroundPage() {
                     />
                   </ResizablePanel>
                   <ResizableHandle
-                    aria-label="Resize the variables and headers pane"
+                    aria-label={t("playground.resizeTheVariablesAndHeadersPane")}
                     tabindex="0"
                     class="bg-line hover:bg-brand focus-visible:bg-brand data-[dragging]:bg-brand"
                   />
@@ -951,7 +962,7 @@ function PlaygroundPage() {
                         aria-pressed={editorTab() === "variables" ? "true" : "false"}
                         onClick={() => setEditorTab("variables")}
                       >
-                        Variables
+                        {t("playground.variables")}
                       </button>
                       <button
                         type="button"
@@ -959,9 +970,9 @@ function PlaygroundPage() {
                         aria-pressed={editorTab() === "headers" ? "true" : "false"}
                         onClick={() => setEditorTab("headers")}
                       >
-                        Headers
+                        {t("common.headers")}
                       </button>
-                      <span class="ml-auto text-xs text-muted">JSON</span>
+                      <span class="ms-auto text-xs text-muted">JSON</span>
                     </div>
                     <div
                       class={
@@ -969,7 +980,7 @@ function PlaygroundPage() {
                       }
                     >
                       <CodeEditor
-                        label="Variables"
+                        label={t("playground.variables")}
                         class="min-h-0 flex-1"
                         value={draft().variables}
                         onChange={(variables) => patchDraft({ variables })}
@@ -984,7 +995,7 @@ function PlaygroundPage() {
                       class={editorTab() === "headers" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
                     >
                       <CodeEditor
-                        label="Headers"
+                        label={t("common.headers")}
                         class="min-h-0 flex-1"
                         value={draft().headers}
                         onChange={(headers) => patchDraft({ headers })}
@@ -997,21 +1008,21 @@ function PlaygroundPage() {
             )}
           </For>
         </section>
-        <section aria-label="Response and docs" class={PANEL_CLASS}>
+        <section aria-label={t("playground.responseAndDocs")} class={PANEL_CLASS}>
           <div class="flex h-9 shrink-0 items-center gap-2 border-b border-line px-2">
             <SegmentedControl<"response" | "docs" | "schema">
-              aria-label="Right panel"
+              aria-label={t("playground.rightPanel")}
               value={panel()}
               onValueChange={(next) => next && setPanel(next)}
               data-size="sm"
               class="shrink-0"
             >
               <SegmentedControlIndicator />
-              <SegmentedControlItem value="response">Response</SegmentedControlItem>
-              <SegmentedControlItem value="docs">Docs</SegmentedControlItem>
-              <SegmentedControlItem value="schema">Schema</SegmentedControlItem>
+              <SegmentedControlItem value="response">{t("common.response")}</SegmentedControlItem>
+              <SegmentedControlItem value="docs">{t("playground.docs")}</SegmentedControlItem>
+              <SegmentedControlItem value="schema">{t("common.schema")}</SegmentedControlItem>
             </SegmentedControl>
-            <div class="ml-auto flex min-w-0 items-center gap-2">
+            <div class="ms-auto flex min-w-0 items-center gap-2">
               <Show when={panel() !== "response" && schema()}>
                 {(current) => (
                   <span class="hidden truncate text-xs text-muted 2xl:inline">
@@ -1019,7 +1030,7 @@ function PlaygroundPage() {
                       Object.keys(current().getTypeMap()).filter((name) => !name.startsWith("__"))
                         .length
                     }{" "}
-                    types
+                    {t("playground.types")}
                   </span>
                 )}
               </Show>
@@ -1036,7 +1047,7 @@ function PlaygroundPage() {
           </div>
           <div class={panel() === "schema" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
             <CodeEditor
-              label="Schema"
+              label={t("common.schema")}
               class="min-h-0 flex-1"
               readOnly
               value={sdl()}
@@ -1077,7 +1088,7 @@ function SavedName(props: { query: SavedQuery | null; dirty: boolean }) {
           <Icon name="star" class="size-3 shrink-0" />
           <span class="min-w-0 truncate">{query().name}</span>
           <Show when={props.dirty}>
-            <Badge tone="warning">Edited</Badge>
+            <Badge tone="warning">{t("playground.edited")}</Badge>
           </Show>
         </span>
       )}

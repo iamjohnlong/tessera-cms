@@ -13,6 +13,7 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Loading, onCleanup, Show } from "solid-js";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -40,9 +41,11 @@ export function RunAgentDialog(props: RunAgentProps) {
       <DialogBackdrop />
       <DialogContent class="w-full max-w-md gap-0 p-0">
         <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
-          <DialogTitle class="text-base font-semibold">Run an AI agent</DialogTitle>
+          <DialogTitle class="text-base font-semibold">
+            {t("runAgentDialog.runAnAiAgent")}
+          </DialogTitle>
           <DialogDescription class="text-[0.8125rem] text-muted">
-            The agent suggests changes; nothing is saved until you approve them in Suggestions.
+            {t("runAgentDialog.theAgentSuggestsChangesNothingIs")}
           </DialogDescription>
         </header>
         <Show when={props.open}>
@@ -113,7 +116,9 @@ function RunFormBody(props: RunAgentProps & { presets: AgentPresets }) {
         preset: agent.preset,
         target,
       });
-      toast(`${agent.name} is running`, { description: "Review its suggestions as they arrive." });
+      toast(t("runAgentDialog.isRunning", { name: agent.name }), {
+        description: t("runAgentDialog.reviewItsSuggestionsAsTheyArrive"),
+      });
       props.onOpenChange(false);
       void navigate({
         to: "/projects/$slug/suggestions/$runId",
@@ -138,7 +143,7 @@ function RunFormBody(props: RunAgentProps & { presets: AgentPresets }) {
       <div class="flex flex-col gap-4 border-y border-line px-5 py-4">
         <Show when={!props.modelApiId}>
           <SelectField
-            label="Model"
+            label={t("common.model")}
             options={models().map((candidate) => ({
               value: candidate.apiId,
               label: candidate.displayName,
@@ -155,13 +160,14 @@ function RunFormBody(props: RunAgentProps & { presets: AgentPresets }) {
           when={usable().length > 0}
           fallback={
             <p class="m-0 text-[0.8125rem] text-muted">
-              No agent works on {model()?.displayName ?? "this model"} yet. Turn agents on and
-              choose their fields in Settings → AI agents.
+              {t("runAgentDialog.noAgentWorksOnYetTurn", {
+                displayName: model()?.displayName ?? t("runAgentDialog.thisModel"),
+              })}
             </p>
           }
         >
           <SelectField
-            label="Agent"
+            label={t("runAgentDialog.agent")}
             options={usable().map((candidate) => ({
               value: candidate.preset,
               label: candidate.name,
@@ -173,40 +179,42 @@ function RunFormBody(props: RunAgentProps & { presets: AgentPresets }) {
             {(agent) => <p class="m-0 -mt-2 text-xs text-muted">{agent().description}</p>}
           </Show>
           <SelectField
-            label="Run on"
+            label={t("runAgentDialog.runOn")}
             options={[
               ...(props.entryIds.length > 0
                 ? [
                     {
                       value: "selected",
-                      label:
-                        props.entryIds.length === 1
-                          ? "This entry"
-                          : `${props.entryIds.length} selected entries`,
+                      label: t("runAgentDialog.selectedEntries", { count: props.entryIds.length }),
                     },
                   ]
                 : []),
-              { value: "model", label: `All ${model()?.displayName ?? ""} entries` },
+              {
+                value: "model",
+                label: t("runAgentDialog.allEntries", { displayName: model()?.displayName ?? "" }),
+              },
               ...(views.data ?? []).map((view) => ({
                 value: view._id,
-                label: `View: ${view.name}`,
+                label: t("runAgentDialog.view", { name: view.name }),
               })),
             ]}
             value={scope()}
             onValueChange={(value) => value && setScope(value)}
           />
           <p class="m-0 -mt-2 text-xs text-muted">
-            At most {MAX_RUN_ENTRIES} entries per run.
-            {chosen()?.usesAi ? " Uses AI tokens from the project's budget." : ""}
+            {t("runAgentDialog.atMostEntriesPerRun", {
+              maxRunEntries: MAX_RUN_ENTRIES,
+              value: chosen()?.usesAi ? t("runAgentDialog.usesAiTokensFromTheProjects") : "",
+            })}
           </p>
         </Show>
         <Show when={error()}>{(current) => <AiLimitNotice error={current()} />}</Show>
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button type="submit" variant="solid" disabled={busy() || !chosen()}>
           <Icon name="sparkles" />
-          Run agent
+          {t("runAgentDialog.runAgent")}
         </Button>
       </footer>
     </form>
@@ -224,7 +232,7 @@ export function RunAgentButton(props: {
     <>
       <Button variant="ghost" size="sm" disabled={props.disabled} onClick={() => setOpen(true)}>
         <Icon name="sparkles" class="size-3.5" />
-        Run agent…
+        {t("runAgentDialog.runAgent2")}
       </Button>
       <RunAgentDialog
         open={open()}

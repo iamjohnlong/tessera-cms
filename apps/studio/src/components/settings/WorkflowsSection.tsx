@@ -18,9 +18,11 @@ import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { StageDot } from "~/components/stages/stageParts";
 import { StepPill, type Workflow, type WorkflowStep } from "~/components/workflows/workflowParts";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import {
   type Confirmation,
@@ -35,14 +37,54 @@ import {
 } from "./parts";
 
 const PALETTE: { color: string; name: string }[] = [
-  { color: "#64748b", name: "Slate" },
-  { color: "#2563eb", name: "Blue" },
-  { color: "#7c3aed", name: "Violet" },
-  { color: "#db2777", name: "Pink" },
-  { color: "#dc2626", name: "Red" },
-  { color: "#d97706", name: "Amber" },
-  { color: "#16a34a", name: "Green" },
-  { color: "#0d9488", name: "Teal" },
+  {
+    color: "#64748b",
+    get name() {
+      return t("workflowsSection.slate");
+    },
+  },
+  {
+    color: "#2563eb",
+    get name() {
+      return t("workflowsSection.blue");
+    },
+  },
+  {
+    color: "#7c3aed",
+    get name() {
+      return t("workflowsSection.violet");
+    },
+  },
+  {
+    color: "#db2777",
+    get name() {
+      return t("workflowsSection.pink");
+    },
+  },
+  {
+    color: "#dc2626",
+    get name() {
+      return t("workflowsSection.red");
+    },
+  },
+  {
+    color: "#d97706",
+    get name() {
+      return t("workflowsSection.amber");
+    },
+  },
+  {
+    color: "#16a34a",
+    get name() {
+      return t("workflowsSection.green");
+    },
+  },
+  {
+    color: "#0d9488",
+    get name() {
+      return t("workflowsSection.teal");
+    },
+  },
 ];
 
 /** The environment's review workflows: create them, edit their steps in order, delete them. */
@@ -55,8 +97,8 @@ export function WorkflowsSection() {
   return (
     <SettingsSection
       id="workflows"
-      title="Workflows"
-      description="Review steps that entries of some models move through before they go live. Each step says who may move entries into it and whether they can still be edited there; moving into a step can publish. Under a workflow, entries are published through its steps."
+      title={t("workflowsSection.workflows")}
+      description={t("workflowsSection.reviewStepsThatEntriesOfSome")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <WorkflowDrawer />
@@ -76,8 +118,8 @@ export function WorkflowsSection() {
             <Card flush>
               <EmptyState
                 icon="gitBranch"
-                title="No workflows"
-                description="Add one to have entries reviewed and approved before they're published."
+                title={t("workflowsSection.noWorkflows")}
+                description={t("workflowsSection.addOneToHaveEntriesReviewed")}
               />
             </Card>
           }
@@ -128,7 +170,9 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
       await update(updateArgs(props.workflow, steps));
       toast(done, { description: props.workflow.name });
     } catch (error) {
-      toast("Couldn't change the workflow", { description: toAppError(error).message });
+      toast(t("workflowsSection.couldntChangeTheWorkflow"), {
+        description: toAppError(error).message,
+      });
     }
   };
   const move = (index: number, by: -1 | 1) => {
@@ -136,14 +180,13 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
     const [step] = steps.splice(index, 1);
     if (!step) return;
     steps.splice(index + by, 0, step);
-    void saveSteps(steps, "Steps reordered");
+    void saveSteps(steps, t("workflowsSection.stepsReordered"));
   };
   const onDeleteStep = async (step: WorkflowStep) => {
     const confirmed = await confirm({
-      title: `Delete the step ${step.name}?`,
-      description:
-        "Entries in it go back to the first step. Steps that send entries back to it no longer do.",
-      action: "Delete step",
+      title: t("workflowsSection.deleteTheStep", { name: step.name }),
+      description: t("workflowsSection.entriesInItGoBackTo"),
+      action: t("workflowsSection.deleteStep"),
     });
     if (!confirmed) return;
     await saveSteps(
@@ -152,22 +195,23 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
         .map(({ returnToStepId, ...rest }) =>
           returnToStepId === step.id ? rest : { ...rest, returnToStepId },
         ),
-      "Step deleted",
+      t("workflowsSection.stepDeleted"),
     );
   };
   const onDelete = async () => {
     const confirmed = await confirm({
-      title: `Delete ${props.workflow.name}?`,
-      description:
-        "Its models publish directly again, and entries no longer have a step. Their workflow history stays.",
-      action: "Delete workflow",
+      title: t("workflowsSection.delete", { name: props.workflow.name }),
+      description: t("workflowsSection.itsModelsPublishDirectlyAgainAnd"),
+      action: t("workflowsSection.deleteWorkflow"),
     });
     if (!confirmed) return;
     try {
       await remove({ workflowId: props.workflow._id });
-      toast("Workflow deleted", { description: props.workflow.name });
+      toast(t("workflowsSection.workflowDeleted"), { description: props.workflow.name });
     } catch (error) {
-      toast("Couldn't delete the workflow", { description: toAppError(error).message });
+      toast(t("workflowsSection.couldntDeleteTheWorkflow"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -176,37 +220,44 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
       title={props.workflow.name}
       description={
         <>
-          {models() || "No models"}
+          {models() || t("workflowsSection.noModels")}
           <Show when={props.workflow.locales}>
             {(locales) => ` · ${locales().map(languageOf).join(", ")} only`}
           </Show>
-          <Show when={props.workflow.perLocale}>{" · Each locale moves on its own"}</Show>
+          <Show when={props.workflow.perLocale}>
+            {t("workflowsSection.eachLocaleMovesOnItsOwn")}
+          </Show>
           <Show when={props.workflow.overrideRoleKeys.length > 0}>
-            {` · ${roleNames(props.workflow.overrideRoleKeys).join(", ")} can override`}
+            {t("workflowsSection.canOverride", {
+              roleNames: roleNames(props.workflow.overrideRoleKeys).join(", "),
+            })}
           </Show>
         </>
       }
       actions={
         <Show when={props.canWrite}>
           <WorkflowDrawer workflow={props.workflow} />
-          <RowMenu label={`Actions for workflow ${props.workflow.name}`}>
+          <RowMenu label={t("workflowsSection.actionsForWorkflow", { name: props.workflow.name })}>
             <MenuItem
               destructive
-              aria-label={`Delete workflow ${props.workflow.name}`}
-              data-agent-confirm="Deletes the workflow; its models publish directly again"
+              aria-label={t("workflowsSection.deleteWorkflow2", { name: props.workflow.name })}
+              data-agent-confirm={t("workflowsSection.deletesTheWorkflowItsModelsPublish")}
               onSelect={() => void onDelete()}
             >
               <MenuItemIcon>
                 <Icon name="trash" class="size-4" />
               </MenuItemIcon>
-              Delete workflow
+              {t("workflowsSection.deleteWorkflow")}
             </MenuItem>
           </RowMenu>
         </Show>
       }
       flush
     >
-      <ol class="m-0 flex list-none flex-col p-0" aria-label={`Steps of ${props.workflow.name}`}>
+      <ol
+        class="m-0 flex list-none flex-col p-0"
+        aria-label={t("workflowsSection.stepsOf", { name: props.workflow.name })}
+      >
         <For each={props.workflow.steps}>
           {(step, index) => (
             <li class="group/row flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0">
@@ -222,17 +273,19 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
                     fallback={
                       <Badge tone="warning">
                         <Icon name="shield" class="size-3" />
-                        Locked
+                        {t("workflowsSection.locked")}
                       </Badge>
                     }
                   >
-                    <Badge>Editable</Badge>
+                    <Badge>{t("workflowsSection.editable")}</Badge>
                   </Show>
                   <Show when={step.locales}>
                     {(locales) => (
                       <Badge tone="info">
                         <Icon name="globe" class="size-3" />
-                        {locales().map(languageOf).join(", ")} only
+                        {t("workflowsSection.only", {
+                          locales: locales().map(languageOf).join(", "),
+                        })}
                       </Badge>
                     )}
                   </Show>
@@ -240,24 +293,24 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
                     {(stage) => (
                       <Badge tone="success">
                         <Icon name="send" class="size-3" />
-                        Publishes to {stageName(stage)}
+                        {t("workflowsSection.publishesTo", { stage: stageName(stage) })}
                       </Badge>
                     )}
                   </For>
                 </span>
                 <span class="truncate text-xs text-muted">
                   {step.roleKeys.length === 0 && step.tokenIds.length === 0
-                    ? "Anyone who can edit content moves entries here"
-                    : `${[
-                        ...roleNames(step.roleKeys),
-                        ...(step.tokenIds.length > 0
-                          ? [
-                              `${step.tokenIds.length} API token${step.tokenIds.length === 1 ? "" : "s"}`,
-                            ]
-                          : []),
-                      ].join(", ")} move entries here`}
+                    ? t("workflowsSection.anyoneWhoCanEditContentMoves")
+                    : t("workflowsSection.moveEntriesHere", {
+                        value: [
+                          ...roleNames(step.roleKeys),
+                          ...(step.tokenIds.length > 0
+                            ? [t("workflowsSection.api", { count: step.tokenIds.length })]
+                            : []),
+                        ].join(", "),
+                      })}
                   <Show when={stepName(step.returnToStepId)}>
-                    {(name) => ` · Sends back to ${name()}`}
+                    {(name) => t("workflowsSection.sendsBackTo", { name: name() })}
                   </Show>
                 </span>
               </div>
@@ -265,12 +318,12 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
                 <div class={`flex items-center gap-1 ${REVEAL_ON_HOVER}`}>
                   <StepDrawer workflow={props.workflow} step={step} index={index()} />
                 </div>
-                <RowMenu label={`Actions for step ${step.name}`}>
+                <RowMenu label={t("workflowsSection.actionsForStep", { name: step.name })}>
                   <MenuItem disabled={index() === 0} onSelect={() => move(index(), -1)}>
                     <MenuItemIcon>
                       <Icon name="arrowUp" class="size-4" />
                     </MenuItemIcon>
-                    Move up
+                    {t("common.moveUp")}
                   </MenuItem>
                   <MenuItem
                     disabled={index() === props.workflow.steps.length - 1}
@@ -279,19 +332,19 @@ function WorkflowCard(props: { workflow: Workflow; canWrite: boolean }) {
                     <MenuItemIcon>
                       <Icon name="arrowDown" class="size-4" />
                     </MenuItemIcon>
-                    Move down
+                    {t("common.moveDown")}
                   </MenuItem>
                   <MenuSeparator />
                   <MenuItem
                     destructive
                     disabled={props.workflow.steps.length <= 2}
-                    aria-label={`Delete step ${step.name}`}
+                    aria-label={t("workflowsSection.deleteStep2", { name: step.name })}
                     onSelect={() => void onDeleteStep(step)}
                   >
                     <MenuItemIcon>
                       <Icon name="trash" class="size-4" />
                     </MenuItemIcon>
-                    Delete step
+                    {t("workflowsSection.deleteStep")}
                   </MenuItem>
                 </RowMenu>
               </Show>
@@ -358,7 +411,12 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
         } else {
           await create({ environmentId: workspace().environment._id, ...values });
         }
-        toast(props.workflow ? "Workflow saved" : "Workflow added", { description: values.name });
+        toast(
+          props.workflow
+            ? t("workflowsSection.workflowSaved")
+            : t("workflowsSection.workflowAdded"),
+          { description: values.name },
+        );
         setOpen(false);
       } catch (cause) {
         const appError = toAppError(cause);
@@ -373,15 +431,23 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
 
   return (
     <FormDrawer
-      trigger={props.workflow ? "Edit" : "Add workflow"}
-      triggerLabel={props.workflow ? `Edit workflow ${props.workflow.name}` : undefined}
+      trigger={props.workflow ? t("common.edit") : t("workflowsSection.addWorkflow")}
+      triggerLabel={
+        props.workflow
+          ? t("workflowsSection.editWorkflow", { name: props.workflow.name })
+          : undefined
+      }
       triggerVariant={props.workflow ? "ghost" : "solid"}
       triggerSize={props.workflow ? "sm" : "md"}
-      title={props.workflow ? `Edit ${props.workflow.name}` : "Add workflow"}
+      title={
+        props.workflow
+          ? t("workflowsSection.edit", { name: props.workflow.name })
+          : t("workflowsSection.addWorkflow")
+      }
       description={
         props.workflow
-          ? "Its steps are edited in the list."
-          : "It starts with three steps, Draft → In review → Approved (which publishes); change them afterwards."
+          ? t("workflowsSection.itsStepsAreEditedInThe")
+          : t("workflowsSection.itStartsWithThreeStepsDraft")
       }
       open={open()}
       onOpenChange={(next) => {
@@ -392,21 +458,23 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.workflow ? "Save workflow" : "Add workflow"}
+      submitLabel={
+        props.workflow ? t("workflowsSection.saveWorkflow") : t("workflowsSection.addWorkflow")
+      }
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Workflow">
+      <FormGroup title={t("common.workflow")}>
         <TextField
-          label="Name"
-          placeholder="Editorial review"
+          label={t("common.name")}
+          placeholder={t("workflowsSection.editorialReview")}
           value={form.values().name}
           error={form.errors().name}
           onValueChange={(value) => form.setValue("name", value)}
         />
         <MultiSelectField
-          label="Models"
-          description="Each model follows at most one workflow."
-          placeholder="Choose models"
+          label={t("common.models")}
+          description={t("workflowsSection.eachModelFollowsAtMostOne")}
+          placeholder={t("workflowsSection.chooseModels")}
           options={workspace()
             .snapshot.models.filter((model) => model.kind !== "component")
             .map((model) => ({ value: model.id, label: model.displayName }))}
@@ -417,12 +485,12 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
       </FormGroup>
       <Show when={workspace().environment.locales.length > 1}>
         <FormGroup
-          title="Locales"
-          description="Which locales the workflow governs; the others are edited and published freely."
+          title={t("common.locales")}
+          description={t("workflowsSection.whichLocalesTheWorkflowGovernsThe")}
         >
           <MultiSelectField
-            label="Locales"
-            placeholder="Every locale"
+            label={t("common.locales")}
+            placeholder={t("common.everyLocale")}
             options={workspace().environment.locales.map((locale) => ({
               value: locale.code,
               label: locale.displayName,
@@ -432,22 +500,22 @@ function WorkflowDrawer(props: { workflow?: Workflow }) {
             onValueChange={(value) => form.setValue("locales", value)}
           />
           <SwitchField
-            label="Each locale moves on its own"
-            description="An entry's locales are in their own steps, so German can be in review while English is published. Steps can then apply to some locales only."
+            label={t("workflowsSection.eachLocaleMovesOnItsOwn2")}
+            description={t("workflowsSection.anEntrysLocalesAreInTheir")}
             checked={form.values().perLocale}
             onCheckedChange={(checked) => form.setValue("perLocale", checked)}
           />
         </FormGroup>
       </Show>
       <FormGroup
-        title="Override"
-        description="Members with these roles may move entries to any step, and publish outside the workflow."
+        title={t("workflowsSection.override")}
+        description={t("workflowsSection.membersWithTheseRolesMayMove")}
       >
         <Loading fallback={null}>
           <MultiSelectField
-            label="Override roles"
-            placeholder="Nobody"
-            options={roles.data.map((role) => ({ value: role.key, label: role.name }))}
+            label={t("workflowsSection.overrideRoles")}
+            placeholder={t("workflowsSection.nobody")}
+            options={roles.data.map((role) => ({ value: role.key, label: roleText(role.name) }))}
             value={form.values().overrideRoleKeys}
             error={form.errors().overrideRoleKeys}
             onValueChange={(value) => form.setValue("overrideRoleKeys", value)}
@@ -543,7 +611,9 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
         : [...props.workflow.steps, step];
       try {
         await update(updateArgs(props.workflow, steps));
-        toast(props.step ? "Step saved" : "Step added", { description: step.name });
+        toast(props.step ? t("workflowsSection.stepSaved") : t("workflowsSection.stepAdded"), {
+          description: step.name,
+        });
         setOpen(false);
       } catch (cause) {
         const appError = toAppError(cause);
@@ -562,23 +632,29 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
   const apiIdError = () => {
     const apiId = form.values().apiId.trim();
     return apiId && !STAGE_API_ID_PATTERN.test(apiId)
-      ? "Upper case: a letter, then letters, digits or underscores."
+      ? t("workflowsSection.upperCaseALetterThenLetters")
       : form.errors().apiId;
   };
 
   return (
     <FormDrawer
-      trigger={props.step ? "Edit" : "Add step"}
+      trigger={props.step ? t("common.edit") : t("workflowsSection.addStep")}
       triggerLabel={
-        props.step ? `Edit step ${props.step.name}` : `Add a step to ${props.workflow.name}`
+        props.step
+          ? t("workflowsSection.editStep", { name: props.step.name })
+          : t("workflowsSection.addAStepTo", { name: props.workflow.name })
       }
       triggerVariant="ghost"
       triggerSize="sm"
-      title={props.step ? `Edit ${props.step.name}` : "Add a step"}
+      title={
+        props.step
+          ? t("workflowsSection.edit", { name: props.step.name })
+          : t("workflowsSection.addAStep")
+      }
       description={
         props.step
-          ? `Step ${index() + 1} of ${props.workflow.name}.`
-          : `Adds a step at the end of ${props.workflow.name}.`
+          ? t("workflowsSection.stepOf", { value: index() + 1, name: props.workflow.name })
+          : t("workflowsSection.addsAStepAtTheEnd", { name: props.workflow.name })
       }
       open={open()}
       onOpenChange={(next) => {
@@ -590,13 +666,13 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.step ? "Save step" : "Add step"}
+      submitLabel={props.step ? t("workflowsSection.saveStep") : t("workflowsSection.addStep")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Step">
+      <FormGroup title={t("workflowsSection.step")}>
         <TextField
-          label="Name"
-          placeholder="Legal review"
+          label={t("common.name")}
+          placeholder={t("workflowsSection.legalReview")}
           value={form.values().name}
           error={form.errors().name}
           onValueChange={(value) => {
@@ -615,8 +691,8 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           }}
         />
         <TextField
-          label="API ID"
-          description="How the APIs name the step, e.g. step: LEGAL_REVIEW."
+          label={t("common.apiId")}
+          description={t("workflowsSection.howTheApisNameTheStep")}
           placeholder="LEGAL_REVIEW"
           value={form.values().apiId}
           error={apiIdError()}
@@ -626,7 +702,7 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           }}
         />
         <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend class="mb-2 p-0 text-[0.8125rem] font-medium">Color</legend>
+          <legend class="mb-2 p-0 text-[0.8125rem] font-medium">{t("common.color")}</legend>
           <div class="flex flex-wrap items-center gap-2">
             <For each={PALETTE}>
               {(swatch) => (
@@ -651,21 +727,21 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
         </fieldset>
       </FormGroup>
       <FormGroup
-        title="Who"
-        description="Who may move entries into this step. Leave both empty to let anyone who can edit content."
+        title={t("common.who")}
+        description={t("workflowsSection.whoMayMoveEntriesIntoThis")}
       >
         <Loading fallback={null}>
           <MultiSelectField
-            label="Roles"
-            placeholder="Anyone who can edit"
-            options={roles.data.map((role) => ({ value: role.key, label: role.name }))}
+            label={t("common.roles")}
+            placeholder={t("workflowsSection.anyoneWhoCanEdit")}
+            options={roles.data.map((role) => ({ value: role.key, label: roleText(role.name) }))}
             value={form.values().roleKeys}
             error={form.errors().roleKeys}
             onValueChange={(value) => form.setValue("roleKeys", value)}
           />
           <MultiSelectField
-            label="API tokens"
-            placeholder="No tokens"
+            label={t("common.apiTokens")}
+            placeholder={t("workflowsSection.noTokens")}
             options={tokens.data
               .filter((token) => token.environmentId === workspace().environment._id)
               .map((token) => ({ value: token._id, label: token.name }))}
@@ -675,10 +751,10 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           />
         </Loading>
       </FormGroup>
-      <FormGroup title="In this step">
+      <FormGroup title={t("workflowsSection.inThisStep")}>
         <SwitchField
-          label="Allow editing"
-          description="When off, drafts are locked while entries are in this step."
+          label={t("workflowsSection.allowEditing")}
+          description={t("workflowsSection.whenOffDraftsAreLockedWhile")}
           checked={form.values().editable}
           onCheckedChange={(checked) => form.setValue("editable", checked)}
         />
@@ -686,10 +762,10 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           {(message) => <p class="m-0 -mt-2 text-xs text-red-600 dark:text-red-400">{message()}</p>}
         </Show>
         <SelectField
-          label="Send back to"
-          description="Where “Send back” moves an entry from this step, e.g. when a reviewer rejects it."
+          label={t("workflowsSection.sendBackTo")}
+          description={t("workflowsSection.whereSendBackMovesAnEntry")}
           options={[
-            { value: NO_RETURN, label: "Nowhere" },
+            { value: NO_RETURN, label: t("workflowsSection.nowhere") },
             ...props.workflow.steps
               .filter((candidate) => candidate.id !== props.step?.id)
               .map((candidate) => ({ value: candidate.id, label: candidate.name })),
@@ -699,9 +775,9 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
           onValueChange={(value) => form.setValue("returnToStepId", value)}
         />
         <MultiSelectField
-          label="Publish to"
-          description="Moving an entry into this step publishes its draft to these stages. If publishing fails, the entry stays where it was."
-          placeholder="Doesn't publish"
+          label={t("common.publishTo")}
+          description={t("workflowsSection.movingAnEntryIntoThisStep")}
+          placeholder={t("workflowsSection.doesntPublish")}
           options={workspace()
             .environment.stages.filter((stage) => stage.apiId !== "DRAFT")
             .map((stage) => ({ value: stage.apiId, label: stage.displayName }))}
@@ -711,12 +787,12 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
         />
         {/* Content agents (components/agents): run on entries entering this step. */}
         <MultiSelectField
-          label="Run AI agents"
-          description="Entering this step runs these agents on the entry; their suggestions wait in its sidebar for review. Set agents up in AI agents."
-          placeholder="No agents"
+          label={t("workflowsSection.runAiAgents")}
+          description={t("workflowsSection.enteringThisStepRunsTheseAgents")}
+          placeholder={t("workflowsSection.noAgents")}
           options={configuredAgents().map((preset) => ({
             value: preset.agentId,
-            label: preset.enabled ? preset.name : `${preset.name} (off)`,
+            label: preset.enabled ? preset.name : t("workflowsSection.off", { name: preset.name }),
           }))}
           value={form.values().agentIds}
           error={form.errors().agentIds}
@@ -725,9 +801,9 @@ function StepDrawer(props: { workflow: Workflow; step?: WorkflowStep; index?: nu
         {/* Per-locale workflows (L10N-07): a step for some locales only, e.g. legal review. */}
         <Show when={props.workflow.perLocale && index() > 0}>
           <MultiSelectField
-            label="Locales"
-            description="Only these locales go through this step; the others skip it."
-            placeholder="Every locale"
+            label={t("common.locales")}
+            description={t("workflowsSection.onlyTheseLocalesGoThroughThis")}
+            placeholder={t("common.everyLocale")}
             options={workspace()
               .environment.locales.filter(
                 (locale) => !props.workflow.locales || props.workflow.locales.includes(locale.code),

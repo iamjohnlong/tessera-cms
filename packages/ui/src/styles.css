@@ -49,12 +49,13 @@
   --ui-background: #ffffff;
   --ui-foreground: #18181b;
   --ui-muted: #f4f4f5;
-  --ui-muted-foreground: #71717a;
+  /* 4.5:1 or better on the canvas, cards and muted fills (WCAG 1.4.3). */
+  --ui-muted-foreground: #696972;
   --ui-border: #e7e7ea;
   --ui-input: #d9d9de;
   --ui-primary: #4f46e5;
   --ui-primary-foreground: #ffffff;
-  --ui-destructive: #dc2626;
+  --ui-destructive: #c81e1e;
   --ui-ring: color-mix(in oklab, #4f46e5 28%, transparent);
   --ui-ring-border: #6366f1;
   --ui-shadow:
@@ -149,6 +150,8 @@ body {
     &[data-variant="solid"] {
       border-color: color-mix(in oklab, var(--ui-primary) 80%, black);
       background: var(--ui-primary);
+      /* Stated here too: a link styled as a button would otherwise inherit the page's ink. */
+      color: var(--ui-primary-foreground);
       box-shadow:
         inset 0 1px 0 rgb(255 255 255 / 0.16),
         0 1px 2px rgb(24 24 27 / 0.12);
@@ -353,6 +356,19 @@ body {
     [data-theme="dark"] & {
       --scroll-shadow: rgb(0 0 0 / 0.85);
     }
+
+    /* Right to left: scrolling starts at the right edge, so the shadows swap sides. */
+    [dir="rtl"] & {
+      --tw-inset-shadow:
+        inset -14px 0 12px -12px
+        color-mix(
+          in srgb,
+          var(--scroll-shadow) calc(var(--scroll-shadow-start) * 100%),
+          transparent
+        ),
+        inset 14px 0 12px -12px
+        color-mix(in srgb, var(--scroll-shadow) calc(var(--scroll-shadow-end) * 100%), transparent);
+    }
   }
 
   /*
@@ -370,6 +386,16 @@ body {
     );
     animation: scroll-fade-x linear both;
     animation-timeline: scroll(self inline);
+
+    [dir="rtl"] & {
+      mask-image: linear-gradient(
+        to left,
+        transparent,
+        #000 var(--scroll-fade-start),
+        #000 calc(100% - var(--scroll-fade-end)),
+        transparent
+      );
+    }
   }
 }
 
@@ -469,18 +495,18 @@ body {
     }
     & ul {
       list-style: disc;
-      padding-left: 1.5rem;
+      padding-inline-start: 1.5rem;
     }
     & ol {
       list-style: decimal;
-      padding-left: 1.5rem;
+      padding-inline-start: 1.5rem;
     }
     & li > * + * {
       margin-top: 0.25em;
     }
     & blockquote {
-      border-left: 3px solid var(--ui-border);
-      padding-left: 1rem;
+      border-inline-start: 3px solid var(--ui-border);
+      padding-inline-start: 1rem;
       color: var(--ui-muted-foreground);
     }
     & code {
@@ -522,7 +548,7 @@ body {
       border: 1px solid var(--ui-border);
       padding: 0.35rem 0.5rem;
       vertical-align: top;
-      text-align: left;
+      text-align: start;
     }
     & th {
       background: var(--ui-muted);
@@ -537,7 +563,7 @@ body {
     }
     & p.is-editor-empty:first-child::before {
       content: attr(data-placeholder);
-      float: left;
+      float: inline-start;
       height: 0;
       pointer-events: none;
       color: var(--ui-muted-foreground);

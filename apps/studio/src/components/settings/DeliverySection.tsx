@@ -17,6 +17,8 @@ import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
@@ -79,30 +81,82 @@ const PURGE_STATUSES: Record<
   string,
   { label: string; tone: "success" | "danger" | "warning" | "neutral" }
 > = {
-  done: { label: "Purged", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  sending: { label: "Sending", tone: "neutral" },
-  queued: { label: "Queued", tone: "warning" },
+  done: {
+    get label() {
+      return t("deliverySection.purged");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
+  sending: {
+    get label() {
+      return t("deliverySection.sending");
+    },
+    tone: "neutral",
+  },
+  queued: {
+    get label() {
+      return t("deliverySection.queued");
+    },
+    tone: "warning",
+  },
 };
 
 /** What caused a purge, in the Studio's words. */
 const REASONS: Record<string, string> = {
-  "entry.publish": "Entry published",
-  "entry.unpublish": "Entry unpublished",
-  "entry.delete": "Entry deleted",
-  "entry.restore": "Entry restored",
-  "entry.purge": "Entry purged from trash",
-  "asset.create": "Asset uploaded",
-  "asset.update": "Asset changed",
-  "asset.delete": "Asset deleted",
-  "schema.apply": "Schema changed",
-  "publicAccess.update": "Public API changed",
-  "environment.promote": "Alias promoted",
-  "token.revoke": "Token revoked",
-  "token.update": "Token restricted",
-  "delivery.update": "Caching turned off",
-  manual: "Purge everything",
-  test: "Test purge",
+  get "entry.publish"() {
+    return t("common.entryPublished");
+  },
+  get "entry.unpublish"() {
+    return t("common.entryUnpublished");
+  },
+  get "entry.delete"() {
+    return t("common.entryDeleted");
+  },
+  get "entry.restore"() {
+    return t("deliverySection.entryRestored");
+  },
+  get "entry.purge"() {
+    return t("deliverySection.entryPurgedFromTrash");
+  },
+  get "asset.create"() {
+    return t("common.assetUploaded");
+  },
+  get "asset.update"() {
+    return t("deliverySection.assetChanged");
+  },
+  get "asset.delete"() {
+    return t("common.assetDeleted");
+  },
+  get "schema.apply"() {
+    return t("deliverySection.schemaChanged");
+  },
+  get "publicAccess.update"() {
+    return t("deliverySection.publicApiChanged");
+  },
+  get "environment.promote"() {
+    return t("deliverySection.aliasPromoted");
+  },
+  get "token.revoke"() {
+    return t("common.tokenRevoked");
+  },
+  get "token.update"() {
+    return t("deliverySection.tokenRestricted");
+  },
+  get "delivery.update"() {
+    return t("deliverySection.cachingTurnedOff");
+  },
+  get manual() {
+    return t("deliverySection.purgeEverything");
+  },
+  get test() {
+    return t("deliverySection.testPurge");
+  },
 };
 
 /** CDN caching of the Content API (CDN-01..03): cache lifetimes, purge targets, recent purges. */
@@ -119,19 +173,21 @@ export function DeliverySection() {
   const send = async (kind: "test" | "all") => {
     try {
       await purgeNow({ environmentId: environmentId(), kind });
-      toast(kind === "test" ? "Test purge sent" : "Purge sent", {
-        description: "Its result shows in Recent purges.",
+      toast(kind === "test" ? t("deliverySection.testPurgeSent") : t("deliverySection.purgeSent"), {
+        description: t("deliverySection.itsResultShowsInRecentPurges"),
       });
     } catch (error) {
-      toast("Couldn't send the purge", { description: toAppError(error).message });
+      toast(t("deliverySection.couldntSendThePurge"), { description: toAppError(error).message });
     }
   };
 
   const onPurgeAll = async () => {
     const confirmed = await confirm({
-      title: "Purge every cached read?",
-      description: `Edge caches drop everything they hold for ${workspace().environment.displayName}; the next reads go to Tessera.`,
-      action: "Purge everything",
+      title: t("deliverySection.purgeEveryCachedRead"),
+      description: t("deliverySection.edgeCachesDropEverythingTheyHold", {
+        displayName: workspace().environment.displayName,
+      }),
+      action: t("deliverySection.purgeEverything"),
     });
     if (confirmed) await send("all");
   };
@@ -139,24 +195,24 @@ export function DeliverySection() {
   return (
     <SettingsSection
       id="delivery"
-      title="Delivery"
-      description="How CDNs cache published Content API reads, and where Tessera sends purges when content changes. Drafts, previews and mutations are never cached."
+      title={t("common.delivery")}
+      description={t("deliverySection.howCdnsCachePublishedContentApi")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <Button onClick={() => void send("test")}>
             <Icon name="send" class="size-4" />
-            Test purge
+            {t("deliverySection.testPurge")}
           </Button>
-          <RowMenu label="More delivery actions">
+          <RowMenu label={t("deliverySection.moreDeliveryActions")}>
             <MenuItem
               destructive
-              data-agent-confirm="Drops every cached read of this environment from edge caches"
+              data-agent-confirm={t("deliverySection.dropsEveryCachedReadOfThis")}
               onSelect={() => void onPurgeAll()}
             >
               <MenuItemIcon>
                 <Icon name="trash" class="size-4" />
               </MenuItemIcon>
-              Purge everything
+              {t("deliverySection.purgeEverything")}
             </MenuItem>
           </RowMenu>
         </Show>
@@ -213,7 +269,7 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
         cloudflareApiToken: "",
         clearCloudflareApiToken: false,
       });
-      toast("Saved delivery settings");
+      toast(t("deliverySection.savedDeliverySettings"));
     } catch (cause) {
       const appError = toAppError(cause);
       const byField = fieldErrorsOf(appError);
@@ -227,44 +283,44 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
   return (
     <form
       class="flex flex-col gap-5"
-      aria-label="Delivery settings"
+      aria-label={t("deliverySection.deliverySettings")}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
       <Card
-        title="Caching"
-        description="Published reads without a token are public: shared caches keep them, tagged with the project, environment, models and entries they hold, and purged when those change."
+        title={t("deliverySection.caching")}
+        description={t("deliverySection.publishedReadsWithoutATokenAre")}
       >
         <div class="flex flex-col gap-5">
           <SwitchField
-            label="Cache published reads"
-            description="Off: every response is private, and nothing is purged."
+            label={t("deliverySection.cachePublishedReads")}
+            description={t("deliverySection.offEveryResponseIsPrivateAnd")}
             disabled={!props.canWrite}
             checked={draft().enabled}
             onCheckedChange={(enabled) => patch({ enabled })}
           />
           <div class="grid gap-x-6 gap-y-4 md:grid-cols-3">
             <NumberField
-              label="Fresh for (seconds)"
-              description="s-maxage: served from the cache without asking Tessera."
+              label={t("deliverySection.freshForSeconds")}
+              description={t("deliverySection.sMaxageServedFromTheCache")}
               disabled={disabled()}
               error={fieldErrors()["s-maxage"]}
               value={draft().sMaxAge}
               onValueChange={(sMaxAge) => patch({ sMaxAge: sMaxAge ?? 0 })}
             />
             <NumberField
-              label="Stale while refreshing (seconds)"
-              description="stale-while-revalidate: served while a fresh copy loads."
+              label={t("deliverySection.staleWhileRefreshingSeconds")}
+              description={t("deliverySection.staleWhileRevalidateServedWhileA")}
               disabled={disabled()}
               error={fieldErrors()["stale-while-revalidate"]}
               value={draft().staleWhileRevalidate}
               onValueChange={(seconds) => patch({ staleWhileRevalidate: seconds ?? 0 })}
             />
             <NumberField
-              label="Stale on errors (seconds)"
-              description="stale-if-error: served when Tessera can't answer."
+              label={t("deliverySection.staleOnErrorsSeconds")}
+              description={t("deliverySection.staleIfErrorServedWhenTessera")}
               disabled={disabled()}
               error={fieldErrors()["stale-if-error"]}
               value={draft().staleIfError}
@@ -272,8 +328,8 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
             />
           </div>
           <SwitchField
-            label="Cache token reads at the edge"
-            description="Reads with a read-only API token are cached by the Tessera edge Worker only, keyed by the token, and purged when it's revoked. Other caches keep treating them as private."
+            label={t("deliverySection.cacheTokenReadsAtTheEdge")}
+            description={t("deliverySection.readsWithAReadOnlyApi")}
             disabled={disabled()}
             checked={draft().cacheTokenReads}
             onCheckedChange={(cacheTokenReads) => patch({ cacheTokenReads })}
@@ -282,31 +338,35 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
       </Card>
 
       <Card
-        title="Purges"
-        description="Where Tessera sends the surrogate keys to purge when content is published, unpublished or deleted, or the schema changes. Configure one or both."
+        title={t("deliverySection.purges")}
+        description={t("deliverySection.whereTesseraSendsTheSurrogateKeys")}
       >
         <div class="flex flex-col gap-6">
           <Show when={!props.saved.canSealSecrets}>
             <p class="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
-              Set the <Mono>TESSERA_ENCRYPTION_KEY</Mono> deployment variable (32+ random
-              characters) before storing purge secrets.
+              <Trans
+                message="deliverySection.setTheTesseraEncryptionKeyDeployment"
+                tags={{ mono: (children) => <Mono>{children}</Mono> }}
+              />
             </p>
           </Show>
           <fieldset class="flex flex-col gap-4">
-            <legend class="mb-3 text-sm font-medium">Tessera edge Worker</legend>
+            <legend class="mb-3 text-sm font-medium">
+              {t("deliverySection.tesseraEdgeWorker")}
+            </legend>
             <TextField
-              label="Purge URL"
+              label={t("deliverySection.purgeUrl")}
               type="url"
               placeholder="https://cdn.example.com/__tessera/purge"
-              description="The Worker's purge endpoint (packages/edge)."
+              description={t("deliverySection.theWorkersPurgeEndpointPackagesEdge")}
               disabled={!props.canWrite}
               error={fieldErrors().edgePurgeUrl}
               value={draft().edgePurgeUrl}
               onValueChange={(edgePurgeUrl) => patch({ edgePurgeUrl })}
             />
             <SecretField
-              label="Purge secret"
-              description="The Worker's PURGE_SECRET."
+              label={t("deliverySection.purgeSecret")}
+              description={t("deliverySection.theWorkersPurgeSecret")}
               stored={props.saved.hasEdgePurgeSecret}
               value={draft().edgePurgeSecret}
               cleared={draft().clearEdgePurgeSecret}
@@ -316,22 +376,22 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
             />
           </fieldset>
           <fieldset class="flex flex-col gap-4 border-t border-line pt-5">
-            <legend class="sr-only">Cloudflare</legend>
+            <legend class="sr-only">{t("deliverySection.cloudflare")}</legend>
             <p class="text-sm font-medium" aria-hidden="true">
-              Cloudflare purge by tag
+              {t("deliverySection.cloudflarePurgeByTag")}
             </p>
             <TextField
-              label="Zone ID"
-              placeholder="32 hex characters"
-              description="The zone serving your Content API, from its Overview page."
+              label={t("deliverySection.zoneId")}
+              placeholder={t("deliverySection.text32HexCharacters")}
+              description={t("deliverySection.theZoneServingYourContentApi")}
               disabled={!props.canWrite}
               error={fieldErrors().cloudflareZoneId}
               value={draft().cloudflareZoneId}
               onValueChange={(cloudflareZoneId) => patch({ cloudflareZoneId })}
             />
             <SecretField
-              label="API token"
-              description="A token with the zone's Cache Purge permission."
+              label={t("common.apiToken")}
+              description={t("deliverySection.aTokenWithTheZonesCache")}
               stored={props.saved.hasCloudflareApiToken}
               value={draft().cloudflareApiToken}
               cleared={draft().clearCloudflareApiToken}
@@ -347,13 +407,13 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
       <Show when={props.canWrite}>
         <div class="flex items-center justify-end gap-3">
           <Show when={dirty()}>
-            <span class="text-xs text-muted">Unsaved changes</span>
+            <span class="text-xs text-muted">{t("common.unsavedChanges")}</span>
             <Button variant="ghost" onClick={() => setDraft(toDraft(props.saved))}>
-              Discard
+              {t("common.discard")}
             </Button>
           </Show>
           <Button type="submit" variant="solid" disabled={saving() || !dirty()}>
-            Save delivery settings
+            {t("deliverySection.saveDeliverySettings")}
           </Button>
         </div>
       </Show>
@@ -378,7 +438,7 @@ function SecretField(props: {
         label={props.label}
         description={
           props.stored && !props.cleared
-            ? `${props.description} Stored; type a new one to replace it.`
+            ? t("deliverySection.storedTypeANewOneTo", { description: props.description })
             : props.description
         }
         autocomplete="new-password"
@@ -394,17 +454,17 @@ function SecretField(props: {
               <>
                 <Badge tone="success">
                   <Icon name="check" class="size-3" />
-                  Stored
+                  {t("deliverySection.stored")}
                 </Badge>
                 <Button size="sm" variant="ghost" onClick={() => props.onClear(true)}>
-                  Remove {props.label.toLowerCase()}
+                  {t("deliverySection.remove", { label: props.label.toLowerCase() })}
                 </Button>
               </>
             }
           >
-            <span>Removed when you save.</span>
+            <span>{t("deliverySection.removedWhenYouSave")}</span>
             <Button size="sm" variant="ghost" onClick={() => props.onClear(false)}>
-              Keep it
+              {t("deliverySection.keepIt")}
             </Button>
           </Show>
         </div>
@@ -421,26 +481,28 @@ function PurgeLog() {
   );
 
   return (
-    <Card title="Recent purges" flush>
+    <Card title={t("deliverySection.recentPurges")} flush>
       <Loading fallback={<RowsSkeleton />}>
         <Show
           when={purges.data.length > 0}
           fallback={
             <EmptyState
               icon="zap"
-              title="No purges yet"
-              description="Once a purge target is set, publishing content sends one here."
+              title={t("deliverySection.noPurgesYet")}
+              description={t("deliverySection.onceAPurgeTargetIsSet")}
             />
           }
         >
           <div class={tableClasses.scroller}>
-            <table class={tableClasses.table} aria-label="Recent purges">
+            <table class={tableClasses.table} aria-label={t("deliverySection.recentPurges")}>
               <thead class={tableClasses.head}>
                 <tr>
-                  <th class={tableClasses.headCell}>When</th>
-                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Why</th>
-                  <th class={tableClasses.headCell}>Keys</th>
-                  <th class={tableClasses.headCell}>Status</th>
+                  <th class={tableClasses.headCell}>{t("common.when")}</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                    {t("deliverySection.why")}
+                  </th>
+                  <th class={tableClasses.headCell}>{t("deliverySection.keys")}</th>
+                  <th class={tableClasses.headCell}>{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -469,7 +531,9 @@ function PurgeLog() {
                             {PURGE_STATUSES[purge.status]?.label ?? purge.status}
                           </Badge>
                           <Show when={purge.attempts > 1}>
-                            <span class="text-xs text-muted">{purge.attempts} attempts</span>
+                            <span class="text-xs text-muted">
+                              {t("deliverySection.attempts", { attempts: purge.attempts })}
+                            </span>
                           </Show>
                         </span>
                       </td>

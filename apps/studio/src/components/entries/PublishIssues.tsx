@@ -1,5 +1,6 @@
 import { Button, Icon, IconButton } from "@tessera/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { t } from "~/i18n";
 import { type AppError, fieldErrorsOf } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
 
@@ -85,20 +86,20 @@ export function PublishIssues(props: {
     <Show when={count() > 0}>
       <section
         role="alert"
-        aria-label="Problems that block publishing"
+        aria-label={t("publishIssues.problemsThatBlockPublishing")}
         class="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-[0.8125rem] leading-5 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100"
       >
         <Icon name="triangleAlert" class="mt-0.5 size-4 shrink-0" />
         <div class="min-w-0 flex-1">
           <p class="m-0 font-medium">
-            {count() === 1 ? "1 problem blocks publishing" : `${count()} problems block publishing`}
+            {t("publishIssues.problemsBlockPublishing", { count: count() })}
           </p>
           <For each={groups()}>
             {(group) => (
               <div class="mt-2">
                 <div class="flex flex-wrap items-center gap-x-2">
                   <span class="text-xs font-medium opacity-80">
-                    {group.locale ? props.languageOf(group.locale) : "All locales"}
+                    {group.locale ? props.languageOf(group.locale) : t("common.allLocales")}
                   </span>
                   <Show when={group.locale !== "" && group.locale !== props.locale}>
                     <Button
@@ -106,11 +107,11 @@ export function PublishIssues(props: {
                       size="sm"
                       onClick={() => props.onLocaleChange(group.locale)}
                     >
-                      Open {props.languageOf(group.locale)}
+                      {t("publishIssues.open", { language: props.languageOf(group.locale) })}
                     </Button>
                   </Show>
                 </div>
-                <ul class="m-0 mt-1 flex list-disc flex-col gap-0.5 pl-5">
+                <ul class="m-0 mt-1 flex list-disc flex-col gap-0.5 ps-5">
                   <For each={group.issues}>
                     {(issue) => (
                       <li>
@@ -125,7 +126,7 @@ export function PublishIssues(props: {
         </div>
         <IconButton
           icon="x"
-          label="Dismiss"
+          label={t("common.dismiss")}
           variant="ghost"
           size="sm"
           onClick={() => setLastFailure(null)}

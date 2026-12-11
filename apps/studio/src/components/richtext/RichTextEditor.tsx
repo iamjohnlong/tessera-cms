@@ -26,6 +26,7 @@ import { EntryPicker } from "~/components/entries/EntryPicker";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { blockSummary, componentByApiId, toFormValues } from "~/components/entries/formValues";
 import { CoEditingContext } from "~/components/entries/liveEditing";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
@@ -132,7 +133,7 @@ function ToolButton(props: {
  * divider in the gap on its left, which the toolbar clips when the group starts a new row.
  */
 const TOOL_GROUP =
-  "relative flex items-center gap-0.5 not-first:before:absolute not-first:before:top-1.5 not-first:before:bottom-1.5 not-first:before:-left-[4.5px] not-first:before:w-px not-first:before:bg-line";
+  "relative flex items-center gap-0.5 not-first:before:absolute not-first:before:top-1.5 not-first:before:bottom-1.5 not-first:before:-start-[4.5px] not-first:before:w-px not-first:before:bg-line";
 
 /**
  * Edits a rich text field with Tiptap: headings, marks, links, lists, quotes, code, tables and,
@@ -196,7 +197,7 @@ export function RichTextEditor(props: {
   const error = () =>
     props.error ??
     (Object.keys(props.errors ?? {}).some((path) => path.startsWith(`${props.name}.components[`))
-      ? "A component in the text has errors: they're shown on it"
+      ? t("richTextEditor.aComponentInTheTextHas")
       : undefined);
   /** The apiIds of the components the field embeds, for paste handling. */
   const componentApiIds = () =>
@@ -236,7 +237,7 @@ export function RichTextEditor(props: {
       assetEdit.open({
         payload: {
           pos,
-          fileName: found?.fileName ?? "Asset",
+          fileName: found?.fileName ?? t("common.asset"),
           alt: text(node.attrs.alt),
           caption: text(node.attrs.caption),
         },
@@ -320,45 +321,50 @@ export function RichTextEditor(props: {
 
   const slashItems = (): SlashItem[] => [
     {
-      title: "Text",
-      description: "A plain paragraph",
-      keywords: "paragraph p",
+      title: t("richTextEditor.text"),
+      description: t("richTextEditor.aPlainParagraph"),
+      keywords: t("richTextEditor.paragraphP"),
       run: (e, range) => e.chain().focus().deleteRange(range).setParagraph().run(),
     },
     ...([1, 2, 3] as const).map((level) => ({
-      title: `Heading ${level}`,
-      description: level === 1 ? "Page title" : level === 2 ? "Section" : "Subsection",
-      keywords: `h${level} title`,
+      title: t("richTextEditor.heading", { level }),
+      description:
+        level === 1
+          ? t("richTextEditor.pageTitle")
+          : level === 2
+            ? t("richTextEditor.section")
+            : t("richTextEditor.subsection"),
+      keywords: t("richTextEditor.hTitle", { level }),
       run: (e: Editor, range: { from: number; to: number }) =>
         e.chain().focus().deleteRange(range).setHeading({ level }).run(),
     })),
     {
-      title: "Bulleted list",
-      description: "A list with bullets",
-      keywords: "ul unordered",
+      title: t("richTextEditor.bulletedList"),
+      description: t("richTextEditor.aListWithBullets"),
+      keywords: t("richTextEditor.ulUnordered"),
       run: (e, range) => e.chain().focus().deleteRange(range).toggleBulletList().run(),
     },
     {
-      title: "Numbered list",
-      description: "A list with numbers",
-      keywords: "ol ordered",
+      title: t("richTextEditor.numberedList"),
+      description: t("richTextEditor.aListWithNumbers"),
+      keywords: t("richTextEditor.olOrdered"),
       run: (e, range) => e.chain().focus().deleteRange(range).toggleOrderedList().run(),
     },
     {
-      title: "Quote",
-      description: "A quotation",
+      title: t("richTextEditor.quote"),
+      description: t("richTextEditor.aQuotation"),
       keywords: "blockquote",
       run: (e, range) => e.chain().focus().deleteRange(range).toggleBlockquote().run(),
     },
     {
-      title: "Code block",
-      description: "Code in a monospace block",
-      keywords: "pre snippet",
+      title: t("richTextEditor.codeBlock"),
+      description: t("richTextEditor.codeInAMonospaceBlock"),
+      keywords: t("richTextEditor.preSnippet"),
       run: (e, range) => e.chain().focus().deleteRange(range).toggleCodeBlock().run(),
     },
     {
-      title: "Table",
-      description: "A 3 × 3 table with a header row",
+      title: t("richTextEditor.table"),
+      description: t("richTextEditor.a33TableWithA"),
       keywords: "grid",
       run: (e, range) =>
         e
@@ -369,17 +375,17 @@ export function RichTextEditor(props: {
           .run(),
     },
     {
-      title: "Divider",
-      description: "A horizontal rule",
-      keywords: "hr line separator",
+      title: t("richTextEditor.divider"),
+      description: t("richTextEditor.aHorizontalRule"),
+      keywords: t("richTextEditor.hrLineSeparator"),
       run: (e, range) => e.chain().focus().deleteRange(range).setHorizontalRule().run(),
     },
     ...(canEmbedAssets()
       ? [
           {
-            title: "Asset",
-            description: "An image or file from the library",
-            keywords: "image picture photo file media",
+            title: t("common.asset"),
+            description: t("richTextEditor.anImageOrFileFromThe"),
+            keywords: t("richTextEditor.imagePicturePhotoFileMedia"),
             run: (e: Editor, range: { from: number; to: number }) => {
               e.chain().focus().deleteRange(range).run();
               setPickingAsset(true);
@@ -390,18 +396,18 @@ export function RichTextEditor(props: {
     ...(canEmbedComponents()
       ? [
           {
-            title: "Component",
-            description: "A component block in the text",
-            keywords: "block callout embed",
+            title: t("common.component"),
+            description: t("richTextEditor.aComponentBlockInTheText"),
+            keywords: t("richTextEditor.blockCalloutEmbed"),
             run: (e: Editor, range: { from: number; to: number }) => {
               e.chain().focus().deleteRange(range).run();
               openComponent(null, false);
             },
           },
           {
-            title: "Inline component",
-            description: "A component inside the line of text",
-            keywords: "inline embed",
+            title: t("richTextEditor.inlineComponent"),
+            description: t("richTextEditor.aComponentInsideTheLineOf"),
+            keywords: t("richTextEditor.inlineEmbed"),
             run: (e: Editor, range: { from: number; to: number }) => {
               e.chain().focus().deleteRange(range).run();
               openComponent(null, true);
@@ -412,9 +418,9 @@ export function RichTextEditor(props: {
     ...(canEmbed()
       ? [
           {
-            title: "Embed entry",
-            description: "Show another entry in the text",
-            keywords: "reference link entry",
+            title: t("richTextEditor.embedEntry"),
+            description: t("richTextEditor.showAnotherEntryInTheText"),
+            keywords: t("richTextEditor.referenceLinkEntry"),
             run: (e: Editor, range: { from: number; to: number }) => {
               e.chain().focus().deleteRange(range).run();
               setPicking(true);
@@ -454,13 +460,13 @@ export function RichTextEditor(props: {
           link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
         }),
         TableKit.configure({ table: { resizable: false } }),
-        Placeholder.configure({ placeholder: "Write, or type / for blocks…" }),
+        Placeholder.configure({ placeholder: t("richTextEditor.writeOrTypeForBlocks") }),
         Embed.configure({
           describe: async (entryId) => {
             const found = await summary(entryId);
             return found
               ? {
-                  title: found.title ?? "Untitled",
+                  title: found.title ?? t("common.untitled"),
                   model: modelOf(found.modelApiId)?.displayName ?? found.modelApiId,
                   stages: found.documentInStages,
                 }
@@ -600,7 +606,7 @@ export function RichTextEditor(props: {
         const summary =
           messages.length === 0
             ? ""
-            : `${messages.length === 1 ? "1 problem" : `${messages.length} problems`}: ${messages[0]}`;
+            : t("richTextEditor.problems", { count: messages.length, value: messages[0] });
         card.toggleAttribute("data-invalid", messages.length > 0);
         card.setAttribute("title", summary);
         const text = card.querySelector("[data-embed-text]");
@@ -632,7 +638,7 @@ export function RichTextEditor(props: {
   const applyLink = () => {
     const value = href().trim();
     if (!isSafeLinkHref(value)) {
-      setLinkError("Use an http(s) or mailto link, or a path starting with /, # or ?");
+      setLinkError(t("richTextEditor.useAnHttpSOrMailto"));
       return;
     }
     run((e) => {
@@ -674,12 +680,12 @@ export function RichTextEditor(props: {
         <div class="@container/toolbar sticky top-[var(--editor-sticky-top,0px)] z-[5] border-b border-line bg-surface/95 backdrop-blur-sm">
           <div
             role="toolbar"
-            aria-label={`${props.label} formatting`}
+            aria-label={t("richTextEditor.formatting", { label: props.label })}
             class="mx-1.5 my-1 flex flex-wrap items-center gap-x-2 gap-y-1 overflow-clip [overflow-clip-margin:3px]"
           >
             <div class={TOOL_GROUP}>
               <ToolButton
-                label="Paragraph"
+                label={t("richTextEditor.paragraph")}
                 active={active("paragraph")}
                 onClick={() => run((e) => e.chain().focus().setParagraph().run())}
               >
@@ -688,7 +694,7 @@ export function RichTextEditor(props: {
               <For each={[1, 2, 3] as const}>
                 {(level) => (
                   <ToolButton
-                    label={`Heading ${level}`}
+                    label={t("richTextEditor.heading", { level })}
                     active={active("heading", { level })}
                     onClick={() => run((e) => e.chain().focus().toggleHeading({ level }).run())}
                   >
@@ -699,35 +705,35 @@ export function RichTextEditor(props: {
             </div>
             <div class={TOOL_GROUP}>
               <ToolButton
-                label="Bold"
+                label={t("richTextEditor.bold")}
                 active={active("bold")}
                 onClick={() => run((e) => e.chain().focus().toggleBold().run())}
               >
                 <ToolIcon name="bold" />
               </ToolButton>
               <ToolButton
-                label="Italic"
+                label={t("richTextEditor.italic")}
                 active={active("italic")}
                 onClick={() => run((e) => e.chain().focus().toggleItalic().run())}
               >
                 <ToolIcon name="italic" />
               </ToolButton>
               <ToolButton
-                label="Underline"
+                label={t("richTextEditor.underline")}
                 active={active("underline")}
                 onClick={() => run((e) => e.chain().focus().toggleUnderline().run())}
               >
                 <ToolIcon name="underline" />
               </ToolButton>
               <ToolButton
-                label="Strikethrough"
+                label={t("richTextEditor.strikethrough")}
                 active={active("strike")}
                 onClick={() => run((e) => e.chain().focus().toggleStrike().run())}
               >
                 <ToolIcon name="strike" />
               </ToolButton>
               <ToolButton
-                label="Inline code"
+                label={t("richTextEditor.inlineCode")}
                 active={active("code")}
                 onClick={() => run((e) => e.chain().focus().toggleCode().run())}
               >
@@ -735,8 +741,8 @@ export function RichTextEditor(props: {
               </ToolButton>
               <Popover open={linkOpen()} onOpenChange={openLink}>
                 <PopoverTrigger
-                  aria-label="Link"
-                  title="Link"
+                  aria-label={t("richTextEditor.link")}
+                  title={t("richTextEditor.link")}
                   aria-pressed={active("link") ? "true" : "false"}
                   onMouseDown={(event) => event.preventDefault()}
                   class={TOOL_CLASS}
@@ -745,7 +751,9 @@ export function RichTextEditor(props: {
                 </PopoverTrigger>
                 <PopoverContent class="w-80">
                   <div class="flex flex-col gap-3">
-                    <PopoverTitle class="text-sm font-semibold">Link</PopoverTitle>
+                    <PopoverTitle class="text-sm font-semibold">
+                      {t("richTextEditor.link")}
+                    </PopoverTitle>
                     <TextField
                       label="URL"
                       type="url"
@@ -763,11 +771,11 @@ export function RichTextEditor(props: {
                             setLinkOpen(false);
                           }}
                         >
-                          Remove link
+                          {t("richTextEditor.removeLink")}
                         </Button>
                       </Show>
                       <Button variant="solid" onClick={applyLink}>
-                        Apply
+                        {t("common.apply")}
                       </Button>
                     </div>
                   </div>
@@ -776,41 +784,41 @@ export function RichTextEditor(props: {
             </div>
             <div class={TOOL_GROUP}>
               <ToolButton
-                label="Bulleted list"
+                label={t("richTextEditor.bulletedList")}
                 active={active("bulletList")}
                 onClick={() => run((e) => e.chain().focus().toggleBulletList().run())}
               >
                 <ToolIcon name="bulletList" />
               </ToolButton>
               <ToolButton
-                label="Numbered list"
+                label={t("richTextEditor.numberedList")}
                 active={active("orderedList")}
                 onClick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
               >
                 <ToolIcon name="orderedList" />
               </ToolButton>
               <ToolButton
-                label="Quote"
+                label={t("richTextEditor.quote")}
                 active={active("blockquote")}
                 onClick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
               >
                 <ToolIcon name="quote" />
               </ToolButton>
               <ToolButton
-                label="Code block"
+                label={t("richTextEditor.codeBlock")}
                 active={active("codeBlock")}
                 onClick={() => run((e) => e.chain().focus().toggleCodeBlock().run())}
               >
                 <ToolIcon name="codeBlock" />
               </ToolButton>
               <ToolButton
-                label="Divider"
+                label={t("richTextEditor.divider")}
                 onClick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
               >
                 <ToolIcon name="divider" />
               </ToolButton>
               <ToolButton
-                label="Table"
+                label={t("richTextEditor.table")}
                 onClick={() =>
                   run((e) =>
                     e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
@@ -820,35 +828,41 @@ export function RichTextEditor(props: {
                 <ToolIcon name="table" />
               </ToolButton>
               <Show when={canEmbed()}>
-                <ToolButton label="Embed entry" onClick={() => setPicking(true)}>
+                <ToolButton label={t("richTextEditor.embedEntry")} onClick={() => setPicking(true)}>
                   <Icon name="layers" />
                   {/* Icon only while the toolbar is narrow, so the tools fit on fewer rows. */}
-                  <span class="ml-1 hidden @2xl/toolbar:inline">Embed</span>
+                  <span class="ms-1 hidden @2xl/toolbar:inline">{t("richTextEditor.embed")}</span>
                 </ToolButton>
               </Show>
               <Show when={canEmbedAssets()}>
-                <ToolButton label="Insert asset" onClick={() => setPickingAsset(true)}>
+                <ToolButton
+                  label={t("richTextEditor.insertAsset")}
+                  onClick={() => setPickingAsset(true)}
+                >
                   <Icon name="image" />
-                  <span class="ml-1 hidden @2xl/toolbar:inline">Asset</span>
+                  <span class="ms-1 hidden @2xl/toolbar:inline">{t("common.asset")}</span>
                 </ToolButton>
               </Show>
               <Show when={canEmbedComponents()}>
-                <ToolButton label="Insert component" onClick={() => openComponent(null, false)}>
+                <ToolButton
+                  label={t("richTextEditor.insertComponent")}
+                  onClick={() => openComponent(null, false)}
+                >
                   <Icon name="box" />
-                  <span class="ml-1 hidden @2xl/toolbar:inline">Component</span>
+                  <span class="ms-1 hidden @2xl/toolbar:inline">{t("common.component")}</span>
                 </ToolButton>
               </Show>
             </div>
-            <div class={`${TOOL_GROUP} ml-auto`}>
+            <div class={`${TOOL_GROUP} ms-auto`}>
               <ToolButton
-                label="Undo"
+                label={t("common.undo")}
                 disabled={!can((e) => e.can().undo())}
                 onClick={() => run((e) => e.chain().focus().undo().run())}
               >
                 <ToolIcon name="undo" />
               </ToolButton>
               <ToolButton
-                label="Redo"
+                label={t("richTextEditor.redo")}
                 disabled={!can((e) => e.can().redo())}
                 onClick={() => run((e) => e.chain().focus().redo().run())}
               >
@@ -859,56 +873,56 @@ export function RichTextEditor(props: {
           <Show when={active("table")}>
             <div
               role="toolbar"
-              aria-label="Table"
+              aria-label={t("richTextEditor.table")}
               class="flex flex-wrap items-center gap-0.5 border-t border-line bg-canvas/60 px-1.5 py-1"
             >
               <ToolButton
-                label="Add row above"
+                label={t("richTextEditor.addRowAbove")}
                 onClick={() => run((e) => e.chain().focus().addRowBefore().run())}
               >
-                + Row above
+                {t("richTextEditor.rowAbove")}
               </ToolButton>
               <ToolButton
-                label="Add row below"
+                label={t("richTextEditor.addRowBelow")}
                 onClick={() => run((e) => e.chain().focus().addRowAfter().run())}
               >
-                + Row below
+                {t("richTextEditor.rowBelow")}
               </ToolButton>
               <ToolButton
-                label="Add column left"
+                label={t("richTextEditor.addColumnLeft")}
                 onClick={() => run((e) => e.chain().focus().addColumnBefore().run())}
               >
-                + Column left
+                {t("richTextEditor.columnLeft")}
               </ToolButton>
               <ToolButton
-                label="Add column right"
+                label={t("richTextEditor.addColumnRight")}
                 onClick={() => run((e) => e.chain().focus().addColumnAfter().run())}
               >
-                + Column right
+                {t("richTextEditor.columnRight")}
               </ToolButton>
               <ToolButton
-                label="Toggle header row"
+                label={t("richTextEditor.toggleHeaderRow")}
                 onClick={() => run((e) => e.chain().focus().toggleHeaderRow().run())}
               >
-                Header row
+                {t("richTextEditor.headerRow")}
               </ToolButton>
               <ToolButton
-                label="Delete row"
+                label={t("richTextEditor.deleteRow")}
                 onClick={() => run((e) => e.chain().focus().deleteRow().run())}
               >
-                − Row
+                {t("richTextEditor.row")}
               </ToolButton>
               <ToolButton
-                label="Delete column"
+                label={t("richTextEditor.deleteColumn")}
                 onClick={() => run((e) => e.chain().focus().deleteColumn().run())}
               >
-                − Column
+                {t("richTextEditor.column")}
               </ToolButton>
               <ToolButton
-                label="Delete table"
+                label={t("richTextEditor.deleteTable")}
                 onClick={() => run((e) => e.chain().focus().deleteTable().run())}
               >
-                Delete table
+                {t("richTextEditor.deleteTable")}
               </ToolButton>
             </div>
           </Show>
@@ -927,12 +941,9 @@ export function RichTextEditor(props: {
           class="m-0 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
         >
           <Icon name="history" class="mt-px size-3.5 shrink-0" />
-          <span class="min-w-0 flex-1">
-            This text was changed outside the editor (an API write, a restored version or an
-            approved suggestion) and has been reloaded. Typing that hadn't synced yet was dropped.
-          </span>
+          <span class="min-w-0 flex-1">{t("richTextEditor.thisTextWasChangedOutsideThe")}</span>
           <button type="button" class="link shrink-0 text-xs" onClick={() => setReplaced(false)}>
-            Dismiss
+            {t("common.dismiss")}
           </button>
         </p>
       </Show>
@@ -954,7 +965,7 @@ export function RichTextEditor(props: {
         }}
         popover="manual"
         role="listbox"
-        aria-label="Insert a block"
+        aria-label={t("richTextEditor.insertABlock")}
         style={{
           top: `${(slash()?.rect?.bottom ?? 0) + 6}px`,
           left: `${slash()?.rect?.left ?? 0}px`,
@@ -963,7 +974,9 @@ export function RichTextEditor(props: {
       >
         <For
           each={slash()?.items ?? []}
-          fallback={<p class="m-0 px-2 py-1.5 text-sm text-muted">No matching blocks</p>}
+          fallback={
+            <p class="m-0 px-2 py-1.5 text-sm text-muted">{t("richTextEditor.noMatchingBlocks")}</p>
+          }
         >
           {(item, index) => (
             <div
@@ -986,7 +999,7 @@ export function RichTextEditor(props: {
         <EntryPicker
           open={picking()}
           onOpenChange={setPicking}
-          title="Embed an entry"
+          title={t("richTextEditor.embedAnEntry")}
           modelIds={embedModelIds()}
           locale={props.locale}
           multiple={false}
@@ -1002,7 +1015,7 @@ export function RichTextEditor(props: {
         <AssetPicker
           open={pickingAsset()}
           onOpenChange={setPickingAsset}
-          title="Insert an asset"
+          title={t("richTextEditor.insertAnAsset")}
           allowedMimeTypes={props.field.config?.allowedMimeTypes}
           assetRules={props.field.config?.assetRules}
           multiple={false}

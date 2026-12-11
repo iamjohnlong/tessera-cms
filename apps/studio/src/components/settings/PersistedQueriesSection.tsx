@@ -15,6 +15,8 @@ import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -41,14 +43,15 @@ export function PersistedQueriesSection() {
   return (
     <SettingsSection
       id="persisted-queries"
-      title="Persisted queries"
+      title={t("persistedQueriesSection.persistedQueries")}
       description={
-        <>
-          Register the GraphQL queries your frontends send, then call them by their SHA-256 id:{" "}
-          <code class="font-mono text-xs text-ink">GET /graphql?id=…</code>, or Apollo's persisted
-          query link. The CLI registers a folder of them with{" "}
-          <code class="font-mono text-xs text-ink">tessera queries push</code>.
-        </>
+        <Trans
+          message="persistedQueriesSection.registerTheGraphqlQueriesYourFrontends"
+          tags={{
+            code: (children) => <code class="font-mono text-xs text-ink">{children}</code>,
+            code2: (children) => <code class="font-mono text-xs text-ink">{children}</code>,
+          }}
+        />
       }
       actions={
         <Show
@@ -78,18 +81,20 @@ function PersistedQueries() {
 
   const onRemove = async (queryId: Id<"persistedQueries">, name: string) => {
     const confirmed = await confirm({
-      title: `Delete ${name}?`,
+      title: t("persistedQueriesSection.delete", { name }),
       description: list.data.lockdown
-        ? "Lockdown is on: requests that send this query or its id fail from now on."
-        : "Requests that send only its id fail from now on; the full query still runs.",
-      action: "Delete query",
+        ? t("persistedQueriesSection.lockdownIsOnRequestsThatSend")
+        : t("persistedQueriesSection.requestsThatSendOnlyItsId"),
+      action: t("persistedQueriesSection.deleteQuery"),
     });
     if (!confirmed) return;
     try {
       await remove({ queryId });
-      toast("Persisted query deleted", { description: name });
+      toast(t("persistedQueriesSection.persistedQueryDeleted"), { description: name });
     } catch (error) {
-      toast("Couldn't delete the query", { description: toAppError(error).message });
+      toast(t("persistedQueriesSection.couldntDeleteTheQuery"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -97,44 +102,55 @@ function PersistedQueries() {
     <>
       <Card>
         <SwitchField
-          label="Lockdown: run only persisted queries"
-          description="API tokens and public requests may then run only the queries registered here. The Studio's playground isn't affected while it runs as you."
+          label={t("persistedQueriesSection.lockdownRunOnlyPersistedQueries")}
+          description={t("persistedQueriesSection.apiTokensAndPublicRequestsMay")}
           checked={list.data.lockdown}
           disabled={!canWrite()}
           onCheckedChange={async (enabled) => {
             try {
               await setLockdown({ environmentId: workspace().environment._id, enabled });
-              toast(enabled ? "Lockdown is on" : "Lockdown is off");
+              toast(
+                enabled
+                  ? t("persistedQueriesSection.lockdownIsOn")
+                  : t("persistedQueriesSection.lockdownIsOff"),
+              );
             } catch (error) {
-              toast("Couldn't change lockdown", { description: toAppError(error).message });
+              toast(t("persistedQueriesSection.couldntChangeLockdown"), {
+                description: toAppError(error).message,
+              });
             }
           }}
         />
       </Card>
-      <Card title="Queries" flush>
+      <Card title={t("persistedQueriesSection.queries")} flush>
         <Show
           when={list.data.queries.length > 0}
           fallback={
             <EmptyState
               icon="braces"
-              title="No persisted queries yet"
-              description={`Register the queries your sites send to ${workspace().environment.displayName}, so they can call them by id.`}
+              title={t("persistedQueriesSection.noPersistedQueriesYet")}
+              description={t("persistedQueriesSection.registerTheQueriesYourSitesSend", {
+                displayName: workspace().environment.displayName,
+              })}
             />
           }
         >
           <div class={tableClasses.scroller}>
-            <table class={tableClasses.table} aria-label="Persisted queries">
+            <table
+              class={tableClasses.table}
+              aria-label={t("persistedQueriesSection.persistedQueries")}
+            >
               <thead class={tableClasses.head}>
                 <tr>
-                  <th class={tableClasses.headCell}>Name</th>
+                  <th class={tableClasses.headCell}>{t("common.name")}</th>
                   <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
-                    Id (SHA-256)
+                    {t("persistedQueriesSection.idSha256")}
                   </th>
                   <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
-                    Registered
+                    {t("persistedQueriesSection.registered")}
                   </th>
                   <th class={tableClasses.headCell}>
-                    <span class="sr-only">Actions</span>
+                    <span class="sr-only">{t("common.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -144,7 +160,9 @@ function PersistedQueries() {
                     <tr class={tableClasses.row}>
                       <td class={tableClasses.cell}>
                         <div class="flex min-w-0 flex-col gap-0.5">
-                          <span class="font-medium">{row.name ?? "Unnamed query"}</span>
+                          <span class="font-medium">
+                            {row.name ?? t("persistedQueriesSection.unnamedQuery")}
+                          </span>
                           <span
                             class="max-w-md truncate font-mono text-xs text-muted"
                             title={row.query}
@@ -160,8 +178,10 @@ function PersistedQueries() {
                           <Mono title={row.hash}>{row.hash.slice(0, 12)}…</Mono>
                           <CopyButton
                             value={row.hash}
-                            label={`Copy the id of ${row.name ?? "the query"}`}
-                            copied="Query id copied"
+                            label={t("persistedQueriesSection.copyTheIdOf", {
+                              name: row.name ?? t("persistedQueriesSection.theQuery"),
+                            })}
+                            copied={t("persistedQueriesSection.queryIdCopied")}
                           />
                         </span>
                       </td>
@@ -172,24 +192,30 @@ function PersistedQueries() {
                       </td>
                       <td class={`${tableClasses.cell} w-px`}>
                         <div class="flex justify-end">
-                          <RowMenu label={`Actions for query ${row.name ?? row.hash.slice(0, 12)}`}>
+                          <RowMenu
+                            label={t("persistedQueriesSection.actionsForQuery", {
+                              name: row.name ?? row.hash.slice(0, 12),
+                            })}
+                          >
                             <MenuItem
                               onSelect={() => {
                                 void navigator.clipboard.writeText(
                                   `${SITE_URL ?? ""}/graphql?id=${row.hash}`,
                                 );
-                                toast("Request URL copied");
+                                toast(t("persistedQueriesSection.requestUrlCopied"));
                               }}
                             >
                               <MenuItemIcon>
                                 <Icon name="link" class="size-4" />
                               </MenuItemIcon>
-                              Copy request URL
+                              {t("persistedQueriesSection.copyRequestUrl")}
                             </MenuItem>
                             <Show when={canWrite()}>
                               <MenuItem
                                 destructive
-                                aria-label={`Delete query ${row.name ?? row.hash.slice(0, 12)}`}
+                                aria-label={t("persistedQueriesSection.deleteQuery2", {
+                                  name: row.name ?? row.hash.slice(0, 12),
+                                })}
                                 onSelect={() =>
                                   void onRemove(row._id, row.name ?? row.hash.slice(0, 12))
                                 }
@@ -197,7 +223,7 @@ function PersistedQueries() {
                                 <MenuItemIcon>
                                   <Icon name="trash" class="size-4" />
                                 </MenuItemIcon>
-                                Delete query
+                                {t("persistedQueriesSection.deleteQuery")}
                               </MenuItem>
                             </Show>
                           </RowMenu>
@@ -239,7 +265,9 @@ function RegisterDrawer() {
           ...(values.name.trim() ? { name: values.name } : {}),
         });
         setOpen(false);
-        toast("Query registered", { description: `Id ${hash.slice(0, 12)}…` });
+        toast(t("persistedQueriesSection.queryRegistered"), {
+          description: t("persistedQueriesSection.id", { hash: hash.slice(0, 12) }),
+        });
       } catch (cause) {
         setError(toAppError(cause).message);
       }
@@ -248,9 +276,11 @@ function RegisterDrawer() {
 
   return (
     <FormDrawer
-      trigger="Register query"
-      title="Register a persisted query"
-      description={`For the ${workspace().environment.displayName} environment. Its id is the SHA-256 of the exact text, so send the same text, or just the id.`}
+      trigger={t("persistedQueriesSection.registerQuery")}
+      title={t("persistedQueriesSection.registerAPersistedQuery")}
+      description={t("persistedQueriesSection.forTheEnvironmentItsIdIs", {
+        displayName: workspace().environment.displayName,
+      })}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -260,13 +290,13 @@ function RegisterDrawer() {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel="Register query"
+      submitLabel={t("persistedQueriesSection.registerQuery")}
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Query">
+      <FormGroup title={t("common.query")}>
         <TextField
-          label="Name"
-          description="Optional; the operation's name when left empty."
+          label={t("common.name")}
+          description={t("persistedQueriesSection.optionalTheOperationsNameWhenLeft")}
           placeholder="LatestPosts"
           value={form.values().name}
           onValueChange={(value) => form.setValue("name", value)}

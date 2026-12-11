@@ -12,6 +12,7 @@ import {
 import { Menu, MenuContent, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Show } from "solid-js";
+import { t } from "~/i18n";
 
 /** A settings section: its heading, what it's for and its main action, then its cards. */
 export function SettingsSection(props: {
@@ -42,10 +43,12 @@ export function SettingsSection(props: {
 /** Marks a section the caller may see but not change; `permission` is what changing it needs. */
 export function ViewOnlyBadge(props: { permission: string }) {
   return (
-    <span title={`Changing this needs the ${props.permission} permission`}>
+    <span
+      title={t("settingsParts.changingThisNeedsThePermission", { permission: props.permission })}
+    >
       <Badge>
         <Icon name="eye" class="size-3" />
-        View only
+        {t("settingsParts.viewOnly")}
       </Badge>
     </span>
   );
@@ -100,7 +103,7 @@ export function CopyButton(props: { value: string; label: string; copied?: strin
       size="sm"
       onClick={() => {
         void navigator.clipboard.writeText(props.value);
-        toast(props.copied ?? "Copied");
+        toast(props.copied ?? t("settingsParts.copied"));
       }}
     />
   );
@@ -190,7 +193,7 @@ export function ConfirmDialog(props: { controller: AlertDialogController<Confirm
               </AlertDialogDescription>
             </div>
             <div class="flex justify-end gap-2">
-              <AlertDialogClose>Cancel</AlertDialogClose>
+              <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
               <AlertDialogClose data-variant="destructive" value="confirm">
                 {state.payload?.action}
               </AlertDialogClose>

@@ -45,6 +45,8 @@ import {
   formatWhen,
   ReleaseStatusBadge,
 } from "~/components/publishing/shared";
+import { locale, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -61,9 +63,24 @@ const ITEM_STATUS: Record<
   ReleaseItem["status"],
   { label: string; tone: "neutral" | "success" | "danger" }
 > = {
-  pending: { label: "Waiting", tone: "neutral" },
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
+  pending: {
+    get label() {
+      return t("releaseDetail.waiting");
+    },
+    tone: "neutral",
+  },
+  done: {
+    get label() {
+      return t("common.done");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
 };
 
 function ReleasePage() {
@@ -88,8 +105,8 @@ function ReleasePage() {
             <Card>
               <EmptyState
                 icon="search"
-                title="Release not found"
-                description="It may have been deleted or merged into another release."
+                title={t("releaseDetail.releaseNotFound")}
+                description={t("releaseDetail.itMayHaveBeenDeletedOr")}
                 action={
                   <Button
                     size="sm"
@@ -102,7 +119,7 @@ function ReleasePage() {
                       />
                     )}
                   >
-                    All releases
+                    {t("releaseDetail.allReleases")}
                   </Button>
                 }
               />
@@ -145,7 +162,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
       if (done) toast(done);
       return true;
     } catch (caught) {
-      toast("Something went wrong", { description: toAppError(caught).message });
+      toast(t("common.somethingWentWrong"), { description: toAppError(caught).message });
       return false;
     } finally {
       setBusy(false);
@@ -156,15 +173,18 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
       const result = await check({ releaseId: release()._id });
       toast(
         result.problems === 0
-          ? "Every item can run"
-          : `${result.problems} ${result.problems === 1 ? "item needs" : "items need"} attention`,
+          ? t("releaseDetail.everyItemCanRun")
+          : t("releaseDetail.attention", { problems: result.problems }),
         {
           description:
             result.checked < result.total
-              ? `Checked ${result.checked} of ${result.total} items: the rest don't fit one check.`
+              ? t("releaseDetail.checkedOfItemsTheRestDont", {
+                  checked: result.checked,
+                  total: result.total,
+                })
               : result.atomic
-                ? "It fits one transaction, so it runs all or nothing."
-                : "It's too big for one transaction.",
+                ? t("releaseDetail.itFitsOneTransactionSoIt")
+                : t("releaseDetail.itsTooBigForOneTransaction"),
         },
       );
     });
@@ -184,7 +204,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
             search={{ env: workspace().environment.apiId }}
             class="hover:text-ink"
           >
-            Releases
+            {t("common.releases")}
           </Link>
         }
         title={release().name}
@@ -195,23 +215,32 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
             <Show when={release().status === "scheduled" && release().runAt}>
               {(runAt) => (
                 <span>
-                  Runs {formatWhen(runAt())}
-                  {props.detail.runBy ? ` as ${props.detail.runBy}` : ""}
+                  {t("releaseDetail.runs", {
+                    when: formatWhen(runAt()),
+                    value: props.detail.runBy
+                      ? t("releaseDetail.as", { runBy: props.detail.runBy })
+                      : "",
+                  })}
                 </span>
               )}
             </Show>
             <Show when={release().finishedAt}>
               {(finishedAt) => (
                 <span>
-                  Ran <RelativeTime time={finishedAt()} />
-                  {release().mode === "batched" ? " in batches" : ""}
-                  {props.detail.runBy ? ` as ${props.detail.runBy}` : ""}
+                  <Trans
+                    message="releaseDetail.ran"
+                    values={{
+                      relativeTime: <RelativeTime time={finishedAt()} />,
+                      value: release().mode === "batched" ? t("releaseDetail.inBatches") : "",
+                      value2: props.detail.runBy
+                        ? t("releaseDetail.as", { runBy: props.detail.runBy })
+                        : "",
+                    }}
+                  />
                 </span>
               )}
             </Show>
-            <span>
-              {release().itemCount} {release().itemCount === 1 ? "entry" : "entries"}
-            </span>
+            <span>{t("releaseDetail.entries", { itemCount: release().itemCount })}</span>
           </span>
         }
         actions={
@@ -220,18 +249,18 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
               <Button
                 disabled={busy() || props.detail.items.length === 0}
                 onClick={runCheck}
-                title="Check the release for problems"
+                title={t("releaseDetail.checkTheReleaseForProblems")}
                 class="max-sm:w-8 max-sm:px-0"
               >
                 <Icon name="circleCheck" />
-                <span class="max-sm:sr-only">Check</span>
+                <span class="max-sm:sr-only">{t("releaseDetail.check")}</span>
               </Button>
               <Show
                 when={release().status === "scheduled"}
                 fallback={
                   <Button disabled={!runnable()} onClick={() => setScheduling(true)}>
                     <Icon name="calendar" />
-                    Schedule…
+                    {t("releaseDetail.schedule")}
                   </Button>
                 }
               >
@@ -240,12 +269,12 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                   onClick={() =>
                     void attempt(
                       () => unschedule({ releaseId: release()._id }),
-                      "Release unscheduled",
+                      t("releaseDetail.releaseUnscheduled"),
                     )
                   }
                 >
                   <Icon name="x" />
-                  Unschedule
+                  {t("releaseDetail.unschedule")}
                 </Button>
               </Show>
               <Button
@@ -254,20 +283,23 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                 onClick={() =>
                   void confirmRun(props.detail.items.length).then((confirmed) => {
                     if (confirmed)
-                      void attempt(() => run({ releaseId: release()._id }), "Release started");
+                      void attempt(
+                        () => run({ releaseId: release()._id }),
+                        t("releaseDetail.releaseStarted"),
+                      );
                   })
                 }
               >
                 <Icon name="send" />
-                Run now
+                {t("releaseDetail.runNow")}
               </Button>
             </Show>
             <Menu>
               <MenuTrigger
                 data-variant="ghost"
                 data-icon-only=""
-                aria-label="More release actions"
-                title="More actions"
+                aria-label={t("releaseDetail.moreReleaseActions")}
+                title={t("common.moreActions")}
               >
                 <Icon name="ellipsis" />
               </MenuTrigger>
@@ -279,27 +311,27 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                   <MenuItemIcon>
                     <Icon name="pencil" />
                   </MenuItemIcon>
-                  Edit release…
+                  {t("releaseDetail.editRelease")}
                 </MenuItem>
                 <Show when={editable()}>
                   <MenuItem onSelect={() => setMerging(true)}>
                     <MenuItemIcon>
                       <Icon name="gitBranch" />
                     </MenuItemIcon>
-                    Merge into…
+                    {t("releaseDetail.mergeInto")}
                   </MenuItem>
                 </Show>
                 <Show when={release().status !== "running"}>
                   <MenuSeparator />
                   <MenuItem
                     class="text-red-600 dark:text-red-400"
-                    data-agent-confirm="Deletes this release; its entries don't change"
+                    data-agent-confirm={t("releaseDetail.deletesThisReleaseItsEntriesDont")}
                     onSelect={() =>
                       void confirmDelete(release().name).then(async (confirmed) => {
                         if (!confirmed) return;
                         const deleted = await attempt(
                           () => remove({ releaseId: release()._id }),
-                          "Release deleted",
+                          t("common.releaseDeleted"),
                         );
                         if (deleted) {
                           void navigate({
@@ -314,7 +346,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                     <MenuItemIcon>
                       <Icon name="trash" />
                     </MenuItemIcon>
-                    Delete release
+                    {t("releaseDetail.deleteRelease")}
                   </MenuItem>
                 </Show>
               </MenuContent>
@@ -328,11 +360,17 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
           <div class="flex items-center gap-3 text-sm">
             <span class="size-2 animate-pulse rounded-full bg-amber-500" />
             <span class="font-medium">
-              Running{release().mode === "batched" ? " in batches" : ""}
+              {t("releaseDetail.running", {
+                value: release().mode === "batched" ? t("releaseDetail.inBatches") : "",
+              })}
             </span>
             <span class="text-muted tabular-nums">
-              {counts().done} of {release().itemCount} done
-              {counts().failed > 0 ? `, ${counts().failed} failed` : ""}
+              {t("releaseDetail.ofDone", {
+                done: counts().done,
+                itemCount: release().itemCount,
+                value:
+                  counts().failed > 0 ? t("releaseDetail.failed", { failed: counts().failed }) : "",
+              })}
             </span>
           </div>
           <Show when={release().mode === "batched"}>
@@ -351,7 +389,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
       <Show when={release().error}>
         {(error) => (
           <section
-            aria-label="Run report"
+            aria-label={t("releaseDetail.runReport")}
             class={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${
               release().status === "partial"
                 ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
@@ -361,12 +399,14 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
             <Icon name="zap" class="mt-0.5 size-4 shrink-0" />
             <div class="flex min-w-0 flex-col gap-0.5">
               <span class="font-medium">
-                {release().status === "partial" ? "Some items failed" : "The run failed"}
+                {release().status === "partial"
+                  ? t("releaseDetail.someItemsFailed")
+                  : t("releaseDetail.theRunFailed")}
               </span>
               <span class="text-[0.8125rem] opacity-90">{error().message}</span>
               <Show when={editable()}>
                 <span class="text-[0.8125rem] opacity-90">
-                  Fix the items below, then run it again: items that already ran stay done.
+                  {t("releaseDetail.fixTheItemsBelowThenRun")}
                 </span>
               </Show>
             </div>
@@ -377,7 +417,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
       <Show when={release().notes}>
         {(notes) => (
           <ul
-            aria-label="Release notes"
+            aria-label={t("releaseDetail.releaseNotes")}
             class="m-0 flex list-none flex-col gap-1 rounded-xl border border-line bg-surface px-4 py-3 text-[0.8125rem] text-muted"
           >
             <For each={notes()}>
@@ -394,31 +434,40 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
       </Show>
 
       <Card
-        title="Entries"
+        title={t("common.entries")}
         description={
           !editable() ? undefined : release().checkedAt !== undefined ? (
             <span>
-              Checked <RelativeTime time={release().checkedAt ?? 0} />:{" "}
-              {release().problems === 0
-                ? "no problems"
-                : `${release().problems} ${release().problems === 1 ? "problem" : "problems"}`}
-              {release().estimate
-                ? release().estimate?.atomic
-                  ? ` · fits one transaction (about ${release().estimate?.writes.toLocaleString()} of ${props.detail.budget.writes.toLocaleString()} writes), so it runs all or nothing`
-                  : release().allowBatched
-                    ? " · too big for one transaction: it runs in batches"
-                    : " · too big for one transaction: allow a non-atomic run to run it"
-                : ""}
+              <Trans
+                message="releaseDetail.checked"
+                values={{
+                  relativeTime: <RelativeTime time={release().checkedAt ?? 0} />,
+                  value:
+                    release().problems === 0
+                      ? t("releaseDetail.noProblems")
+                      : t("releaseDetail.problems", { problems: release().problems }),
+                  value2: release().estimate
+                    ? release().estimate?.atomic
+                      ? t("releaseDetail.fitsOneTransactionAboutOfWrites", {
+                          writes: release().estimate?.writes.toLocaleString(locale()),
+                          writes2: props.detail.budget.writes.toLocaleString(locale()),
+                        })
+                      : release().allowBatched
+                        ? t("releaseDetail.tooBigForOneTransactionIt")
+                        : t("releaseDetail.tooBigForOneTransactionAllow")
+                    : "",
+                }}
+              />
             </span>
           ) : props.detail.items.length > 0 ? (
-            "Check the release to find problems before it runs."
+            t("releaseDetail.checkTheReleaseToFindProblems")
           ) : undefined
         }
         actions={
           <Show when={canPublish() && editable()}>
             <Button size="sm" onClick={() => setPicking(true)}>
               <Icon name="plus" />
-              Add entries
+              {t("releaseDetail.addEntries")}
             </Button>
           </Show>
         }
@@ -429,20 +478,22 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
           fallback={
             <EmptyState
               icon="layers"
-              title="No entries yet"
-              description="Add entries here, from an entry's ⋯ menu, or from the content list's bulk actions."
+              title={t("releaseDetail.noEntriesYet")}
+              description={t("releaseDetail.addEntriesHereFromAnEntrys")}
             />
           }
         >
           <div class={tableClasses.scroller}>
-            <table class={tableClasses.table} aria-label="Release entries">
+            <table class={tableClasses.table} aria-label={t("releaseDetail.releaseEntries")}>
               <thead class={tableClasses.head}>
                 <tr>
-                  <th class={tableClasses.headCell}>Entry</th>
-                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Action</th>
-                  <th class={tableClasses.headCell}>Status</th>
+                  <th class={tableClasses.headCell}>{t("common.entry2")}</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                    {t("common.action")}
+                  </th>
+                  <th class={tableClasses.headCell}>{t("common.status")}</th>
                   <th class={tableClasses.headCell}>
-                    <span class="sr-only">Actions</span>
+                    <span class="sr-only">{t("common.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -454,7 +505,9 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                         <div class="flex min-w-0 flex-col">
                           <Show
                             when={item.entry}
-                            fallback={<span class="text-muted italic">Deleted entry</span>}
+                            fallback={
+                              <span class="text-muted italic">{t("common.deletedEntry")}</span>
+                            }
                           >
                             {(entry) => (
                               <Link
@@ -466,9 +519,9 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                                 }}
                                 search={{ env: workspace().environment.apiId }}
                                 class={`truncate font-medium hover:text-brand ${entry().title ? "" : "text-muted italic"}`}
-                                title={entry().title ?? "Untitled"}
+                                title={entry().title ?? t("common.untitled")}
                               >
-                                {entry().title ?? "Untitled"}
+                                {entry().title ?? t("common.untitled")}
                               </Link>
                             )}
                           </Show>
@@ -509,18 +562,20 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                             </Badge>
                           }
                         >
-                          <Badge tone="warning">Needs attention</Badge>
+                          <Badge tone="warning">{t("releaseDetail.needsAttention")}</Badge>
                         </Show>
                       </td>
-                      <td class={`${tableClasses.cell} w-10 text-right`}>
+                      <td class={`${tableClasses.cell} w-10 text-end`}>
                         <Show when={canPublish() && editable()}>
                           <Menu>
                             <MenuTrigger
                               data-variant="ghost"
                               data-icon-only=""
                               data-size="sm"
-                              aria-label={`Options for ${item.entry?.title ?? "entry"}`}
-                              title="Options"
+                              aria-label={t("releaseDetail.optionsFor", {
+                                title: item.entry?.title ?? t("common.entry"),
+                              })}
+                              title={t("common.options")}
                             >
                               <Icon name="ellipsis" />
                             </MenuTrigger>
@@ -542,8 +597,8 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                                   <Icon name={item.action === "publish" ? "eye" : "send"} />
                                 </MenuItemIcon>
                                 {item.action === "publish"
-                                  ? "Unpublish instead"
-                                  : "Publish instead"}
+                                  ? t("releaseDetail.unpublishInstead")
+                                  : t("releaseDetail.publishInstead")}
                               </MenuItem>
                               <MenuSeparator />
                               <MenuItem
@@ -551,14 +606,14 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
                                 onSelect={() =>
                                   void attempt(
                                     () => removeItem({ itemId: item._id }),
-                                    "Removed from the release",
+                                    t("releaseDetail.removedFromTheRelease"),
                                   )
                                 }
                               >
                                 <MenuItemIcon>
                                   <Icon name="x" />
                                 </MenuItemIcon>
-                                Remove from release
+                                {t("releaseDetail.removeFromRelease")}
                               </MenuItem>
                             </MenuContent>
                           </Menu>
@@ -576,7 +631,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
       <EntryPicker
         open={picking()}
         onOpenChange={setPicking}
-        title={`Add entries to ${release().name}`}
+        title={t("releaseDetail.addEntriesTo", { name: release().name })}
         modelIds={contentModelIds()}
         locale={workspace().environment.defaultLocale}
         multiple
@@ -584,7 +639,7 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
         onPick={(entryIds) =>
           void attempt(
             () => addItems({ releaseId: release()._id, entryIds, action: "publish" }),
-            `Added ${entryIds.length} ${entryIds.length === 1 ? "entry" : "entries"} to publish`,
+            t("releaseDetail.addedToPublish", { count: entryIds.length }),
           )
         }
       />
@@ -613,20 +668,18 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
-                Run {release().name} now?
+                {t("releaseDetail.runNow2", { name: release().name })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                Its {state.payload} {state.payload === 1 ? "entry goes" : "entries go"} live (or
-                offline) together. If any item fails, nothing changes
-                {release().allowBatched
-                  ? ", unless the release is too big and runs in batches"
-                  : ""}
-                .
+                {t("releaseDetail.itsLiveOrOfflineTogetherIf", {
+                  payload: state.payload,
+                  value: release().allowBatched ? t("releaseDetail.unlessTheReleaseIsTooBig") : "",
+                })}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="solid" value="confirm">
-                  Run release
+                  {t("releaseDetail.runRelease")}
                 </AlertDialogClose>
               </div>
             </div>
@@ -639,15 +692,15 @@ function ReleaseView(props: { detail: ReleaseDetail }) {
           {(state) => (
             <div class="flex flex-col gap-4">
               <AlertDialogTitle class="text-lg font-semibold">
-                Delete {state.payload}?
+                {t("releaseDetail.delete", { payload: state.payload })}
               </AlertDialogTitle>
               <AlertDialogDescription class="text-sm text-muted">
-                The release and its schedule go; its entries stay as they are.
+                {t("releaseDetail.theReleaseAndItsScheduleGo")}
               </AlertDialogDescription>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  Delete release
+                  {t("releaseDetail.deleteRelease")}
                 </AlertDialogClose>
               </div>
             </div>

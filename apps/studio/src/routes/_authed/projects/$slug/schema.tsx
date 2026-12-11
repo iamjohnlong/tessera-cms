@@ -18,6 +18,8 @@ import { SchemaGraph } from "~/components/schema/SchemaGraph";
 import { SchemaHealth } from "~/components/schema/SchemaHealth";
 import { SchemaEditProvider } from "~/components/schema/schemaEdit";
 import { TaxonomyDetail, TaxonomyDrawer, TermCount } from "~/components/taxonomies/TaxonomyPanel";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { useWorkspace } from "~/lib/workspace";
 
 /**
@@ -102,21 +104,21 @@ function SchemaPage() {
   );
   const selectedName = () =>
     graph()
-      ? "Graph"
+      ? t("schema.graph")
       : (selectedEnumeration()?.displayName ??
         selectedTaxonomy()?.displayName ??
         selectedModel()?.displayName ??
-        "Schema");
+        t("common.schema"));
 
   return (
     <SchemaEditProvider>
       {/* The list runs the page's height beside the model (no scroller of its own); below lg it
           sits above the model, folded under a toggle. */}
       <div class="flex min-h-full flex-col lg:flex-row">
-        <aside class="flex w-full shrink-0 flex-col border-b border-line bg-canvas/50 lg:w-64 lg:border-r lg:border-b-0 xl:w-72 dark:bg-white/[0.015]">
+        <aside class="flex w-full shrink-0 flex-col border-b border-line bg-canvas/50 lg:w-64 lg:border-e lg:border-b-0 xl:w-72 dark:bg-white/[0.015]">
           <div class="flex flex-col gap-2 p-3 pb-2">
             <SegmentedControl<"list" | "graph">
-              aria-label="Schema view"
+              aria-label={t("schema.schemaView")}
               class="w-full"
               value={graph() ? "graph" : "list"}
               onValueChange={(value) => {
@@ -129,23 +131,23 @@ function SchemaPage() {
               <SegmentedControlIndicator />
               <SegmentedControlItem value="list" class="h-[1.625rem] flex-1 gap-1.5 px-2.5">
                 <Icon name="list" class="size-3.5" />
-                Fields
+                {t("common.fields")}
               </SegmentedControlItem>
               <SegmentedControlItem value="graph" class="h-[1.625rem] flex-1 gap-1.5 px-2.5">
                 <Icon name="gitBranch" class="size-3.5" />
-                Graph
+                {t("schema.graph")}
               </SegmentedControlItem>
             </SegmentedControl>
             <div class="relative">
               <Icon
                 name="search"
-                class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted"
+                class="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted"
               />
               <Input
                 type="search"
-                aria-label="Search schema"
-                placeholder="Search models and enums"
-                class="h-8 w-full bg-surface pl-8 text-[0.8125rem]"
+                aria-label={t("schema.searchSchema")}
+                placeholder={t("schema.searchModelsAndEnums")}
+                class="h-8 w-full bg-surface ps-8 text-[0.8125rem]"
                 value={query()}
                 onValueChange={(value) => {
                   setQuery(value);
@@ -161,8 +163,8 @@ function SchemaPage() {
               onClick={() => setListOpen(!listOpen())}
             >
               <Icon name="database" class="size-4 shrink-0 text-muted" />
-              <span class="text-muted">Browse</span>
-              <span class="min-w-0 flex-1 truncate text-left font-medium">{selectedName()}</span>
+              <span class="text-muted">{t("schema.browse")}</span>
+              <span class="min-w-0 flex-1 truncate text-start font-medium">{selectedName()}</span>
               <Icon
                 name="chevronDown"
                 class={`size-3.5 shrink-0 text-muted transition-transform ${listOpen() ? "rotate-180" : ""}`}
@@ -170,7 +172,7 @@ function SchemaPage() {
             </button>
           </div>
           <div id="schema-list" class={`${listOpen() ? "flex" : "hidden"} flex-1 flex-col lg:flex`}>
-            <nav aria-label="Schema" class="flex flex-col gap-4 px-3 pt-1 pb-4">
+            <nav aria-label={t("common.schema")} class="flex flex-col gap-4 px-3 pt-1 pb-4">
               <For each={KINDS}>
                 {(kind) => {
                   const items = () => models().filter((model) => model.kind === kind);
@@ -178,10 +180,10 @@ function SchemaPage() {
                   return (
                     <Show when={!query().trim() || shown().length > 0}>
                       <section class="flex flex-col gap-0.5">
-                        <div class="flex h-7 items-center justify-between pl-2">
+                        <div class="flex h-7 items-center justify-between ps-2">
                           <h2 class="text-xs font-medium text-muted">
                             {KIND_META[kind].group}
-                            <span class="ml-1.5 font-normal tabular-nums opacity-70">
+                            <span class="ms-1.5 font-normal tabular-nums opacity-70">
                               {items().length}
                             </span>
                           </h2>
@@ -193,9 +195,7 @@ function SchemaPage() {
                           <For
                             each={shown()}
                             fallback={
-                              <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
-                                {KIND_META[kind].empty}
-                              </li>
+                              <li class="px-2 py-1 text-xs text-muted">{KIND_META[kind].empty}</li>
                             }
                           >
                             {(model) => (
@@ -215,7 +215,10 @@ function SchemaPage() {
                                       ? "page"
                                       : undefined
                                   }
-                                  title={`${model.displayName} · ${model.fields.length} fields`}
+                                  title={t("schema.fields", {
+                                    displayName: model.displayName,
+                                    count: model.fields.length,
+                                  })}
                                 >
                                   <ItemContent
                                     icon={KIND_META[kind].icon}
@@ -235,23 +238,30 @@ function SchemaPage() {
               </For>
               <Show when={!query().trim() || shownEnumerations().length > 0}>
                 <section class="flex flex-col gap-0.5">
-                  <div class="flex h-7 items-center justify-between pl-2">
+                  <div class="flex h-7 items-center justify-between ps-2">
                     <h2 class="text-xs font-medium text-muted">
-                      Enumerations
-                      <span class="ml-1.5 font-normal tabular-nums opacity-70">
-                        {enumerations().length}
-                      </span>
+                      <Trans
+                        message="schema.enumerations"
+                        values={{ count: enumerations().length }}
+                        tags={{
+                          span: (children) => (
+                            <span class="ms-1.5 font-normal tabular-nums opacity-70">
+                              {children}
+                            </span>
+                          ),
+                        }}
+                      />
                     </h2>
                     <Show when={canEdit()}>
                       <EnumerationDrawer compact />
                     </Show>
                   </div>
-                  <ul class="flex flex-col gap-px" aria-label="Enumerations">
+                  <ul class="flex flex-col gap-px" aria-label={t("schema.enumerations2")}>
                     <For
                       each={shownEnumerations()}
                       fallback={
-                        <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
-                          No enumerations yet
+                        <li class="px-2 py-1 text-xs text-muted">
+                          {t("schema.noEnumerationsYet")}
                         </li>
                       }
                     >
@@ -272,7 +282,10 @@ function SchemaPage() {
                                 ? "page"
                                 : undefined
                             }
-                            title={`${enumeration.displayName} · ${enumeration.values.length} values`}
+                            title={t("schema.values", {
+                              displayName: enumeration.displayName,
+                              count: enumeration.values.length,
+                            })}
                           >
                             <ItemContent
                               icon="list"
@@ -290,24 +303,29 @@ function SchemaPage() {
               {/* Taxonomies (MOD-07): term trees for taxonomy fields. */}
               <Show when={!query().trim() || shownTaxonomies().length > 0}>
                 <section class="flex flex-col gap-0.5">
-                  <div class="flex h-7 items-center justify-between pl-2">
+                  <div class="flex h-7 items-center justify-between ps-2">
                     <h2 class="text-xs font-medium text-muted">
-                      Taxonomies
-                      <span class="ml-1.5 font-normal tabular-nums opacity-70">
-                        {taxonomies().length}
-                      </span>
+                      <Trans
+                        message="schema.taxonomies"
+                        values={{ count: taxonomies().length }}
+                        tags={{
+                          span: (children) => (
+                            <span class="ms-1.5 font-normal tabular-nums opacity-70">
+                              {children}
+                            </span>
+                          ),
+                        }}
+                      />
                     </h2>
                     <Show when={canEdit()}>
                       <TaxonomyDrawer compact />
                     </Show>
                   </div>
-                  <ul class="flex flex-col gap-px" aria-label="Taxonomies">
+                  <ul class="flex flex-col gap-px" aria-label={t("schema.taxonomies2")}>
                     <For
                       each={shownTaxonomies()}
                       fallback={
-                        <li class="px-2 py-1 text-xs text-zinc-400 dark:text-zinc-500">
-                          No taxonomies yet
-                        </li>
+                        <li class="px-2 py-1 text-xs text-muted">{t("schema.noTaxonomiesYet")}</li>
                       }
                     >
                       {(taxonomy) => (
@@ -349,7 +367,7 @@ function SchemaPage() {
               </Show>
               <Show when={nothingMatches()}>
                 <p class="px-2 py-6 text-center text-xs text-muted">
-                  Nothing matches “{query().trim()}”.
+                  {t("schema.nothingMatches", { query: query().trim() })}
                 </p>
               </Show>
             </nav>
@@ -372,9 +390,11 @@ function SchemaPage() {
                 <Card>
                   <EmptyState
                     icon="database"
-                    title="Shape your content"
-                    description="Models describe the entries editors create: posts, pages, products. Start with one; you can add fields right after."
-                    action={canEdit() ? <ModelDrawer trigger="Create a model" /> : undefined}
+                    title={t("schema.shapeYourContent")}
+                    description={t("schema.modelsDescribeTheEntriesEditorsCreate")}
+                    action={
+                      canEdit() ? <ModelDrawer trigger={t("schema.createAModel")} /> : undefined
+                    }
                   />
                 </Card>
               }

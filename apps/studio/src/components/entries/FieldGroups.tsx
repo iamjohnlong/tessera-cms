@@ -3,6 +3,7 @@ import type { FieldDef, FieldGroupDef, ModelDef } from "@tessera/core";
 import { Badge, Icon } from "@tessera/ui";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/solid/collapsible";
 import { createEffect, createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 
 export interface FieldSectionLayout {
@@ -40,7 +41,12 @@ export function fieldPanels(
     .filter((entry) => entry.fields.length > 0);
   const tabbed = !sectionsOnly && groups.some((entry) => entry.group.kind === "tab");
   const sections = tabbed ? groups.filter((entry) => entry.group.kind === "section") : groups;
-  const content: FieldPanel = { value: "content", label: "Content", fields: ungrouped, sections };
+  const content: FieldPanel = {
+    value: "content",
+    label: t("common.content"),
+    fields: ungrouped,
+    sections,
+  };
   if (!tabbed) return { tabs: false, panels: [content] };
   return {
     tabs: true,
@@ -81,7 +87,7 @@ export function ErrorCount(props: { count: number }) {
     <Show when={props.count > 0}>
       <Badge tone="danger">
         {props.count}
-        <span class="sr-only">{props.count === 1 ? " error" : " errors"}</span>
+        <span class="sr-only">{t("fieldGroups.errors", { count: props.count })}</span>
       </Badge>
     </Show>
   );
@@ -113,7 +119,7 @@ export function FieldSection(props: {
       class={`group/section flex flex-col rounded-xl border border-line ${props.nested ? "bg-surface/60" : "bg-surface shadow-xs"}`}
     >
       <CollapsibleTrigger
-        class={`flex w-full items-center gap-2.5 rounded-xl border-0 bg-transparent text-left transition-colors hover:bg-canvas/60 ${props.nested ? "px-3 py-2" : "px-4 py-3"}`}
+        class={`flex w-full items-center gap-2.5 rounded-xl border-0 bg-transparent text-start transition-colors hover:bg-canvas/60 ${props.nested ? "px-3 py-2" : "px-4 py-3"}`}
       >
         <Icon
           name="chevronDown"

@@ -10,6 +10,7 @@ import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { SummaryStatus } from "~/components/entries/EntryPicker";
 import { createTreeDrag, type TreeDrag } from "~/components/schema/treeDrag";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -45,7 +46,7 @@ export function EntryTree(props: { model: ModelDef; locale: string; canEdit: boo
   const moveTo = (entryId: Id<"entries">, parentId: Id<"entries"> | null, index: number) => {
     if (parentId) setExpanded({ ...expanded(), [parentId]: true });
     void move({ entryId, parentId, index }).catch((error: unknown) =>
-      toast("Couldn't move the entry", { description: toAppError(error).message }),
+      toast(t("entryTree.couldntMoveTheEntry"), { description: toAppError(error).message }),
     );
   };
 
@@ -72,10 +73,10 @@ export function EntryTree(props: { model: ModelDef; locale: string; canEdit: boo
           class={`${GRID} border-b border-line bg-canvas/50 px-4 py-2 text-xs font-medium text-muted`}
           aria-hidden="true"
         >
-          <span class="pl-7">Title</span>
-          <span>Path</span>
-          <span>Status</span>
-          <span>Updated</span>
+          <span class="ps-7">{t("common.title")}</span>
+          <span>{t("common.path")}</span>
+          <span>{t("common.status")}</span>
+          <span>{t("common.updated")}</span>
           <span />
         </div>
         <TreeLevel
@@ -155,7 +156,7 @@ function TreeLevel(props: {
             <Show when={props.canEdit}>
               <span
                 aria-hidden="true"
-                title="Drag onto an entry to move it under it, or between entries to reorder"
+                title={t("entryTree.dragOntoAnEntryToMove")}
                 class="flex h-7 w-4 shrink-0 cursor-grab items-center justify-center text-zinc-300 opacity-0 transition-opacity group-hover/row:opacity-100 active:cursor-grabbing dark:text-zinc-600"
                 {...props.drag.handle(node().id, () => element)}
               >
@@ -169,7 +170,7 @@ function TreeLevel(props: {
               <button
                 type="button"
                 class="flex size-6 shrink-0 items-center justify-center rounded text-muted hover:bg-zinc-200/60 hover:text-ink dark:hover:bg-white/10"
-                aria-label={`${open() ? "Collapse" : "Expand"} ${node().title ?? "Untitled"}`}
+                aria-label={`${open() ? t("entryTree.collapse") : t("common.expand")} ${node().title ?? t("common.untitled")}`}
                 aria-expanded={open() ? "true" : "false"}
                 onClick={() => props.onToggle(node().id)}
               >
@@ -193,12 +194,12 @@ function TreeLevel(props: {
               search={{ env: workspace().environment.apiId, locale: props.locale }}
               class="min-w-0 truncate font-medium hover:underline"
             >
-              {node().title ?? "Untitled"}
+              {node().title ?? t("common.untitled")}
             </Link>
             <Show when={node().childCount > 0}>
               <span
-                class="ml-1 shrink-0 rounded-full bg-zinc-100 px-1.5 text-[11px] font-medium text-muted tabular-nums dark:bg-white/8"
-                title={`${node().childCount} ${node().childCount === 1 ? "child" : "children"}`}
+                class="ms-1 shrink-0 rounded-full bg-zinc-100 px-1.5 text-[11px] font-medium text-muted tabular-nums dark:bg-white/8"
+                title={t("entryTree.children", { childCount: node().childCount })}
               >
                 {node().childCount}
               </span>
@@ -221,8 +222,8 @@ function TreeLevel(props: {
                 data-size="sm"
                 data-icon-only=""
                 class="opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 data-[open]:opacity-100"
-                aria-label={`Move ${node().title ?? "Untitled"}`}
-                title="Move"
+                aria-label={t("entryTree.move", { title: node().title ?? t("common.untitled") })}
+                title={t("entryTree.move2")}
               >
                 <Icon name="ellipsis" class="size-3.5" />
               </MenuTrigger>
@@ -232,14 +233,14 @@ function TreeLevel(props: {
                   onSelect={() => props.moveTo(node().id, props.parentId, index() - 1)}
                 >
                   <Icon name="arrowUp" />
-                  Move up
+                  {t("common.moveUp")}
                 </MenuItem>
                 <MenuItem
                   disabled={index() >= siblings().length - 1}
                   onSelect={() => props.moveTo(node().id, props.parentId, index() + 1)}
                 >
                   <Icon name="arrowDown" />
-                  Move down
+                  {t("common.moveDown")}
                 </MenuItem>
                 <MenuItem
                   disabled={index() === 0}
@@ -249,14 +250,14 @@ function TreeLevel(props: {
                   }}
                 >
                   <Icon name="arrowRight" />
-                  Move under the entry above
+                  {t("entryTree.moveUnderTheEntryAbove")}
                 </MenuItem>
                 <MenuItem
                   disabled={props.parentId === null}
                   onSelect={() => props.moveTo(node().id, null, LAST)}
                 >
                   <Icon name="arrowLeft" />
-                  Move to the top level
+                  {t("entryTree.moveToTheTopLevel")}
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -295,14 +296,18 @@ function TreeLevel(props: {
           fallback={
             <EmptyState
               icon="layers"
-              title={`No ${props.model.displayName} entries yet`}
-              description="Entries you create show up here; drag them onto each other to nest them."
+              title={t("entryTree.noEntriesYet", { displayName: props.model.displayName })}
+              description={t("entryTree.entriesYouCreateShowUpHere")}
             />
           }
         >
           <ul
             class="m-0 list-none p-0"
-            aria-label={props.parentId === null ? `${props.model.displayName} tree` : "Children"}
+            aria-label={
+              props.parentId === null
+                ? t("entryTree.tree", { displayName: props.model.displayName })
+                : t("entryTree.children2")
+            }
           >
             <For each={current()} keyed={(node) => node.id}>
               {(node, index) => row(node, index)}

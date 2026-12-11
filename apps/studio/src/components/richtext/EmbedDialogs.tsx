@@ -20,6 +20,7 @@ import {
   newBlock,
   toData,
 } from "~/components/entries/formValues";
+import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -54,13 +55,16 @@ export function AssetEmbedDialog(props: {
                 <div class="flex flex-col gap-4">
                   <DialogTitle class="text-lg font-semibold">{edit.fileName}</DialogTitle>
                   <DialogDescription class="text-sm text-muted">
-                    Alt text and a caption for this use of the file. Without alt text, the asset's
-                    own (from the library) is used.
+                    {t("embedDialogs.altTextAndACaptionFor")}
                   </DialogDescription>
-                  <TextField label="Alt text" value={alt()} onValueChange={setAlt} />
-                  <TextField label="Caption" value={caption()} onValueChange={setCaption} />
+                  <TextField label={t("common.altText")} value={alt()} onValueChange={setAlt} />
+                  <TextField
+                    label={t("embedDialogs.caption")}
+                    value={caption()}
+                    onValueChange={setCaption}
+                  />
                   <div class="flex justify-end gap-2">
-                    <DialogClose>Cancel</DialogClose>
+                    <DialogClose>{t("common.cancel")}</DialogClose>
                     <Button
                       variant="solid"
                       onClick={() => {
@@ -71,7 +75,7 @@ export function AssetEmbedDialog(props: {
                         props.controller.close();
                       }}
                     >
-                      Save
+                      {t("common.save")}
                     </Button>
                   </div>
                 </div>
@@ -148,14 +152,14 @@ export function ComponentEmbedDialog(props: {
                 type: "component",
                 list: false,
                 required: true,
-                displayName: "Component",
+                displayName: t("common.component"),
                 config: { allowedComponentIds: props.field.config?.allowedComponentIds ?? [] },
               };
               const save = () => {
                 const [block] = blockValuesOf(value());
                 const component = block && componentByApiId(snapshot, block.component);
                 if (!block || !component) {
-                  setLocal({ [edit.path]: "Choose a component" });
+                  setLocal({ [edit.path]: t("embedDialogs.chooseAComponent") });
                   return;
                 }
                 const result = toData(component, snapshot, block.data, `${edit.path}.`);
@@ -169,20 +173,22 @@ export function ComponentEmbedDialog(props: {
               return (
                 <div class="flex flex-col gap-4">
                   <DialogTitle class="text-lg font-semibold">
-                    {edit.pos === null ? "Insert a component" : "Edit component"}
+                    {edit.pos === null
+                      ? t("embedDialogs.insertAComponent")
+                      : t("embedDialogs.editComponent")}
                   </DialogTitle>
                   <DialogDescription class="text-sm text-muted">
                     {edit.inline
-                      ? "Shown inside the text, where the cursor is."
-                      : "Shown as a block in the text."}{" "}
+                      ? t("embedDialogs.shownInsideTheTextWhereThe")
+                      : t("embedDialogs.shownAsABlockInThe")}{" "}
                     {props.field.localized
-                      ? "Its content belongs to this locale, like the rest of the text."
-                      : "Its content is the same in every locale, like the rest of the text."}
+                      ? t("embedDialogs.itsContentBelongsToThisLocale")
+                      : t("embedDialogs.itsContentIsTheSameIn")}
                   </DialogDescription>
                   <BlockLocaleContext value={null}>
                     <PerLocaleBlocks value={true}>
                       <ComponentField
-                        label="Component"
+                        label={t("common.component")}
                         name={edit.path}
                         required
                         field={field}
@@ -195,9 +201,9 @@ export function ComponentEmbedDialog(props: {
                     </PerLocaleBlocks>
                   </BlockLocaleContext>
                   <div class="flex justify-end gap-2">
-                    <DialogClose>Cancel</DialogClose>
+                    <DialogClose>{t("common.cancel")}</DialogClose>
                     <Button variant="solid" disabled={value() === null} onClick={save}>
-                      {edit.pos === null ? "Insert" : "Save"}
+                      {edit.pos === null ? t("embedDialogs.insert") : t("common.save")}
                     </Button>
                   </div>
                 </div>

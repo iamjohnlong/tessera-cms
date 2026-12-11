@@ -19,12 +19,15 @@ export type MessageNode =
   | { kind: "pound" }
   | { kind: "tag"; name: string; children: MessageNode[] };
 
-const QUOTABLE = "{}<>#";
+const QUOTABLE = "{}<";
 const TAG_OPEN = /^<([a-z][a-zA-Z0-9]*)>/;
 
 class Parser {
   private at = 0;
-  constructor(private readonly source: string) {}
+  private readonly source: string;
+  constructor(source: string) {
+    this.source = source;
+  }
 
   /** False when parsing stopped early, at a `}` nothing opened. */
   get finished(): boolean {
@@ -215,9 +218,7 @@ export function renderNodes<Piece>(
           : render.value(node.name, value),
       );
     } else if (node.kind === "tag") {
-      out.push(
-        ...render.tag(node.name, renderNodes(node.children, locale, values, render, pound)),
-      );
+      out.push(...render.tag(node.name, renderNodes(node.children, locale, values, render, pound)));
     } else {
       const value = values[node.name];
       let chosen: MessageNode[] | undefined;

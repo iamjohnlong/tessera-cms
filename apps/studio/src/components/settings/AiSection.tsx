@@ -5,6 +5,8 @@ import { Badge, Button, Card, Icon, NumberField, RelativeTime } from "@tessera/u
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, Loading, Show } from "solid-js";
+import { locale, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
@@ -28,7 +30,7 @@ const toDraft = (saved: Settings): Draft => ({
   userPerMinute: saved.userPerMinute,
 });
 
-const tokens = (value: number) => new Intl.NumberFormat().format(value);
+const tokens = (value: number) => new Intl.NumberFormat(locale()).format(value);
 
 /** AI-08: the project's AI budgets and limits, this month's usage and the provider's setup. */
 export function AiSection() {
@@ -40,8 +42,8 @@ export function AiSection() {
   return (
     <SettingsSection
       id="ai"
-      title="AI"
-      description="Budgets and limits for this project's AI features (AI Assist, translation, the Copilot, content agents and semantic search), and how AI is set up on this deployment. Budgets count input and output tokens."
+      title={t("settings.ai")}
+      description={t("aiSection.budgetsAndLimitsForThisProjects")}
       actions={
         <Show when={!canWrite()}>
           <ViewOnlyBadge permission="settings:write" />
@@ -77,8 +79,8 @@ function MonthCard(props: { saved: Settings }) {
   };
   return (
     <Card
-      title="This month"
-      description="Usage against the monthly budget, across every environment."
+      title={t("aiSection.thisMonth")}
+      description={t("aiSection.usageAgainstTheMonthlyBudgetAcross")}
       actions={
         <Link
           to="/projects/$slug/settings"
@@ -86,7 +88,7 @@ function MonthCard(props: { saved: Settings }) {
           search={(prev) => ({ ...prev, section: "usage" })}
           class="link text-[0.8125rem]"
         >
-          Usage by day
+          {t("aiSection.usageByDay")}
         </Link>
       }
     >
@@ -97,20 +99,26 @@ function MonthCard(props: { saved: Settings }) {
               {tokens(props.saved.usedThisMonth)}
             </span>{" "}
             <span class="text-muted">
-              <Show when={props.saved.monthlyTokens !== null} fallback="tokens, no monthly budget">
-                of {tokens(props.saved.monthlyTokens ?? 0)} tokens
+              <Show
+                when={props.saved.monthlyTokens !== null}
+                fallback={t("aiSection.tokensNoMonthlyBudget")}
+              >
+                {t("aiSection.ofTokens", { monthlyTokens: tokens(props.saved.monthlyTokens ?? 0) })}
               </Show>
             </span>
           </p>
           <span class="text-xs text-muted">
-            Resets <RelativeTime time={props.saved.monthResetsAt} />
+            <Trans
+              message="aiSection.resets"
+              values={{ relativeTime: <RelativeTime time={props.saved.monthResetsAt} /> }}
+            />
           </span>
         </div>
         <Show when={share() !== null}>
           <div
             class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10"
             role="progressbar"
-            aria-label="Monthly budget used"
+            aria-label={t("aiSection.monthlyBudgetUsed")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round((share() ?? 0) * 100)}
@@ -122,12 +130,15 @@ function MonthCard(props: { saved: Settings }) {
           </div>
         </Show>
         <p class="m-0 text-xs text-muted">
-          You've used {tokens(props.saved.usedTodayByYou)} tokens today
+          {t("aiSection.youveUsedTokensToday", {
+            usedTodayByYou: tokens(props.saved.usedTodayByYou),
+          })}
           <Show when={props.saved.userDailyTokens !== null}>
-            {" "}
-            of your {tokens(props.saved.userDailyTokens ?? 0)} daily allowance
+            {t("aiSection.ofYourDailyAllowance", {
+              userDailyTokens: tokens(props.saved.userDailyTokens ?? 0),
+            })}
           </Show>
-          . Owners get a notification at 80% of the monthly budget.
+          {t("aiSection.ownersGetANotificationAt80")}
         </p>
       </div>
     </Card>
@@ -137,42 +148,46 @@ function MonthCard(props: { saved: Settings }) {
 function ProviderCard(props: { saved: Settings }) {
   return (
     <Card
-      title="Provider"
-      description="Set on the Convex deployment by its owner; keys are never shown."
+      title={t("aiSection.provider")}
+      description={t("aiSection.setOnTheConvexDeploymentBy")}
       flush
     >
       <dl class="m-0 divide-y divide-line">
-        <DetailRow label="Provider">
+        <DetailRow label={t("aiSection.provider")}>
           <Show
             when={props.saved.provider.keySet}
             fallback={
               <Badge tone="warning">
                 <Icon name="key" class="size-3" />
-                No {props.saved.provider.name} key: set ANTHROPIC_API_KEY
+                {t("aiSection.noKeySetAnthropicApiKey", { name: props.saved.provider.name })}
               </Badge>
             }
           >
             <Badge tone="success">
               <Icon name="check" class="size-3" />
-              {props.saved.provider.name} key set
+              {t("aiSection.keySet", { name: props.saved.provider.name })}
             </Badge>
           </Show>
         </DetailRow>
-        <DetailRow label="Copilot and agents">
+        <DetailRow label={t("aiSection.copilotAndAgents")}>
           <Mono>{props.saved.provider.model}</Mono>
         </DetailRow>
-        <DetailRow label="Assist and translation">
+        <DetailRow label={t("aiSection.assistAndTranslation")}>
           <Mono>{props.saved.provider.fastModel}</Mono>
         </DetailRow>
-        <DetailRow label="Embeddings">
+        <DetailRow label={t("aiSection.embeddings")}>
           <Show
             when={props.saved.provider.embeddings}
-            fallback={<span class="text-muted">Not configured: semantic search is off</span>}
+            fallback={
+              <span class="text-muted">{t("aiSection.notConfiguredSemanticSearchIsOff")}</span>
+            }
           >
             {(provider) => <Mono>{provider()}</Mono>}
           </Show>
         </DetailRow>
-        <DetailRow label="Usage details kept">{props.saved.retentionDays} days</DetailRow>
+        <DetailRow label={t("aiSection.usageDetailsKept")}>
+          {t("aiSection.days", { retentionDays: props.saved.retentionDays })}
+        </DetailRow>
       </dl>
     </Card>
   );
@@ -194,7 +209,7 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
     setFieldErrors({});
     try {
       await save({ projectId: workspace().project._id, ...draft() });
-      toast("Saved AI budgets");
+      toast(t("aiSection.savedAiBudgets"));
     } catch (cause) {
       const appError = toAppError(cause);
       const byField = fieldErrorsOf(appError);
@@ -208,20 +223,20 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
   return (
     <form
       class="flex flex-col gap-5"
-      aria-label="AI budgets"
+      aria-label={t("aiSection.aiBudgets")}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
       <Card
-        title="Budgets and limits"
-        description="Leave a field empty for no limit. A call is refused once a budget is used up; the call that crosses it still finishes."
+        title={t("aiSection.budgetsAndLimits")}
+        description={t("aiSection.leaveAFieldEmptyForNo")}
       >
         <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
           <NumberField
-            label="Monthly budget (tokens)"
-            description="For the whole project, per calendar month (UTC)."
+            label={t("aiSection.monthlyBudgetTokens")}
+            description={t("aiSection.forTheWholeProjectPerCalendar")}
             disabled={!props.canWrite}
             error={fieldErrors().monthlyTokens}
             value={draft().monthlyTokens}
@@ -229,8 +244,8 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
             step={1000}
           />
           <NumberField
-            label="Daily allowance per person (tokens)"
-            description="What each member may use per day (UTC)."
+            label={t("aiSection.dailyAllowancePerPersonTokens")}
+            description={t("aiSection.whatEachMemberMayUsePer")}
             disabled={!props.canWrite}
             error={fieldErrors().userDailyTokens}
             value={draft().userDailyTokens}
@@ -238,8 +253,8 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
             step={1000}
           />
           <NumberField
-            label="Monthly budget per agent (tokens)"
-            description="For each content agent's runs, per month."
+            label={t("aiSection.monthlyBudgetPerAgentTokens")}
+            description={t("aiSection.forEachContentAgentsRunsPer")}
             disabled={!props.canWrite}
             error={fieldErrors().agentMonthlyTokens}
             value={draft().agentMonthlyTokens}
@@ -247,8 +262,10 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
             step={1000}
           />
           <NumberField
-            label="Requests per person per minute"
-            description={`Empty: the deployment's default (${props.saved.defaultUserPerMinute}). 0 turns the limit off.`}
+            label={t("aiSection.requestsPerPersonPerMinute")}
+            description={t("aiSection.emptyTheDeploymentsDefault0Turns", {
+              defaultUserPerMinute: props.saved.defaultUserPerMinute,
+            })}
             disabled={!props.canWrite}
             error={fieldErrors().userPerMinute}
             value={draft().userPerMinute}
@@ -260,13 +277,13 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
       <Show when={props.canWrite}>
         <div class="flex items-center justify-end gap-3">
           <Show when={dirty()}>
-            <span class="text-xs text-muted">Unsaved changes</span>
+            <span class="text-xs text-muted">{t("common.unsavedChanges")}</span>
             <Button variant="ghost" onClick={() => setDraft(toDraft(props.saved))}>
-              Discard
+              {t("common.discard")}
             </Button>
           </Show>
           <Button type="submit" variant="solid" disabled={saving() || !dirty()}>
-            Save AI budgets
+            {t("aiSection.saveAiBudgets")}
           </Button>
         </div>
       </Show>

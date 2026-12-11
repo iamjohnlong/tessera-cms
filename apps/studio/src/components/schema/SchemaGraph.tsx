@@ -1,6 +1,8 @@
 import { useNavigate, useRouter } from "@tanstack/solid-router";
 import { Card, EmptyState, Icon, IconButton, type IconName } from "@tessera/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { useWorkspace } from "~/lib/workspace";
 import {
   edgePath,
@@ -38,7 +40,9 @@ const NODE_STYLE: Record<
   },
   enumeration: {
     icon: "list",
-    label: "Enumeration",
+    get label() {
+      return t("common.enumeration");
+    },
     tile: "fill-emerald-50 dark:fill-emerald-500/15",
     tint: "text-emerald-600 dark:text-emerald-300",
   },
@@ -49,18 +53,24 @@ const EDGE_STYLE: Record<
   { label: string; stroke: string; marker: string; dash?: string }
 > = {
   reference: {
-    label: "Reference",
+    get label() {
+      return t("schemaGraph.reference");
+    },
     stroke: "stroke-indigo-500/70 dark:stroke-indigo-400/70",
     marker: "fill-indigo-500/80 dark:fill-indigo-400/80",
   },
   component: {
-    label: "Component",
+    get label() {
+      return t("common.component");
+    },
     stroke: "stroke-sky-500/70 dark:stroke-sky-400/70",
     marker: "fill-sky-500/80 dark:fill-sky-400/80",
     dash: "6 4",
   },
   enum: {
-    label: "Enumeration",
+    get label() {
+      return t("common.enumeration");
+    },
     stroke: "stroke-emerald-500/70 dark:stroke-emerald-400/70",
     marker: "fill-emerald-500/80 dark:fill-emerald-400/80",
     dash: "2 4",
@@ -157,8 +167,8 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
         <Card>
           <EmptyState
             icon="gitBranch"
-            title="Nothing to graph yet"
-            description="Models, components and enumerations show up here with the references between them."
+            title={t("schemaGraph.nothingToGraphYet")}
+            description={t("schemaGraph.modelsComponentsAndEnumerationsShowUp")}
           />
         </Card>
       }
@@ -198,7 +208,7 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
             pan = null;
           }}
         >
-          <title id="schema-graph-title">Schema graph</title>
+          <title id="schema-graph-title">{t("schemaGraph.schemaGraph")}</title>
           <defs>
             <pattern
               id="schema-graph-dots"
@@ -241,7 +251,7 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
                 const width = text.length * 6.4 + 16;
                 return (
                   <g class={`transition-opacity ${active() ? "opacity-100" : "opacity-15"}`}>
-                    <title>{`${edge.label}: ${edge.twoWay ? "two-way reference" : EDGE_STYLE[edge.kind].label.toLowerCase()}`}</title>
+                    <title>{`${edge.label}: ${edge.twoWay ? t("schemaGraph.twoWayReference") : EDGE_STYLE[edge.kind].label.toLowerCase()}`}</title>
                     <path
                       d={edgePath(edge)}
                       fill="none"
@@ -317,8 +327,8 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
                       <text x={56} y={44} class="fill-muted text-[11px]">
                         {style.label} ·{" "}
                         {node.kind === "enumeration"
-                          ? `${node.count} ${node.count === 1 ? "value" : "values"}`
-                          : `${node.count} ${node.count === 1 ? "field" : "fields"}`}
+                          ? t("schemaGraph.values", { count: node.count })
+                          : t("schemaGraph.fields", { count: node.count })}
                       </text>
                     </a>
                   </g>
@@ -329,14 +339,14 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
         </svg>
         <div
           role="toolbar"
-          aria-label="Zoom"
-          class="absolute top-3 right-3 flex items-center gap-0.5 rounded-lg border border-line bg-surface/90 p-0.5 shadow-xs backdrop-blur"
+          aria-label={t("schemaGraph.zoom")}
+          class="absolute top-3 end-3 flex items-center gap-0.5 rounded-lg border border-line bg-surface/90 p-0.5 shadow-xs backdrop-blur"
         >
           <IconButton
             variant="ghost"
             size="sm"
             icon="minus"
-            label="Zoom out"
+            label={t("schemaGraph.zoomOut")}
             onClick={() => zoomCenter(1 / 1.25)}
           />
           <span class="w-11 text-center text-xs text-muted tabular-nums">
@@ -346,7 +356,7 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
             variant="ghost"
             size="sm"
             icon="plus"
-            label="Zoom in"
+            label={t("schemaGraph.zoomIn")}
             onClick={() => zoomCenter(1.25)}
           />
           <span aria-hidden="true" class="mx-0.5 h-4 w-px bg-line" />
@@ -354,13 +364,13 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
             variant="ghost"
             size="sm"
             icon="maximize"
-            label="Fit to screen"
+            label={t("schemaGraph.fitToScreen")}
             onClick={fit}
           />
         </div>
         <ul
-          aria-label="Legend"
-          class="absolute bottom-3 left-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-surface/90 px-3 py-2 text-xs text-muted shadow-xs backdrop-blur"
+          aria-label={t("schemaGraph.legend")}
+          class="absolute bottom-3 start-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-surface/90 px-3 py-2 text-xs text-muted shadow-xs backdrop-blur"
         >
           <For each={EDGE_KINDS}>
             {(kind) => (
@@ -381,14 +391,24 @@ export function SchemaGraph(props: { selectedId?: string | undefined }) {
             )}
           </For>
           <li class="flex items-center gap-1.5">
-            <span class="font-mono text-[11px] text-ink">field[]</span>a list
+            <Trans
+              message="schemaGraph.fieldAList"
+              tags={{
+                span: (children) => <span class="font-mono text-[11px] text-ink">{children}</span>,
+              }}
+            />
           </li>
           <li class="flex items-center gap-1.5">
-            <span class="font-mono text-[11px] text-ink">a ⇄ b</span>two-way
+            <Trans
+              message="schemaGraph.aBTwoWay"
+              tags={{
+                span: (children) => <span class="font-mono text-[11px] text-ink">{children}</span>,
+              }}
+            />
           </li>
           <li class="hidden items-center gap-1.5 sm:flex">
             <Icon name="search" class="size-3.5" />
-            Scroll to zoom, drag to pan
+            {t("schemaGraph.scrollToZoomDragToPan")}
           </li>
         </ul>
       </div>

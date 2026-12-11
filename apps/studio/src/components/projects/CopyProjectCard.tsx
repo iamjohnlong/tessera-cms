@@ -13,6 +13,7 @@ import {
 } from "@ui-sdk/solid/drawer";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
@@ -31,18 +32,17 @@ export function CopyProjectCard() {
   return (
     <Show when={canClone() || canSaveTemplate()}>
       <Card
-        title="Copy this project"
-        description="Start another project from this one: a clone copies everything you pick now; a template is kept for the New project sheet."
+        title={t("copyProjectCard.copyThisProject")}
+        description={t("copyProjectCard.startAnotherProjectFromThisOne")}
         flush
       >
         <div class="divide-y divide-line">
           <Show when={canClone()}>
             <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
               <div class="flex min-w-0 flex-col gap-0.5">
-                <p class="text-sm font-medium">Clone project</p>
+                <p class="text-sm font-medium">{t("copyProjectCard.cloneProject")}</p>
                 <p class="text-[0.8125rem] text-muted">
-                  Every environment's schema and settings, roles, and optionally content and assets.
-                  Webhooks come along switched off; members and API tokens don't.
+                  {t("copyProjectCard.everyEnvironmentsSchemaAndSettingsRoles")}
                 </p>
               </div>
               <CloneProjectDrawer />
@@ -51,10 +51,11 @@ export function CopyProjectCard() {
           <Show when={canSaveTemplate()}>
             <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
               <div class="flex min-w-0 flex-col gap-0.5">
-                <p class="text-sm font-medium">Save as template</p>
+                <p class="text-sm font-medium">{t("copyProjectCard.saveAsTemplate")}</p>
                 <p class="text-[0.8125rem] text-muted">
-                  {workspace().environment.displayName}'s schema, locales, stages, brand kit and
-                  workflows, and optionally its entries as sample content.
+                  {t("copyProjectCard.sSchemaLocalesStagesBrandKit", {
+                    displayName: workspace().environment.displayName,
+                  })}
                 </p>
               </div>
               <SaveTemplateDrawer />
@@ -83,7 +84,7 @@ function CloneProjectDrawer() {
   );
 
   const reset = () => {
-    const base = `${workspace().project.name} copy`;
+    const base = t("copyProjectCard.copy", { name: workspace().project.name });
     setName(base);
     setSlug(slugify(base));
     setSlugEdited(false);
@@ -105,13 +106,15 @@ function CloneProjectDrawer() {
         includeVersions: includeContent() && includeVersions(),
       });
       setStarted(result);
-      toast("Clone started", { description: `${name()} is being copied.` });
+      toast(t("copyProjectCard.cloneStarted"), {
+        description: t("copyProjectCard.isBeingCopied", { name: name() }),
+      });
     } catch (error) {
       const appError = toAppError(error);
       const byField = fieldErrorsOf(appError);
       setErrors(appError.code === "CONFLICT" ? { slug: appError.message } : byField);
       if (appError.code !== "CONFLICT" && Object.keys(byField).length === 0) {
-        toast("Couldn't clone the project", { description: appError.message });
+        toast(t("copyProjectCard.couldntCloneTheProject"), { description: appError.message });
       }
     } finally {
       setSubmitting(false);
@@ -120,7 +123,7 @@ function CloneProjectDrawer() {
 
   return (
     <Drawer
-      side="right"
+      side="end"
       open={open()}
       onOpenChange={(next) => {
         if (next) reset();
@@ -129,7 +132,7 @@ function CloneProjectDrawer() {
     >
       <DrawerTrigger>
         <Icon name="copy" class="size-4" />
-        Clone project
+        {t("copyProjectCard.cloneProject")}
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent class="w-[32rem] max-w-[92vw] gap-0 p-0">
@@ -142,11 +145,10 @@ function CloneProjectDrawer() {
         >
           <header class="flex flex-col gap-1 border-b border-line px-6 py-5">
             <DrawerTitle class="text-base font-semibold tracking-tight">
-              Clone {workspace().project.name}
+              {t("copyProjectCard.clone", { name: workspace().project.name })}
             </DrawerTitle>
             <DrawerDescription class="text-[0.8125rem] text-muted">
-              A new project with this one's environments, schema, settings and roles. You'll be its
-              only member.
+              {t("copyProjectCard.aNewProjectWithThisOnes")}
             </DrawerDescription>
           </header>
           <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
@@ -155,7 +157,7 @@ function CloneProjectDrawer() {
               fallback={
                 <>
                   <TextField
-                    label="Name"
+                    label={t("common.name")}
                     value={name()}
                     error={errors().name}
                     onValueChange={(value) => {
@@ -164,8 +166,8 @@ function CloneProjectDrawer() {
                     }}
                   />
                   <TextField
-                    label="Slug"
-                    description="Used in URLs and the API endpoint."
+                    label={t("common.slug")}
+                    description={t("copyProjectCard.usedInUrlsAndTheApi")}
                     value={slug()}
                     error={errors().slug}
                     onValueChange={(value) => {
@@ -174,15 +176,15 @@ function CloneProjectDrawer() {
                     }}
                   />
                   <SwitchField
-                    label="Include content and assets"
-                    description="Entries in every stage, their documents and assets (files are shared, not copied). Copied in the background."
+                    label={t("copyProjectCard.includeContentAndAssets")}
+                    description={t("copyProjectCard.entriesInEveryStageTheirDocuments")}
                     checked={includeContent()}
                     onCheckedChange={setIncludeContent}
                   />
                   <Show when={includeContent()}>
                     <SwitchField
-                      label="Include version history"
-                      description="Every entry's published versions."
+                      label={t("copyProjectCard.includeVersionHistory")}
+                      description={t("copyProjectCard.everyEntrysPublishedVersions")}
                       checked={includeVersions()}
                       onCheckedChange={setIncludeVersions}
                     />
@@ -194,12 +196,12 @@ function CloneProjectDrawer() {
             </Show>
           </div>
           <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
-            <DrawerClose>{started() ? "Close" : "Cancel"}</DrawerClose>
+            <DrawerClose>{started() ? t("common.close") : t("common.cancel")}</DrawerClose>
             <Show
               when={started()}
               fallback={
                 <Button type="submit" variant="solid" disabled={submitting()}>
-                  Clone project
+                  {t("copyProjectCard.cloneProject")}
                 </Button>
               }
             >
@@ -215,7 +217,7 @@ function CloneProjectDrawer() {
                     });
                   }}
                 >
-                  Open {name()}
+                  {t("copyProjectCard.open", { name: name() })}
                   <Icon name="arrowRight" class="size-4" />
                 </Button>
               )}
@@ -247,14 +249,16 @@ function SaveTemplateDrawer() {
         ...(description().trim() ? { description: description() } : {}),
         includeContent: includeContent(),
       });
-      toast("Template saved", { description: `${name()} is offered under New project.` });
+      toast(t("copyProjectCard.templateSaved"), {
+        description: t("copyProjectCard.isOfferedUnderNewProject", { name: name() }),
+      });
       setOpen(false);
     } catch (error) {
       const appError = toAppError(error);
       const byField = fieldErrorsOf(appError);
       setErrors(byField);
       if (Object.keys(byField).length === 0) {
-        toast("Couldn't save the template", { description: appError.message });
+        toast(t("copyProjectCard.couldntSaveTheTemplate"), { description: appError.message });
       }
     } finally {
       setSubmitting(false);
@@ -263,10 +267,13 @@ function SaveTemplateDrawer() {
 
   return (
     <FormDrawer
-      trigger="Save as template"
+      trigger={t("copyProjectCard.saveAsTemplate")}
       triggerVariant="outline"
-      title="Save as template"
-      description={`Keeps ${workspace().project.name} / ${workspace().environment.displayName} as a starting point for new projects on this instance.`}
+      title={t("copyProjectCard.saveAsTemplate")}
+      description={t("copyProjectCard.keepsAsAStartingPointFor", {
+        name: workspace().project.name,
+        displayName: workspace().environment.displayName,
+      })}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -278,19 +285,24 @@ function SaveTemplateDrawer() {
         setOpen(next);
       }}
       onSubmit={() => void submit()}
-      submitLabel="Save template"
+      submitLabel={t("copyProjectCard.saveTemplate")}
       submitting={submitting()}
     >
-      <TextField label="Name" value={name()} error={errors().name} onValueChange={setName} />
+      <TextField
+        label={t("common.name")}
+        value={name()}
+        error={errors().name}
+        onValueChange={setName}
+      />
       <TextAreaField
-        label="Description"
-        description="Shown on the template's tile."
+        label={t("common.description")}
+        description={t("copyProjectCard.shownOnTheTemplatesTile")}
         value={description()}
         onValueChange={setDescription}
       />
       <SwitchField
-        label="Include sample content"
-        description="Up to 200 entries and their taxonomy terms, as you can read them. Assets aren't included."
+        label={t("common.includeSampleContent")}
+        description={t("copyProjectCard.upTo200EntriesAndTheir")}
         checked={includeContent()}
         onCheckedChange={setIncludeContent}
       />

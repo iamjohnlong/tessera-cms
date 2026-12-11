@@ -17,6 +17,7 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -45,8 +46,8 @@ export function SegmentsSection() {
   return (
     <SettingsSection
       id="segments"
-      title="Segments"
-      description="Audiences like VIP customers or students. Entries of models with variants get variants that target segments, and API reads that name a segment show its variant's values."
+      title={t("common.segments")}
+      description={t("segmentsSection.audiencesLikeVipCustomersOrStudents")}
       actions={
         <Show when={canEdit()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <SegmentDrawer />
@@ -58,7 +59,7 @@ export function SegmentsSection() {
           <SegmentsTable />
         </Loading>
       </Card>
-      <Loading fallback={<Card title="Variants per entry">{null}</Card>}>
+      <Loading fallback={<Card title={t("segmentsSection.variantsPerEntry")}>{null}</Card>}>
         <VariantLimitCard />
       </Loading>
     </SettingsSection>
@@ -76,16 +77,18 @@ function SegmentsTable() {
 
   const onRemove = async (segment: Segment) => {
     const confirmed = await confirm({
-      title: `Delete ${segment.name}?`,
-      description: `Reads that ask for "${segment.apiId}" stop matching variants, and variants that target it keep only their other segments.`,
-      action: "Delete segment",
+      title: t("segmentsSection.delete", { name: segment.name }),
+      description: t("segmentsSection.readsThatAskForStopMatching", { apiId: segment.apiId }),
+      action: t("segmentsSection.deleteSegment"),
     });
     if (!confirmed) return;
     try {
       await remove({ segmentId: segment.id });
-      toast("Segment deleted", { description: segment.name });
+      toast(t("segmentsSection.segmentDeleted"), { description: segment.name });
     } catch (error) {
-      toast("Couldn't delete the segment", { description: toAppError(error).message });
+      toast(t("segmentsSection.couldntDeleteTheSegment"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -95,20 +98,24 @@ function SegmentsTable() {
       fallback={
         <EmptyState
           icon="users"
-          title="No segments yet"
-          description="Add a segment, then give entries variants for it."
+          title={t("segmentsSection.noSegmentsYet")}
+          description={t("segmentsSection.addASegmentThenGiveEntries")}
         />
       }
     >
       <div class={tableClasses.scroller}>
-        <table class={tableClasses.table} aria-label="Segments">
+        <table class={tableClasses.table} aria-label={t("common.segments")}>
           <thead class={tableClasses.head}>
             <tr>
-              <th class={tableClasses.headCell}>Segment</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>API ID</th>
-              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Description</th>
+              <th class={tableClasses.headCell}>{t("segmentsSection.segment")}</th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                {t("common.apiId")}
+              </th>
+              <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                {t("common.description")}
+              </th>
               <th class={tableClasses.headCell}>
-                <span class="sr-only">Actions</span>
+                <span class="sr-only">{t("common.actions")}</span>
               </th>
             </tr>
           </thead>
@@ -138,17 +145,23 @@ function SegmentsTable() {
                         <div class={REVEAL_ON_HOVER}>
                           <SegmentDrawer segment={segment()} />
                         </div>
-                        <RowMenu label={`Actions for segment ${segment().name}`}>
+                        <RowMenu
+                          label={t("segmentsSection.actionsForSegment", { name: segment().name })}
+                        >
                           <MenuItem
                             destructive
-                            aria-label={`Delete segment ${segment().name}`}
-                            data-agent-confirm="Deletes the segment; variants stop targeting it"
+                            aria-label={t("segmentsSection.deleteSegment2", {
+                              name: segment().name,
+                            })}
+                            data-agent-confirm={t(
+                              "segmentsSection.deletesTheSegmentVariantsStopTargeting",
+                            )}
                             onSelect={() => void onRemove(segment())}
                           >
                             <MenuItemIcon>
                               <Icon name="trash" class="size-4" />
                             </MenuItemIcon>
-                            Delete segment
+                            {t("segmentsSection.deleteSegment")}
                           </MenuItem>
                         </RowMenu>
                       </div>
@@ -184,9 +197,11 @@ function VariantLimitCard() {
     try {
       await save({ environmentId: environmentId(), maxVariantsPerEntry: max });
       setDraft(null);
-      toast("Limit saved", { description: `${max} variants per entry` });
+      toast(t("segmentsSection.limitSaved"), {
+        description: t("segmentsSection.variantsPerEntry2", { max }),
+      });
     } catch (error) {
-      toast("Couldn't save the limit", { description: toAppError(error).message });
+      toast(t("segmentsSection.couldntSaveTheLimit"), { description: toAppError(error).message });
     } finally {
       setSaving(false);
     }
@@ -194,13 +209,16 @@ function VariantLimitCard() {
 
   return (
     <Card
-      title="Variants per entry"
-      description={`How many variants one entry may have, from 1 to ${settings.data.limit} (${settings.data.defaultMax} by default). Entries above a lowered limit keep theirs.`}
+      title={t("segmentsSection.variantsPerEntry")}
+      description={t("segmentsSection.howManyVariantsOneEntryMay", {
+        limit: settings.data.limit,
+        defaultMax: settings.data.defaultMax,
+      })}
     >
       <div class="flex items-end gap-2">
         <div class="max-w-48">
           <NumberField
-            label="Most variants per entry"
+            label={t("segmentsSection.mostVariantsPerEntry")}
             value={value()}
             disabled={!canEdit()}
             onValueChange={(next) =>
@@ -210,7 +228,7 @@ function VariantLimitCard() {
         </div>
         <Show when={canEdit()}>
           <Button size="sm" disabled={draft() === null || saving()} onClick={() => void onSave()}>
-            Save limit
+            {t("segmentsSection.saveLimit")}
           </Button>
         </Show>
       </div>
@@ -252,7 +270,7 @@ function SegmentDrawer(props: { segment?: Segment }) {
             apiId,
             description: values.description.trim() || null,
           });
-          toast("Segment saved", { description: name });
+          toast(t("segmentsSection.segmentSaved"), { description: name });
         } else {
           await create({
             environmentId: workspace().environment._id,
@@ -260,7 +278,7 @@ function SegmentDrawer(props: { segment?: Segment }) {
             name,
             ...(values.description.trim() ? { description: values.description.trim() } : {}),
           });
-          toast("Segment added", { description: name });
+          toast(t("segmentsSection.segmentAdded"), { description: name });
         }
         setOpen(false);
       } catch (cause) {
@@ -274,21 +292,29 @@ function SegmentDrawer(props: { segment?: Segment }) {
   const apiIdError = () => {
     const apiId = form.values().apiId.trim();
     return apiId && !API_ID_PATTERN.test(apiId)
-      ? "A letter, then letters, digits or underscores."
+      ? t("segmentsSection.aLetterThenLettersDigitsOr")
       : form.errors().apiId;
   };
 
   return (
     <FormDrawer
-      trigger={props.segment ? "Edit" : "Add segment"}
-      triggerLabel={props.segment ? `Edit segment ${props.segment.name}` : undefined}
+      trigger={props.segment ? t("common.edit") : t("segmentsSection.addSegment")}
+      triggerLabel={
+        props.segment ? t("segmentsSection.editSegment", { name: props.segment.name }) : undefined
+      }
       triggerVariant={props.segment ? "ghost" : "solid"}
       triggerSize={props.segment ? "sm" : "md"}
-      title={props.segment ? `Edit ${props.segment.name}` : "Add a segment"}
+      title={
+        props.segment
+          ? t("segmentsSection.edit", { name: props.segment.name })
+          : t("segmentsSection.addASegment")
+      }
       description={
         props.segment
-          ? "Reads name the segment by its API ID: changing it changes what they must send."
-          : `Adds a segment to the ${workspace().environment.displayName} environment.`
+          ? t("segmentsSection.readsNameTheSegmentByIts")
+          : t("segmentsSection.addsASegmentToTheEnvironment", {
+              displayName: workspace().environment.displayName,
+            })
       }
       open={open()}
       onOpenChange={(next) => {
@@ -301,12 +327,14 @@ function SegmentDrawer(props: { segment?: Segment }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.segment ? "Save segment" : "Add segment"}
+      submitLabel={
+        props.segment ? t("segmentsSection.saveSegment") : t("segmentsSection.addSegment")
+      }
       submitting={form.isSubmitting()}
     >
       <TextField
-        label="Name"
-        placeholder="VIP customers"
+        label={t("common.name")}
+        placeholder={t("segmentsSection.vipCustomers")}
         value={form.values().name}
         error={form.errors().name}
         onValueChange={(value) => {
@@ -325,8 +353,8 @@ function SegmentDrawer(props: { segment?: Segment }) {
         }}
       />
       <TextField
-        label="API ID"
-        description='How reads name it, e.g. segments: ["vip_customers"].'
+        label={t("common.apiId")}
+        description={t("segmentsSection.howReadsNameItEG")}
         placeholder="vip_customers"
         value={form.values().apiId}
         error={apiIdError()}
@@ -336,8 +364,8 @@ function SegmentDrawer(props: { segment?: Segment }) {
         }}
       />
       <TextAreaField
-        label="Description"
-        description="Who's in it, for editors choosing segments."
+        label={t("common.description")}
+        description={t("segmentsSection.whosInItForEditorsChoosing")}
         rows={3}
         value={form.values().description}
         error={form.errors().description}

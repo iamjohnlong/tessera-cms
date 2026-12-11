@@ -14,6 +14,7 @@ import { type EntryPanel, EntrySidebar } from "~/components/entries/EntrySidebar
 import { FavoriteButton } from "~/components/entries/FavoriteButton";
 import { PreviewDrawer } from "~/components/preview/PreviewDrawer";
 import { createVisualEditingLink } from "~/components/preview/visualEditing";
+import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";
 import { rememberEntry } from "~/lib/recent";
 import { useWorkspace } from "~/lib/workspace";
@@ -43,7 +44,10 @@ function EntryPage() {
   const locale = () => search().locale ?? workspace().environment.defaultLocale;
 
   return (
-    <Show when={model()} fallback={<p class="p-6 text-sm text-muted">This model doesn't exist.</p>}>
+    <Show
+      when={model()}
+      fallback={<p class="p-6 text-sm text-muted">{t("entryPage.thisModelDoesntExist")}</p>}
+    >
       {(current) => (
         <Show
           when={params().entryId !== "new"}
@@ -97,12 +101,12 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
             fallback={
               <Button
                 disabled
-                aria-label="Preview"
-                title="Save the entry to preview it"
+                aria-label={t("common.preview")}
+                title={t("entryPage.saveTheEntryToPreviewIt")}
                 class="@max-2xl/editor:px-2"
               >
                 <Icon name="eye" />
-                <span class="@max-2xl/editor:hidden">Preview</span>
+                <span class="@max-2xl/editor:hidden">{t("common.preview")}</span>
               </Button>
             }
           >

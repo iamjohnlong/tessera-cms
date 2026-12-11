@@ -1,4 +1,5 @@
 import { toast } from "@ui-sdk/solid/toast";
+import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -11,23 +12,18 @@ export function toastMovedToTrash(
   restore: (args: { entryId: Id<"entries">; published: boolean }) => Promise<unknown>,
 ): void {
   if (entryIds.length === 0) return;
-  toast(
-    entryIds.length === 1
-      ? "Entry moved to the trash"
-      : `${entryIds.length} entries moved to the trash`,
-    {
-      description: "Restore from the trash later, or undo now.",
-      action: {
-        label: "Undo",
-        onAction: async () => {
-          try {
-            for (const entryId of entryIds) await restore({ entryId, published: true });
-            toast(entryIds.length === 1 ? "Entry restored" : `${entryIds.length} entries restored`);
-          } catch (error) {
-            toast("Couldn't restore", { description: toAppError(error).message });
-          }
-        },
+  toast(t("trashToast.entriesMovedToTheTrash", { count: entryIds.length }), {
+    description: t("trashToast.restoreFromTheTrashLaterOr"),
+    action: {
+      label: t("common.undo"),
+      onAction: async () => {
+        try {
+          for (const entryId of entryIds) await restore({ entryId, published: true });
+          toast(t("trashToast.entriesRestored", { count: entryIds.length }));
+        } catch (error) {
+          toast(t("trashToast.couldntRestore"), { description: toAppError(error).message });
+        }
       },
     },
-  );
+  });
 }

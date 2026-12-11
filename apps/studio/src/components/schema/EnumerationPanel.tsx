@@ -4,6 +4,8 @@ import { Badge, Button, Card, EmptyState, Icon, IconButton, TextField } from "@t
 import { Input } from "@ui-sdk/solid/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { createDragReorder } from "./dragReorder";
@@ -24,12 +26,12 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
   const remove = () => {
     const snapshot = workspace().snapshot;
     void edit(
-      `Delete enumeration ${props.enumeration.apiId}`,
+      t("enumerationPanel.deleteEnumeration", { apiId: props.enumeration.apiId }),
       {
         ...snapshot,
         enumerations: snapshot.enumerations.filter((e) => e.id !== props.enumeration.id),
       },
-      `Deleted ${props.enumeration.displayName}`,
+      t("enumerationPanel.deleted", { displayName: props.enumeration.displayName }),
     );
   };
 
@@ -45,15 +47,21 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
               <h1 class="truncate text-[1.375rem] leading-8 font-semibold tracking-tight">
                 {props.enumeration.displayName}
               </h1>
-              <Badge tone="warning">Enumeration</Badge>
+              <Badge tone="warning">{t("common.enumeration")}</Badge>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span class="flex items-center gap-1.5">
-                API ID <CopyValue value={props.enumeration.apiId} label="API ID" />
+                <Trans
+                  message="enumerationPanel.apiId"
+                  values={{
+                    copyValue: (
+                      <CopyValue value={props.enumeration.apiId} label={t("common.apiId")} />
+                    ),
+                  }}
+                />
               </span>
               <span>
-                {props.enumeration.values.length}{" "}
-                {props.enumeration.values.length === 1 ? "value" : "values"}
+                {t("enumerationPanel.values", { count: props.enumeration.values.length })}
               </span>
             </div>
           </div>
@@ -61,21 +69,26 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
         <Show when={workspace().permissions.includes("schema:write")}>
           <div class="flex shrink-0 items-center gap-2">
             <Menu>
-              <MenuTrigger aria-label="Enumeration actions" title="Enumeration actions">
+              <MenuTrigger
+                aria-label={t("enumerationPanel.enumerationActions")}
+                title={t("enumerationPanel.enumerationActions")}
+              >
                 <Icon name="ellipsis" />
               </MenuTrigger>
               <MenuContent align="end" class="min-w-56">
                 <MenuItem
                   destructive
                   disabled={usedBy().length > 0}
-                  data-agent-confirm="Deletes this enumeration"
+                  data-agent-confirm={t("enumerationPanel.deletesThisEnumeration")}
                   onSelect={remove}
                 >
                   <Icon name="trash" />
                   <span class="flex flex-col">
-                    Delete enumeration
+                    {t("enumerationPanel.deleteEnumeration2")}
                     <Show when={usedBy().length > 0}>
-                      <span class="text-xs text-muted">Remove the fields that use it first</span>
+                      <span class="text-xs text-muted">
+                        {t("enumerationPanel.removeTheFieldsThatUseIt")}
+                      </span>
                     </Show>
                   </span>
                 </MenuItem>
@@ -86,19 +99,19 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
         </Show>
       </header>
       <Card
-        title="Values"
-        description="Editors pick one of these. API IDs appear in the API."
+        title={t("enumerationPanel.values2")}
+        description={t("enumerationPanel.editorsPickOneOfTheseApi")}
         flush
       >
         <Show
           when={props.enumeration.values.length > 0}
-          fallback={<EmptyState icon="list" title="No values yet" />}
+          fallback={<EmptyState icon="list" title={t("enumerationPanel.noValuesYet")} />}
         >
-          <ul aria-label="Values" class="divide-y divide-line">
+          <ul aria-label={t("enumerationPanel.values2")} class="divide-y divide-line">
             <For each={props.enumeration.values}>
               {(value, index) => (
                 <li class="flex items-center gap-3 px-5 py-2.5">
-                  <span class="w-5 text-right text-xs text-muted tabular-nums">{index() + 1}</span>
+                  <span class="w-5 text-end text-xs text-muted tabular-nums">{index() + 1}</span>
                   <span class="min-w-0 flex-1 truncate text-sm font-medium">
                     {value.displayName}
                   </span>
@@ -109,14 +122,19 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
           </ul>
         </Show>
       </Card>
-      <Card title="Used by" flush>
+      <Card title={t("common.usedBy")} flush>
         <Show
           when={usedBy().length > 0}
           fallback={
-            <p class="px-5 py-4 text-[0.8125rem] text-muted">No fields use this enumeration yet.</p>
+            <p class="px-5 py-4 text-[0.8125rem] text-muted">
+              {t("enumerationPanel.noFieldsUseThisEnumerationYet")}
+            </p>
           }
         >
-          <ul aria-label="Fields using this enumeration" class="divide-y divide-line">
+          <ul
+            aria-label={t("enumerationPanel.fieldsUsingThisEnumeration")}
+            class="divide-y divide-line"
+          >
             <For each={usedBy()}>
               {(use) => (
                 <li>
@@ -135,7 +153,7 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
                     <span class="font-medium">{use.model.displayName}</span>
                     <span class="text-muted">›</span>
                     <span>{use.field.displayName}</span>
-                    <span class="ml-auto font-mono text-xs text-muted">
+                    <span class="ms-auto font-mono text-xs text-muted">
                       {use.model.apiId}.{use.field.apiId}
                     </span>
                   </Link>
@@ -191,9 +209,12 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
         ? snapshot.enumerations.map((e) => (e.id === enumeration.id ? enumeration : e))
         : [...snapshot.enumerations, enumeration];
       const result = await edit(
-        `${props.enumeration ? "Update" : "Create"} enumeration ${enumeration.apiId}`,
+        t("enumerationPanel.enumeration", {
+          value: props.enumeration ? t("common.update") : t("common.create"),
+          apiId: enumeration.apiId,
+        }),
         { ...snapshot, enumerations },
-        `${props.enumeration ? "Updated" : "Created"} ${enumeration.displayName}`,
+        `${props.enumeration ? t("common.updated") : t("common.created")} ${enumeration.displayName}`,
       );
       if (result === null) return;
       setIssues(result);
@@ -237,17 +258,21 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
         props.compact ? (
           <Icon name="plus" />
         ) : props.enumeration ? (
-          "Edit enumeration"
+          t("enumerationPanel.editEnumeration")
         ) : (
-          "Add enumeration"
+          t("enumerationPanel.addEnumeration")
         )
       }
-      triggerLabel={props.compact ? "Add enumeration" : undefined}
+      triggerLabel={props.compact ? t("enumerationPanel.addEnumeration") : undefined}
       triggerVariant={props.compact ? "ghost" : "solid"}
       triggerSize={props.compact ? "sm" : undefined}
       triggerIconOnly={props.compact}
-      title={props.enumeration ? `Edit ${props.enumeration.displayName}` : "Add enumeration"}
-      description="A fixed set of values editors choose from."
+      title={
+        props.enumeration
+          ? t("enumerationPanel.edit", { displayName: props.enumeration.displayName })
+          : t("enumerationPanel.addEnumeration")
+      }
+      description={t("enumerationPanel.aFixedSetOfValuesEditors")}
       icon={
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
           <Icon name="list" class="size-[18px]" />
@@ -256,16 +281,17 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
-      submitLabel={props.enumeration ? "Save enumeration" : "Create enumeration"}
+      submitLabel={
+        props.enumeration
+          ? t("enumerationPanel.saveEnumeration")
+          : t("enumerationPanel.createEnumeration")
+      }
       submitting={form.isSubmitting()}
     >
-      <FormSection
-        title="Basics"
-        description="The API ID is the enum type name in the GraphQL API."
-      >
+      <FormSection title={t("common.basics")} description={t("enumerationPanel.theApiIdIsTheEnum")}>
         <div class="grid grid-cols-2 gap-3">
           <TextField
-            label="Display name"
+            label={t("common.displayName")}
             value={form.values().displayName}
             onValueChange={(value) => {
               form.setValue("displayName", value);
@@ -273,7 +299,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
             }}
           />
           <TextField
-            label="API ID"
+            label={t("common.apiId")}
             value={form.values().apiId}
             onValueChange={(value) => {
               setApiIdEdited(true);
@@ -283,18 +309,18 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
         </div>
       </FormSection>
       <FormSection
-        title="Values"
-        description="Removing a value clears it from every entry that uses it."
+        title={t("enumerationPanel.values2")}
+        description={t("enumerationPanel.removingAValueClearsItFrom")}
       >
         <fieldset class="flex flex-col gap-2">
-          <legend class="sr-only">Values</legend>
+          <legend class="sr-only">{t("enumerationPanel.values2")}</legend>
           <div
             aria-hidden="true"
             class="grid grid-cols-[2.25rem_1fr_1fr_1.75rem] gap-2 text-xs font-medium text-muted"
           >
             <span />
-            <span>Display name</span>
-            <span>API ID</span>
+            <span>{t("common.displayName")}</span>
+            <span>{t("common.apiId")}</span>
           </div>
           {/* Keyed by value id, so a row keeps its inputs (and focus) while its object is replaced. */}
           <For each={form.values().values} keyed={(value) => value.id}>
@@ -310,7 +336,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
                 >
                   <span
                     aria-hidden="true"
-                    title="Drag to reorder"
+                    title={t("common.dragToReorder")}
                     class="flex h-8 cursor-grab items-center justify-end gap-1 text-xs text-muted tabular-nums active:cursor-grabbing"
                     {...drag.handle(value().id, () => row)}
                   >
@@ -318,8 +344,8 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
                     {index() + 1}
                   </span>
                   <Input
-                    aria-label={`Value ${index() + 1}`}
-                    placeholder="Display name"
+                    aria-label={t("enumerationPanel.value", { value: index() + 1 })}
+                    placeholder={t("common.displayName")}
                     value={value().displayName}
                     onValueChange={(displayName) =>
                       setRow(index(), {
@@ -334,7 +360,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
                     }
                   />
                   <Input
-                    aria-label={`Value ${index() + 1} API ID`}
+                    aria-label={t("enumerationPanel.valueApiId", { value: index() + 1 })}
                     placeholder="API ID"
                     class="font-mono"
                     value={value().apiId}
@@ -342,7 +368,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
                   />
                   <IconButton
                     icon="x"
-                    label={`Remove value ${index() + 1}`}
+                    label={t("enumerationPanel.removeValue", { value: index() + 1 })}
                     variant="ghost"
                     size="sm"
                     onClick={() =>
@@ -363,7 +389,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
               onClick={() => form.setValue("values", [...form.values().values, emptyValue()])}
             >
               <Icon name="plus" class="size-3.5" />
-              Add value
+              {t("enumerationPanel.addValue")}
             </Button>
           </div>
         </fieldset>

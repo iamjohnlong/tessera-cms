@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { ASSET_KIND_INFO, AssetThumb, type AssetView, formatBytes } from "./AssetThumb";
@@ -42,12 +43,42 @@ import {
 const PAGE_SIZE = 40;
 
 const KIND_FILTERS: { value: KindFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "image", label: "Images" },
-  { value: "video", label: "Videos" },
-  { value: "audio", label: "Audio" },
-  { value: "document", label: "Documents" },
-  { value: "other", label: "Other" },
+  {
+    value: "all",
+    get label() {
+      return t("assetLibrary.all");
+    },
+  },
+  {
+    value: "image",
+    get label() {
+      return t("assetLibrary.images");
+    },
+  },
+  {
+    value: "video",
+    get label() {
+      return t("assetLibrary.videos");
+    },
+  },
+  {
+    value: "audio",
+    get label() {
+      return t("common.audio");
+    },
+  },
+  {
+    value: "document",
+    get label() {
+      return t("common.documents");
+    },
+  },
+  {
+    value: "other",
+    get label() {
+      return t("assetLibrary.other");
+    },
+  },
 ];
 
 type Layout = "grid" | "list";
@@ -119,25 +150,25 @@ export function AssetLibrary(props: {
 
   return (
     <div class="flex min-w-0 flex-col gap-4">
-      <Toolbar label="Asset filters">
+      <Toolbar label={t("assetLibrary.assetFilters")}>
         <span class="relative w-full sm:w-64">
           <Icon
             name="search"
-            class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
+            class="pointer-events-none absolute top-1/2 start-2.5 size-4 -translate-y-1/2 text-muted"
           />
           <Input
             type="search"
-            aria-label="Search assets"
-            placeholder="Search assets…"
+            aria-label={t("assetLibrary.searchAssets")}
+            placeholder={t("assetLibrary.searchAssets2")}
             value={filters.text()}
             onValueChange={(value) => filters.setText(value)}
-            class="h-8 w-full pl-8 text-[0.8125rem]"
+            class="h-8 w-full ps-8 text-[0.8125rem]"
           />
         </span>
         <Show when={kindFilters().length > 2}>
           {/* Phones get a select: the type buttons don't fit beside each other there. */}
           <SegmentedControl<KindFilter>
-            aria-label="File type"
+            aria-label={t("assetLibrary.fileType")}
             value={filters.kind()}
             onValueChange={(value) => value && filters.setKind(value)}
             class="text-[0.8125rem] max-sm:hidden"
@@ -159,7 +190,7 @@ export function AssetLibrary(props: {
             }
           >
             <SelectTrigger
-              aria-label="File type"
+              aria-label={t("assetLibrary.fileType")}
               class="h-8 w-32 gap-1.5 text-[0.8125rem] sm:hidden"
             >
               <SelectValue />
@@ -174,16 +205,20 @@ export function AssetLibrary(props: {
         </Show>
         {props.toolbar}
         <SegmentedControl<Layout>
-          aria-label="Layout"
+          aria-label={t("assetLibrary.layout")}
           value={layout()}
           onValueChange={(value) => value && setLayout(value)}
-          class="ml-auto"
+          class="ms-auto"
         >
           <SegmentedControlIndicator />
-          <SegmentedControlItem value="grid" aria-label="Grid" title="Grid">
+          <SegmentedControlItem
+            value="grid"
+            aria-label={t("assetLibrary.grid")}
+            title={t("assetLibrary.grid")}
+          >
             <Icon name="layoutGrid" />
           </SegmentedControlItem>
-          <SegmentedControlItem value="list" aria-label="List" title="List">
+          <SegmentedControlItem value="list" aria-label={t("common.list")} title={t("common.list")}>
             <Icon name="list" />
           </SegmentedControlItem>
         </SegmentedControl>
@@ -192,7 +227,7 @@ export function AssetLibrary(props: {
         when={assets.status() !== "LoadingFirstPage"}
         fallback={
           <div role="status" class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
-            <span class="sr-only">Loading assets…</span>
+            <span class="sr-only">{t("assetLibrary.loadingAssets")}</span>
             <For each={[0, 1, 2, 3, 4, 5]}>
               {() => (
                 <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
@@ -213,16 +248,20 @@ export function AssetLibrary(props: {
             <div class="rounded-xl border border-dashed border-zinc-300 bg-surface dark:border-zinc-700">
               <EmptyState
                 icon={isFiltered(filters) ? "search" : "image"}
-                title={isFiltered(filters) ? "No assets match" : "No assets yet"}
+                title={
+                  isFiltered(filters)
+                    ? t("assetLibrary.noAssetsMatch")
+                    : t("assetLibrary.noAssetsYet")
+                }
                 description={
                   isFiltered(filters)
-                    ? "Try another search, folder or filter."
-                    : "Upload images, videos and documents, drop them here, or paste them from the clipboard."
+                    ? t("assetLibrary.tryAnotherSearchFolderOrFilter")
+                    : t("assetLibrary.uploadImagesVideosAndDocumentsDrop")
                 }
                 action={
                   isFiltered(filters) ? (
                     <Button size="sm" onClick={() => clearFilters(filters)}>
-                      Clear filters
+                      {t("common.clearFilters")}
                     </Button>
                   ) : (
                     props.emptyAction
@@ -235,7 +274,7 @@ export function AssetLibrary(props: {
           <Switch>
             <Match when={layout() === "grid"}>
               <ul
-                aria-label="Assets"
+                aria-label={t("common.assets")}
                 class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3"
               >
                 <For each={visible()}>
@@ -252,7 +291,7 @@ export function AssetLibrary(props: {
                         disabled={props.unavailable?.(asset) !== undefined}
                         title={props.unavailable?.(asset)}
                         onClick={() => props.onChoose(asset)}
-                        class={`group flex w-full flex-col overflow-hidden rounded-xl border bg-surface text-left shadow-xs transition-[border-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-xs ${
+                        class={`group flex w-full flex-col overflow-hidden rounded-xl border bg-surface text-start shadow-xs transition-[border-color,box-shadow] outline-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:shadow-xs ${
                           isSelected(asset) || isChecked(asset)
                             ? "border-brand ring-2 ring-brand/40"
                             : "border-line hover:border-zinc-300 dark:hover:border-zinc-700"
@@ -264,20 +303,26 @@ export function AssetLibrary(props: {
                             {asset.width && asset.height
                               ? `${asset.width} × ${asset.height}`
                               : ASSET_KIND_INFO[asset.kind].label}
-                            <span class="ml-auto inline-flex items-center gap-1">
-                              {props.selected ? (isSelected(asset) ? "Remove" : "Select") : "Open"}
+                            <span class="ms-auto inline-flex items-center gap-1">
+                              {props.selected
+                                ? isSelected(asset)
+                                  ? t("common.remove")
+                                  : t("assetLibrary.select")
+                                : t("common.open")}
                               <Icon name="arrowRight" class="size-3" />
                             </span>
                           </span>
                           <Show when={isSelected(asset)}>
-                            <span class="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-brand text-white shadow-sm">
+                            <span class="absolute top-2 end-2 flex size-5 items-center justify-center rounded-full bg-brand text-white shadow-sm">
                               <Icon name="check" class="size-3" />
                             </span>
                           </Show>
                           <Show when={asset.visibility !== "public"}>
-                            <span class="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white group-hover:opacity-0">
+                            <span class="absolute end-2 bottom-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white group-hover:opacity-0">
                               <Icon name="key" class="size-3" />
-                              {asset.visibility === "private" ? "Private" : "Until published"}
+                              {asset.visibility === "private"
+                                ? t("common.private")
+                                : t("assetLibrary.untilPublished")}
                             </span>
                           </Show>
                         </span>
@@ -309,12 +354,12 @@ export function AssetLibrary(props: {
                       <Show when={props.onCheck}>
                         {(onCheck) => (
                           <span
-                            class={`absolute top-2 left-2 flex rounded-md bg-surface/90 p-1 shadow-sm transition-opacity focus-within:opacity-100 group-hover/card:opacity-100 ${
+                            class={`absolute top-2 start-2 flex rounded-md bg-surface/90 p-1 shadow-sm transition-opacity focus-within:opacity-100 group-hover/card:opacity-100 ${
                               (props.checked?.length ?? 0) > 0 ? "opacity-100" : "opacity-0"
                             }`}
                           >
                             <CheckboxControl
-                              label={`Select ${asset.fileName}`}
+                              label={t("assetLibrary.select2", { fileName: asset.fileName })}
                               checked={isChecked(asset)}
                               onCheckedChange={(checked) => onCheck()([asset], checked)}
                             />
@@ -335,18 +380,26 @@ export function AssetLibrary(props: {
                         {(onCheck) => (
                           <th class={`${tableClasses.headCell} w-10`}>
                             <CheckboxControl
-                              label="Select all shown"
+                              label={t("assetLibrary.selectAllShown")}
                               checked={allChecked()}
                               onCheckedChange={(checked) => onCheck()(visible(), checked)}
                             />
                           </th>
                         )}
                       </Show>
-                      <th class={tableClasses.headCell}>Name</th>
-                      <th class={`${tableClasses.headCell} hidden sm:table-cell`}>Type</th>
-                      <th class={`${tableClasses.headCell} hidden lg:table-cell`}>Tags</th>
-                      <th class={`${tableClasses.headCell} hidden md:table-cell`}>Size</th>
-                      <th class={`${tableClasses.headCell} hidden md:table-cell`}>Uploaded</th>
+                      <th class={tableClasses.headCell}>{t("common.name")}</th>
+                      <th class={`${tableClasses.headCell} hidden sm:table-cell`}>
+                        {t("common.type")}
+                      </th>
+                      <th class={`${tableClasses.headCell} hidden lg:table-cell`}>
+                        {t("common.tags")}
+                      </th>
+                      <th class={`${tableClasses.headCell} hidden md:table-cell`}>
+                        {t("assetLibrary.size")}
+                      </th>
+                      <th class={`${tableClasses.headCell} hidden md:table-cell`}>
+                        {t("common.uploaded")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -361,7 +414,7 @@ export function AssetLibrary(props: {
                             {(onCheck) => (
                               <td class={`${tableClasses.cell} relative z-10 w-10`}>
                                 <CheckboxControl
-                                  label={`Select ${asset.fileName}`}
+                                  label={t("assetLibrary.select2", { fileName: asset.fileName })}
                                   checked={isChecked(asset)}
                                   onCheckedChange={(checked) => onCheck()([asset], checked)}
                                 />
@@ -380,7 +433,7 @@ export function AssetLibrary(props: {
                                 disabled={props.unavailable?.(asset) !== undefined}
                                 onClick={() => props.onChoose(asset)}
                                 title={props.unavailable?.(asset) ?? asset.fileName}
-                                class="min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset disabled:cursor-not-allowed disabled:text-muted"
+                                class="min-w-0 truncate rounded-sm text-start font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset disabled:cursor-not-allowed disabled:text-muted"
                               >
                                 {asset.fileName}
                               </button>
@@ -390,8 +443,8 @@ export function AssetLibrary(props: {
                                   class="size-3.5 shrink-0 text-muted"
                                   label={
                                     asset.visibility === "private"
-                                      ? "Private"
-                                      : "Private until published"
+                                      ? t("common.private")
+                                      : t("assetLibrary.privateUntilPublished")
                                   }
                                 />
                               </Show>
@@ -399,7 +452,7 @@ export function AssetLibrary(props: {
                                 <Icon
                                   name="circleCheck"
                                   class="size-4 shrink-0 text-brand"
-                                  label="Selected"
+                                  label={t("assetLibrary.selected")}
                                 />
                               </Show>
                             </span>
@@ -434,7 +487,7 @@ export function AssetLibrary(props: {
           <Show when={assets.status() === "CanLoadMore"}>
             <div class="flex justify-center">
               <Button size="sm" onClick={() => assets.loadMore(PAGE_SIZE)}>
-                Load more
+                {t("common.loadMore")}
               </Button>
             </div>
           </Show>

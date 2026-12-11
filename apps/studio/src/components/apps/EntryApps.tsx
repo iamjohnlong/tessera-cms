@@ -7,6 +7,7 @@ import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { createContext, createMemo, For, Show, useContext } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { toData } from "~/components/entries/formValues";
+import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { AppFrame } from "./AppFrame";
@@ -64,9 +65,15 @@ export function createEntryApps(options: {
     setField: (apiId, value) => {
       const field = options.model().fields.find((candidate) => candidate.apiId === apiId);
       if (!field)
-        throw new HostError("NOT_FOUND", `${options.model().apiId} has no field ${apiId}`);
+        throw new HostError(
+          "NOT_FOUND",
+          t("entryApps.hasNoField", { apiId: options.model().apiId, apiId2: apiId }),
+        );
       if (field.type === "remote" || options.locked(apiId)) {
-        throw new HostError("FORBIDDEN", `${field.displayName} can't be edited now`);
+        throw new HostError(
+          "FORBIDDEN",
+          t("entryApps.cantBeEditedNow", { displayName: field.displayName }),
+        );
       }
       options.setValue(apiId, formValueOf(field, workspace().snapshot, value));
     },
@@ -131,7 +138,7 @@ export function AppFieldInput(props: {
             <FieldName field={props.field} />
             <span
               class="inline-flex items-center gap-1 rounded px-1 text-[11px] font-normal text-muted ring-1 ring-line ring-inset"
-              title={`Edited with ${props.at.app.manifest.name}`}
+              title={t("entryApps.editedWith", { name: props.at.app.manifest.name })}
             >
               <Icon name="appWindow" class="size-3" />
               {props.at.app.manifest.name}
@@ -163,7 +170,10 @@ export function AppFieldInput(props: {
           ...(bridge ? entryHandlers(bridge) : {}),
           "field.setValue": ({ value }) => {
             if (disabled()) {
-              throw new HostError("FORBIDDEN", `${props.field.displayName} can't be edited now`);
+              throw new HostError(
+                "FORBIDDEN",
+                t("entryApps.cantBeEditedNow", { displayName: props.field.displayName }),
+              );
             }
             props.onValueChange(formValueOf(props.field, workspace().snapshot, value));
             return null;

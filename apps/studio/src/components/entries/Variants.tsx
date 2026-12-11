@@ -18,6 +18,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { type Confirmation, ConfirmDialog } from "~/components/settings/parts";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -54,7 +56,8 @@ export function showVariant(entryId: string, variantId: Id<"entryVariants"> | nu
 
 /** A variant's label: its name, else its segments' names. */
 const variantLabel = (variant: Variant) =>
-  variant.name ?? (variant.segments.map((segment) => segment.name).join(", ") || "No segments");
+  variant.name ??
+  (variant.segments.map((segment) => segment.name).join(", ") || t("variants.noSegments"));
 
 const PILL_CLASS =
   "inline-flex h-7 max-w-56 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[0.8125rem] text-muted transition-colors hover:text-ink aria-pressed:border-brand/40 aria-pressed:bg-brand-soft aria-pressed:font-medium aria-pressed:text-brand dark:aria-pressed:border-brand/50";
@@ -80,7 +83,7 @@ export function VariantSwitcher(props: {
   return (
     <Loading fallback={<div class="h-7" />}>
       <fieldset class="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
-        <legend class="sr-only">Variant</legend>
+        <legend class="sr-only">{t("variants.variant")}</legend>
         <button
           type="button"
           class={PILL_CLASS}
@@ -88,7 +91,7 @@ export function VariantSwitcher(props: {
           onClick={() => showVariant(props.entryId, null)}
         >
           <Icon name="fileText" class="size-3.5" />
-          Base entry
+          {t("variants.baseEntry")}
         </button>
         <For each={list.data.variants} keyed={(variant) => variant.id}>
           {(variant) => (
@@ -113,12 +116,12 @@ export function VariantSwitcher(props: {
           <VariantSettingsDrawer
             entryId={props.entryId}
             locale={props.locale}
-            trigger="+ Add variant"
+            trigger={t("variants.addVariant")}
             triggerVariant="ghost"
           />
         </Show>
-        <span class="ml-auto text-xs text-muted">
-          {list.data.variants.length} of {list.data.max} variants
+        <span class="ms-auto text-xs text-muted">
+          {t("variants.ofVariants", { count: list.data.variants.length, max: list.data.max })}
         </span>
       </fieldset>
     </Loading>
@@ -160,7 +163,7 @@ function VariantSettingsDrawer(props: {
       try {
         if (props.variant) {
           await configure({ variantId: props.variant.id, name: name || null, segmentIds });
-          toast("Variant saved");
+          toast(t("variants.variantSaved"));
         } else {
           const variantId = await create({
             entryId: props.entryId,
@@ -169,7 +172,9 @@ function VariantSettingsDrawer(props: {
             ...(name ? { name } : {}),
           });
           showVariant(props.entryId, variantId);
-          toast("Variant added", { description: "Override the fields it should change." });
+          toast(t("variants.variantAdded"), {
+            description: t("variants.overrideTheFieldsItShouldChange"),
+          });
         }
         setOpen(false);
       } catch (cause) {
@@ -183,14 +188,22 @@ function VariantSettingsDrawer(props: {
   return (
     <FormDrawer
       trigger={props.trigger}
-      triggerLabel={props.variant ? `Edit segments of ${variantLabel(props.variant)}` : undefined}
+      triggerLabel={
+        props.variant
+          ? t("variants.editSegmentsOf", { variant: variantLabel(props.variant) })
+          : undefined
+      }
       triggerVariant={props.triggerVariant}
       triggerSize="sm"
-      title={props.variant ? `Edit ${variantLabel(props.variant)}` : "Add a variant"}
+      title={
+        props.variant
+          ? t("variants.edit", { variant: variantLabel(props.variant) })
+          : t("variants.addAVariant")
+      }
       description={
         props.variant
-          ? "Segments aren't staged: a published variant targets its new segments at once."
-          : "A variant gives readers in its segments their own values for the model's variant fields. It's drafted and published on its own."
+          ? t("variants.segmentsArentStagedAPublishedVariant")
+          : t("variants.aVariantGivesReadersInIts")
       }
       open={open()}
       onOpenChange={(next) => {
@@ -201,7 +214,7 @@ function VariantSettingsDrawer(props: {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.variant ? "Save variant" : "Add variant"}
+      submitLabel={props.variant ? t("variants.saveVariant") : t("variants.addVariant2")}
       submitting={form.isSubmitting()}
     >
       <Loading fallback={null}>
@@ -209,14 +222,14 @@ function VariantSettingsDrawer(props: {
           when={segments.data.length > 0}
           fallback={
             <p class="m-0 rounded-lg border border-dashed border-line p-4 text-[0.8125rem] text-muted">
-              This environment has no segments yet. Add them in Settings → Segments.
+              {t("variants.thisEnvironmentHasNoSegmentsYet")}
             </p>
           }
         >
           <MultiSelectField
-            label="Segments"
-            description="Readers in any of these get the variant."
-            placeholder="Choose segments…"
+            label={t("common.segments")}
+            description={t("variants.readersInAnyOfTheseGet")}
+            placeholder={t("variants.chooseSegments")}
             options={segments.data.map((segment) => ({ value: segment.id, label: segment.name }))}
             value={form.values().segmentIds}
             error={form.errors().segmentIds}
@@ -225,9 +238,9 @@ function VariantSettingsDrawer(props: {
         </Show>
       </Loading>
       <TextField
-        label="Name"
-        description="Optional; the segments name it otherwise."
-        placeholder="Spring promo for VIPs"
+        label={t("common.name")}
+        description={t("variants.optionalTheSegmentsNameItOtherwise")}
+        placeholder={t("variants.springPromoForVips")}
         value={form.values().name}
         onValueChange={(value) => form.setValue("name", value)}
       />
@@ -266,10 +279,20 @@ export function VariantEditor(props: {
         when={list.data.variants.find((variant) => variant.id === props.variantId)}
         fallback={
           <p class="m-0 text-sm text-muted">
-            This variant no longer exists.{" "}
-            <button type="button" class="link" onClick={() => showVariant(props.entryId, null)}>
-              Back to the entry
-            </button>
+            <Trans
+              message="variants.thisVariantNoLongerExistsBack"
+              tags={{
+                button: (children) => (
+                  <button
+                    type="button"
+                    class="link"
+                    onClick={() => showVariant(props.entryId, null)}
+                  >
+                    {children}
+                  </button>
+                ),
+              }}
+            />
           </p>
         }
       >
@@ -338,7 +361,7 @@ function VariantForm(props: {
     } catch (cause) {
       const appError = toAppError(cause);
       form.setErrors(fieldErrorsOf(appError));
-      toast("Couldn't save the variant", { description: appError.message });
+      toast(t("variants.couldntSaveTheVariant"), { description: appError.message });
       return false;
     }
   };
@@ -353,7 +376,7 @@ function VariantForm(props: {
   };
   const onSave = () =>
     run(async () => {
-      if (await save()) toast("Variant draft saved");
+      if (await save()) toast(t("variants.variantDraftSaved"));
     });
   const onPublish = () =>
     run(async () => {
@@ -361,42 +384,42 @@ function VariantForm(props: {
       try {
         await publish({ variantId: props.variant.id });
         recordPublishFailure(props.variant.id, null);
-        toast("Variant published", { description: variantLabel(props.variant) });
+        toast(t("common.variantPublished"), { description: variantLabel(props.variant) });
       } catch (cause) {
         const appError = toAppError(cause);
         // Every problem that blocked it, in every locale (PUB-08): this locale's on its fields.
         recordPublishFailure(props.variant.id, appError);
         form.setErrors(fieldErrorsOf(appError, props.locale));
-        toast("Couldn't publish the variant", { description: appError.message });
+        toast(t("variants.couldntPublishTheVariant"), { description: appError.message });
       }
     });
   const onUnpublish = () =>
     run(async () => {
       try {
         await unpublish({ variantId: props.variant.id });
-        toast("Variant unpublished", {
-          description: "Readers in its segments get the entry again.",
+        toast(t("common.variantUnpublished"), {
+          description: t("variants.readersInItsSegmentsGetThe"),
         });
       } catch (cause) {
-        toast("Couldn't unpublish the variant", { description: toAppError(cause).message });
+        toast(t("variants.couldntUnpublishTheVariant"), { description: toAppError(cause).message });
       }
     });
   const onDelete = async () => {
     const confirmed = await confirm({
-      title: `Delete ${variantLabel(props.variant)}?`,
+      title: t("variants.delete", { variant: variantLabel(props.variant) }),
       description: published()
-        ? "It's published: readers in its segments get the entry's own values again. Its drafts and versions go too."
-        : "Its draft and versions are deleted. The entry itself stays as it is.",
-      action: "Delete variant",
+        ? t("variants.itsPublishedReadersInItsSegments")
+        : t("variants.itsDraftAndVersionsAreDeleted"),
+      action: t("variants.deleteVariant"),
     });
     if (!confirmed) return;
     await run(async () => {
       try {
         await remove({ variantId: props.variant.id });
         showVariant(props.entryId, null);
-        toast("Variant deleted");
+        toast(t("common.variantDeleted"));
       } catch (cause) {
-        toast("Couldn't delete the variant", { description: toAppError(cause).message });
+        toast(t("variants.couldntDeleteTheVariant"), { description: toAppError(cause).message });
       }
     });
   };
@@ -421,7 +444,9 @@ function VariantForm(props: {
         }
       }}
     >
-      <legend class="sr-only">Variant {variantLabel(props.variant)}</legend>
+      <legend class="sr-only">
+        {t("variants.variant2", { variant: variantLabel(props.variant) })}
+      </legend>
       <PublishIssues
         id={props.variant.id}
         locale={props.locale}
@@ -456,12 +481,12 @@ function VariantForm(props: {
                 disabled={busy() || !dirty()}
                 onClick={() => void onSave()}
               >
-                {dirty() ? "Save draft" : "Saved"}
+                {dirty() ? t("variants.saveDraft") : t("common.saved")}
               </Button>
               <Show when={can("content:publish")}>
                 <Button size="sm" disabled={busy()} onClick={() => void onPublish()}>
                   <Icon name="send" class="size-3.5" />
-                  Publish variant
+                  {t("variants.publishVariant")}
                 </Button>
               </Show>
               <Menu>
@@ -469,8 +494,8 @@ function VariantForm(props: {
                   data-variant="ghost"
                   data-size="sm"
                   data-icon-only=""
-                  aria-label="Variant actions"
-                  title="Variant actions"
+                  aria-label={t("variants.variantActions")}
+                  title={t("variants.variantActions")}
                 >
                   <Icon name="ellipsis" class="size-4" />
                 </MenuTrigger>
@@ -480,19 +505,19 @@ function VariantForm(props: {
                       <MenuItemIcon>
                         <Icon name="eye" class="size-4" />
                       </MenuItemIcon>
-                      Unpublish variant
+                      {t("variants.unpublishVariant")}
                     </MenuItem>
                   </Show>
                   <MenuItem
                     destructive
                     disabled={busy() || (published() && !can("content:publish"))}
-                    data-agent-confirm="Deletes the variant, published or not"
+                    data-agent-confirm={t("variants.deletesTheVariantPublishedOrNot")}
                     onSelect={() => void onDelete()}
                   >
                     <MenuItemIcon>
                       <Icon name="trash" class="size-4" />
                     </MenuItemIcon>
-                    Delete variant
+                    {t("variants.deleteVariant")}
                   </MenuItem>
                 </MenuContent>
               </Menu>
@@ -501,18 +526,14 @@ function VariantForm(props: {
         }
       >
         <div class="flex flex-col gap-1 text-[0.8125rem] text-muted">
-          <p class="m-0">
-            Readers in these segments get this variant's values for the fields it overrides, once
-            it's published; the entry must be published too. Save and Publish here act on the
-            variant, the bar above on the entry.
-          </p>
+          <p class="m-0">{t("variants.readersInTheseSegmentsGetThis")}</p>
           <Show when={can("content:update")}>
             <span>
               <VariantSettingsDrawer
                 entryId={props.entryId}
                 locale={props.locale}
                 variant={props.variant}
-                trigger="Edit segments"
+                trigger={t("variants.editSegments")}
                 triggerVariant="outline"
               />
             </span>
@@ -542,17 +563,17 @@ function VariantForm(props: {
               />
               <Show when={!overrides()[field.apiId]}>
                 <p class="m-0 mt-1 text-xs text-muted">
-                  The entry's value; override it to change it here.
+                  {t("variants.theEntrysValueOverrideItTo")}
                 </p>
               </Show>
             </fieldset>
             <Show when={can("content:update")}>
-              <div class="absolute top-0 right-0 flex items-center">
+              <div class="absolute top-0 end-0 flex items-center">
                 <Show
                   when={overrides()[field.apiId]}
                   fallback={
                     <Button size="sm" variant="ghost" onClick={() => setOverride(field, true)}>
-                      Override
+                      {t("variants.override")}
                     </Button>
                   }
                 >
@@ -560,7 +581,7 @@ function VariantForm(props: {
                     icon="x"
                     variant="ghost"
                     size="sm"
-                    label={`Use the entry's ${field.displayName}`}
+                    label={t("variants.useTheEntrys", { displayName: field.displayName })}
                     onClick={() => setOverride(field, false)}
                   />
                 </Show>
@@ -575,8 +596,8 @@ function VariantForm(props: {
             id: "variant_shared",
             apiId: "shared",
             kind: "section",
-            displayName: "From the entry",
-            description: "Fields that don't vary: every variant shows the entry's values.",
+            displayName: t("variants.fromTheEntry"),
+            description: t("variants.fieldsThatDontVaryEveryVariant"),
             collapsed: true,
           }}
           errors={0}
@@ -612,19 +633,17 @@ export function VariantsCard(props: { entryId: Id<"entries">; locale: string }) 
   return (
     <Loading fallback={null}>
       <Card
-        title="Variants"
+        title={t("variants.variants")}
         actions={
           <span class="text-xs text-muted">
-            {list.data.variants.length} of {list.data.max}
+            {t("variants.of", { count: list.data.variants.length, max: list.data.max })}
           </span>
         }
       >
         <Show
           when={list.data.variants.length > 0}
           fallback={
-            <p class="m-0 text-[0.8125rem] text-muted">
-              None yet. Add one above the fields to give segments their own values.
-            </p>
+            <p class="m-0 text-[0.8125rem] text-muted">{t("variants.noneYetAddOneAboveThe")}</p>
           }
         >
           <ul class="m-0 flex list-none flex-col gap-1 p-0">
@@ -633,7 +652,7 @@ export function VariantsCard(props: { entryId: Id<"entries">; locale: string }) 
                 <li>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[0.8125rem] hover:bg-canvas"
+                    class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[0.8125rem] hover:bg-canvas"
                     onClick={() => showVariant(props.entryId, variant().id)}
                   >
                     <span class="min-w-0 flex-1 truncate" title={variantLabel(variant())}>

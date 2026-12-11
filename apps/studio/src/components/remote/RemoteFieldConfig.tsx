@@ -6,6 +6,8 @@ import { Badge, Button, Icon, SelectField, Skeleton } from "@tessera/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, Loading, Show } from "solid-js";
 import { EntryPicker } from "~/components/entries/EntryPicker";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -45,22 +47,27 @@ export function RemoteFieldConfig(
         when={sources.data.length > 0}
         fallback={
           <p class="m-0 rounded-lg border border-dashed border-line px-3.5 py-3 text-[0.8125rem] text-muted">
-            This environment has no remote sources yet.{" "}
-            <Link
-              to="/projects/$slug/settings"
-              params={{ slug: workspace().project.slug }}
-              search={{ section: "remote-sources" }}
-              class="link"
-            >
-              Add one in Settings
-            </Link>
-            , then come back.
+            <Trans
+              message="remoteFieldConfig.thisEnvironmentHasNoRemoteSources"
+              tags={{
+                link: (children) => (
+                  <Link
+                    to="/projects/$slug/settings"
+                    params={{ slug: workspace().project.slug }}
+                    search={{ section: "remote-sources" }}
+                    class="link"
+                  >
+                    {children}
+                  </Link>
+                ),
+              }}
+            />
           </p>
         }
       >
         <SelectField
-          label="Remote source"
-          placeholder="Choose a source"
+          label={t("remoteFieldConfig.remoteSource")}
+          placeholder={t("remoteFieldConfig.chooseASource")}
           options={sources.data.map((candidate) => ({
             value: candidate.sourceId,
             label: `${candidate.name} (${candidate.kind === "graphql" ? "GraphQL" : "REST"})`,
@@ -101,8 +108,11 @@ export function RemoteFieldConfig(
               }
             >
               <SelectField
-                label="Returns"
-                description={`One ${current().typePrefix}${props.remoteType ?? "record"}, or a list when List is on below.`}
+                label={t("remoteFieldConfig.returns")}
+                description={t("remoteFieldConfig.oneOrAListWhenList", {
+                  typePrefix: current().typePrefix,
+                  remoteType: props.remoteType ?? t("remoteFieldConfig.record"),
+                })}
                 options={current().types.map((type) => ({
                   value: type,
                   label: `${current().typePrefix}${type}`,
@@ -115,18 +125,22 @@ export function RemoteFieldConfig(
                 value={props.remoteRequest ?? starterRequest(current().kind, "", "")}
                 onChange={(remoteRequest) => props.onChange({ remoteRequest })}
                 hint={
-                  <>
-                    Fill templates from the entry:{" "}
-                    <PlaceholderList
-                      placeholders={[
-                        "{{doc.id}}",
-                        ...props.model.fields
-                          .filter((field) => field.type !== "remote")
-                          .map((field) => `{{doc.${field.apiId}}}`),
-                        "{{locale}}",
-                      ]}
-                    />
-                  </>
+                  <Trans
+                    message="remoteFieldConfig.fillTemplatesFromTheEntry"
+                    values={{
+                      placeholderList: (
+                        <PlaceholderList
+                          placeholders={[
+                            "{{doc.id}}",
+                            ...props.model.fields
+                              .filter((field) => field.type !== "remote")
+                              .map((field) => `{{doc.${field.apiId}}}`),
+                            "{{locale}}",
+                          ]}
+                        />
+                      ),
+                    }}
+                  />
                 }
               />
               <Show when={props.model.kind !== "component"}>
@@ -157,23 +171,28 @@ function ExternalTypeChoice(props: {
       when={props.source.externalTypes.length > 0}
       fallback={
         <p class="m-0 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-[0.8125rem] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          {props.source.name} has no searchable types yet. Add an external type (its search and
-          lookup requests) under{" "}
-          <Link
-            to="/projects/$slug/settings"
-            params={{ slug: workspace().project.slug }}
-            search={{ section: "remote-sources" }}
-            class="link"
-          >
-            Settings → Remote sources
-          </Link>
-          .
+          <Trans
+            message="remoteFieldConfig.hasNoSearchableTypesYetAdd"
+            values={{ name: props.source.name }}
+            tags={{
+              link: (children) => (
+                <Link
+                  to="/projects/$slug/settings"
+                  params={{ slug: workspace().project.slug }}
+                  search={{ section: "remote-sources" }}
+                  class="link"
+                >
+                  {children}
+                </Link>
+              ),
+            }}
+          />
         </p>
       }
     >
       <SelectField
-        label="Record type"
-        description="Editors search records of this type with the source's search request; the API fetches the picked record by id."
+        label={t("remoteFieldConfig.recordType")}
+        description={t("remoteFieldConfig.editorsSearchRecordsOfThisType")}
         options={props.source.externalTypes.map((type) => ({
           value: type,
           label: `${props.source.typePrefix}${type}`,
@@ -226,8 +245,9 @@ function FieldPreview(props: {
     <div class="flex flex-col gap-3 rounded-lg border border-line bg-canvas/50 p-3.5">
       <div class="flex items-center gap-3">
         <span class="min-w-0 flex-1 text-xs text-muted">
-          Try the request with one of this model's entries (its saved draft, in{" "}
-          {workspace().environment.defaultLocale}).
+          {t("remoteFieldConfig.tryTheRequestWithOneOf", {
+            defaultLocale: workspace().environment.defaultLocale,
+          })}
         </span>
         <Button
           size="sm"
@@ -236,7 +256,7 @@ function FieldPreview(props: {
           onClick={() => setPicking(true)}
         >
           <Icon name="eye" class="size-3.5" />
-          {busy() ? "Fetching…" : "Preview with an entry"}
+          {busy() ? t("remoteFieldConfig.fetching") : t("remoteFieldConfig.previewWithAnEntry")}
         </Button>
       </div>
       <Show when={result()}>
@@ -245,7 +265,7 @@ function FieldPreview(props: {
             when={current().outcome.ok}
             fallback={
               <p role="alert" class="m-0 text-xs text-red-600 dark:text-red-400">
-                <Badge tone="danger">{current().outcome.code ?? "Error"}</Badge>{" "}
+                <Badge tone="danger">{current().outcome.code ?? t("common.error")}</Badge>{" "}
                 {current().outcome.message}
               </p>
             }
@@ -259,7 +279,7 @@ function FieldPreview(props: {
       <EntryPicker
         open={picking()}
         onOpenChange={setPicking}
-        title={`Preview with a ${props.model.displayName} entry`}
+        title={t("remoteFieldConfig.previewWithAEntry", { displayName: props.model.displayName })}
         modelIds={[props.model.id]}
         locale={workspace().environment.defaultLocale}
         multiple={false}

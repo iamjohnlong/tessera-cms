@@ -26,6 +26,7 @@ import {
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
 import { Textarea } from "@ui-sdk/solid/textarea";
 import { For } from "solid-js";
+import { uiStrings, withLabel } from "./i18n";
 
 /**
  * Labelled form fields. Every control gets an accessible name from its label, which screen
@@ -100,7 +101,7 @@ export function PasswordField(
         autoComplete={props.autocomplete}
       >
         <PasswordInputControl />
-        <PasswordInputToggle aria-label="Show password" />
+        <PasswordInputToggle aria-label={uiStrings().showPassword} />
       </PasswordInput>
     </FieldShell>
   );
@@ -137,9 +138,9 @@ export function NumberField(
         required={props.required}
       >
         <NumberInputGroup>
-          <NumberInputDecrement aria-label={`Decrease ${props.label}`} />
+          <NumberInputDecrement aria-label={withLabel(uiStrings().decrease, props.label)} />
           <NumberInputControl />
-          <NumberInputIncrement aria-label={`Increase ${props.label}`} />
+          <NumberInputIncrement aria-label={withLabel(uiStrings().increase, props.label)} />
         </NumberInputGroup>
       </NumberInput>
     </FieldShell>
@@ -156,7 +157,7 @@ export function SwitchField(
       class="flex-row items-center justify-between gap-3 text-sm"
     >
       {/* ui-sdk's field is a column; this one is a row: text on the left, the switch on the right. */}
-      <span class="flex min-w-0 flex-col items-start text-left">
+      <span class="flex min-w-0 flex-col items-start text-start">
         <FieldLabel class="font-medium">{props.label}</FieldLabel>
         {props.description ? (
           <FieldDescription class="text-xs text-muted">{props.description}</FieldDescription>
@@ -187,7 +188,7 @@ export function SelectField(
       <Select<string>
         value={props.value}
         onValueChange={(value) => props.onValueChange(value as string | null)}
-        placeholder={props.placeholder ?? "Choose…"}
+        placeholder={props.placeholder ?? uiStrings().choose}
         itemToLabel={(value) => props.options.find((o) => o.value === value)?.label ?? value}
         required={props.required}
       >
@@ -218,7 +219,7 @@ export function MultiSelectField(
         multiple
         value={props.value}
         onValueChange={(value) => props.onValueChange((value as string[] | null) ?? [])}
-        placeholder={props.placeholder ?? "Choose…"}
+        placeholder={props.placeholder ?? uiStrings().choose}
         itemToLabel={(value) => props.options.find((o) => o.value === value)?.label ?? value}
       >
         <SelectTrigger
@@ -253,7 +254,7 @@ export function DateField(
       >
         <div class="flex items-center">
           <DatePickerInput />
-          <DatePickerTrigger aria-label={`Choose ${props.label}`} />
+          <DatePickerTrigger aria-label={withLabel(uiStrings().chooseLabel, props.label)} />
         </div>
       </DatePicker>
     </FieldShell>

@@ -31,6 +31,7 @@ import {
 } from "~/components/remote/RemoteEntryFields";
 import { RichTextEditor } from "~/components/richtext/RichTextEditor";
 import { TaxonomyField } from "~/components/taxonomies/TaxonomyField";
+import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { CodeField } from "./CodeField";
@@ -49,7 +50,7 @@ export function FieldName(props: { field: FieldDef }) {
     <>
       {props.field.displayName}
       <Show when={props.field.required}>
-        <span class="ml-0.5 text-red-500" aria-hidden="true" title="Required">
+        <span class="ms-0.5 text-red-500" aria-hidden="true" title={t("common.required")}>
           *
         </span>
       </Show>
@@ -82,31 +83,31 @@ export function FieldHeading(props: {
           }`}
           title={
             props.inherited
-              ? `No ${props.locale} value yet: showing its fallback locale's value`
-              : "Localized: this field holds a value per locale"
+              ? t("fieldInput.noValueYetShowingItsFallback", { locale: props.locale })
+              : t("fieldInput.localizedThisFieldHoldsAValue")
           }
         >
           <Icon name="globe" class="size-3" />
           {props.locale}
         </span>
         <Show when={props.inherited}>
-          <span class="shrink-0 text-xs text-muted">Fallback</span>
+          <span class="shrink-0 text-xs text-muted">{t("fieldInput.fallback")}</span>
         </Show>
       </Show>
       {/* FS-08: a deprecated field still edits, with a warning saying what replaces it. */}
       <Show when={props.field.deprecated}>
         <span
           class="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 py-px text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 ring-inset dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20"
-          title={props.field.deprecationReason ?? "This field is deprecated"}
+          title={props.field.deprecationReason ?? t("fieldInput.thisFieldIsDeprecated")}
         >
           <Icon name="triangleAlert" class="size-3" />
-          Deprecated
+          {t("common.deprecated")}
         </span>
         <Show when={props.field.deprecationReason}>
           {(reason) => <span class="min-w-0 truncate text-xs text-muted">{reason()}</span>}
         </Show>
       </Show>
-      <div class="ml-auto flex shrink-0 items-center gap-0.5">{props.addon}</div>
+      <div class="ms-auto flex shrink-0 items-center gap-0.5">{props.addon}</div>
     </div>
   );
 }
@@ -204,7 +205,7 @@ export function FieldInput(props: {
       JSON.parse(source);
       return undefined;
     } catch {
-      return "Not valid JSON";
+      return t("fieldInput.notValidJson");
     }
   };
   const enumOptions = () =>
@@ -350,7 +351,7 @@ export function FieldInput(props: {
           name={props.path}
           class="flex-row items-center justify-between gap-4 rounded-lg border border-line px-3.5 py-3 shadow-xs"
         >
-          <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left">
+          <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start">
             <FieldHeading
               field={props.field}
               locale={props.locale}
@@ -432,9 +433,13 @@ export function FieldInput(props: {
                 required={props.field.required}
               >
                 <NumberInputGroup class="max-w-56">
-                  <NumberInputDecrement aria-label={`Decrease ${props.field.displayName}`} />
+                  <NumberInputDecrement
+                    aria-label={t("fieldInput.decrease", { displayName: props.field.displayName })}
+                  />
                   <NumberInputControl />
-                  <NumberInputIncrement aria-label={`Increase ${props.field.displayName}`} />
+                  <NumberInputIncrement
+                    aria-label={t("fieldInput.increase", { displayName: props.field.displayName })}
+                  />
                 </NumberInputGroup>
               </NumberInput>
             </Match>
@@ -450,7 +455,9 @@ export function FieldInput(props: {
                     whole cap and lines up with a date & time field's. */}
                 <div class="flex max-w-72 items-center">
                   <DatePickerInput />
-                  <DatePickerTrigger aria-label={`Choose ${props.field.displayName}`} />
+                  <DatePickerTrigger
+                    aria-label={t("fieldInput.choose", { displayName: props.field.displayName })}
+                  />
                 </div>
               </DatePicker>
             </Match>
@@ -475,7 +482,7 @@ export function FieldInput(props: {
                     : []
                 }
                 onValueChange={(value) => props.onValueChange((value as string[] | null) ?? [])}
-                placeholder={props.field.placeholder ?? "Choose…"}
+                placeholder={props.field.placeholder ?? t("common.choose")}
                 itemToLabel={enumLabel}
               >
                 <SelectTrigger>
@@ -492,7 +499,7 @@ export function FieldInput(props: {
               <Select<string>
                 value={text()}
                 onValueChange={(value) => props.onValueChange(value as string | null)}
-                placeholder={props.field.placeholder ?? "Choose…"}
+                placeholder={props.field.placeholder ?? t("common.choose")}
                 itemToLabel={enumLabel}
                 required={props.field.required}
               >
@@ -511,7 +518,7 @@ export function FieldInput(props: {
             when={
               props.field.description ??
               (slugTemplate()
-                ? `Made from ${slugTemplate()} while empty, and kept in step until you edit it.`
+                ? t("fieldInput.madeFromWhileEmptyAndKept", { slugTemplate: slugTemplate() })
                 : widget() === "json"
                   ? "JSON"
                   : undefined)

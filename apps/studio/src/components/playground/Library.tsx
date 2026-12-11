@@ -22,6 +22,7 @@ import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import {
@@ -37,12 +38,18 @@ const TAB_CLASS =
 const ROW_CLASS =
   "group/row flex min-w-0 items-center gap-1 rounded-md hover:bg-zinc-100 dark:hover:bg-white/6";
 const ROW_BUTTON_CLASS =
-  "flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
 const RAN_AS: Record<Identity["kind"], string> = {
-  session: "As you",
-  token: "As a token",
-  public: "As public",
+  get session() {
+    return t("library.asYou");
+  },
+  get token() {
+    return t("library.asAToken");
+  },
+  get public() {
+    return t("library.asPublic");
+  },
 };
 
 /**
@@ -88,32 +95,34 @@ export function Library(props: {
   const share = async (query: SavedQuery, shared: boolean) => {
     try {
       await update({ savedQueryId: query._id, shared });
-      toast(shared ? "Shared with the project" : "Made personal", { description: query.name });
+      toast(shared ? t("library.sharedWithTheProject") : t("library.madePersonal"), {
+        description: query.name,
+      });
     } catch (cause) {
-      toast("Couldn't change it", { description: toAppError(cause).message });
+      toast(t("library.couldntChangeIt"), { description: toAppError(cause).message });
     }
   };
 
   return (
     <Tabs<"saved" | "history"> defaultValue="saved" class="flex min-h-0 flex-1 flex-col">
-      <TabsList aria-label="Library" class="flex shrink-0 border-b border-line px-1">
+      <TabsList aria-label={t("library.library")} class="flex shrink-0 border-b border-line px-1">
         <TabsTab value="saved" class={TAB_CLASS}>
-          Saved
+          {t("common.saved")}
         </TabsTab>
         <TabsTab value="history" class={TAB_CLASS}>
-          History
+          {t("common.history")}
         </TabsTab>
       </TabsList>
       <TabsPanel value="saved" class="flex min-h-0 flex-1 flex-col">
         <label class="relative m-2 flex shrink-0 items-center">
-          <Icon name="search" class="pointer-events-none absolute left-2 size-3.5 text-muted" />
-          <span class="sr-only">Search saved queries</span>
+          <Icon name="search" class="pointer-events-none absolute start-2 size-3.5 text-muted" />
+          <span class="sr-only">{t("library.searchSavedQueries")}</span>
           <input
             type="search"
             value={search()}
             onInput={(event) => setSearch(event.currentTarget.value)}
-            placeholder="Search saved queries"
-            class="h-7 w-full min-w-0 rounded-md border border-line bg-surface pr-2 pl-7 text-[0.8125rem] outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-brand"
+            placeholder={t("library.searchSavedQueries")}
+            class="h-7 w-full min-w-0 rounded-md border border-line bg-surface pe-2 ps-7 text-[0.8125rem] outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-brand"
           />
         </label>
         <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
@@ -123,20 +132,25 @@ export function Library(props: {
               <Show
                 when={props.saved.length === 0}
                 fallback={
-                  <p class="m-0 px-2 py-3 text-[0.8125rem] text-muted">No saved query matches.</p>
+                  <p class="m-0 px-2 py-3 text-[0.8125rem] text-muted">
+                    {t("library.noSavedQueryMatches")}
+                  </p>
                 }
               >
                 <EmptyState
                   icon="star"
-                  title="No saved queries yet"
-                  description="Save the open request to find it here, for yourself or shared with the project."
+                  title={t("library.noSavedQueriesYet")}
+                  description={t("library.saveTheOpenRequestToFind")}
                 />
               </Show>
             }
           >
             <For each={groups()}>
               {(group) => (
-                <section aria-label={group.folder || "Without a folder"} class="flex flex-col">
+                <section
+                  aria-label={group.folder || t("library.withoutAFolder")}
+                  class="flex flex-col"
+                >
                   <Show when={group.folder}>
                     <h3 class="m-0 flex items-center gap-1.5 px-2 pt-3 pb-1 text-xs font-semibold text-muted">
                       <Icon name="box" class="size-3.5" />
@@ -145,7 +159,10 @@ export function Library(props: {
                       </span>
                     </h3>
                   </Show>
-                  <ul aria-label="Saved queries" class="m-0 flex list-none flex-col p-0">
+                  <ul
+                    aria-label={t("library.savedQueries")}
+                    class="m-0 flex list-none flex-col p-0"
+                  >
                     <For each={group.queries}>
                       {(query) => (
                         <li
@@ -163,7 +180,7 @@ export function Library(props: {
                                 {query.name}
                               </span>
                               <Show when={query.shared}>
-                                <Badge tone="info">Shared</Badge>
+                                <Badge tone="info">{t("library.shared")}</Badge>
                               </Show>
                             </span>
                             <span class="w-full truncate text-xs text-muted">
@@ -175,8 +192,8 @@ export function Library(props: {
                             <MenuTrigger
                               data-variant="ghost"
                               data-size="sm"
-                              aria-label={`Actions for ${query.name}`}
-                              class="mr-1 size-7 shrink-0 p-0"
+                              aria-label={t("library.actionsFor", { name: query.name })}
+                              class="me-1 size-7 shrink-0 p-0"
                             >
                               <Icon name="ellipsis" class="size-4" />
                             </MenuTrigger>
@@ -184,30 +201,30 @@ export function Library(props: {
                               <MenuItem
                                 onSelect={() => {
                                   void navigator.clipboard.writeText(props.linkOf(query));
-                                  toast("Link copied", {
+                                  toast(t("common.linkCopied"), {
                                     description: query.shared
-                                      ? "Anyone in the project can open it."
-                                      : "Only you can open it: share the query to let others.",
+                                      ? t("library.anyoneInTheProjectCanOpen")
+                                      : t("library.onlyYouCanOpenItShare"),
                                   });
                                 }}
                               >
                                 <MenuItemIcon>
                                   <Icon name="link" class="size-4" />
                                 </MenuItemIcon>
-                                Copy link
+                                {t("common.copyLink")}
                               </MenuItem>
                               <MenuItem onSelect={() => setVersionsOf(query)}>
                                 <MenuItemIcon>
                                   <Icon name="history" class="size-4" />
                                 </MenuItemIcon>
-                                Versions…
+                                {t("library.versions")}
                               </MenuItem>
                               <Show when={query.editable}>
                                 <MenuItem onSelect={() => setEditing(query)}>
                                   <MenuItemIcon>
                                     <Icon name="pencil" class="size-4" />
                                   </MenuItemIcon>
-                                  Edit details…
+                                  {t("library.editDetails")}
                                 </MenuItem>
                               </Show>
                               <Show when={props.canShare}>
@@ -215,18 +232,22 @@ export function Library(props: {
                                   <MenuItemIcon>
                                     <Icon name="users" class="size-4" />
                                   </MenuItemIcon>
-                                  {query.shared ? "Make personal" : "Share with the project"}
+                                  {query.shared
+                                    ? t("library.makePersonal")
+                                    : t("library.shareWithTheProject")}
                                 </MenuItem>
                               </Show>
                               <Show when={query.editable}>
                                 <MenuItem
-                                  data-agent-confirm="Deletes this saved query"
+                                  data-agent-confirm={t("library.deletesThisSavedQuery")}
                                   onSelect={() =>
                                     void remove({ savedQueryId: query._id }).then(
                                       () =>
-                                        toast("Saved query deleted", { description: query.name }),
+                                        toast(t("library.savedQueryDeleted"), {
+                                          description: query.name,
+                                        }),
                                       (cause) =>
-                                        toast("Couldn't delete it", {
+                                        toast(t("common.couldntDeleteIt"), {
                                           description: toAppError(cause).message,
                                         }),
                                     )
@@ -235,7 +256,7 @@ export function Library(props: {
                                   <MenuItemIcon>
                                     <Icon name="trash" class="size-4" />
                                   </MenuItemIcon>
-                                  Delete
+                                  {t("common.delete")}
                                 </MenuItem>
                               </Show>
                             </MenuContent>
@@ -257,12 +278,12 @@ export function Library(props: {
             fallback={
               <EmptyState
                 icon="history"
-                title="Nothing run yet"
-                description="Requests you run are kept in this browser, newest first."
+                title={t("library.nothingRunYet")}
+                description={t("library.requestsYouRunAreKeptIn")}
               />
             }
           >
-            <ul aria-label="History" class="m-0 flex list-none flex-col p-0">
+            <ul aria-label={t("common.history")} class="m-0 flex list-none flex-col p-0">
               <For each={props.history}>
                 {(item) => (
                   <li class={ROW_CLASS}>
@@ -292,7 +313,7 @@ export function Library(props: {
               class="mt-2 self-start"
               onClick={props.onClearHistory}
             >
-              Clear history
+              {t("library.clearHistory")}
             </Button>
           </Show>
         </div>
@@ -307,16 +328,17 @@ export function Library(props: {
         <DialogBackdrop />
         <DialogContent class="flex max-h-[min(36rem,85svh)] w-full max-w-lg flex-col gap-0 p-0">
           <div class="flex shrink-0 flex-col gap-1 border-b border-line px-5 py-4">
-            <DialogTitle class="text-base font-semibold">Versions</DialogTitle>
+            <DialogTitle class="text-base font-semibold">{t("common.versions")}</DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
-              Earlier requests of this saved query. Restoring one loads it into the editors; save to
-              keep it.
+              {t("library.earlierRequestsOfThisSavedQuery")}
             </DialogDescription>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-5 py-3">
             <Show when={versionsOf()}>
               {(query) => (
-                <Loading fallback={<p class="m-0 text-[0.8125rem] text-muted">Loading…</p>}>
+                <Loading
+                  fallback={<p class="m-0 text-[0.8125rem] text-muted">{t("common.loading")}</p>}
+                >
                   <Versions
                     query={query()}
                     onRestore={(request) => {
@@ -329,7 +351,7 @@ export function Library(props: {
             </Show>
           </div>
           <div class="flex shrink-0 justify-end border-t border-line px-5 py-3">
-            <DialogClose>Close</DialogClose>
+            <DialogClose>{t("common.close")}</DialogClose>
           </div>
         </DialogContent>
       </Dialog>
@@ -346,17 +368,19 @@ function Versions(props: { query: SavedQuery; onRestore: (request: SavedRequest)
       when={versions.data.length > 0}
       fallback={
         <p class="m-0 text-[0.8125rem] text-muted">
-          No earlier versions: the request hasn't changed since it was saved.
+          {t("library.noEarlierVersionsTheRequestHasnt")}
         </p>
       }
     >
-      <ul aria-label="Versions" class="m-0 flex list-none flex-col gap-2 p-0">
+      <ul aria-label={t("common.versions")} class="m-0 flex list-none flex-col gap-2 p-0">
         <For each={versions.data}>
           {(version) => (
             <li class="flex min-w-0 items-start gap-3 rounded-lg border border-line p-2.5">
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <span class="flex items-center gap-1.5 text-xs text-muted">
-                  <span class="font-medium text-ink">Revision {version.revision}</span>
+                  <span class="font-medium text-ink">
+                    {t("library.revision", { revision: version.revision })}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <RelativeTime time={version.savedAt} />
                   <Show when={version.savedBy}>
@@ -372,10 +396,10 @@ function Versions(props: { query: SavedQuery; onRestore: (request: SavedRequest)
               </div>
               <Button
                 size="sm"
-                aria-label={`Restore revision ${version.revision}`}
+                aria-label={t("library.restoreRevision", { revision: version.revision })}
                 onClick={() => props.onRestore(version.request)}
               >
-                Restore
+                {t("common.restore")}
               </Button>
             </li>
           )}
@@ -441,7 +465,7 @@ export function SaveQueryDialog(props: {
           description: description().trim() || null,
           folder: folder().trim() || null,
         });
-        toast("Saved query updated", { description: name() });
+        toast(t("library.savedQueryUpdated"), { description: name() });
       } else if (props.projectId && props.request) {
         const savedQueryId = await create({
           projectId: props.projectId,
@@ -450,7 +474,7 @@ export function SaveQueryDialog(props: {
           ...(folder().trim() ? { folder: folder() } : {}),
           request: props.request(),
         });
-        toast("Query saved", { description: name() });
+        toast(t("library.querySaved"), { description: name() });
         props.onSaved?.(savedQueryId);
       }
       props.onOpenChange(false);
@@ -484,11 +508,10 @@ export function SaveQueryDialog(props: {
       <DialogContent class="flex max-h-[min(40rem,90svh)] w-full max-w-md flex-col gap-0 p-0">
         <div class="flex shrink-0 flex-col gap-1 border-b border-line px-5 py-4">
           <DialogTitle class="text-base font-semibold">
-            {props.existing ? "Edit saved query" : "Save query"}
+            {props.existing ? t("library.editSavedQuery") : t("library.saveQuery")}
           </DialogTitle>
           <DialogDescription class="text-[0.8125rem] text-muted">
-            The request, its variables, headers and read context are saved. Who runs it never is:
-            tokens stay out.
+            {t("library.theRequestItsVariablesHeadersAnd")}
           </DialogDescription>
         </div>
         <form
@@ -500,29 +523,29 @@ export function SaveQueryDialog(props: {
         >
           <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
             <TextField
-              label="Name"
+              label={t("common.name")}
               required
               value={name()}
               onValueChange={setName}
               error={errorFor("name")}
             />
             <TextAreaField
-              label="Description"
+              label={t("common.description")}
               rows={2}
               value={description()}
               onValueChange={setDescription}
               error={errorFor("description")}
             />
             <TextField
-              label="Folder"
+              label={t("common.folder")}
               placeholder="e.g. Blog"
               value={folder()}
               onValueChange={setFolder}
               error={errorFor("folder")}
             />
             <TextField
-              label="Tags"
-              description="Separate tags with commas."
+              label={t("common.tags")}
+              description={t("library.separateTagsWithCommas")}
               value={tags()}
               onValueChange={setTags}
               error={errorFor("tags")}
@@ -530,15 +553,12 @@ export function SaveQueryDialog(props: {
             <Show
               when={props.canShare}
               fallback={
-                <p class="m-0 text-xs text-muted">
-                  Only you will see it. Sharing queries with the project takes the Change settings
-                  permission.
-                </p>
+                <p class="m-0 text-xs text-muted">{t("library.onlyYouWillSeeItSharing")}</p>
               }
             >
               <SwitchField
-                label="Share with the project"
-                description="Everyone who can read content sees and runs it."
+                label={t("library.shareWithTheProject")}
+                description={t("library.everyoneWhoCanReadContentSees")}
                 checked={shared()}
                 onCheckedChange={setShared}
               />
@@ -552,9 +572,9 @@ export function SaveQueryDialog(props: {
             </Show>
           </div>
           <div class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
-            <DialogClose>Cancel</DialogClose>
+            <DialogClose>{t("common.cancel")}</DialogClose>
             <Button type="submit" variant="solid" disabled={saving() || !name().trim()}>
-              {props.existing ? "Save details" : "Save query"}
+              {props.existing ? t("library.saveDetails") : t("library.saveQuery")}
             </Button>
           </div>
         </form>

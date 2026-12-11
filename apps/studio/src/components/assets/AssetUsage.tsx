@@ -3,6 +3,7 @@ import { Link } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
 import { Badge, Icon, Skeleton } from "@tessera/ui";
 import { For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -14,12 +15,12 @@ export function AssetUsage(props: { assetId: Id<"assets"> }) {
   return (
     <section aria-labelledby="asset-usage" class="flex flex-col gap-2">
       <h3 id="asset-usage" class="m-0 text-[0.8125rem] font-semibold">
-        Used in
+        {t("assetUsage.usedIn")}
       </h3>
       <Loading
         fallback={
           <div role="status" class="flex flex-col gap-1.5">
-            <span class="sr-only">Loading where it's used…</span>
+            <span class="sr-only">{t("assetUsage.loadingWhereItsUsed")}</span>
             <Skeleton class="h-10 w-full rounded-lg opacity-15" />
             <Skeleton class="h-10 w-full rounded-lg opacity-10" />
           </div>
@@ -51,7 +52,9 @@ function UsageList(props: { assetId: Id<"assets"> }) {
       when={(usage.data?.entries.length ?? 0) + (usage.data?.embeddedIn.length ?? 0) > 0}
       fallback={
         <p class="m-0 rounded-lg border border-dashed border-line px-3 py-2.5 text-xs text-muted">
-          No entries use this asset{usage.data?.hidden ? " that you can see" : ""}.
+          {t("assetUsage.noEntriesUseThisAsset", {
+            value: usage.data?.hidden ? t("assetUsage.thatYouCanSee") : "",
+          })}
         </p>
       }
     >
@@ -65,7 +68,7 @@ function UsageList(props: { assetId: Id<"assets"> }) {
                   {...linkProps(entry)}
                   class="truncate text-[0.8125rem] font-medium hover:underline"
                 >
-                  {entry.title ?? "Untitled"}
+                  {entry.title ?? t("common.untitled")}
                 </Link>
                 <span class="truncate text-xs text-muted">
                   {entry.modelName} · {entry.fields.join(", ")}
@@ -95,13 +98,17 @@ function UsageList(props: { assetId: Id<"assets"> }) {
                   {...linkProps(entry)}
                   class="truncate text-[0.8125rem] font-medium hover:underline"
                 >
-                  {entry.title ?? "Untitled"}
+                  {entry.title ?? t("common.untitled")}
                 </Link>
                 <span class="truncate text-xs text-muted">
-                  {entry.modelName} · embeds “{entry.via.title ?? "Untitled"}” in {entry.field}
+                  {t("assetUsage.embedsIn", {
+                    modelName: entry.modelName,
+                    title: entry.via.title ?? t("common.untitled"),
+                    field: entry.field,
+                  })}
                 </span>
               </div>
-              <Badge>Embed</Badge>
+              <Badge>{t("assetUsage.embed")}</Badge>
             </li>
           )}
         </For>
@@ -109,7 +116,7 @@ function UsageList(props: { assetId: Id<"assets"> }) {
       <Show when={usage.data?.hidden}>
         {(hidden) => (
           <p class="m-0 text-xs text-muted">
-            {hidden()} more {hidden() === 1 ? "entry" : "entries"} you can't open use it too.
+            {t("assetUsage.moreYouCantOpenUseIt", { hidden: hidden() })}
           </p>
         )}
       </Show>

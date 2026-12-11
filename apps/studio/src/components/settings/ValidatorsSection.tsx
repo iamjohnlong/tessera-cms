@@ -28,6 +28,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -80,19 +82,12 @@ export function ValidatorsSection() {
   return (
     <SettingsSection
       id="validators"
-      title="Validators"
-      description={
-        <>
-          Checks of your own, in TypeScript, that fields can require on top of the built-in
-          validations. They run on the server in a sandbox, with no network or other access, each
-          time an entry is saved or published. Pick them in a field's settings under Custom
-          validation.
-        </>
-      }
+      title={t("common.validators")}
+      description={t("validatorsSection.checksOfYourOwnInTypescript")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="schema:write" />}>
           <Button variant="solid" onClick={() => setEditing("new")}>
-            New validator
+            {t("validatorsSection.newValidator")}
           </Button>
         </Show>
       }
@@ -119,9 +114,9 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
 
   const onRemove = async (validator: Validator) => {
     const confirmed = await confirm({
-      title: `Delete ${validator.name}?`,
-      description: "It's deleted with its earlier versions.",
-      action: "Delete validator",
+      title: t("validatorsSection.delete", { name: validator.name }),
+      description: t("validatorsSection.itsDeletedWithItsEarlierVersions"),
+      action: t("validatorsSection.deleteValidator"),
     });
     if (!confirmed) return;
     try {
@@ -129,9 +124,11 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
         environmentId: workspace().environment._id,
         validatorId: validator.validatorId,
       });
-      toast("Validator deleted", { description: validator.name });
+      toast(t("validatorsSection.validatorDeleted"), { description: validator.name });
     } catch (error) {
-      toast("Couldn't delete the validator", { description: toAppError(error).message });
+      toast(t("validatorsSection.couldntDeleteTheValidator"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
@@ -142,21 +139,27 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
         fallback={
           <EmptyState
             icon="shield"
-            title="No validators yet"
-            description="Write a check in TypeScript, test it on sample values, then pick it in a field's settings."
+            title={t("validatorsSection.noValidatorsYet")}
+            description={t("validatorsSection.writeACheckInTypescriptTest")}
           />
         }
       >
         <div class={tableClasses.scroller}>
-          <table class={tableClasses.table} aria-label="Validators">
+          <table class={tableClasses.table} aria-label={t("common.validators")}>
             <thead class={tableClasses.head}>
               <tr>
-                <th class={tableClasses.headCell}>Name</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Runs on</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Used by</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Updated</th>
+                <th class={tableClasses.headCell}>{t("common.name")}</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                  {t("validatorsSection.runsOn")}
+                </th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("common.usedBy")}
+                </th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("common.updated")}
+                </th>
                 <th class={tableClasses.headCell}>
-                  <span class="sr-only">Actions</span>
+                  <span class="sr-only">{t("common.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -167,7 +170,7 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
                     <td class={tableClasses.cell}>
                       <button
                         type="button"
-                        class="flex min-w-0 flex-col items-start gap-0.5 border-0 bg-transparent p-0 text-left"
+                        class="flex min-w-0 flex-col items-start gap-0.5 border-0 bg-transparent p-0 text-start"
                         onClick={() => props.onOpen(validator)}
                       >
                         <span class="flex items-center gap-2 font-medium">
@@ -187,10 +190,10 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
                     <td class={`${tableClasses.cell} ${tableClasses.hideBelow.sm}`}>
                       <span class="flex flex-wrap gap-1">
                         <Show when={validator.runOn.draft}>
-                          <Badge>Save</Badge>
+                          <Badge>{t("common.save")}</Badge>
                         </Show>
                         <Show when={validator.runOn.publish}>
-                          <Badge tone="info">Publish</Badge>
+                          <Badge tone="info">{t("common.publish")}</Badge>
                         </Show>
                       </span>
                     </td>
@@ -201,7 +204,9 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
                         class="block max-w-56 truncate"
                         title={validator.usedBy.join(", ") || undefined}
                       >
-                        {validator.usedBy.length > 0 ? validator.usedBy.join(", ") : "No fields"}
+                        {validator.usedBy.length > 0
+                          ? validator.usedBy.join(", ")
+                          : t("validatorsSection.noFields")}
                       </span>
                     </td>
                     <td
@@ -211,36 +216,44 @@ function ValidatorList(props: { canWrite: boolean; onOpen: (validator: Validator
                     </td>
                     <td class={`${tableClasses.cell} w-px`}>
                       <div class="flex justify-end">
-                        <RowMenu label={`Actions for validator ${validator.name}`}>
+                        <RowMenu
+                          label={t("validatorsSection.actionsForValidator", {
+                            name: validator.name,
+                          })}
+                        >
                           <MenuItem onSelect={() => props.onOpen(validator)}>
                             <MenuItemIcon>
                               <Icon name={props.canWrite ? "pencil" : "eye"} class="size-4" />
                             </MenuItemIcon>
-                            {props.canWrite ? "Edit" : "View"}
+                            {props.canWrite ? t("common.edit") : t("validatorsSection.view")}
                           </MenuItem>
                           <MenuItem
                             onSelect={() => {
                               void navigator.clipboard.writeText(validator.validatorId);
-                              toast("Validator id copied");
+                              toast(t("validatorsSection.validatorIdCopied"));
                             }}
                           >
                             <MenuItemIcon>
                               <Icon name="copy" class="size-4" />
                             </MenuItemIcon>
-                            Copy id
+                            {t("validatorsSection.copyId")}
                           </MenuItem>
                           <Show when={props.canWrite}>
                             <MenuItem
                               destructive
                               disabled={validator.usedBy.length > 0}
-                              aria-label={`Delete validator ${validator.name}`}
+                              aria-label={t("validatorsSection.deleteValidator2", {
+                                name: validator.name,
+                              })}
                               data-agent-confirm=""
                               onSelect={() => void onRemove(validator)}
                             >
                               <MenuItemIcon>
                                 <Icon name="trash" class="size-4" />
                               </MenuItemIcon>
-                              {validator.usedBy.length > 0 ? "In use: can't delete" : "Delete"}
+                              {validator.usedBy.length > 0
+                                ? t("validatorsSection.inUseCantDelete")
+                                : t("common.delete")}
                             </MenuItem>
                           </Show>
                         </RowMenu>
@@ -285,7 +298,7 @@ function ValidatorDrawer(props: {
 }) {
   return (
     <Drawer
-      side="right"
+      side="end"
       open={props.validator !== null}
       onOpenChange={(open) => !open && props.onClose()}
     >
@@ -333,7 +346,7 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
       });
       setValidatorId(id);
       setDirty(false);
-      toast("Validator saved", { description: name });
+      toast(t("validatorsSection.validatorSaved"), { description: name });
     } catch (cause) {
       const appError = toAppError(cause);
       const byField = fieldErrorsOf(appError);
@@ -358,23 +371,26 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
         </span>
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <DrawerTitle class="truncate text-[0.9375rem] font-semibold">
-            {draft().name.trim() || (validatorId() ? "Validator" : "New validator")}
+            {draft().name.trim() ||
+              (validatorId()
+                ? t("validatorsSection.validator")
+                : t("validatorsSection.newValidator"))}
           </DrawerTitle>
           <p class="m-0 flex min-w-0 items-center gap-1.5 text-xs text-muted">
             <Show
               when={validatorId()}
-              fallback="TypeScript, run in a sandbox when entries are saved or published."
+              fallback={t("validatorsSection.typescriptRunInASandboxWhen")}
             >
               {(id) => (
                 <>
                   {/* The id fields and schema as code name (`validations.custom`). */}
-                  <span class="font-mono" title="Validator id">
+                  <span class="font-mono" title={t("validatorsSection.validatorId")}>
                     {id()}
                   </span>
                   <CopyButton
                     value={id()}
-                    label="Copy the validator id"
-                    copied="Validator id copied"
+                    label={t("validatorsSection.copyTheValidatorId")}
+                    copied={t("validatorsSection.validatorIdCopied")}
                   />
                 </>
               )}
@@ -388,18 +404,18 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
         class="flex min-h-0 flex-1 flex-col"
       >
         <TabsList
-          aria-label="Validator"
+          aria-label={t("validatorsSection.validator")}
           class="flex shrink-0 gap-5 overflow-x-auto border-b border-line px-6"
         >
           <TabsTab value="code" class={TAB_CLASS}>
-            Code
+            {t("validatorsSection.code")}
           </TabsTab>
           <TabsTab value="test" class={TAB_CLASS}>
-            Test
+            {t("validatorsSection.test")}
           </TabsTab>
           <Show when={validatorId()}>
             <TabsTab value="versions" class={TAB_CLASS}>
-              Versions
+              {t("common.versions")}
             </TabsTab>
           </Show>
         </TabsList>
@@ -407,16 +423,16 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
           <TabsPanel value="code" class="flex flex-col gap-5">
             <div class="grid gap-4 md:grid-cols-2">
               <TextField
-                label="Name"
-                placeholder="ISBN check digit"
+                label={t("common.name")}
+                placeholder={t("validatorsSection.isbnCheckDigit")}
                 value={draft().name}
                 error={errors().name}
                 disabled={!props.canWrite}
                 onValueChange={(name) => set({ name })}
               />
               <TextField
-                label="Description"
-                placeholder="What it checks, for the people picking it"
+                label={t("common.description")}
+                placeholder={t("validatorsSection.whatItChecksForThePeople")}
                 value={draft().description}
                 disabled={!props.canWrite}
                 onValueChange={(description) => set({ description })}
@@ -425,8 +441,8 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
             <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
               <div class="px-3.5 py-3">
                 <SwitchField
-                  label="Run on save"
-                  description="A draft that fails can't be saved."
+                  label={t("validatorsSection.runOnSave")}
+                  description={t("validatorsSection.aDraftThatFailsCantBe")}
                   checked={draft().draft}
                   disabled={!props.canWrite}
                   onCheckedChange={(checked) => set({ draft: checked })}
@@ -434,8 +450,8 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
               </div>
               <div class="px-3.5 py-3">
                 <SwitchField
-                  label="Run on publish"
-                  description="Its problems are listed with every other reason a publish fails."
+                  label={t("validatorsSection.runOnPublish")}
+                  description={t("validatorsSection.itsProblemsAreListedWithEvery")}
                   checked={draft().publish}
                   disabled={!props.canWrite}
                   onCheckedChange={(checked) => set({ publish: checked })}
@@ -443,10 +459,10 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
               </div>
             </div>
             <div class="flex flex-col gap-1.5">
-              <span class="text-sm font-medium">Code</span>
+              <span class="text-sm font-medium">{t("validatorsSection.code")}</span>
               <div class="h-[22rem] overflow-hidden rounded-lg border border-line bg-surface">
                 <CodeEditor
-                  label="Validator code"
+                  label={t("validatorsSection.validatorCode")}
                   value={draft().source}
                   onChange={(source) => set({ source })}
                   readOnly={!props.canWrite}
@@ -458,8 +474,10 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
                 when={errors().source}
                 fallback={
                   <p class="m-0 text-xs text-muted">
-                    Export a function named <code class="font-mono">validate</code>. No imports,
-                    network or timers; it has about 40 ms and 8 MB per call.
+                    <Trans
+                      message="validatorsSection.exportAFunctionNamedValidateNo"
+                      tags={{ code: (children) => <code class="font-mono">{children}</code> }}
+                    />
                   </p>
                 }
               >
@@ -500,15 +518,19 @@ function ValidatorForm(props: { validator: Validator | "new"; canWrite: boolean 
       </Tabs>
       <footer class="flex items-center justify-end gap-2 border-t border-line bg-canvas/50 px-6 py-3.5">
         <Show when={dirty()}>
-          <span class="mr-auto flex items-center gap-1.5 text-xs text-muted">
-            <span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-            Unsaved changes
+          <span class="me-auto flex items-center gap-1.5 text-xs text-muted">
+            <Trans
+              message="validatorsSection.unsavedChanges"
+              values={{
+                span: <span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />,
+              }}
+            />
           </span>
         </Show>
-        <DrawerClose>Close</DrawerClose>
+        <DrawerClose>{t("common.close")}</DrawerClose>
         <Show when={props.canWrite}>
           <Button type="submit" variant="solid" disabled={saving() || !dirty()}>
-            Save validator
+            {t("validatorsSection.saveValidator")}
           </Button>
         </Show>
       </footer>
@@ -535,7 +557,7 @@ function TestBench(props: { source: string; name: string }) {
       parsedValue = JSON.parse(value());
       parsedEntry = JSON.parse(entry() || "{}");
     } catch {
-      setError("The value and the entry must be JSON");
+      setError(t("validatorsSection.theValueAndTheEntryMust"));
       return;
     }
     setRunning(true);
@@ -544,7 +566,7 @@ function TestBench(props: { source: string; name: string }) {
         await test({
           environmentId: workspace().environment._id,
           source: props.source,
-          name: props.name.trim() || "This validator",
+          name: props.name.trim() || t("validatorsSection.thisValidator"),
           value: parsedValue,
           context: { entry: parsedEntry, field: "value", mode: mode() },
         }),
@@ -558,16 +580,13 @@ function TestBench(props: { source: string; name: string }) {
 
   return (
     <>
-      <p class="m-0 text-[0.8125rem] text-muted">
-        Runs the code as it is in the editor, saved or not, in the same sandbox and with the same
-        limits as entries get. Nothing is saved.
-      </p>
+      <p class="m-0 text-[0.8125rem] text-muted">{t("validatorsSection.runsTheCodeAsItIs")}</p>
       <div class="grid gap-4 md:grid-cols-2">
         <div class="flex flex-col gap-1.5">
-          <span class="text-sm font-medium">Value (JSON)</span>
+          <span class="text-sm font-medium">{t("validatorsSection.valueJson")}</span>
           <div class="h-40 overflow-hidden rounded-lg border border-line bg-surface">
             <CodeEditor
-              label="Sample value"
+              label={t("validatorsSection.sampleValue")}
               value={value()}
               onChange={setValue}
               extensions={[json()]}
@@ -576,10 +595,10 @@ function TestBench(props: { source: string; name: string }) {
           </div>
         </div>
         <div class="flex flex-col gap-1.5">
-          <span class="text-sm font-medium">Entry (JSON, context.entry)</span>
+          <span class="text-sm font-medium">{t("validatorsSection.entryJsonContextEntry")}</span>
           <div class="h-40 overflow-hidden rounded-lg border border-line bg-surface">
             <CodeEditor
-              label="Sample entry"
+              label={t("validatorsSection.sampleEntry")}
               value={entry()}
               onChange={setEntry}
               extensions={[json()]}
@@ -590,20 +609,20 @@ function TestBench(props: { source: string; name: string }) {
       </div>
       <div class="flex flex-wrap items-center gap-4">
         <SwitchField
-          label="As a publish"
+          label={t("validatorsSection.asAPublish")}
           checked={mode() === "publish"}
           onCheckedChange={(checked) => setMode(checked ? "publish" : "draft")}
         />
-        <Button class="ml-auto" disabled={running()} onClick={() => void run()}>
+        <Button class="ms-auto" disabled={running()} onClick={() => void run()}>
           <Icon name="zap" class="size-4" />
-          Run test
+          {t("validatorsSection.runTest")}
         </Button>
       </div>
       <FormError message={error()} />
       <Show when={result()}>
         {(outcome) => (
           <section
-            aria-label="Test result"
+            aria-label={t("validatorsSection.testResult")}
             class={`flex flex-col gap-2 rounded-lg border px-4 py-3 ${
               outcome().passed
                 ? "border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10"
@@ -612,8 +631,10 @@ function TestBench(props: { source: string; name: string }) {
           >
             <div class="flex items-center gap-2 text-sm font-medium">
               <Icon name={outcome().passed ? "circleCheck" : "x"} class="size-4" />
-              {outcome().passed ? "Passes" : "Fails"}
-              <span class="ml-auto text-xs font-normal text-muted">{outcome().durationMs} ms</span>
+              {outcome().passed ? t("validatorsSection.passes") : t("validatorsSection.fails")}
+              <span class="ms-auto text-xs font-normal text-muted">
+                {t("validatorsSection.ms", { durationMs: outcome().durationMs })}
+              </span>
             </div>
             <Show when={outcome().issues.length > 0}>
               <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[0.8125rem]">
@@ -657,14 +678,16 @@ function Versions(props: {
         {(version, index) => (
           <li class="flex flex-col gap-2 px-4 py-3">
             <div class="flex flex-wrap items-center gap-2 text-sm">
-              <span class="font-medium">Version {version.revision}</span>
+              <span class="font-medium">
+                {t("validatorsSection.version", { revision: version.revision })}
+              </span>
               <Show when={index() === 0}>
-                <Badge tone="success">Current</Badge>
+                <Badge tone="success">{t("validatorsSection.current")}</Badge>
               </Show>
               <span class="text-xs text-muted">
                 <RelativeTime time={version.createdAt} />
               </span>
-              <span class="ml-auto flex gap-1.5">
+              <span class="ms-auto flex gap-1.5">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -673,7 +696,9 @@ function Versions(props: {
                     setOpen(open() === version.revision ? null : version.revision);
                   }}
                 >
-                  {open() === version.revision ? "Hide code" : "Show code"}
+                  {open() === version.revision
+                    ? t("validatorsSection.hideCode")
+                    : t("validatorsSection.showCode")}
                 </Button>
                 <Show when={props.canWrite && index() > 0}>
                   <Button
@@ -686,13 +711,17 @@ function Versions(props: {
                           revision: version.revision,
                         });
                         props.onRestored(version);
-                        toast(`Version ${version.revision} restored`);
+                        toast(
+                          t("validatorsSection.versionRestored", { revision: version.revision }),
+                        );
                       } catch (error) {
-                        toast("Couldn't restore it", { description: toAppError(error).message });
+                        toast(t("validatorsSection.couldntRestoreIt"), {
+                          description: toAppError(error).message,
+                        });
                       }
                     }}
                   >
-                    Restore
+                    {t("common.restore")}
                   </Button>
                 </Show>
               </span>

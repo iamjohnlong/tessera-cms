@@ -28,6 +28,8 @@ import {
 } from "solid-js";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { PAGE_TOOLS, runPageTool, setPageAgentAsk } from "~/lib/pageAgent";
@@ -54,17 +56,17 @@ export function CopilotButton() {
         onClick={() => setOpen(!open())}
       >
         <Icon name="sparkles" class="size-4 text-brand" />
-        <span class="sr-only @2xl/header:not-sr-only">Copilot</span>
+        <span class="sr-only @2xl/header:not-sr-only">{t("copilot.copilot")}</span>
       </Button>
       {/* The header is a containing block for fixed elements (backdrop blur), so this leaves it. */}
       <Show when={open()}>
         <Portal>
           <aside
             data-agent-hidden
-            class="fixed top-16 right-2 bottom-2 z-30 flex w-[26rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl ring-1 ring-black/[0.03] dark:border-zinc-800 dark:ring-white/[0.03]"
-            aria-label="Copilot"
+            class="fixed top-16 end-2 bottom-2 z-30 flex w-[26rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl ring-1 ring-black/[0.03] dark:border-zinc-800 dark:ring-white/[0.03]"
+            aria-label={t("copilot.copilot")}
           >
-            <Loading fallback={<Spinner label="Opening the Copilot…" />}>
+            <Loading fallback={<Spinner label={t("copilot.openingTheCopilot")} />}>
               <CopilotChat onClose={() => setOpen(false)} />
             </Loading>
           </aside>
@@ -75,9 +77,24 @@ export function CopilotButton() {
 }
 
 const EXAMPLES: { icon: IconName; prompt: string }[] = [
-  { icon: "database", prompt: "Add an Event model with a title, a date and a venue." },
-  { icon: "braces", prompt: "Here's a JSON sample of our products; model it." },
-  { icon: "pencil", prompt: "Fill in this entry's excerpt from its body." },
+  {
+    icon: "database",
+    get prompt() {
+      return t("copilot.addAnEventModelWithA");
+    },
+  },
+  {
+    icon: "braces",
+    get prompt() {
+      return t("copilot.heresAJsonSampleOfOur");
+    },
+  },
+  {
+    icon: "pencil",
+    get prompt() {
+      return t("copilot.fillInThisEntrysExcerptFrom");
+    },
+  },
 ];
 
 /** The Copilot's mark: a sparkle on the brand gradient. */
@@ -151,7 +168,7 @@ function CopilotChat(props: { onClose: () => void }) {
         }
         await pageResults({ environmentId: environmentId(), results });
       })().catch((error) =>
-        toast("The Copilot couldn't use the page", { description: toAppError(error).message }),
+        toast(t("copilot.theCopilotCouldntUseThePage"), { description: toAppError(error).message }),
       );
     },
   );
@@ -176,7 +193,7 @@ function CopilotChat(props: { onClose: () => void }) {
       const failure = toAppError(error);
       if (failure.code === "BUDGET_EXCEEDED" || failure.code === "RATE_LIMITED") {
         setLimited(failure);
-      } else toast("Couldn't send it", { description: failure.message });
+      } else toast(t("copilot.couldntSendIt"), { description: failure.message });
     }
   };
 
@@ -202,15 +219,15 @@ function CopilotChat(props: { onClose: () => void }) {
 
   return (
     <>
-      <header class="flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-2 pl-4">
+      <header class="flex h-14 shrink-0 items-center gap-2.5 border-b border-line pe-2 ps-4">
         <CopilotMark size="md" />
         <div class="flex min-w-0 flex-1 flex-col leading-tight">
-          <h2 class="text-sm font-semibold">Copilot</h2>
-          <p class="truncate text-xs text-muted">Schema and page assistant</p>
+          <h2 class="text-sm font-semibold">{t("copilot.copilot")}</h2>
+          <p class="truncate text-xs text-muted">{t("copilot.schemaAndPageAssistant")}</p>
         </div>
         <IconButton
           icon="pencil"
-          label="New chat"
+          label={t("copilot.newChat")}
           variant="ghost"
           size="sm"
           disabled={busy() || !state.data}
@@ -218,7 +235,7 @@ function CopilotChat(props: { onClose: () => void }) {
         />
         <IconButton
           icon="x"
-          label="Close the Copilot"
+          label={t("copilot.closeTheCopilot")}
           variant="ghost"
           size="sm"
           onClick={props.onClose}
@@ -236,18 +253,18 @@ function CopilotChat(props: { onClose: () => void }) {
             <div class="my-auto flex flex-col items-center gap-5 px-2 text-center">
               <CopilotMark size="lg" />
               <div class="flex flex-col gap-1">
-                <p class="text-[15px] font-semibold">How can I help?</p>
+                <p class="text-[15px] font-semibold">{t("copilot.howCanIHelp")}</p>
                 <p class="text-[0.8125rem] text-pretty text-muted">
-                  Ask me to design or change the schema, or to work on the page you have open.
+                  {t("copilot.askMeToDesignOrChange")}
                 </p>
               </div>
-              <ul class="flex w-full flex-col gap-2" aria-label="Example prompts">
+              <ul class="flex w-full flex-col gap-2" aria-label={t("copilot.examplePrompts")}>
                 <For each={EXAMPLES}>
                   {(example) => (
                     <li>
                       <button
                         type="button"
-                        class="flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-left text-[0.8125rem] shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas dark:hover:border-zinc-700"
+                        class="flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-start text-[0.8125rem] shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas dark:hover:border-zinc-700"
                         onClick={() => {
                           setText(example.prompt);
                           input?.focus();
@@ -271,7 +288,7 @@ function CopilotChat(props: { onClose: () => void }) {
                   <Show
                     when={!turn().user}
                     fallback={
-                      <div class="flex flex-col items-end gap-1.5 pl-10">
+                      <div class="flex flex-col items-end gap-1.5 ps-10">
                         <For each={turn().parts}>{(part) => <PartView part={part} user />}</For>
                       </div>
                     }
@@ -289,19 +306,19 @@ function CopilotChat(props: { onClose: () => void }) {
               </For>
               <Switch>
                 <Match when={current().status === "thinking"}>
-                  <p class="flex items-center gap-2.5 pl-0.5 text-xs text-muted" role="status">
+                  <p class="flex items-center gap-2.5 ps-0.5 text-xs text-muted" role="status">
                     <span class="flex items-center gap-1" aria-hidden="true">
                       <span class="size-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.3s]" />
                       <span class="size-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.15s]" />
                       <span class="size-1.5 animate-bounce rounded-full bg-brand" />
                     </span>
-                    Thinking…
+                    {t("copilot.thinking")}
                   </p>
                 </Match>
                 <Match when={current().status === "waitingForPage"}>
-                  <p class="flex items-center gap-2 pl-0.5 text-xs text-muted" role="status">
+                  <p class="flex items-center gap-2 ps-0.5 text-xs text-muted" role="status">
                     <SpinnerIcon class="size-3.5 text-brand" />
-                    Working on the page…
+                    {t("copilot.workingOnThePage")}
                   </p>
                 </Match>
               </Switch>
@@ -324,15 +341,15 @@ function CopilotChat(props: { onClose: () => void }) {
         <Show when={limited()}>
           {(failure) => <AiLimitNotice error={failure()} class="mb-2.5" />}
         </Show>
-        <div class="flex items-end gap-2 rounded-xl border border-line bg-surface p-1.5 pl-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15">
+        <div class="flex items-end gap-2 rounded-xl border border-line bg-surface p-1.5 ps-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15">
           <textarea
             ref={(el) => {
               input = el;
             }}
             rows={1}
             class="max-h-40 min-h-7 flex-1 resize-none bg-transparent py-1 text-sm leading-5 outline-none placeholder:text-muted"
-            placeholder="Ask the Copilot…"
-            aria-label="Message to the Copilot"
+            placeholder={t("copilot.askTheCopilot")}
+            aria-label={t("copilot.messageToTheCopilot")}
             value={text()}
             onInput={(event) => setText(event.currentTarget.value)}
             onKeyDown={(event) => {
@@ -341,7 +358,7 @@ function CopilotChat(props: { onClose: () => void }) {
           />
           <IconButton
             icon="arrowUp"
-            label="Send"
+            label={t("copilot.send")}
             variant="solid"
             size="sm"
             class="rounded-lg"
@@ -350,11 +367,15 @@ function CopilotChat(props: { onClose: () => void }) {
           />
         </div>
         <p class="mt-2 flex items-center justify-between px-1 text-[11px] text-muted">
-          <span>Schema changes wait for your review</span>
+          <span>{t("copilot.schemaChangesWaitForYourReview")}</span>
           <span class="flex items-center gap-1">
-            <Kbd>⌘</Kbd>
-            <Kbd>↵</Kbd>
-            to send
+            <Trans
+              message="copilot.toSend"
+              tags={{
+                kbd: (children) => <Kbd>{children}</Kbd>,
+                kbd2: (children) => <Kbd>{children}</Kbd>,
+              }}
+            />
           </span>
         </p>
       </div>
@@ -369,16 +390,18 @@ function CopilotChat(props: { onClose: () => void }) {
               <div class="flex gap-3.5">
                 <CopilotMark size="md" />
                 <div class="flex flex-col gap-1">
-                  <AlertDialogTitle class="text-[15px] font-semibold">Allow this?</AlertDialogTitle>
+                  <AlertDialogTitle class="text-[15px] font-semibold">
+                    {t("copilot.allowThis")}
+                  </AlertDialogTitle>
                   <AlertDialogDescription class="text-[0.8125rem] text-muted">
                     {dialog.payload?.question}
                   </AlertDialogDescription>
                 </div>
               </div>
               <div class="flex justify-end gap-2">
-                <AlertDialogClose>Don't allow</AlertDialogClose>
+                <AlertDialogClose>{t("copilot.dontAllow")}</AlertDialogClose>
                 <AlertDialogClose data-variant="solid" value="confirm">
-                  Allow
+                  {t("copilot.allow")}
                 </AlertDialogClose>
               </div>
             </div>
@@ -390,13 +413,43 @@ function CopilotChat(props: { onClose: () => void }) {
 }
 
 const TOOLS: Record<string, { label: string; icon: IconName }> = {
-  getSchema: { label: "Read the schema", icon: "database" },
-  snapshot: { label: "Looked at the page", icon: "eye" },
-  query: { label: "Searched the page", icon: "search" },
-  act: { label: "Worked on the page", icon: "zap" },
+  getSchema: {
+    get label() {
+      return t("copilot.readTheSchema");
+    },
+    icon: "database",
+  },
+  snapshot: {
+    get label() {
+      return t("copilot.lookedAtThePage");
+    },
+    icon: "eye",
+  },
+  query: {
+    get label() {
+      return t("copilot.searchedThePage");
+    },
+    icon: "search",
+  },
+  act: {
+    get label() {
+      return t("copilot.workedOnThePage");
+    },
+    icon: "zap",
+  },
   // AI-01 (convex/copilot.ts).
-  inferSchemaFromSample: { label: "Read the sample", icon: "braces" },
-  explainChangeset: { label: "Read the proposed changes", icon: "gitBranch" },
+  inferSchemaFromSample: {
+    get label() {
+      return t("copilot.readTheSample");
+    },
+    icon: "braces",
+  },
+  explainChangeset: {
+    get label() {
+      return t("copilot.readTheProposedChanges");
+    },
+    icon: "gitBranch",
+  },
 };
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -414,7 +467,7 @@ function PartView(props: { part: Part; user: boolean }) {
           <p
             class={`text-sm leading-relaxed break-words whitespace-pre-wrap ${
               props.user
-                ? "max-w-full rounded-2xl rounded-br-md bg-brand-soft px-3.5 py-2 text-ink"
+                ? "max-w-full rounded-2xl rounded-ee-md bg-brand-soft px-3.5 py-2 text-ink"
                 : "max-w-full text-ink"
             }`}
           >
@@ -482,14 +535,14 @@ function Proposal(props: { part: ToolPart }) {
               <span class="flex size-5 items-center justify-center rounded-full border border-line bg-canvas">
                 <SpinnerIcon class="size-3 text-brand" />
               </span>
-              Proposing a change…
+              {t("copilot.proposingAChange")}
             </span>
           }
         >
           {(error) => (
             <p class="flex w-full gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
               <Icon name="zap" class="mt-px size-3.5 shrink-0" />
-              Couldn't propose: {String(error())}
+              {t("copilot.couldntPropose", { error: String(error()) })}
             </p>
           )}
         </Show>
@@ -502,9 +555,11 @@ function Proposal(props: { part: ToolPart }) {
               <Icon name="gitBranch" class="size-3.5" />
             </span>
             <div class="flex min-w-0 flex-1 flex-col">
-              <p class="text-[0.8125rem] font-medium">Proposed “{title()}”</p>
+              <p class="text-[0.8125rem] font-medium">
+                {t("copilot.proposed", { title: title() })}
+              </p>
               <p class="text-xs text-muted">
-                Draft changeset · {list().length} {list().length === 1 ? "change" : "changes"}
+                {t("copilot.draftChangeset", { count: list().length })}
               </p>
             </div>
           </div>
@@ -523,7 +578,7 @@ function Proposal(props: { part: ToolPart }) {
             search={{ env: workspace().environment.apiId }}
             class="flex items-center justify-between border-t border-line px-3 py-2 text-xs font-medium text-brand transition-colors hover:bg-canvas"
           >
-            Review it under Schema
+            {t("copilot.reviewItUnderSchema")}
             <Icon name="arrowRight" class="size-3.5" />
           </Link>
         </div>

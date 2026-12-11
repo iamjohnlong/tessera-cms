@@ -1,4 +1,5 @@
 import { For } from "solid-js";
+import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";
 
 /** The stages every environment has; the rest are custom (QA, Staging, …). */
@@ -21,7 +22,7 @@ export function StageBadge(props: { apiId: string }) {
   const stage = () => workspace().environment.stages.find((s) => s.apiId === props.apiId);
   return (
     <span
-      title={`In ${stage()?.displayName ?? props.apiId}`}
+      title={t("stageParts.in", { displayName: stage()?.displayName ?? props.apiId })}
       class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-medium text-ink"
     >
       <StageDot color={stage()?.color ?? "#71717a"} class="size-1.5" />

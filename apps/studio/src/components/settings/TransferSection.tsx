@@ -14,6 +14,8 @@ import { Button, Card, Icon, SwitchField } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -25,30 +27,62 @@ const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
 /** Other systems `tessera import --from` reads, with what to give it. */
 const SOURCES = [
   {
-    name: "Contentful",
+    get name() {
+      return t("transferSection.contentful");
+    },
     from: "contentful",
     input: "./export.json",
-    what: "contentful space export",
+    get what() {
+      return t("transferSection.contentfulSpaceExport");
+    },
   },
-  { name: "Sanity", from: "sanity", input: "./production.tar.gz", what: "sanity dataset export" },
-  { name: "WordPress", from: "wordpress", input: "./site.xml", what: "Tools → Export (WXR)" },
   {
-    name: "Strapi 5",
+    get name() {
+      return t("transferSection.sanity");
+    },
+    from: "sanity",
+    input: "./production.tar.gz",
+    get what() {
+      return t("transferSection.sanityDatasetExport");
+    },
+  },
+  {
+    name: "WordPress",
+    from: "wordpress",
+    input: "./site.xml",
+    get what() {
+      return t("transferSection.toolsExportWxr");
+    },
+  },
+  {
+    get name() {
+      return t("transferSection.strapi5");
+    },
     from: "strapi",
     input: "--source-url https://cms… --source-token …",
-    what: "REST API, full-access token",
+    get what() {
+      return t("transferSection.restApiFullAccessToken");
+    },
   },
   {
-    name: "Payload",
+    get name() {
+      return t("transferSection.payload");
+    },
     from: "payload",
     input: "--payload-config config.json --source-url https://cms…",
-    what: "REST API or a JSON dump",
+    get what() {
+      return t("transferSection.restApiOrAJsonDump");
+    },
   },
   {
-    name: "Hygraph",
+    get name() {
+      return t("transferSection.hygraph");
+    },
     from: "hygraph",
     input: "--source-url https://…/content/…/master --source-token …",
-    what: "Content API, token that reads drafts",
+    get what() {
+      return t("transferSection.contentApiTokenThatReadsDrafts");
+    },
   },
 ];
 
@@ -165,7 +199,7 @@ export function TransferSection() {
       });
     } catch (error) {
       setProgress({ phase: "idle" });
-      toast(`Export failed: ${toAppError(error).message}`);
+      toast(t("transferSection.exportFailed", { message: toAppError(error).message }));
     }
   };
 
@@ -173,13 +207,20 @@ export function TransferSection() {
     const current = progress();
     switch (current.phase) {
       case "entries":
-        return `Reading entries… ${current.done}`;
+        return t("transferSection.readingEntries", { done: current.done });
       case "assets":
-        return `Reading assets… ${current.done}`;
+        return t("transferSection.readingAssets", { done: current.done });
       case "files":
-        return `Downloading files ${current.done} of ${current.total}`;
+        return t("transferSection.downloadingFilesOf", {
+          done: current.done,
+          total: current.total,
+        });
       case "done":
-        return `Exported ${current.entries} entries and ${current.assets} assets (${(current.bytes / 1024 / 1024).toFixed(1)} MB).`;
+        return t("transferSection.exportedEntriesAndAssetsMb", {
+          entries: current.entries,
+          assets: current.assets,
+          value: (current.bytes / 1024 / 1024).toFixed(1),
+        });
       default:
         return "";
     }
@@ -192,24 +233,26 @@ export function TransferSection() {
   return (
     <SettingsSection
       id="import-export"
-      title="Import & export"
-      description={`Move ${workspace().environment.displayName}'s schema and content between projects, or bring it in from another CMS, as a Tessera bundle: a .zip with the schema, locales, entries in every stage and the asset files.`}
+      title={t("transferSection.importExport")}
+      description={t("transferSection.moveSSchemaAndContentBetween", {
+        displayName: workspace().environment.displayName,
+      })}
     >
       <Card
-        title="Export"
-        description="A .zip of this environment, built in your browser. For large ones, use tessera export."
+        title={t("common.export")}
+        description={t("transferSection.aZipOfThisEnvironmentBuilt")}
         actions={
           <Button variant="solid" size="sm" disabled={busy()} onClick={() => void runExport()}>
             <Icon name={busy() ? "clock" : "arrowDown"} class="size-4" />
-            {busy() ? "Exporting…" : "Export bundle"}
+            {busy() ? t("common.exporting") : t("transferSection.exportBundle")}
           </Button>
         }
       >
         <div class="flex flex-col gap-4">
           <SwitchField
             name="include-files"
-            label="Include asset files"
-            description="Without them, the bundle links to the files in this deployment."
+            label={t("transferSection.includeAssetFiles")}
+            description={t("transferSection.withoutThemTheBundleLinksTo")}
             checked={includeFiles()}
             onCheckedChange={setIncludeFiles}
             disabled={busy()}
@@ -227,8 +270,8 @@ export function TransferSection() {
       </Card>
 
       <Card
-        title="Import"
-        description="Imports run from the command line with an API token, in batches that resume where they stopped when run again."
+        title={t("transferSection.import")}
+        description={t("transferSection.importsRunFromTheCommandLine")}
       >
         <ol class="m-0 flex list-none flex-col gap-4 p-0 text-sm">
           <li class="flex gap-3">
@@ -236,18 +279,23 @@ export function TransferSection() {
               1
             </span>
             <div class="flex min-w-0 flex-col gap-1">
-              <span class="font-medium">Create an API token for this environment</span>
+              <span class="font-medium">{t("transferSection.createAnApiTokenForThis")}</span>
               <span class="text-[0.8125rem] text-muted">
-                With every write permission and “Change the schema”, under{" "}
-                <Link
-                  to="/projects/$slug/settings"
-                  params={{ slug: workspace().project.slug }}
-                  search={(prev) => ({ ...prev, section: "api-tokens" })}
-                  class="link"
-                >
-                  API tokens
-                </Link>
-                .
+                <Trans
+                  message="transferSection.withEveryWritePermissionAndChange"
+                  tags={{
+                    link: (children) => (
+                      <Link
+                        to="/projects/$slug/settings"
+                        params={{ slug: workspace().project.slug }}
+                        search={(prev) => ({ ...prev, section: "api-tokens" })}
+                        class="link"
+                      >
+                        {children}
+                      </Link>
+                    ),
+                  }}
+                />
               </span>
             </div>
           </li>
@@ -256,21 +304,19 @@ export function TransferSection() {
               2
             </span>
             <div class="flex min-w-0 flex-1 flex-col gap-2">
-              <span class="font-medium">Check, then import the bundle</span>
+              <span class="font-medium">{t("transferSection.checkThenImportTheBundle")}</span>
               <span class="text-[0.8125rem] text-muted">
-                --dry-run shows the models and fields it adds and checks every entry; without it,
-                the import asks before changing anything. Missing locales are left out: add them
-                under Locales first.
+                {t("transferSection.dryRunShowsTheModelsAnd")}
               </span>
               <div class="relative">
-                <pre class="m-0 rounded-lg whitespace-pre-wrap break-all border border-line bg-canvas px-3 py-2.5 pr-10 font-mono text-xs leading-5 text-ink">
+                <pre class="m-0 rounded-lg whitespace-pre-wrap break-all border border-line bg-canvas px-3 py-2.5 pe-10 font-mono text-xs leading-5 text-ink">
                   {cli()}
                 </pre>
-                <div class="absolute top-1.5 right-1.5">
+                <div class="absolute top-1.5 end-1.5">
                   <CopyButton
                     value={cli()}
-                    label="Copy the import command"
-                    copied="Command copied"
+                    label={t("transferSection.copyTheImportCommand")}
+                    copied={t("transferSection.commandCopied")}
                   />
                 </div>
               </div>
@@ -280,8 +326,8 @@ export function TransferSection() {
       </Card>
 
       <Card
-        title="From another CMS"
-        description="tessera import --from converts another system's export into a bundle and imports it; add --out bundle.zip to only convert. The Copilot can also propose models from a pasted export."
+        title={t("transferSection.fromAnotherCms")}
+        description={t("transferSection.tesseraImportFromConvertsAnotherSystems")}
         flush
       >
         <ul class="m-0 list-none divide-y divide-line p-0">
@@ -293,7 +339,10 @@ export function TransferSection() {
                   <span class="text-xs text-muted">{source.what}</span>
                 </div>
                 <code class="block font-mono text-xs break-all text-muted">
-                  tessera import --from {source.from} {source.input}
+                  {t("transferSection.tesseraImportFrom", {
+                    from: source.from,
+                    input: source.input,
+                  })}
                 </code>
               </li>
             )}

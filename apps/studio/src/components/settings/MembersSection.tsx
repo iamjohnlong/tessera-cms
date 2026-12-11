@@ -33,9 +33,12 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { Spinner } from "~/components/Spinner";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import {
   type Confirmation,
@@ -75,8 +78,8 @@ export function MembersSection() {
   return (
     <SettingsSection
       id="members"
-      title="Members"
-      description="People in this project. Their role decides what they can do in every environment."
+      title={t("common.members")}
+      description={t("membersSection.peopleInThisProjectTheirRole")}
       actions={
         <Show when={canManage()} fallback={<ViewOnlyBadge permission="members:manage" />}>
           {/* Waits for whether email is set up: the drawer offers to send the invitation. */}
@@ -115,9 +118,9 @@ function MembersTable() {
   const onChangeRole = async (userId: string, roleId: Id<"roles">) => {
     try {
       await changeRole({ projectId: projectId(), userId, roleId });
-      toast("Role changed");
+      toast(t("membersSection.roleChanged"));
     } catch (error) {
-      toast("Couldn't change the role", { description: toAppError(error).message });
+      toast(t("membersSection.couldntChangeTheRole"), { description: toAppError(error).message });
     }
   };
   const onRemove = async (userId: string, name: string) => {
@@ -125,42 +128,46 @@ function MembersTable() {
     const confirmed = await confirm(
       leaving
         ? {
-            title: "Leave this project?",
-            description: "You lose access until someone invites you again.",
-            action: "Leave",
+            title: t("membersSection.leaveThisProject"),
+            description: t("membersSection.youLoseAccessUntilSomeoneInvites"),
+            action: t("membersSection.leave"),
           }
         : {
-            title: `Remove ${name}?`,
-            description: "They lose access to this project at once. Their content stays.",
-            action: "Remove",
+            title: t("membersSection.remove", { name }),
+            description: t("membersSection.theyLoseAccessToThisProject"),
+            action: t("common.remove"),
           },
     );
     if (!confirmed) return;
     try {
       await removeMember({ projectId: projectId(), userId });
-      toast(leaving ? "You left the project" : "Member removed", { description: name });
+      toast(leaving ? t("membersSection.youLeftTheProject") : t("membersSection.memberRemoved"), {
+        description: name,
+      });
     } catch (error) {
-      toast("Couldn't remove the member", { description: toAppError(error).message });
+      toast(t("membersSection.couldntRemoveTheMember"), { description: toAppError(error).message });
     }
   };
 
   return (
     <div class={tableClasses.scroller}>
-      <table class={tableClasses.table} aria-label="Members">
+      <table class={tableClasses.table} aria-label={t("common.members")}>
         <thead class={tableClasses.head}>
           <tr>
-            <th class={tableClasses.headCell}>Member</th>
-            <th class={tableClasses.headCell}>Role</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Joined</th>
+            <th class={tableClasses.headCell}>{t("common.member")}</th>
+            <th class={tableClasses.headCell}>{t("common.role")}</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+              {t("membersSection.joined")}
+            </th>
             <th class={tableClasses.headCell}>
-              <span class="sr-only">Actions</span>
+              <span class="sr-only">{t("common.actions")}</span>
             </th>
           </tr>
         </thead>
         <tbody>
           <For each={members.data} keyed={(member) => member.userId}>
             {(member) => {
-              const name = () => member().username ?? "Unknown user";
+              const name = () => member().username ?? t("common.unknownUser");
               const isMe = () => member().userId === me.data.userId;
               // A member can be managed when the caller holds everything their role grants.
               const manageable = () =>
@@ -172,14 +179,14 @@ function MembersTable() {
                       <Avatar name={name()} size="md" />
                       <span class="font-medium wrap-anywhere">{name()}</span>
                       <Show when={isMe()}>
-                        <Badge>You</Badge>
+                        <Badge>{t("membersSection.you")}</Badge>
                       </Show>
                     </div>
                   </td>
                   <td class={tableClasses.cell}>
                     <Show
                       when={manageable()}
-                      fallback={<span class="text-[0.8125rem]">{member().roleName}</span>}
+                      fallback={<span class="text-[0.8125rem]">{roleText(member().roleName)}</span>}
                     >
                       <Select<string>
                         value={member().roleId}
@@ -190,15 +197,21 @@ function MembersTable() {
                           }
                         }}
                         itemToLabel={(id) =>
-                          grantable().find((role) => role._id === id)?.name ?? member().roleName
+                          grantable().find((role) => role._id === id)?.name ??
+                          roleText(member().roleName)
                         }
                       >
-                        <SelectTrigger aria-label={`Role of ${name()}`} class="h-8 min-w-32">
+                        <SelectTrigger
+                          aria-label={t("membersSection.roleOf", { name: name() })}
+                          class="h-8 min-w-32"
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <For each={grantable()} keyed={(role) => role._id}>
-                            {(role) => <SelectItem value={role()._id}>{role().name}</SelectItem>}
+                            {(role) => (
+                              <SelectItem value={role()._id}>{roleText(role().name)}</SelectItem>
+                            )}
                           </For>
                         </SelectContent>
                       </Select>
@@ -212,16 +225,22 @@ function MembersTable() {
                   <td class={`${tableClasses.cell} w-px`}>
                     <Show when={isMe() || manageable()}>
                       <div class="flex justify-end">
-                        <RowMenu label={`Actions for ${name()}`}>
+                        <RowMenu label={t("membersSection.actionsFor", { name: name() })}>
                           <MenuItem
                             destructive
-                            aria-label={isMe() ? "Leave the project" : `Remove ${name()}`}
+                            aria-label={
+                              isMe()
+                                ? t("membersSection.leaveTheProject")
+                                : t("membersSection.remove2", { name: name() })
+                            }
                             onSelect={() => void onRemove(member().userId, name())}
                           >
                             <MenuItemIcon>
                               <Icon name={isMe() ? "logOut" : "trash"} class="size-4" />
                             </MenuItemIcon>
-                            {isMe() ? "Leave project" : "Remove from project"}
+                            {isMe()
+                              ? t("membersSection.leaveProject")
+                              : t("membersSection.removeFromProject")}
                           </MenuItem>
                         </RowMenu>
                       </div>
@@ -247,20 +266,24 @@ function PendingInvitations() {
   return (
     <Show when={invitations.data.length > 0}>
       <Card
-        title="Pending invitations"
-        description="Links that haven't been used yet. Each adds one person and expires after 7 days."
+        title={t("membersSection.pendingInvitations")}
+        description={t("membersSection.linksThatHaventBeenUsedYet")}
         flush
       >
         <div class={tableClasses.scroller}>
-          <table class={tableClasses.table} aria-label="Pending invitations">
+          <table class={tableClasses.table} aria-label={t("membersSection.pendingInvitations")}>
             <thead class={tableClasses.head}>
               <tr>
-                <th class={tableClasses.headCell}>Invitation</th>
-                <th class={tableClasses.headCell}>Role</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Invited by</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Expires</th>
+                <th class={tableClasses.headCell}>{t("common.invitation")}</th>
+                <th class={tableClasses.headCell}>{t("common.role")}</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("membersSection.invitedBy")}
+                </th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                  {t("common.expires")}
+                </th>
                 <th class={tableClasses.headCell}>
-                  <span class="sr-only">Actions</span>
+                  <span class="sr-only">{t("common.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -268,7 +291,7 @@ function PendingInvitations() {
               <For each={invitations.data} keyed={(invitation) => invitation._id}>
                 {(invitation) => {
                   const expired = () => invitation().expiresAt <= Date.now();
-                  const label = () => invitation().email ?? "Link";
+                  const label = () => invitation().email ?? t("membersSection.link");
                   return (
                     <tr class={tableClasses.row}>
                       <td class={tableClasses.cell}>
@@ -278,12 +301,12 @@ function PendingInvitations() {
                           </span>
                           <span class="font-medium">{label()}</span>
                           <Show when={invitation().emailedAt}>
-                            <Badge tone="info">Emailed</Badge>
+                            <Badge tone="info">{t("membersSection.emailed")}</Badge>
                           </Show>
                         </div>
                       </td>
                       <td class={`${tableClasses.cell} text-[0.8125rem]`}>
-                        {invitation().roleName}
+                        {roleText(invitation().roleName)}
                       </td>
                       <td
                         class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.md}`}
@@ -293,21 +316,30 @@ function PendingInvitations() {
                       <td
                         class={`${tableClasses.cell} text-[0.8125rem] text-muted ${tableClasses.hideBelow.sm}`}
                       >
-                        <Show when={!expired()} fallback={<Badge tone="warning">Expired</Badge>}>
+                        <Show
+                          when={!expired()}
+                          fallback={<Badge tone="warning">{t("membersSection.expired")}</Badge>}
+                        >
                           <RelativeTime time={invitation().expiresAt} />
                         </Show>
                       </td>
                       <td class={`${tableClasses.cell} w-px`}>
                         <div class="flex justify-end">
-                          <RowMenu label={`Actions for the invitation for ${label()}`}>
+                          <RowMenu
+                            label={t("membersSection.actionsForTheInvitationFor", {
+                              label: label(),
+                            })}
+                          >
                             <MenuItem
                               destructive
-                              aria-label={`Revoke the invitation for ${label()}`}
+                              aria-label={t("membersSection.revokeTheInvitationFor", {
+                                label: label(),
+                              })}
                               onSelect={() =>
                                 void revoke({ invitationId: invitation()._id })
-                                  .then(() => toast("Invitation revoked"))
+                                  .then(() => toast(t("membersSection.invitationRevoked")))
                                   .catch((error) =>
-                                    toast("Couldn't revoke the invitation", {
+                                    toast(t("membersSection.couldntRevokeTheInvitation"), {
                                       description: toAppError(error).message,
                                     }),
                                   )
@@ -316,7 +348,7 @@ function PendingInvitations() {
                               <MenuItemIcon>
                                 <Icon name="x" class="size-4" />
                               </MenuItemIcon>
-                              Revoke invitation
+                              {t("membersSection.revokeInvitation")}
                             </MenuItem>
                           </RowMenu>
                         </div>
@@ -353,7 +385,7 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
     onSubmit: async (values) => {
       const role = grantable().find((candidate) => candidate._id === values.roleId);
       if (!role) {
-        setError("Choose a role.");
+        setError(t("membersSection.chooseARole"));
         return;
       }
       try {
@@ -367,7 +399,7 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
         props.onCreated({
           url: `${window.location.origin}/invite/${secret}`,
           email: address || null,
-          roleName: role.name,
+          roleName: roleText(role.name),
           emailed,
         });
       } catch (cause) {
@@ -381,9 +413,9 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
 
   return (
     <FormDrawer
-      trigger="Invite people"
-      title="Invite to the project"
-      description={`Creates a link that adds one person to ${workspace().project.name}. It works once and expires in 7 days.`}
+      trigger={t("membersSection.invitePeople")}
+      title={t("membersSection.inviteToTheProject")}
+      description={t("membersSection.createsALinkThatAddsOne", { name: workspace().project.name })}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -394,15 +426,17 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={willSend() ? "Send invitation" : "Create invitation"}
+      submitLabel={
+        willSend() ? t("membersSection.sendInvitation") : t("membersSection.createInvitation")
+      }
       submitting={form.isSubmitting()}
     >
       <TextField
-        label="Email (optional)"
+        label={t("membersSection.emailOptional")}
         description={
           email.data.configured
-            ? "Who the invitation is for. Leave it empty to only get a link to share."
-            : "Who the link is for; you can send it by email next."
+            ? t("membersSection.whoTheInvitationIsForLeave")
+            : t("membersSection.whoTheLinkIsForYou")
         }
         type="email"
         placeholder="name@example.com"
@@ -413,14 +447,13 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
         when={email.data.configured}
         fallback={
           <p role="note" class="text-xs text-muted">
-            Email isn't set up on this workspace, so the invitation isn't emailed: you'll get a link
-            to share.
+            {t("membersSection.emailIsntSetUpOnThis")}
           </p>
         }
       >
         <SwitchField
-          label="Send invitation email"
-          description="Emails the link to this address. You also get the link to copy."
+          label={t("membersSection.sendInvitationEmail")}
+          description={t("membersSection.emailsTheLinkToThisAddress")}
           disabled={form.values().email.trim().length === 0}
           checked={sendEmail()}
           onCheckedChange={setSendEmail}
@@ -428,9 +461,9 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
       </Show>
       <Loading fallback={<Spinner />}>
         <SelectField
-          label="Role"
-          description="What they can do once they join. You can change it later."
-          options={grantable().map((role) => ({ value: role._id, label: role.name }))}
+          label={t("common.role")}
+          description={t("membersSection.whatTheyCanDoOnceThey")}
+          options={grantable().map((role) => ({ value: role._id, label: roleText(role.name) }))}
           value={form.values().roleId || null}
           onValueChange={(value) => form.setValue("roleId", value ?? "")}
         />
@@ -443,8 +476,12 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
 function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void }) {
   const workspace = useWorkspace();
   const mailto = (link: InviteLink) => {
-    const subject = `Join ${workspace().project.name} on Tessera`;
-    const body = `You're invited to ${workspace().project.name} as ${link.roleName}. Open this link to join (it works once, for 7 days):\n\n${link.url}`;
+    const subject = t("membersSection.joinOnTessera", { name: workspace().project.name });
+    const body = t("membersSection.youreInvitedToAsOpenThis", {
+      name: workspace().project.name,
+      roleName: roleText(link.roleName),
+      url: link.url,
+    });
     return `mailto:${encodeURIComponent(link.email ?? "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
   return (
@@ -456,21 +493,24 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
             <div class="flex flex-col gap-4">
               <div class="flex flex-col gap-1.5">
                 <DialogTitle class="text-base font-semibold">
-                  {link().emailed ? "Invitation sent" : "Share the invitation"}
+                  {link().emailed
+                    ? t("membersSection.invitationSent")
+                    : t("membersSection.shareTheInvitation")}
                 </DialogTitle>
                 <DialogDescription class="text-[0.8125rem] text-muted">
                   <Show
                     when={link().emailed}
-                    fallback={
-                      <>
-                        Whoever opens this link and signs in joins as {link().roleName}. It's shown
-                        only now; revoke it under Members if it goes to the wrong person.
-                      </>
-                    }
+                    fallback={t("membersSection.whoeverOpensThisLinkAndSigns", {
+                      roleName: roleText(link().roleName),
+                    })}
                   >
-                    We emailed the link to <span class="font-medium text-ink">{link().email}</span>.
-                    They join as {link().roleName} when they open it. You can also copy it now; it
-                    isn't shown again.
+                    <Trans
+                      message="membersSection.weEmailedTheLinkToThey"
+                      values={{ email: link().email, roleName: roleText(link().roleName) }}
+                      tags={{
+                        span: (children) => <span class="font-medium text-ink">{children}</span>,
+                      }}
+                    />
                   </Show>
                 </DialogDescription>
               </div>
@@ -484,10 +524,10 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
                   variant="outline"
                   onClick={() => {
                     void navigator.clipboard.writeText(link().url);
-                    toast("Link copied");
+                    toast(t("common.linkCopied"));
                   }}
                 >
-                  Copy link
+                  {t("common.copyLink")}
                 </Button>
                 <Show when={link().email && !link().emailed}>
                   <a
@@ -496,10 +536,10 @@ function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void 
                     href={mailto(link())}
                   >
                     <Icon name="send" class="size-3.5" />
-                    Send by email
+                    {t("membersSection.sendByEmail")}
                   </a>
                 </Show>
-                <DialogClose data-variant="solid">Done</DialogClose>
+                <DialogClose data-variant="solid">{t("common.done")}</DialogClose>
               </div>
             </div>
           )}

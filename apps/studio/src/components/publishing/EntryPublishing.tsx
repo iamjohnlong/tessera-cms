@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -81,7 +82,7 @@ export function EntryScheduleCard(props: { entryId: Id<"entries"> }) {
       await run();
       toast(done);
     } catch (caught) {
-      toast("Something went wrong", { description: toAppError(caught).message });
+      toast(t("common.somethingWentWrong"), { description: toAppError(caught).message });
     }
   };
   const count = () => (planned.data?.schedules.length ?? 0) + (planned.data?.releases.length ?? 0);
@@ -89,7 +90,7 @@ export function EntryScheduleCard(props: { entryId: Id<"entries"> }) {
   return (
     <Loading fallback={null}>
       <Show when={count() > 0}>
-        <Card title="Scheduled" flush>
+        <Card title={t("common.scheduled")} flush>
           <ul class="m-0 flex list-none flex-col divide-y divide-line p-0 text-[0.8125rem]">
             <For each={planned.data?.schedules ?? []}>
               {(item) => (
@@ -107,8 +108,8 @@ export function EntryScheduleCard(props: { entryId: Id<"entries"> }) {
                         data-variant="ghost"
                         data-icon-only=""
                         data-size="sm"
-                        aria-label="Scheduled action options"
-                        title="Options"
+                        aria-label={t("entryPublishing.scheduledActionOptions")}
+                        title={t("common.options")}
                       >
                         <Icon name="ellipsis" />
                       </MenuTrigger>
@@ -125,23 +126,23 @@ export function EntryScheduleCard(props: { entryId: Id<"entries"> }) {
                           <MenuItemIcon>
                             <Icon name="calendar" />
                           </MenuItemIcon>
-                          Reschedule…
+                          {t("entryPublishing.reschedule")}
                         </MenuItem>
                         <MenuSeparator />
                         <MenuItem
                           class="text-red-600 dark:text-red-400"
-                          data-agent-confirm="Cancels this scheduled action"
+                          data-agent-confirm={t("entryPublishing.cancelsThisScheduledAction")}
                           onSelect={() =>
                             void attempt(
                               () => cancel({ scheduleId: item.id }),
-                              "Schedule cancelled",
+                              t("common.scheduleCancelled"),
                             )
                           }
                         >
                           <MenuItemIcon>
                             <Icon name="x" />
                           </MenuItemIcon>
-                          Cancel schedule
+                          {t("entryPublishing.cancelSchedule")}
                         </MenuItem>
                       </MenuContent>
                     </Menu>
@@ -178,8 +179,8 @@ export function EntryScheduleCard(props: { entryId: Id<"entries"> }) {
                         data-variant="ghost"
                         data-icon-only=""
                         data-size="sm"
-                        aria-label={`Options for ${release.name}`}
-                        title="Options"
+                        aria-label={t("entryPublishing.optionsFor", { name: release.name })}
+                        title={t("common.options")}
                       >
                         <Icon name="ellipsis" />
                       </MenuTrigger>
@@ -189,14 +190,14 @@ export function EntryScheduleCard(props: { entryId: Id<"entries"> }) {
                           onSelect={() =>
                             void attempt(
                               () => removeItem({ itemId: release.itemId }),
-                              `Removed from ${release.name}`,
+                              t("entryPublishing.removedFrom", { name: release.name }),
                             )
                           }
                         >
                           <MenuItemIcon>
                             <Icon name="x" />
                           </MenuItemIcon>
-                          Remove from release
+                          {t("entryPublishing.removeFromRelease")}
                         </MenuItem>
                       </MenuContent>
                     </Menu>

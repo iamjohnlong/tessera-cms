@@ -2,6 +2,7 @@ import type { ModelDef } from "@tessera/core";
 import { IconButton } from "@tessera/ui";
 import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle } from "@ui-sdk/solid/drawer";
 import { createSignal, Show } from "solid-js";
+import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";
 import { EntryEditor, EntryLoader } from "./EntryEditor";
 
@@ -20,7 +21,7 @@ export function EntryDrawer(props: {
   onDeleted: (entryId: Id<"entries">) => void;
 }) {
   return (
-    <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+    <Drawer side="end" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DrawerBackdrop class="bg-black/30" />
       <DrawerContent class="w-[min(56rem,95vw)] max-w-none gap-0 overflow-hidden p-0 [scale:calc(1-var(--drawer-stack)*0.03)]">
         <DrawerBody {...props} />
@@ -42,11 +43,15 @@ function DrawerBody(props: Parameters<typeof EntryDrawer>[0]) {
       </span>
     </span>
   );
-  const closeButton = () => <IconButton icon="x" variant="ghost" label="Close" onClick={close} />;
+  const closeButton = () => (
+    <IconButton icon="x" variant="ghost" label={t("common.close")} onClick={close} />
+  );
 
   return (
     <div class="flex h-full min-h-0 flex-col">
-      <DrawerTitle class="sr-only">{props.model.displayName} entry</DrawerTitle>
+      <DrawerTitle class="sr-only">
+        {t("entryDrawer.entry", { displayName: props.model.displayName })}
+      </DrawerTitle>
       <div class="min-h-0 flex-1 overflow-y-auto">
         <Show
           when={entryId()}

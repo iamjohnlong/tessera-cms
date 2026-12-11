@@ -4,6 +4,7 @@ import { Input } from "@ui-sdk/solid/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { type TermNode, type TermTree, termName, termPathText, useTermTree } from "./terms";
 
 /** The terms a field may take: those in its subtree (if any), and only leaves when it says so. */
@@ -69,7 +70,7 @@ export function TermTreeList(props: {
             label={termName(node.term, props.locale)}
           >
             <TreeItemLabel
-              class={`flex h-8 cursor-default items-center gap-2 rounded-md pr-2 text-[0.8125rem] outline-none in-focus-visible:ring-2 in-focus-visible:ring-brand/40 hover:bg-canvas ${
+              class={`flex h-8 cursor-default items-center gap-2 rounded-md pe-2 text-[0.8125rem] outline-none in-focus-visible:ring-2 in-focus-visible:ring-brand/40 hover:bg-canvas ${
                 checked() ? "bg-brand-soft" : ""
               }`}
               style={{ "padding-left": `calc((var(--tree-level) - 1) * 1rem + 0.25rem)` }}
@@ -122,13 +123,13 @@ export function TermTreeList(props: {
       <div class="relative">
         <Icon
           name="search"
-          class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted"
+          class="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted"
         />
         <Input
           type="search"
-          aria-label="Search terms"
-          placeholder="Search terms…"
-          class="h-8 w-full pl-8 text-[0.8125rem]"
+          aria-label={t("termPicker.searchTerms")}
+          placeholder={t("termPicker.searchTerms2")}
+          class="h-8 w-full ps-8 text-[0.8125rem]"
           value={query()}
           onValueChange={setQuery}
         />
@@ -137,7 +138,9 @@ export function TermTreeList(props: {
         when={roots().some(shows)}
         fallback={
           <p class="m-0 px-2 py-6 text-center text-xs text-muted">
-            {needle() ? `No terms match “${query().trim()}”.` : "This taxonomy has no terms yet."}
+            {needle()
+              ? t("termPicker.noTermsMatch", { query: query().trim() })
+              : t("termPicker.thisTaxonomyHasNoTermsYet")}
           </p>
         }
       >
@@ -212,7 +215,7 @@ export function TermPicker(props: {
         </PopoverTitle>
         <Show
           when={tree()}
-          fallback={<p class="m-0 px-1 py-4 text-xs text-muted">Loading terms…</p>}
+          fallback={<p class="m-0 px-1 py-4 text-xs text-muted">{t("termPicker.loadingTerms")}</p>}
         >
           {(current) => (
             <TermTreeList
@@ -228,9 +231,11 @@ export function TermPicker(props: {
         </Show>
         <Show when={props.multiple}>
           <div class="flex items-center justify-between border-t border-line px-1 pt-2">
-            <span class="text-xs text-muted">{props.value.length} selected</span>
+            <span class="text-xs text-muted">
+              {t("termPicker.selected", { count: props.value.length })}
+            </span>
             <Button size="sm" variant="solid" onClick={() => setOpen(false)}>
-              Done
+              {t("common.done")}
             </Button>
           </div>
         </Show>
@@ -277,7 +282,7 @@ export function TermSelectField(props: {
               <span class={`min-w-0 truncate ${path() ? "" : "text-muted"}`}>
                 {path() ?? props.placeholder}
               </span>
-              <Icon name="chevronsUpDown" class="ml-auto size-3.5 shrink-0 text-muted" />
+              <Icon name="chevronsUpDown" class="ms-auto size-3.5 shrink-0 text-muted" />
             </>
           }
         />
@@ -286,7 +291,7 @@ export function TermSelectField(props: {
             icon="x"
             variant="ghost"
             size="sm"
-            label={`Clear ${props.label.toLowerCase()}`}
+            label={t("termPicker.clear", { label: props.label.toLowerCase() })}
             onClick={() => props.onChange(null)}
           />
         </Show>

@@ -3,8 +3,11 @@ import type { QueryClient } from "@tanstack/solid-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/solid-router";
 import { ToastHost } from "@tessera/ui";
 import type { ConvexClient } from "convex/browser";
+import { Show } from "solid-js";
 import { BrandingSync } from "~/components/branding/BrandingSync";
 import { NotFound } from "~/components/NotFound";
+import { language } from "~/i18n";
+import { LANGUAGE_SCRIPT } from "~/i18n/languages";
 import { BRAND_SCRIPT } from "~/lib/branding";
 import { THEME_SCRIPT } from "~/lib/theme";
 import appCss from "~/styles/app.css?url";
@@ -26,7 +29,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { rel: "icon", href: "/favicon.ico" },
     ],
     // The cached Studio theme (lib/branding.ts) too, so a white-labeled Studio doesn't flash.
-    scripts: [{ children: THEME_SCRIPT }, { children: BRAND_SCRIPT }],
+    scripts: [
+      { children: LANGUAGE_SCRIPT },
+      { children: THEME_SCRIPT },
+      { children: BRAND_SCRIPT },
+    ],
   }),
   notFoundComponent: NotFound,
   component: RootComponent,
@@ -34,14 +41,22 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootComponent() {
   return (
+    // LANGUAGE_SCRIPT sets `lang` and `dir` before the first paint; English is the server's shell.
     <html lang="en">
       <head>
         <HeadContent />
       </head>
       <body class="min-h-screen">
-        <Outlet />
-        <ToastHost />
-        <BrandingSync />
+        {/* A language switch remounts the app, so every string is read again (~/i18n). */}
+        <Show when={language()} keyed>
+          {(_language) => (
+            <>
+              <Outlet />
+              <ToastHost />
+              <BrandingSync />
+            </>
+          )}
+        </Show>
         <Scripts />
       </body>
     </html>

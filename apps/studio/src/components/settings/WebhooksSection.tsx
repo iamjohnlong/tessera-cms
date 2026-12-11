@@ -38,6 +38,8 @@ import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { CodeField } from "~/components/remote/remoteUi";
 import { Spinner } from "~/components/Spinner";
+import { locale, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -57,10 +59,18 @@ import {
 } from "./parts";
 
 const SOURCE_LABELS: Record<WebhookSource, string> = {
-  member: "Members (Studio)",
-  token: "API tokens",
-  app: "Apps",
-  public: "Public API (no token)",
+  get member() {
+    return t("webhooksSection.membersStudio");
+  },
+  get token() {
+    return t("common.apiTokens");
+  },
+  get app() {
+    return t("common.apps");
+  },
+  get public() {
+    return t("webhooksSection.publicApiNoToken");
+  },
 };
 
 /** A template to start from when switching to a custom payload. */
@@ -81,31 +91,81 @@ const DELIVERY_STATUSES = ["succeeded", "failed", "retrying", "pending"] as cons
 type Webhook = FunctionReturnType<typeof api.webhooks.list>[number];
 
 const EVENT_LABELS: Record<WebhookEvent, string> = {
-  "entry.create": "Entry created",
-  "entry.update": "Entry draft saved",
-  "entry.publish": "Entry published",
-  "entry.unpublish": "Entry unpublished",
-  "entry.delete": "Entry deleted",
-  "entry.transition": "Entry moved to a workflow step",
-  "variant.publish": "Variant published",
-  "variant.unpublish": "Variant unpublished",
-  "variant.delete": "Variant deleted",
-  "asset.create": "Asset uploaded",
-  "asset.replace": "Asset file replaced",
-  "asset.delete": "Asset deleted",
-  "environment.promote": "Environment alias promoted or rolled back",
-  "task.create": "Task created",
-  "task.complete": "Task completed",
+  get "entry.create"() {
+    return t("webhooksSection.entryCreated");
+  },
+  get "entry.update"() {
+    return t("webhooksSection.entryDraftSaved");
+  },
+  get "entry.publish"() {
+    return t("common.entryPublished");
+  },
+  get "entry.unpublish"() {
+    return t("common.entryUnpublished");
+  },
+  get "entry.delete"() {
+    return t("common.entryDeleted");
+  },
+  get "entry.transition"() {
+    return t("webhooksSection.entryMovedToAWorkflowStep");
+  },
+  get "variant.publish"() {
+    return t("common.variantPublished");
+  },
+  get "variant.unpublish"() {
+    return t("common.variantUnpublished");
+  },
+  get "variant.delete"() {
+    return t("common.variantDeleted");
+  },
+  get "asset.create"() {
+    return t("common.assetUploaded");
+  },
+  get "asset.replace"() {
+    return t("webhooksSection.assetFileReplaced");
+  },
+  get "asset.delete"() {
+    return t("common.assetDeleted");
+  },
+  get "environment.promote"() {
+    return t("webhooksSection.environmentAliasPromotedOrRolledBack");
+  },
+  get "task.create"() {
+    return t("webhooksSection.taskCreated");
+  },
+  get "task.complete"() {
+    return t("webhooksSection.taskCompleted");
+  },
 };
 
 const STATUSES: Record<
   string,
   { label: string; tone: "success" | "danger" | "warning" | "neutral" }
 > = {
-  succeeded: { label: "Succeeded", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  retrying: { label: "Retrying", tone: "warning" },
-  pending: { label: "Pending", tone: "neutral" },
+  succeeded: {
+    get label() {
+      return t("webhooksSection.succeeded");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
+  retrying: {
+    get label() {
+      return t("common.retrying");
+    },
+    tone: "warning",
+  },
+  pending: {
+    get label() {
+      return t("webhooksSection.pending");
+    },
+    tone: "neutral",
+  },
 };
 
 /** A delivery status as a sentence-case badge. */
@@ -130,24 +190,26 @@ export function WebhooksSection() {
 
   const onDelete = async (webhook: Webhook) => {
     const confirmed = await confirm({
-      title: `Delete ${webhook.name}?`,
-      description: "No more events are sent to it, and its delivery log is removed.",
-      action: "Delete webhook",
+      title: t("webhooksSection.delete", { name: webhook.name }),
+      description: t("webhooksSection.noMoreEventsAreSentTo"),
+      action: t("webhooksSection.deleteWebhook"),
     });
     if (!confirmed) return;
     try {
       await remove({ webhookId: webhook._id });
-      toast("Webhook deleted", { description: webhook.name });
+      toast(t("webhooksSection.webhookDeleted"), { description: webhook.name });
     } catch (error) {
-      toast("Couldn't delete the webhook", { description: toAppError(error).message });
+      toast(t("webhooksSection.couldntDeleteTheWebhook"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <SettingsSection
       id="webhooks"
-      title="Webhooks"
-      description="Signed POST requests to your services when content changes, retried when they fail."
+      title={t("webhooksSection.webhooks")}
+      description={t("webhooksSection.signedPostRequestsToYourServices")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <WebhookDrawer />
@@ -161,22 +223,24 @@ export function WebhooksSection() {
             fallback={
               <EmptyState
                 icon="zap"
-                title="No webhooks yet"
-                description="Add one to rebuild your site, sync a search index or notify a channel when content is published."
+                title={t("webhooksSection.noWebhooksYet")}
+                description={t("webhooksSection.addOneToRebuildYourSite")}
               />
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Webhooks">
+              <table class={tableClasses.table} aria-label={t("webhooksSection.webhooks")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Webhook</th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Events</th>
+                    <th class={tableClasses.headCell}>{t("webhooksSection.webhook")}</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("webhooksSection.events")}
+                    </th>
                     <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
-                      Last delivery
+                      {t("webhooksSection.lastDelivery")}
                     </th>
                     <th class={tableClasses.headCell}>
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{t("common.actions")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -195,14 +259,18 @@ export function WebhooksSection() {
                               <span class="flex items-center gap-2">
                                 <span class="truncate font-medium">{webhook.name}</span>
                                 <Show when={!webhook.enabled}>
-                                  <Badge>Disabled</Badge>
+                                  <Badge>{t("webhooksSection.disabled")}</Badge>
                                 </Show>
                                 <Show when={webhook.listener}>
                                   {(listener) => (
                                     <span
-                                      title={`A \`tessera listen\` session; it ends ${new Date(listener().expiresAt).toLocaleTimeString()} unless the CLI keeps it alive`}
+                                      title={t("webhooksSection.aTesseraListenSessionItEnds", {
+                                        date: new Date(listener().expiresAt).toLocaleTimeString(
+                                          locale(),
+                                        ),
+                                      })}
                                     >
-                                      <Badge tone="info">CLI listener</Badge>
+                                      <Badge tone="info">{t("webhooksSection.cliListener")}</Badge>
                                     </span>
                                   )}
                                 </Show>
@@ -240,7 +308,11 @@ export function WebhooksSection() {
                         >
                           <Show
                             when={webhook.lastDelivery}
-                            fallback={<span class="text-[0.8125rem] text-muted">None yet</span>}
+                            fallback={
+                              <span class="text-[0.8125rem] text-muted">
+                                {t("webhooksSection.noneYet")}
+                              </span>
+                            }
                           >
                             {(last) => (
                               <div class="flex items-center gap-2">
@@ -261,32 +333,38 @@ export function WebhooksSection() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                aria-label={`Deliveries of ${webhook.name}`}
+                                aria-label={t("webhooksSection.deliveriesOf", {
+                                  name: webhook.name,
+                                })}
                                 onClick={() => setDeliveriesOf(webhook)}
                               >
-                                Deliveries
+                                {t("webhooksSection.deliveries")}
                               </Button>
                               <Show when={canWrite() && !webhook.listener}>
                                 <WebhookDrawer webhook={webhook} />
                               </Show>
                             </div>
-                            <RowMenu label={`Actions for webhook ${webhook.name}`}>
+                            <RowMenu
+                              label={t("webhooksSection.actionsForWebhook", { name: webhook.name })}
+                            >
                               <MenuItem onSelect={() => setDeliveriesOf(webhook)}>
                                 <MenuItemIcon>
                                   <Icon name="history" class="size-4" />
                                 </MenuItemIcon>
-                                View deliveries
+                                {t("webhooksSection.viewDeliveries")}
                               </MenuItem>
                               <Show when={canWrite()}>
                                 <MenuItem
                                   destructive
-                                  aria-label={`Delete webhook ${webhook.name}`}
+                                  aria-label={t("webhooksSection.deleteWebhook2", {
+                                    name: webhook.name,
+                                  })}
                                   onSelect={() => void onDelete(webhook)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="trash" class="size-4" />
                                   </MenuItemIcon>
-                                  Delete webhook
+                                  {t("webhooksSection.deleteWebhook")}
                                 </MenuItem>
                               </Show>
                             </RowMenu>
@@ -365,7 +443,10 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
       try {
         if (props.webhook) await update({ webhookId: props.webhook._id, ...settings });
         else await create({ environmentId: workspace().environment._id, ...settings });
-        toast(props.webhook ? "Webhook saved" : "Webhook added", { description: values.name });
+        toast(
+          props.webhook ? t("webhooksSection.webhookSaved") : t("webhooksSection.webhookAdded"),
+          { description: values.name },
+        );
         setOpen(false);
       } catch (cause) {
         const appError = toAppError(cause);
@@ -384,12 +465,18 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
 
   return (
     <FormDrawer
-      trigger={props.webhook ? "Edit" : "Add webhook"}
-      triggerLabel={props.webhook ? `Edit webhook ${props.webhook.name}` : undefined}
+      trigger={props.webhook ? t("common.edit") : t("webhooksSection.addWebhook")}
+      triggerLabel={
+        props.webhook ? t("webhooksSection.editWebhook", { name: props.webhook.name }) : undefined
+      }
       triggerVariant={props.webhook ? "ghost" : "solid"}
       triggerSize={props.webhook ? "sm" : "md"}
-      title={props.webhook ? `Edit ${props.webhook.name}` : "Add webhook"}
-      description="Events of this environment are POSTed to the URL as JSON, signed with the secret."
+      title={
+        props.webhook
+          ? t("webhooksSection.edit", { name: props.webhook.name })
+          : t("webhooksSection.addWebhook")
+      }
+      description={t("webhooksSection.eventsOfThisEnvironmentArePosted")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -401,13 +488,15 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.webhook ? "Save webhook" : "Add webhook"}
+      submitLabel={
+        props.webhook ? t("webhooksSection.saveWebhook") : t("webhooksSection.addWebhook")
+      }
       submitting={form.isSubmitting()}
     >
-      <FormGroup title="Endpoint">
+      <FormGroup title={t("common.endpoint")}>
         <Show when={!props.webhook}>
           <SelectField
-            label="Start from"
+            label={t("webhooksSection.startFrom")}
             description={PRESETS[form.values().preset]?.description}
             options={Object.entries(WEBHOOK_PRESETS).map(([value, preset]) => ({
               value,
@@ -425,8 +514,8 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
           />
         </Show>
         <TextField
-          label="Name"
-          placeholder="Rebuild website"
+          label={t("common.name")}
+          placeholder={t("webhooksSection.rebuildWebsite")}
           value={form.values().name}
           error={form.errors().name}
           onValueChange={(value) => form.setValue("name", value)}
@@ -440,18 +529,21 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
           onValueChange={(value) => form.setValue("url", value)}
         />
       </FormGroup>
-      <FormGroup title="Triggers" description="Which events are sent.">
+      <FormGroup
+        title={t("webhooksSection.triggers")}
+        description={t("webhooksSection.whichEventsAreSent")}
+      >
         <MultiSelectField
-          label="Events"
+          label={t("webhooksSection.events")}
           options={WEBHOOK_EVENTS.map((event) => ({ value: event, label: EVENT_LABELS[event] }))}
           value={form.values().events}
           error={form.errors().events}
           onValueChange={(value) => form.setValue("events", value)}
         />
         <MultiSelectField
-          label="Models"
-          description="Entry events of these models only. Leave empty for every model."
-          placeholder="Every model"
+          label={t("common.models")}
+          description={t("webhooksSection.entryEventsOfTheseModelsOnly")}
+          placeholder={t("common.everyModel")}
           options={workspace()
             .snapshot.models.filter((model) => model.kind !== "component")
             .map((model) => ({ value: model.id, label: model.displayName }))}
@@ -460,9 +552,9 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
           onValueChange={(value) => form.setValue("modelIds", value)}
         />
         <MultiSelectField
-          label="Stages"
-          description="Entry events in these stages only. Deletes always count."
-          placeholder="Every stage"
+          label={t("common.stages")}
+          description={t("webhooksSection.entryEventsInTheseStagesOnly")}
+          placeholder={t("common.everyStage")}
           options={workspace().environment.stages.map((stage) => ({
             value: stage.apiId,
             label: stage.displayName,
@@ -472,9 +564,9 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
           onValueChange={(value) => form.setValue("stages", value)}
         />
         <MultiSelectField
-          label="Caused by"
-          description="Events from these sources only. Leave empty for any source."
-          placeholder="Any source"
+          label={t("webhooksSection.causedBy")}
+          description={t("webhooksSection.eventsFromTheseSourcesOnlyLeave")}
+          placeholder={t("webhooksSection.anySource")}
           options={WEBHOOK_SOURCES.map((source) => ({
             value: source,
             label: SOURCE_LABELS[source],
@@ -484,33 +576,38 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
           onValueChange={(value) => form.setValue("sources", value)}
         />
       </FormGroup>
-      <FormGroup title="Payload">
+      <FormGroup title={t("webhooksSection.payload")}>
         <SwitchField
-          label="Include entry data"
-          description="Adds the entry's fields (in the event's stage) to the event, as data."
+          label={t("webhooksSection.includeEntryData")}
+          description={t("webhooksSection.addsTheEntrysFieldsInThe")}
           checked={form.values().includePayload}
           onCheckedChange={(value) => form.setValue("includePayload", value)}
         />
         <SwitchField
-          label="Custom payload template"
-          description="Send your own JSON, e.g. a chat message, instead of the standard event."
+          label={t("webhooksSection.customPayloadTemplate")}
+          description={t("webhooksSection.sendYourOwnJsonEG")}
           checked={form.values().template !== ""}
           onCheckedChange={(value) => form.setValue("template", value ? STARTER_TEMPLATE : "")}
         />
         <Show when={form.values().template !== ""}>
           <div class="flex flex-col gap-1.5">
             <CodeField
-              label="Payload template"
+              label={t("webhooksSection.payloadTemplate")}
               language="json"
               value={form.values().template}
               onChange={(value) => form.setValue("template", value)}
               description={
-                <>
-                  JSON with <code>{"{{ path | filter }}"}</code> placeholders over the event:{" "}
-                  <code>type</code>, <code>entry</code>, <code>data</code>, <code>actor</code>,{" "}
-                  <code>links.studio</code>…; filters: default, upper, lower, truncate, join, json,
-                  length, first, last, urlencode, replace.
-                </>
+                <Trans
+                  message="webhooksSection.jsonWithPlaceholdersOverTheEvent"
+                  tags={{
+                    code: (children) => <code>{children}</code>,
+                    code2: (children) => <code>{children}</code>,
+                    code3: (children) => <code>{children}</code>,
+                    code4: (children) => <code>{children}</code>,
+                    code5: (children) => <code>{children}</code>,
+                    code6: (children) => <code>{children}</code>,
+                  }}
+                />
               }
             />
             <Show when={form.errors().template}>
@@ -529,15 +626,15 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
         />
       </FormGroup>
       <FormGroup
-        title="Headers"
-        description="Extra request headers, e.g. a receiver's auth token. Values are stored encrypted and never shown again."
+        title={t("common.headers")}
+        description={t("webhooksSection.extraRequestHeadersEGA")}
       >
         <For each={headers()} keyed={false}>
           {(header, index) => (
             <div class="flex items-end gap-2">
               <div class="min-w-0 flex-1">
                 <TextField
-                  label={`Header ${index + 1} name`}
+                  label={t("webhooksSection.headerName", { value: index + 1 })}
                   placeholder="Authorization"
                   value={header().name}
                   onValueChange={(name) => setHeader(index, { name })}
@@ -545,8 +642,10 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
               </div>
               <div class="min-w-0 flex-1">
                 <TextField
-                  label={`Header ${index + 1} value`}
-                  placeholder={header().stored ? "Unchanged" : "Bearer …"}
+                  label={t("webhooksSection.headerValue", { value: index + 1 })}
+                  placeholder={
+                    header().stored ? t("webhooksSection.unchanged") : t("webhooksSection.bearer")
+                  }
                   value={header().value}
                   onValueChange={(value) => setHeader(index, { value })}
                 />
@@ -554,7 +653,7 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
               <IconButton
                 icon="x"
                 variant="ghost"
-                label={`Remove header ${header().name || index + 1}`}
+                label={t("webhooksSection.removeHeader", { name: header().name || index + 1 })}
                 onClick={() =>
                   form.setValue(
                     "headers",
@@ -579,13 +678,13 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
             }
           >
             <Icon name="plus" class="size-3.5" />
-            Add header
+            {t("webhooksSection.addHeader")}
           </Button>
         </div>
       </FormGroup>
-      <FormGroup title="Delivery">
+      <FormGroup title={t("common.delivery")}>
         <SwitchField
-          label="Enabled"
+          label={t("webhooksSection.enabled")}
           checked={form.values().enabled}
           onCheckedChange={(value) => form.setValue("enabled", value)}
         />
@@ -593,10 +692,10 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
       <Show when={props.webhook}>
         {(webhook) => (
           <FormGroup
-            title="Signing secret"
-            description="Verify the signature header with it. Rotating it takes effect at once."
+            title={t("webhooksSection.signingSecret")}
+            description={t("webhooksSection.verifyTheSignatureHeaderWithIt")}
           >
-            <div class="flex items-center gap-1 rounded-lg border border-line bg-canvas py-1 pr-1 pl-3">
+            <div class="flex items-center gap-1 rounded-lg border border-line bg-canvas py-1 pe-1 ps-3">
               <code class="min-w-0 flex-1 truncate font-mono text-xs">
                 {revealed()
                   ? webhook().secret
@@ -606,12 +705,20 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
                 icon="eye"
                 variant="ghost"
                 size="sm"
-                label={revealed() ? "Hide the secret" : "Reveal the secret"}
+                label={
+                  revealed()
+                    ? t("webhooksSection.hideTheSecret")
+                    : t("webhooksSection.revealTheSecret")
+                }
                 onClick={() => {
                   setRevealed(!revealed());
                 }}
               />
-              <CopyButton value={webhook().secret} label="Copy the secret" copied="Secret copied" />
+              <CopyButton
+                value={webhook().secret}
+                label={t("webhooksSection.copyTheSecret")}
+                copied={t("webhooksSection.secretCopied")}
+              />
             </div>
             <div>
               <Button
@@ -619,13 +726,13 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
                 size="sm"
                 onClick={() =>
                   void rotateSecret({ webhookId: webhook()._id }).then(() =>
-                    toast("Secret rotated", {
-                      description: "Update your receiver with the new secret.",
+                    toast(t("webhooksSection.secretRotated"), {
+                      description: t("webhooksSection.updateYourReceiverWithTheNew"),
                     }),
                   )
                 }
               >
-                Rotate secret
+                {t("webhooksSection.rotateSecret")}
               </Button>
             </div>
           </FormGroup>
@@ -672,9 +779,9 @@ function PayloadPreview(props: {
   return (
     <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-3">
-        <span class="text-sm font-medium">Preview</span>
+        <span class="text-sm font-medium">{t("common.preview")}</span>
         <FilterSelect
-          label="Sample event"
+          label={t("webhooksSection.sampleEvent")}
           icon="zap"
           value={event()}
           onChange={setChosen}
@@ -703,9 +810,7 @@ function PayloadPreview(props: {
           )}
         </Show>
       </Loading>
-      <p class="m-0 text-xs text-muted">
-        Rendered against the newest entry of the first chosen model, or placeholders.
-      </p>
+      <p class="m-0 text-xs text-muted">{t("webhooksSection.renderedAgainstTheNewestEntryOf")}</p>
     </div>
   );
 }
@@ -714,7 +819,7 @@ function PayloadPreview(props: {
 function DeliveriesDrawer(props: { webhook: Webhook | null; onClose: () => void }) {
   return (
     <Drawer
-      side="right"
+      side="end"
       open={props.webhook !== null}
       onOpenChange={(open) => !open && props.onClose()}
     >
@@ -755,14 +860,16 @@ function DeliveriesBody(props: { webhook: Webhook }) {
   const run = (action: () => Promise<unknown>, message: string) =>
     void action()
       .then(() => toast(message))
-      .catch((error) => toast("Something went wrong", { description: toAppError(error).message }));
+      .catch((error) =>
+        toast(t("common.somethingWentWrong"), { description: toAppError(error).message }),
+      );
 
   return (
     <div class="flex h-full min-h-0 flex-col">
       <div class="flex items-start justify-between gap-3 border-b border-line px-6 py-5">
         <div class="flex min-w-0 flex-col gap-1">
           <DrawerTitle class="truncate text-base font-semibold tracking-tight">
-            Deliveries · {props.webhook.name}
+            {t("webhooksSection.deliveries2", { name: props.webhook.name })}
           </DrawerTitle>
           <p class="m-0 truncate font-mono text-xs text-muted">{props.webhook.url}</p>
         </div>
@@ -772,38 +879,41 @@ function DeliveriesBody(props: { webhook: Webhook }) {
               variant="outline"
               size="sm"
               onClick={() =>
-                run(() => sendTest({ webhookId: props.webhook._id }), "Test event sent")
+                run(
+                  () => sendTest({ webhookId: props.webhook._id }),
+                  t("webhooksSection.testEventSent"),
+                )
               }
             >
               <Icon name="send" class="size-3.5" />
-              Send test
+              {t("webhooksSection.sendTest")}
             </Button>
           </Show>
-          <DrawerClose data-size="sm">Close</DrawerClose>
+          <DrawerClose data-size="sm">{t("common.close")}</DrawerClose>
         </div>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <Toolbar label="Delivery filters">
+        <Toolbar label={t("webhooksSection.deliveryFilters")}>
           <FilterSelect
-            label="Status"
+            label={t("common.status")}
             icon="circleCheck"
             value={status()}
             onChange={setStatus}
             options={[
-              { value: ALL, label: "Any status" },
+              { value: ALL, label: t("webhooksSection.anyStatus") },
               ...Object.entries(STATUSES).map(([value, { label }]) => ({ value, label })),
             ]}
           />
           <FilterSelect
-            label="Event"
+            label={t("webhooksSection.event")}
             icon="zap"
             value={event()}
             onChange={setEvent}
             options={[
-              { value: ALL, label: "Any event" },
+              { value: ALL, label: t("webhooksSection.anyEvent") },
               ...[...props.webhook.events, "webhook.test"].map((value) => ({
                 value,
-                label: EVENT_LABELS[value as WebhookEvent] ?? "Test event",
+                label: EVENT_LABELS[value as WebhookEvent] ?? t("webhooksSection.testEvent"),
               })),
             ]}
           />
@@ -815,12 +925,15 @@ function DeliveriesBody(props: { webhook: Webhook }) {
             fallback={
               <EmptyState
                 icon="send"
-                title="No deliveries yet"
-                description="Send a test event to try the endpoint. Every request and its answer show up here."
+                title={t("webhooksSection.noDeliveriesYet")}
+                description={t("webhooksSection.sendATestEventToTry")}
               />
             }
           >
-            <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Deliveries">
+            <ul
+              class="m-0 flex list-none flex-col gap-2 p-0"
+              aria-label={t("webhooksSection.deliveries")}
+            >
               <For each={deliveries.results()}>
                 {(delivery) => (
                   <li class="overflow-clip rounded-lg border border-line bg-surface">
@@ -838,31 +951,39 @@ function DeliveriesBody(props: { webhook: Webhook }) {
                           </span>
                         </Show>
                         <span class="text-xs text-muted">
-                          {delivery.attempts} {delivery.attempts === 1 ? "attempt" : "attempts"}
-                          {delivery.durationMs !== undefined ? ` · ${delivery.durationMs} ms` : ""}
+                          {t("webhooksSection.attempts", {
+                            attempts: delivery.attempts,
+                            value:
+                              delivery.durationMs !== undefined
+                                ? t("webhooksSection.ms", { durationMs: delivery.durationMs })
+                                : "",
+                          })}
                         </span>
                         <RelativeTime
                           time={delivery._creationTime}
-                          class="ml-auto text-xs text-muted"
+                          class="ms-auto text-xs text-muted"
                         />
                       </summary>
                       <div class="flex flex-col gap-3 border-t border-line px-3 py-3 text-xs">
                         <Show when={delivery.nextAttemptAt}>
                           {(next) => (
                             <p class="m-0 text-muted">
-                              Next attempt <RelativeTime time={next()} />.
+                              <Trans
+                                message="webhooksSection.nextAttempt"
+                                values={{ relativeTime: <RelativeTime time={next()} /> }}
+                              />
                             </p>
                           )}
                         </Show>
                         <div>
-                          <p class="m-0 mb-1.5 font-medium">Request body</p>
+                          <p class="m-0 mb-1.5 font-medium">{t("webhooksSection.requestBody")}</p>
                           <pre class="m-0 max-h-64 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono break-all whitespace-pre-wrap">
                             {pretty(delivery.body)}
                           </pre>
                         </div>
                         <Show when={delivery.responseText}>
                           <div>
-                            <p class="m-0 mb-1.5 font-medium">Response</p>
+                            <p class="m-0 mb-1.5 font-medium">{t("common.response")}</p>
                             <pre class="m-0 max-h-40 overflow-auto rounded-md border border-line bg-canvas p-2.5 font-mono">
                               {delivery.responseText}
                             </pre>
@@ -876,11 +997,11 @@ function DeliveriesBody(props: { webhook: Webhook }) {
                               onClick={() =>
                                 run(
                                   () => redeliver({ deliveryId: delivery._id }),
-                                  "Redelivery queued",
+                                  t("webhooksSection.redeliveryQueued"),
                                 )
                               }
                             >
-                              Redeliver
+                              {t("webhooksSection.redeliver")}
                             </Button>
                           </div>
                         </Show>
@@ -894,7 +1015,7 @@ function DeliveriesBody(props: { webhook: Webhook }) {
           <Show when={deliveries.status() === "CanLoadMore"}>
             <div class="mt-3">
               <Button variant="outline" size="sm" onClick={() => deliveries.loadMore(20)}>
-                Load more
+                {t("common.loadMore")}
               </Button>
             </div>
           </Show>

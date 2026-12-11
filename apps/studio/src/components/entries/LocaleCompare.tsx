@@ -3,6 +3,7 @@ import { convexQuery } from "@tessera/convex-solid";
 import { type FieldDef, hasLocalizedInner, innerValueKey } from "@tessera/core";
 import { Icon, Skeleton } from "@tessera/ui";
 import { For, Loading, Match, Show, Switch } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { blockValuesOf, componentByApiId, widgetOf } from "./formValues";
@@ -34,19 +35,21 @@ export function ValuePreview(props: { field: FieldDef; value: unknown; dir?: "rt
         }
       >
         <Match when={isEmpty()}>
-          <span class="text-muted italic">Empty</span>
+          <span class="text-muted italic">{t("common.empty")}</span>
         </Match>
         <Match when={widget() === "richText"}>
           <div class="flex flex-col gap-2">
             <For each={blocks()}>{(block) => <p class="m-0">{block}</p>}</For>
           </div>
         </Match>
-        <Match when={widget() === "switch"}>{props.value === true ? "Yes" : "No"}</Match>
+        <Match when={widget() === "switch"}>
+          {props.value === true ? t("common.yes") : t("common.no")}
+        </Match>
         <Match when={widget() === "reference"}>
-          {countOf(props.value) === 1 ? "1 linked entry" : `${countOf(props.value)} linked entries`}
+          {t("localeCompare.linkedEntries", { count: countOf(props.value) })}
         </Match>
         <Match when={widget() === "asset"}>
-          {countOf(props.value) === 1 ? "1 asset" : `${countOf(props.value)} assets`}
+          {t("localeCompare.assets", { count: countOf(props.value) })}
         </Match>
         <Match when={widget() === "component"}>
           <BlocksPreview field={props.field} value={props.value} dir={props.dir} />
@@ -86,14 +89,14 @@ function BlocksPreview(props: {
                 {component()?.displayName ?? item.component}
                 {props.field.list ? ` ${index() + 1}` : ""}
               </span>
-              <dl class="m-0 flex flex-col gap-1 border-l border-line pl-2.5">
+              <dl class="m-0 flex flex-col gap-1 border-s border-line ps-2.5">
                 <For each={fields()}>
                   {(inner) => (
                     <div class="flex min-w-0 flex-col">
                       <dt class="flex items-center gap-1.5 text-[11px] text-muted">
                         {inner.displayName}
                         <Show when={inner.localized && props.inherited?.(item.id, inner.apiId)}>
-                          <span>· Fallback</span>
+                          <span>{t("localeCompare.fallback")}</span>
                         </Show>
                       </dt>
                       <dd class="m-0 min-w-0">
@@ -155,7 +158,10 @@ export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; lo
       ?.keys.includes(innerValueKey(itemId, apiId));
   return (
     <section
-      aria-label={`${props.field.displayName} in ${language()}`}
+      aria-label={t("localeCompare.in", {
+        displayName: props.field.displayName,
+        language: language(),
+      })}
       class="flex min-w-0 flex-col gap-1.5"
     >
       <Show
@@ -163,7 +169,7 @@ export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; lo
         fallback={
           <>
             <div aria-hidden="true" class="min-h-7" />
-            <p class="m-0 px-1 py-2 text-xs text-muted">Shared by every locale</p>
+            <p class="m-0 px-1 py-2 text-xs text-muted">{t("localeCompare.sharedByEveryLocale")}</p>
           </>
         }
       >
@@ -175,8 +181,8 @@ export function CompareCell(props: { entryId: Id<"entries">; field: FieldDef; lo
           {language()}
           <Loading fallback={null}>
             <Show when={props.field.localized && inherited()}>
-              <span title={`No ${language()} value yet: this is its fallback locale's`}>
-                · Fallback
+              <span title={t("localeCompare.noValueYetThisIsIts", { language: language() })}>
+                {t("localeCompare.fallback")}
               </span>
             </Show>
           </Loading>

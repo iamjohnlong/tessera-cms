@@ -18,6 +18,7 @@ import {
 } from "@ui-sdk/solid/select";
 import { createMemo, For, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
+import { t } from "~/i18n";
 import { headersExtensions } from "./editors";
 import { REST_METHODS, type RestRequest } from "./model";
 
@@ -90,11 +91,11 @@ export function RestConsole(props: {
               onValueChange={(next) => typeof next === "string" && set({ method: next })}
             >
               <SelectTrigger
-                aria-label="Method"
+                aria-label={t("restConsole.method")}
                 class={`h-8 w-full gap-1 px-2 font-mono text-xs font-semibold ${METHOD_TONES[props.rest.method] ?? ""}`}
               >
                 <SelectValue />
-                <Icon name="chevronDown" class="ml-auto size-3 shrink-0 text-muted" />
+                <Icon name="chevronDown" class="ms-auto size-3 shrink-0 text-muted" />
               </SelectTrigger>
               <SelectContent>
                 <For each={REST_METHODS}>
@@ -114,9 +115,9 @@ export function RestConsole(props: {
             onSubmit={() => props.onRun()}
           >
             <div class="flex min-w-0 flex-1 flex-col">
-              <AutocompleteLabel class="sr-only">Path</AutocompleteLabel>
+              <AutocompleteLabel class="sr-only">{t("common.path")}</AutocompleteLabel>
               <div class="flex min-w-0 items-center rounded-md border border-line bg-surface focus-within:ring-2 focus-within:ring-brand">
-                <span class="shrink-0 pl-2 font-mono text-xs text-muted" aria-hidden="true">
+                <span class="shrink-0 ps-2 font-mono text-xs text-muted" aria-hidden="true">
                   {props.base}
                 </span>
                 <AutocompleteInput
@@ -155,13 +156,13 @@ export function RestConsole(props: {
 
         <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
           <legend class="mb-1.5 p-0 text-xs font-semibold tracking-wide text-muted uppercase">
-            Query parameters
+            {t("restConsole.queryParameters")}
           </legend>
           <For each={props.rest.params} keyed={false}>
             {(pair, index) => (
               <div class="flex min-w-0 items-center gap-1.5">
                 <input
-                  aria-label="Parameter name"
+                  aria-label={t("restConsole.parameterName")}
                   value={pair().name}
                   onInput={(event) => setParam(index, { name: event.currentTarget.value })}
                   placeholder="name"
@@ -169,7 +170,9 @@ export function RestConsole(props: {
                   class={`${INPUT_CLASS} max-w-40`}
                 />
                 <input
-                  aria-label={`Value of ${pair().name || "the parameter"}`}
+                  aria-label={t("restConsole.valueOf", {
+                    name: pair().name || t("restConsole.theParameter"),
+                  })}
                   value={pair().value}
                   onInput={(event) => setParam(index, { value: event.currentTarget.value })}
                   placeholder="value"
@@ -178,7 +181,9 @@ export function RestConsole(props: {
                 />
                 <IconButton
                   icon="x"
-                  label={`Remove ${pair().name || "the parameter"}`}
+                  label={t("restConsole.remove", {
+                    name: pair().name || t("restConsole.theParameter"),
+                  })}
                   variant="ghost"
                   size="sm"
                   onClick={() => set({ params: props.rest.params.filter((_, at) => at !== index) })}
@@ -193,14 +198,14 @@ export function RestConsole(props: {
               onClick={() => set({ params: [...props.rest.params, { name: "", value: "" }] })}
             >
               <Icon name="plus" />
-              Add parameter
+              {t("restConsole.addParameter")}
             </Button>
             <For each={unusedParams()}>
               {(name) => (
                 <button
                   type="button"
                   class="rounded-md border border-dashed border-line px-1.5 py-0.5 font-mono text-[11px] text-muted outline-none hover:border-solid hover:text-ink focus-visible:ring-2 focus-visible:ring-brand"
-                  aria-label={`Add the ${name} parameter`}
+                  aria-label={t("restConsole.addTheParameter", { name })}
                   onClick={() => set({ params: [...props.rest.params, { name, value: "" }] })}
                 >
                   {name}
@@ -211,12 +216,15 @@ export function RestConsole(props: {
         </fieldset>
       </div>
 
-      <section aria-label="Headers" class="flex min-h-32 shrink-0 flex-col border-t border-line">
+      <section
+        aria-label={t("common.headers")}
+        class="flex min-h-32 shrink-0 flex-col border-t border-line"
+      >
         <h3 class="m-0 px-3 pt-2 text-xs font-semibold tracking-wide text-muted uppercase">
-          Headers
+          {t("common.headers")}
         </h3>
         <CodeEditor
-          label="Headers"
+          label={t("common.headers")}
           class="min-h-24 flex-1"
           value={props.headers}
           onChange={props.onHeaders}
@@ -224,12 +232,15 @@ export function RestConsole(props: {
         />
       </section>
       <Show when={props.rest.method !== "GET"}>
-        <section aria-label="Body" class="flex min-h-48 flex-1 flex-col border-t border-line">
+        <section
+          aria-label={t("common.body")}
+          class="flex min-h-48 flex-1 flex-col border-t border-line"
+        >
           <h3 class="m-0 px-3 pt-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            Body
+            {t("common.body")}
           </h3>
           <CodeEditor
-            label="Body"
+            label={t("common.body")}
             class="min-h-40 flex-1"
             value={props.rest.body}
             onChange={(body) => set({ body })}

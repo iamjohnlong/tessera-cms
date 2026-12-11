@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
+import { locale, t } from "~/i18n";
 
 /**
  * Small SVG charts for the usage dashboard: stacked daily bars and daily lines. The plot is an
@@ -35,7 +36,7 @@ export function topSeries(series: ChartSeries[]): ChartSeries[] {
     ...series.slice(0, MAX_SERIES - 1),
     {
       key: "__other",
-      label: `${rest.length} more`,
+      label: t("charts.more", { count: rest.length }),
       values:
         rest[0]?.values.map((_, day) =>
           rest.reduce((sum, item) => sum + (item.values[day] ?? 0), 0),
@@ -49,7 +50,7 @@ const HEIGHT = 160;
 
 /** `2026-12-09` → `Dec 9`. */
 const dayLabel = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
@@ -79,7 +80,7 @@ function Frame(props: {
     <div class="flex min-w-0 flex-col gap-1.5">
       <div class="flex min-w-0 gap-2">
         <div
-          class="flex h-40 w-12 shrink-0 flex-col justify-between text-right text-[11px] text-muted tabular-nums"
+          class="flex h-40 w-12 shrink-0 flex-col justify-between text-end text-[11px] text-muted tabular-nums"
           aria-hidden="true"
         >
           <span class="-mt-1.5">{props.format(props.max)}</span>
@@ -111,7 +112,7 @@ function Frame(props: {
           {props.children}
         </svg>
       </div>
-      <div class="ml-14 flex justify-between text-[11px] text-muted" aria-hidden="true">
+      <div class="ms-14 flex justify-between text-[11px] text-muted" aria-hidden="true">
         <span>{props.days[0] ? dayLabel(props.days[0]) : ""}</span>
         <Show when={props.days.length > 2}>
           <span>{dayLabel(props.days[Math.floor(props.days.length / 2)] ?? "")}</span>
@@ -129,7 +130,7 @@ function Legend(props: {
   summary: (values: (number | null)[]) => number;
 }) {
   return (
-    <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label="Legend">
+    <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label={t("charts.legend")}>
       <For each={props.series}>
         {(item, index) => (
           <li class="flex min-w-0 items-center gap-1.5">
@@ -179,7 +180,7 @@ export function BarChart(props: {
                   {`${dayLabel(day)}: ${
                     shown()
                       .map((item) => `${item.label} ${props.format(item.values[index()] ?? 0)}`)
-                      .join(", ") || "nothing"
+                      .join(", ") || t("charts.nothing")
                   }`}
                 </title>
                 {/* The whole column answers hover, even where it has no bar. */}

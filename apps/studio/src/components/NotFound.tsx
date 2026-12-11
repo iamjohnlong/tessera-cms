@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { Link } from "@tanstack/solid-router";
 import { Icon, type IconName } from "@tessera/ui";
 import { Show } from "solid-js";
+import { t } from "~/i18n";
 
 /** A whole-page message (not found, an error) with a way back to the projects. */
 export function StatusScreen(props: {
@@ -34,7 +35,7 @@ export function StatusScreen(props: {
         class="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-medium shadow-xs transition-colors hover:bg-canvas"
       >
         <Icon name="layoutGrid" class="size-4 text-muted" />
-        Back to projects
+        {t("notFound.backToProjects")}
       </Link>
     </div>
   );
@@ -45,8 +46,8 @@ export function NotFound() {
     <StatusScreen
       icon="search"
       eyebrow="404"
-      title="Page not found"
-      description="The page you're looking for doesn't exist or has moved."
+      title={t("notFound.pageNotFound")}
+      description={t("notFound.thePageYoureLookingForDoesnt")}
     />
   );
 }

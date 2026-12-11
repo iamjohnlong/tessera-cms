@@ -20,6 +20,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -80,7 +81,7 @@ function FormBody(props: {
         </Show>
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button type="submit" variant="solid" disabled={props.disabled}>
           {props.submitLabel}
         </Button>
@@ -126,8 +127,8 @@ export function ReleaseDialog(props: {
 }) {
   return (
     <FormDialog
-      title={props.release ? "Edit release" : "New release"}
-      description="A release publishes and unpublishes a group of entries together, now or at a set time."
+      title={props.release ? t("releaseDialogs.editRelease") : t("releaseDialogs.newRelease")}
+      description={t("releaseDialogs.aReleasePublishesAndUnpublishesA")}
       open={props.open}
       onOpenChange={props.onOpenChange}
     >
@@ -165,33 +166,33 @@ function ReleaseForm(props: Parameters<typeof ReleaseDialog>[0]) {
       }
     });
     if (saved) {
-      toast(current ? "Release saved" : "Release created");
+      toast(current ? t("releaseDialogs.releaseSaved") : t("releaseDialogs.releaseCreated"));
       props.onOpenChange(false);
     }
   };
   return (
     <FormBody
-      submitLabel={props.release ? "Save" : "Create release"}
+      submitLabel={props.release ? t("common.save") : t("releaseDialogs.createRelease")}
       disabled={busy() || !name().trim()}
       error={error()}
       onSubmit={() => void save()}
     >
       <TextField
-        label="Name"
-        placeholder="e.g. Spring launch"
+        label={t("common.name")}
+        placeholder={t("releaseDialogs.eGSpringLaunch")}
         value={name()}
         onValueChange={setName}
         required
       />
       <TextAreaField
-        label="Description"
+        label={t("common.description")}
         rows={2}
         value={description()}
         onValueChange={setDescription}
       />
       <SwitchField
-        label="Allow a non-atomic run"
-        description="Releases that fit one transaction (about 500 entries) always run all-or-nothing. Bigger ones run in batches only with this on; failed items are reported."
+        label={t("releaseDialogs.allowANonAtomicRun")}
+        description={t("releaseDialogs.releasesThatFitOneTransactionAbout")}
         checked={allowBatched()}
         onCheckedChange={setAllowBatched}
       />
@@ -208,8 +209,8 @@ export function ScheduleReleaseDialog(props: {
 }) {
   return (
     <FormDialog
-      title="Schedule release"
-      description="It runs as you at that time, and only if you may still publish then."
+      title={t("releaseDialogs.scheduleRelease")}
+      description={t("releaseDialogs.itRunsAsYouAtThat")}
       open={props.open}
       onOpenChange={props.onOpenChange}
     >
@@ -235,15 +236,20 @@ function ScheduleReleaseForm(props: Parameters<typeof ScheduleReleaseDialog>[0])
       await schedule({ releaseId: props.releaseId, runAt, timezone: localTimeZone });
     });
     if (saved) {
-      toast("Release scheduled", { description: formatWhen(runAt) });
+      toast(t("releaseDialogs.releaseScheduled"), { description: formatWhen(runAt) });
       props.onOpenChange(false);
     }
   };
   return (
-    <FormBody submitLabel="Schedule" disabled={busy()} error={error()} onSubmit={() => void save()}>
+    <FormBody
+      submitLabel={t("common.schedule")}
+      disabled={busy()}
+      error={error()}
+      onSubmit={() => void save()}
+    >
       <DateTimeField
-        label="Date and time"
-        description={`In your time zone, ${zoneLabel()}. Saved in UTC.`}
+        label={t("releaseDialogs.dateAndTime")}
+        description={t("releaseDialogs.inYourTimeZoneSavedIn", { zoneLabel: zoneLabel() })}
         value={when()}
         onValueChange={setWhen}
         required
@@ -261,8 +267,8 @@ export function MergeReleaseDialog(props: {
 }) {
   return (
     <FormDialog
-      title={`Merge ${props.release.name}`}
-      description="Its entries move into the release you choose, and this release is deleted. Entries in both keep the chosen release's action."
+      title={t("releaseDialogs.merge", { name: props.release.name })}
+      description={t("releaseDialogs.itsEntriesMoveIntoTheRelease")}
       open={props.open}
       onOpenChange={props.onOpenChange}
     >
@@ -304,8 +310,8 @@ function MergeFormBody(
       moved = (await merge({ sourceId: props.release._id, targetId: target._id })).moved;
     });
     if (saved) {
-      toast(`Merged into ${target.name}`, {
-        description: `${moved} ${moved === 1 ? "entry" : "entries"} moved`,
+      toast(t("releaseDialogs.mergedInto", { name: target.name }), {
+        description: t("releaseDialogs.moved", { moved }),
       });
       props.onOpenChange(false);
       props.onMerged?.(target._id);
@@ -313,13 +319,16 @@ function MergeFormBody(
   };
   return (
     <FormBody
-      submitLabel="Merge"
+      submitLabel={t("releaseDialogs.merge2")}
       disabled={busy() || !targetId()}
-      error={error() ?? (targets().length === 0 ? "There's no other open release." : undefined)}
+      error={
+        error() ??
+        (targets().length === 0 ? t("releaseDialogs.theresNoOtherOpenRelease") : undefined)
+      }
       onSubmit={() => void save()}
     >
       <SelectField
-        label="Into release"
+        label={t("releaseDialogs.intoRelease")}
         options={targets().map((release) => ({ value: release._id, label: release.name }))}
         value={targetId()}
         onValueChange={setTargetId}

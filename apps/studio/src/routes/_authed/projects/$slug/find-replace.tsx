@@ -19,6 +19,7 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { formatFreezeTime } from "~/components/freeze/Freeze";
 import { SpinnerIcon } from "~/components/Spinner";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -37,9 +38,24 @@ const MAX_MATCHES = 500;
 /** Entries per `apply` call. */
 const APPLY_BATCH = 25;
 const REGEX_FLAGS = [
-  { value: "m", label: "m: ^ and $ match at line breaks" },
-  { value: "s", label: "s: . matches line breaks" },
-  { value: "u", label: "u: Unicode" },
+  {
+    value: "m",
+    get label() {
+      return t("findReplace.mAndMatchAtLineBreaks");
+    },
+  },
+  {
+    value: "s",
+    get label() {
+      return t("findReplace.sMatchesLineBreaks");
+    },
+  },
+  {
+    value: "u",
+    get label() {
+      return t("findReplace.uUnicode");
+    },
+  },
 ];
 
 /**
@@ -89,7 +105,7 @@ function FindReplacePage() {
     chosenModels().flatMap((model) =>
       model.fields.filter(canFindIn).map((field) => ({
         value: `${model.id}.${field.id}`,
-        label: `${model.displayName} · ${field.displayName}${field.type === "slug" ? " (slug)" : field.type === "component" ? " (component)" : ""}`,
+        label: `${model.displayName} · ${field.displayName}${field.type === "slug" ? t("findReplace.slug") : field.type === "component" ? t("findReplace.component") : ""}`,
       })),
     );
   /** The fields searched in `model`: those chosen, or its text and component fields but slugs. */
@@ -101,7 +117,7 @@ function FindReplacePage() {
     );
   const localeName = (code: string | null) =>
     code === null
-      ? "All locales"
+      ? t("common.allLocales")
       : (workspace().environment.locales.find((locale) => locale.code === code)?.displayName ??
         code);
 
@@ -128,7 +144,11 @@ function FindReplacePage() {
         let cursor: string | null = null;
         let scanned = 0;
         for (;;) {
-          setProgress({ label: `Searching ${model.displayName}`, done: scanned, total: 0 });
+          setProgress({
+            label: t("findReplace.searching", { displayName: model.displayName }),
+            done: scanned,
+            total: 0,
+          });
           const page: ScanResult = await client.query(api.findReplace.scan, {
             environmentId: workspace().environment._id,
             modelApiId: model.apiId,
@@ -160,7 +180,7 @@ function FindReplacePage() {
       const appError = toAppError(error);
       setProgress(null);
       if (appError.code === "VALIDATION_FAILED") setFindError(appError.message);
-      else toast("The search failed", { description: appError.message });
+      else toast(t("findReplace.theSearchFailed"), { description: appError.message });
       return;
     }
     searched = query;
@@ -229,7 +249,7 @@ function FindReplacePage() {
     const results: ApplyResult[] = [];
     try {
       for (let start = 0; start < all.length; start += APPLY_BATCH) {
-        setProgress({ label: "Replacing", done: start, total: all.length });
+        setProgress({ label: t("findReplace.replacing"), done: start, total: all.length });
         const batch = await apply({
           environmentId: workspace().environment._id,
           query: searched,
@@ -238,16 +258,14 @@ function FindReplacePage() {
         results.push(...batch.results);
       }
     } catch (error) {
-      toast("Replacing stopped", { description: toAppError(error).message });
+      toast(t("findReplace.replacingStopped"), { description: toAppError(error).message });
     }
     setProgress(null);
     const replaced = results.reduce((sum, result) => sum + result.replaced, 0);
     const failed = results.filter((result) => result.error).length;
     toast(
-      `Replaced ${replaced === 1 ? "1 match" : `${replaced} matches`}`,
-      failed > 0
-        ? { description: `${failed === 1 ? "1 entry" : `${failed} entries`} couldn't be changed` }
-        : {},
+      t("findReplace.replaced", { count: replaced }),
+      failed > 0 ? { description: t("findReplace.couldntBeChanged", { count: failed }) } : {},
     );
     await runSearch();
     setOutcome(results);
@@ -257,21 +275,18 @@ function FindReplacePage() {
   const failures = () => (outcome() ?? []).filter((result) => result.error);
   const replacedCount = () => (outcome() ?? []).reduce((sum, result) => sum + result.replaced, 0);
   const titleOf = (entryId: string) =>
-    groups().find((group) => group.entryId === entryId)?.title ?? "An entry";
+    groups().find((group) => group.entryId === entryId)?.title ?? t("findReplace.anEntry");
 
   return (
     <Page width="wide">
       <PageHeader
-        title="Find & replace"
-        description="Search the drafts of your entries and replace text in them. Replacements are saved as drafts: publish the entries when you're ready."
+        title={t("common.findReplace")}
+        description={t("findReplace.searchTheDraftsOfYourEntries")}
       />
-      <Card
-        title="Search"
-        description="Plain text or a regular expression, in text, Markdown and rich text fields, including inside components."
-      >
+      <Card title={t("common.search")} description={t("findReplace.plainTextOrARegularExpression")}>
         <form
           class="flex flex-col gap-5"
-          aria-label="Find and replace"
+          aria-label={t("findReplace.findAndReplace")}
           onSubmit={(event) => {
             event.preventDefault();
             if (!busy()) void runSearch();
@@ -279,8 +294,8 @@ function FindReplacePage() {
         >
           <div class="grid gap-4 md:grid-cols-2">
             <TextField
-              label="Find"
-              placeholder={regex() ? "colou?r" : "Text to find"}
+              label={t("findReplace.find")}
+              placeholder={regex() ? "colou?r" : t("findReplace.textToFind")}
               value={find()}
               error={findError()}
               onValueChange={(value) => {
@@ -289,16 +304,18 @@ function FindReplacePage() {
               }}
             />
             <TextField
-              label="Replace with"
-              placeholder={regex() ? "$1, $<name> and $& insert what matched" : "Replacement"}
+              label={t("findReplace.replaceWith")}
+              placeholder={
+                regex() ? t("findReplace.text1AndInsertWhatMatched") : t("findReplace.replacement")
+              }
               value={replace()}
               onValueChange={setReplace}
             />
           </div>
           <div class="grid gap-4 lg:grid-cols-3">
             <MultiSelectField
-              label="Models"
-              placeholder="Every model"
+              label={t("common.models")}
+              placeholder={t("common.everyModel")}
               options={textModels().map((model) => ({ value: model.id, label: model.displayName }))}
               value={modelIds()}
               onValueChange={(value) => {
@@ -311,15 +328,15 @@ function FindReplacePage() {
               }}
             />
             <MultiSelectField
-              label="Fields"
-              placeholder="Every text field but slugs"
+              label={t("common.fields")}
+              placeholder={t("findReplace.everyTextFieldButSlugs")}
               options={fieldOptions()}
               value={fieldKeys()}
               onValueChange={setFieldKeys}
             />
             <MultiSelectField
-              label="Locales"
-              placeholder="Every locale"
+              label={t("common.locales")}
+              placeholder={t("common.everyLocale")}
               options={workspace().environment.locales.map((locale) => ({
                 value: locale.code,
                 label: locale.displayName,
@@ -329,27 +346,35 @@ function FindReplacePage() {
             />
           </div>
           <div class="flex flex-wrap items-end gap-x-8 gap-y-4">
-            <SwitchField label="Match case" checked={matchCase()} onCheckedChange={setMatchCase} />
-            <SwitchField label="Regular expression" checked={regex()} onCheckedChange={setRegex} />
+            <SwitchField
+              label={t("findReplace.matchCase")}
+              checked={matchCase()}
+              onCheckedChange={setMatchCase}
+            />
+            <SwitchField
+              label={t("findReplace.regularExpression")}
+              checked={regex()}
+              onCheckedChange={setRegex}
+            />
             <Show when={regex()}>
               <div class="min-w-64">
                 <MultiSelectField
-                  label="Flags"
-                  placeholder="None"
+                  label={t("findReplace.flags")}
+                  placeholder={t("common.none")}
                   options={REGEX_FLAGS}
                   value={flags()}
                   onValueChange={setFlags}
                 />
               </div>
             </Show>
-            <div class="ml-auto">
+            <div class="ms-auto">
               <Button
                 type="submit"
                 variant={matches() === null ? "solid" : "outline"}
                 disabled={busy() || find().length === 0}
               >
                 <Icon name="search" class="size-4" />
-                Find matches
+                {t("findReplace.findMatches")}
               </Button>
             </div>
           </div>
@@ -363,9 +388,9 @@ function FindReplacePage() {
             <span>
               {current().label}
               {current().total > 0
-                ? ` · ${current().done} of ${current().total} entries`
+                ? t("findReplace.ofEntries", { done: current().done, total: current().total })
                 : current().done > 0
-                  ? ` · ${current().done} entries`
+                  ? t("findReplace.entries", { done: current().done })
                   : "…"}
             </span>
             <Show when={current().total > 0}>
@@ -387,8 +412,7 @@ function FindReplacePage() {
         >
           <span class="flex items-center gap-2 font-medium">
             <Icon name="circleCheck" class="size-4 text-emerald-600 dark:text-emerald-400" />
-            Replaced {replacedCount() === 1 ? "1 match" : `${replacedCount()} matches`} as drafts.
-            Publish the changed entries when you're ready.
+            {t("findReplace.replacedAsDraftsPublishTheChanged", { count: replacedCount() })}
           </span>
           <For each={failures()}>
             {(result) => (
@@ -407,12 +431,16 @@ function FindReplacePage() {
             flush
             title={
               list().length === 0
-                ? "No matches"
-                : `${list().length}${truncated() ? "+" : ""} ${list().length === 1 ? "match" : "matches"} in ${groups().length} ${groups().length === 1 ? "entry" : "entries"}`
+                ? t("findReplace.noMatches")
+                : t("findReplace.in", {
+                    count: list().length,
+                    value: truncated() ? "+" : "",
+                    count2: groups().length,
+                  })
             }
             description={
               truncated()
-                ? `Showing the first ${MAX_MATCHES} matches; narrow the search to see the rest.`
+                ? t("findReplace.showingTheFirstMatchesNarrowThe", { maxMatches: MAX_MATCHES })
                 : undefined
             }
             actions={
@@ -432,20 +460,17 @@ function FindReplacePage() {
                     }}
                   >
                     {selectedMatches().length === allSelectable().length
-                      ? "Select none"
-                      : "Select all"}
+                      ? t("findReplace.selectNone")
+                      : t("findReplace.selectAll")}
                   </Button>
                   <Button
                     variant="solid"
                     size="sm"
                     disabled={busy() || selectedMatches().length === 0}
-                    data-agent-confirm="Replaces the selected matches in the entries' drafts"
+                    data-agent-confirm={t("findReplace.replacesTheSelectedMatchesInThe")}
                     onClick={() => void runReplace()}
                   >
-                    Replace{" "}
-                    {selectedMatches().length === 1
-                      ? "1 match"
-                      : `${selectedMatches().length} matches`}
+                    {t("findReplace.replace", { count: selectedMatches().length })}
                   </Button>
                 </div>
               </Show>
@@ -456,12 +481,15 @@ function FindReplacePage() {
               fallback={
                 <EmptyState
                   icon="search"
-                  title="Nothing matches"
-                  description="Try other words, more fields or locales, or turn off Match case."
+                  title={t("findReplace.nothingMatches")}
+                  description={t("findReplace.tryOtherWordsMoreFieldsOr")}
                 />
               }
             >
-              <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Matches">
+              <ul
+                class="m-0 flex list-none flex-col divide-y divide-line p-0"
+                aria-label={t("findReplace.matches")}
+              >
                 <For each={groups()}>
                   {(group) => (
                     <li class="flex flex-col gap-1 px-4 py-3">
@@ -476,17 +504,21 @@ function FindReplacePage() {
                           search={{ env: workspace().environment.apiId }}
                           class="truncate text-sm font-medium hover:text-brand"
                         >
-                          {group.title ?? "Untitled"}
+                          {group.title ?? t("common.untitled")}
                         </Link>
                         <Badge>{group.model.displayName}</Badge>
                         <Show when={frozen()[group.model.id]}>
                           {(freeze) => (
-                            <span title="Matches in frozen models aren't replaced">
+                            <span title={t("findReplace.matchesInFrozenModelsArentReplaced")}>
                               <Badge tone="warning">
                                 <Icon name="snowflake" class="size-3" />
-                                Frozen
+                                {t("findReplace.frozen")}
                                 <Show when={freeze().endsAt}>
-                                  {(endsAt) => ` until ${formatFreezeTime(endsAt())}`}
+                                  {(endsAt) =>
+                                    t("findReplace.until", {
+                                      freezeTime: formatFreezeTime(endsAt()),
+                                    })
+                                  }
                                 </Show>
                                 {` (${freeze().name})`}
                               </Badge>
@@ -496,14 +528,22 @@ function FindReplacePage() {
                       </div>
                       <ul
                         class="m-0 flex list-none flex-col p-0"
-                        aria-label={`Matches in ${group.title ?? "Untitled"}`}
+                        aria-label={t("findReplace.matchesIn", {
+                          title: group.title ?? t("common.untitled"),
+                        })}
                       >
                         <For each={group.matches}>
                           {(match) => (
-                            <li class="flex items-start gap-3 rounded-md py-1.5 pr-2 text-[0.8125rem]">
+                            <li class="flex items-start gap-3 rounded-md py-1.5 pe-2 text-[0.8125rem]">
                               <span class="pt-0.5">
                                 <CheckboxControl
-                                  label={`Replace “${match.text}” in ${match.model.fields.find((field) => field.apiId === match.field)?.displayName ?? match.field}`}
+                                  label={t("findReplace.replaceIn", {
+                                    text: match.text,
+                                    displayName:
+                                      match.model.fields.find(
+                                        (field) => field.apiId === match.field,
+                                      )?.displayName ?? match.field,
+                                  })}
                                   checked={Boolean(selected()[match.key])}
                                   disabled={!canReplace() || !selectable(match) || busy()}
                                   onCheckedChange={(checked) =>
@@ -533,7 +573,7 @@ function FindReplacePage() {
                                   <span>{localeName(match.locale)}</span>
                                   <Show when={match.crossesNodes}>
                                     <span class="text-amber-700 dark:text-amber-300">
-                                      Spans formatting: edit it in the entry
+                                      {t("findReplace.spansFormattingEditItInThe")}
                                     </span>
                                   </Show>
                                 </span>

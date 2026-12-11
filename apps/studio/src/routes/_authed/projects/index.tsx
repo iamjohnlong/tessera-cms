@@ -16,6 +16,8 @@ import { NewProjectDrawer } from "~/components/projects/NewProjectDrawer";
 import { AppShell } from "~/components/shell/AppShell";
 import { Breadcrumbs } from "~/components/shell/Breadcrumbs";
 import { BrandHeader, ProjectsGroup } from "~/components/shell/navigation";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 
 export const Route = createFileRoute("/_authed/projects/")({
@@ -47,17 +49,13 @@ function ProjectsPage() {
     <AppShell
       header={<BrandHeader />}
       navigation={<ProjectsGroup />}
-      breadcrumbs={<Breadcrumbs crumbs={[{ label: "Projects" }]} />}
+      breadcrumbs={<Breadcrumbs crumbs={[{ label: t("common.projects") }]} />}
     >
       <Page>
         <Loading fallback={<ProjectsSkeleton />}>
           <PageHeader
-            title="Projects"
-            description={
-              projects.data.length === 1
-                ? "1 project in this workspace."
-                : `${projects.data.length} projects in this workspace.`
-            }
+            title={t("common.projects")}
+            description={t("projects.projectsInThisWorkspace", { count: projects.data.length })}
             actions={
               <Show when={canCreate()}>
                 <NewProjectDrawer open={creating()} onOpenChange={setCreating} />
@@ -70,17 +68,17 @@ function ProjectsPage() {
               <Card>
                 <EmptyState
                   icon="layers"
-                  title="No projects yet"
+                  title={t("projects.noProjectsYet")}
                   description={
                     canCreate()
-                      ? "A project holds its own schema, content, locales and members. Create the first one to start modeling."
-                      : "Ask an owner or admin of this workspace to invite you to a project."
+                      ? t("projects.aProjectHoldsItsOwnSchema")
+                      : t("projects.askAnOwnerOrAdminOf")
                   }
                   action={
                     <Show when={canCreate()}>
                       <Button onClick={() => setCreating(true)}>
                         <Icon name="plus" />
-                        Create a project
+                        {t("projects.createAProject")}
                       </Button>
                     </Show>
                   }
@@ -89,7 +87,7 @@ function ProjectsPage() {
             }
           >
             <ul
-              aria-label="Projects"
+              aria-label={t("common.projects")}
               class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4"
             >
               <For each={projects.data}>
@@ -148,9 +146,9 @@ function ProjectsPage() {
                             <dl class="mt-auto grid grid-cols-3 border-t border-line px-5 py-3.5">
                               <For
                                 each={[
-                                  ["Models", card().models],
-                                  ["Entries", card().entries],
-                                  ["Locales", card().locales],
+                                  [t("common.models"), card().models],
+                                  [t("common.entries"), card().entries],
+                                  [t("common.locales"), card().locales],
                                 ]}
                               >
                                 {([label, count]) => (
@@ -169,19 +167,24 @@ function ProjectsPage() {
                                   <Icon name="users" class="size-3.5" />
                                   {card().members}
                                   <span class="sr-only">
-                                    {card().members === 1 ? "member" : "members"}
+                                    {t("projects.members", { count: card().members })}
                                   </span>
                                 </span>
                                 <span class="inline-flex items-center gap-1.5">
                                   <Icon name="gitBranch" class="size-3.5" />
                                   {card().environments}
                                   <span class="sr-only">
-                                    {card().environments === 1 ? "environment" : "environments"}
+                                    {t("projects.environments", { count: card().environments })}
                                   </span>
                                 </span>
                               </span>
                               <span class="whitespace-nowrap">
-                                Updated <RelativeTime time={card().updatedAt} />
+                                <Trans
+                                  message="projects.updated"
+                                  values={{
+                                    relativeTime: <RelativeTime time={card().updatedAt} />,
+                                  }}
+                                />
                               </span>
                             </div>
                           </>
@@ -201,7 +204,7 @@ function ProjectsPage() {
                     <span class="flex size-9 items-center justify-center rounded-full border border-current/30">
                       <Icon name="plus" />
                     </span>
-                    Create a project
+                    {t("projects.createAProject")}
                   </button>
                 </li>
               </Show>
@@ -216,7 +219,7 @@ function ProjectsPage() {
 function ProjectsSkeleton() {
   return (
     <div role="status" class="flex flex-col gap-6">
-      <span class="sr-only">Loading projects…</span>
+      <span class="sr-only">{t("projects.loadingProjects")}</span>
       <div class="flex flex-col gap-2">
         <Skeleton class="h-6 w-32 opacity-25" />
         <Skeleton class="h-3 w-56 opacity-15" />

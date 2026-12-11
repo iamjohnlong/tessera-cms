@@ -26,6 +26,7 @@ import {
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
 import { createMemo, createSignal, For, Loading, Show, snapshot } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -44,11 +45,41 @@ type SourceKind = "template" | "environment";
 const TEMPLATES = PROJECT_TEMPLATES.filter((template) => template.id !== "blank");
 
 const KIND_GROUPS: { kind: SchemaImportKind; label: string; icon: IconName }[] = [
-  { kind: "model", label: "Models", icon: "database" },
-  { kind: "singleton", label: "Singletons", icon: "fileText" },
-  { kind: "component", label: "Components", icon: "box" },
-  { kind: "enumeration", label: "Enumerations", icon: "list" },
-  { kind: "taxonomy", label: "Taxonomies", icon: "layers" },
+  {
+    kind: "model",
+    get label() {
+      return t("common.models");
+    },
+    icon: "database",
+  },
+  {
+    kind: "singleton",
+    get label() {
+      return t("importSchema.singletons");
+    },
+    icon: "fileText",
+  },
+  {
+    kind: "component",
+    get label() {
+      return t("common.components");
+    },
+    icon: "box",
+  },
+  {
+    kind: "enumeration",
+    get label() {
+      return t("importSchema.enumerations");
+    },
+    icon: "list",
+  },
+  {
+    kind: "taxonomy",
+    get label() {
+      return t("importSchema.taxonomies");
+    },
+    icon: "layers",
+  },
 ];
 
 export function ImportSchemaDrawer() {
@@ -86,7 +117,9 @@ export function ImportSchemaDrawer() {
         items: selection(),
         resolutions: snapshot(resolutions()),
       });
-      toast("Import proposed", { description: "Review and apply it under Proposed changes." });
+      toast(t("importSchema.importProposed"), {
+        description: t("importSchema.reviewAndApplyItUnderProposed"),
+      });
       setOpen(false);
     } catch (error) {
       const appError = toAppError(error);
@@ -120,16 +153,16 @@ export function ImportSchemaDrawer() {
       trigger={
         <>
           <Icon name="upload" class="size-3.5" />
-          <span class="flex-1 text-left">Import schema…</span>
+          <span class="flex-1 text-start">{t("importSchema.importSchema")}</span>
         </>
       }
-      triggerLabel="Import schema"
+      triggerLabel={t("importSchema.importSchema2")}
       triggerVariant="ghost"
       triggerSize="sm"
       triggerClass="w-full justify-start gap-2"
       wide
-      title="Import schema"
-      description="Copy models from a starter template or another environment. Copies are independent: they get new ids."
+      title={t("importSchema.importSchema2")}
+      description={t("importSchema.copyModelsFromAStarterTemplate")}
       icon={
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
           <Icon name="upload" class="size-[18px]" />
@@ -141,13 +174,13 @@ export function ImportSchemaDrawer() {
         setOpen(next);
       }}
       onSubmit={() => void submit()}
-      submitLabel="Propose changes"
+      submitLabel={t("importSchema.proposeChanges")}
       submitting={busy()}
       submitDisabled={selection().length === 0}
     >
-      <FormSection title="Source">
+      <FormSection title={t("common.source")}>
         <SegmentedControl<SourceKind>
-          aria-label="Import from"
+          aria-label={t("importSchema.importFrom")}
           class="w-full"
           value={sourceKind()}
           onValueChange={(value) => {
@@ -159,18 +192,18 @@ export function ImportSchemaDrawer() {
           <SegmentedControlIndicator />
           <SegmentedControlItem value="template" class="h-[1.625rem] flex-1 gap-1.5 px-2.5">
             <Icon name="layoutGrid" class="size-3.5" />
-            Starter template
+            {t("importSchema.starterTemplate")}
           </SegmentedControlItem>
           <SegmentedControlItem value="environment" class="h-[1.625rem] flex-1 gap-1.5 px-2.5">
             <Icon name="database" class="size-3.5" />
-            Another project
+            {t("importSchema.anotherProject")}
           </SegmentedControlItem>
         </SegmentedControl>
         <Show
           when={sourceKind() === "environment"}
           fallback={
             <SelectField
-              label="Template"
+              label={t("common.template")}
               options={TEMPLATES.map((template) => ({ value: template.id, label: template.name }))}
               value={templateId()}
               onValueChange={(value) => {
@@ -229,7 +262,7 @@ function EnvironmentPicker(props: {
   return (
     <div class="grid grid-cols-2 gap-3">
       <SelectField
-        label="Project"
+        label={t("common.project")}
         options={projects.data.map((project) => ({ value: project._id, label: project.name }))}
         value={projectId()}
         onValueChange={(value) => {
@@ -239,8 +272,8 @@ function EnvironmentPicker(props: {
         }}
       />
       <SelectField
-        label="Environment"
-        placeholder={projectId() ? "Choose…" : "Choose a project first"}
+        label={t("common.environment")}
+        placeholder={projectId() ? t("common.choose") : t("importSchema.chooseAProjectFirst")}
         disabled={!projectId()}
         options={choices().map((environment) => ({
           value: environment._id,
@@ -296,19 +329,19 @@ function ImportPlanner(props: {
       kind: model.kind,
       apiId: model.apiId,
       displayName: model.displayName,
-      detail: `${model.fields.length} fields`,
+      detail: t("importSchema.fields", { count: model.fields.length }),
     })),
     ...props.source.enumerations.map((enumeration) => ({
       kind: "enumeration" as const,
       apiId: enumeration.apiId,
       displayName: enumeration.displayName,
-      detail: `${enumeration.values.length} values`,
+      detail: t("importSchema.values", { count: enumeration.values.length }),
     })),
     ...(props.source.taxonomies ?? []).map((taxonomy) => ({
       kind: "taxonomy" as const,
       apiId: taxonomy.apiId,
       displayName: taxonomy.displayName,
-      detail: "terms aren't copied",
+      detail: t("importSchema.termsArentCopied"),
     })),
   ];
   const conflicts = () => plan()?.items.filter((item) => item.conflict) ?? [];
@@ -322,8 +355,8 @@ function ImportPlanner(props: {
   return (
     <>
       <FormSection
-        title="Items"
-        description="Pick what to import. What they reference (models, components, enumerations) comes along."
+        title={t("importSchema.items")}
+        description={t("importSchema.pickWhatToImportWhatThey")}
       >
         <div class="flex flex-col gap-4">
           <For each={KIND_GROUPS.filter((group) => elements().some((e) => e.kind === group.kind))}>
@@ -341,7 +374,7 @@ function ImportPlanner(props: {
                     return (
                       <div class="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-canvas/60">
                         <CheckboxControl
-                          label={`Import ${element.displayName}`}
+                          label={t("importSchema.import", { displayName: element.displayName })}
                           checked={picked() || pulled()}
                           disabled={pulled()}
                           onCheckedChange={(checked) => toggle(element.apiId, checked)}
@@ -349,18 +382,20 @@ function ImportPlanner(props: {
                         <span class="flex min-w-0 flex-1 flex-col">
                           <span class="truncate text-[0.8125rem] font-medium">
                             {element.displayName}
-                            <span class="ml-1.5 font-mono text-xs font-normal text-muted">
+                            <span class="ms-1.5 font-mono text-xs font-normal text-muted">
                               {element.apiId}
                             </span>
                           </span>
                           <span class="truncate text-xs text-muted">
                             {pulled()
-                              ? `Needed by ${item()?.requiredBy.join(", ")}`
+                              ? t("importSchema.neededBy", {
+                                  requiredBy: item()?.requiredBy.join(", "),
+                                })
                               : element.detail}
                           </span>
                         </span>
                         <Show when={item()?.conflict}>
-                          <Badge tone="warning">Name taken</Badge>
+                          <Badge tone="warning">{t("importSchema.nameTaken")}</Badge>
                         </Show>
                       </div>
                     );
@@ -373,8 +408,8 @@ function ImportPlanner(props: {
       </FormSection>
       <Show when={conflicts().length > 0}>
         <FormSection
-          title="Conflicts"
-          description="These names are taken here. Rename the copy, or merge it into the existing one (adds only its missing fields or values)."
+          title={t("importSchema.conflicts")}
+          description={t("importSchema.theseNamesAreTakenHereRename")}
         >
           <ul class="m-0 flex list-none flex-col gap-2 p-0">
             <For each={conflicts()}>
@@ -394,11 +429,11 @@ function ImportPlanner(props: {
       <Show when={plan()}>
         {(result) => (
           <FormSection
-            title="Plan"
-            description="Proposed as one changeset; nothing changes until it's applied."
+            title={t("importSchema.plan")}
+            description={t("importSchema.proposedAsOneChangesetNothingChanges")}
           >
             <ul
-              aria-label="Import plan"
+              aria-label={t("importSchema.importPlan")}
               class="m-0 flex list-none flex-col gap-px rounded-lg border border-line p-0 py-1.5"
             >
               <For each={result().items}>{(item) => <PlanLine item={item} />}</For>
@@ -423,8 +458,11 @@ function ConflictRow(props: {
       <div class="flex flex-wrap items-center gap-2 text-[0.8125rem]">
         <span class="font-medium">{props.item.displayName}</span>
         <span class="text-xs text-muted">
-          {props.item.apiId} is taken by the {props.item.conflict?.existingKind}{" "}
-          {props.item.conflict?.existingApiId} here
+          {t("importSchema.isTakenByTheHere", {
+            apiId: props.item.apiId,
+            existingKind: props.item.conflict?.existingKind,
+            existingApiId: props.item.conflict?.existingApiId,
+          })}
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -433,24 +471,28 @@ function ConflictRow(props: {
           onValueChange={(value) =>
             props.onChange(value === "merge" ? { action: "merge" } : { action: "rename" })
           }
-          itemToLabel={(value) => (value === "merge" ? "Merge into existing" : "Rename the copy")}
+          itemToLabel={(value) =>
+            value === "merge"
+              ? t("importSchema.mergeIntoExisting")
+              : t("importSchema.renameTheCopy")
+          }
         >
           <SelectTrigger
-            aria-label={`Resolve ${props.item.apiId}`}
+            aria-label={t("importSchema.resolve", { apiId: props.item.apiId })}
             class="h-8 w-48 text-[0.8125rem]"
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="rename">Rename the copy</SelectItem>
+            <SelectItem value="rename">{t("importSchema.renameTheCopy")}</SelectItem>
             <SelectItem value="merge" disabled={!props.item.conflict?.mergeable}>
-              Merge into existing
+              {t("importSchema.mergeIntoExisting")}
             </SelectItem>
           </SelectContent>
         </Select>
         <Show when={!merging()}>
           <Input
-            aria-label={`New apiId for ${props.item.apiId}`}
+            aria-label={t("importSchema.newApiidFor", { apiId: props.item.apiId })}
             class="h-8 min-w-0 flex-1 font-mono text-[0.8125rem]"
             placeholder={props.item.targetApiId}
             value={typed()}
@@ -463,7 +505,9 @@ function ConflictRow(props: {
         </Show>
       </div>
       <Show when={!props.item.conflict?.mergeable}>
-        <p class="m-0 text-xs text-muted">Can't merge: {props.item.conflict?.reason}.</p>
+        <p class="m-0 text-xs text-muted">
+          {t("importSchema.cantMerge", { reason: props.item.conflict?.reason })}
+        </p>
       </Show>
     </li>
   );
@@ -490,7 +534,9 @@ function PlanLine(props: { item: SchemaImportItem }) {
     if (item.action === "create") return `${item.kind} ${item.apiId}`;
     if (item.action === "rename") return `${item.kind} ${item.apiId} as ${item.targetApiId}`;
     return `${item.kind} ${item.apiId} into ${item.targetApiId}: ${
-      item.adds.length > 0 ? `adds ${item.adds.join(", ")}` : "nothing to add"
+      item.adds.length > 0
+        ? t("importSchema.adds", { adds: item.adds.join(", ") })
+        : t("importSchema.nothingToAdd")
     }`;
   };
   return (
@@ -502,7 +548,7 @@ function PlanLine(props: { item: SchemaImportItem }) {
       </span>
       <span class="min-w-0 flex-1 break-words text-ink">{text()}</span>
       <Show when={!props.item.selected}>
-        <span class="shrink-0 font-sans text-muted">needed</span>
+        <span class="shrink-0 font-sans text-muted">{t("importSchema.needed")}</span>
       </Show>
     </li>
   );

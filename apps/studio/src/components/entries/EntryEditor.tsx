@@ -78,6 +78,8 @@ import {
 } from "~/components/translations/TranslationFiles";
 import { toastMovedToTrash } from "~/components/trash/trashToast";
 import { createEntryWorkflow } from "~/components/workflows/EntryWorkflow";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -116,7 +118,7 @@ export type EntryView = NonNullable<FunctionReturnType<typeof api.entries.get>>;
 export function entryTitle(model: ModelDef, data: Record<string, unknown> | undefined): string {
   const titleField = model.fields.find((field) => field.id === model.titleFieldId);
   const title = titleField ? data?.[titleField.apiId] : undefined;
-  return typeof title === "string" && title ? title : "Untitled";
+  return typeof title === "string" && title ? title : t("common.untitled");
 }
 
 /** Loads an entry's draft in `locale`, then renders `children` with it. */
@@ -132,7 +134,7 @@ export function EntryLoader(props: {
     <Loading fallback={<Spinner />}>
       <Show
         when={draft.data}
-        fallback={<p class="p-6 text-sm text-muted">This entry doesn't exist.</p>}
+        fallback={<p class="p-6 text-sm text-muted">{t("entryEditor.thisEntryDoesntExist")}</p>}
       >
         {(entry) => (
           // Keyed by the loaded entry and its locale, so the form starts over once the data for
@@ -148,10 +150,18 @@ export function EntryLoader(props: {
 const AUTOSAVE_DELAY_MS = 1500;
 
 const SAVE_STATE_LABELS = {
-  saved: "Saved",
-  pending: "Unsaved changes",
-  saving: "Saving…",
-  failed: "Not saved: check the highlighted fields",
+  get saved() {
+    return t("common.saved");
+  },
+  get pending() {
+    return t("common.unsavedChanges");
+  },
+  get saving() {
+    return t("common.saving");
+  },
+  get failed() {
+    return t("entryEditor.notSavedCheckTheHighlightedFields");
+  },
 } as const;
 
 /** Where the sticky bar sits, and how far below it the rich text toolbars stick. */
@@ -296,7 +306,7 @@ export function EntryEditor(props: {
     defaultValues: toFormValues(props.model, workspace().snapshot, props.entry?.data ?? {}),
     onSubmit: async () => {
       if (!(await save())) return;
-      toast("Draft saved");
+      toast(t("entryEditor.draftSaved"));
       await reportCreated();
     },
   });
@@ -358,12 +368,12 @@ export function EntryEditor(props: {
     if (quiet) return;
     toast(
       appError.code === "VALIDATION_FAILED" || appError.code === "UNIQUE_VIOLATION"
-        ? "Fix the highlighted fields"
+        ? t("entryEditor.fixTheHighlightedFields")
         : appError.code === "CONTENT_FROZEN"
-          ? "Content is frozen"
+          ? t("entryEditor.contentIsFrozen")
           : appError.code === "WORKFLOW_LOCKED" || appError.code === "WORKFLOW_REQUIRED"
-            ? "The workflow doesn't allow this"
-            : "Something went wrong",
+            ? t("entryEditor.theWorkflowDoesntAllowThis")
+            : t("common.somethingWentWrong"),
       { description: appError.message },
     );
   };
@@ -646,7 +656,12 @@ export function EntryEditor(props: {
         false,
       );
     }
-    toast(`Copied ${field.displayName} from ${languageOf(defaultLocale())}`);
+    toast(
+      t("entryEditor.copiedFrom", {
+        displayName: field.displayName,
+        language: languageOf(defaultLocale()),
+      }),
+    );
   };
 
   /** Copies the default locale's values into the localized fields this locale has none for. */
@@ -686,13 +701,11 @@ export function EntryEditor(props: {
       );
     const count = Object.keys(data).length + innerCount;
     if (count === 0) {
-      toast(`Every field has a ${languageOf(props.locale)} value`);
+      toast(t("entryEditor.everyFieldHasAValue", { language: languageOf(props.locale) }));
       return;
     }
     if (Object.keys(data).length > 0) applyValues(data);
-    toast(
-      `Filled ${count === 1 ? "1 field" : `${count} fields`} from ${languageOf(defaultLocale())}`,
-    );
+    toast(t("entryEditor.filledFrom", { count, language: languageOf(defaultLocale()) }));
   };
 
   const run = async (action: () => Promise<void>) => {
@@ -718,10 +731,10 @@ export function EntryEditor(props: {
         const stage = workspace().environment.stages.find((s) => s.apiId === toStage);
         toast(
           stage
-            ? `Published to ${stage.displayName}`
+            ? t("entryEditor.publishedTo", { displayName: stage.displayName })
             : chosen
-              ? `Published ${chosen.map(languageOf).join(", ")}`
-              : "Published",
+              ? t("entryEditor.published", { chosen: chosen.map(languageOf).join(", ") })
+              : t("common.published"),
         );
         recordPublishFailure(entryId, null);
         await reportCreated();
@@ -739,7 +752,11 @@ export function EntryEditor(props: {
       if (!entry) return;
       try {
         await unpublish({ entryId: entry.id, ...(chosen ? { locales: chosen } : {}) });
-        toast(chosen ? `Unpublished ${chosen.map(languageOf).join(", ")}` : "Unpublished");
+        toast(
+          chosen
+            ? t("entryEditor.unpublished", { chosen: chosen.map(languageOf).join(", ") })
+            : t("entryEditor.unpublished2"),
+        );
       } catch (error) {
         reportError(error);
       }
@@ -774,8 +791,10 @@ export function EntryEditor(props: {
         const changed = written.filter((row) => row.fields.length > 0);
         toast(
           changed.length > 0
-            ? `Copied to ${changed.map((row) => languageOf(row.locale)).join(", ")}`
-            : "Nothing to copy: the other locales keep their own values",
+            ? t("entryEditor.copiedTo", {
+                changed: changed.map((row) => languageOf(row.locale)).join(", "),
+              })
+            : t("entryEditor.nothingToCopyTheOtherLocales"),
         );
       } catch (error) {
         reportError(error);
@@ -799,7 +818,7 @@ export function EntryEditor(props: {
   // The title as it's typed; a new entry is "New entry" until it has one.
   const title = () => {
     const typed = entryTitle(props.model, form.values());
-    return typed === "Untitled" && !savedId() ? "New entry" : typed;
+    return typed === "Untitled" && !savedId() ? t("common.newEntry") : typed;
   };
 
   // Tabs and sections from the model's field groups; a single panel when it has no tabs.
@@ -910,7 +929,10 @@ export function EntryEditor(props: {
                   icon="copy"
                   variant="ghost"
                   size="sm"
-                  label={`Copy ${field.displayName} from ${languageOf(defaultLocale())}`}
+                  label={t("entryEditor.copyFrom", {
+                    displayName: field.displayName,
+                    language: languageOf(defaultLocale()),
+                  })}
                   class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
                   disabled={busy()}
                   onClick={() => void copyFromDefault(field)}
@@ -921,7 +943,7 @@ export function EntryEditor(props: {
                   icon="layers"
                   variant="ghost"
                   size="sm"
-                  label={`Copy ${field.displayName} to all locales`}
+                  label={t("entryEditor.copyToAllLocales", { displayName: field.displayName })}
                   class="opacity-0 transition-opacity group-focus-within/field:opacity-100 group-hover/field:opacity-100 focus-visible:opacity-100"
                   disabled={busy()}
                   onClick={() => openCopy([field], "overwrite")}
@@ -1043,7 +1065,7 @@ export function EntryEditor(props: {
               status={props.entry ? entryStatus(props.entry) : "draft"}
               title={
                 props.entry && entryStatus(props.entry) === "changed"
-                  ? "Published, with newer draft changes"
+                  ? t("entryEditor.publishedWithNewerDraftChanges")
                   : undefined
               }
             />
@@ -1078,11 +1100,11 @@ export function EntryEditor(props: {
             </span>
           </Show>
           <Show when={!canSave()}>
-            <Badge>Read-only</Badge>
+            <Badge>{t("common.readOnly")}</Badge>
             {/* Content permissions: why the rules keep this locale read-only. */}
             <Show when={!access.canUpdate()}>
               <span class="hidden truncate text-xs text-muted @3xl/editor:inline">
-                You can't edit {languageOf(props.locale)} content of this entry
+                {t("entryEditor.youCantEditContentOfThis", { language: languageOf(props.locale) })}
               </span>
             </Show>
           </Show>
@@ -1090,7 +1112,7 @@ export function EntryEditor(props: {
         <div class="flex shrink-0 items-center gap-1.5">
           <Show when={savedId()}>
             {(entryId) => (
-              <span class="mr-1 hidden @2xl/editor:flex">
+              <span class="me-1 hidden @2xl/editor:flex">
                 <PresenceAvatars
                   entryId={entryId()}
                   fieldName={(apiId) =>
@@ -1104,7 +1126,7 @@ export function EntryEditor(props: {
             <IconButton
               icon="columns"
               variant="ghost"
-              label="Compare locale"
+              label={t("entryEditor.compareLocale")}
               aria-pressed={props.compareLocale ? "true" : "false"}
               class={`@max-xl/editor:hidden ${props.compareLocale ? "bg-brand-soft text-brand" : ""}`}
               onClick={() =>
@@ -1122,7 +1144,7 @@ export function EntryEditor(props: {
           {/* A new entry doesn't autosave: its first save is explicit. */}
           <Show when={!savedId() && canSave()}>
             <Button disabled={busy()} onClick={() => void run(() => form.submit())}>
-              Save draft
+              {t("entryEditor.saveDraft")}
             </Button>
           </Show>
           {/* Publishing saves the draft first; with several locales, some can be chosen. */}
@@ -1140,23 +1162,25 @@ export function EntryEditor(props: {
             >
               <Button
                 variant="solid"
-                class={publishMenu() ? "rounded-r-none" : ""}
+                class={publishMenu() ? "rounded-e-none" : ""}
                 disabled={
                   busy() || Boolean(freeze.locked("publish", buttonStage()?.apiId ?? "PUBLISHED"))
                 }
                 onClick={() => void onPublish(undefined, buttonStage()?.apiId)}
               >
-                {buttonStage() ? `Publish to ${buttonStage()?.displayName}` : "Publish"}
+                {buttonStage()
+                  ? t("entryEditor.publishTo", { displayName: buttonStage()?.displayName })
+                  : t("common.publish")}
               </Button>
               <Show when={publishMenu()}>
                 <Menu>
                   <MenuTrigger
                     data-variant="solid"
                     data-icon-only=""
-                    aria-label="Publish options"
-                    title={publishMenuFrozen() ?? "Publish options"}
+                    aria-label={t("entryEditor.publishOptions")}
+                    title={publishMenuFrozen() ?? t("entryEditor.publishOptions")}
                     disabled={busy() || Boolean(publishMenuFrozen())}
-                    class="w-7 rounded-l-none border-l border-l-white/25"
+                    class="w-7 rounded-s-none border-s border-s-white/25"
                   >
                     <Icon name="chevronDown" />
                   </MenuTrigger>
@@ -1170,7 +1194,7 @@ export function EntryEditor(props: {
                         <MenuItemIcon>
                           <Icon name="send" />
                         </MenuItemIcon>
-                        Publish all locales
+                        {t("entryEditor.publishAllLocales")}
                       </MenuItem>
                       <MenuItem
                         disabled={Boolean(freeze.locked("publish", "PUBLISHED"))}
@@ -1180,7 +1204,7 @@ export function EntryEditor(props: {
                         <MenuItemIcon>
                           <Icon name="globe" />
                         </MenuItemIcon>
-                        Publish selected locales…
+                        {t("entryEditor.publishSelectedLocales")}
                       </MenuItem>
                     </Show>
                     {/* Stages: one item per custom stage the person may publish to. */}
@@ -1188,7 +1212,7 @@ export function EntryEditor(props: {
                       stages={menuStages().filter(
                         (stage) => !freeze.locked("publish", stage.apiId),
                       )}
-                      verb="Publish to"
+                      verb={t("common.publishTo")}
                       separator={locales().length > 1 && canPublishLive()}
                       disabled={busy()}
                       onSelect={(stage) => void onPublish(undefined, stage)}
@@ -1196,7 +1220,7 @@ export function EntryEditor(props: {
                     {/* Content freeze: stages publishing to is frozen for, listed but disabled. */}
                     <StageMenuItems
                       stages={menuStages().filter((stage) => freeze.locked("publish", stage.apiId))}
-                      verb="Publish to"
+                      verb={t("common.publishTo")}
                       separator={
                         locales().length > 1 &&
                         canPublishLive() &&
@@ -1227,8 +1251,8 @@ export function EntryEditor(props: {
                 <MenuTrigger
                   data-variant="ghost"
                   data-icon-only=""
-                  aria-label="More entry actions"
-                  title="More actions"
+                  aria-label={t("entryEditor.moreEntryActions")}
+                  title={t("common.moreActions")}
                 >
                   <Icon name="ellipsis" />
                 </MenuTrigger>
@@ -1238,8 +1262,12 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="check" />
                       </MenuItemIcon>
-                      Save draft
-                      <MenuShortcut>⌘S</MenuShortcut>
+                      <Trans
+                        message="entryEditor.saveDraftS"
+                        tags={{
+                          menushortcut: (children) => <MenuShortcut>{children}</MenuShortcut>,
+                        }}
+                      />
                     </MenuItem>
                   </Show>
                   <Show
@@ -1258,7 +1286,7 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="eye" />
                       </MenuItemIcon>
-                      {locales().length > 1 ? "Unpublish all locales" : "Unpublish"}
+                      {t("entryEditor.unpublishAllLocales", { count: locales().length })}
                     </MenuItem>
                     <Show when={locales().length > 1}>
                       <MenuItem
@@ -1268,7 +1296,7 @@ export function EntryEditor(props: {
                         <MenuItemIcon>
                           <Icon name="globe" />
                         </MenuItemIcon>
-                        Unpublish selected locales…
+                        {t("entryEditor.unpublishSelectedLocales")}
                       </MenuItem>
                     </Show>
                   </Show>
@@ -1287,7 +1315,7 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="clock" />
                       </MenuItemIcon>
-                      Schedule publish…
+                      {t("entryEditor.schedulePublish")}
                     </MenuItem>
                     <Show when={isPublished()}>
                       <MenuItem
@@ -1302,7 +1330,7 @@ export function EntryEditor(props: {
                         <MenuItemIcon>
                           <Icon name="clock" />
                         </MenuItemIcon>
-                        Schedule unpublish…
+                        {t("entryEditor.scheduleUnpublish")}
                       </MenuItem>
                     </Show>
                     <MenuItem
@@ -1311,7 +1339,7 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="layers" />
                       </MenuItemIcon>
-                      Add to release…
+                      {t("entryEditor.addToRelease")}
                     </MenuItem>
                   </Show>
                   <Show when={fromDefault()}>
@@ -1334,13 +1362,15 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="sparkles" />
                       </MenuItemIcon>
-                      Translate entry
+                      {t("entryEditor.translateEntry")}
                     </MenuItem>
                     <MenuItem disabled={busy()} onSelect={() => void fillFromDefault()}>
                       <MenuItemIcon>
                         <Icon name="copy" />
                       </MenuItemIcon>
-                      Fill empty fields from {languageOf(defaultLocale())}
+                      {t("entryEditor.fillEmptyFieldsFrom", {
+                        language: languageOf(defaultLocale()),
+                      })}
                     </MenuItem>
                     <MenuSeparator />
                   </Show>
@@ -1353,7 +1383,7 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="globe" />
                       </MenuItemIcon>
-                      Copy all fields to every locale…
+                      {t("entryEditor.copyAllFieldsToEveryLocale")}
                     </MenuItem>
                     <MenuSeparator />
                   </Show>
@@ -1375,20 +1405,22 @@ export function EntryEditor(props: {
                       <MenuItemIcon>
                         <Icon name="sparkles" />
                       </MenuItemIcon>
-                      Run agent…
+                      {t("entryEditor.runAgent")}
                     </MenuItem>
                   </Show>
                   <MenuItem
                     onSelect={() =>
                       void navigator.clipboard
                         .writeText(entryId())
-                        .then(() => toast("Entry ID copied", { description: entryId() }))
+                        .then(() =>
+                          toast(t("entryEditor.entryIdCopied"), { description: entryId() }),
+                        )
                     }
                   >
                     <MenuItemIcon>
                       <Icon name="copy" />
                     </MenuItemIcon>
-                    Copy ID
+                    {t("entryEditor.copyId")}
                   </MenuItem>
                   {/* Apps' entry actions, each opening the app in a dialog (components/apps). */}
                   <EntryAppMenuItems bridge={entryApps} />
@@ -1398,13 +1430,13 @@ export function EntryEditor(props: {
                       class="text-red-600 dark:text-red-400"
                       disabled={busy() || Boolean(deleteFrozen())}
                       title={deleteFrozen()}
-                      data-agent-confirm="Moves this entry, with its published versions and every locale, to the trash"
+                      data-agent-confirm={t("entryEditor.movesThisEntryWithItsPublished")}
                       onSelect={() => void onDelete()}
                     >
                       <MenuItemIcon>
                         <Icon name="trash" />
                       </MenuItemIcon>
-                      Delete entry
+                      {t("entryEditor.deleteEntry")}
                     </MenuItem>
                   </Show>
                 </MenuContent>
@@ -1434,7 +1466,7 @@ export function EntryEditor(props: {
             formElement = el;
           }}
           class={`flex w-full min-w-0 flex-1 flex-col gap-6 ${compareLocale() ? "max-w-[88rem]" : "max-w-[45rem]"}`}
-          aria-label={`${props.model.displayName} entry`}
+          aria-label={t("entryEditor.entry", { displayName: props.model.displayName })}
           onSubmit={(event) => {
             event.preventDefault();
             void run(() => form.submit());
@@ -1468,12 +1500,12 @@ export function EntryEditor(props: {
                 }
               >
                 <SelectTrigger
-                  aria-label="Locale"
+                  aria-label={t("common.locale")}
                   class="h-8 w-auto min-w-40 justify-start gap-2 text-[0.8125rem]"
                 >
                   <Icon name="globe" class="size-3.5 text-muted" />
                   <SelectValue />
-                  <Icon name="chevronsUpDown" class="ml-auto size-3.5 text-muted" />
+                  <Icon name="chevronsUpDown" class="ms-auto size-3.5 text-muted" />
                 </SelectTrigger>
                 <SelectContent>
                   <For each={workspace().environment.locales}>
@@ -1483,7 +1515,7 @@ export function EntryEditor(props: {
                         <Show
                           when={props.entry && !props.entry.localizations.includes(locale.code)}
                         >
-                          <span class="ml-2 text-xs text-muted">Not translated</span>
+                          <span class="ms-2 text-xs text-muted">{t("common.notTranslated")}</span>
                         </Show>
                       </SelectItem>
                     )}
@@ -1500,12 +1532,12 @@ export function EntryEditor(props: {
                     itemToLabel={(value) => languageOf(String(value))}
                   >
                     <SelectTrigger
-                      aria-label="Compare with"
+                      aria-label={t("entryEditor.compareWith")}
                       class="h-8 w-auto min-w-40 justify-start gap-2 text-[0.8125rem]"
                     >
                       <Icon name="columns" class="size-3.5 text-muted" />
                       <SelectValue />
-                      <Icon name="chevronsUpDown" class="ml-auto size-3.5 text-muted" />
+                      <Icon name="chevronsUpDown" class="ms-auto size-3.5 text-muted" />
                     </SelectTrigger>
                     <SelectContent>
                       <For each={locales().filter((locale) => locale.code !== props.locale)}>
@@ -1518,9 +1550,12 @@ export function EntryEditor(props: {
                 )}
               </Show>
               <span class="flex items-center gap-1 text-xs text-muted">
-                Fields marked
-                <Icon name="globe" class="size-3" label="localized" />
-                hold a value per locale; the rest are shared.
+                <Trans
+                  message="entryEditor.fieldsMarkedHoldAValuePer"
+                  values={{
+                    icon: <Icon name="globe" class="size-3" label={t("entryEditor.localized")} />,
+                  }}
+                />
               </span>
             </div>
           </Show>
@@ -1549,7 +1584,7 @@ export function EntryEditor(props: {
               when={props.model.fields.length > 0}
               fallback={
                 <p class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-muted dark:border-zinc-700">
-                  This model has no fields yet.
+                  {t("entryEditor.thisModelHasNoFieldsYet")}
                 </p>
               }
             >
@@ -1563,7 +1598,7 @@ export function EntryEditor(props: {
                   class="flex flex-col"
                 >
                   <TabsList
-                    aria-label="Field groups"
+                    aria-label={t("entryEditor.fieldGroups")}
                     class="flex gap-5 overflow-x-auto border-b border-line"
                   >
                     <For each={fieldLayout().panels}>
@@ -1657,15 +1692,16 @@ export function EntryEditor(props: {
         <AlertDialogBackdrop />
         <AlertDialogContent>
           <div class="flex flex-col gap-4">
-            <AlertDialogTitle class="text-base font-semibold">Delete this entry?</AlertDialogTitle>
+            <AlertDialogTitle class="text-base font-semibold">
+              {t("entryEditor.deleteThisEntry")}
+            </AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
-              “{title()}” and every locale move to the trash, published or not. Restore it from the
-              trash until it's purged.
+              {t("entryEditor.andEveryLocaleMoveToThe", { title: title() })}
             </AlertDialogDescription>
             <div class="flex justify-end gap-2">
-              <AlertDialogClose>Cancel</AlertDialogClose>
+              <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
               <AlertDialogClose data-variant="destructive" value="confirm">
-                Delete entry
+                {t("entryEditor.deleteEntry")}
               </AlertDialogClose>
             </div>
           </div>

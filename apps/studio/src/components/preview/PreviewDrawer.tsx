@@ -35,6 +35,8 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, For, Loading, onCleanup, onSettled, Show } from "solid-js";
 import { Spinner } from "~/components/Spinner";
+import { locale, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createPreviewToken } from "~/lib/preview";
@@ -50,9 +52,24 @@ type Device = "desktop" | "tablet" | "mobile";
 const DEVICE_WIDTHS: Record<Device, string> = { desktop: "100%", tablet: "768px", mobile: "390px" };
 
 const SHARE_DURATIONS = [
-  { value: "1", label: "For 1 hour" },
-  { value: "24", label: "For 1 day" },
-  { value: "168", label: "For 7 days" },
+  {
+    value: "1",
+    get label() {
+      return t("previewDrawer.for1Hour");
+    },
+  },
+  {
+    value: "24",
+    get label() {
+      return t("previewDrawer.for1Day");
+    },
+  },
+  {
+    value: "168",
+    get label() {
+      return t("previewDrawer.for7Days");
+    },
+  },
 ];
 
 /**
@@ -97,9 +114,13 @@ export function PreviewDrawer(
       modalAbove={SNAP_POINTS[0]}
     >
       {/* Icon only while the entry editor's bar is narrow. */}
-      <DrawerTrigger aria-label="Preview" title="Preview" class="@max-2xl/editor:px-2">
+      <DrawerTrigger
+        aria-label={t("common.preview")}
+        title={t("common.preview")}
+        class="@max-2xl/editor:px-2"
+      >
         <Icon name="eye" />
-        <span class="@max-2xl/editor:hidden">Preview</span>
+        <span class="@max-2xl/editor:hidden">{t("common.preview")}</span>
       </DrawerTrigger>
       <DrawerBackdrop class="bg-black/30" />
       {/* --drawer-progress is registered with `inherits: false`, so the sheet copies it into a
@@ -108,7 +129,7 @@ export function PreviewDrawer(
         {/* Sized to the part of the sheet on screen, so the frame never runs below the fold. */}
         <div class="flex h-[calc(var(--sheet-shown,1)*100%)] min-h-0 flex-col">
           <DrawerHandle
-            aria-label="Resize preview"
+            aria-label={t("previewDrawer.resizePreview")}
             class="mx-auto mt-2 h-1 w-10 shrink-0 cursor-grab rounded-full border-0 bg-zinc-300 p-0 hover:bg-zinc-400 dark:bg-zinc-700 dark:hover:bg-zinc-600"
           />
           <PreviewPanel {...props} />
@@ -178,29 +199,36 @@ function PreviewPanel(props: PreviewProps) {
         expiresInHours: hours,
       });
       await navigator.clipboard.writeText(urlFor(template, link.token));
-      toast("Preview link copied", {
-        description: `Anyone with the link can see drafts until ${new Date(link.expiresAt).toLocaleString()}.`,
+      toast(t("previewDrawer.previewLinkCopied"), {
+        description: t("previewDrawer.anyoneWithTheLinkCanSee", {
+          date: new Date(link.expiresAt).toLocaleString(locale()),
+        }),
       });
     } catch (error) {
-      toast("Couldn't create the link", { description: toAppError(error).message });
+      toast(t("previewDrawer.couldntCreateTheLink"), { description: toAppError(error).message });
     }
   };
 
   return (
     <>
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 pt-1.5 pb-3">
-        <DrawerTitle class="mr-2 flex min-w-0 items-center gap-2 text-sm font-semibold">
+        <DrawerTitle class="me-2 flex min-w-0 items-center gap-2 text-sm font-semibold">
           <Icon name="eye" class="size-4 text-muted" />
-          Preview
-          <span class="truncate font-normal text-muted">{props.title}</span>
+          <Trans
+            message="previewDrawer.preview"
+            values={{ title: props.title }}
+            tags={{
+              span: (children) => <span class="truncate font-normal text-muted">{children}</span>,
+            }}
+          />
         </DrawerTitle>
         <Show when={bridge.connected()}>
           <span
             class="inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand"
-            title="Click text in the preview to edit its field; hold Alt (⌥) to click through to links. Focusing a field here highlights it in the preview."
+            title={t("previewDrawer.clickTextInThePreviewTo")}
           >
             <Icon name="pencil" class="size-3" />
-            Click to edit
+            {t("previewDrawer.clickToEdit")}
           </span>
         </Show>
         <Loading>
@@ -210,7 +238,7 @@ function PreviewPanel(props: PreviewProps) {
               onValueChange={(value) => setSelectedId(value)}
               itemToLabel={(id) => modelUrls().find((u) => u._id === id)?.name ?? id}
             >
-              <SelectTrigger aria-label="Preview URL" class="h-8 min-w-36">
+              <SelectTrigger aria-label={t("previewDrawer.previewUrl")} class="h-8 min-w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -221,44 +249,46 @@ function PreviewPanel(props: PreviewProps) {
             </Select>
           </Show>
         </Loading>
-        <div class="ml-auto flex items-center gap-1.5">
+        <div class="ms-auto flex items-center gap-1.5">
           {/* On phones the frame is phone-sized anyway: no device switch, icon-only links. */}
           <SegmentedControl<Device>
-            aria-label="Device"
+            aria-label={t("previewDrawer.device")}
             value={device()}
             onValueChange={(value) => value && setDevice(value)}
             class="max-sm:hidden"
           >
             <SegmentedControlIndicator />
-            <SegmentedControlItem value="desktop">Desktop</SegmentedControlItem>
-            <SegmentedControlItem value="tablet">Tablet</SegmentedControlItem>
-            <SegmentedControlItem value="mobile">Mobile</SegmentedControlItem>
+            <SegmentedControlItem value="desktop">
+              {t("previewDrawer.desktop")}
+            </SegmentedControlItem>
+            <SegmentedControlItem value="tablet">{t("previewDrawer.tablet")}</SegmentedControlItem>
+            <SegmentedControlItem value="mobile">{t("previewDrawer.mobile")}</SegmentedControlItem>
           </SegmentedControl>
           <Show when={selected() && token()}>
             <span aria-hidden="true" class="mx-1 h-5 w-px bg-line max-sm:hidden" />
             <Button variant="ghost" size="sm" onClick={() => setFrameKey(frameKey() + 1)}>
-              Reload
+              {t("previewDrawer.reload")}
             </Button>
             <a
               href={urlFor(selected()?.template ?? "", token() ?? "")}
               target="_blank"
               rel="noopener"
-              aria-label="Open in new tab"
-              title="Open in new tab"
+              aria-label={t("previewDrawer.openInNewTab")}
+              title={t("previewDrawer.openInNewTab")}
               class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap text-muted transition-colors hover:bg-canvas hover:text-ink max-sm:px-2"
             >
               <Icon name="externalLink" class="size-3.5" />
-              <span class="max-sm:hidden">Open in new tab</span>
+              <span class="max-sm:hidden">{t("previewDrawer.openInNewTab")}</span>
             </a>
             <Show when={workspace().permissions.includes("content:update")}>
               <Menu onAction={(value) => share(Number(value))}>
                 <MenuTrigger data-size="sm">
                   <Icon name="link" class="size-3.5" />
-                  Share
+                  {t("previewDrawer.share")}
                 </MenuTrigger>
                 <MenuContent align="end">
                   <MenuGroup>
-                    <MenuGroupLabel>Copy a preview link</MenuGroupLabel>
+                    <MenuGroupLabel>{t("previewDrawer.copyAPreviewLink")}</MenuGroupLabel>
                     <For each={SHARE_DURATIONS}>
                       {(duration) => <MenuItem value={duration.value}>{duration.label}</MenuItem>}
                     </For>
@@ -269,7 +299,13 @@ function PreviewPanel(props: PreviewProps) {
           </Show>
           <DrawerClose
             render={(closeProps) => (
-              <IconButton {...closeProps} icon="x" variant="ghost" size="sm" label="Close" />
+              <IconButton
+                {...closeProps}
+                icon="x"
+                variant="ghost"
+                size="sm"
+                label={t("common.close")}
+              />
             )}
           />
         </div>
@@ -286,8 +322,10 @@ function PreviewPanel(props: PreviewProps) {
               <div class="flex items-center justify-center">
                 <EmptyState
                   icon="appWindow"
-                  title="No preview URL yet"
-                  description={`Add a preview URL for ${props.model.displayName} to see entries as your frontend renders them.`}
+                  title={t("previewDrawer.noPreviewUrlYet")}
+                  description={t("previewDrawer.addAPreviewUrlForTo", {
+                    displayName: props.model.displayName,
+                  })}
                   action={
                     <Show when={workspace().permissions.includes("settings:write")}>
                       <Link
@@ -297,7 +335,7 @@ function PreviewPanel(props: PreviewProps) {
                         hash="previews"
                         class="link text-sm"
                       >
-                        Add one in Settings
+                        {t("previewDrawer.addOneInSettings")}
                       </Link>
                     </Show>
                   }
@@ -306,14 +344,17 @@ function PreviewPanel(props: PreviewProps) {
             }
           >
             {(url) => (
-              <Show when={token()} fallback={<Spinner label="Starting preview…" />}>
+              <Show
+                when={token()}
+                fallback={<Spinner label={t("previewDrawer.startingPreview")} />}
+              >
                 {(previewToken) => (
                   // Keyed by the reload counter: a new frame loads the page again.
                   <For each={[frameKey()]}>
                     {() => (
                       <iframe
                         ref={(el) => setFrame(el)}
-                        title={`Preview of ${props.title}`}
+                        title={t("previewDrawer.previewOf", { title: props.title })}
                         src={urlFor(url().template, previewToken())}
                         style={{ width: DEVICE_WIDTHS[device()] }}
                         class="h-full max-w-full rounded-lg border border-line bg-white shadow-sm transition-[width] duration-200"

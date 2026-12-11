@@ -21,6 +21,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { textDirection } from "~/components/entries/locales";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -71,30 +73,29 @@ export function LocalesSection() {
       return null;
     } catch (error) {
       const { message } = toAppError(error);
-      toast("Couldn't update the locales", { description: message });
+      toast(t("localesSection.couldntUpdateTheLocales"), { description: message });
       return message;
     }
   };
 
   const remove = async (code: string) => {
     const confirmed = await confirm({
-      title: `Remove ${code}?`,
-      description:
-        "A locale that still has content can't be removed; delete or unpublish its content first.",
-      action: "Remove locale",
+      title: t("localesSection.remove", { code }),
+      description: t("localesSection.aLocaleThatStillHasContent"),
+      action: t("localesSection.removeLocale"),
     });
     if (!confirmed) return;
     const locales = environment()
       .locales.filter((locale) => locale.code !== code)
       .map((locale) => ({ ...locale, fallbacks: locale.fallbacks.filter((f) => f !== code) }));
-    await save(locales, environment().defaultLocale, `Removed ${code}`);
+    await save(locales, environment().defaultLocale, t("localesSection.removed", { code }));
   };
 
   return (
     <SettingsSection
       id="locales"
-      title="Locales"
-      description="Localized fields hold a value per locale. A missing value falls back through the locale's fallbacks, in order."
+      title={t("common.locales")}
+      description={t("localesSection.localizedFieldsHoldAValuePer")}
       actions={
         <Show when={canEdit()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <LocaleDrawer save={save} />
@@ -103,16 +104,18 @@ export function LocalesSection() {
     >
       <Card flush>
         <div class={tableClasses.scroller}>
-          <table class={tableClasses.table} aria-label="Locales">
+          <table class={tableClasses.table} aria-label={t("common.locales")}>
             <thead class={tableClasses.head}>
               <tr>
-                <th class={tableClasses.headCell}>Locale</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Code</th>
+                <th class={tableClasses.headCell}>{t("common.locale")}</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                  {t("localesSection.code")}
+                </th>
                 <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
-                  Falls back to
+                  {t("localesSection.fallsBackTo")}
                 </th>
                 <th class={tableClasses.headCell}>
-                  <span class="sr-only">Actions</span>
+                  <span class="sr-only">{t("common.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -129,10 +132,10 @@ export function LocalesSection() {
                           </span>
                           <span class="font-medium">{locale.displayName}</span>
                           <Show when={isDefault()}>
-                            <Badge tone="info">Default</Badge>
+                            <Badge tone="info">{t("localesSection.default")}</Badge>
                           </Show>
                           <Show when={textDirection(locale.code)}>
-                            <Badge>Right to left</Badge>
+                            <Badge>{t("localesSection.rightToLeft")}</Badge>
                           </Show>
                         </div>
                       </td>
@@ -164,31 +167,37 @@ export function LocalesSection() {
                               <LocaleDrawer locale={locale} save={save} />
                             </div>
                             <Show when={!isDefault()}>
-                              <RowMenu label={`Actions for locale ${locale.code}`}>
+                              <RowMenu
+                                label={t("localesSection.actionsForLocale", { code: locale.code })}
+                              >
                                 <MenuItem
                                   onSelect={() =>
                                     void save(
                                       environment().locales,
                                       locale.code,
-                                      `${locale.displayName} is the default locale`,
+                                      t("localesSection.isTheDefaultLocale", {
+                                        displayName: locale.displayName,
+                                      }),
                                     )
                                   }
                                 >
                                   <MenuItemIcon>
                                     <Icon name="star" class="size-4" />
                                   </MenuItemIcon>
-                                  Make default
+                                  {t("localesSection.makeDefault")}
                                 </MenuItem>
                                 <MenuSeparator />
                                 <MenuItem
                                   destructive
-                                  aria-label={`Remove locale ${locale.code}`}
+                                  aria-label={t("localesSection.removeLocale2", {
+                                    code: locale.code,
+                                  })}
                                   onSelect={() => void remove(locale.code)}
                                 >
                                   <MenuItemIcon>
                                     <Icon name="trash" class="size-4" />
                                   </MenuItemIcon>
-                                  Remove locale
+                                  {t("localesSection.removeLocale")}
                                 </MenuItem>
                               </RowMenu>
                             </Show>
@@ -244,7 +253,7 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
       const message = await props.save(
         locales,
         environment().defaultLocale,
-        `${props.locale ? "Updated" : "Added"} ${locale.displayName}`,
+        `${props.locale ? t("common.updated") : t("common.added")} ${locale.displayName}`,
       );
       setError(message);
       if (message === null) setOpen(false);
@@ -253,15 +262,23 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
 
   return (
     <FormDrawer
-      trigger={props.locale ? "Edit" : "Add locale"}
-      triggerLabel={props.locale ? `Edit locale ${props.locale.code}` : undefined}
+      trigger={props.locale ? t("common.edit") : t("localesSection.addLocale")}
+      triggerLabel={
+        props.locale ? t("localesSection.editLocale", { code: props.locale.code }) : undefined
+      }
       triggerVariant={props.locale ? "ghost" : "solid"}
       triggerSize={props.locale ? "sm" : "md"}
-      title={props.locale ? `Edit ${props.locale.displayName}` : "Add locale"}
+      title={
+        props.locale
+          ? t("localesSection.edit", { displayName: props.locale.displayName })
+          : t("localesSection.addLocale")
+      }
       description={
         props.locale
-          ? "A locale's code can't change; its name and fallbacks can."
-          : `Adds a locale to the ${environment().displayName} environment.`
+          ? t("localesSection.aLocalesCodeCantChangeIts")
+          : t("localesSection.addsALocaleToTheEnvironment", {
+              displayName: environment().displayName,
+            })
       }
       open={open()}
       onOpenChange={(next) => {
@@ -272,27 +289,27 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.locale ? "Save locale" : "Add locale"}
+      submitLabel={props.locale ? t("localesSection.saveLocale") : t("localesSection.addLocale")}
       submitting={form.isSubmitting()}
     >
       <TextField
-        label="Code"
-        description="A language tag, like de, pt-BR or zh-Hant."
+        label={t("localesSection.code")}
+        description={t("localesSection.aLanguageTagLikeDePt")}
         placeholder="de"
         disabled={props.locale !== undefined}
         value={form.values().code}
         onValueChange={(value) => form.setValue("code", value)}
       />
       <TextField
-        label="Name"
-        placeholder="German"
+        label={t("common.name")}
+        placeholder={t("localesSection.german")}
         value={form.values().displayName}
         onValueChange={(value) => form.setValue("displayName", value)}
       />
       <MultiSelectField
-        label="Fallbacks"
-        description="Used in this order when a localized value is missing."
-        placeholder="None"
+        label={t("localesSection.fallbacks")}
+        description={t("localesSection.usedInThisOrderWhenA")}
+        placeholder={t("common.none")}
         options={environment()
           .locales.filter((locale) => locale.code !== form.values().code.trim())
           .map((locale) => ({
@@ -318,21 +335,23 @@ function GlossaryCard() {
   return (
     <Card
       id="glossary"
-      title="Glossary"
+      title={t("localesSection.glossary")}
       description={
-        <>
-          AI translation uses each term's approved translation and keeps the listed terms as
-          written. It writes in the voice of the{" "}
-          <Link
-            to="/projects/$slug/settings"
-            params={{ slug: workspace().project.slug }}
-            search={{ section: "brand-kit" }}
-            class="link"
-          >
-            brand kit
-          </Link>
-          .
-        </>
+        <Trans
+          message="localesSection.aiTranslationUsesEachTermsApproved"
+          tags={{
+            link: (children) => (
+              <Link
+                to="/projects/$slug/settings"
+                params={{ slug: workspace().project.slug }}
+                search={{ section: "brand-kit" }}
+                class="link"
+              >
+                {children}
+              </Link>
+            ),
+          }}
+        />
       }
     >
       <Loading fallback={<RowsSkeleton rows={3} />}>
@@ -396,7 +415,7 @@ function GlossaryForm(props: { saved: Glossary }) {
     setError(null);
     try {
       await save({ environmentId: environment()._id, glossary: value() });
-      toast("Saved the glossary");
+      toast(t("localesSection.savedTheGlossary"));
     } catch (cause) {
       setError(toAppError(cause).message);
     } finally {
@@ -407,7 +426,7 @@ function GlossaryForm(props: { saved: Glossary }) {
   return (
     <form
       class="flex flex-col gap-6"
-      aria-label="Glossary"
+      aria-label={t("localesSection.glossary")}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -415,14 +434,13 @@ function GlossaryForm(props: { saved: Glossary }) {
     >
       <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend class="mb-2 flex flex-col gap-0.5 p-0">
-          <span class="text-[0.8125rem] font-medium">Terms</span>
+          <span class="text-[0.8125rem] font-medium">{t("common.terms")}</span>
           <span class="text-xs text-muted">
-            Written in {sourceName()}, with the translation to use in each locale. Leave a
-            translation empty to let the model choose.
+            {t("localesSection.writtenInWithTheTranslationTo", { sourceName: sourceName() })}
           </span>
         </legend>
         <div class={tableClasses.frame}>
-          <table class={tableClasses.table} aria-label="Glossary terms">
+          <table class={tableClasses.table} aria-label={t("localesSection.glossaryTerms")}>
             <thead class={tableClasses.head}>
               <tr>
                 <th class={tableClasses.headCell}>{sourceName()}</th>
@@ -430,7 +448,7 @@ function GlossaryForm(props: { saved: Glossary }) {
                   {(locale) => <th class={tableClasses.headCell}>{locale.displayName}</th>}
                 </For>
                 <th class={`${tableClasses.headCell} w-px`}>
-                  <span class="sr-only">Actions</span>
+                  <span class="sr-only">{t("common.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -444,7 +462,7 @@ function GlossaryForm(props: { saved: Glossary }) {
                       colspan={targets().length + 2}
                       class={`${tableClasses.cell} text-center text-[0.8125rem] text-muted`}
                     >
-                      No terms yet.
+                      {t("localesSection.noTermsYet")}
                     </td>
                   </tr>
                 }
@@ -454,8 +472,8 @@ function GlossaryForm(props: { saved: Glossary }) {
                     <td class={`${tableClasses.cell} py-1.5`}>
                       <Input
                         class="h-8 w-full text-[0.8125rem]"
-                        aria-label="Term"
-                        placeholder="Term"
+                        aria-label={t("common.term")}
+                        placeholder={t("common.term")}
                         disabled={!canEdit()}
                         value={row().term}
                         onValueChange={(term) => update(row().key, { term })}
@@ -466,7 +484,10 @@ function GlossaryForm(props: { saved: Glossary }) {
                         <td class={`${tableClasses.cell} py-1.5`}>
                           <Input
                             class="h-8 w-full text-[0.8125rem]"
-                            aria-label={`${row().term || "Term"} in ${locale.displayName}`}
+                            aria-label={t("localesSection.in", {
+                              term: row().term || t("common.term"),
+                              displayName: locale.displayName,
+                            })}
                             dir={textDirection(locale.code)}
                             disabled={!canEdit()}
                             value={row().translations[locale.code] ?? ""}
@@ -485,7 +506,9 @@ function GlossaryForm(props: { saved: Glossary }) {
                           icon="x"
                           variant="ghost"
                           size="sm"
-                          label={`Remove ${row().term || "term"}`}
+                          label={t("localesSection.remove2", {
+                            term: row().term || t("localesSection.term"),
+                          })}
                           onClick={() => setRows(rows().filter((other) => other.key !== row().key))}
                         />
                       </Show>
@@ -504,14 +527,14 @@ function GlossaryForm(props: { saved: Glossary }) {
               onClick={() => setRows([...rows(), { key: nextKey++, term: "", translations: {} }])}
             >
               <Icon name="plus" />
-              Add term
+              {t("localesSection.addTerm")}
             </Button>
           </div>
         </Show>
       </fieldset>
       <TextAreaField
-        label="Keep as written"
-        description="Product names and other terms that stay untranslated, one per line."
+        label={t("localesSection.keepAsWritten")}
+        description={t("localesSection.productNamesAndOtherTermsThat")}
         rows={3}
         disabled={!canEdit()}
         value={keep()}
@@ -521,10 +544,10 @@ function GlossaryForm(props: { saved: Glossary }) {
       <Show when={canEdit()}>
         <div class="flex items-center justify-end gap-3">
           <Show when={dirty()}>
-            <span class="text-xs text-muted">Unsaved changes</span>
+            <span class="text-xs text-muted">{t("common.unsavedChanges")}</span>
           </Show>
           <Button type="submit" disabled={saving() || !dirty()}>
-            Save glossary
+            {t("localesSection.saveGlossary")}
           </Button>
         </div>
       </Show>

@@ -14,6 +14,7 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
 import { z } from "zod";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
@@ -30,10 +31,13 @@ const TEMPLATE_ICONS: Record<string, IconName> = {
 };
 
 const newProjectSchema = z.object({
-  name: z.string().trim().min(1, "A project needs a name"),
-  slug: z
+  name: z
     .string()
-    .regex(/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/, "Lowercase letters, digits and dashes"),
+    .trim()
+    .min(1, { error: () => t("newProjectDrawer.aProjectNeedsAName") }),
+  slug: z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/, {
+    error: () => t("newProjectDrawer.lowercaseLettersDigitsAndDashes"),
+  }),
   template: z.string(),
   sampleContent: z.boolean(),
 });
@@ -59,7 +63,7 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
             ? {}
             : { template: { id: values.template, sampleContent: values.sampleContent } }),
         });
-        toast("Project created", { description: values.name });
+        toast(t("newProjectDrawer.projectCreated"), { description: values.name });
         props.onOpenChange(false);
         form.reset();
         setSlugEdited(false);
@@ -72,9 +76,14 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
         const appError = toAppError(error);
         if (appError.code === "CONFLICT") form.setErrors({ slug: appError.message });
         else form.setErrors(fieldErrorsOf(appError));
-        toast(appError.code === "FORBIDDEN" ? "Not allowed" : "Couldn't create the project", {
-          description: appError.message,
-        });
+        toast(
+          appError.code === "FORBIDDEN"
+            ? t("newProjectDrawer.notAllowed")
+            : t("newProjectDrawer.couldntCreateTheProject"),
+          {
+            description: appError.message,
+          },
+        );
       }
     },
   });
@@ -82,8 +91,8 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
     PROJECT_TEMPLATES.find((template) => template.id === form.values().template);
 
   return (
-    <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
-      <DrawerTrigger data-variant="solid">New project</DrawerTrigger>
+    <Drawer side="end" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+      <DrawerTrigger data-variant="solid">{t("newProjectDrawer.newProject")}</DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent class="w-[44rem] max-w-[95vw] gap-0 p-0">
         <form
@@ -94,16 +103,17 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
           }}
         >
           <header class="flex flex-col gap-1 border-b border-line px-6 py-5">
-            <DrawerTitle class="text-base font-semibold tracking-tight">New project</DrawerTitle>
+            <DrawerTitle class="text-base font-semibold tracking-tight">
+              {t("newProjectDrawer.newProject")}
+            </DrawerTitle>
             <DrawerDescription class="text-[0.8125rem] text-muted">
-              A project holds its own schema, content, locales and members. Start blank or from a
-              template.
+              {t("newProjectDrawer.aProjectHoldsItsOwnSchema")}
             </DrawerDescription>
           </header>
           <div class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
             <div class="grid gap-4 sm:grid-cols-2">
               <TextField
-                label="Name"
+                label={t("common.name")}
                 name="name"
                 value={form.values().name}
                 onValueChange={(value) => {
@@ -113,9 +123,9 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
                 error={form.errors().name}
               />
               <TextField
-                label="Slug"
+                label={t("common.slug")}
                 name="slug"
-                description="Used in URLs and the API endpoint."
+                description={t("newProjectDrawer.usedInUrlsAndTheApi")}
                 value={form.values().slug}
                 onValueChange={(value) => {
                   setSlugEdited(true);
@@ -125,7 +135,7 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
               />
             </div>
             <fieldset class="flex flex-col gap-3">
-              <legend class="mb-3 text-sm font-medium">Template</legend>
+              <legend class="mb-3 text-sm font-medium">{t("common.template")}</legend>
               <div class="grid gap-3 sm:grid-cols-2">
                 <For each={PROJECT_TEMPLATES}>
                   {(template) => {
@@ -170,11 +180,13 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
                               )}
                             </For>
                             <span class="text-[11px] text-muted">
-                              + {componentCount()}{" "}
-                              {componentCount() === 1 ? "component" : "components"}
+                              {t("newProjectDrawer.components", {
+                                componentCount: componentCount(),
+                              })}
                               <Show when={template.enumerations.length > 0}>
-                                , {template.enumerations.length}{" "}
-                                {template.enumerations.length === 1 ? "enum" : "enums"}
+                                {t("newProjectDrawer.enums", {
+                                  count: template.enumerations.length,
+                                })}
                               </Show>
                             </span>
                           </span>
@@ -192,9 +204,11 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
             </fieldset>
             <Show when={(selected()?.samples.length ?? 0) > 0}>
               <SwitchField
-                label="Include sample content"
+                label={t("common.includeSampleContent")}
                 name="sampleContent"
-                description={`Adds ${selected()?.samples.length} example entries, most of them published, so you can explore right away.`}
+                description={t("newProjectDrawer.addsExampleEntriesMostOfThem", {
+                  count: selected()?.samples.length,
+                })}
                 checked={form.values().sampleContent}
                 onCheckedChange={(checked) => form.setValue("sampleContent", checked)}
               />
@@ -206,9 +220,9 @@ export function NewProjectDrawer(props: { open: boolean; onOpenChange: (open: bo
             />
           </div>
           <footer class="flex justify-end gap-2 border-t border-line bg-canvas/60 px-6 py-3.5">
-            <DrawerClose>Cancel</DrawerClose>
+            <DrawerClose>{t("common.cancel")}</DrawerClose>
             <Button type="submit" variant="solid" disabled={form.isSubmitting()}>
-              Create project
+              {t("newProjectDrawer.createProject")}
             </Button>
           </footer>
         </form>

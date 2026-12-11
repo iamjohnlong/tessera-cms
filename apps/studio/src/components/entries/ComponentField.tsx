@@ -18,6 +18,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createMemo, createSignal, For, Loading, Show, useContext } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
@@ -171,12 +172,18 @@ export function ComponentField(props: {
    */
   const copyBlocks = (copies: BlockValue[]) => {
     if (copies.length === 0) {
-      toast(`${copiesFallback()?.fallback()?.name ?? "The fallback locale"} has no blocks here`);
+      toast(
+        t("componentField.hasNoBlocksHere", {
+          name: copiesFallback()?.fallback()?.name ?? t("componentField.theFallbackLocale"),
+        }),
+      );
       return;
     }
     setBlocks(copies);
-    toast(`Copied ${copies.length === 1 ? "1 block" : `${copies.length} blocks`}`, {
-      description: `From ${copiesFallback()?.fallback()?.name}: edit them here without changing it.`,
+    toast(t("componentField.copied", { count: copies.length }), {
+      description: t("componentField.fromEditThemHereWithoutChanging", {
+        name: copiesFallback()?.fallback()?.name,
+      }),
     });
   };
   const allCollapsed = () =>
@@ -209,7 +216,7 @@ export function ComponentField(props: {
                   )
                 }
               >
-                {allCollapsed() ? "Expand all" : "Collapse all"}
+                {allCollapsed() ? t("componentField.expandAll") : t("componentField.collapseAll")}
               </Button>
             </Show>
             {props.addon}
@@ -220,15 +227,17 @@ export function ComponentField(props: {
       <Show when={shared()?.nonDefault() && topLevel()}>
         <p class="m-0 flex items-center gap-1.5 text-xs text-muted">
           <Icon name="layers" class="size-3 shrink-0" />
-          Blocks are shared across locales: adding, removing or reordering them changes every
-          locale.
+          {t("componentField.blocksAreSharedAcrossLocalesAdding")}
         </p>
       </Show>
       <Show when={showingFallback()}>
         <div class="flex flex-col gap-2.5 rounded-xl border border-dashed border-zinc-300 p-3 dark:border-zinc-700">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <p class="m-0 min-w-0 flex-1 text-[0.8125rem] text-muted">
-              No {localeName()} blocks yet: readers see {copiesFallback()?.fallback()?.name}'s.
+              {t("componentField.noBlocksYetReadersSeeS", {
+                localeName: localeName(),
+                name: copiesFallback()?.fallback()?.name,
+              })}
             </p>
             <Button
               size="sm"
@@ -236,12 +245,15 @@ export function ComponentField(props: {
               onClick={() => copyBlocks(blockValuesOf(props.value))}
             >
               <Icon name="copy" class="size-3.5" />
-              Copy blocks from {copiesFallback()?.fallback()?.name}
+              {t("componentField.copyBlocksFrom", { name: copiesFallback()?.fallback()?.name })}
             </Button>
           </div>
           <ol
             class="m-0 flex list-none flex-col gap-1 p-0"
-            aria-label={`${props.label} in ${copiesFallback()?.fallback()?.name}`}
+            aria-label={t("componentField.in", {
+              label: props.label,
+              name: copiesFallback()?.fallback()?.name,
+            })}
           >
             <For each={blockValuesOf(props.value)}>
               {(block) => {
@@ -333,7 +345,7 @@ export function ComponentField(props: {
                         <span
                           draggable="true"
                           class="cursor-grab rounded-md p-1 text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
-                          title="Drag to reorder"
+                          title={t("common.dragToReorder")}
                           aria-hidden="true"
                           onDragStart={(event) => {
                             event.stopPropagation();
@@ -352,7 +364,7 @@ export function ComponentField(props: {
                       </Show>
                       <button
                         type="button"
-                        class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-canvas"
+                        class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm hover:bg-canvas"
                         aria-expanded={open() ? "true" : "false"}
                         aria-controls={bodyId()}
                         onClick={() => setCollapsed({ ...collapsed(), [block().id]: open() })}
@@ -378,8 +390,8 @@ export function ComponentField(props: {
                           )}
                         </Show>
                         <Show when={hasErrors(index())}>
-                          <span class="ml-auto shrink-0">
-                            <Badge tone="danger">Has errors</Badge>
+                          <span class="ms-auto shrink-0">
+                            <Badge tone="danger">{t("componentField.hasErrors")}</Badge>
                           </span>
                         </Show>
                       </button>
@@ -388,7 +400,10 @@ export function ComponentField(props: {
                           icon="arrowUp"
                           variant="ghost"
                           size="sm"
-                          label={`Move ${component()?.displayName ?? "block"} ${index() + 1} up`}
+                          label={t("componentField.moveUp", {
+                            displayName: component()?.displayName ?? t("componentField.block"),
+                            value: index() + 1,
+                          })}
                           disabled={index() === 0}
                           onClick={() => moveTo(index(), index() - 1)}
                         />
@@ -396,7 +411,10 @@ export function ComponentField(props: {
                           icon="arrowDown"
                           variant="ghost"
                           size="sm"
-                          label={`Move ${component()?.displayName ?? "block"} ${index() + 1} down`}
+                          label={t("componentField.moveDown", {
+                            displayName: component()?.displayName ?? t("componentField.block"),
+                            value: index() + 1,
+                          })}
                           disabled={index() === blocks().length - 1}
                           onClick={() => moveTo(index(), index() + 1)}
                         />
@@ -406,18 +424,25 @@ export function ComponentField(props: {
                           data-variant="ghost"
                           data-size="sm"
                           data-icon-only=""
-                          aria-label={`More actions for ${component()?.displayName ?? "block"} ${index() + 1}`}
+                          aria-label={t("componentField.moreActionsFor", {
+                            displayName: component()?.displayName ?? t("componentField.block"),
+                            value: index() + 1,
+                          })}
                         >
                           <Icon name="ellipsis" class="size-4" />
                         </MenuTrigger>
                         <MenuContent align="end">
                           <Show when={props.field.list}>
-                            <MenuItem onSelect={() => duplicate(index())}>Duplicate</MenuItem>
-                            <MenuItem onSelect={() => add(index() + 1)}>Add block below</MenuItem>
+                            <MenuItem onSelect={() => duplicate(index())}>
+                              {t("common.duplicate")}
+                            </MenuItem>
+                            <MenuItem onSelect={() => add(index() + 1)}>
+                              {t("componentField.addBlockBelow")}
+                            </MenuItem>
                           </Show>
                           <Show when={canSavePresets() && component()}>
                             <MenuItem onSelect={() => void presetDialog.open({ payload: block() })}>
-                              Save as preset…
+                              {t("componentField.saveAsPreset")}
                             </MenuItem>
                           </Show>
                           <MenuSeparator />
@@ -426,7 +451,7 @@ export function ComponentField(props: {
                               setBlocks(blocks().filter((candidate) => candidate.id !== block().id))
                             }
                           >
-                            Remove
+                            {t("common.remove")}
                           </MenuItem>
                         </MenuContent>
                       </Menu>
@@ -440,7 +465,9 @@ export function ComponentField(props: {
                           when={component()}
                           fallback={
                             <p class="m-0 text-sm text-muted">
-                              Component "{block().component}" no longer exists. Remove this block.
+                              {t("componentField.componentNoLongerExistsRemoveThis", {
+                                component: block().component,
+                              })}
                             </p>
                           }
                         >
@@ -492,7 +519,10 @@ export function ComponentField(props: {
                                             icon="history"
                                             variant="ghost"
                                             size="sm"
-                                            label={`Reset ${field.displayName} to ${shared()?.fallback()?.name}`}
+                                            label={t("componentField.resetTo", {
+                                              displayName: field.displayName,
+                                              name: shared()?.fallback()?.name,
+                                            })}
                                             class="opacity-0 transition-opacity group-focus-within/inner:opacity-100 group-hover/inner:opacity-100 focus-visible:opacity-100"
                                             onClick={() => void resetField(block().id, field)}
                                           />
@@ -521,7 +551,7 @@ export function ComponentField(props: {
                                 when={model().fields.length > 0}
                                 fallback={
                                   <p class="m-0 text-sm text-muted">
-                                    This component has no fields.
+                                    {t("componentField.thisComponentHasNoFields")}
                                   </p>
                                 }
                               >
@@ -573,14 +603,23 @@ export function ComponentField(props: {
         >
           <Icon name="plus" class="size-4" />
           {props.field.list
-            ? "Add block"
-            : `Add ${allowed().length === 1 ? allowed()[0]?.displayName : "component"}`}
+            ? t("componentField.addBlock")
+            : t("componentField.add", {
+                value:
+                  allowed().length === 1
+                    ? allowed()[0]?.displayName
+                    : t("componentField.component"),
+              })}
         </button>
       </Show>
       <FieldFooter id={props.name} description={props.description} error={props.error} />
       <BlockPicker
         controller={picker}
-        title={props.field.list ? `Add a block to ${props.label}` : `Choose ${props.label}`}
+        title={
+          props.field.list
+            ? t("componentField.addABlockTo", { label: props.label })
+            : t("componentField.choose", { label: props.label })
+        }
         components={allowed()}
         presets={allowedPresets()}
         onPick={(at, component, data) => insert(at ?? blocks().length, component, data)}
@@ -615,12 +654,11 @@ function FallbackBlocksOffer(props: {
     <Show when={fallbackBlocks().length > 0}>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2 dark:border-zinc-700">
         <p class="m-0 min-w-0 flex-1 text-[0.8125rem] text-muted">
-          {props.name} has{" "}
-          {fallbackBlocks().length === 1 ? "1 block" : `${fallbackBlocks().length} blocks`} here.
+          {t("componentField.hasHere", { name: props.name, count: fallbackBlocks().length })}
         </p>
         <Button size="sm" disabled={props.disabled} onClick={() => props.onCopy(fallbackBlocks())}>
           <Icon name="copy" class="size-3.5" />
-          Copy blocks from {props.name}
+          {t("componentField.copyBlocksFrom", { name: props.name })}
         </Button>
       </div>
     </Show>
@@ -654,17 +692,17 @@ function BlockPicker(props: {
             <div class="flex flex-col gap-4">
               <DialogTitle class="text-lg font-semibold">{props.title}</DialogTitle>
               <DialogDescription class="text-sm text-muted">
-                Start from a blank component, or from a preset with content filled in.
+                {t("componentField.startFromABlankComponentOr")}
               </DialogDescription>
-              <section class="flex flex-col gap-2" aria-label="Components">
-                <h3 class="m-0 text-sm font-semibold">Components</h3>
+              <section class="flex flex-col gap-2" aria-label={t("common.components")}>
+                <h3 class="m-0 text-sm font-semibold">{t("common.components")}</h3>
                 <ul class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3">
                   <For each={props.components}>
                     {(component) => (
                       <li>
                         <button
                           type="button"
-                          class="flex h-full w-full flex-col gap-1 rounded-lg border border-line p-3 text-left text-sm transition-colors hover:border-brand hover:bg-brand-soft"
+                          class="flex h-full w-full flex-col gap-1 rounded-lg border border-line p-3 text-start text-sm transition-colors hover:border-brand hover:bg-brand-soft"
                           onClick={() => pick(component, initialData(component))}
                         >
                           <span class="font-medium">{component.displayName}</span>
@@ -679,8 +717,8 @@ function BlockPicker(props: {
                 </ul>
               </section>
               <Show when={props.presets.length > 0}>
-                <section class="flex flex-col gap-2" aria-label="Presets">
-                  <h3 class="m-0 text-sm font-semibold">Presets</h3>
+                <section class="flex flex-col gap-2" aria-label={t("componentField.presets")}>
+                  <h3 class="m-0 text-sm font-semibold">{t("componentField.presets")}</h3>
                   <ul class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3">
                     <For each={props.presets}>
                       {(preset) => (
@@ -689,8 +727,11 @@ function BlockPicker(props: {
                             <li class="group relative">
                               <button
                                 type="button"
-                                class="flex h-full w-full flex-col overflow-hidden rounded-lg border border-line text-left text-sm transition-colors hover:border-brand"
-                                aria-label={`${preset.name} (${component().displayName} preset)`}
+                                class="flex h-full w-full flex-col overflow-hidden rounded-lg border border-line text-start text-sm transition-colors hover:border-brand"
+                                aria-label={t("componentField.preset", {
+                                  name: preset.name,
+                                  displayName: component().displayName,
+                                })}
                                 onClick={() => pick(component(), preset.data)}
                               >
                                 <Show
@@ -726,21 +767,25 @@ function BlockPicker(props: {
                               <Show when={workspace().permissions.includes("content:create")}>
                                 <button
                                   type="button"
-                                  class="absolute top-1 right-1 hidden rounded-md bg-surface/90 px-1.5 py-0.5 text-xs text-red-600 shadow-sm group-focus-within:block group-hover:block dark:text-red-400"
-                                  aria-label={`Delete preset ${preset.name}`}
+                                  class="absolute top-1 end-1 hidden rounded-md bg-surface/90 px-1.5 py-0.5 text-xs text-red-600 shadow-sm group-focus-within:block group-hover:block dark:text-red-400"
+                                  aria-label={t("componentField.deletePreset", {
+                                    name: preset.name,
+                                  })}
                                   onClick={() =>
                                     void removePreset({ presetId: preset._id })
                                       .then(() =>
-                                        toast("Preset deleted", { description: preset.name }),
+                                        toast(t("componentField.presetDeleted"), {
+                                          description: preset.name,
+                                        }),
                                       )
                                       .catch((error) =>
-                                        toast("Couldn't delete the preset", {
+                                        toast(t("componentField.couldntDeleteThePreset"), {
                                           description: toAppError(error).message,
                                         }),
                                       )
                                   }
                                 >
-                                  Delete
+                                  {t("common.delete")}
                                 </button>
                               </Show>
                             </li>
@@ -752,7 +797,7 @@ function BlockPicker(props: {
                 </section>
               </Show>
               <div class="flex justify-end">
-                <DialogClose>Cancel</DialogClose>
+                <DialogClose>{t("common.cancel")}</DialogClose>
               </div>
             </div>
           );
@@ -794,7 +839,7 @@ function SavePresetForm(props: { block: BlockValue; onClose: () => void }) {
     if (!model) return;
     const result = toData(model, workspace().snapshot, props.block.data);
     if ("errors" in result) {
-      setErrors({ name: "Fix the block's JSON fields first" });
+      setErrors({ name: t("componentField.fixTheBlocksJsonFieldsFirst") });
       return;
     }
     setSaving(true);
@@ -808,8 +853,11 @@ function SavePresetForm(props: { block: BlockValue; onClose: () => void }) {
         ...(assetId ? { imageAssetId: assetId } : {}),
         data: result.data,
       });
-      toast("Preset saved", {
-        description: `${name()} is offered when adding ${model.displayName} blocks.`,
+      toast(t("componentField.presetSaved"), {
+        description: t("componentField.isOfferedWhenAddingBlocks", {
+          name: name(),
+          displayName: model.displayName,
+        }),
       });
       props.onClose();
     } catch (error) {
@@ -824,24 +872,35 @@ function SavePresetForm(props: { block: BlockValue; onClose: () => void }) {
   return (
     <div class="flex flex-col gap-4">
       <DialogTitle class="text-lg font-semibold">
-        Save {component()?.displayName ?? "block"} as a preset
+        {t("componentField.saveAsAPreset", {
+          displayName: component()?.displayName ?? t("componentField.block"),
+        })}
       </DialogTitle>
       <DialogDescription class="text-sm text-muted">
-        Editors can then add a block with this content already filled in.
+        {t("componentField.editorsCanThenAddABlock")}
       </DialogDescription>
-      <TextField label="Name" value={name()} error={errors().name} onValueChange={setName} />
+      <TextField
+        label={t("common.name")}
+        value={name()}
+        error={errors().name}
+        onValueChange={setName}
+      />
       <TextAreaField
-        label="Description"
+        label={t("common.description")}
         value={description()}
         error={errors().description}
         onValueChange={setDescription}
       />
       <div class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Picture</span>
+        <span class="text-sm font-medium">{t("componentField.picture")}</span>
         <div class="flex items-center gap-3">
           <Show
             when={imageId()}
-            fallback={<span class="text-sm text-muted">Optional: an image showing the block.</span>}
+            fallback={
+              <span class="text-sm text-muted">
+                {t("componentField.optionalAnImageShowingTheBlock")}
+              </span>
+            }
           >
             {(assetId) => (
               <Loading fallback={<span class="h-16 w-28 rounded border border-line" />}>
@@ -850,11 +909,11 @@ function SavePresetForm(props: { block: BlockValue; onClose: () => void }) {
             )}
           </Show>
           <Button variant="outline" onClick={() => setPicking(true)}>
-            {imageId() ? "Change" : "Choose image"}
+            {imageId() ? t("common.change") : t("componentField.chooseImage")}
           </Button>
           <Show when={imageId()}>
             <Button variant="outline" onClick={() => setImageId(null)}>
-              Remove
+              {t("common.remove")}
             </Button>
           </Show>
         </div>
@@ -865,15 +924,15 @@ function SavePresetForm(props: { block: BlockValue; onClose: () => void }) {
         </Show>
       </div>
       <div class="flex justify-end gap-2">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button variant="solid" disabled={saving()} onClick={() => void save()}>
-          Save preset
+          {t("componentField.savePreset")}
         </Button>
       </div>
       <AssetPicker
         open={picking()}
         onOpenChange={setPicking}
-        title="Choose a picture"
+        title={t("componentField.chooseAPicture")}
         allowedMimeTypes={["image/*"]}
         multiple={false}
         onPick={(assetIds) => setImageId(assetIds[0] ?? null)}

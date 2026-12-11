@@ -1,5 +1,6 @@
 import { type Editor, Extension, mergeAttributes, Node, type Range } from "@tiptap/core";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
+import { t } from "~/i18n";
 
 /** What an embed card shows about its entry. */
 export interface EmbedSummary {
@@ -75,7 +76,7 @@ export const Embed = Node.create<EmbedOptions>({
       dom.setAttribute("data-tessera-embed", "");
       dom.contentEditable = "false";
       dom.className =
-        "my-3 flex items-center gap-3 rounded-lg border border-line bg-surface py-2 pr-2 pl-2.5 text-sm shadow-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-600";
+        "my-3 flex items-center gap-3 rounded-lg border border-line bg-surface py-2 pe-2 ps-2.5 text-sm shadow-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-600";
 
       // The shared icon set's `fileText`, drawn here because node views are plain DOM.
       const icon = document.createElement("span");
@@ -94,7 +95,7 @@ export const Embed = Node.create<EmbedOptions>({
       text.className = "flex min-w-0 flex-1 flex-col gap-0.5";
       const title = document.createElement("span");
       title.className = "truncate font-medium";
-      title.textContent = "Loading…";
+      title.textContent = t("common.loading");
       const meta = document.createElement("span");
       meta.className = "flex items-center gap-1.5 text-xs text-muted";
       const dot = document.createElement("span");
@@ -102,7 +103,7 @@ export const Embed = Node.create<EmbedOptions>({
       dot.className = "size-1.5 shrink-0 rounded-full bg-zinc-400";
       const metaText = document.createElement("span");
       metaText.className = "truncate";
-      metaText.textContent = "Embedded entry";
+      metaText.textContent = t("extensions.embeddedEntry");
       meta.append(dot, metaText);
       text.append(title, meta);
 
@@ -115,8 +116,8 @@ export const Embed = Node.create<EmbedOptions>({
         element.addEventListener("click", onClick);
         return element;
       };
-      const open = button("Edit", () => this.options.open(entryId));
-      const remove = button("Remove", () => {
+      const open = button(t("common.edit"), () => this.options.open(entryId));
+      const remove = button(t("common.remove"), () => {
         const pos = getPos();
         if (typeof pos === "number") {
           editor
@@ -130,10 +131,10 @@ export const Embed = Node.create<EmbedOptions>({
 
       void this.options.describe(entryId).then((summary) => {
         const published = summary?.stages.includes("PUBLISHED") ?? false;
-        title.textContent = summary ? summary.title : "Missing entry";
+        title.textContent = summary ? summary.title : t("extensions.missingEntry");
         metaText.textContent = summary
-          ? `${summary.model} · ${published ? "Published" : "Draft"}`
-          : `The entry ${entryId} no longer exists`;
+          ? `${summary.model} · ${published ? t("common.published") : t("extensions.draft")}`
+          : t("extensions.theEntryNoLongerExists", { entryId });
         dot.className = `size-1.5 shrink-0 rounded-full ${
           summary === null ? "bg-red-500" : published ? "bg-emerald-500" : "bg-zinc-400"
         }`;

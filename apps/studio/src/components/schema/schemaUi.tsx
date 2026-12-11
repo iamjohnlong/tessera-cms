@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/solid/drawer";
 import { toast } from "@ui-sdk/solid/toast";
 import { Show } from "solid-js";
+import { t } from "~/i18n";
 import { TYPE_META, TYPE_TONES } from "./labels";
 
 /** A field type's icon on its colour, the same everywhere a type appears. */
@@ -32,12 +33,12 @@ export function CopyValue(props: { value: string; label: string }) {
   return (
     <button
       type="button"
-      aria-label={`Copy ${props.label} ${props.value}`}
-      title={`Copy ${props.label}`}
+      aria-label={t("schemaUi.copy", { label: props.label, value: props.value })}
+      title={t("schemaUi.copy2", { label: props.label })}
       class="group/copy inline-flex items-center gap-1.5 rounded-md border border-line bg-canvas/60 px-1.5 py-0.5 font-mono text-xs text-ink transition-colors hover:border-zinc-300 hover:bg-surface dark:hover:border-zinc-700"
       onClick={() => {
         void navigator.clipboard.writeText(props.value);
-        toast(`Copied ${props.value}`);
+        toast(t("schemaUi.copied", { value: props.value }));
       }}
     >
       {props.value}
@@ -86,7 +87,7 @@ export function SchemaDrawer(props: {
   children: JSX.Element;
 }) {
   return (
-    <Drawer side="right" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+    <Drawer side="end" open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DrawerTrigger
         ref={(element: HTMLButtonElement) => props.triggerRef?.(element)}
         data-variant={props.triggerVariant === "outline" ? undefined : props.triggerVariant}
@@ -124,7 +125,7 @@ export function SchemaDrawer(props: {
             {props.children}
           </div>
           <footer class="flex justify-end gap-2 border-t border-line bg-canvas/50 px-6 py-3.5">
-            <DrawerClose>Cancel</DrawerClose>
+            <DrawerClose>{t("common.cancel")}</DrawerClose>
             <Button
               type="submit"
               variant="solid"

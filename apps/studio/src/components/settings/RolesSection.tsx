@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { PERMISSION_INFO, PERMISSIONS } from "@tessera/core";
+import { PERMISSIONS } from "@tessera/core";
 import {
   Badge,
   Card,
@@ -15,9 +15,12 @@ import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { StageBadge, StageDot } from "~/components/stages/stageParts";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
+import { permissionDescription, permissionLabel, roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import {
   type Confirmation,
@@ -47,8 +50,8 @@ export function RolesSection() {
   return (
     <SettingsSection
       id="roles"
-      title="Roles"
-      description="System roles are fixed. Custom roles hold any permissions you have yourself, and changing one changes what its members can do at once."
+      title={t("common.roles")}
+      description={t("rolesSection.systemRolesAreFixedCustomRoles")}
       actions={
         <Show
           when={workspace().permissions.includes("members:manage")}
@@ -76,29 +79,33 @@ function RolesTable() {
 
   const onRemove = async (role: Role) => {
     const confirmed = await confirm({
-      title: `Delete ${role.name}?`,
-      description: "Only a role no member or invitation uses can be deleted.",
-      action: "Delete role",
+      title: t("rolesSection.delete", { name: roleText(role.name) }),
+      description: t("rolesSection.onlyARoleNoMemberOr"),
+      action: t("rolesSection.deleteRole"),
     });
     if (!confirmed) return;
     try {
       await remove({ roleId: role._id });
-      toast("Role deleted", { description: role.name });
+      toast(t("rolesSection.roleDeleted"), { description: roleText(role.name) });
     } catch (error) {
-      toast("Couldn't delete the role", { description: toAppError(error).message });
+      toast(t("rolesSection.couldntDeleteTheRole"), { description: toAppError(error).message });
     }
   };
 
   return (
     <div class={tableClasses.scroller}>
-      <table class={tableClasses.table} aria-label="Roles">
+      <table class={tableClasses.table} aria-label={t("common.roles")}>
         <thead class={tableClasses.head}>
           <tr>
-            <th class={tableClasses.headCell}>Role</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Permissions</th>
-            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Members</th>
+            <th class={tableClasses.headCell}>{t("common.role")}</th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+              {t("common.permissions")}
+            </th>
+            <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+              {t("common.members")}
+            </th>
             <th class={tableClasses.headCell}>
-              <span class="sr-only">Actions</span>
+              <span class="sr-only">{t("common.actions")}</span>
             </th>
           </tr>
         </thead>
@@ -107,7 +114,7 @@ function RolesTable() {
             {(role) => {
               const labels = () =>
                 PERMISSIONS.filter((permission) => role().permissions.includes(permission))
-                  .map((permission) => PERMISSION_INFO[permission].label)
+                  .map((permission) => permissionLabel(permission))
                   .join(", ");
               return (
                 <tr class={tableClasses.row}>
@@ -116,9 +123,9 @@ function RolesTable() {
                       <span class="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-muted">
                         <Icon name="shield" class="size-3.5" />
                       </span>
-                      <span class="font-medium">{role().name}</span>
+                      <span class="font-medium">{roleText(role().name)}</span>
                       <Show when={role().system}>
-                        <Badge>System</Badge>
+                        <Badge>{t("common.system")}</Badge>
                       </Show>
                     </div>
                   </td>
@@ -126,8 +133,11 @@ function RolesTable() {
                     <div class="flex flex-col gap-0.5">
                       <span class="text-[0.8125rem]">
                         {role().permissions.length === PERMISSIONS.length
-                          ? "All permissions"
-                          : `${role().permissions.length} of ${PERMISSIONS.length} permissions`}
+                          ? t("rolesSection.allPermissions")
+                          : t("rolesSection.ofPermissions", {
+                              count: role().permissions.length,
+                              count2: PERMISSIONS.length,
+                            })}
                       </span>
                       <span class="line-clamp-1 max-w-md text-xs text-muted" title={labels()}>
                         {labels()}
@@ -135,7 +145,7 @@ function RolesTable() {
                       <Show when={role().publishStages}>
                         {(stages) => (
                           <span class="inline-flex flex-wrap items-center gap-1 text-xs text-muted">
-                            Publishes only to
+                            {t("rolesSection.publishesOnlyTo")}
                             <For each={stages()}>{(stage) => <StageBadge apiId={stage} />}</For>
                           </span>
                         )}
@@ -163,16 +173,20 @@ function RolesTable() {
                           <RoleDrawer role={role()} />
                           <RoleAccessDrawer role={role()} />
                         </div>
-                        <RowMenu label={`Actions for role ${role().name}`}>
+                        <RowMenu
+                          label={t("rolesSection.actionsForRole", { name: roleText(role().name) })}
+                        >
                           <MenuItem
                             destructive
-                            aria-label={`Delete role ${role().name}`}
+                            aria-label={t("rolesSection.deleteRole2", {
+                              name: roleText(role().name),
+                            })}
                             onSelect={() => void onRemove(role())}
                           >
                             <MenuItemIcon>
                               <Icon name="trash" class="size-4" />
                             </MenuItemIcon>
-                            Delete role
+                            {t("rolesSection.deleteRole")}
                           </MenuItem>
                         </RowMenu>
                       </div>
@@ -220,10 +234,10 @@ function RoleDrawer(props: { role?: Role }) {
       try {
         if (props.role) {
           await update({ roleId: props.role._id, ...input });
-          toast("Role saved", { description: values.name });
+          toast(t("rolesSection.roleSaved"), { description: values.name });
         } else {
           await create({ projectId: workspace().project._id, ...input });
-          toast("Role created", { description: values.name });
+          toast(t("rolesSection.roleCreated"), { description: values.name });
         }
         setOpen(false);
       } catch (cause) {
@@ -238,12 +252,18 @@ function RoleDrawer(props: { role?: Role }) {
 
   return (
     <FormDrawer
-      trigger={props.role ? "Edit" : "Create role"}
-      triggerLabel={props.role ? `Edit role ${props.role.name}` : undefined}
+      trigger={props.role ? t("common.edit") : t("rolesSection.createRole")}
+      triggerLabel={
+        props.role ? t("rolesSection.editRole", { name: roleText(props.role.name) }) : undefined
+      }
       triggerVariant={props.role ? "ghost" : "solid"}
       triggerSize={props.role ? "sm" : "md"}
-      title={props.role ? `Edit ${props.role.name}` : "Create a role"}
-      description="Members with this role can do what you tick, in every environment."
+      title={
+        props.role
+          ? t("rolesSection.edit", { name: roleText(props.role.name) })
+          : t("rolesSection.createARole")
+      }
+      description={t("rolesSection.membersWithThisRoleCanDo")}
       open={open()}
       onOpenChange={(next) => {
         if (next) {
@@ -253,21 +273,24 @@ function RoleDrawer(props: { role?: Role }) {
         setOpen(next);
       }}
       onSubmit={() => void form.submit()}
-      submitLabel={props.role ? "Save role" : "Create role"}
+      submitLabel={props.role ? t("rolesSection.saveRole") : t("rolesSection.createRole")}
       submitting={form.isSubmitting()}
     >
       <TextField
-        label="Name"
-        placeholder="Translator"
+        label={t("common.name")}
+        placeholder={t("rolesSection.translator")}
         value={form.values().name}
         onValueChange={(value) => form.setValue("name", value)}
       />
       <fieldset class="m-0 flex min-w-0 flex-col border-0 p-0">
         <legend class="mb-2 p-0 text-[0.8125rem] font-medium">
-          Permissions
-          <span class="ml-1.5 font-normal text-muted">
-            {form.values().permissions.length} of {PERMISSIONS.length}
-          </span>
+          <Trans
+            message="rolesSection.permissionsOf"
+            values={{ count: form.values().permissions.length, count2: PERMISSIONS.length }}
+            tags={{
+              span: (children) => <span class="ms-1.5 font-normal text-muted">{children}</span>,
+            }}
+          />
         </legend>
         <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
           <For each={PERMISSIONS}>
@@ -275,7 +298,7 @@ function RoleDrawer(props: { role?: Role }) {
               <div class="flex items-start gap-3 px-3 py-2.5">
                 <div class="pt-0.5">
                   <CheckboxControl
-                    label={PERMISSION_INFO[permission].label}
+                    label={permissionLabel(permission)}
                     checked={form.values().permissions.includes(permission)}
                     // Every role reads content; nobody grants what they don't hold.
                     disabled={permission === "content:read" || !holds(permission)}
@@ -283,13 +306,13 @@ function RoleDrawer(props: { role?: Role }) {
                   />
                 </div>
                 <div class="flex min-w-0 flex-col gap-0.5">
-                  <span class="text-sm">{PERMISSION_INFO[permission].label}</span>
+                  <span class="text-sm">{permissionLabel(permission)}</span>
                   <span class="text-xs text-muted">
                     {permission === "content:read"
-                      ? "Every role can read content."
+                      ? t("rolesSection.everyRoleCanReadContent")
                       : holds(permission)
-                        ? PERMISSION_INFO[permission].description
-                        : "You don't have this permission, so you can't give it."}
+                        ? permissionDescription(permission)
+                        : t("rolesSection.youDontHaveThisPermissionSo")}
                   </span>
                 </div>
               </div>
@@ -299,12 +322,12 @@ function RoleDrawer(props: { role?: Role }) {
       </fieldset>
       <Show when={form.values().permissions.includes("content:publish")}>
         <fieldset class="m-0 flex min-w-0 flex-col border-0 p-0">
-          <legend class="mb-2 p-0 text-[0.8125rem] font-medium">Publish to</legend>
+          <legend class="mb-2 p-0 text-[0.8125rem] font-medium">{t("common.publishTo")}</legend>
           <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
             <div class="flex items-start gap-3 px-3 py-2.5">
               <div class="pt-0.5">
                 <CheckboxControl
-                  label="Every stage"
+                  label={t("common.everyStage")}
                   checked={form.values().publishStages === null}
                   onCheckedChange={(checked) =>
                     form.setValue(
@@ -315,10 +338,9 @@ function RoleDrawer(props: { role?: Role }) {
                 />
               </div>
               <div class="flex min-w-0 flex-col gap-0.5">
-                <span class="text-sm">Every stage</span>
+                <span class="text-sm">{t("common.everyStage")}</span>
                 <span class="text-xs text-muted">
-                  Untick to limit publishing and unpublishing to some stages, e.g. QA but not
-                  Published.
+                  {t("rolesSection.untickToLimitPublishingAndUnpublishing")}
                 </span>
               </div>
             </div>
@@ -326,9 +348,9 @@ function RoleDrawer(props: { role?: Role }) {
               {(chosen) => (
                 <For each={publishableStages()}>
                   {(stage) => (
-                    <div class="flex items-center gap-3 px-3 py-2.5 pl-10">
+                    <div class="flex items-center gap-3 px-3 py-2.5 ps-10">
                       <CheckboxControl
-                        label={`Publish to ${stage.displayName}`}
+                        label={t("rolesSection.publishTo", { displayName: stage.displayName })}
                         checked={chosen().includes(stage.apiId)}
                         onCheckedChange={(checked) => {
                           const others = chosen().filter((apiId) => apiId !== stage.apiId);
@@ -342,7 +364,7 @@ function RoleDrawer(props: { role?: Role }) {
                         <StageDot color={stage.color} />
                         {stage.displayName}
                       </span>
-                      <span class="ml-auto font-mono text-xs text-muted">{stage.apiId}</span>
+                      <span class="ms-auto font-mono text-xs text-muted">{stage.apiId}</span>
                     </div>
                   )}
                 </For>

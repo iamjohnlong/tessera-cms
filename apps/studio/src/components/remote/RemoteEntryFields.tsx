@@ -20,6 +20,8 @@ import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -100,23 +102,32 @@ export function RemoteFieldCard(props: {
         <div class="flex min-h-9 items-center gap-2 border-b border-line px-3 py-1.5 text-xs text-muted">
           <Icon name="database" class="size-3.5 shrink-0" />
           <span class="min-w-0 flex-1 truncate">
-            <Show when={result()?.sourceName} fallback="Fetched from its remote source">
+            <Show
+              when={result()?.sourceName}
+              fallback={t("remoteEntryFields.fetchedFromItsRemoteSource")}
+            >
               {(name) => (
                 <>
-                  Fetched from <span class="font-medium text-ink">{name()}</span>
+                  <Trans
+                    message="remoteEntryFields.fetchedFrom"
+                    values={{ name: name() }}
+                    tags={{
+                      span: (children) => <span class="font-medium text-ink">{children}</span>,
+                    }}
+                  />
                 </>
               )}
             </Show>
             <Show when={result()?.outcome.cache}>{(cache) => <> · {cache()}</>}</Show>
           </span>
-          <Badge>Read-only</Badge>
+          <Badge>{t("common.readOnly")}</Badge>
           <Show when={props.entry}>
             {(entry) => (
               <IconButton
                 icon="history"
                 variant="ghost"
                 size="sm"
-                label={`Refresh ${props.field.displayName}`}
+                label={t("remoteEntryFields.refresh", { displayName: props.field.displayName })}
                 disabled={loading()}
                 onClick={() => void load(entry().id, true)}
               />
@@ -128,8 +139,9 @@ export function RemoteFieldCard(props: {
             when={props.entry}
             fallback={
               <p class="m-0 text-xs text-muted">
-                Save the entry to fetch {props.field.displayName} from its source. It's filled in
-                when the entry is read through the API.
+                {t("remoteEntryFields.saveTheEntryToFetchFrom", {
+                  displayName: props.field.displayName,
+                })}
               </p>
             }
           >
@@ -147,7 +159,7 @@ export function RemoteFieldCard(props: {
                   when={current().outcome.ok}
                   fallback={
                     <div role="alert" class="flex items-start gap-2 text-xs">
-                      <Badge tone="danger">{current().outcome.code ?? "Error"}</Badge>
+                      <Badge tone="danger">{current().outcome.code ?? t("common.error")}</Badge>
                       <span class="text-red-700 dark:text-red-300">
                         {current().outcome.message}
                       </span>
@@ -215,14 +227,18 @@ export function ExternalReferenceField(props: {
         locale: props.locale,
       });
       if (!found.record) {
-        toast("Couldn't refresh the label", { description: found.error ?? "Not found" });
+        toast(t("remoteEntryFields.couldntRefreshTheLabel"), {
+          description: found.error ?? t("remoteEntryFields.notFound"),
+        });
         return;
       }
       const title = found.record.title;
       setRefs(refs().map((item) => (item.id === reference.id ? { ...item, label: title } : item)));
-      toast("Label refreshed", { description: title });
+      toast(t("remoteEntryFields.labelRefreshed"), { description: title });
     } catch (error) {
-      toast("Couldn't refresh the label", { description: toAppError(error).message });
+      toast(t("remoteEntryFields.couldntRefreshTheLabel"), {
+        description: toAppError(error).message,
+      });
     } finally {
       setRefreshing(null);
     }
@@ -282,7 +298,9 @@ export function ExternalReferenceField(props: {
                         icon="history"
                         variant="ghost"
                         size="sm"
-                        label={`Refresh the label of ${reference.label ?? reference.id}`}
+                        label={t("remoteEntryFields.refreshTheLabelOf", {
+                          label: reference.label ?? reference.id,
+                        })}
                         disabled={refreshing() === reference.id}
                         onClick={() => void refresh(reference)}
                       />
@@ -291,7 +309,7 @@ export function ExternalReferenceField(props: {
                           icon="arrowUp"
                           variant="ghost"
                           size="sm"
-                          label="Move up"
+                          label={t("common.moveUp")}
                           disabled={index() === 0}
                           onClick={() => move(index(), -1)}
                         />
@@ -299,7 +317,7 @@ export function ExternalReferenceField(props: {
                           icon="arrowDown"
                           variant="ghost"
                           size="sm"
-                          label="Move down"
+                          label={t("common.moveDown")}
                           disabled={index() === refs().length - 1}
                           onClick={() => move(index(), 1)}
                         />
@@ -309,7 +327,9 @@ export function ExternalReferenceField(props: {
                       icon="x"
                       variant="ghost"
                       size="sm"
-                      label={`Remove ${reference.label ?? reference.id}`}
+                      label={t("remoteEntryFields.remove", {
+                        label: reference.label ?? reference.id,
+                      })}
                       onClick={() => setRefs(refs().filter((_, i) => i !== index()))}
                     />
                   </li>
@@ -326,10 +346,14 @@ export function ExternalReferenceField(props: {
           >
             <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
               <Icon name="search" class="size-3.5" />
-              {props.field.list ? "Add record" : "Choose record"}
+              {props.field.list
+                ? t("remoteEntryFields.addRecord")
+                : t("remoteEntryFields.chooseRecord")}
             </Button>
             <Show when={refs().length === 0}>
-              <span class="ml-auto text-xs text-muted">Nothing picked yet</span>
+              <span class="ms-auto text-xs text-muted">
+                {t("remoteEntryFields.nothingPickedYet")}
+              </span>
             </Show>
           </div>
         </Show>
@@ -407,21 +431,25 @@ function RecordPicker(props: {
   return (
     <div class="flex max-h-[80dvh] flex-col">
       <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
-        <DialogTitle class="text-base font-semibold">Choose {props.field.displayName}</DialogTitle>
+        <DialogTitle class="text-base font-semibold">
+          {t("remoteEntryFields.choose", { displayName: props.field.displayName })}
+        </DialogTitle>
         <DialogDescription class="text-[0.8125rem] text-muted">
-          Search {props.field.config?.remoteType ?? "records"} in the remote source.
+          {t("remoteEntryFields.searchInTheRemoteSource", {
+            remoteType: props.field.config?.remoteType ?? t("remoteEntryFields.records"),
+          })}
         </DialogDescription>
       </header>
       <div class="relative mx-5 mb-3">
         <Icon
           name="search"
-          class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
+          class="pointer-events-none absolute top-1/2 start-2.5 size-4 -translate-y-1/2 text-muted"
         />
         <Input
           type="search"
-          aria-label="Search records"
-          placeholder="Search…"
-          class="w-full pl-8"
+          aria-label={t("remoteEntryFields.searchRecords")}
+          placeholder={t("remoteEntryFields.search")}
+          class="w-full ps-8"
           value={text()}
           onValueChange={setText}
         />
@@ -447,19 +475,26 @@ function RecordPicker(props: {
             fallback={
               <EmptyState
                 icon="search"
-                title="No records found"
-                description={text() ? "Try another search." : "The source returned no records."}
+                title={t("remoteEntryFields.noRecordsFound")}
+                description={
+                  text()
+                    ? t("remoteEntryFields.tryAnotherSearch")
+                    : t("remoteEntryFields.theSourceReturnedNoRecords")
+                }
               />
             }
           >
-            <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Records">
+            <ul
+              class="m-0 flex list-none flex-col divide-y divide-line p-0"
+              aria-label={t("remoteEntryFields.records2")}
+            >
               <For each={available()}>
                 {(record) => (
                   <li>
                     <button
                       type="button"
                       onClick={() => props.onPick(record)}
-                      class="flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm transition-colors hover:bg-canvas"
+                      class="flex w-full items-center gap-3 px-5 py-2.5 text-start text-sm transition-colors hover:bg-canvas"
                     >
                       <Show
                         when={record.image}
@@ -491,7 +526,7 @@ function RecordPicker(props: {
         </Show>
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
       </footer>
     </div>
   );

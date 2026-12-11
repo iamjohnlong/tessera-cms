@@ -16,6 +16,8 @@ import { AliasesCard } from "~/components/environments/AliasesCard";
 import { EnvironmentsCard } from "~/components/environments/EnvironmentsCard";
 import { CloneStatusCard } from "~/components/projects/CloneProgress";
 import { CopyProjectCard } from "~/components/projects/CopyProjectCard";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -29,34 +31,42 @@ export function GeneralSection() {
   return (
     <SettingsSection
       id="general"
-      title="General"
-      description="The project's identity and its environments. Locales, previews, tokens and webhooks belong to one environment; members and roles to the whole project."
+      title={t("generalSection.general")}
+      description={t("generalSection.theProjectsIdentityAndItsEnvironments")}
     >
-      <Card title="Project" flush>
+      <Card title={t("common.project")} flush>
         <dl class="m-0 divide-y divide-line">
-          <DetailRow label="Name">
+          <DetailRow label={t("common.name")}>
             <span class="min-w-0 truncate font-medium" title={project().name}>
               {project().name}
             </span>
           </DetailRow>
-          <DetailRow label="Slug">
+          <DetailRow label={t("common.slug")}>
             <Mono class="min-w-0 truncate" title={project().slug}>
               {project().slug}
             </Mono>
-            <CopyButton value={project().slug} label="Copy the project slug" copied="Slug copied" />
+            <CopyButton
+              value={project().slug}
+              label={t("generalSection.copyTheProjectSlug")}
+              copied={t("generalSection.slugCopied")}
+            />
           </DetailRow>
           <Show when={project().description}>
             {(description) => (
-              <DetailRow label="Description">
+              <DetailRow label={t("common.description")}>
                 <span class="text-muted">{description()}</span>
               </DetailRow>
             )}
           </Show>
-          <DetailRow label="Project ID">
+          <DetailRow label={t("generalSection.projectId")}>
             <Mono class="min-w-0 truncate" title={project()._id}>
               {project()._id}
             </Mono>
-            <CopyButton value={project()._id} label="Copy the project ID" copied="ID copied" />
+            <CopyButton
+              value={project()._id}
+              label={t("generalSection.copyTheProjectId")}
+              copied={t("generalSection.idCopied")}
+            />
           </DetailRow>
         </dl>
       </Card>
@@ -90,38 +100,45 @@ function DangerZone() {
           id="danger-heading"
           class="text-[0.9375rem] font-semibold text-red-700 dark:text-red-400"
         >
-          Danger zone
+          {t("generalSection.dangerZone")}
         </h3>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
         <div class="flex min-w-0 flex-col gap-0.5">
-          <p class="text-sm font-medium">Delete this project</p>
+          <p class="text-sm font-medium">{t("generalSection.deleteThisProject")}</p>
           <p class="text-[0.8125rem] text-muted">
-            Removes its schema, content, versions and members for everyone. This can't be undone.
+            {t("generalSection.removesItsSchemaContentVersionsAnd")}
           </p>
         </div>
         <AlertDialog
-          pendingAnnouncement="Deleting project"
+          pendingAnnouncement={t("generalSection.deletingProject")}
           onOpenChange={(open, details) => {
             if (open) setConfirmSlug("");
             if (!open && details.reason === "action") void navigate({ to: "/projects" });
           }}
         >
-          <AlertDialogTrigger data-variant="destructive">Delete project</AlertDialogTrigger>
+          <AlertDialogTrigger data-variant="destructive">
+            {t("generalSection.deleteProject")}
+          </AlertDialogTrigger>
           <AlertDialogBackdrop />
           <AlertDialogContent class="w-full max-w-md">
             <div class="flex flex-col gap-4">
               <div class="flex flex-col gap-1.5">
                 <AlertDialogTitle class="text-base font-semibold">
-                  Delete {project().name}?
+                  {t("generalSection.delete", { name: project().name })}
                 </AlertDialogTitle>
                 <AlertDialogDescription class="text-[0.8125rem] text-muted">
-                  This can't be undone. Type{" "}
-                  <span class="font-mono text-ink">{project().slug}</span> to confirm.
+                  <Trans
+                    message="generalSection.thisCantBeUndoneTypeTo"
+                    values={{ slug: project().slug }}
+                    tags={{
+                      span: (children) => <span class="font-mono text-ink">{children}</span>,
+                    }}
+                  />
                 </AlertDialogDescription>
               </div>
               <TextField
-                label="Project slug"
+                label={t("generalSection.projectSlug")}
                 value={confirmSlug()}
                 onValueChange={setConfirmSlug}
               />
@@ -132,7 +149,7 @@ function DangerZone() {
                 action={async () => {
                   try {
                     await removeProject({ projectId: project()._id, confirmSlug: confirmSlug() });
-                    toast("Project deleted", { description: project().name });
+                    toast(t("generalSection.projectDeleted"), { description: project().name });
                   } catch (error) {
                     throw new Error(toAppError(error).message);
                   }
@@ -145,8 +162,12 @@ function DangerZone() {
                       </p>
                     </Show>
                     <div class="flex justify-end gap-2">
-                      <AlertDialogClose>Cancel</AlertDialogClose>
-                      <button {...props}>{state.pending ? "Deleting…" : "Delete project"}</button>
+                      <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
+                      <button {...props}>
+                        {state.pending
+                          ? t("generalSection.deleting")
+                          : t("generalSection.deleteProject")}
+                      </button>
                     </div>
                   </div>
                 )}

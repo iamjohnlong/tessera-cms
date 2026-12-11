@@ -17,17 +17,43 @@ import {
 import { createSignal, For, Loading, Show } from "solid-js";
 import { z } from "zod";
 import { TaskRow, TaskSheet } from "~/components/collaboration/tasks";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
 const VIEWS = [
-  { value: "mine", label: "My tasks" },
-  { value: "all", label: "All" },
-  { value: "overdue", label: "Overdue" },
+  {
+    value: "mine",
+    get label() {
+      return t("common.myTasks");
+    },
+  },
+  {
+    value: "all",
+    get label() {
+      return t("tasks.all");
+    },
+  },
+  {
+    value: "overdue",
+    get label() {
+      return t("tasks.overdue");
+    },
+  },
 ] as const;
 const STATUSES = [
-  { value: "open", label: "Open" },
-  { value: "done", label: "Done" },
+  {
+    value: "open",
+    get label() {
+      return t("common.open");
+    },
+  },
+  {
+    value: "done",
+    get label() {
+      return t("common.done");
+    },
+  },
 ] as const;
 
 const searchSchema = z.object({
@@ -72,13 +98,13 @@ function TasksPage() {
   return (
     <Page width="default">
       <PageHeader
-        title="Tasks"
-        description="To-dos on entries and the project, with who has them and when they're due."
+        title={t("common.tasks")}
+        description={t("tasks.toDosOnEntriesAndThe")}
         actions={
           <Show when={workspace().permissions.includes("content:update")}>
             <Button variant="solid" onClick={() => setCreating(true)}>
               <Icon name="plus" />
-              New task
+              {t("tasks.newTask")}
             </Button>
             <TaskSheet open={creating()} onOpenChange={setCreating} />
           </Show>
@@ -87,11 +113,11 @@ function TasksPage() {
       <Card flush>
         <div
           role="toolbar"
-          aria-label="Task filters"
+          aria-label={t("tasks.taskFilters")}
           class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5"
         >
           <SegmentedControl<(typeof VIEWS)[number]["value"]>
-            aria-label="Show"
+            aria-label={t("common.show")}
             value={view()}
             onValueChange={(value) => value && setSearch({ view: value })}
             class="text-[0.8125rem]"
@@ -105,7 +131,7 @@ function TasksPage() {
           </SegmentedControl>
           <Show when={view() !== "overdue"}>
             <SegmentedControl<(typeof STATUSES)[number]["value"]>
-              aria-label="Status"
+              aria-label={t("common.status")}
               value={status()}
               onValueChange={(value) => value && setSearch({ status: value })}
               class="text-[0.8125rem]"
@@ -118,7 +144,7 @@ function TasksPage() {
               </For>
             </SegmentedControl>
           </Show>
-          <div class="ml-auto flex flex-wrap items-center gap-2">
+          <div class="ms-auto flex flex-wrap items-center gap-2">
             <Show when={view() !== "mine"}>
               <Loading fallback={<Skeleton class="h-8 w-32" />}>
                 <Select<string>
@@ -127,18 +153,18 @@ function TasksPage() {
                     setSearch({ assignee: typeof value === "string" && value ? value : undefined })
                   }
                   itemToLabel={(value) =>
-                    members.data.find((person) => person.id === value)?.name ?? "Anyone"
+                    members.data.find((person) => person.id === value)?.name ?? t("common.anyone")
                   }
                 >
                   <SelectTrigger
-                    aria-label="Assignee"
+                    aria-label={t("tasks.assignee")}
                     class="h-8 min-w-32 gap-1.5 px-2.5 text-[0.8125rem]"
                   >
                     <Icon name="users" class="size-3.5 shrink-0 text-muted" />
                     <SelectValue class="flex-1 truncate text-start" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Anyone</SelectItem>
+                    <SelectItem value="">{t("common.anyone")}</SelectItem>
                     <For each={members.data}>
                       {(person) => <SelectItem value={person.id}>{person.name}</SelectItem>}
                     </For>
@@ -152,18 +178,18 @@ function TasksPage() {
                 setSearch({ model: typeof value === "string" && value ? value : undefined })
               }
               itemToLabel={(value) =>
-                models().find((model) => model.apiId === value)?.displayName ?? "Any model"
+                models().find((model) => model.apiId === value)?.displayName ?? t("tasks.anyModel")
               }
             >
               <SelectTrigger
-                aria-label="Model"
+                aria-label={t("common.model")}
                 class="h-8 min-w-32 gap-1.5 px-2.5 text-[0.8125rem]"
               >
                 <Icon name="fileText" class="size-3.5 shrink-0 text-muted" />
                 <SelectValue class="flex-1 truncate text-start" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Any model</SelectItem>
+                <SelectItem value="">{t("tasks.anyModel")}</SelectItem>
                 <For each={models()}>
                   {(model) => <SelectItem value={model.apiId}>{model.displayName}</SelectItem>}
                 </For>
@@ -180,7 +206,7 @@ function TasksPage() {
             </div>
           }
         >
-          <ul class="m-0 list-none divide-y divide-line p-0" aria-label="Tasks">
+          <ul class="m-0 list-none divide-y divide-line p-0" aria-label={t("common.tasks")}>
             <For
               each={tasks.data}
               keyed={(task) => task._id}
@@ -190,14 +216,14 @@ function TasksPage() {
                     icon="circleCheck"
                     title={
                       view() === "overdue"
-                        ? "Nothing overdue"
+                        ? t("tasks.nothingOverdue")
                         : status() === "done"
-                          ? "Nothing done yet"
+                          ? t("tasks.nothingDoneYet")
                           : view() === "mine"
-                            ? "Nothing assigned to you"
-                            : "No open tasks"
+                            ? t("tasks.nothingAssignedToYou")
+                            : t("tasks.noOpenTasks")
                     }
-                    description="Add tasks from an entry's Tasks card, from a comment, or with New task."
+                    description={t("tasks.addTasksFromAnEntrysTasks")}
                   />
                 </li>
               }

@@ -16,6 +16,7 @@ import {
 import { createSignal, For, Loading, Show } from "solid-js";
 import { RunAgentDialog } from "~/components/agents/RunAgentDialog";
 import { formatTokens, RunStatusBadge, TRIGGER_LABELS } from "~/components/agents/shared";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 
@@ -37,12 +38,14 @@ function SuggestionsPage() {
   return (
     <Page width="wide">
       <PageHeader
-        title="Suggestions"
-        description="What AI agents propose for your content. Nothing changes until someone approves it, field by field."
+        title={t("common.suggestions")}
+        description={t("suggestions.whatAiAgentsProposeForYour")}
         meta={
           <Loading fallback={null}>
             <Show when={waiting() > 0}>
-              <span class="text-[0.8125rem] text-muted">{waiting()} waiting for review</span>
+              <span class="text-[0.8125rem] text-muted">
+                {t("suggestions.waitingForReview", { waiting: waiting() })}
+              </span>
             </Show>
           </Loading>
         }
@@ -60,13 +63,13 @@ function SuggestionsPage() {
                 )}
               >
                 <Icon name="settings" />
-                Agents
+                {t("suggestions.agents")}
               </Button>
             </Show>
             <Show when={canRun()}>
               <Button variant="solid" onClick={() => setRunning(true)}>
                 <Icon name="sparkles" />
-                Run agent
+                {t("suggestions.runAgent")}
               </Button>
             </Show>
           </>
@@ -79,13 +82,13 @@ function SuggestionsPage() {
             fallback={
               <EmptyState
                 icon="sparkles"
-                title="No agent runs yet"
-                description="Run an agent on entries from here, the content list or an entry's ⋯ menu. Its suggestions wait here for review."
+                title={t("suggestions.noAgentRunsYet")}
+                description={t("suggestions.runAnAgentOnEntriesFrom")}
                 action={
                   <Show when={canRun()}>
                     <Button size="sm" onClick={() => setRunning(true)}>
                       <Icon name="sparkles" />
-                      Run agent
+                      {t("suggestions.runAgent")}
                     </Button>
                   </Show>
                 }
@@ -93,19 +96,21 @@ function SuggestionsPage() {
             }
           >
             <div class={tableClasses.scroller}>
-              <table class={tableClasses.table} aria-label="Agent runs">
+              <table class={tableClasses.table} aria-label={t("suggestions.agentRuns")}>
                 <thead class={tableClasses.head}>
                   <tr>
-                    <th class={tableClasses.headCell}>Run</th>
-                    <th class={tableClasses.headCell}>Status</th>
-                    <th class={`${tableClasses.headCell} text-right`}>To review</th>
+                    <th class={tableClasses.headCell}>{t("suggestions.run")}</th>
+                    <th class={tableClasses.headCell}>{t("common.status")}</th>
+                    <th class={`${tableClasses.headCell} text-end`}>{t("suggestions.toReview")}</th>
                     <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
-                      Started by
+                      {t("suggestions.startedBy")}
                     </th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg} text-right`}>
-                      Tokens
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.lg} text-end`}>
+                      {t("common.tokens")}
                     </th>
-                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Started</th>
+                    <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                      {t("common.started")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -130,7 +135,7 @@ function SuggestionsPage() {
                               {TRIGGER_LABELS[run.trigger]} · {run.scope}
                             </span>
                             <span class="text-xs text-muted @2xl/table:hidden">
-                              {run.startedByName ?? "Unknown user"} ·{" "}
+                              {run.startedByName ?? t("common.unknownUser")} ·{" "}
                               <RelativeTime time={run._creationTime} />
                             </span>
                           </div>
@@ -145,9 +150,7 @@ function SuggestionsPage() {
                             </Show>
                           </div>
                         </td>
-                        <td
-                          class={`${tableClasses.cell} text-right whitespace-nowrap tabular-nums`}
-                        >
+                        <td class={`${tableClasses.cell} text-end whitespace-nowrap tabular-nums`}>
                           <Show when={run.pending > 0} fallback={<span class="text-muted">—</span>}>
                             <span class="font-medium">{run.pending}</span>
                           </Show>
@@ -155,11 +158,11 @@ function SuggestionsPage() {
                         <td class={`${tableClasses.cell} ${tableClasses.hideBelow.md}`}>
                           <span class="flex items-center gap-2 text-[0.8125rem] whitespace-nowrap">
                             <Avatar name={run.startedByName ?? "?"} size="xs" />
-                            {run.startedByName ?? "Unknown user"}
+                            {run.startedByName ?? t("common.unknownUser")}
                           </span>
                         </td>
                         <td
-                          class={`${tableClasses.cell} ${tableClasses.hideBelow.lg} text-right text-xs text-muted tabular-nums`}
+                          class={`${tableClasses.cell} ${tableClasses.hideBelow.lg} text-end text-xs text-muted tabular-nums`}
                         >
                           {run.usage.calls > 0
                             ? formatTokens(run.usage.inputTokens + run.usage.outputTokens)

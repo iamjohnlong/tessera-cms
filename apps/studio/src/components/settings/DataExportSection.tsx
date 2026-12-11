@@ -18,6 +18,8 @@ import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { locale, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import type { FormErrors } from "~/lib/form";
@@ -34,16 +36,51 @@ import {
 } from "./parts";
 
 const INTERVALS = [
-  { value: "15", label: "Every 15 minutes" },
-  { value: "60", label: "Every hour" },
-  { value: "360", label: "Every 6 hours" },
-  { value: "1440", label: "Every day" },
+  {
+    value: "15",
+    get label() {
+      return t("dataExportSection.every15Minutes");
+    },
+  },
+  {
+    value: "60",
+    get label() {
+      return t("dataExportSection.everyHour");
+    },
+  },
+  {
+    value: "360",
+    get label() {
+      return t("dataExportSection.every6Hours");
+    },
+  },
+  {
+    value: "1440",
+    get label() {
+      return t("dataExportSection.everyDay");
+    },
+  },
 ];
 
 const RUN_STATUS: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = {
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  running: { label: "Running", tone: "neutral" },
+  done: {
+    get label() {
+      return t("common.done");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
+  running: {
+    get label() {
+      return t("common.running");
+    },
+    tone: "neutral",
+  },
 };
 
 interface Draft {
@@ -107,61 +144,69 @@ export function DataExportSection() {
   const start = async (kind: "snapshot" | "incremental") => {
     try {
       const started = await runNow({ projectId: projectId(), kind });
-      toast(started > 0 ? "Export started" : "An export is already running", {
-        description:
-          kind === "snapshot"
-            ? "A full snapshot of each environment."
-            : "The changes since the last run.",
-      });
+      toast(
+        started > 0
+          ? t("dataExportSection.exportStarted")
+          : t("dataExportSection.anExportIsAlreadyRunning"),
+        {
+          description:
+            kind === "snapshot"
+              ? t("dataExportSection.aFullSnapshotOfEachEnvironment")
+              : t("dataExportSection.theChangesSinceTheLastRun"),
+        },
+      );
     } catch (error) {
-      toast("Couldn't start the export", { description: toAppError(error).message });
+      toast(t("dataExportSection.couldntStartTheExport"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   const onDelete = async () => {
     const confirmed = await confirm({
-      title: "Delete the data export?",
-      description:
-        "Runs stop and the settings and run history are deleted. Files already in the bucket stay.",
-      action: "Delete export",
+      title: t("dataExportSection.deleteTheDataExport"),
+      description: t("dataExportSection.runsStopAndTheSettingsAnd"),
+      action: t("dataExportSection.deleteExport"),
     });
     if (!confirmed) return;
     try {
       await remove({ projectId: projectId() });
-      toast("Data export deleted");
+      toast(t("dataExportSection.dataExportDeleted"));
     } catch (error) {
-      toast("Couldn't delete the export", { description: toAppError(error).message });
+      toast(t("dataExportSection.couldntDeleteTheExport"), {
+        description: toAppError(error).message,
+      });
     }
   };
 
   return (
     <SettingsSection
       id="data-export"
-      title="Data export"
-      description="Copies this project's content to S3, R2 or MinIO as JSON Lines your warehouse can load: a full snapshot per environment, then the changes on a schedule. Rows are flattened by field apiId."
+      title={t("dataExportSection.dataExport")}
+      description={t("dataExportSection.copiesThisProjectsContentToS3")}
       actions={
         <Show when={canWrite()} fallback={<ViewOnlyBadge permission="settings:write" />}>
           <Show when={status.data?.settings}>
             <Button onClick={() => void start("incremental")}>
               <Icon name="upload" class="size-4" />
-              Export changes now
+              {t("dataExportSection.exportChangesNow")}
             </Button>
-            <RowMenu label="More export actions">
+            <RowMenu label={t("dataExportSection.moreExportActions")}>
               <MenuItem onSelect={() => void start("snapshot")}>
                 <MenuItemIcon>
                   <Icon name="database" class="size-4" />
                 </MenuItemIcon>
-                Export a full snapshot
+                {t("dataExportSection.exportAFullSnapshot")}
               </MenuItem>
               <MenuItem
                 destructive
-                data-agent-confirm="Deletes the export's settings and run history"
+                data-agent-confirm={t("dataExportSection.deletesTheExportsSettingsAndRun")}
                 onSelect={() => void onDelete()}
               >
                 <MenuItemIcon>
                   <Icon name="trash" class="size-4" />
                 </MenuItemIcon>
-                Delete export
+                {t("dataExportSection.deleteExport")}
               </MenuItem>
             </RowMenu>
           </Show>
@@ -246,8 +291,8 @@ function ExportForm(props: {
         stages: value.stages,
       });
       patch({ secretAccessKey: "" });
-      toast("Saved the data export", {
-        description: props.saved ? undefined : "The first run, a full snapshot, starts shortly.",
+      toast(t("dataExportSection.savedTheDataExport"), {
+        description: props.saved ? undefined : t("dataExportSection.theFirstRunAFullSnapshot"),
       });
     } catch (cause) {
       const appError = toAppError(cause);
@@ -263,11 +308,18 @@ function ExportForm(props: {
     setTesting(true);
     try {
       const result = await testConnection({ projectId: workspace().project._id });
-      toast(result.ok ? "Connected" : "Couldn't write to the bucket", {
-        description: result.message,
-      });
+      toast(
+        result.ok
+          ? t("dataExportSection.connected")
+          : t("dataExportSection.couldntWriteToTheBucket"),
+        {
+          description: result.message,
+        },
+      );
     } catch (cause) {
-      toast("Couldn't test the connection", { description: toAppError(cause).message });
+      toast(t("dataExportSection.couldntTestTheConnection"), {
+        description: toAppError(cause).message,
+      });
     } finally {
       setTesting(false);
     }
@@ -276,60 +328,62 @@ function ExportForm(props: {
   return (
     <form
       class="flex flex-col gap-5"
-      aria-label="Data export settings"
+      aria-label={t("dataExportSection.dataExportSettings")}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
       <Card
-        title="Bucket"
-        description="Any S3-compatible storage. Tessera signs its own requests (SigV4); give it a key that can only write to this bucket and prefix."
+        title={t("dataExportSection.bucket")}
+        description={t("dataExportSection.anyS3CompatibleStorageTesseraSigns")}
       >
         <div class="flex flex-col gap-5">
           <Show when={!props.canSealSecrets}>
             <p class="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
-              Set the <Mono>TESSERA_ENCRYPTION_KEY</Mono> deployment variable (32+ random
-              characters) before storing the secret key.
+              <Trans
+                message="dataExportSection.setTheTesseraEncryptionKeyDeployment"
+                tags={{ mono: (children) => <Mono>{children}</Mono> }}
+              />
             </p>
           </Show>
           <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
             <TextField
-              label="Endpoint"
+              label={t("common.endpoint")}
               type="url"
               placeholder="https://s3.eu-west-1.amazonaws.com"
-              description="R2: https://<account>.r2.cloudflarestorage.com. MinIO: its API URL."
+              description={t("dataExportSection.r2HttpsR2CloudflarestorageComMinio")}
               disabled={!props.canWrite}
               error={fieldErrors().endpoint}
               value={draft().endpoint}
               onValueChange={(endpoint) => patch({ endpoint })}
             />
             <TextField
-              label="Region"
+              label={t("dataExportSection.region")}
               placeholder="us-east-1"
-              description="R2 uses auto."
+              description={t("dataExportSection.r2UsesAuto")}
               disabled={!props.canWrite}
               error={fieldErrors().region}
               value={draft().region}
               onValueChange={(region) => patch({ region })}
             />
             <TextField
-              label="Bucket"
+              label={t("dataExportSection.bucket")}
               disabled={!props.canWrite}
               error={fieldErrors().bucket}
               value={draft().bucket}
               onValueChange={(bucket) => patch({ bucket })}
             />
             <TextField
-              label="Key prefix"
-              description="Files go under <prefix>/<project>/<environment>/."
+              label={t("dataExportSection.keyPrefix")}
+              description={t("dataExportSection.filesGoUnder")}
               disabled={!props.canWrite}
               error={fieldErrors().prefix}
               value={draft().prefix}
               onValueChange={(prefix) => patch({ prefix })}
             />
             <TextField
-              label="Access key ID"
+              label={t("dataExportSection.accessKeyId")}
               autocomplete="off"
               disabled={!props.canWrite}
               error={fieldErrors().accessKeyId}
@@ -337,11 +391,11 @@ function ExportForm(props: {
               onValueChange={(accessKeyId) => patch({ accessKeyId })}
             />
             <PasswordField
-              label="Secret access key"
+              label={t("dataExportSection.secretAccessKey")}
               description={
                 props.saved?.hasSecret
-                  ? "Stored sealed; type a new one to replace it."
-                  : "Stored sealed; never shown again."
+                  ? t("dataExportSection.storedSealedTypeANewOne")
+                  : t("dataExportSection.storedSealedNeverShownAgain")
               }
               autocomplete="new-password"
               disabled={!props.canWrite}
@@ -351,8 +405,8 @@ function ExportForm(props: {
             />
           </div>
           <SwitchField
-            label="Path-style URLs"
-            description="endpoint/bucket/key, as MinIO and R2 expect. Off: bucket.endpoint/key (AWS)."
+            label={t("dataExportSection.pathStyleUrls")}
+            description={t("dataExportSection.endpointBucketKeyAsMinioAnd")}
             disabled={!props.canWrite}
             checked={draft().pathStyle}
             onCheckedChange={(pathStyle) => patch({ pathStyle })}
@@ -361,20 +415,20 @@ function ExportForm(props: {
       </Card>
 
       <Card
-        title="What and when"
-        description="Each run writes only what changed since the last one."
+        title={t("dataExportSection.whatAndWhen")}
+        description={t("dataExportSection.eachRunWritesOnlyWhatChanged")}
       >
         <div class="flex flex-col gap-5">
           <SwitchField
-            label="Export on a schedule"
-            description="Off: runs only when you start them."
+            label={t("dataExportSection.exportOnASchedule")}
+            description={t("dataExportSection.offRunsOnlyWhenYouStart")}
             disabled={!props.canWrite}
             checked={draft().enabled}
             onCheckedChange={(enabled) => patch({ enabled })}
           />
           <div class="grid gap-x-6 gap-y-4 md:grid-cols-3">
             <SelectField
-              label="Interval"
+              label={t("dataExportSection.interval")}
               options={INTERVALS}
               disabled={!props.canWrite || !draft().enabled}
               error={fieldErrors().intervalMinutes}
@@ -382,7 +436,7 @@ function ExportForm(props: {
               onValueChange={(value) => patch({ intervalMinutes: value ?? "60" })}
             />
             <MultiSelectField
-              label="Environments"
+              label={t("common.environments")}
               options={props.environments.map((environment) => ({
                 value: environment.id,
                 label: environment.name,
@@ -393,7 +447,7 @@ function ExportForm(props: {
               onValueChange={(environmentIds) => patch({ environmentIds })}
             />
             <MultiSelectField
-              label="Stages"
+              label={t("common.stages")}
               options={stageOptions()}
               disabled={!props.canWrite}
               error={fieldErrors().stages}
@@ -408,19 +462,19 @@ function ExportForm(props: {
       <Show when={props.canWrite}>
         <div class="flex items-center justify-end gap-3">
           <Show when={dirty()}>
-            <span class="text-xs text-muted">Unsaved changes</span>
+            <span class="text-xs text-muted">{t("common.unsavedChanges")}</span>
             <Button variant="ghost" onClick={() => setDraft(initial())}>
-              Discard
+              {t("common.discard")}
             </Button>
           </Show>
           <Show when={props.saved}>
             <Button onClick={() => void test()} disabled={testing() || dirty()}>
               <Icon name="send" class="size-4" />
-              Test connection
+              {t("dataExportSection.testConnection")}
             </Button>
           </Show>
           <Button type="submit" variant="solid" disabled={saving() || !dirty()}>
-            Save data export
+            {t("dataExportSection.saveDataExport")}
           </Button>
         </div>
       </Show>
@@ -460,8 +514,11 @@ function ExportStatus(props: {
 
   return (
     <>
-      <Card title="Environments" flush>
-        <ul class="m-0 list-none divide-y divide-line p-0" aria-label="Exported environments">
+      <Card title={t("common.environments")} flush>
+        <ul
+          class="m-0 list-none divide-y divide-line p-0"
+          aria-label={t("dataExportSection.exportedEnvironments")}
+        >
           <For each={props.states}>
             {(state) => (
               <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
@@ -472,19 +529,25 @@ function ExportStatus(props: {
                   </Mono>
                 </span>
                 <span class="text-xs text-muted">
-                  <Show when={state.lastSnapshotAt} fallback="No snapshot yet">
+                  <Show when={state.lastSnapshotAt} fallback={t("dataExportSection.noSnapshotYet")}>
                     {(at) => (
                       <>
-                        Snapshot <RelativeTime time={at()} />
+                        <Trans
+                          message="dataExportSection.snapshot"
+                          values={{ relativeTime: <RelativeTime time={at()} /> }}
+                        />
                       </>
                     )}
                   </Show>
                 </span>
                 <span class="text-xs text-muted">
-                  <Show when={state.lastSuccessAt} fallback="Never exported">
+                  <Show when={state.lastSuccessAt} fallback={t("dataExportSection.neverExported")}>
                     {(at) => (
                       <>
-                        Last export <RelativeTime time={at()} />
+                        <Trans
+                          message="dataExportSection.lastExport"
+                          values={{ relativeTime: <RelativeTime time={at()} /> }}
+                        />
                       </>
                     )}
                   </Show>
@@ -492,7 +555,7 @@ function ExportStatus(props: {
                 <Show when={state.running}>
                   <Badge>
                     <Icon name="clock" class="size-3" />
-                    Running
+                    {t("common.running")}
                   </Badge>
                 </Show>
               </li>
@@ -500,32 +563,36 @@ function ExportStatus(props: {
           </For>
         </ul>
       </Card>
-      <Card title="Recent runs" flush>
+      <Card title={t("dataExportSection.recentRuns")} flush>
         <Show
           when={props.runs.length > 0}
           fallback={
             <EmptyState
               icon="database"
-              title="No runs yet"
+              title={t("dataExportSection.noRunsYet")}
               description={
                 props.scheduled
-                  ? "The first run, a full snapshot, starts within a few minutes."
-                  : "Scheduled exports are off: start the first run, a full snapshot, with Export changes now."
+                  ? t("dataExportSection.theFirstRunAFullSnapshot2")
+                  : t("dataExportSection.scheduledExportsAreOffStartThe")
               }
             />
           }
         >
           <div class={tableClasses.scroller}>
-            <table class={tableClasses.table} aria-label="Recent export runs">
+            <table class={tableClasses.table} aria-label={t("dataExportSection.recentExportRuns")}>
               <thead class={tableClasses.head}>
                 <tr>
-                  <th class={tableClasses.headCell}>Started</th>
+                  <th class={tableClasses.headCell}>{t("common.started")}</th>
                   <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
-                    Environment
+                    {t("common.environment")}
                   </th>
-                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>Kind</th>
-                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Rows</th>
-                  <th class={tableClasses.headCell}>Status</th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.sm}`}>
+                    {t("common.kind")}
+                  </th>
+                  <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                    {t("dataExportSection.rows")}
+                  </th>
+                  <th class={tableClasses.headCell}>{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -543,13 +610,17 @@ function ExportStatus(props: {
                       <td
                         class={`${tableClasses.cell} whitespace-nowrap ${tableClasses.hideBelow.sm}`}
                       >
-                        {run.kind === "snapshot" ? "Snapshot" : "Changes"}
+                        {run.kind === "snapshot"
+                          ? t("dataExportSection.snapshot2")
+                          : t("dataExportSection.changes")}
                       </td>
                       <td
                         class={`${tableClasses.cell} whitespace-nowrap text-muted tabular-nums ${tableClasses.hideBelow.md}`}
                       >
-                        {run.rows.toLocaleString()} in {run.files}{" "}
-                        {run.files === 1 ? "file" : "files"}
+                        {t("dataExportSection.in", {
+                          rows: run.rows.toLocaleString(locale()),
+                          files: run.files,
+                        })}
                       </td>
                       <td class={`${tableClasses.cell} max-w-0 w-full`}>
                         <span class="flex min-w-0 items-center gap-2">

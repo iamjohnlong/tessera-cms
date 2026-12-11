@@ -10,6 +10,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -19,9 +20,16 @@ const HOUR = 60 * 60 * 1000;
 
 /** Quick picks for the time, computed in the person's own time zone. */
 const PRESETS: { label: string; at: () => Date }[] = [
-  { label: "In 1 hour", at: () => new Date(Math.ceil((Date.now() + HOUR) / 300_000) * 300_000) },
   {
-    label: "Tomorrow, 9:00",
+    get label() {
+      return t("scheduleDialog.in1Hour");
+    },
+    at: () => new Date(Math.ceil((Date.now() + HOUR) / 300_000) * 300_000),
+  },
+  {
+    get label() {
+      return t("scheduleDialog.tomorrow900");
+    },
     at: () => {
       const date = new Date();
       date.setDate(date.getDate() + 1);
@@ -30,7 +38,9 @@ const PRESETS: { label: string; at: () => Date }[] = [
     },
   },
   {
-    label: "Next Monday, 9:00",
+    get label() {
+      return t("scheduleDialog.nextMonday900");
+    },
     at: () => {
       const date = new Date();
       date.setDate(date.getDate() + ((8 - date.getDay()) % 7 || 7));
@@ -90,7 +100,7 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
     const value = when();
     const runAt = value ? Date.parse(value) : Number.NaN;
     if (Number.isNaN(runAt)) {
-      setError("Choose a date and time");
+      setError(t("scheduleDialog.chooseADateAndTime"));
       return;
     }
     setBusy(true);
@@ -112,9 +122,14 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
           timezone: localTimeZone,
         });
       }
-      toast(props.reschedule ? "Rescheduled" : `Scheduled to ${verb()}`, {
-        description: formatWhen(runAt),
-      });
+      toast(
+        props.reschedule
+          ? t("scheduleDialog.rescheduled")
+          : t("scheduleDialog.scheduledTo", { verb: verb() }),
+        {
+          description: formatWhen(runAt),
+        },
+      );
       props.onOpenChange(false);
     } catch (caught) {
       setError(toAppError(caught).message);
@@ -133,20 +148,22 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
     >
       <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
         <DialogTitle class="text-base font-semibold">
-          {props.reschedule ? "Reschedule" : `Schedule ${verb()}`}
+          {props.reschedule
+            ? t("scheduleDialog.reschedule")
+            : t("scheduleDialog.schedule", { verb: verb() })}
         </DialogTitle>
         <DialogDescription class="text-[0.8125rem] text-muted">
-          It runs as you, and only if you may still publish then. Validation runs at that time too.
+          {t("scheduleDialog.itRunsAsYouAndOnly")}
         </DialogDescription>
       </header>
       <div class="flex flex-col gap-4 border-y border-line px-5 py-4">
         <Show when={!props.reschedule}>
           <div class="grid grid-cols-2 gap-3">
             <SelectField
-              label="Action"
+              label={t("common.action")}
               options={[
-                { value: "publish", label: "Publish" },
-                { value: "unpublish", label: "Unpublish" },
+                { value: "publish", label: t("common.publish") },
+                { value: "unpublish", label: t("common.unpublish") },
               ]}
               value={action()}
               onValueChange={(value) =>
@@ -154,7 +171,9 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
               }
             />
             <SelectField
-              label={action() === "publish" ? "To stage" : "From stage"}
+              label={
+                action() === "publish" ? t("scheduleDialog.toStage") : t("scheduleDialog.fromStage")
+              }
               options={stages().map((candidate) => ({
                 value: candidate.apiId,
                 label: candidate.displayName,
@@ -166,8 +185,8 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
         </Show>
         <div class="flex flex-col gap-2">
           <DateTimeField
-            label="Date and time"
-            description={`In your time zone, ${zoneLabel()}. Saved in UTC.`}
+            label={t("scheduleDialog.dateAndTime")}
+            description={t("scheduleDialog.inYourTimeZoneSavedIn", { zoneLabel: zoneLabel() })}
             value={when()}
             onValueChange={setWhen}
             error={error()}
@@ -190,9 +209,9 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
         </div>
         <Show when={!props.reschedule && locales().length > 1}>
           <MultiSelectField
-            label="Locales"
-            description={`Leave empty to ${verb()} every locale.`}
-            placeholder="All locales"
+            label={t("common.locales")}
+            description={t("scheduleDialog.leaveEmptyToEveryLocale", { verb: verb() })}
+            placeholder={t("common.allLocales")}
             options={locales().map((locale) => ({ value: locale.code, label: locale.displayName }))}
             value={chosenLocales()}
             onValueChange={setChosenLocales}
@@ -200,9 +219,11 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
         </Show>
       </div>
       <footer class="flex items-center justify-end gap-2 px-5 py-3.5">
-        <DialogClose>Cancel</DialogClose>
+        <DialogClose>{t("common.cancel")}</DialogClose>
         <Button type="submit" variant="solid" disabled={busy()}>
-          {props.reschedule ? "Reschedule" : `Schedule ${verb()}`}
+          {props.reschedule
+            ? t("scheduleDialog.reschedule")
+            : t("scheduleDialog.schedule", { verb: verb() })}
         </Button>
       </footer>
     </form>

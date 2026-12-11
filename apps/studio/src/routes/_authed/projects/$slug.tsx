@@ -17,6 +17,7 @@ import {
   ProjectSwitcher,
   ProjectsGroup,
 } from "~/components/shell/navigation";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { WorkspaceContext } from "~/lib/workspace";
@@ -33,19 +34,19 @@ export const Route = createFileRoute("/_authed/projects/$slug")({
     <AppShell
       header={<BrandHeader />}
       navigation={<ProjectsGroup />}
-      breadcrumbs={<Breadcrumbs crumbs={[{ label: "Projects" }]} />}
+      breadcrumbs={<Breadcrumbs crumbs={[{ label: t("common.projects") }]} />}
     >
       <StatusScreen
         icon={toAppError(props.error).code === "NOT_FOUND" ? "search" : "zap"}
         tone={toAppError(props.error).code === "NOT_FOUND" ? "neutral" : "danger"}
         title={
           toAppError(props.error).code === "NOT_FOUND"
-            ? "Project not found"
-            : "Something went wrong"
+            ? t("projectLayout.projectNotFound")
+            : t("common.somethingWentWrong")
         }
         description={
           toAppError(props.error).code === "NOT_FOUND"
-            ? "It may have been renamed or deleted, or you don't have access to it."
+            ? t("projectLayout.itMayHaveBeenRenamedOr")
             : toAppError(props.error).message
         }
       />
@@ -67,7 +68,7 @@ function ProjectLayout() {
     // Remounts on another project, so its pages aren't created against the previous project's
     // workspace while the next one loads (e.g. "Open" after a clone, from Settings to Home).
     <Show when={params().slug} keyed>
-      <Loading fallback={<ShellSkeleton label="Loading the project…" />}>
+      <Loading fallback={<ShellSkeleton label={t("projectLayout.loadingTheProject")} />}>
         {/* Pages read the workspace as they're created (e.g. in query options), so nothing
           below is created until it has loaded. */}
         <Show when={workspace.data}>

@@ -1,6 +1,7 @@
 import { Badge } from "@tessera/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal } from "solid-js";
+import { dateFormatter, locale, t } from "~/i18n";
 import type { api, Id } from "~/lib/convex";
 
 /** Scheduled publishing and releases: what the Studio shows of them, and how. */
@@ -13,24 +14,25 @@ export type ScheduleStatus = Extract<AgendaItem, { kind: "schedule" }>["status"]
 /** The person's own time zone: times are entered and shown in it, and stored in UTC. */
 export const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const whenFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZoneName: "short",
-});
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const whenFormat = () =>
+  dateFormatter({
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+const timeFormat = () => dateFormatter({ hour: "numeric", minute: "2-digit" });
 
 /** "Tue, Dec 9, 2:30 PM GMT+1": a scheduled time in the viewer's zone, with the zone. */
-export const formatWhen = (time: number) => whenFormat.format(time);
+export const formatWhen = (time: number) => whenFormat().format(time);
 /** "2:30 PM", for a day cell of the calendar. */
-export const formatTime = (time: number) => timeFormat.format(time);
+export const formatTime = (time: number) => timeFormat().format(time);
 
 /** "Europe/Berlin (GMT+1)": the zone times are entered in. */
 export function zoneLabel(): string {
-  const offset = new Intl.DateTimeFormat(undefined, { timeZoneName: "shortOffset" })
+  const offset = new Intl.DateTimeFormat(locale(), { timeZoneName: "shortOffset" })
     .formatToParts(Date.now())
     .find((part) => part.type === "timeZoneName")?.value;
   return offset ? `${localTimeZone} (${offset})` : localTimeZone;
@@ -39,19 +41,69 @@ export function zoneLabel(): string {
 type Tone = "neutral" | "success" | "info" | "warning" | "danger";
 
 const SCHEDULE_STATUS: Record<ScheduleStatus, { label: string; tone: Tone }> = {
-  pending: { label: "Scheduled", tone: "info" },
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+  pending: {
+    get label() {
+      return t("common.scheduled");
+    },
+    tone: "info",
+  },
+  done: {
+    get label() {
+      return t("common.done");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
+  cancelled: {
+    get label() {
+      return t("publishingShared.cancelled");
+    },
+    tone: "neutral",
+  },
 };
 
 const RELEASE_STATUS: Record<ReleaseStatus, { label: string; tone: Tone }> = {
-  open: { label: "Open", tone: "neutral" },
-  scheduled: { label: "Scheduled", tone: "info" },
-  running: { label: "Running", tone: "warning" },
-  done: { label: "Done", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  partial: { label: "Partly failed", tone: "warning" },
+  open: {
+    get label() {
+      return t("common.open");
+    },
+    tone: "neutral",
+  },
+  scheduled: {
+    get label() {
+      return t("common.scheduled");
+    },
+    tone: "info",
+  },
+  running: {
+    get label() {
+      return t("common.running");
+    },
+    tone: "warning",
+  },
+  done: {
+    get label() {
+      return t("common.done");
+    },
+    tone: "success",
+  },
+  failed: {
+    get label() {
+      return t("common.failed");
+    },
+    tone: "danger",
+  },
+  partial: {
+    get label() {
+      return t("publishingShared.partlyFailed");
+    },
+    tone: "warning",
+  },
 };
 
 export function ScheduleStatusBadge(props: { status: ScheduleStatus }) {
@@ -83,8 +135,8 @@ export function describeAction(
 ): string {
   const verb =
     item.action === "publish"
-      ? `Publish to ${stageName(item.stage)}`
-      : `Unpublish from ${stageName(item.stage)}`;
+      ? t("publishingShared.publishTo", { stage: stageName(item.stage) })
+      : t("publishingShared.unpublishFrom", { stage: stageName(item.stage) });
   return item.locales ? `${verb} · ${item.locales.join(", ")}` : verb;
 }
 

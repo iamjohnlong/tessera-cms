@@ -101,7 +101,10 @@ export default defineSchema({
   ...assetStorageTables,
 
   /** Convex Auth stores credentials in its components; this row is the app's user. */
-  users: defineTable({}),
+  users: defineTable({
+    /** The Studio interface language the user chose (convex/preferences.ts); unset = the browser's. */
+    language: v.optional(v.string()),
+  }),
 
   /**
    * The sign-in methods a user has used (one row per method and provider account), written on

@@ -37,6 +37,7 @@ import { createSignal, For, Show } from "solid-js";
 import { FieldAppearance } from "~/components/apps/FieldAppearance";
 import { type RemoteConfigValues, RemoteFieldConfig } from "~/components/remote/RemoteFieldConfig";
 import { TermSelectField } from "~/components/taxonomies/TermPicker";
+import { t } from "~/i18n";
 import { createForm } from "~/lib/form";
 import { useWorkspace } from "~/lib/workspace";
 import { ConditionsSection } from "./ConditionBuilder";
@@ -122,10 +123,30 @@ interface FieldFormValues extends Record<string, unknown>, RemoteConfigValues {
 
 /** File types an asset field can be limited to. */
 const FILE_TYPE_OPTIONS = [
-  { value: "image/*", label: "Images" },
-  { value: "video/*", label: "Videos" },
-  { value: "audio/*", label: "Audio" },
-  { value: "application/pdf", label: "PDF documents" },
+  {
+    value: "image/*",
+    get label() {
+      return t("fieldDrawer.images");
+    },
+  },
+  {
+    value: "video/*",
+    get label() {
+      return t("fieldDrawer.videos");
+    },
+  },
+  {
+    value: "audio/*",
+    get label() {
+      return t("common.audio");
+    },
+  },
+  {
+    value: "application/pdf",
+    get label() {
+      return t("fieldDrawer.pdfDocuments");
+    },
+  },
 ];
 
 const STRING_LIKE: Partial<Record<FieldType, true>> = {
@@ -214,19 +235,19 @@ function parseMigrationValue(
     try {
       return { value: JSON.parse(text) };
     } catch {
-      return { problem: "Write the value to fill existing entries with as JSON" };
+      return { problem: t("fieldDrawer.writeTheValueToFillExisting") };
     }
   }
   if (values.type === "int" || values.type === "float") {
     const number = Number(text);
     return Number.isFinite(number)
       ? { value: number }
-      : { problem: "The value to fill existing entries with must be a number" };
+      : { problem: t("fieldDrawer.theValueToFillExistingEntries") };
   }
   if (values.type === "boolean") {
     return text === "true" || text === "false"
       ? { value: text === "true" }
-      : { problem: "The value to fill existing entries with must be true or false" };
+      : { problem: t("fieldDrawer.theValueToFillExistingEntries2") };
   }
   return { value: values.migrationValue };
 }
@@ -417,9 +438,9 @@ export function FieldDrawer(props: {
       const migration = fillsEntries() ? parseMigrationValue(values) : null;
       if (migration && "problem" in migration) return void setIssues([migration.problem]);
       const result = await edit(
-        `${props.field ? "Update" : "Add"} field ${props.model.apiId}.${field.apiId}`,
+        `${props.field ? t("common.update") : t("common.add")} field ${props.model.apiId}.${field.apiId}`,
         next,
-        `${props.field ? "Updated" : "Added"} ${field.displayName}`,
+        `${props.field ? t("common.updated") : t("common.added")} ${field.displayName}`,
         migration ? { migrationValues: { [field.id]: migration.value } } : undefined,
       );
       if (result === null) return;
@@ -488,23 +509,31 @@ export function FieldDrawer(props: {
   return (
     <SchemaDrawer
       trigger={
-        props.field ? <Icon name="pencil" class="size-3.5" /> : (props.trigger ?? "Add field")
+        props.field ? (
+          <Icon name="pencil" class="size-3.5" />
+        ) : (
+          (props.trigger ?? t("fieldDrawer.addField"))
+        )
       }
-      triggerLabel={props.field ? `Edit field ${props.field.apiId}` : undefined}
+      triggerLabel={
+        props.field ? t("fieldDrawer.editField", { apiId: props.field.apiId }) : undefined
+      }
       triggerVariant={props.field ? "ghost" : props.trigger ? "outline" : "solid"}
       triggerSize={props.field ? "sm" : undefined}
       triggerIconOnly={props.field !== undefined}
       triggerRef={props.triggerRef}
       wide
       title={
-        props.field ? `Edit ${props.field.displayName}` : `Add field to ${props.model.displayName}`
+        props.field
+          ? t("fieldDrawer.edit", { displayName: props.field.displayName })
+          : t("fieldDrawer.addFieldTo", { displayName: props.model.displayName })
       }
       description={
         props.field
-          ? `${TYPE_LABELS[type()]} field. To change its type, delete it and add a new one.`
+          ? t("fieldDrawer.fieldToChangeItsTypeDelete", { value: TYPE_LABELS[type()] })
           : picking()
-            ? "Choose what kind of content the field holds."
-            : "Name it, then choose how it behaves."
+            ? t("fieldDrawer.chooseWhatKindOfContentThe")
+            : t("fieldDrawer.nameItThenChooseHowIt")
       }
       icon={
         <Show
@@ -521,7 +550,7 @@ export function FieldDrawer(props: {
       open={open()}
       onOpenChange={onOpenChange}
       onSubmit={() => void form.submit()}
-      submitLabel={props.field ? "Save field" : "Add field"}
+      submitLabel={props.field ? t("fieldDrawer.saveField") : t("fieldDrawer.addField")}
       submitting={form.isSubmitting()}
       submitDisabled={picking()}
     >
@@ -529,7 +558,7 @@ export function FieldDrawer(props: {
         when={!picking()}
         fallback={
           <fieldset class="flex flex-col gap-5">
-            <legend class="sr-only">Type</legend>
+            <legend class="sr-only">{t("common.type")}</legend>
             <For each={Object.entries(TYPE_GROUPS)}>
               {([group, label]) => (
                 <div class="flex flex-col gap-2">
@@ -541,7 +570,7 @@ export function FieldDrawer(props: {
                           type="button"
                           aria-pressed={type() === value ? "true" : "false"}
                           aria-label={TYPE_LABELS[value]}
-                          class="flex items-center gap-3 rounded-lg border border-line bg-surface p-2.5 text-left shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas/60 focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand dark:hover:border-zinc-700"
+                          class="flex items-center gap-3 rounded-lg border border-line bg-surface p-2.5 text-start shadow-xs transition-colors hover:border-zinc-300 hover:bg-canvas/60 focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand dark:hover:border-zinc-700"
                           onClick={() => {
                             form.setValue("type", value);
                             setPicking(false);
@@ -566,7 +595,7 @@ export function FieldDrawer(props: {
           </fieldset>
         }
       >
-        <FormSection title="Basics">
+        <FormSection title={t("common.basics")}>
           <Show when={!props.field}>
             <div class="flex items-center gap-3 rounded-lg border border-line bg-canvas/50 px-3 py-2.5">
               <TypeChip type={type()} />
@@ -575,13 +604,13 @@ export function FieldDrawer(props: {
                 <span class="text-xs text-muted">{TYPE_META[type()].description}</span>
               </div>
               <Button size="sm" variant="ghost" onClick={() => setPicking(true)}>
-                Change type
+                {t("fieldDrawer.changeType")}
               </Button>
             </div>
           </Show>
           <div class="grid grid-cols-2 gap-3">
             <TextField
-              label="Display name"
+              label={t("common.displayName")}
               value={form.values().displayName}
               onValueChange={(value) => {
                 form.setValue("displayName", value);
@@ -589,7 +618,7 @@ export function FieldDrawer(props: {
               }}
             />
             <TextField
-              label="API ID"
+              label={t("common.apiId")}
               value={form.values().apiId}
               onValueChange={(value) => {
                 setApiIdEdited(true);
@@ -598,8 +627,8 @@ export function FieldDrawer(props: {
             />
           </div>
           <TextField
-            label="Help text"
-            description="Shown to editors under the field."
+            label={t("fieldDrawer.helpText")}
+            description={t("fieldDrawer.shownToEditorsUnderTheField")}
             value={form.values().description}
             onValueChange={(value) => form.setValue("description", value)}
           />
@@ -609,25 +638,25 @@ export function FieldDrawer(props: {
             }
           >
             <TextField
-              label="Placeholder"
-              description="Shown in the empty input."
+              label={t("fieldDrawer.placeholder")}
+              description={t("fieldDrawer.shownInTheEmptyInput")}
               value={form.values().placeholder}
               onValueChange={(value) => form.setValue("placeholder", value)}
             />
           </Show>
           <TextAreaField
-            label="AI instructions"
-            description="What AI Assist, translation and content agents are told about this field. Leave empty to use the help text."
+            label={t("fieldDrawer.aiInstructions")}
+            description={t("fieldDrawer.whatAiAssistTranslationAndContent")}
             rows={2}
             value={form.values().aiInstructions}
             onValueChange={(value) => form.setValue("aiInstructions", value)}
           />
           <Show when={(props.model.groups ?? []).length > 0}>
             <SelectField
-              label="Group"
-              description="Where the field appears in the entry editor."
+              label={t("common.group")}
+              description={t("fieldDrawer.whereTheFieldAppearsInThe")}
               options={[
-                { value: NO_GROUP, label: "No group" },
+                { value: NO_GROUP, label: t("fieldDrawer.noGroup") },
                 ...(props.model.groups ?? []).map((group) => ({
                   value: group.id,
                   label: `${group.displayName} (${GROUP_KIND_META[group.kind].label.toLowerCase()})`,
@@ -639,10 +668,10 @@ export function FieldDrawer(props: {
           </Show>
         </FormSection>
         <Show when={CONFIGURABLE[type()]}>
-          <FormSection title="Configuration">
+          <FormSection title={t("fieldDrawer.configuration")}>
             <Show when={type() === "reference" && !isInverse()}>
               <MultiSelectField
-                label="Allowed models"
+                label={t("fieldDrawer.allowedModels")}
                 options={modelOptions((model) => model.kind !== "component")}
                 value={form.values().allowedModelIds}
                 onValueChange={(value) => form.setValue("allowedModelIds", value)}
@@ -653,24 +682,24 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={type() === "richText"}>
               <MultiSelectField
-                label="Embeddable models"
-                description="Editors can embed entries of these models in the text. Leave empty for none."
-                placeholder="None"
+                label={t("fieldDrawer.embeddableModels")}
+                description={t("fieldDrawer.editorsCanEmbedEntriesOfThese")}
+                placeholder={t("common.none")}
                 options={modelOptions((model) => model.kind !== "component")}
                 value={form.values().allowedModelIds}
                 onValueChange={(value) => form.setValue("allowedModelIds", value)}
               />
               <MultiSelectField
-                label="Embeddable components"
-                description="Editors can insert these components in the text, as blocks or inline. Leave empty for none."
-                placeholder="None"
+                label={t("fieldDrawer.embeddableComponents")}
+                description={t("fieldDrawer.editorsCanInsertTheseComponentsIn")}
+                placeholder={t("common.none")}
                 options={modelOptions((model) => model.kind === "component")}
                 value={form.values().allowedComponentIds}
                 onValueChange={(value) => form.setValue("allowedComponentIds", value)}
               />
               <SwitchField
-                label="Embed assets"
-                description="Editors can insert images and files from the library in the text."
+                label={t("fieldDrawer.embedAssets")}
+                description={t("fieldDrawer.editorsCanInsertImagesAndFiles")}
                 checked={form.values().allowAssetEmbeds}
                 onCheckedChange={(checked) => form.setValue("allowAssetEmbeds", checked)}
               />
@@ -680,9 +709,9 @@ export function FieldDrawer(props: {
               when={type() === "asset" || (type() === "richText" && form.values().allowAssetEmbeds)}
             >
               <MultiSelectField
-                label="Allowed file types"
-                description="Leave empty to allow any file."
-                placeholder="Any file"
+                label={t("fieldDrawer.allowedFileTypes")}
+                description={t("fieldDrawer.leaveEmptyToAllowAnyFile")}
+                placeholder={t("fieldDrawer.anyFile")}
                 options={FILE_TYPE_OPTIONS}
                 value={form.values().allowedMimeTypes}
                 onValueChange={(value) => form.setValue("allowedMimeTypes", value)}
@@ -690,48 +719,48 @@ export function FieldDrawer(props: {
               {/* Asset rules (FS-03): the API refuses files that break them. */}
               <div class="grid grid-cols-2 gap-3">
                 <NumberField
-                  label="Min file size (KB)"
+                  label={t("fieldDrawer.minFileSizeKb")}
                   value={form.values().minKb}
                   onValueChange={(value) => form.setValue("minKb", value)}
                 />
                 <NumberField
-                  label="Max file size (KB)"
+                  label={t("fieldDrawer.maxFileSizeKb")}
                   value={form.values().maxKb}
                   onValueChange={(value) => form.setValue("maxKb", value)}
                 />
                 <NumberField
-                  label="Min width (px)"
+                  label={t("fieldDrawer.minWidthPx")}
                   value={form.values().minWidth}
                   onValueChange={(value) => form.setValue("minWidth", value)}
                 />
                 <NumberField
-                  label="Max width (px)"
+                  label={t("fieldDrawer.maxWidthPx")}
                   value={form.values().maxWidth}
                   onValueChange={(value) => form.setValue("maxWidth", value)}
                 />
                 <NumberField
-                  label="Min height (px)"
+                  label={t("fieldDrawer.minHeightPx")}
                   value={form.values().minHeight}
                   onValueChange={(value) => form.setValue("minHeight", value)}
                 />
                 <NumberField
-                  label="Max height (px)"
+                  label={t("fieldDrawer.maxHeightPx")}
                   value={form.values().maxHeight}
                   onValueChange={(value) => form.setValue("maxHeight", value)}
                 />
               </div>
               <TextField
-                label="Aspect ratio"
-                description="Width:height, like 16:9. Dimension rules only accept images with known sizes."
-                placeholder="Any"
+                label={t("fieldDrawer.aspectRatio")}
+                description={t("fieldDrawer.widthHeightLike169Dimension")}
+                placeholder={t("fieldDrawer.any")}
                 value={form.values().aspectRatio}
                 onValueChange={(value) => form.setValue("aspectRatio", value)}
               />
             </Show>
             <Show when={type() === "json"}>
               <TextAreaField
-                label="JSON Schema"
-                description="Values must match it when saved and published. Leave empty to allow any JSON."
+                label={t("fieldDrawer.jsonSchema")}
+                description={t("fieldDrawer.valuesMustMatchItWhenSaved")}
                 rows={6}
                 value={form.values().jsonSchema}
                 error={
@@ -744,9 +773,9 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={type() === "code"}>
               <SelectField
-                label="Language"
-                description="Highlights the code in the editor; frontends can read it from the schema."
-                placeholder="Plain text"
+                label={t("fieldDrawer.language")}
+                description={t("fieldDrawer.highlightsTheCodeInTheEditor")}
+                placeholder={t("fieldDrawer.plainText")}
                 options={CODE_LANGUAGES.map((language) => ({ value: language, label: language }))}
                 value={form.values().codeLanguage}
                 onValueChange={(value) => form.setValue("codeLanguage", value)}
@@ -754,7 +783,7 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={type() === "component"}>
               <MultiSelectField
-                label="Allowed components"
+                label={t("fieldDrawer.allowedComponents")}
                 options={modelOptions((model) => model.kind === "component")}
                 value={form.values().allowedComponentIds}
                 onValueChange={(value) => form.setValue("allowedComponentIds", value)}
@@ -762,7 +791,7 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={type() === "enum"}>
               <SelectField
-                label="Enumeration"
+                label={t("common.enumeration")}
                 options={workspace().snapshot.enumerations.map((enumeration) => ({
                   value: enumeration.id,
                   label: enumeration.displayName,
@@ -773,8 +802,8 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={type() === "slug"}>
               <TextField
-                label="Template"
-                description="Build the slug from fields, by API ID; a dot follows a reference, like {category.slug}/{title}. Filled while empty and kept in step until edited."
+                label={t("common.template")}
+                description={t("fieldDrawer.buildTheSlugFromFieldsBy")}
                 placeholder="{title}"
                 value={form.values().slugTemplate}
                 error={templatePreview()?.problem}
@@ -789,8 +818,8 @@ export function FieldDrawer(props: {
               </Show>
               <Show when={!form.values().slugTemplate.trim()}>
                 <SelectField
-                  label="Generate from"
-                  placeholder="Type the slug by hand"
+                  label={t("fieldDrawer.generateFrom")}
+                  placeholder={t("fieldDrawer.typeTheSlugByHand")}
                   options={props.model.fields
                     .filter((f) => f.type === "string")
                     .map((f) => ({ value: f.id, label: f.displayName }))}
@@ -801,12 +830,12 @@ export function FieldDrawer(props: {
             </Show>
             <Show when={type() === "taxonomy"}>
               <SelectField
-                label="Taxonomy"
-                description="Editors tag entries with this taxonomy's terms."
+                label={t("common.taxonomy")}
+                description={t("fieldDrawer.editorsTagEntriesWithThisTaxonomys")}
                 placeholder={
                   (workspace().snapshot.taxonomies ?? []).length > 0
-                    ? "Choose a taxonomy"
-                    : "Create a taxonomy in the schema list first"
+                    ? t("fieldDrawer.chooseATaxonomy")
+                    : t("fieldDrawer.createATaxonomyInTheSchema")
                 }
                 options={(workspace().snapshot.taxonomies ?? []).map((taxonomy) => ({
                   value: taxonomy.id,
@@ -822,9 +851,9 @@ export function FieldDrawer(props: {
                 {(taxonomyId) => (
                   <>
                     <TermSelectField
-                      label="Limit to a subtree"
-                      description="Only this term and the terms below it can be picked."
-                      placeholder="Any term"
+                      label={t("fieldDrawer.limitToASubtree")}
+                      description={t("fieldDrawer.onlyThisTermAndTheTerms")}
+                      placeholder={t("fieldDrawer.anyTerm")}
                       taxonomyId={taxonomyId()}
                       locale={workspace().environment.defaultLocale}
                       value={form.values().rootTermId}
@@ -832,8 +861,8 @@ export function FieldDrawer(props: {
                     />
                     <div class="rounded-lg border border-line px-3.5 py-3">
                       <SwitchField
-                        label="Only leaf terms"
-                        description="Terms with terms below them can't be picked, only the most specific ones."
+                        label={t("fieldDrawer.onlyLeafTerms")}
+                        description={t("fieldDrawer.termsWithTermsBelowThemCant")}
                         checked={form.values().leafOnly}
                         onCheckedChange={(checked) => form.setValue("leafOnly", checked)}
                       />
@@ -873,21 +902,22 @@ export function FieldDrawer(props: {
             onValueChange={(value) => form.setValue("inverses", value)}
           />
         </Show>
-        <FormSection title="Settings">
+        <FormSection title={t("common.settings")}>
           <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
             {/* A remote field is fetched, not entered: it can't be required; nor an inverse field. */}
             <Show when={type() !== "remote" && !isInverse()}>
-              {flag("required", "Required", "Must have a value to publish")}
+              {flag("required", t("common.required"), t("fieldDrawer.mustHaveAValueToPublish"))}
               {/* Migration value (FS-05): fills entries that exist when the field becomes required. */}
               <Show when={fillsEntries()}>
                 <div class="px-3.5 py-3">
                   <TextField
-                    label="Fill existing entries with"
-                    description={`Entries without a value get this one, in every stage and locale, once the change applies.${
-                      form.values().list || ["json", "location", "richText"].includes(type())
-                        ? " Write it as JSON."
-                        : ""
-                    } Leave empty to fill nothing.`}
+                    label={t("fieldDrawer.fillExistingEntriesWith")}
+                    description={t("fieldDrawer.entriesWithoutAValueGetThis", {
+                      value:
+                        form.values().list || ["json", "location", "richText"].includes(type())
+                          ? t("fieldDrawer.writeItAsJson")
+                          : "",
+                    })}
                     value={form.values().migrationValue}
                     onValueChange={(value) => form.setValue("migrationValue", value)}
                   />
@@ -895,18 +925,22 @@ export function FieldDrawer(props: {
               </Show>
             </Show>
             <Show when={UNIQUE_CAPABLE_TYPES[type()]}>
-              {flag("unique", "Unique", "No two published entries share a value")}
+              {flag(
+                "unique",
+                t("fieldDrawer.unique"),
+                t("fieldDrawer.noTwoPublishedEntriesShareA"),
+              )}
             </Show>
             <Show when={!NON_LOCALIZABLE_TYPES[type()]}>
               {flag(
                 "localized",
-                "Localized",
+                t("fieldDrawer.localized"),
                 // Components are translated one of two ways (docs/LOCALIZATION.md).
                 type() === "component"
-                  ? "Off: the blocks are shared by every locale, and only the fields marked localized inside them are translated. On: each locale has its own blocks, added, ordered and filled in separately."
+                  ? t("fieldDrawer.offTheBlocksAreSharedBy")
                   : props.model.kind === "component"
-                    ? "A value per locale wherever this component is used in shared blocks. In a localized component field each locale has its own blocks anyway."
-                    : "A value per locale",
+                    ? t("fieldDrawer.aValuePerLocaleWhereverThis")
+                    : t("fieldDrawer.aValuePerLocale"),
               )}
             </Show>
             {/* Location fields filter by distance and area (docs/GEO.md). */}
@@ -917,17 +951,17 @@ export function FieldDrawer(props: {
             >
               {flag(
                 "filterable",
-                "Filterable",
+                t("fieldDrawer.filterable"),
                 GEO_INDEXABLE_TYPES[type()]
-                  ? "Can be filtered by distance or area and sorted by distance in the API"
-                  : "Can be filtered and sorted in the API",
+                  ? t("fieldDrawer.canBeFilteredByDistanceOr")
+                  : t("fieldDrawer.canBeFilteredAndSortedIn"),
               )}
             </Show>
             <Show when={type() === "taxonomy"}>
               <div class="px-3.5 py-3">
                 <SwitchField
-                  label="Filterable"
-                  description="Always on for taxonomy fields: their terms are indexed, so the API can filter by a term and everything below it (_descendants_of)."
+                  label={t("fieldDrawer.filterable")}
+                  description={t("fieldDrawer.alwaysOnForTaxonomyFieldsTheir")}
                   disabled
                   checked
                   onCheckedChange={() => undefined}
@@ -935,25 +969,33 @@ export function FieldDrawer(props: {
               </div>
             </Show>
             <Show when={SEARCHABLE_TYPES[type()]}>
-              {flag("searchable", "Searchable", "Included in full-text search")}
+              {flag(
+                "searchable",
+                t("fieldDrawer.searchable"),
+                t("fieldDrawer.includedInFullTextSearch"),
+              )}
             </Show>
             {/* Variants (docs/VARIANTS.md): models with variants mark the fields that vary. */}
             <Show when={props.model.variants && VARIANT_CAPABLE_TYPES[type()]}>
-              {flag("variant", "Variant field", "Variants of an entry can give it their own value")}
+              {flag(
+                "variant",
+                t("fieldDrawer.variantField"),
+                t("fieldDrawer.variantsOfAnEntryCanGive"),
+              )}
             </Show>
             <Show when={isStegaField({ type: type() })}>
               <div class="px-3.5 py-3">
                 <SwitchField
-                  label="Visual editing"
-                  description="In previews, the text carries invisible markers so a click on it opens this field. Turn off for text used as an id, a class name or an attribute."
+                  label={t("fieldDrawer.visualEditing")}
+                  description={t("fieldDrawer.inPreviewsTheTextCarriesInvisible")}
                   checked={form.values().visualEditing}
                   onCheckedChange={(checked) => form.setValue("visualEditing", checked)}
                 />
               </div>
             </Show>
-            {flag("list", "List", "Holds several values")}
+            {flag("list", t("common.list"), t("fieldDrawer.holdsSeveralValues"))}
             <Show when={type() === "string"}>
-              {flag("isTitle", "Title field", "Names entries in lists")}
+              {flag("isTitle", t("fieldDrawer.titleField"), t("fieldDrawer.namesEntriesInLists"))}
             </Show>
           </div>
         </FormSection>
@@ -974,37 +1016,37 @@ export function FieldDrawer(props: {
           {(field) => <FieldAppearance model={props.model} field={field()} />}
         </Show>
         <Show when={STRING_LIKE[type()]}>
-          <FormSection title="Validation">
+          <FormSection title={t("fieldDrawer.validation")}>
             <div class="grid grid-cols-2 gap-3">
               <NumberField
-                label="Min length"
+                label={t("fieldDrawer.minLength")}
                 value={form.values().minLength}
                 onValueChange={(value) => form.setValue("minLength", value)}
               />
               <NumberField
-                label="Max length"
+                label={t("fieldDrawer.maxLength")}
                 value={form.values().maxLength}
                 onValueChange={(value) => form.setValue("maxLength", value)}
               />
             </div>
             <TextField
-              label="Pattern"
-              description="A regular expression the value must match"
+              label={t("fieldDrawer.pattern")}
+              description={t("fieldDrawer.aRegularExpressionTheValueMust")}
               value={form.values().pattern}
               onValueChange={(value) => form.setValue("pattern", value)}
             />
           </FormSection>
         </Show>
         <Show when={type() === "int" || type() === "float"}>
-          <FormSection title="Validation">
+          <FormSection title={t("fieldDrawer.validation")}>
             <div class="grid grid-cols-2 gap-3">
               <NumberField
-                label="Minimum"
+                label={t("fieldDrawer.minimum")}
                 value={form.values().min}
                 onValueChange={(value) => form.setValue("min", value)}
               />
               <NumberField
-                label="Maximum"
+                label={t("fieldDrawer.maximum")}
                 value={form.values().max}
                 onValueChange={(value) => form.setValue("max", value)}
               />
@@ -1019,18 +1061,18 @@ export function FieldDrawer(props: {
           />
         </Show>
         {/* Deprecation (FS-08): the APIs flag it, editors see a warning. */}
-        <FormSection title="Deprecation">
+        <FormSection title={t("fieldDrawer.deprecation")}>
           <div class="flex flex-col gap-3 rounded-lg border border-line px-3.5 py-3">
             <SwitchField
-              label="Deprecated"
-              description="Still works, but GraphQL marks it @deprecated, OpenAPI deprecated, and editors see a warning."
+              label={t("common.deprecated")}
+              description={t("fieldDrawer.stillWorksButGraphqlMarksIt")}
               checked={form.values().deprecated}
               onCheckedChange={(checked) => form.setValue("deprecated", checked)}
             />
             <Show when={form.values().deprecated}>
               <TextField
-                label="Reason"
-                description="What to use instead; shown in the APIs and the editor."
+                label={t("fieldDrawer.reason")}
+                description={t("fieldDrawer.whatToUseInsteadShownIn")}
                 value={form.values().deprecationReason}
                 onValueChange={(value) => form.setValue("deprecationReason", value)}
               />

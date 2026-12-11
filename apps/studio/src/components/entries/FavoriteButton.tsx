@@ -3,6 +3,7 @@ import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { Button, Icon } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { Loading } from "solid-js";
+import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -21,11 +22,15 @@ export function FavoriteButton(props: { entryId: Id<"entries"> }) {
         variant="ghost"
         data-icon-only=""
         aria-pressed={starred() ? "true" : "false"}
-        aria-label={starred() ? "Unstar this entry" : "Star this entry"}
-        title={starred() ? "Starred: it shows first in the command menu" : "Star"}
+        aria-label={
+          starred() ? t("favoriteButton.unstarThisEntry") : t("favoriteButton.starThisEntry")
+        }
+        title={starred() ? t("favoriteButton.starredItShowsFirstInThe") : t("favoriteButton.star")}
         onClick={() =>
           void toggle({ entryId: props.entryId }).catch((error) =>
-            toast("Couldn't star the entry", { description: toAppError(error).message }),
+            toast(t("favoriteButton.couldntStarTheEntry"), {
+              description: toAppError(error).message,
+            }),
           )
         }
       >

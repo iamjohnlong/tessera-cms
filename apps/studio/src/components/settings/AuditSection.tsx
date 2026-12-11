@@ -23,6 +23,7 @@ import {
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
+import { locale, t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -40,349 +41,733 @@ const quoted = (value: unknown) => (typeof value === "string" && value ? ` “${
  * name). Unknown actions fall back to their raw name.
  */
 const ACTIONS: Record<string, { label: string; describe: (details: Details) => string }> = {
-  "project.create": { label: "Project created", describe: () => "created the project" },
-  "member.join": { label: "Member joined", describe: () => "joined the project" },
+  "project.create": {
+    get label() {
+      return t("auditSection.projectCreated");
+    },
+    describe: () => t("auditSection.createdTheProject"),
+  },
+  "member.join": {
+    get label() {
+      return t("auditSection.memberJoined");
+    },
+    describe: () => t("auditSection.joinedTheProject"),
+  },
   "member.role": {
-    label: "Member role changed",
-    describe: (d) => `changed a member's role${d.to ? ` to ${text(d.to)}` : ""}`,
+    get label() {
+      return t("auditSection.memberRoleChanged");
+    },
+    describe: (d) =>
+      t("auditSection.changedAMembersRole", { value: d.to ? ` to ${text(d.to)}` : "" }),
   },
   "member.remove": {
-    label: "Member removed",
-    describe: (d) => (d.left ? "left the project" : "removed a member"),
+    get label() {
+      return t("auditSection.memberRemoved");
+    },
+    describe: (d) => (d.left ? t("auditSection.leftTheProject") : t("auditSection.removedAMember")),
   },
-  "role.create": { label: "Role created", describe: (d) => `created the role${quoted(d.name)}` },
-  "role.update": { label: "Role changed", describe: () => "changed a role" },
-  "role.delete": { label: "Role deleted", describe: (d) => `deleted the role${quoted(d.name)}` },
+  "role.create": {
+    get label() {
+      return t("auditSection.roleCreated");
+    },
+    describe: (d) => t("auditSection.createdTheRole", { name: quoted(d.name) }),
+  },
+  "role.update": {
+    get label() {
+      return t("auditSection.roleChanged");
+    },
+    describe: () => t("auditSection.changedARole"),
+  },
+  "role.delete": {
+    get label() {
+      return t("auditSection.roleDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheRole", { name: quoted(d.name) }),
+  },
   "invitation.create": {
-    label: "Invitation created",
-    describe: (d) => `invited ${text(d.email) || "someone"} as ${text(d.role) || "a member"}`,
-  },
-  "invitation.revoke": { label: "Invitation revoked", describe: () => "revoked an invitation" },
-  "locales.update": {
-    label: "Locales changed",
+    get label() {
+      return t("auditSection.invitationCreated");
+    },
     describe: (d) =>
-      `changed the locales${Array.isArray(d.locales) ? ` to ${d.locales.join(", ")}` : ""}`,
+      t("auditSection.invitedAs", {
+        email: text(d.email) || "someone",
+        role: text(d.role) || t("auditSection.aMember"),
+      }),
+  },
+  "invitation.revoke": {
+    get label() {
+      return t("auditSection.invitationRevoked");
+    },
+    describe: () => t("auditSection.revokedAnInvitation"),
+  },
+  "locales.update": {
+    get label() {
+      return t("auditSection.localesChanged");
+    },
+    describe: (d) =>
+      t("auditSection.changedTheLocales", {
+        value: Array.isArray(d.locales) ? ` to ${d.locales.join(", ")}` : "",
+      }),
   },
   "schema.apply": {
-    label: "Schema changed",
+    get label() {
+      return t("auditSection.schemaChanged");
+    },
     describe: (d) =>
-      `applied ${typeof d.opCount === "number" ? `${d.opCount} schema change${d.opCount === 1 ? "" : "s"}` : "schema changes"}${quoted(d.title)}`,
+      t("auditSection.applied", {
+        value:
+          typeof d.opCount === "number"
+            ? t("auditSection.schema", { opCount: d.opCount })
+            : t("auditSection.schemaChanges"),
+        title: quoted(d.title),
+      }),
   },
   "entry.create": {
-    label: "Entry created",
-    describe: (d) => `created ${d.model ? `a ${text(d.model)} entry` : "an entry"}`,
+    get label() {
+      return t("auditSection.entryCreated");
+    },
+    describe: (d) =>
+      t("auditSection.created", {
+        value: d.model
+          ? t("auditSection.aEntry", { model: text(d.model) })
+          : t("auditSection.anEntry"),
+      }),
   },
   "entry.publish": {
-    label: "Entry published",
-    describe: (d) => `published an entry${d.stage ? ` to ${text(d.stage)}` : ""}`,
+    get label() {
+      return t("common.entryPublished");
+    },
+    describe: (d) =>
+      t("auditSection.publishedAnEntry", { value: d.stage ? ` to ${text(d.stage)}` : "" }),
   },
   "entry.unpublish": {
-    label: "Entry unpublished",
-    describe: (d) => `unpublished an entry${d.stage ? ` from ${text(d.stage)}` : ""}`,
+    get label() {
+      return t("common.entryUnpublished");
+    },
+    describe: (d) =>
+      t("auditSection.unpublishedAnEntry", { value: d.stage ? ` from ${text(d.stage)}` : "" }),
   },
-  "entry.delete": { label: "Entry deleted", describe: () => "deleted an entry" },
+  "entry.delete": {
+    get label() {
+      return t("common.entryDeleted");
+    },
+    describe: () => t("auditSection.deletedAnEntry"),
+  },
   "token.create": {
-    label: "API token created",
-    describe: (d) => `created the API token${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.apiTokenCreated");
+    },
+    describe: (d) => t("auditSection.createdTheApiToken", { name: quoted(d.name) }),
   },
   "token.revoke": {
-    label: "API token revoked",
-    describe: (d) => `revoked the API token${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.apiTokenRevoked");
+    },
+    describe: (d) => t("auditSection.revokedTheApiToken", { name: quoted(d.name) }),
   },
   "token.update": {
-    label: "API token IP allowlist changed",
-    describe: (d) => `changed the IP allowlist of the API token${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.apiTokenIpAllowlistChanged");
+    },
+    describe: (d) => t("auditSection.changedTheIpAllowlistOfThe", { name: quoted(d.name) }),
   },
-  "previewUrl.create": { label: "Preview URL added", describe: () => "added a preview URL" },
-  "previewUrl.update": { label: "Preview URL changed", describe: () => "changed a preview URL" },
+  "previewUrl.create": {
+    get label() {
+      return t("auditSection.previewUrlAdded");
+    },
+    describe: () => t("auditSection.addedAPreviewUrl"),
+  },
+  "previewUrl.update": {
+    get label() {
+      return t("auditSection.previewUrlChanged");
+    },
+    describe: () => t("auditSection.changedAPreviewUrl"),
+  },
   "previewUrl.remove": {
-    label: "Preview URL removed",
-    describe: (d) => `removed the preview URL${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.previewUrlRemoved");
+    },
+    describe: (d) => t("auditSection.removedThePreviewUrl", { name: quoted(d.name) }),
   },
   "previewLink.create": {
-    label: "Preview link shared",
-    describe: (d) => `shared the preview link${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.previewLinkShared");
+    },
+    describe: (d) => t("auditSection.sharedThePreviewLink", { name: quoted(d.name) }),
   },
   "previewLink.revoke": {
-    label: "Preview link revoked",
-    describe: (d) => `revoked the preview link${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.previewLinkRevoked");
+    },
+    describe: (d) => t("auditSection.revokedThePreviewLink", { name: quoted(d.name) }),
   },
-  "asset.create": { label: "Asset uploaded", describe: (d) => `uploaded${quoted(d.fileName)}` },
-  "asset.delete": { label: "Asset deleted", describe: (d) => `deleted${quoted(d.fileName)}` },
+  "asset.create": {
+    get label() {
+      return t("common.assetUploaded");
+    },
+    describe: (d) => `uploaded${quoted(d.fileName)}`,
+  },
+  "asset.delete": {
+    get label() {
+      return t("common.assetDeleted");
+    },
+    describe: (d) => `deleted${quoted(d.fileName)}`,
+  },
   "asset.replace": {
-    label: "Asset file replaced",
-    describe: (d) => `replaced the file of${quoted(d.fileName)}`,
+    get label() {
+      return t("auditSection.assetFileReplaced");
+    },
+    describe: (d) => t("auditSection.replacedTheFileOf", { fileName: quoted(d.fileName) }),
   },
   "asset.visibility": {
-    label: "Asset visibility changed",
-    describe: (d) => `made${quoted(d.fileName)} ${String(d.visibility ?? "")}`,
+    get label() {
+      return t("auditSection.assetVisibilityChanged");
+    },
+    describe: (d) =>
+      t("auditSection.made", {
+        fileName: quoted(d.fileName),
+        visibility: String(d.visibility ?? ""),
+      }),
   },
   "webhook.create": {
-    label: "Webhook created",
-    describe: (d) => `created the webhook${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.webhookCreated");
+    },
+    describe: (d) => t("auditSection.createdTheWebhook", { name: quoted(d.name) }),
   },
   "webhook.update": {
-    label: "Webhook changed",
+    get label() {
+      return t("auditSection.webhookChanged");
+    },
     describe: (d) =>
-      d.rotatedSecret ? "rotated a webhook's secret" : `changed the webhook${quoted(d.name)}`,
+      d.rotatedSecret
+        ? t("auditSection.rotatedAWebhooksSecret")
+        : t("auditSection.changedTheWebhook", { name: quoted(d.name) }),
   },
   "webhook.delete": {
-    label: "Webhook deleted",
-    describe: (d) => `deleted the webhook${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.webhookDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheWebhook", { name: quoted(d.name) }),
   },
   "preset.create": {
-    label: "Block preset created",
-    describe: (d) => `created the block preset${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.blockPresetCreated");
+    },
+    describe: (d) => t("auditSection.createdTheBlockPreset", { name: quoted(d.name) }),
   },
   "preset.delete": {
-    label: "Block preset deleted",
-    describe: (d) => `deleted the block preset${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.blockPresetDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheBlockPreset", { name: quoted(d.name) }),
   },
-  "glossary.update": { label: "Glossary changed", describe: () => "changed the glossary" },
-  "brandKit.update": { label: "Brand kit changed", describe: () => "changed the brand kit" },
+  "glossary.update": {
+    get label() {
+      return t("auditSection.glossaryChanged");
+    },
+    describe: () => t("auditSection.changedTheGlossary"),
+  },
+  "brandKit.update": {
+    get label() {
+      return t("auditSection.brandKitChanged");
+    },
+    describe: () => t("auditSection.changedTheBrandKit"),
+  },
   "publicAccess.update": {
-    label: "Public API changed",
+    get label() {
+      return t("auditSection.publicApiChanged");
+    },
     describe: (d) =>
       Array.isArray(d.after) && d.after.length > 0
-        ? `made ${d.after.length} model${d.after.length === 1 ? "" : "s"} public`
-        : "turned public API access off",
+        ? t("auditSection.madePublic", { count: d.after.length })
+        : t("auditSection.turnedPublicApiAccessOff"),
   },
   // Stages (convex/stages.ts)
-  "stage.create": { label: "Stage added", describe: (d) => `added the stage${quoted(d.stage)}` },
-  "stage.update": {
-    label: "Stage changed",
-    describe: (d) => `changed the stage${quoted(d.stage)}`,
+  "stage.create": {
+    get label() {
+      return t("auditSection.stageAdded");
+    },
+    describe: (d) => t("auditSection.addedTheStage", { stage: quoted(d.stage) }),
   },
-  "stage.reorder": { label: "Stages reordered", describe: () => "reordered the stages" },
+  "stage.update": {
+    get label() {
+      return t("auditSection.stageChanged");
+    },
+    describe: (d) => t("auditSection.changedTheStage", { stage: quoted(d.stage) }),
+  },
+  "stage.reorder": {
+    get label() {
+      return t("auditSection.stagesReordered");
+    },
+    describe: () => t("auditSection.reorderedTheStages"),
+  },
   "stage.delete": {
-    label: "Stage deleted",
+    get label() {
+      return t("auditSection.stageDeleted");
+    },
     describe: (d) =>
-      `deleted the stage${quoted(d.stage)}${typeof d.entries === "number" && d.entries > 0 ? `, taking ${d.entries} ${d.entries === 1 ? "entry" : "entries"} out of it` : ""}`,
+      t("auditSection.deletedTheStage", {
+        stage: quoted(d.stage),
+        value:
+          typeof d.entries === "number" && d.entries > 0
+            ? t("auditSection.takingOutOfIt", { entries: d.entries })
+            : "",
+      }),
   },
   // Versions, trash, duplicate, copy and templates
   "entry.restoreVersion": {
-    label: "Version restored",
+    get label() {
+      return t("auditSection.versionRestored");
+    },
     describe: (d) =>
-      `restored ${Array.isArray(d.fields) ? `${d.fields.length} field${d.fields.length === 1 ? "" : "s"} of ` : ""}an entry from its ${text(d.version) || "history"}${d.locale ? ` (${text(d.locale)})` : ""}`,
+      t("auditSection.restoredAnEntryFromIts", {
+        value: Array.isArray(d.fields) ? t("auditSection.of", { count: d.fields.length }) : "",
+        version: text(d.version) || "history",
+        value2: d.locale ? ` (${text(d.locale)})` : "",
+      }),
   },
   // Version retention (convex/versionRetention.ts)
   "versions.retention": {
-    label: "Version history changed",
+    get label() {
+      return t("auditSection.versionHistoryChanged");
+    },
     describe: (d) =>
       typeof d.days === "number"
-        ? `set versions to be kept ${d.days} day${d.days === 1 ? "" : "s"}`
-        : "set versions to be kept forever",
+        ? t("auditSection.setVersionsToBeKept", { days: d.days })
+        : t("auditSection.setVersionsToBeKeptForever"),
   },
   "entry.restore": {
-    label: "Entry restored",
+    get label() {
+      return t("auditSection.entryRestored");
+    },
     describe: (d) =>
-      `restored an entry from the trash${Array.isArray(d.stages) && d.stages.length > 0 ? ` into ${d.stages.join(", ")}` : ""}`,
+      t("auditSection.restoredAnEntryFromTheTrash", {
+        value: Array.isArray(d.stages) && d.stages.length > 0 ? ` into ${d.stages.join(", ")}` : "",
+      }),
   },
   "entry.purge": {
-    label: "Entry deleted for good",
-    describe: () => "deleted an entry from the trash for good",
+    get label() {
+      return t("auditSection.entryDeletedForGood");
+    },
+    describe: () => t("auditSection.deletedAnEntryFromTheTrash"),
   },
-  "entry.duplicate": { label: "Entry duplicated", describe: () => "duplicated an entry" },
+  "entry.duplicate": {
+    get label() {
+      return t("auditSection.entryDuplicated");
+    },
+    describe: () => t("auditSection.duplicatedAnEntry"),
+  },
   "entry.copy": {
-    label: "Entry copied",
-    describe: () => "copied an entry from another environment",
+    get label() {
+      return t("auditSection.entryCopied");
+    },
+    describe: () => t("auditSection.copiedAnEntryFromAnotherEnvironment"),
   },
   "template.create": {
-    label: "Entry template created",
-    describe: (d) => `saved the ${text(d.model) || "entry"} template${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.entryTemplateCreated");
+    },
+    describe: (d) =>
+      t("auditSection.savedTheTemplate", { model: text(d.model) || "entry", name: quoted(d.name) }),
   },
   "template.delete": {
-    label: "Entry template deleted",
-    describe: (d) => `deleted the ${text(d.model) || "entry"} template${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.entryTemplateDeleted");
+    },
+    describe: (d) =>
+      t("auditSection.deletedTheTemplate", {
+        model: text(d.model) || "entry",
+        name: quoted(d.name),
+      }),
   },
   // Scheduling and releases
   "schedule.create": {
-    label: "Publish scheduled",
+    get label() {
+      return t("auditSection.publishScheduled");
+    },
     describe: (d) =>
-      `scheduled an entry to ${text(d.action) || "publish"}${typeof d.runAt === "number" ? ` on ${new Date(d.runAt).toLocaleString()}` : ""}`,
+      t("auditSection.scheduledAnEntryTo", {
+        action: text(d.action) || "publish",
+        value:
+          typeof d.runAt === "number" ? ` on ${new Date(d.runAt).toLocaleString(locale())}` : "",
+      }),
   },
   "schedule.update": {
-    label: "Schedule moved",
+    get label() {
+      return t("auditSection.scheduleMoved");
+    },
     describe: (d) =>
-      `moved a scheduled ${text(d.action) || "publish"}${typeof d.runAt === "number" ? ` to ${new Date(d.runAt).toLocaleString()}` : ""}`,
+      t("auditSection.movedAScheduled", {
+        action: text(d.action) || "publish",
+        value:
+          typeof d.runAt === "number" ? ` to ${new Date(d.runAt).toLocaleString(locale())}` : "",
+      }),
   },
   "schedule.cancel": {
-    label: "Schedule cancelled",
-    describe: (d) => `cancelled a scheduled ${text(d.action) || "publish"}`,
+    get label() {
+      return t("common.scheduleCancelled");
+    },
+    describe: (d) => t("auditSection.cancelledAScheduled", { action: text(d.action) || "publish" }),
   },
   "schedule.fail": {
-    label: "Scheduled action failed",
+    get label() {
+      return t("auditSection.scheduledActionFailed");
+    },
     describe: (d) =>
-      `couldn't ${text(d.action) || "publish"} an entry as scheduled${d.message ? `: ${text(d.message)}` : ""}`,
+      t("auditSection.couldntAnEntryAsScheduled", {
+        action: text(d.action) || "publish",
+        value: d.message ? `: ${text(d.message)}` : "",
+      }),
   },
   "release.create": {
-    label: "Release created",
-    describe: (d) => `created the release${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.releaseCreated");
+    },
+    describe: (d) => t("auditSection.createdTheRelease", { name: quoted(d.name) }),
   },
   "release.update": {
-    label: "Release changed",
-    describe: (d) => `changed the release${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.releaseChanged");
+    },
+    describe: (d) => t("auditSection.changedTheRelease", { name: quoted(d.name) }),
   },
   "release.delete": {
-    label: "Release deleted",
-    describe: (d) => `deleted the release${quoted(d.name)}`,
+    get label() {
+      return t("common.releaseDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheRelease", { name: quoted(d.name) }),
   },
   "release.merge": {
-    label: "Releases merged",
+    get label() {
+      return t("auditSection.releasesMerged");
+    },
     describe: (d) =>
-      `merged${quoted(d.from)} into${quoted(d.into)}${typeof d.moved === "number" ? ` (${d.moved} ${d.moved === 1 ? "entry" : "entries"} moved)` : ""}`,
+      t("auditSection.mergedInto", {
+        from: quoted(d.from),
+        into: quoted(d.into),
+        value: typeof d.moved === "number" ? t("auditSection.moved", { moved: d.moved }) : "",
+      }),
   },
   "release.schedule": {
-    label: "Release scheduled",
+    get label() {
+      return t("auditSection.releaseScheduled");
+    },
     describe: (d) =>
       typeof d.runAt === "number"
-        ? `scheduled the release${quoted(d.name)} for ${new Date(d.runAt).toLocaleString()}`
-        : `unscheduled the release${quoted(d.name)}`,
+        ? t("auditSection.scheduledTheReleaseFor", {
+            name: quoted(d.name),
+            date: new Date(d.runAt).toLocaleString(locale()),
+          })
+        : t("auditSection.unscheduledTheRelease", { name: quoted(d.name) }),
   },
-  "release.run": { label: "Release run", describe: (d) => `ran the release${quoted(d.name)}` },
+  "release.run": {
+    get label() {
+      return t("auditSection.releaseRun");
+    },
+    describe: (d) => t("auditSection.ranTheRelease", { name: quoted(d.name) }),
+  },
   "release.item.remove": {
-    label: "Release entry removed",
+    get label() {
+      return t("auditSection.releaseEntryRemoved");
+    },
     describe: (d) =>
-      `removed a deleted entry from the release${quoted(d.name)}${d.reason ? ` (${text(d.reason)})` : ""}`,
+      t("auditSection.removedADeletedEntryFromThe", {
+        name: quoted(d.name),
+        value: d.reason ? ` (${text(d.reason)})` : "",
+      }),
   },
   // Content freeze and find & replace
   "freeze.create": {
-    label: "Content freeze created",
-    describe: (d) => `created the content freeze${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.contentFreezeCreated");
+    },
+    describe: (d) => t("auditSection.createdTheContentFreeze", { name: quoted(d.name) }),
   },
   "freeze.update": {
-    label: "Content freeze changed",
-    describe: (d) => `changed the content freeze${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.contentFreezeChanged");
+    },
+    describe: (d) => t("auditSection.changedTheContentFreeze", { name: quoted(d.name) }),
   },
   "freeze.end": {
-    label: "Content freeze ended",
-    describe: (d) => `ended the content freeze${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.contentFreezeEnded");
+    },
+    describe: (d) => t("auditSection.endedTheContentFreeze", { name: quoted(d.name) }),
   },
   "freeze.delete": {
-    label: "Content freeze deleted",
-    describe: (d) => `deleted the content freeze${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.contentFreezeDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheContentFreeze", { name: quoted(d.name) }),
   },
   "freeze.override": {
-    label: "Freeze override granted",
+    get label() {
+      return t("auditSection.freezeOverrideGranted");
+    },
     describe: (d) =>
-      `allowed changes during the content freeze${quoted(d.name)}${d.note ? `: ${text(d.note)}` : ""}`,
+      t("auditSection.allowedChangesDuringTheContentFreeze", {
+        name: quoted(d.name),
+        value: d.note ? `: ${text(d.note)}` : "",
+      }),
   },
   "freeze.bypass": {
-    label: "Freeze bypassed",
+    get label() {
+      return t("auditSection.freezeBypassed");
+    },
     describe: (d) =>
-      `made a ${text(d.action) || "change"}${d.stage ? ` to ${text(d.stage)}` : ""} during the content freeze${quoted(d.name)}`,
+      t("auditSection.madeADuringTheContentFreeze", {
+        action: text(d.action) || "change",
+        value: d.stage ? ` to ${text(d.stage)}` : "",
+        name: quoted(d.name),
+      }),
   },
   "content.replace": {
-    label: "Find & replace",
+    get label() {
+      return t("common.findReplace");
+    },
     describe: (d) =>
-      `replaced${quoted(d.find)} with${quoted(d.replace) || " nothing"}${typeof d.replaced === "number" ? ` (${d.replaced} match${d.replaced === 1 ? "" : "es"}${Array.isArray(d.entries) ? ` in ${d.entries.length} ${d.entries.length === 1 ? "entry" : "entries"}` : ""})` : ""}`,
+      t("auditSection.replacedWith", {
+        find: quoted(d.find),
+        replace: quoted(d.replace) || t("auditSection.nothing"),
+        value:
+          typeof d.replaced === "number"
+            ? t("auditSection.matches", {
+                replaced: d.replaced,
+                value: Array.isArray(d.entries)
+                  ? t("auditSection.in", { count: d.entries.length })
+                  : "",
+              })
+            : "",
+      }),
   },
   // Content migrations (convex/migrations.ts)
   "migration.apply": {
-    label: "Migration run",
+    get label() {
+      return t("auditSection.migrationRun");
+    },
     describe: (d) =>
-      `ran the migration${quoted(d.name)}${typeof d.changed === "number" ? `: ${d.changed} changed, ${typeof d.created === "number" ? d.created : 0} created${typeof d.failed === "number" && d.failed > 0 ? `, ${d.failed} failed` : ""}` : ""}`,
+      t("auditSection.ranTheMigration", {
+        name: quoted(d.name),
+        value:
+          typeof d.changed === "number"
+            ? t("auditSection.changedCreated", {
+                changed: d.changed,
+                value: typeof d.created === "number" ? d.created : 0,
+                value2: typeof d.failed === "number" && d.failed > 0 ? `, ${d.failed} failed` : "",
+              })
+            : "",
+      }),
   },
   // Review workflows (convex/workflows.ts)
   "workflow.create": {
-    label: "Workflow created",
-    describe: (d) => `created the workflow${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.workflowCreated");
+    },
+    describe: (d) => t("auditSection.createdTheWorkflow", { name: quoted(d.name) }),
   },
   "workflow.update": {
-    label: "Workflow changed",
-    describe: (d) => `changed the workflow${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.workflowChanged");
+    },
+    describe: (d) => t("auditSection.changedTheWorkflow", { name: quoted(d.name) }),
   },
   "workflow.delete": {
-    label: "Workflow deleted",
-    describe: (d) => `deleted the workflow${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.workflowDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheWorkflow", { name: quoted(d.name) }),
   },
   "entry.transition": {
-    label: "Entry moved",
+    get label() {
+      return t("auditSection.entryMoved");
+    },
     describe: (d) =>
-      `moved an entry${d.from ? ` from${quoted(d.from)}` : ""} to${quoted(d.to)}${d.comment ? `: ${text(d.comment)}` : ""}`,
+      t("auditSection.movedAnEntryTo", {
+        value: d.from ? ` from${quoted(d.from)}` : "",
+        to: quoted(d.to),
+        value2: d.comment ? `: ${text(d.comment)}` : "",
+      }),
   },
   // Persisted queries (convex/persistedQueries.ts)
   "persistedQuery.register": {
-    label: "Persisted queries registered",
+    get label() {
+      return t("auditSection.persistedQueriesRegistered");
+    },
     describe: (d) =>
-      `registered ${Number(d.created ?? 0)} persisted ${d.created === 1 ? "query" : "queries"}${Number(d.pruned ?? 0) > 0 ? ` and deleted ${Number(d.pruned)}` : ""}`,
+      t("auditSection.registeredPersisted", {
+        number: Number(d.created ?? 0),
+        count: Number(d.created ?? 0),
+        value:
+          Number(d.pruned ?? 0) > 0
+            ? t("auditSection.andDeleted", { number: Number(d.pruned) })
+            : "",
+      }),
   },
   "persistedQuery.delete": {
-    label: "Persisted query deleted",
-    describe: (d) => `deleted the persisted query${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.persistedQueryDeleted");
+    },
+    describe: (d) => t("auditSection.deletedThePersistedQuery", { name: quoted(d.name) }),
   },
   "persistedQuery.lockdown": {
-    label: "Persisted query lockdown changed",
-    describe: (d) => (d.enabled ? "allowed only persisted queries" : "allowed any query again"),
+    get label() {
+      return t("auditSection.persistedQueryLockdownChanged");
+    },
+    describe: (d) =>
+      d.enabled
+        ? t("auditSection.allowedOnlyPersistedQueries")
+        : t("auditSection.allowedAnyQueryAgain"),
   },
   // Studio theming (components/branding, docs/THEMING.md)
   "branding.update": {
-    label: "Theme changed",
-    describe: (d) => (d.reset ? "reset the project's theme" : "changed the project's theme"),
+    get label() {
+      return t("auditSection.themeChanged");
+    },
+    describe: (d) =>
+      d.reset ? t("auditSection.resetTheProjectsTheme") : t("auditSection.changedTheProjectsTheme"),
   },
   // Segments and variants (docs/VARIANTS.md)
   "segment.create": {
-    label: "Segment added",
-    describe: (d) => `added the segment${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.segmentAdded");
+    },
+    describe: (d) => t("auditSection.addedTheSegment", { name: quoted(d.name) }),
   },
   "segment.update": {
-    label: "Segment changed",
-    describe: (d) => `changed the segment${quoted(d.apiId)}`,
+    get label() {
+      return t("auditSection.segmentChanged");
+    },
+    describe: (d) => t("auditSection.changedTheSegment", { apiId: quoted(d.apiId) }),
   },
   "segment.delete": {
-    label: "Segment deleted",
-    describe: (d) => `deleted the segment${quoted(d.name)}`,
+    get label() {
+      return t("auditSection.segmentDeleted");
+    },
+    describe: (d) => t("auditSection.deletedTheSegment", { name: quoted(d.name) }),
   },
   "variants.settings": {
-    label: "Variant limit changed",
-    describe: (d) => `allowed ${Number(d.maxVariantsPerEntry ?? 0)} variants per entry`,
+    get label() {
+      return t("auditSection.variantLimitChanged");
+    },
+    describe: (d) =>
+      t("auditSection.allowedVariantsPerEntry", { number: Number(d.maxVariantsPerEntry ?? 0) }),
   },
   "variant.create": {
-    label: "Variant added",
-    describe: (d) => `added a variant${quoted(d.name)} to an entry`,
+    get label() {
+      return t("auditSection.variantAdded");
+    },
+    describe: (d) => t("auditSection.addedAVariantToAnEntry", { name: quoted(d.name) }),
   },
   "variant.publish": {
-    label: "Variant published",
-    describe: (d) => `published a variant${d.stage ? ` to ${text(d.stage)}` : ""}`,
+    get label() {
+      return t("common.variantPublished");
+    },
+    describe: (d) =>
+      t("auditSection.publishedAVariant", { value: d.stage ? ` to ${text(d.stage)}` : "" }),
   },
   "variant.unpublish": {
-    label: "Variant unpublished",
-    describe: (d) => `unpublished a variant${d.stage ? ` from ${text(d.stage)}` : ""}`,
+    get label() {
+      return t("common.variantUnpublished");
+    },
+    describe: (d) =>
+      t("auditSection.unpublishedAVariant", { value: d.stage ? ` from ${text(d.stage)}` : "" }),
   },
   "variant.delete": {
-    label: "Variant deleted",
-    describe: (d) => `deleted a variant${quoted(d.name)}`,
+    get label() {
+      return t("common.variantDeleted");
+    },
+    describe: (d) => t("auditSection.deletedAVariant", { name: quoted(d.name) }),
   },
 };
 
 /** The target types audit entries use, with the label the Studio shows. */
 const TARGET_TYPES: Record<string, string> = {
-  project: "Project",
-  user: "Member",
+  get project() {
+    return t("common.project");
+  },
+  get user() {
+    return t("common.member");
+  },
   role: "Role",
-  invitation: "Invitation",
-  environment: "Environment",
-  schemaChangeset: "Schema change",
-  entry: "Entry",
-  apiToken: "Token or link",
+  get invitation() {
+    return t("common.invitation");
+  },
+  get environment() {
+    return t("common.environment");
+  },
+  get schemaChangeset() {
+    return t("auditSection.schemaChange");
+  },
+  get entry() {
+    return t("common.entry2");
+  },
+  get apiToken() {
+    return t("auditSection.tokenOrLink");
+  },
   previewUrl: "Preview URL",
-  asset: "Asset",
-  webhook: "Webhook",
-  componentPreset: "Block preset",
-  release: "Release",
-  freeze: "Content freeze",
-  entryTemplate: "Entry template",
-  workflow: "Workflow",
-  migration: "Migration",
-  branding: "Theme",
-  segment: "Segment",
+  get asset() {
+    return t("common.asset");
+  },
+  get webhook() {
+    return t("auditSection.webhook");
+  },
+  get componentPreset() {
+    return t("auditSection.blockPreset");
+  },
+  get release() {
+    return t("common.release");
+  },
+  get freeze() {
+    return t("common.contentFreeze");
+  },
+  get entryTemplate() {
+    return t("auditSection.entryTemplate");
+  },
+  get workflow() {
+    return t("common.workflow");
+  },
+  get migration() {
+    return t("auditSection.migration");
+  },
+  get branding() {
+    return t("common.theme");
+  },
+  get segment() {
+    return t("auditSection.segment");
+  },
 };
 
 const RANGES = [
-  { value: "any", label: "Any time", ms: 0 },
-  { value: "24h", label: "Last 24 hours", ms: 24 * 60 * 60_000 },
-  { value: "7d", label: "Last 7 days", ms: 7 * 24 * 60 * 60_000 },
-  { value: "30d", label: "Last 30 days", ms: 30 * 24 * 60 * 60_000 },
+  {
+    value: "any",
+    get label() {
+      return t("common.anyTime");
+    },
+    ms: 0,
+  },
+  {
+    value: "24h",
+    get label() {
+      return t("auditSection.last24Hours");
+    },
+    ms: 24 * 60 * 60_000,
+  },
+  {
+    value: "7d",
+    get label() {
+      return t("auditSection.last7Days");
+    },
+    ms: 7 * 24 * 60 * 60_000,
+  },
+  {
+    value: "30d",
+    get label() {
+      return t("auditSection.last30Days");
+    },
+    ms: 30 * 24 * 60 * 60_000,
+  },
 ] as const;
 
 const ALL = "all";
@@ -423,13 +808,11 @@ export function AuditSection() {
       link.download = file.filename;
       link.click();
       URL.revokeObjectURL(url);
-      toast(`Exported ${file.rows} ${file.rows === 1 ? "entry" : "entries"}`, {
-        description: file.truncated
-          ? "That's the most one export holds: narrow the filters for the rest."
-          : file.filename,
+      toast(t("auditSection.exported", { rows: file.rows }), {
+        description: file.truncated ? t("auditSection.thatsTheMostOneExportHolds") : file.filename,
       });
     } catch (error) {
-      toast("Couldn't export the audit log", { description: toAppError(error).message });
+      toast(t("auditSection.couldntExportTheAuditLog"), { description: toAppError(error).message });
     } finally {
       setExporting(false);
     }
@@ -438,17 +821,17 @@ export function AuditSection() {
   return (
     <SettingsSection
       id="audit-log"
-      title="Audit log"
-      description="Who changed what in this project: schema, content, members, roles, tokens, webhooks and settings. Entries are kept for good."
+      title={t("auditSection.auditLog")}
+      description={t("auditSection.whoChangedWhatInThisProject")}
       actions={
         <Menu>
           <MenuTrigger
             data-variant="outline"
             disabled={exporting()}
-            aria-label="Export the audit log"
+            aria-label={t("auditSection.exportTheAuditLog")}
           >
             <Icon name="arrowDown" class="size-3.5" />
-            {exporting() ? "Exporting…" : "Export"}
+            {exporting() ? t("common.exporting") : t("common.export")}
             <Icon name="chevronDown" class="size-3 text-muted" />
           </MenuTrigger>
           <MenuContent align="end" class="min-w-48">
@@ -462,48 +845,48 @@ export function AuditSection() {
               <MenuItemIcon>
                 <Icon name="braces" class="size-4" />
               </MenuItemIcon>
-              JSON Lines
+              {t("auditSection.jsonLines")}
             </MenuItem>
           </MenuContent>
         </Menu>
       }
     >
-      <Toolbar label="Audit log filters">
+      <Toolbar label={t("auditSection.auditLogFilters")}>
         <FilterSelect
-          label="Action"
+          label={t("common.action")}
           icon="zap"
           value={action()}
           onChange={setAction}
           options={[
-            { value: ALL, label: "All actions" },
+            { value: ALL, label: t("auditSection.allActions") },
             ...Object.entries(ACTIONS).map(([value, info]) => ({ value, label: info.label })),
           ]}
         />
         <Loading
           fallback={
             <FilterSelect
-              label="Actor"
+              label={t("auditSection.actor")}
               icon="users"
               value={ALL}
               onChange={setActor}
-              options={[{ value: ALL, label: "Anyone" }]}
+              options={[{ value: ALL, label: t("common.anyone") }]}
             />
           }
         >
           <ActorFilter value={actor()} onChange={setActor} />
         </Loading>
         <FilterSelect
-          label="Target"
+          label={t("common.target")}
           icon="box"
           value={target()}
           onChange={setTarget}
           options={[
-            { value: ALL, label: "Any target" },
+            { value: ALL, label: t("auditSection.anyTarget") },
             ...Object.entries(TARGET_TYPES).map(([value, label]) => ({ value, label })),
           ]}
         />
         <FilterSelect
-          label="Time"
+          label={t("auditSection.time")}
           icon="calendar"
           value={range()}
           onChange={(value) => {
@@ -525,7 +908,7 @@ export function AuditSection() {
               setFrom(undefined);
             }}
           >
-            Clear filters
+            {t("common.clearFilters")}
           </Button>
         </Show>
       </Toolbar>
@@ -579,15 +962,16 @@ function ActorFilter(props: { value: string; onChange: (value: string) => void }
   );
   return (
     <FilterSelect
-      label="Actor"
+      label={t("auditSection.actor")}
       icon="users"
       value={props.value}
       onChange={props.onChange}
       options={[
-        { value: ALL, label: "Anyone" },
+        { value: ALL, label: t("common.anyone") },
         ...actors.data.map((actor) => ({
           value: actor.id,
-          label: actor.kind === "token" ? `${actor.name} (API token)` : actor.name,
+          label:
+            actor.kind === "token" ? t("auditSection.apiToken", { name: actor.name }) : actor.name,
         })),
       ]}
     />
@@ -603,25 +987,33 @@ function AuditTable(props: { filters: AuditFilters; filtered: boolean }) {
         fallback={
           <EmptyState
             icon="history"
-            title={props.filtered ? "Nothing matches these filters" : "Nothing recorded yet"}
+            title={
+              props.filtered
+                ? t("auditSection.nothingMatchesTheseFilters")
+                : t("auditSection.nothingRecordedYet")
+            }
             description={
               props.filtered
-                ? "Try another action, person or time range."
-                : "Changes to the schema, content, members and settings show up here."
+                ? t("auditSection.tryAnotherActionPersonOrTime")
+                : t("auditSection.changesToTheSchemaContentMembers")
             }
           />
         }
       >
         <div class={tableClasses.scroller}>
-          <table class={tableClasses.table} aria-label="Audit log">
+          <table class={tableClasses.table} aria-label={t("auditSection.auditLog")}>
             <thead class={tableClasses.head}>
               <tr>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Who</th>
-                <th class={tableClasses.headCell}>What</th>
-                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>Target</th>
-                <th class={tableClasses.headCell}>When</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("common.who")}
+                </th>
+                <th class={tableClasses.headCell}>{t("auditSection.what")}</th>
+                <th class={`${tableClasses.headCell} ${tableClasses.hideBelow.md}`}>
+                  {t("common.target")}
+                </th>
+                <th class={tableClasses.headCell}>{t("common.when")}</th>
                 <th class={tableClasses.headCell}>
-                  <span class="sr-only">Details</span>
+                  <span class="sr-only">{t("common.details")}</span>
                 </th>
               </tr>
             </thead>
@@ -636,7 +1028,7 @@ function AuditTable(props: { filters: AuditFilters; filtered: boolean }) {
               disabled={log.status() === "LoadingMore"}
               onClick={() => log.loadMore(30)}
             >
-              {log.status() === "LoadingMore" ? "Loading…" : "Load more"}
+              {log.status() === "LoadingMore" ? t("common.loading") : t("common.loadMore")}
             </Button>
           </div>
         </Show>
@@ -696,7 +1088,7 @@ function AuditRow(props: { entry: AuditEntry }) {
         <td class={`${tableClasses.cell} w-px`}>
           <IconButton
             icon={open() ? "chevronDown" : "chevronRight"}
-            label={open() ? "Hide details" : "Show details"}
+            label={open() ? t("auditSection.hideDetails") : t("auditSection.showDetails")}
             variant="ghost"
             size="sm"
             aria-expanded={open() ? "true" : "false"}
@@ -711,19 +1103,19 @@ function AuditRow(props: { entry: AuditEntry }) {
         <tr id={detailsId()}>
           <td colspan={5} class="border-b border-line bg-canvas px-4 py-3">
             <dl class="m-0 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[8rem_minmax(0,1fr)]">
-              <dt class="text-muted">Time</dt>
-              <dd class="m-0">{new Date(props.entry._creationTime).toLocaleString()}</dd>
-              <dt class="text-muted">Actor</dt>
+              <dt class="text-muted">{t("auditSection.time")}</dt>
+              <dd class="m-0">{new Date(props.entry._creationTime).toLocaleString(locale())}</dd>
+              <dt class="text-muted">{t("auditSection.actor")}</dt>
               <dd class="m-0">
                 {props.entry.actor.name}{" "}
                 <span class="font-mono break-all">{props.entry.actor.id}</span>
               </dd>
-              <dt class="text-muted">Target id</dt>
+              <dt class="text-muted">{t("auditSection.targetId")}</dt>
               <dd class="m-0 font-mono break-all">{props.entry.targetId}</dd>
               <Show when={props.entry.environmentId}>
                 {(environmentId) => (
                   <>
-                    <dt class="text-muted">Environment</dt>
+                    <dt class="text-muted">{t("common.environment")}</dt>
                     <dd class="m-0 font-mono break-all">{environmentId()}</dd>
                   </>
                 )}

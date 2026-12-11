@@ -4,6 +4,7 @@ import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { Badge, EmptyState, Icon, SelectField, Skeleton } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
+import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -77,10 +78,14 @@ export function CompareSheet(props: {
       });
       props.onOpenChange(false);
       if (!changesetId) {
-        toast("Nothing to propose", { description: "The schemas already match." });
+        toast(t("compareSheet.nothingToPropose"), {
+          description: t("compareSheet.theSchemasAlreadyMatch"),
+        });
         return;
       }
-      toast("Change proposed", { description: `Review it in ${target.displayName}'s schema.` });
+      toast(t("compareSheet.changeProposed"), {
+        description: t("compareSheet.reviewItInSSchema", { displayName: target.displayName }),
+      });
       void navigate({
         to: "/projects/$slug/schema",
         params: { slug: workspace().project.slug },
@@ -95,19 +100,23 @@ export function CompareSheet(props: {
 
   return (
     <Sheet
-      title="Compare environments"
-      description="What the target's schema needs to match the source's, matched by stable IDs. Proposing it makes a draft change in the target for someone to review and apply."
+      title={t("compareSheet.compareEnvironments")}
+      description={t("compareSheet.whatTheTargetsSchemaNeedsTo")}
       open={props.open}
       onOpenChange={props.onOpenChange}
       onSubmit={() => void onPropose()}
-      submitLabel={to() ? `Propose to ${to()?.displayName}` : "Propose"}
+      submitLabel={
+        to()
+          ? t("compareSheet.proposeTo", { displayName: to()?.displayName })
+          : t("compareSheet.propose")
+      }
       submitting={submitting()}
       submitDisabled={pair() === null}
       wide
     >
       <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
         <SelectField
-          label="Source"
+          label={t("common.source")}
           options={options()}
           value={fromId()}
           onValueChange={(value) =>
@@ -116,7 +125,7 @@ export function CompareSheet(props: {
         />
         <Icon name="arrowRight" class="mb-2.5 size-4 text-muted" />
         <SelectField
-          label="Target"
+          label={t("common.target")}
           options={options()}
           value={toId()}
           onValueChange={(value) =>
@@ -129,8 +138,8 @@ export function CompareSheet(props: {
         fallback={
           <EmptyState
             icon="columns"
-            title="Choose two environments"
-            description="Pick a source and a different target to see how their schemas differ."
+            title={t("compareSheet.chooseTwoEnvironments")}
+            description={t("compareSheet.pickASourceAndADifferent")}
           />
         }
       >
@@ -158,19 +167,21 @@ function DiffList(props: { fromId: EnvironmentRow["_id"]; toId: EnvironmentRow["
       fallback={
         <EmptyState
           icon="circleCheck"
-          title="The schemas match"
-          description={`${diff.data.to} already has ${diff.data.from}'s models, fields and enumerations.`}
+          title={t("compareSheet.theSchemasMatch")}
+          description={t("compareSheet.alreadyHasSModelsFieldsAnd", {
+            to: diff.data.to,
+            from: diff.data.from,
+          })}
         />
       }
     >
-      <section class="flex flex-col gap-3" aria-label="Schema differences">
+      <section class="flex flex-col gap-3" aria-label={t("compareSheet.schemaDifferences")}>
         <div class="flex items-center gap-2 text-[0.8125rem]">
           <span class="font-medium">
-            {diff.data.changes.length} {diff.data.changes.length === 1 ? "change" : "changes"} to{" "}
-            {diff.data.to}
+            {t("compareSheet.to", { count: diff.data.changes.length, to: diff.data.to })}
           </span>
           <Show when={diff.data.destructive}>
-            <Badge tone="danger">Deletes content</Badge>
+            <Badge tone="danger">{t("compareSheet.deletesContent")}</Badge>
           </Show>
         </div>
         <ul class="m-0 flex list-none flex-col divide-y divide-line rounded-lg border border-line p-0">

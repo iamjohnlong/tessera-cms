@@ -38,6 +38,8 @@ import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { TermSelectField } from "~/components/taxonomies/TermPicker";
 import { useModelWorkflow } from "~/components/workflows/workflowParts";
+import { t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import type { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { SYSTEM_LABELS, useEnumLabels } from "./cells";
@@ -46,15 +48,31 @@ export type View = FunctionReturnType<typeof api.views.list>[number];
 
 const OP_LABELS: Record<FilterOp, string> = {
   eq: "is",
-  neq: "is not",
+  get neq() {
+    return t("common.isNot");
+  },
   contains: "contains",
-  notContains: "doesn't contain",
-  gt: "is after / above",
-  gte: "is at least",
-  lt: "is before / below",
-  lte: "is at most",
-  empty: "is empty",
-  notEmpty: "is not empty",
+  get notContains() {
+    return t("viewControls.doesntContain");
+  },
+  get gt() {
+    return t("viewControls.isAfterAbove");
+  },
+  get gte() {
+    return t("viewControls.isAtLeast");
+  },
+  get lt() {
+    return t("viewControls.isBeforeBelow");
+  },
+  get lte() {
+    return t("viewControls.isAtMost");
+  },
+  get empty() {
+    return t("viewControls.isEmpty");
+  },
+  get notEmpty() {
+    return t("viewControls.isNotEmpty");
+  },
 };
 
 const isSystem = (key: string): key is SystemColumn =>
@@ -87,18 +105,21 @@ export function ViewTabs(props: {
     `inline-flex h-10 items-center gap-1.5 border-b-2 px-0.5 text-[0.8125rem] whitespace-nowrap transition-colors ${active ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`;
   const Personal = () => (
     <span class="rounded px-1 text-[11px] leading-4 font-normal text-muted ring-1 ring-line ring-inset">
-      Personal
+      {t("viewControls.personal")}
     </span>
   );
   return (
-    <nav class="-mb-px flex min-w-0 flex-wrap items-center gap-x-5" aria-label="Views">
+    <nav
+      class="-mb-px flex min-w-0 flex-wrap items-center gap-x-5"
+      aria-label={t("viewControls.views")}
+    >
       <button
         type="button"
         class={tabClass(props.activeId === null)}
         aria-current={props.activeId === null ? "page" : undefined}
         onClick={() => props.onSelect(null)}
       >
-        All entries
+        {t("viewControls.allEntries")}
       </button>
       <For each={ungrouped()}>
         {(view) => (
@@ -124,7 +145,7 @@ export function ViewTabs(props: {
               <MenuTrigger
                 // Menu triggers are styled as buttons; this one reads as a tab.
                 class={`w-auto rounded-none border-x-0 border-t-0 bg-transparent px-0.5 font-normal shadow-none hover:bg-transparent ${tabClass(active() !== undefined)}`}
-                aria-label={`${group} views`}
+                aria-label={t("viewControls.views2", { group })}
               >
                 {active() ? `${group}: ${active()?.name}` : group}
                 <Icon name="chevronDown" class="size-3.5 text-muted" />
@@ -134,7 +155,7 @@ export function ViewTabs(props: {
                   {(view) => (
                     <MenuItem onSelect={() => props.onSelect(view._id)}>
                       {view.name}
-                      {view.shared ? "" : " (personal)"}
+                      {view.shared ? "" : t("viewControls.personal2")}
                     </MenuItem>
                   )}
                 </For>
@@ -169,23 +190,33 @@ export function ColumnsControl(props: {
   };
   return (
     <Popover>
-      <PopoverTrigger data-size="sm" aria-label={`Columns, ${props.columns.length} shown`}>
+      <PopoverTrigger
+        data-size="sm"
+        aria-label={t("viewControls.columnsShown", { count: props.columns.length })}
+      >
         <Icon name="columns" class="size-3.5 text-muted" />
-        Columns
-        <CountBadge count={props.columns.length} />
+        <Trans
+          message="viewControls.columns"
+          values={{ countBadge: <CountBadge count={props.columns.length} /> }}
+        />
       </PopoverTrigger>
       <PopoverContent class="flex max-h-[70dvh] w-72 flex-col gap-3 overflow-y-auto">
-        <PopoverTitle class="text-[0.8125rem] font-semibold">Columns</PopoverTitle>
-        <ol class="-mx-1 m-0 flex list-none flex-col p-0" aria-label="Shown columns">
+        <PopoverTitle class="text-[0.8125rem] font-semibold">
+          {t("viewControls.columns2")}
+        </PopoverTitle>
+        <ol
+          class="-mx-1 m-0 flex list-none flex-col p-0"
+          aria-label={t("viewControls.shownColumns")}
+        >
           <For each={props.columns}>
             {(key, index) => (
-              <li class="flex items-center gap-0.5 rounded-md py-0.5 pr-0.5 pl-2 text-[0.8125rem] hover:bg-slate-100 dark:hover:bg-white/5">
+              <li class="flex items-center gap-0.5 rounded-md py-0.5 pe-0.5 ps-2 text-[0.8125rem] hover:bg-slate-100 dark:hover:bg-white/5">
                 <span class="min-w-0 flex-1 truncate">{columnLabel(props.model, key)}</span>
                 <IconButton
                   icon="arrowUp"
                   variant="ghost"
                   size="sm"
-                  label={`Move ${columnLabel(props.model, key)} left`}
+                  label={t("viewControls.moveLeft", { column: columnLabel(props.model, key) })}
                   disabled={index() === 0}
                   onClick={() => move(index(), -1)}
                 />
@@ -193,7 +224,7 @@ export function ColumnsControl(props: {
                   icon="arrowDown"
                   variant="ghost"
                   size="sm"
-                  label={`Move ${columnLabel(props.model, key)} right`}
+                  label={t("viewControls.moveRight", { column: columnLabel(props.model, key) })}
                   disabled={index() === props.columns.length - 1}
                   onClick={() => move(index(), 1)}
                 />
@@ -201,7 +232,7 @@ export function ColumnsControl(props: {
                   icon="x"
                   variant="ghost"
                   size="sm"
-                  label={`Hide ${columnLabel(props.model, key)}`}
+                  label={t("viewControls.hide", { column: columnLabel(props.model, key) })}
                   disabled={props.columns.length === 1}
                   onClick={() => props.onChange(props.columns.filter((column) => column !== key))}
                 />
@@ -211,15 +242,18 @@ export function ColumnsControl(props: {
         </ol>
         <Show when={hidden().length > 0}>
           <div class="flex flex-col gap-1.5 border-t border-line pt-3">
-            <span class="text-xs font-medium text-muted">Hidden</span>
-            <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="Hidden columns">
+            <span class="text-xs font-medium text-muted">{t("viewControls.hidden")}</span>
+            <ul
+              class="m-0 flex list-none flex-wrap gap-1.5 p-0"
+              aria-label={t("viewControls.hiddenColumns")}
+            >
               <For each={hidden()}>
                 {(key) => (
                   <li>
                     <button
                       type="button"
                       class="inline-flex items-center gap-1 rounded-md border border-dashed border-line px-2 py-0.5 text-xs text-muted transition-colors hover:border-brand hover:text-ink"
-                      aria-label={`Show ${columnLabel(props.model, key)}`}
+                      aria-label={t("viewControls.show", { column: columnLabel(props.model, key) })}
                       onClick={() => props.onChange([...props.columns, key])}
                     >
                       <Icon name="plus" class="size-3" />
@@ -255,8 +289,8 @@ export function SortControl(props: {
   onChange: (sort: TableSort) => void;
 }) {
   const options = () => [
-    { value: "updatedAt", label: "Updated" },
-    { value: "createdAt", label: "Created" },
+    { value: "updatedAt", label: t("common.updated") },
+    { value: "createdAt", label: t("common.created") },
     ...props.model.fields
       .filter(isSortable)
       .map((field) => ({ value: field.id, label: field.displayName })),
@@ -271,9 +305,9 @@ export function SortControl(props: {
         itemToLabel={(value) => options().find((option) => option.value === value)?.label ?? value}
       >
         <SelectTrigger
-          aria-label="Sort by"
-          title="Sort by"
-          class="h-7 min-w-0 gap-1.5 rounded-r-none px-2.5 text-xs font-medium"
+          aria-label={t("viewControls.sortBy")}
+          title={t("viewControls.sortBy")}
+          class="h-7 min-w-0 gap-1.5 rounded-e-none px-2.5 text-xs font-medium"
         >
           <Icon name="arrowUpDown" class="size-3.5 shrink-0 text-muted" />
           <SelectValue />
@@ -288,11 +322,11 @@ export function SortControl(props: {
       <IconButton
         icon={props.sort.direction === "asc" ? "arrowUp" : "arrowDown"}
         size="sm"
-        class="-ml-px rounded-l-none"
+        class="-ms-px rounded-s-none"
         label={
           props.sort.direction === "asc"
-            ? "Ascending; switch to descending"
-            : "Descending; switch to ascending"
+            ? t("viewControls.ascendingSwitchToDescending")
+            : t("viewControls.descendingSwitchToAscending")
         }
         onClick={() =>
           props.onChange({
@@ -343,38 +377,42 @@ export function FiltersControl(props: {
       <PopoverTrigger
         data-size="sm"
         aria-label={
-          props.filters.length > 0 ? `Filters, ${props.filters.length} applied` : "Filters"
+          props.filters.length > 0
+            ? t("viewControls.filtersApplied", { count: props.filters.length })
+            : t("viewControls.filters")
         }
       >
         <Icon
           name="filter"
           class={`size-3.5 ${props.filters.length > 0 ? "text-brand" : "text-muted"}`}
         />
-        <span>Filters</span>
+        <span>{t("viewControls.filters")}</span>
         <Show when={props.filters.length > 0}>
           <CountBadge count={props.filters.length} active />
         </Show>
       </PopoverTrigger>
       <PopoverContent class="flex max-h-[75dvh] w-[34rem] max-w-[95vw] flex-col gap-3 overflow-y-auto">
-        <PopoverTitle class="text-[0.8125rem] font-semibold">Filters</PopoverTitle>
+        <PopoverTitle class="text-[0.8125rem] font-semibold">
+          {t("viewControls.filters")}
+        </PopoverTitle>
         <Show
           when={draft().length > 0}
           fallback={
             <p class="m-0 rounded-lg border border-dashed border-line px-3 py-4 text-center text-[0.8125rem] text-muted">
-              No filters: every entry is listed.
+              {t("viewControls.noFiltersEveryEntryIsListed")}
             </p>
           }
         >
-          <ol class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Filters">
+          <ol class="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("viewControls.filters")}>
             <For each={draft()}>
               {(filter, index) => (
                 <li class="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-canvas/60 p-2.5">
                   <div class="w-36">
                     <SelectField
-                      label="Field"
+                      label={t("common.field")}
                       options={keys().map((key) => ({
                         value: key,
-                        label: key === "stages" ? "Stage" : columnLabel(props.model, key),
+                        label: key === "stages" ? t("common.stage") : columnLabel(props.model, key),
                       }))}
                       value={filter.field}
                       onValueChange={(field) => {
@@ -385,7 +423,7 @@ export function FiltersControl(props: {
                   </div>
                   <div class="w-36">
                     <SelectField
-                      label="Condition"
+                      label={t("viewControls.condition")}
                       options={opsOf(filter.field).map((op) => ({
                         value: op,
                         label: OP_LABELS[op],
@@ -409,7 +447,7 @@ export function FiltersControl(props: {
                   <IconButton
                     icon="x"
                     variant="ghost"
-                    label={`Remove filter ${index() + 1}`}
+                    label={t("viewControls.removeFilter", { value: index() + 1 })}
                     onClick={() => setDraft(draft().filter((_, i) => i !== index()))}
                   />
                 </li>
@@ -427,10 +465,10 @@ export function FiltersControl(props: {
             }}
           >
             <Icon name="plus" class="size-3.5" />
-            Add filter
+            {t("viewControls.addFilter")}
           </Button>
           <div class="flex gap-2">
-            <PopoverClose class="h-7 px-2.5 text-xs">Cancel</PopoverClose>
+            <PopoverClose class="h-7 px-2.5 text-xs">{t("common.cancel")}</PopoverClose>
             <Button
               variant="solid"
               size="sm"
@@ -439,7 +477,7 @@ export function FiltersControl(props: {
                 setOpen(false);
               }}
             >
-              Apply
+              {t("common.apply")}
             </Button>
           </div>
         </div>
@@ -487,8 +525,8 @@ function FilterValue(props: {
       }));
     if (kind() === "boolean")
       return [
-        { value: "true", label: "Yes" },
-        { value: "false", label: "No" },
+        { value: "true", label: t("common.yes") },
+        { value: "false", label: t("common.no") },
       ];
     if (kind() === "enum" && current && typeof current !== "string") {
       return enums(current).values.map((value) => ({
@@ -513,8 +551,8 @@ function FilterValue(props: {
         {(taxonomyId) => (
           <div class="flex flex-col gap-2">
             <TermSelectField
-              label="Term"
-              placeholder="Choose a term"
+              label={t("common.term")}
+              placeholder={t("viewControls.chooseATerm")}
               taxonomyId={taxonomyId()}
               locale={workspace().environment.defaultLocale}
               value={termId() || null}
@@ -523,23 +561,29 @@ function FilterValue(props: {
               }
             />
             <span class="flex items-center gap-2 text-[0.8125rem]">
-              <CheckboxControl
-                label="Include terms below it"
-                checked={within()}
-                onCheckedChange={(checked) =>
-                  props.onChange(
-                    termId() ? `${checked ? TERM_WITHIN_PREFIX : ""}${termId()}` : null,
-                  )
-                }
+              <Trans
+                message="viewControls.includeTermsBelowIt2"
+                values={{
+                  checkboxControl: (
+                    <CheckboxControl
+                      label={t("viewControls.includeTermsBelowIt")}
+                      checked={within()}
+                      onCheckedChange={(checked) =>
+                        props.onChange(
+                          termId() ? `${checked ? TERM_WITHIN_PREFIX : ""}${termId()}` : null,
+                        )
+                      }
+                    />
+                  ),
+                }}
               />
-              Include terms below it
             </span>
           </div>
         )}
       </Match>
       <Match when={options().length > 0}>
         <SelectField
-          label="Value"
+          label={t("common.value")}
           options={options()}
           value={text() || null}
           onValueChange={(value) => props.onChange(kind() === "boolean" ? value === "true" : value)}
@@ -547,7 +591,7 @@ function FilterValue(props: {
       </Match>
       <Match when>
         <label class="flex flex-col gap-1.5 text-[0.8125rem] font-medium">
-          Value
+          {t("common.value")}
           <input
             class={inputClass}
             type={kind() === "number" ? "number" : kind() === "date" ? "date" : "text"}
@@ -587,31 +631,33 @@ export function SaveViewControl(props: {
     >
       <PopoverTrigger data-size="sm">
         <Icon name="plus" class="size-3.5 text-muted" />
-        Save as view…
+        {t("viewControls.saveAsView")}
       </PopoverTrigger>
       <PopoverContent class="flex w-80 flex-col gap-3">
-        <PopoverTitle class="text-[0.8125rem] font-semibold">Save as view</PopoverTitle>
-        <TextField label="Name" value={name()} onValueChange={setName} />
+        <PopoverTitle class="text-[0.8125rem] font-semibold">
+          {t("viewControls.saveAsView2")}
+        </PopoverTitle>
+        <TextField label={t("common.name")} value={name()} onValueChange={setName} />
         <TextField
-          label="Group"
+          label={t("common.group")}
           description={
             props.groups.length > 0
-              ? `Optional. Existing: ${props.groups.join(", ")}`
-              : "Optional: views in a group are listed together."
+              ? t("viewControls.optionalExisting", { groups: props.groups.join(", ") })
+              : t("viewControls.optionalViewsInAGroupAre")
           }
           value={group()}
           onValueChange={setGroup}
         />
         <Show when={props.canShare}>
           <SwitchField
-            label="Share with everyone"
-            description="Otherwise only you see it."
+            label={t("viewControls.shareWithEveryone")}
+            description={t("viewControls.otherwiseOnlyYouSeeIt")}
             checked={shared()}
             onCheckedChange={setShared}
           />
         </Show>
         <div class="flex justify-end gap-2 border-t border-line pt-3">
-          <PopoverClose class="h-7 px-2.5 text-xs">Cancel</PopoverClose>
+          <PopoverClose class="h-7 px-2.5 text-xs">{t("common.cancel")}</PopoverClose>
           <Button
             variant="solid"
             size="sm"
@@ -623,7 +669,7 @@ export function SaveViewControl(props: {
                 })
             }
           >
-            Save view
+            {t("viewControls.saveView")}
           </Button>
         </div>
       </PopoverContent>
@@ -645,20 +691,22 @@ export function ViewMenu(props: {
         data-variant="ghost"
         data-size="sm"
         data-icon-only=""
-        aria-label={`Actions for view ${props.view.name}`}
-        title="View actions"
+        aria-label={t("viewControls.actionsForView", { name: props.view.name })}
+        title={t("viewControls.viewActions")}
       >
         <Icon name="ellipsis" class="size-4" />
       </MenuTrigger>
       <MenuContent align="end">
-        <MenuItem onSelect={props.onRename}>Rename or regroup…</MenuItem>
+        <MenuItem onSelect={props.onRename}>{t("viewControls.renameOrRegroup")}</MenuItem>
         <Show when={props.canShare}>
           <MenuItem onSelect={props.onToggleShared}>
-            {props.view.shared ? "Make personal" : "Share with everyone"}
+            {props.view.shared
+              ? t("viewControls.makePersonal")
+              : t("viewControls.shareWithEveryone")}
           </MenuItem>
         </Show>
         <MenuSeparator />
-        <MenuItem onSelect={props.onDelete}>Delete view</MenuItem>
+        <MenuItem onSelect={props.onDelete}>{t("viewControls.deleteView")}</MenuItem>
       </MenuContent>
     </Menu>
   );

@@ -13,6 +13,8 @@ import {
 } from "@tessera/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Errored, For, Loading, Match, Show, Switch } from "solid-js";
+import { locale, t } from "~/i18n";
+import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { useWorkspace } from "~/lib/workspace";
@@ -31,9 +33,11 @@ export function SemanticSearchCard() {
     // A failing read shows here instead of taking down the whole Settings page.
     <Errored
       fallback={(error) => (
-        <Card title="Semantic search" description={DESCRIPTION}>
+        <Card title={t("semanticSearchCard.semanticSearch")} description={description()}>
           <p role="alert" class="text-[0.8125rem] text-muted">
-            Couldn't load semantic search: {toAppError(error()).message}
+            {t("semanticSearchCard.couldntLoadSemanticSearch", {
+              message: toAppError(error()).message,
+            })}
           </p>
         </Card>
       )}
@@ -51,35 +55,40 @@ export function SemanticSearchCard() {
   );
 }
 
-const DESCRIPTION =
-  "Find entries by meaning, not just words: the _similar API filter, related entries, ⌘K's Semantic mode, suggested references and the Copilot's content answers.";
+const description = () => t("semanticSearchCard.description");
+
+const SETUP_SNIPPET =
+  "npx convex env set TESSERA_EMBEDDINGS_PROVIDER openai\nnpx convex env set OPENAI_API_KEY sk-…";
 
 /** What to do when no embedding provider is set up on the deployment. */
 function SetupHint(props: { reason: string }) {
   return (
-    <Card title="Semantic search" description={DESCRIPTION}>
+    <Card title={t("semanticSearchCard.semanticSearch")} description={description()}>
       <div class="flex flex-col gap-4">
         <div class="flex items-start gap-3 rounded-lg border border-line bg-canvas/60 px-4 py-3.5">
           <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted shadow-xs">
             <Icon name="sparkles" class="size-3.5" />
           </span>
           <div class="flex min-w-0 flex-col gap-1">
-            <p class="text-sm font-medium">Needs an embedding provider</p>
+            <p class="text-sm font-medium">{t("semanticSearchCard.needsAnEmbeddingProvider")}</p>
             <p class="text-[0.8125rem] text-muted">{props.reason}</p>
           </div>
         </div>
         <div class="flex flex-col gap-2">
           <p class="text-[0.8125rem] text-muted">
-            Set the provider and its key on the Convex deployment, then turn semantic search on
-            here. OpenAI and Voyage AI work out of the box; any OpenAI-compatible server (such as
-            Ollama) works with <Mono>TESSERA_EMBEDDINGS_BASE_URL</Mono>.
+            <Trans
+              message="semanticSearchCard.setTheProviderAndItsKey"
+              tags={{ mono: (children) => <Mono>{children}</Mono> }}
+            />
           </p>
           <pre class="rounded-lg whitespace-pre-wrap break-all border border-line bg-canvas px-3.5 py-3 font-mono text-xs leading-5 text-ink">
-            {`npx convex env set TESSERA_EMBEDDINGS_PROVIDER openai
-npx convex env set OPENAI_API_KEY sk-…`}
+            {SETUP_SNIPPET}
           </pre>
           <p class="text-xs text-muted">
-            Providers, models, costs and limits: <Mono>docs/SEMANTIC-SEARCH.md</Mono>.
+            <Trans
+              message="semanticSearchCard.providersModelsCostsAndLimitsDocs"
+              tags={{ mono: (children) => <Mono>{children}</Mono> }}
+            />
           </p>
         </div>
       </div>
@@ -133,7 +142,9 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
       await action();
       toast(done);
     } catch (error) {
-      toast("Couldn't change semantic search", { description: toAppError(error).message });
+      toast(t("semanticSearchCard.couldntChangeSemanticSearch"), {
+        description: toAppError(error).message,
+      });
     } finally {
       setBusy(false);
     }
@@ -146,7 +157,11 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
       .filter((model) => (model.id === modelId ? checked : model.selected))
       .map((model) => model.id);
     const all = chosen.length === props.data.models.length;
-    void save(props.data.enabled, all ? null : chosen, "Saved the indexed models");
+    void save(
+      props.data.enabled,
+      all ? null : chosen,
+      t("semanticSearchCard.savedTheIndexedModels"),
+    );
   };
   const backfill = () => props.data.backfill;
   const percent = () => {
@@ -157,8 +172,8 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
 
   return (
     <Card
-      title="Semantic search"
-      description={DESCRIPTION}
+      title={t("semanticSearchCard.semanticSearch")}
+      description={description()}
       actions={
         <Show when={canWrite() && props.data.enabled}>
           <Button
@@ -167,12 +182,12 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
             onClick={() =>
               void run(
                 () => reindex({ environmentId: props.environmentId }),
-                "Reindexing every entry",
+                t("semanticSearchCard.reindexingEveryEntry"),
               )
             }
           >
             <Icon name="history" class="size-3.5" />
-            Reindex
+            {t("semanticSearchCard.reindex")}
           </Button>
         </Show>
       }
@@ -181,8 +196,8 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
       <div class="flex flex-col divide-y divide-line">
         <div class="px-5 py-4">
           <SwitchField
-            label="Index content for semantic search"
-            description="Entries' searchable fields are embedded per stage and locale as they change. Embedding calls count toward the project's AI usage."
+            label={t("semanticSearchCard.indexContentForSemanticSearch")}
+            description={t("semanticSearchCard.entriesSearchableFieldsAreEmbeddedPer")}
             disabled={!canWrite() || busy()}
             checked={props.data.enabled}
             onCheckedChange={(enabled) =>
@@ -190,26 +205,28 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                 enabled,
                 // Turning it on with no model chosen means every model, not nothing.
                 enabled && props.data.selection?.length === 0 ? null : props.data.selection,
-                enabled ? "Semantic search is on: indexing entries" : "Semantic search is off",
+                enabled
+                  ? t("semanticSearchCard.semanticSearchIsOnIndexingEntries")
+                  : t("semanticSearchCard.semanticSearchIsOff"),
               )
             }
           />
         </div>
         <dl class="m-0 flex flex-col divide-y divide-line">
-          <DetailRow label="Provider">
+          <DetailRow label={t("semanticSearchCard.provider")}>
             <span class="truncate">{props.data.providerLabel}</span>
             <Mono>{props.data.model}</Mono>
-            <Badge>{props.data.dimension} dimensions</Badge>
+            <Badge>{t("semanticSearchCard.dimensions", { dimension: props.data.dimension })}</Badge>
           </DetailRow>
-          <DetailRow label="Index">
+          <DetailRow label={t("semanticSearchCard.index")}>
             <Switch>
               <Match when={!props.data.enabled}>
-                <span class="text-muted">Off</span>
+                <span class="text-muted">{t("common.off")}</span>
               </Match>
               <Match when={props.data.lastError}>
                 {(message) => (
                   <span class="flex min-w-0 items-center gap-2">
-                    <Badge tone="danger">Retrying</Badge>
+                    <Badge tone="danger">{t("common.retrying")}</Badge>
                     <span class="truncate text-[0.8125rem] text-muted" title={message()}>
                       {message()}
                     </span>
@@ -217,40 +234,51 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                 )}
               </Match>
               <Match when={props.data.behind > 0 || props.data.syncing}>
-                <Badge tone="info">Syncing</Badge>
+                <Badge tone="info">{t("semanticSearchCard.syncing")}</Badge>
                 <span class="text-[0.8125rem] text-muted">
-                  {props.data.behind} {props.data.behind === 1 ? "change" : "changes"} to index
+                  {t("semanticSearchCard.toIndex", { behind: props.data.behind })}
                 </span>
               </Match>
               <Match when={true}>
-                <Badge tone="success">Up to date</Badge>
+                <Badge tone="success">{t("semanticSearchCard.upToDate")}</Badge>
                 <Show when={props.data.lastSyncAt}>
                   {(time) => (
                     <span class="text-[0.8125rem] text-muted">
-                      synced <RelativeTime time={time()} />
+                      <Trans
+                        message="semanticSearchCard.synced"
+                        values={{ relativeTime: <RelativeTime time={time()} /> }}
+                      />
                     </span>
                   )}
                 </Show>
               </Match>
             </Switch>
           </DetailRow>
-          <DetailRow label="Indexed documents">
+          <DetailRow label={t("semanticSearchCard.indexedDocuments")}>
             <span class="tabular-nums">
-              {props.data.documents.toLocaleString()}
+              {props.data.documents.toLocaleString(locale())}
               {props.data.capped ? "+" : ""}
             </span>
-            <span class="text-xs text-muted">one per entry, stage and locale</span>
+            <span class="text-xs text-muted">
+              {t("semanticSearchCard.onePerEntryStageAndLocale")}
+            </span>
           </DetailRow>
           <Show when={backfill()}>
             {(current) => (
-              <DetailRow label={current().force ? "Reindex" : "Backfill"}>
+              <DetailRow
+                label={
+                  current().force
+                    ? t("semanticSearchCard.reindex")
+                    : t("semanticSearchCard.backfill")
+                }
+              >
                 <div class="flex min-w-0 flex-1 items-center gap-3">
                   <Switch>
                     <Match when={current().status === "running"}>
                       <div
                         class="h-1.5 w-40 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10"
                         role="progressbar"
-                        aria-label="Backfill progress"
+                        aria-label={t("semanticSearchCard.backfillProgress")}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={percent()}
@@ -261,20 +289,24 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                         />
                       </div>
                       <span class="text-[0.8125rem] text-muted tabular-nums">
-                        {current().processed.toLocaleString()} of {current().total.toLocaleString()}{" "}
-                        entries
+                        {t("semanticSearchCard.ofEntries", {
+                          processed: current().processed.toLocaleString(locale()),
+                          total: current().total.toLocaleString(locale()),
+                        })}
                       </span>
                     </Match>
                     <Match when={current().status === "failed"}>
-                      <Badge tone="danger">Stopped</Badge>
+                      <Badge tone="danger">{t("semanticSearchCard.stopped")}</Badge>
                       <span class="truncate text-[0.8125rem] text-muted" title={current().error}>
                         {current().error}
                       </span>
                     </Match>
                     <Match when={true}>
-                      <Badge tone="success">Done</Badge>
+                      <Badge tone="success">{t("common.done")}</Badge>
                       <span class="text-[0.8125rem] text-muted">
-                        {current().processed.toLocaleString()} entries
+                        {t("semanticSearchCard.entries", {
+                          processed: current().processed.toLocaleString(locale()),
+                        })}
                         <Show when={current().finishedAt}>
                           {(time) => (
                             <>
@@ -296,23 +328,23 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
           fallback={
             <EmptyState
               icon="search"
-              title="No models with searchable fields"
-              description="Mark text fields as searchable in the schema to index their models."
+              title={t("semanticSearchCard.noModelsWithSearchableFields")}
+              description={t("semanticSearchCard.markTextFieldsAsSearchableIn")}
             />
           }
         >
-          <table class={tableClasses.table} aria-label="Indexed models">
+          <table class={tableClasses.table} aria-label={t("semanticSearchCard.indexedModels")}>
             <thead class={tableClasses.head}>
               <tr>
                 <th class={`${tableClasses.headCell} w-10`}>
-                  <span class="sr-only">Indexed</span>
+                  <span class="sr-only">{t("semanticSearchCard.indexed")}</span>
                 </th>
-                <th class={tableClasses.headCell}>Model</th>
-                <th class={`${tableClasses.headCell} text-right ${tableClasses.hideBelow.sm}`}>
-                  Entries indexed
+                <th class={tableClasses.headCell}>{t("common.model")}</th>
+                <th class={`${tableClasses.headCell} text-end ${tableClasses.hideBelow.sm}`}>
+                  {t("semanticSearchCard.entriesIndexed")}
                 </th>
-                <th class={`${tableClasses.headCell} text-right ${tableClasses.hideBelow.md}`}>
-                  Documents
+                <th class={`${tableClasses.headCell} text-end ${tableClasses.hideBelow.md}`}>
+                  {t("common.documents")}
                 </th>
               </tr>
             </thead>
@@ -322,7 +354,7 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                   <tr class={tableClasses.row}>
                     <td class={tableClasses.cell}>
                       <CheckboxControl
-                        label={`Index ${model.displayName}`}
+                        label={t("semanticSearchCard.index2", { displayName: model.displayName })}
                         checked={model.selected}
                         disabled={!canWrite() || busy() || !props.data.enabled}
                         onCheckedChange={(checked) => toggleModel(model.id, checked)}
@@ -333,16 +365,19 @@ function SemanticSettings(props: { data: Overview; environmentId: Id<"environmen
                       <span class="text-xs text-muted">{model.apiId}</span>
                     </td>
                     <td
-                      class={`${tableClasses.cell} text-right text-muted tabular-nums ${tableClasses.hideBelow.sm}`}
+                      class={`${tableClasses.cell} text-end text-muted tabular-nums ${tableClasses.hideBelow.sm}`}
                     >
                       <Show when={model.selected && props.data.enabled} fallback="—">
-                        {model.indexedEntries.toLocaleString()} of {model.entries.toLocaleString()}
+                        {t("semanticSearchCard.of", {
+                          indexedEntries: model.indexedEntries.toLocaleString(locale()),
+                          entries: model.entries.toLocaleString(locale()),
+                        })}
                       </Show>
                     </td>
                     <td
-                      class={`${tableClasses.cell} text-right text-muted tabular-nums ${tableClasses.hideBelow.md}`}
+                      class={`${tableClasses.cell} text-end text-muted tabular-nums ${tableClasses.hideBelow.md}`}
                     >
-                      {model.documents.toLocaleString()}
+                      {model.documents.toLocaleString(locale())}
                     </td>
                   </tr>
                 )}
