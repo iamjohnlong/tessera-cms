@@ -55,7 +55,9 @@ describe("version restore", () => {
         fields: ["title"],
       }),
     ).toEqual({ title: "One" });
-    expect((await draftOf(owner, entryId))?.data).toMatchObject({
+    const partly = await draftOf(owner, entryId);
+    expect(partly?.changed).toBe(true);
+    expect(partly?.data).toMatchObject({
       title: "One",
       body: "New body",
       rating: 4,
@@ -64,6 +66,8 @@ describe("version restore", () => {
     await owner.mutation(api.versions.restore, { entryId, locale: "en", ref: revision });
     const draft = await draftOf(owner, entryId);
     expect(draft?.data).toMatchObject({ title: "One", rating: 3, body: null });
+    // The draft holds what's published again, so it no longer reads as changed.
+    expect(draft?.changed).toBe(false);
     // Restoring never publishes.
     expect(
       (await owner.query(api.entries.get, { entryId, stage: "PUBLISHED", locale: "en" }))?.data,
@@ -75,6 +79,13 @@ describe("version restore", () => {
         .collect(),
     );
     expect(audit).toHaveLength(2);
+    // Structured, for the activity feed and the audit log to word.
+    expect(audit[1]?.details).toEqual({
+      locale: "en",
+      version: "revision",
+      stage: "PUBLISHED",
+      revision: 1,
+    });
     expect(
       await errorCode(
         owner.mutation(api.versions.restore, { entryId, locale: "en", ref: { kind: "draft" } }),

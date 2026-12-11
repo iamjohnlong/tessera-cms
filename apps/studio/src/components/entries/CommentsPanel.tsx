@@ -51,14 +51,21 @@ function Composer(props: {
   const members = useQuery(() => convexQuery(api.comments.mentionable, { entryId: props.entryId }));
   const [text, setText] = createSignal("");
   const [busy, setBusy] = createSignal(false);
+  // The suggestion Enter or Tab picks; arrow keys move it.
+  const [highlight, setHighlight] = createSignal(0);
+  const listId = `mentions-${crypto.randomUUID()}`;
   let input: HTMLTextAreaElement | undefined;
   const partial = () => MENTION_AT_END.exec(text())?.[2];
   const suggestions = () => {
     const typed = partial();
     if (typed === undefined) return [];
-    return members.data
+    return (members.isSuccess ? members.data : [])
       .filter((name) => name.toLowerCase().startsWith(typed.toLowerCase()))
       .slice(0, 5);
+  };
+  const pick = (name: string) => {
+    setText(text().replace(MENTION_AT_END, (_, space: string) => `${space}@${name} `));
+    input?.focus();
   };
   const submit = async () => {
     if (!text().trim()) return;
@@ -81,34 +88,67 @@ function Composer(props: {
         class="min-h-16 w-full resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted"
         placeholder={props.placeholder}
         aria-label={props.placeholder}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={suggestions().length > 0 ? "true" : "false"}
+        aria-controls={listId}
+        aria-activedescendant={
+          suggestions().length > 0
+            ? `${listId}-${Math.min(highlight(), suggestions().length - 1)}`
+            : undefined
+        }
         value={text()}
-        onInput={(event) => setText(event.currentTarget.value)}
+        onInput={(event) => {
+          setText(event.currentTarget.value);
+          setHighlight(0);
+        }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit();
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            void submit();
+            return;
+          }
+          const shown = suggestions();
+          if (shown.length === 0) return;
+          const active = Math.min(highlight(), shown.length - 1);
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            setHighlight((active + step + shown.length) % shown.length);
+          } else if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+            const name = shown[active];
+            if (!name) return;
+            event.preventDefault();
+            pick(name);
+          }
         }}
       />
-      <Loading fallback={null}>
-        <Show when={suggestions().length > 0}>
-          <div class="flex flex-wrap gap-1 px-2 pb-1">
-            <For each={suggestions()}>
-              {(name) => (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setText(
-                      text().replace(MENTION_AT_END, (_, space: string) => `${space}@${name} `),
-                    );
-                    input?.focus();
-                  }}
-                >
-                  <Avatar name={name} size="xs" />@{name}
-                </Button>
-              )}
-            </For>
-          </div>
-        </Show>
-      </Loading>
+      <Show when={suggestions().length > 0}>
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={t("commentsPanel.mentionSuggestions")}
+          class="flex flex-wrap gap-1 px-2 pb-1"
+        >
+          <For each={suggestions()}>
+            {(name, index) => (
+              <Button
+                id={`${listId}-${index()}`}
+                role="option"
+                aria-selected={
+                  index() === Math.min(highlight(), suggestions().length - 1) ? "true" : "false"
+                }
+                variant="ghost"
+                size="sm"
+                class="aria-selected:bg-brand-soft aria-selected:text-brand"
+                tabindex={-1}
+                onClick={() => pick(name)}
+              >
+                <Avatar name={name} size="xs" />@{name}
+              </Button>
+            )}
+          </For>
+        </div>
+      </Show>
       <div class="flex items-center justify-end gap-1.5 px-2 pb-2">
         <span class="me-auto ps-1 text-[11px] text-muted">
           {t("commentsPanel.toMentionToPost")}

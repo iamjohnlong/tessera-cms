@@ -29,15 +29,16 @@ import { toAppError } from "~/lib/errors";
  * that level of their permissions, listed under Settings → API tokens.
  */
 
+// Invalid values read as absent, so the page explains what's missing instead of an error page.
 const searchSchema = z.object({
-  response_type: z.string().optional(),
-  client_id: z.string().optional(),
-  redirect_uri: z.string().optional(),
-  code_challenge: z.string().optional(),
-  code_challenge_method: z.string().optional(),
-  state: z.string().optional(),
-  scope: z.string().optional(),
-  resource: z.string().optional(),
+  response_type: z.string().optional().catch(undefined),
+  client_id: z.string().optional().catch(undefined),
+  redirect_uri: z.string().optional().catch(undefined),
+  code_challenge: z.string().optional().catch(undefined),
+  code_challenge_method: z.string().optional().catch(undefined),
+  state: z.string().optional().catch(undefined),
+  scope: z.string().optional().catch(undefined),
+  resource: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/oauth/authorize")({

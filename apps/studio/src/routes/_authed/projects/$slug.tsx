@@ -22,8 +22,10 @@ import { api } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 import { WorkspaceContext } from "~/lib/workspace";
 
+// Search params are lenient: an invalid value falls back to the default (router.tsx keeps the
+// first of a repeated key), so a mangled link opens the page instead of an error.
 const searchSchema = z.object({
-  env: z.string().default("main"),
+  env: z.string().default("main").catch("main"),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug")({

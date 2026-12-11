@@ -26,8 +26,34 @@ import {
   ReleaseStatusBadge,
 } from "./shared";
 
+/**
+ * The stages an entry can be scheduled to leave: those it's in now, and those a pending
+ * schedule or release publishes it to. Empty while there's nothing to unpublish, now or later.
+ */
+export function useUnpublishableStages(
+  entryId: () => Id<"entries"> | null,
+  inStages: () => readonly string[],
+): () => string[] {
+  const planned = useQuery(() => {
+    const id = entryId();
+    return convexQuery(api.scheduling.forEntry, id ? { entryId: id } : "skip");
+  });
+  return () => {
+    const later = planned.isSuccess
+      ? [...planned.data.schedules, ...planned.data.releases]
+          .filter((item) => item.action === "publish")
+          .map((item) => item.stage)
+      : [];
+    return [...new Set([...inStages().filter((stage) => stage !== "DRAFT"), ...later])];
+  };
+}
+
 /** The schedule and add-to-release dialogs of an entry editor, opened from its ⋯ menu. */
-export function EntryPublishingDialogs(props: { entryId: Id<"entries"> }) {
+export function EntryPublishingDialogs(props: {
+  entryId: Id<"entries">;
+  /** Stages a schedule may unpublish from (`useUnpublishableStages`). */
+  unpublishFrom: readonly string[];
+}) {
   const request = () => {
     const current = publishingRequest();
     return current?.entryId === props.entryId ? current : null;
@@ -48,6 +74,7 @@ export function EntryPublishingDialogs(props: { entryId: Id<"entries"> }) {
       <ScheduleDialog
         entryId={props.entryId}
         action={scheduling()?.action ?? "publish"}
+        unpublishFrom={props.unpublishFrom}
         open={scheduling() !== null}
         onOpenChange={close}
       />

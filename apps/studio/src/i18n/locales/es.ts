@@ -96,7 +96,7 @@ const es: Messages = {
   "activityFeed.entry.publish": "publicó en {stage}{locales}",
   "activityFeed.entry.restore": "restauró la entrada de la papelera",
   "activityFeed.entry.restoreVersion":
-    "restauró {hasVersion, select, yes {{version}} other {una versión anterior}}",
+    "restauró {version, select, revision {la revisión {revision} de {stage}} snapshot {una instantánea del borrador} other {una versión anterior}}",
   "activityFeed.entry.transition": "movió la entrada de {from} a {to}",
   "activityFeed.entry.unpublish": "retiró de {stage}{locales}",
   "activityFeed.schedule.cancel":
@@ -806,6 +806,7 @@ const es: Messages = {
   "auditSection.deletedTheTemplate": "eliminó la plantilla de {model}{name}",
   "auditSection.deletedTheWebhook": "eliminó el webhook{name}",
   "auditSection.deletedTheWorkflow": "eliminó el flujo de trabajo{name}",
+  "auditSection.draftSnapshot": "instantánea del borrador",
   "auditSection.duplicatedAnEntry": "duplicó una entrada",
   "auditSection.endedTheContentFreeze": "finalizó la congelación de contenido{name}",
   "auditSection.entryCopied": "Entrada copiada",
@@ -917,6 +918,7 @@ const es: Messages = {
   "auditSection.stageAdded": "Etapa añadida",
   "auditSection.stageChanged": "Etapa cambiada",
   "auditSection.stageDeleted": "Etapa eliminada",
+  "auditSection.stageRevision": "revisión {revision} de {stage}",
   "auditSection.stagesReordered": "Etapas reordenadas",
   "auditSection.takingOutOfIt":
     ", sacando de ella {entries, plural, one {# entrada} other {# entradas}}",
@@ -1239,6 +1241,7 @@ const es: Messages = {
   "commentsPanel.discussTheEntryOrAField":
     "Comenta la entrada o un campo; @menciona a alguien para avisarle.",
   "commentsPanel.hide": "Ocultar",
+  "commentsPanel.mentionSuggestions": "Personas para mencionar",
   "commentsPanel.noCommentsYet": "Aún no hay comentarios",
   "commentsPanel.open":
     "{count} {count, plural, one {comentario abierto} other {comentarios abiertos}}",
@@ -4315,15 +4318,17 @@ const es: Messages = {
   "scheduleDialog.in1Hour": "En 1 hora",
   "scheduleDialog.inYourTimeZoneSavedIn": "En tu zona horaria, {zoneLabel}. Se guarda en UTC.",
   "scheduleDialog.itRunsAsYouAndOnly":
-    "Se ejecuta en tu nombre, y solo si entonces aún puedes publicar. La validación también se ejecuta en ese momento.",
-  "scheduleDialog.leaveEmptyToEveryLocale": "Déjalo vacío para {verb} todos los idiomas.",
+    "Se ejecuta en tu nombre, y solo si entonces aún puedes publicar.",
+  "scheduleDialog.leaveEmptyToEveryLocale":
+    "Déjalo vacío para {verb, select, unpublish {retirar} other {publicar}} todos los idiomas.",
   "scheduleDialog.nextMonday900": "El próximo lunes, 9:00",
   "scheduleDialog.reschedule": "Reprogramar",
   "scheduleDialog.rescheduled": "Reprogramado",
-  "scheduleDialog.schedule": "Programar: {verb}",
-  "scheduleDialog.scheduledTo": "Programado: {verb}",
+  "scheduleDialog.schedule": "Programar: {verb, select, unpublish {retirar} other {publicar}}",
+  "scheduleDialog.scheduledTo": "Programado: {verb, select, unpublish {retirar} other {publicar}}",
   "scheduleDialog.toStage": "A la etapa",
   "scheduleDialog.tomorrow900": "Mañana, 9:00",
+  "scheduleDialog.validationRunsThenToo": "La validación también se ejecuta en ese momento.",
   "scheduled.agenda": "Agenda",
   "scheduled.completed": "Completado",
   "scheduled.nextMonth": "Mes siguiente",

@@ -57,6 +57,8 @@ const PRESETS: { label: string; at: () => Date }[] = [
 export function ScheduleDialog(props: {
   entryId: Id<"entries">;
   action: "publish" | "unpublish";
+  /** Stages a new schedule may unpublish from; without any, it only publishes. */
+  unpublishFrom?: readonly string[] | undefined;
   reschedule?: { scheduleId: Id<"scheduledActions">; runAt: number } | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -80,12 +82,19 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
   const reschedule = useConvexMutation(api.scheduling.reschedule);
   const stages = () => workspace().environment.stages.filter((stage) => stage.apiId !== "DRAFT");
   const locales = () => workspace().environment.locales;
-  const [action, setAction] = createSignal<"publish" | "unpublish">(props.action);
-  const [stage, setStage] = createSignal(
-    stages().some((candidate) => candidate.apiId === "PUBLISHED")
-      ? "PUBLISHED"
-      : (stages()[0]?.apiId ?? "PUBLISHED"),
+  const unpublishable = () =>
+    stages().filter((stage) => props.unpublishFrom?.includes(stage.apiId) ?? false);
+  const [action, setAction] = createSignal<"publish" | "unpublish">(
+    props.action === "unpublish" && unpublishable().length > 0 ? "unpublish" : "publish",
   );
+  /** The stages offered for the action: unpublishing only from those the entry can leave. */
+  const stageOptions = () => (action() === "unpublish" ? unpublishable() : stages());
+  /** Published when offered, else the first stage. */
+  const defaultStage = () =>
+    stageOptions().some((candidate) => candidate.apiId === "PUBLISHED")
+      ? "PUBLISHED"
+      : (stageOptions()[0]?.apiId ?? "PUBLISHED");
+  const [stage, setStage] = createSignal(defaultStage());
   const [chosenLocales, setChosenLocales] = createSignal<string[]>([]);
   const [when, setWhen] = createSignal<string | null>(
     new Date(
@@ -154,6 +163,7 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
         </DialogTitle>
         <DialogDescription class="text-[0.8125rem] text-muted">
           {t("scheduleDialog.itRunsAsYouAndOnly")}
+          <Show when={action() === "publish"}> {t("scheduleDialog.validationRunsThenToo")}</Show>
         </DialogDescription>
       </header>
       <div class="flex flex-col gap-4 border-y border-line px-5 py-4">
@@ -163,18 +173,24 @@ function ScheduleForm(props: Parameters<typeof ScheduleDialog>[0]) {
               label={t("common.action")}
               options={[
                 { value: "publish", label: t("common.publish") },
-                { value: "unpublish", label: t("common.unpublish") },
+                ...(unpublishable().length > 0
+                  ? [{ value: "unpublish", label: t("common.unpublish") }]
+                  : []),
               ]}
               value={action()}
-              onValueChange={(value) =>
-                value && setAction(value === "unpublish" ? "unpublish" : "publish")
-              }
+              onValueChange={(value) => {
+                if (!value) return;
+                setAction(value === "unpublish" ? "unpublish" : "publish");
+                if (!stageOptions().some((candidate) => candidate.apiId === stage())) {
+                  setStage(defaultStage());
+                }
+              }}
             />
             <SelectField
               label={
                 action() === "publish" ? t("scheduleDialog.toStage") : t("scheduleDialog.fromStage")
               }
-              options={stages().map((candidate) => ({
+              options={stageOptions().map((candidate) => ({
                 value: candidate.apiId,
                 label: candidate.displayName,
               }))}

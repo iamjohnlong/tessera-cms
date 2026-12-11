@@ -89,16 +89,16 @@ const configSchema = z.object({
 
 const searchSchema = z.object({
   /** DRAFT, PUBLISHED or a custom stage's apiId. */
-  stage: z.string().default("DRAFT"),
-  locale: z.string().optional(),
+  stage: z.string().default("DRAFT").catch("DRAFT"),
+  locale: z.string().optional().catch(undefined),
   /** Full-text search over the model's searchable fields; replaces the paginated list. */
-  q: z.string().optional(),
+  q: z.string().optional().catch(undefined),
   /** The saved view shown; none for "All entries". */
-  view: z.string().optional(),
+  view: z.string().optional().catch(undefined),
   /** Settings changed from the view's and not saved yet. */
   cfg: configSchema.optional().catch(undefined),
   /** Hierarchical models: show the entries as their tree (components/hierarchy/EntryTree.tsx). */
-  tree: z.boolean().optional(),
+  tree: z.boolean().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/content/$modelApiId/")({

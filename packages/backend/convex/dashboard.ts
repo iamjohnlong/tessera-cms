@@ -35,6 +35,8 @@ const recentV = v.object({
   documentInStages: v.array(v.string()),
   updatedAt: v.number(),
   publishedAt: v.union(v.number(), v.null()),
+  /** Whether the draft's content differs from what's published (lib/entryView.ts). */
+  changed: v.boolean(),
   editor: v.union(v.string(), v.null()),
 });
 
@@ -158,6 +160,7 @@ export const overview = query({
           documentInStages: view.documentInStages,
           updatedAt: view.updatedAt,
           publishedAt: view.publishedAt,
+          changed: view.changed,
           editor: editors.get(doc.updatedBy) ?? null,
         },
       ];

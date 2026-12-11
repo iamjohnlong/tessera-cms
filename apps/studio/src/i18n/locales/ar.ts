@@ -94,7 +94,7 @@ const ar: Messages = {
   "activityFeed.entry.publish": "نشر في {stage}{locales}",
   "activityFeed.entry.restore": "استعاد الإدخال من سلة المحذوفات",
   "activityFeed.entry.restoreVersion":
-    "استعاد {hasVersion, select, yes {{version}} other {نسخة سابقة}}",
+    "استعاد {version, select, revision {المراجعة {revision} من {stage}} snapshot {لقطة من المسودة} other {نسخة سابقة}}",
   "activityFeed.entry.transition": "نقل الإدخال من {from} إلى {to}",
   "activityFeed.entry.unpublish": "ألغى النشر من {stage}{locales}",
   "activityFeed.schedule.cancel":
@@ -779,6 +779,7 @@ const ar: Messages = {
   "auditSection.deletedTheTemplate": "حذف قالب {model}{name}",
   "auditSection.deletedTheWebhook": "حذف الـ webhook{name}",
   "auditSection.deletedTheWorkflow": "حذف سير العمل{name}",
+  "auditSection.draftSnapshot": "لقطة المسودة",
   "auditSection.duplicatedAnEntry": "كرّر إدخالًا",
   "auditSection.endedTheContentFreeze": "أنهى تجميد المحتوى{name}",
   "auditSection.entryCopied": "نُسخ الإدخال",
@@ -891,6 +892,7 @@ const ar: Messages = {
   "auditSection.stageAdded": "أُضيفت المرحلة",
   "auditSection.stageChanged": "تغيّرت المرحلة",
   "auditSection.stageDeleted": "حُذفت المرحلة",
+  "auditSection.stageRevision": "المراجعة {revision} في {stage}",
   "auditSection.stagesReordered": "أُعيد ترتيب المراحل",
   "auditSection.takingOutOfIt":
     "، وأخرج منها {entries, plural, one {إدخالًا واحدًا} two {إدخالين} few {# إدخالات} other {# إدخال}}",
@@ -1194,6 +1196,7 @@ const ar: Messages = {
   "commentsPanel.deleteThisThread": "حذف هذا النقاش",
   "commentsPanel.discussTheEntryOrAField": "ناقش الإدخال أو حقلًا؛ وأشر إلى أحدهم بـ @ لإشعاره.",
   "commentsPanel.hide": "إخفاء",
+  "commentsPanel.mentionSuggestions": "أشخاص للإشارة إليهم",
   "commentsPanel.noCommentsYet": "لا تعليقات بعد",
   "commentsPanel.open":
     "{count, plural, one {تعليق مفتوح واحد} two {تعليقان مفتوحان} few {# تعليقات مفتوحة} other {# تعليقًا مفتوحًا}}",
@@ -4147,16 +4150,17 @@ const ar: Messages = {
   "scheduleDialog.fromStage": "من المرحلة",
   "scheduleDialog.in1Hour": "بعد ساعة",
   "scheduleDialog.inYourTimeZoneSavedIn": "بمنطقتك الزمنية، {zoneLabel}. يُحفظ بتوقيت UTC.",
-  "scheduleDialog.itRunsAsYouAndOnly":
-    "يعمل باسمك، وفقط إن بقي يحق لك النشر حينها. يعمل التدقيق في ذلك الوقت أيضًا.",
-  "scheduleDialog.leaveEmptyToEveryLocale": "اتركه فارغًا لتنفيذ «{verb}» لكل اللغات.",
+  "scheduleDialog.itRunsAsYouAndOnly": "يعمل باسمك، وفقط إن بقي يحق لك النشر حينها.",
+  "scheduleDialog.leaveEmptyToEveryLocale":
+    "اتركه فارغًا لتنفيذ «{verb, select, unpublish {إلغاء النشر} other {النشر}}» لكل اللغات.",
   "scheduleDialog.nextMonday900": "الاثنين القادم، 9:00",
   "scheduleDialog.reschedule": "إعادة الجدولة",
   "scheduleDialog.rescheduled": "أُعيدت الجدولة",
-  "scheduleDialog.schedule": "جدولة: {verb}",
-  "scheduleDialog.scheduledTo": "مجدول: {verb}",
+  "scheduleDialog.schedule": "جدولة: {verb, select, unpublish {إلغاء النشر} other {النشر}}",
+  "scheduleDialog.scheduledTo": "مجدول: {verb, select, unpublish {إلغاء النشر} other {النشر}}",
   "scheduleDialog.toStage": "إلى المرحلة",
   "scheduleDialog.tomorrow900": "غدًا، 9:00",
+  "scheduleDialog.validationRunsThenToo": "يعمل التدقيق في ذلك الوقت أيضًا.",
   "scheduled.agenda": "جدول الأعمال",
   "scheduled.completed": "مكتمل",
   "scheduled.nextMonth": "الشهر التالي",

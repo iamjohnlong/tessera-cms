@@ -53,8 +53,9 @@ const searchSchema = z.object({
   month: z
     .string()
     .regex(/^\d{4}-\d{2}$/)
-    .optional(),
-  filter: z.enum(["pending", "completed", "failed"]).optional(),
+    .optional()
+    .catch(undefined),
+  filter: z.enum(["pending", "completed", "failed"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/scheduled")({

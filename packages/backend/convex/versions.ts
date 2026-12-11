@@ -104,12 +104,12 @@ export const restore = mutation({
       action: "entry.restoreVersion",
       targetType: "entry",
       targetId: entry._id,
+      // Structured, so the activity feed and the audit log word it in the reader's language.
       details: {
         locale: args.locale,
-        version:
-          args.ref.kind === "revision"
-            ? `${args.ref.stage} revision ${args.ref.revision}`
-            : "draft snapshot",
+        ...(args.ref.kind === "revision"
+          ? { version: "revision", stage: args.ref.stage, revision: args.ref.revision }
+          : { version: "snapshot" }),
         ...(fields ? { fields } : {}),
       },
     });

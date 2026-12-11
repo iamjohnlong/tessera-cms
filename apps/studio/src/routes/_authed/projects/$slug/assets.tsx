@@ -24,9 +24,9 @@ import { useWorkspace } from "~/lib/workspace";
 
 const searchSchema = z.object({
   /** The asset open in the detail sheet. */
-  asset: z.string().optional(),
+  asset: z.string().optional().catch(undefined),
   /** The folder shown: a folder id, or "root" for files outside folders; all without. */
-  folder: z.string().optional(),
+  folder: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/assets")({

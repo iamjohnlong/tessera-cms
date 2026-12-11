@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import type { ModelDef } from "@tessera/core";
 import { Button, Icon } from "@tessera/ui";
-import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import { FieldCommentButton } from "~/components/entries/CommentsPanel";
 import {
@@ -9,6 +9,7 @@ import {
   EntryLoader,
   type EntryView,
   entryTitle,
+  NewEntryLoader,
 } from "~/components/entries/EntryEditor";
 import { type EntryPanel, EntrySidebar } from "~/components/entries/EntrySidebar";
 import { FavoriteButton } from "~/components/entries/FavoriteButton";
@@ -20,13 +21,13 @@ import { rememberEntry } from "~/lib/recent";
 import { useWorkspace } from "~/lib/workspace";
 
 const searchSchema = z.object({
-  locale: z.string().optional(),
+  locale: z.string().optional().catch(undefined),
   /** Shows the frontend's preview in a sheet below the editor. */
-  preview: z.boolean().optional(),
+  preview: z.boolean().optional().catch(undefined),
   /** The locale shown beside the fields for side-by-side editing. */
-  compare: z.string().optional(),
+  compare: z.string().optional().catch(undefined),
   /** A field to focus once the entry opens: from a preview click or a Content Link URL. */
-  focus: z.string().optional(),
+  focus: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/content/$modelApiId/$entryId")({
@@ -42,6 +43,25 @@ function EntryPage() {
   const model = () =>
     workspace().snapshot.models.find((candidate) => candidate.apiId === params().modelApiId);
   const locale = () => search().locale ?? workspace().environment.defaultLocale;
+  // The entry a new-entry editor here created (`key` names that editor), in its locale.
+  const [created, setCreated] = createSignal<{
+    id: Id<"entries">;
+    locale: string;
+    key: object;
+  } | null>(null);
+  /**
+   * The new-entry editor shown: a fresh one (a new `key`) whenever the URL opens /new, kept
+   * while its first save moves the URL to the entry it created, so focus and typing survive.
+   * Null for any other entry, or the created one in another locale: those load afresh.
+   */
+  const newEditor = createMemo<{ key: object; at: string } | null>((previous) => {
+    const at = params().entryId;
+    if (at === "new") return previous?.at === "new" ? previous : { key: {}, at };
+    const own = created();
+    return previous && own?.key === previous.key && own.id === at && own.locale === locale()
+      ? { key: previous.key, at }
+      : null;
+  });
 
   return (
     <Show
@@ -50,12 +70,34 @@ function EntryPage() {
     >
       {(current) => (
         <Show
-          when={params().entryId !== "new"}
-          fallback={<EntryPageEditor model={current()} entry={null} locale={locale()} />}
+          when={newEditor()}
+          fallback={
+            <EntryLoader entryId={params().entryId as Id<"entries">} locale={locale()}>
+              {(entry, loaded) => (
+                <EntryPageEditor model={current()} entry={entry} locale={loaded} />
+              )}
+            </EntryLoader>
+          }
         >
-          <EntryLoader entryId={params().entryId as Id<"entries">} locale={locale()}>
-            {(entry, loaded) => <EntryPageEditor model={current()} entry={entry} locale={loaded} />}
-          </EntryLoader>
+          {(editor) => (
+            <For each={[editor().key]}>
+              {(key) => (
+                <NewEntryLoader
+                  entryId={created()?.key === key ? (created()?.id ?? null) : null}
+                  locale={locale()}
+                >
+                  {(entry) => (
+                    <EntryPageEditor
+                      model={current()}
+                      entry={entry()}
+                      locale={locale()}
+                      onCreated={(id) => setCreated({ id, locale: locale(), key })}
+                    />
+                  )}
+                </NewEntryLoader>
+              )}
+            </For>
+          )}
         </Show>
       )}
     </Show>
@@ -63,7 +105,13 @@ function EntryPage() {
 }
 
 /** The editor as a page: the preview, the side column, and URL-driven state. */
-function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; locale: string }) {
+function EntryPageEditor(props: {
+  model: ModelDef;
+  entry: EntryView | null;
+  locale: string;
+  /** A new entry was created: called before the URL moves to it. */
+  onCreated?: (entryId: Id<"entries">) => void;
+}) {
   const workspace = useWorkspace();
   // Opened entries lead the command menu's recent list on this device.
   createEffect(
@@ -111,7 +159,9 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
             }
           >
             {(entry) => (
-              <>
+              // A boundary of their own: they appear while editing once a new entry is created,
+              // and mustn't send the page to its loading state while they load.
+              <Loading fallback={null}>
                 <FavoriteButton entryId={entry().id} />
                 <PreviewDrawer
                   model={props.model}
@@ -143,43 +193,48 @@ function EntryPageEditor(props: { model: ModelDef; entry: EntryView | null; loca
                     })
                   }
                 />
-              </>
+              </Loading>
             )}
           </Show>
         }
         aside={
           <Show when={props.entry}>
             {(entry) => (
-              <EntrySidebar
-                entry={entry()}
-                model={props.model}
-                panel={panel()}
-                onPanelChange={setPanel}
-                field={commentField()}
-                onFieldChange={setCommentField}
-              />
+              <Loading fallback={null}>
+                <EntrySidebar
+                  entry={entry()}
+                  model={props.model}
+                  panel={panel()}
+                  onPanelChange={setPanel}
+                  field={commentField()}
+                  onFieldChange={setCommentField}
+                />
+              </Loading>
             )}
           </Show>
         }
-        onCreated={(entryId) =>
-          navigate({
+        onCreated={(entryId) => {
+          props.onCreated?.(entryId);
+          return navigate({
             to: "/projects/$slug/content/$modelApiId/$entryId",
             params: { ...params(), entryId },
             search: (prev) => prev,
             replace: true,
-          })
-        }
+          });
+        }}
         fieldAddon={(field) => (
           <Show when={props.entry}>
             {(entry) => (
-              <FieldCommentButton
-                entryId={entry().id}
-                field={field}
-                onOpen={(apiId) => {
-                  setCommentField(apiId);
-                  setPanel("comments");
-                }}
-              />
+              <Loading fallback={null}>
+                <FieldCommentButton
+                  entryId={entry().id}
+                  field={field}
+                  onOpen={(apiId) => {
+                    setCommentField(apiId);
+                    setPanel("comments");
+                  }}
+                />
+              </Loading>
             )}
           </Show>
         )}

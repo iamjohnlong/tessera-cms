@@ -15,7 +15,7 @@ import { useWorkspace } from "~/lib/workspace";
 
 const searchSchema = z.object({
   /** A model's apiId: only its entries' activity. */
-  model: z.string().optional(),
+  model: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/activity")({

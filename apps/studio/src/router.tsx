@@ -1,6 +1,6 @@
 import { isServer } from "@solidjs/web";
 import { QueryClient } from "@tanstack/solid-query";
-import { createRouter } from "@tanstack/solid-router";
+import { createRouter, defaultParseSearch } from "@tanstack/solid-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/solid-router-ssr-query";
 import { ConvexAuthProvider, ConvexQueryClient } from "@tessera/convex-solid";
 import { ConvexClient } from "convex/browser";
@@ -36,6 +36,15 @@ export async function getRouter() {
     defaultPreload: "intent",
     defaultNotFoundComponent: NotFound,
     scrollRestoration: true,
+    // A repeated key (`?locale=de&locale=en`) keeps its first value. The Studio never writes
+    // one, so it comes from a hand-edited link, and the routes' search schemas expect one value.
+    parseSearch: (search) => {
+      const unique = new URLSearchParams();
+      for (const [key, value] of new URLSearchParams(search)) {
+        if (!unique.has(key)) unique.set(key, value);
+      }
+      return defaultParseSearch(unique.toString());
+    },
     Wrap: (props) => (
       <ConvexAuthProvider
         client={convexClient}

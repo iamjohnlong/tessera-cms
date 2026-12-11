@@ -38,7 +38,6 @@ function summaryOf(item: ActivityItem): string {
     ...parts,
     hasField: parts.field ? "yes" : "no",
     hasVariant: parts.variant ? "yes" : "no",
-    hasVersion: parts.version ? "yes" : "no",
     hasAgent: parts.agent ? "yes" : "no",
   });
 }

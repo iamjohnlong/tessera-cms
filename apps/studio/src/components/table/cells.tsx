@@ -44,6 +44,8 @@ export interface Row {
   updatedAt: number;
   publishedAt: number | null;
   documentInStages: string[];
+  /** Whether the draft's content differs from what's published (lib/entryView.ts). */
+  changed: boolean;
   /** Review workflows: the step the entry is in (convex/contentTable.ts). */
   workflowStep?: string | null;
   data: Record<string, unknown>;

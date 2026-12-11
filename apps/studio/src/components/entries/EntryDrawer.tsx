@@ -4,7 +4,7 @@ import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle } from "@ui-sdk/soli
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";
-import { EntryEditor, EntryLoader } from "./EntryEditor";
+import { EntryEditor, EntryLoader, NewEntryLoader } from "./EntryEditor";
 
 /**
  * Edits a referenced entry without leaving the page: a sheet from the right holding the same
@@ -34,6 +34,8 @@ export function EntryDrawer(props: {
 function DrawerBody(props: Parameters<typeof EntryDrawer>[0]) {
   const [entryId, setEntryId] = createSignal(props.entryId);
   const [locale, setLocale] = createSignal(props.locale);
+  // A new entry's editor stays once it's created, until the locale changes (NewEntryLoader).
+  const [createdHere, setCreatedHere] = createSignal(false);
   const close = () => props.onOpenChange(false);
   const breadcrumb = () => (
     <span class="hidden shrink-0 items-center gap-2.5 text-[0.8125rem] text-muted sm:flex">
@@ -54,22 +56,34 @@ function DrawerBody(props: Parameters<typeof EntryDrawer>[0]) {
       </DrawerTitle>
       <div class="min-h-0 flex-1 overflow-y-auto">
         <Show
-          when={entryId()}
+          when={!createdHere() && entryId()}
           fallback={
-            <EntryEditor
-              layout="sheet"
-              onLocaleChange={setLocale}
-              breadcrumb={breadcrumb()}
-              end={closeButton()}
-              model={props.model}
-              entry={null}
-              locale={locale()}
-              onCreated={(id) => {
-                props.onCreated(id);
-                setEntryId(id);
-              }}
-              onDeleted={close}
-            />
+            <NewEntryLoader entryId={entryId()} locale={locale()}>
+              {(entry) => (
+                <EntryEditor
+                  layout="sheet"
+                  onLocaleChange={(code) => {
+                    setCreatedHere(false);
+                    setLocale(code);
+                  }}
+                  breadcrumb={breadcrumb()}
+                  end={closeButton()}
+                  model={props.model}
+                  entry={entry()}
+                  locale={locale()}
+                  onCreated={(id) => {
+                    props.onCreated(id);
+                    setCreatedHere(true);
+                    setEntryId(id);
+                  }}
+                  onDeleted={() => {
+                    const id = entryId();
+                    if (id) props.onDeleted(id);
+                    close();
+                  }}
+                />
+              )}
+            </NewEntryLoader>
           }
         >
           {(id) => (

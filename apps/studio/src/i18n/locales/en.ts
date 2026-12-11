@@ -96,7 +96,7 @@ export const en = {
   "activityFeed.entry.publish": "published to {stage}{locales}",
   "activityFeed.entry.restore": "restored the entry from the trash",
   "activityFeed.entry.restoreVersion":
-    "restored {hasVersion, select, yes {{version}} other {an earlier version}}",
+    "restored {version, select, revision {revision {revision} from {stage}} snapshot {a draft snapshot} other {an earlier version}}",
   "activityFeed.entry.transition": "moved the entry from {from} to {to}",
   "activityFeed.entry.unpublish": "unpublished from {stage}{locales}",
   "activityFeed.schedule.cancel":
@@ -785,6 +785,7 @@ export const en = {
   "auditSection.deletedTheTemplate": "deleted the {model} template{name}",
   "auditSection.deletedTheWebhook": "deleted the webhook{name}",
   "auditSection.deletedTheWorkflow": "deleted the workflow{name}",
+  "auditSection.draftSnapshot": "draft snapshot",
   "auditSection.duplicatedAnEntry": "duplicated an entry",
   "auditSection.endedTheContentFreeze": "ended the content freeze{name}",
   "auditSection.entryCopied": "Entry copied",
@@ -892,6 +893,7 @@ export const en = {
   "auditSection.stageAdded": "Stage added",
   "auditSection.stageChanged": "Stage changed",
   "auditSection.stageDeleted": "Stage deleted",
+  "auditSection.stageRevision": "{stage} revision {revision}",
   "auditSection.stagesReordered": "Stages reordered",
   "auditSection.takingOutOfIt":
     ", taking {entries, plural, one {# entry} other {# entries}} out of it",
@@ -1205,6 +1207,7 @@ export const en = {
   "commentsPanel.discussTheEntryOrAField":
     "Discuss the entry or a field; @mention someone to notify them.",
   "commentsPanel.hide": "Hide",
+  "commentsPanel.mentionSuggestions": "People to mention",
   "commentsPanel.noCommentsYet": "No comments yet",
   "commentsPanel.open": "{count} open {count, plural, one {comment} other {comments}}",
   "commentsPanel.reopen": "Reopen",
@@ -4221,16 +4224,18 @@ export const en = {
   "scheduleDialog.fromStage": "From stage",
   "scheduleDialog.in1Hour": "In 1 hour",
   "scheduleDialog.inYourTimeZoneSavedIn": "In your time zone, {zoneLabel}. Saved in UTC.",
-  "scheduleDialog.itRunsAsYouAndOnly":
-    "It runs as you, and only if you may still publish then. Validation runs at that time too.",
-  "scheduleDialog.leaveEmptyToEveryLocale": "Leave empty to {verb} every locale.",
+  "scheduleDialog.itRunsAsYouAndOnly": "It runs as you, and only if you may still publish then.",
+  "scheduleDialog.leaveEmptyToEveryLocale":
+    "Leave empty to {verb, select, unpublish {unpublish} other {publish}} every locale.",
   "scheduleDialog.nextMonday900": "Next Monday, 9:00",
   "scheduleDialog.reschedule": "Reschedule",
   "scheduleDialog.rescheduled": "Rescheduled",
-  "scheduleDialog.schedule": "Schedule {verb}",
-  "scheduleDialog.scheduledTo": "Scheduled to {verb}",
+  "scheduleDialog.schedule": "Schedule {verb, select, unpublish {unpublish} other {publish}}",
+  "scheduleDialog.scheduledTo":
+    "Scheduled to {verb, select, unpublish {unpublish} other {publish}}",
   "scheduleDialog.toStage": "To stage",
   "scheduleDialog.tomorrow900": "Tomorrow, 9:00",
+  "scheduleDialog.validationRunsThenToo": "Validation runs at that time too.",
   "scheduled.agenda": "Agenda",
   "scheduled.completed": "Completed",
   "scheduled.nextMonth": "Next month",

@@ -99,7 +99,7 @@ const de: Messages = {
   "activityFeed.entry.publish": "hat in {stage} veröffentlicht{locales}",
   "activityFeed.entry.restore": "hat den Eintrag aus dem Papierkorb wiederhergestellt",
   "activityFeed.entry.restoreVersion":
-    "hat {hasVersion, select, yes {{version}} other {eine frühere Version}} wiederhergestellt",
+    "hat {version, select, revision {Revision {revision} aus {stage}} snapshot {einen Entwurfs-Snapshot} other {eine frühere Version}} wiederhergestellt",
   "activityFeed.entry.transition": "hat den Eintrag von {from} nach {to} verschoben",
   "activityFeed.entry.unpublish": "hat die Veröffentlichung in {stage} aufgehoben{locales}",
   "activityFeed.schedule.cancel":
@@ -813,6 +813,7 @@ const de: Messages = {
   "auditSection.deletedTheTemplate": "hat die {model}-Vorlage{name} gelöscht",
   "auditSection.deletedTheWebhook": "hat den Webhook{name} gelöscht",
   "auditSection.deletedTheWorkflow": "hat den Workflow{name} gelöscht",
+  "auditSection.draftSnapshot": "einem Entwurfs-Snapshot",
   "auditSection.duplicatedAnEntry": "hat einen Eintrag dupliziert",
   "auditSection.endedTheContentFreeze": "hat die Inhaltssperre{name} beendet",
   "auditSection.entryCopied": "Eintrag kopiert",
@@ -924,6 +925,7 @@ const de: Messages = {
   "auditSection.stageAdded": "Stufe hinzugefügt",
   "auditSection.stageChanged": "Stufe geändert",
   "auditSection.stageDeleted": "Stufe gelöscht",
+  "auditSection.stageRevision": "Revision {revision} in {stage}",
   "auditSection.stagesReordered": "Stufen neu angeordnet",
   "auditSection.takingOutOfIt":
     ", wodurch {entries, plural, one {# Eintrag} other {# Einträge}} daraus entfernt wurden",
@@ -1249,6 +1251,7 @@ const de: Messages = {
   "commentsPanel.discussTheEntryOrAField":
     "Diskutiere den Eintrag oder ein Feld; erwähne jemanden mit @, um die Person zu benachrichtigen.",
   "commentsPanel.hide": "Ausblenden",
+  "commentsPanel.mentionSuggestions": "Personen zum Erwähnen",
   "commentsPanel.noCommentsYet": "Noch keine Kommentare",
   "commentsPanel.open": "{count, plural, one {# offener Kommentar} other {# offene Kommentare}}",
   "commentsPanel.reopen": "Wieder öffnen",
@@ -4340,15 +4343,19 @@ const de: Messages = {
   "scheduleDialog.in1Hour": "In 1 Stunde",
   "scheduleDialog.inYourTimeZoneSavedIn": "In deiner Zeitzone, {zoneLabel}. In UTC gespeichert.",
   "scheduleDialog.itRunsAsYouAndOnly":
-    "Es läuft in deinem Namen, und nur, wenn du dann noch veröffentlichen darfst. Auch die Validierung läuft zu diesem Zeitpunkt.",
-  "scheduleDialog.leaveEmptyToEveryLocale": "Leer lassen, um für jede Sprache auszuführen: {verb}.",
+    "Es läuft in deinem Namen, und nur, wenn du dann noch veröffentlichen darfst.",
+  "scheduleDialog.leaveEmptyToEveryLocale":
+    "Leer lassen, um in jeder Sprache {verb, select, unpublish {die Veröffentlichung aufzuheben} other {zu veröffentlichen}}.",
   "scheduleDialog.nextMonday900": "Nächsten Montag, 9:00",
   "scheduleDialog.reschedule": "Neu planen",
   "scheduleDialog.rescheduled": "Neu geplant",
-  "scheduleDialog.schedule": "Planen: {verb}",
-  "scheduleDialog.scheduledTo": "Geplant: {verb}",
+  "scheduleDialog.schedule":
+    "Planen: {verb, select, unpublish {Veröffentlichung aufheben} other {Veröffentlichen}}",
+  "scheduleDialog.scheduledTo":
+    "Geplant: {verb, select, unpublish {Veröffentlichung aufheben} other {Veröffentlichen}}",
   "scheduleDialog.toStage": "In Stufe",
   "scheduleDialog.tomorrow900": "Morgen, 9:00",
+  "scheduleDialog.validationRunsThenToo": "Auch die Validierung läuft zu diesem Zeitpunkt.",
   "scheduled.agenda": "Agenda",
   "scheduled.completed": "Abgeschlossen",
   "scheduled.nextMonth": "Nächster Monat",

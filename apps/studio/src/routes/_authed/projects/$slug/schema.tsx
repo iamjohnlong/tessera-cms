@@ -27,11 +27,11 @@ import { useWorkspace } from "~/lib/workspace";
  * shows the relationship graph instead.
  */
 const searchSchema = z.object({
-  model: z.string().optional(),
-  enum: z.string().optional(),
+  model: z.string().optional().catch(undefined),
+  enum: z.string().optional().catch(undefined),
   /** A taxonomy (MOD-07); shown when neither `model` nor `enum` is set. */
-  taxonomy: z.string().optional(),
-  view: z.enum(["graph"]).optional(),
+  taxonomy: z.string().optional().catch(undefined),
+  view: z.enum(["graph"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/schema")({

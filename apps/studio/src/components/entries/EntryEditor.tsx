@@ -9,6 +9,7 @@ import {
   localizedInnerValues,
   type ModelDef,
   mapLocalizedInner,
+  validateEntryData,
 } from "@tessera/core";
 import { Badge, Button, Icon, IconButton, StatusBadge } from "@tessera/ui";
 import {
@@ -67,7 +68,10 @@ import {
   focusedPath,
   type VisualEditingLink,
 } from "~/components/preview/visualEditing";
-import { EntryPublishingDialogs } from "~/components/publishing/EntryPublishing";
+import {
+  EntryPublishingDialogs,
+  useUnpublishableStages,
+} from "~/components/publishing/EntryPublishing";
 import { openEntryPublishing } from "~/components/publishing/shared";
 import { Spinner, SpinnerIcon } from "~/components/Spinner";
 import { StageMenuItems, usePublishableStages } from "~/components/stages/EntryStages";
@@ -82,7 +86,7 @@ import { createEntryWorkflow } from "~/components/workflows/EntryWorkflow";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
-import { fieldErrorsOf, toAppError } from "~/lib/errors";
+import { type AppError, fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { entryStatus } from "~/lib/status";
 import { useWorkspace } from "~/lib/workspace";
@@ -159,6 +163,26 @@ export function EntryLoader(props: {
   );
 }
 
+/**
+ * A new entry's editor, kept once its first save creates the entry (`entryId`, null before):
+ * the entry then loads into the same editor, so focus, typing and inline errors survive the
+ * move to its URL. `children` gets the loaded entry, null until then. `locale` is the one the
+ * editor was opened for; the caller opens the entry afresh (`EntryLoader`) in another locale.
+ */
+export function NewEntryLoader(props: {
+  entryId: Id<"entries"> | null;
+  locale: string;
+  children: (entry: () => EntryView | null) => JSX.Element;
+}) {
+  const draft = useQuery(() =>
+    convexQuery(
+      api.entries.get,
+      props.entryId ? { entryId: props.entryId, stage: "DRAFT", locale: props.locale } : "skip",
+    ),
+  );
+  return props.children(() => (draft.isSuccess ? draft.data : null));
+}
+
 /** How long editing must pause before the draft saves itself. */
 const AUTOSAVE_DELAY_MS = 1500;
 
@@ -212,7 +236,10 @@ export function EntryEditor(props: {
   end?: JSX.Element;
   /** Shown in each field's label row, e.g. its comments. */
   fieldAddon?: (field: FieldDef) => JSX.Element;
-  /** Called once a new entry's first save (and publish, when publishing) has succeeded. */
+  /**
+   * Called once a new entry's first save has created it. The editor works on as the entry's
+   * own: a caller showing the entry keeps it mounted (`NewEntryLoader`).
+   */
   onCreated: (entryId: Id<"entries">) => void | Promise<void>;
   onDeleted: () => void | Promise<void>;
   onLocaleChange: (locale: string) => void;
@@ -250,11 +277,12 @@ export function EntryEditor(props: {
   const restoreTrashed = useConvexMutation(api.trash.restore);
   const confirmDelete = createConfirm();
   const [busy, setBusy] = createSignal(false);
-  // A new entry is created on its first save, but `onCreated` runs only once the whole action
-  // succeeds: the page then moves to the entry's URL, which remounts the editor and would drop
-  // inline errors.
+  // A new entry is created on its first save, which reports it through `onCreated` at once: the
+  // caller keeps this editor when it then shows the entry (`NewEntryLoader`), so focus, typing
+  // and inline errors stay.
   const [createdId, setCreatedId] = createSignal<Id<"entries"> | null>(null);
-  let reported = false;
+  // Publish problems of a new entry, before it has an id (PublishIssues).
+  const unsavedKey = crypto.randomUUID();
   const layout = () => LAYOUTS[props.layout ?? "page"];
   const queryClient = useQueryClient();
   const locales = () => workspace().environment.locales;
@@ -308,19 +336,11 @@ export function EntryEditor(props: {
       : locales().find((locale) => locale.code !== props.locale)?.code;
   };
 
-  const reportCreated = async () => {
-    const entryId = createdId();
-    if (props.entry || !entryId || reported) return;
-    reported = true;
-    await props.onCreated(entryId);
-  };
-
   const form = createForm<FormValues>({
     defaultValues: toFormValues(props.model, workspace().snapshot, props.entry?.data ?? {}),
     onSubmit: async () => {
       if (!(await save())) return;
       toast(t("entryEditor.draftSaved"));
-      await reportCreated();
     },
   });
   // Brand kit: the form's text checked live against the kit (components/brand).
@@ -344,6 +364,11 @@ export function EntryEditor(props: {
     access.field(field.apiId) !== "hidden" && conditionStates()[field.apiId]?.visible !== false;
 
   const isPublished = () => props.entry?.documentInStages.includes("PUBLISHED") ?? false;
+  // Scheduling an unpublish: from the stages the entry is in or is scheduled to be published to.
+  const unpublishFrom = useUnpublishableStages(
+    () => props.entry?.id ?? createdId(),
+    () => props.entry?.documentInStages ?? [],
+  );
   // Stages: where this person may publish. Until that's known, assume Published (the usual case).
   const publishStages = access.publishable(usePublishableStages());
   const canPublishLive = () => publishStages()?.some((s) => s.apiId === "PUBLISHED") ?? true;
@@ -389,6 +414,48 @@ export function EntryEditor(props: {
             : t("common.somethingWentWrong"),
       { description: appError.message },
     );
+  };
+
+  /**
+   * Publishing a draft that didn't save (`draft` holds why): adds what publishing would also
+   * refuse in the form's values (required fields, validations), so every problem shows at once,
+   * as for a saved draft (PUB-08). Unique values and reference rules are checked once it saves.
+   */
+  const reportUnsavedPublish = (draft: AppError) => {
+    const snapshot = workspace().snapshot;
+    const known = fieldErrorsOf(draft);
+    const result = toData(props.model, snapshot, form.values());
+    const checked =
+      "data" in result
+        ? validateEntryData(props.model, snapshot, result.data, { mode: "publish" })
+        : null;
+    const listed =
+      typeof draft.details === "object" &&
+      draft.details !== null &&
+      "errors" in draft.details &&
+      Array.isArray(draft.details.errors)
+        ? draft.details.errors
+        : [];
+    const more = (checked && !checked.ok ? checked.errors : []).filter((issue) => {
+      const field = props.model.fields.find((candidate) => candidate.apiId === issue.path);
+      // The server makes an empty slug from its source field or template as the draft saves.
+      const generated =
+        issue.code === "required" &&
+        field?.type === "slug" &&
+        Boolean(field.config?.slugSourceFieldId || field.config?.slugTemplate);
+      return !generated && !(issue.path in known);
+    });
+    // Problems with this locale's values are listed under it, as the server lists them.
+    const errors = [...listed, ...more].map((issue: unknown) => {
+      const path = typeof issue === "object" && issue !== null && "path" in issue ? issue.path : "";
+      const top = typeof path === "string" ? path.split(/[.[]/)[0] : undefined;
+      const localized = props.model.fields.some((field) => field.apiId === top && field.localized);
+      return localized && typeof issue === "object" ? { ...issue, locale: props.locale } : issue;
+    });
+    const error: AppError = { ...draft, code: "VALIDATION_FAILED", details: { errors } };
+    recordPublishFailure(savedId() ?? unsavedKey, error);
+    form.setErrors(fieldErrorsOf(error, props.locale));
+    toast(t("entryEditor.fixTheHighlightedFields"));
   };
 
   // What the server holds for this locale, as of the last load or save. Updates send only the
@@ -472,11 +539,24 @@ export function EntryEditor(props: {
     "saved",
   );
 
-  /** Saves the draft; returns the entry id, or null when the save failed. */
-  const save = async (quiet = false): Promise<Id<"entries"> | null> => {
+  /**
+   * Saves the draft; returns the entry id, or null when the save failed. `publishing`: a publish
+   * follows, so a draft that can't be saved reports what publishing would refuse too.
+   */
+  const save = async (quiet = false, publishing = false): Promise<Id<"entries"> | null> => {
     const result = toData(props.model, workspace().snapshot, form.values());
     if ("errors" in result) {
-      form.setErrors(result.errors);
+      if (publishing) {
+        reportUnsavedPublish({
+          code: "VALIDATION_FAILED",
+          message: t("entryEditor.fixTheHighlightedFields"),
+          details: {
+            errors: Object.entries(result.errors).map(([path, message]) => ({ path, message })),
+          },
+        });
+      } else {
+        form.setErrors(result.errors);
+      }
       return null;
     }
     form.setErrors({});
@@ -525,9 +605,12 @@ export function EntryEditor(props: {
       });
       setCreatedId(entryId);
       savedData = result.data;
+      await props.onCreated(entryId);
       return entryId;
     } catch (error) {
-      reportError(error, quiet);
+      const appError = toAppError(error);
+      if (publishing && appError.code === "VALIDATION_FAILED") reportUnsavedPublish(appError);
+      else reportError(error, quiet);
       return null;
     }
   };
@@ -733,7 +816,7 @@ export function EntryEditor(props: {
   /** Saves the draft, then publishes it: every locale, or only `chosen`; to `toStage` if given. */
   const onPublish = (chosen?: string[], toStage?: string) =>
     run(async () => {
-      const entryId = await save();
+      const entryId = await save(false, true);
       if (!entryId) return;
       try {
         await publish({
@@ -750,7 +833,6 @@ export function EntryEditor(props: {
               : t("common.published"),
         );
         recordPublishFailure(entryId, null);
-        await reportCreated();
       } catch (error) {
         // Every problem that blocked it, in every locale (PUB-08).
         recordPublishFailure(entryId, toAppError(error));
@@ -1330,7 +1412,7 @@ export function EntryEditor(props: {
                       </MenuItemIcon>
                       {t("entryEditor.schedulePublish")}
                     </MenuItem>
-                    <Show when={isPublished()}>
+                    <Show when={unpublishFrom().length > 0}>
                       <MenuItem
                         onSelect={() =>
                           openEntryPublishing({
@@ -1460,7 +1542,7 @@ export function EntryEditor(props: {
           <Show when={savedId()}>
             {(entryId) => (
               <>
-                <EntryPublishingDialogs entryId={entryId()} />
+                <EntryPublishingDialogs entryId={entryId()} unpublishFrom={unpublishFrom()} />
                 {/* Content agents (components/agents). */}
                 <EntryRunAgentDialog entryId={entryId()} />
                 <EntryTranslationFileDialogs
@@ -1494,7 +1576,7 @@ export function EntryEditor(props: {
           <freeze.View />
           <workflow.Banner />
           <PublishIssues
-            id={savedId() ?? undefined}
+            id={savedId() ?? unsavedKey}
             locale={props.locale}
             languageOf={languageOf}
             onLocaleChange={(locale) => props.onLocaleChange(locale)}

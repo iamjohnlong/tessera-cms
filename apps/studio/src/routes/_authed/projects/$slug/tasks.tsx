@@ -57,12 +57,12 @@ const STATUSES = [
 ] as const;
 
 const searchSchema = z.object({
-  view: z.enum(["mine", "all", "overdue"]).optional(),
-  status: z.enum(["open", "done"]).optional(),
+  view: z.enum(["mine", "all", "overdue"]).optional().catch(undefined),
+  status: z.enum(["open", "done"]).optional().catch(undefined),
   /** An assignee's user id. */
-  assignee: z.string().optional(),
+  assignee: z.string().optional().catch(undefined),
   /** A model's apiId. */
-  model: z.string().optional(),
+  model: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/projects/$slug/tasks")({

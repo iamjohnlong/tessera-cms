@@ -1,4 +1,4 @@
-import { type ApiData, type SchemaSnapshot, toApi } from "@tessera/core";
+import { type ApiData, isDeepEqual, type SchemaSnapshot, toApi } from "@tessera/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { mergeLocales, NEUTRAL_LOCALE } from "./entryStore";
@@ -13,6 +13,11 @@ export interface EntryView {
   createdAt: number;
   updatedAt: number;
   publishedAt: number | null;
+  /**
+   * Whether the draft holds content PUBLISHED doesn't: a draft document saved since the last
+   * publish whose data differs from (or is missing in) PUBLISHED. False when not published.
+   */
+  changed: boolean;
   /** Locales with a document in this stage. */
   localizations: string[];
   /** Stages the entry exists in. */
@@ -63,6 +68,7 @@ export async function describeEntry(
     publishedAt:
       docs.find((doc) => doc.stage === "PUBLISHED" && doc.locale === NEUTRAL_LOCALE)?.publishedAt ??
       null,
+    changed: draftChanged(docs),
     localizations: stageDocs.map((doc) => doc.locale).filter((code) => code !== NEUTRAL_LOCALE),
     documentInStages: docs.filter((doc) => doc.locale === NEUTRAL_LOCALE).map((doc) => doc.stage),
     data: toApi(model, snapshot, mergeLocales(model, snapshot, stageDocs, chain)),
@@ -70,4 +76,26 @@ export async function describeEntry(
       ? { hierarchy: await describeHierarchy(ctx, entry, model, stage, chain) }
       : {}),
   };
+}
+
+/**
+ * Whether an entry's draft holds content PUBLISHED doesn't (`EntryView.changed`), from all its
+ * documents: by content, not only times, so restoring the published version reads as published.
+ */
+export function draftChanged(docs: readonly Doc<"entryDocuments">[]): boolean {
+  const published = docs.filter((doc) => doc.stage === "PUBLISHED");
+  const publishedAt = published.find((doc) => doc.locale === NEUTRAL_LOCALE)?.publishedAt;
+  if (publishedAt === undefined) return false;
+  // Stored values without cleared ones: a restore writes null for fields the version lacked.
+  const values = (data: Record<string, unknown> | undefined) =>
+    Object.fromEntries(Object.entries(data ?? {}).filter(([, value]) => value !== null));
+  return docs.some(
+    (doc) =>
+      doc.stage === "DRAFT" &&
+      doc.updatedAt > publishedAt &&
+      !isDeepEqual(
+        values(doc.data),
+        values(published.find((live) => live.locale === doc.locale)?.data),
+      ),
+  );
 }

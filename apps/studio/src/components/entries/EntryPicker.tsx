@@ -28,19 +28,13 @@ export function useModelName() {
 }
 
 /**
- * The status of an entry known only by its summary: published or draft. Summaries don't carry
- * the last publish time, so a newer draft of a published entry still reads as published.
+ * The status of an entry known only by its summary: published or draft. Summaries don't say
+ * whether the draft differs from what's live, so a changed published entry reads as published.
  */
-export function SummaryStatus(props: {
-  entry: { documentInStages: readonly string[]; updatedAt: number };
-}) {
+export function SummaryStatus(props: { entry: { documentInStages: readonly string[] } }) {
   return (
     <StatusBadge
-      status={entryStatus({
-        documentInStages: [...props.entry.documentInStages],
-        updatedAt: props.entry.updatedAt,
-        publishedAt: null,
-      })}
+      status={entryStatus({ documentInStages: props.entry.documentInStages, changed: false })}
     />
   );
 }

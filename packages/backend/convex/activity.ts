@@ -103,7 +103,9 @@ function summaryParts(
     variant: text(details.variant),
     from: text(details.from),
     to: text(details.to),
+    /** Restores: "revision" (with `stage` and `revision`) or "snapshot"; older rows hold text. */
     version: text(details.version),
+    revision: typeof details.revision === "number" ? details.revision : "",
     agent: text(details.agent),
     scheduled: text(details.action) || "publish",
     reply: details.reply === true ? "yes" : "no",
@@ -171,7 +173,12 @@ function describe(
     case "entry.restoreVersion":
       return {
         kind: "restore",
-        summary: `restored ${text(details.version) || "an earlier version"}`,
+        summary:
+          details.version === "revision"
+            ? `restored revision ${String(details.revision)} from ${stage(details.stage)}`
+            : details.version === "snapshot"
+              ? "restored a draft snapshot"
+              : "restored an earlier version",
         excerpt: null,
       };
     case "entry.duplicate":

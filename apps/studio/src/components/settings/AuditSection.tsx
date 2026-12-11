@@ -323,7 +323,15 @@ const ACTIONS: Record<string, { label: string; describe: (details: Details) => s
     describe: (d) =>
       t("auditSection.restoredAnEntryFromIts", {
         value: Array.isArray(d.fields) ? t("auditSection.of", { count: d.fields.length }) : "",
-        version: text(d.version) || "history",
+        version:
+          d.version === "revision"
+            ? t("auditSection.stageRevision", {
+                stage: text(d.stage),
+                revision: Number(d.revision),
+              })
+            : d.version === "snapshot"
+              ? t("auditSection.draftSnapshot")
+              : text(d.version) || "history",
         value2: d.locale ? ` (${text(d.locale)})` : "",
       }),
   },

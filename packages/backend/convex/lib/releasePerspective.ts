@@ -2,7 +2,7 @@ import { type SchemaSnapshot, toApi } from "@tessera/core";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { mergeLocales, NEUTRAL_LOCALE } from "./entryStore";
-import type { EntryView } from "./entryView";
+import { draftChanged, type EntryView } from "./entryView";
 
 /**
  * The release perspective: content as it will read once a release runs. In the stage an item
@@ -111,6 +111,7 @@ export async function describeInRelease(
     publishedAt:
       docs.find((doc) => doc.stage === "PUBLISHED" && doc.locale === NEUTRAL_LOCALE)?.publishedAt ??
       null,
+    changed: draftChanged(docs),
     localizations: stageDocs.map((doc) => doc.locale).filter((code) => code !== NEUTRAL_LOCALE),
     documentInStages: [...stages],
     data: toApi(model, snapshot, mergeLocales(model, snapshot, stageDocs, chain)),

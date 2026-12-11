@@ -37,7 +37,8 @@ const searchSchema = z.object({
   redirect: z
     .string()
     .optional()
-    .transform((path) => (path?.startsWith("/") && !path.startsWith("//") ? path : undefined)),
+    .transform((path) => (path?.startsWith("/") && !path.startsWith("//") ? path : undefined))
+    .catch(undefined),
 });
 
 export const Route = createFileRoute("/sign-in")({
