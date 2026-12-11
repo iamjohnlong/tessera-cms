@@ -204,9 +204,17 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
   const dirty = () => JSON.stringify(draft()) !== JSON.stringify(toDraft(props.saved));
 
   const submit = async () => {
-    setSaving(true);
     setError(null);
-    setFieldErrors({});
+    // Mirrors saveBudget: a negative limit would block every AI call, so it is an error, never 0.
+    const invalid: FormErrors = {};
+    for (const [name, value] of Object.entries(draft())) {
+      if (value !== null && (!Number.isInteger(value) || value < 0)) {
+        invalid[name] = t("aiSection.useAWholeNumberOf0OrMore");
+      }
+    }
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length > 0) return;
+    setSaving(true);
     try {
       await save({ projectId: workspace().project._id, ...draft() });
       toast(t("aiSection.savedAiBudgets"));
@@ -241,7 +249,6 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
             error={fieldErrors().monthlyTokens}
             value={draft().monthlyTokens}
             onValueChange={(monthlyTokens) => patch({ monthlyTokens })}
-            step={1000}
           />
           <NumberField
             label={t("aiSection.dailyAllowancePerPersonTokens")}
@@ -250,7 +257,6 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
             error={fieldErrors().userDailyTokens}
             value={draft().userDailyTokens}
             onValueChange={(userDailyTokens) => patch({ userDailyTokens })}
-            step={1000}
           />
           <NumberField
             label={t("aiSection.monthlyBudgetPerAgentTokens")}
@@ -259,7 +265,6 @@ function BudgetForm(props: { saved: Settings; canWrite: boolean }) {
             error={fieldErrors().agentMonthlyTokens}
             value={draft().agentMonthlyTokens}
             onValueChange={(agentMonthlyTokens) => patch({ agentMonthlyTokens })}
-            step={1000}
           />
           <NumberField
             label={t("aiSection.requestsPerPersonPerMinute")}

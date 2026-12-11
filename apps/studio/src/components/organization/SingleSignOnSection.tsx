@@ -9,6 +9,7 @@ import {
   Icon,
   PasswordField,
   SelectField,
+  Skeleton,
   SwitchField,
   TextField,
 } from "@tessera/ui";
@@ -65,7 +66,20 @@ type TestResult =
 /** Single sign-on over OIDC for the whole install (docs/SSO.md). */
 export function SingleSignOnSection() {
   return (
-    <Loading fallback={<RowsSkeleton rows={4} />}>
+    <Loading
+      fallback={
+        <SettingsSection
+          id="sso"
+          title={t("common.singleSignOn")}
+          description={t("singleSignOnSection.letPeopleSignInWithYour")}
+          actions={<Skeleton class="h-8 w-24" />}
+        >
+          <Card flush>
+            <RowsSkeleton rows={4} />
+          </Card>
+        </SettingsSection>
+      }
+    >
       <SingleSignOn />
     </Loading>
   );
@@ -296,7 +310,8 @@ function ConnectionDrawer() {
   const test = useConvexAction(api.sso.testConnection);
   const [open, setOpen] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  const [checked, setChecked] = createSignal<string | null>(null);
+  /** The outcome of "Test connection", shown next to its button. */
+  const [checked, setChecked] = createSignal<{ ok: boolean; message: string } | null>(null);
 
   const initial = (): ConnectionValues => {
     const connection = settings.data.connection;
@@ -340,16 +355,21 @@ function ConnectionDrawer() {
 
   const checkIssuer = async () => {
     setChecked(null);
-    setError(null);
     try {
       const outcome = await test({ issuer: form.values().issuer });
-      if (outcome.ok) {
-        setChecked(
-          t("singleSignOnSection.foundWithSigning", { issuer: outcome.issuer, keys: outcome.keys }),
-        );
-      } else setError(outcome.error);
+      setChecked(
+        outcome.ok
+          ? {
+              ok: true,
+              message: t("singleSignOnSection.foundWithSigning", {
+                issuer: outcome.issuer,
+                keys: outcome.keys,
+              }),
+            }
+          : { ok: false, message: outcome.error },
+      );
     } catch (cause) {
-      setError(toAppError(cause).message);
+      setChecked({ ok: false, message: toAppError(cause).message });
     }
   };
 
@@ -406,8 +426,17 @@ function ConnectionDrawer() {
             {t("singleSignOnSection.testConnection")}
           </Button>
           <Show when={checked()}>
-            {(message) => (
-              <span class="text-xs text-emerald-700 dark:text-emerald-300">{message()}</span>
+            {(outcome) => (
+              <span
+                role={outcome().ok ? "status" : "alert"}
+                class={
+                  outcome().ok
+                    ? "text-xs text-emerald-700 dark:text-emerald-300"
+                    : "text-xs text-red-600 dark:text-red-400"
+                }
+              >
+                {outcome().message}
+              </span>
             )}
           </Show>
         </div>

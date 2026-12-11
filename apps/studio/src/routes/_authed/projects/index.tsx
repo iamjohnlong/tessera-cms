@@ -131,16 +131,7 @@ function ProjectsPage() {
                           {project.description}
                         </p>
                       </Show>
-                      <Show
-                        when={stats()}
-                        fallback={
-                          <div class="mt-auto flex gap-6 border-t border-line px-5 py-3.5">
-                            <Skeleton class="h-8 w-12 opacity-20" />
-                            <Skeleton class="h-8 w-12 opacity-20" />
-                            <Skeleton class="h-8 w-12 opacity-20" />
-                          </div>
-                        }
-                      >
+                      <Show when={stats()} fallback={<ProjectStatsSkeleton />}>
                         {(card) => (
                           <>
                             <dl class="mt-auto grid grid-cols-3 border-t border-line px-5 py-3.5">
@@ -216,30 +207,57 @@ function ProjectsPage() {
   );
 }
 
+/** A project card's counts and footer while they load: the same labels, rows and borders. */
+function ProjectStatsSkeleton() {
+  return (
+    <>
+      <dl class="mt-auto grid grid-cols-3 border-t border-line px-5 py-3.5">
+        <For each={[t("common.models"), t("common.entries"), t("common.locales")]}>
+          {(label) => (
+            <div class="flex flex-col-reverse gap-0.5">
+              <dt class="text-xs text-muted">{label}</dt>
+              <dd class="flex h-6 items-center">
+                <Skeleton class="h-4 w-8" />
+              </dd>
+            </div>
+          )}
+        </For>
+      </dl>
+      <div class="flex items-center justify-between gap-3 border-t border-line px-5 py-2.5">
+        <Skeleton class="my-0.5 h-3 w-16" />
+        <Skeleton class="my-0.5 h-3 w-28" />
+      </div>
+    </>
+  );
+}
+
 function ProjectsSkeleton() {
   return (
-    <div role="status" class="flex flex-col gap-6">
-      <span class="sr-only">{t("projects.loadingProjects")}</span>
-      <div class="flex flex-col gap-2">
-        <Skeleton class="h-6 w-32 opacity-25" />
-        <Skeleton class="h-3 w-56 opacity-15" />
-      </div>
+    <>
+      <span class="sr-only" role="status">
+        {t("projects.loadingProjects")}
+      </span>
+      <PageHeader
+        title={t("common.projects")}
+        description={<Skeleton class="my-[3px] h-3.5 w-44" />}
+        actions={<Skeleton class="h-8 w-28" />}
+      />
       <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
-        <For each={[0, 1, 2]}>
-          {() => (
-            <div class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
-              <div class="flex items-center gap-3">
-                <Skeleton class="size-10 rounded-xl opacity-20" />
-                <div class="flex flex-1 flex-col gap-1.5">
-                  <Skeleton class="h-3.5 w-24 opacity-25" />
-                  <Skeleton class="h-2.5 w-16 opacity-15" />
+        <For each={["w-24", "w-32"]}>
+          {(width) => (
+            <div class="flex flex-col rounded-xl border border-line bg-surface shadow-xs">
+              <div class="flex items-start gap-3 p-5 pb-4">
+                <Skeleton class="size-10 rounded-xl" />
+                <div class="flex flex-1 flex-col gap-0.5">
+                  <Skeleton class={`my-[3px] h-4 ${width}`} />
+                  <Skeleton class="my-0.5 h-3 w-16" />
                 </div>
               </div>
-              <Skeleton class="h-8 w-full opacity-10" />
+              <ProjectStatsSkeleton />
             </div>
           )}
         </For>
       </div>
-    </div>
+    </>
   );
 }

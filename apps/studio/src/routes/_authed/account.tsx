@@ -496,7 +496,9 @@ function ChangePasswordCard() {
       try {
         const result = await convex.mutation(api.auth.changePassword, values);
         if (!result.success) {
-          setError(describeAuthError(result.userError));
+          if (result.userError.error === "INVALID_CREDENTIALS") {
+            form.setErrors({ currentPassword: t("account.thatIsntYourCurrentPassword") });
+          } else setError(describeAuthError(result.userError));
           return;
         }
         form.reset();
@@ -620,12 +622,19 @@ function AccountSkeleton() {
     <div class="flex flex-col gap-6" aria-hidden="true">
       <Card>
         <div class="flex items-center gap-4">
-          <Skeleton class="size-11 rounded-full opacity-20" />
-          <Skeleton class="h-4 w-40 opacity-20" />
+          <Skeleton class="size-11 rounded-full" />
+          <div class="flex flex-col gap-1.5">
+            <Skeleton class="h-4 w-32" />
+            <Skeleton class="h-3.5 w-40" />
+          </div>
         </div>
       </Card>
-      <Card flush>
-        <RowsSkeleton />
+      <Card
+        title={t("account.signInMethods")}
+        description={t("account.everyWayYouCanSignIn")}
+        flush
+      >
+        <RowsSkeleton rows={2} />
       </Card>
     </div>
   );

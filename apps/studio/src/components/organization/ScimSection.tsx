@@ -7,6 +7,7 @@ import {
   FormDrawer,
   Icon,
   RelativeTime,
+  Skeleton,
   TextField,
   tableClasses,
 } from "@tessera/ui";
@@ -44,7 +45,20 @@ import { createForm } from "~/lib/form";
 /** SCIM 2.0 provisioning: the endpoint, its tokens, and how groups map to projects. */
 export function ScimSection() {
   return (
-    <Loading fallback={<RowsSkeleton rows={3} />}>
+    <Loading
+      fallback={
+        <SettingsSection
+          id="scim"
+          title={t("scimSection.userProvisioningScim")}
+          description={t("scimSection.yourIdentityProviderCreatesUpdatesAnd")}
+          actions={<Skeleton class="h-8 w-32" />}
+        >
+          <Card flush>
+            <RowsSkeleton rows={3} />
+          </Card>
+        </SettingsSection>
+      }
+    >
       <Scim />
     </Loading>
   );

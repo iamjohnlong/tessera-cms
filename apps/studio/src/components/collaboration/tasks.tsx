@@ -11,6 +11,7 @@ import {
   DateField,
   EmptyState,
   Icon,
+  ListSkeleton,
   MultiSelectField,
   SelectField,
   Skeleton,
@@ -478,7 +479,14 @@ export function EntryTasksCard(props: { entryId: Id<"entries">; model: ModelDef 
         </Show>
       }
     >
-      <Loading fallback={<Skeleton class="m-4 h-10" />}>
+      <Loading
+        fallback={
+          <div class="flex flex-col px-5 py-4" aria-hidden="true">
+            <Skeleton class="my-px h-3.5 w-4/5" />
+            <Skeleton class="my-px h-3.5 w-1/2" />
+          </div>
+        }
+      >
         <Show
           when={tasks.data.length > 0}
           fallback={
@@ -543,7 +551,7 @@ export function MyTasksCard() {
         </Link>
       }
     >
-      <Loading fallback={<Skeleton class="m-4 h-16" />}>
+      <Loading fallback={<ListSkeleton rows={3} leading="avatar" />}>
         <ul class="m-0 list-none divide-y divide-line p-0" aria-label={t("common.myTasks")}>
           <For
             each={tasks.data.slice(0, 6)}

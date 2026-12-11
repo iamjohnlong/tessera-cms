@@ -275,6 +275,19 @@ describe("persisted queries", () => {
       admin,
     );
     expect(wrong.body.error).toMatchObject({ code: "HASH_MISMATCH", details: { index: 0 } });
+    const broken = "{ posts { title }";
+    const single = await send(
+      "/management/v1/persisted-queries",
+      { queries: [{ query: broken }] },
+      admin,
+    );
+    expect(single.body.error.message).toMatch(/^This query isn't valid GraphQL/);
+    const many = await send(
+      "/management/v1/persisted-queries",
+      { queries: [{ query: first }, { query: broken }] },
+      admin,
+    );
+    expect(many.body.error.message).toMatch(/^Query 2 isn't valid GraphQL/);
     expect(
       (await send("/management/v1/persisted-queries", { queries: [{ query: first }] }, reader))
         .status,

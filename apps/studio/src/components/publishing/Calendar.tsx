@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/solid-router";
+import { Skeleton } from "@tessera/ui";
 import { For, Show } from "solid-js";
 import { dateFormatter, formatDate, t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
@@ -111,9 +112,10 @@ function CalendarItem(props: { item: AgendaItem; class: string }) {
 /**
  * A month grid whose days list the scheduled actions and releases due (or run) on them. Where
  * the card is narrower than the full grid, it shows a compact month (day numbers with dots) and
- * the month's busy days as a list, so nothing scrolls sideways.
+ * the month's busy days as a list, so nothing scrolls sideways. `loading` holds the list's place
+ * while the items load.
  */
-export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
+export function MonthCalendar(props: { month: Date; items: AgendaItem[]; loading?: boolean }) {
   const grid = () => monthGrid(props.month);
   const byDay = () => {
     const days = new Map<string, AgendaItem[]>();
@@ -215,9 +217,18 @@ export function MonthCalendar(props: { month: Date; items: AgendaItem[] }) {
         <Show
           when={busyDays().length > 0}
           fallback={
-            <p class="px-4 py-6 text-center text-[0.8125rem] text-muted">
-              {t("calendar.nothingScheduledThisMonth")}
-            </p>
+            <Show
+              when={!props.loading}
+              fallback={
+                <div class="flex h-[4.25rem] items-center justify-center px-4">
+                  <Skeleton class="h-3.5 w-44" />
+                </div>
+              }
+            >
+              <p class="px-4 py-6 text-center text-[0.8125rem] text-muted">
+                {t("calendar.nothingScheduledThisMonth")}
+              </p>
+            </Show>
           }
         >
           <ul class="divide-y divide-line">

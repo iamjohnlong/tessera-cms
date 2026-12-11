@@ -21,8 +21,8 @@ export function AssetUsage(props: { assetId: Id<"assets"> }) {
         fallback={
           <div role="status" class="flex flex-col gap-1.5">
             <span class="sr-only">{t("assetUsage.loadingWhereItsUsed")}</span>
-            <Skeleton class="h-10 w-full rounded-lg opacity-15" />
-            <Skeleton class="h-10 w-full rounded-lg opacity-10" />
+            <Skeleton class="h-10 w-full rounded-lg" />
+            <Skeleton class="h-10 w-full rounded-lg" />
           </div>
         }
       >

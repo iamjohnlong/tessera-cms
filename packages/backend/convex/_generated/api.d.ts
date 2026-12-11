@@ -88,6 +88,7 @@ import type * as lib_assetUsage from "../lib/assetUsage.js";
 import type * as lib_assetsHttp from "../lib/assetsHttp.js";
 import type * as lib_assetsSchema from "../lib/assetsSchema.js";
 import type * as lib_audit from "../lib/audit.js";
+import type * as lib_auditActions from "../lib/auditActions.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_brandKit from "../lib/brandKit.js";
 import type * as lib_brandingSchema from "../lib/brandingSchema.js";
@@ -380,6 +381,7 @@ declare const fullApi: ApiFromModules<{
   "lib/assetsHttp": typeof lib_assetsHttp;
   "lib/assetsSchema": typeof lib_assetsSchema;
   "lib/audit": typeof lib_audit;
+  "lib/auditActions": typeof lib_auditActions;
   "lib/auth": typeof lib_auth;
   "lib/brandKit": typeof lib_brandKit;
   "lib/brandingSchema": typeof lib_brandingSchema;

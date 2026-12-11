@@ -11,7 +11,7 @@ import {
   mapLocalizedInner,
   validateEntryData,
 } from "@tessera/core";
-import { Badge, Button, Icon, IconButton, StatusBadge } from "@tessera/ui";
+import { Badge, Button, Icon, IconButton, Skeleton, StatusBadge } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -73,7 +73,7 @@ import {
   useUnpublishableStages,
 } from "~/components/publishing/EntryPublishing";
 import { openEntryPublishing } from "~/components/publishing/shared";
-import { Spinner, SpinnerIcon } from "~/components/Spinner";
+import { SpinnerIcon } from "~/components/Spinner";
 import { StageMenuItems, usePublishableStages } from "~/components/stages/EntryStages";
 import { CustomStageBadges } from "~/components/stages/stageParts";
 import { SuggestTags } from "~/components/taxonomies/TaxonomyField";
@@ -97,6 +97,7 @@ import { type CopyMode, CopyToLocalesDialog } from "./CopyToLocales";
 import { createConditionalField, formConditionStates } from "./conditions";
 import { LockedFields, useContentAccess } from "./contentAccess";
 import { type EntryCopyDialog, EntryCopyDialogs, EntryCopyMenuItems } from "./EntryCopyActions";
+import { EntrySidebarSkeleton } from "./EntrySidebar";
 import {
   countErrors,
   ErrorCount,
@@ -130,6 +131,8 @@ export function entryTitle(model: ModelDef, data: Record<string, unknown> | unde
 export function EntryLoader(props: {
   entryId: Id<"entries">;
   locale: string;
+  /** The page shows the side column, so its skeleton does too; a sheet has none. */
+  withAside?: boolean;
   /**
    * `locale` is the locale this editor instance is for. Use it, not `entry.locale`: the query's
    * store updates `entry` in place when another locale's data arrives, just before the editor
@@ -141,7 +144,7 @@ export function EntryLoader(props: {
     convexQuery(api.entries.get, { entryId: props.entryId, stage: "DRAFT", locale: props.locale }),
   );
   return (
-    <Loading fallback={<Spinner />}>
+    <Loading fallback={<EntryEditorSkeleton aside={props.withAside} />}>
       <Show
         when={draft.data}
         fallback={<p class="p-6 text-sm text-muted">{t("entryEditor.thisEntryDoesntExist")}</p>}
@@ -160,6 +163,46 @@ export function EntryLoader(props: {
         )}
       </Show>
     </Loading>
+  );
+}
+
+/**
+ * The editor while its entry loads, laid out like `EntryEditor`: the bar with the title and
+ * actions, the locale picker and fields, and the side column when `aside` is set.
+ */
+export function EntryEditorSkeleton(props: { aside?: boolean }) {
+  return (
+    <div class="@container/editor flex min-w-0 flex-1 flex-col" role="status">
+      <span class="sr-only">{t("common.loading")}</span>
+      <div class="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5 sm:px-8">
+        <div class="flex min-w-0 flex-1 items-center gap-2.5">
+          <Skeleton class="h-4 w-48 max-w-full" />
+          <Skeleton class="h-5 w-14 shrink-0 rounded-full" />
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <Skeleton class="hidden size-8 @2xl/editor:block" />
+          <Skeleton class="h-8 w-8 @2xl/editor:w-24" />
+          <Skeleton class="h-8 w-24" />
+          <Skeleton class="size-8" />
+        </div>
+      </div>
+      <div class="flex flex-col items-start gap-8 px-5 pt-7 pb-16 sm:px-8 @4xl/editor:flex-row @4xl/editor:justify-center">
+        <div class="flex w-full max-w-[45rem] min-w-0 flex-1 flex-col gap-6">
+          <Skeleton class="h-8 w-40" />
+          <For each={["w-12", "w-20", "w-10", "w-16", "w-24"]}>
+            {(label) => (
+              <div class="flex flex-col gap-2">
+                <Skeleton class={`h-4 ${label}`} />
+                <Skeleton class="h-8 w-full" />
+              </div>
+            )}
+          </For>
+        </div>
+        <Show when={props.aside}>
+          <EntrySidebarSkeleton />
+        </Show>
+      </div>
+    </div>
   );
 }
 

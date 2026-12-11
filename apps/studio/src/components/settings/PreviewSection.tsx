@@ -56,6 +56,9 @@ export function PreviewSection() {
   const canManage = () => workspace().permissions.includes("settings:write");
   const modelName = (modelId: string) =>
     workspace().snapshot.models.find((model) => model.id === modelId)?.displayName ?? modelId;
+  /** A row's accessible name: its model and name, since models share names like "Website". */
+  const rowName = (url: { modelId: string; name: string }) =>
+    `${modelName(url.modelId)} · ${url.name}`;
 
   const onRemove = async (previewUrlId: Id<"previewUrls">, name: string) => {
     const confirmed = await confirm({
@@ -154,15 +157,17 @@ export function PreviewSection() {
                           <Show when={canManage()}>
                             <div class="flex items-center justify-end gap-1">
                               <div class={REVEAL_ON_HOVER}>
-                                <PreviewUrlDrawer url={url} />
+                                <PreviewUrlDrawer url={url} rowName={rowName(url)} />
                               </div>
                               <RowMenu
-                                label={t("previewSection.actionsForPreviewUrl", { name: url.name })}
+                                label={t("previewSection.actionsForPreviewUrl", {
+                                  name: rowName(url),
+                                })}
                               >
                                 <MenuItem
                                   destructive
                                   aria-label={t("previewSection.removePreviewUrl", {
-                                    name: url.name,
+                                    name: rowName(url),
                                   })}
                                   onSelect={() => void onRemove(url._id, url.name)}
                                 >
@@ -284,6 +289,8 @@ interface PreviewUrlValues extends Record<string, unknown> {
 /** Adds a preview URL, or edits `url` when given (its model stays). */
 function PreviewUrlDrawer(props: {
   url?: { _id: Id<"previewUrls">; modelId: string; name: string; template: string };
+  /** Tells the row's Edit button apart from the others: model and name. */
+  rowName?: string;
 }) {
   const workspace = useWorkspace();
   const createUrl = useConvexMutation(api.previews.createUrl);
@@ -344,7 +351,9 @@ function PreviewUrlDrawer(props: {
     <FormDrawer
       trigger={props.url ? t("common.edit") : t("previewSection.addPreviewUrl")}
       triggerLabel={
-        props.url ? t("previewSection.editPreviewUrl", { name: props.url.name }) : undefined
+        props.url
+          ? t("previewSection.editPreviewUrl", { name: props.rowName ?? props.url.name })
+          : undefined
       }
       triggerVariant={props.url ? "ghost" : "solid"}
       triggerSize={props.url ? "sm" : "md"}

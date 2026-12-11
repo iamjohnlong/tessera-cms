@@ -179,6 +179,8 @@ function FindReplacePage() {
     } catch (error) {
       const appError = toAppError(error);
       setProgress(null);
+      // The listed matches belong to the previous search, not this one.
+      setMatches(null);
       if (appError.code === "VALIDATION_FAILED") setFindError(appError.message);
       else toast(t("findReplace.theSearchFailed"), { description: appError.message });
       return;

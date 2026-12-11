@@ -37,7 +37,7 @@ type PaginatedItem<Query extends FunctionReference<"query">> =
 export type PaginationStatus = "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
 
 export interface PaginatedQuery<Item> {
-  /** Every item loaded so far, across pages. Suspends into `<Loading>` until the first page. */
+  /** Every item loaded so far, across pages. Empty while `status()` is `"LoadingFirstPage"`. */
   results: Accessor<Item[]>;
   status: Accessor<PaginationStatus>;
   /** Asks for `numItems` more; false when nothing more can load right now. */

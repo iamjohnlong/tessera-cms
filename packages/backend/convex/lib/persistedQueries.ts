@@ -122,7 +122,7 @@ export async function registerQueries(
     } catch (error) {
       throw new PersistedQueryError(
         "BAD_REQUEST",
-        `Query ${index + 1} isn't valid GraphQL: ${error instanceof Error ? error.message : String(error)}`,
+        `${args.queries.length === 1 ? "This query" : `Query ${index + 1}`} isn't valid GraphQL: ${error instanceof Error ? error.message : String(error)}`,
         index,
       );
     }

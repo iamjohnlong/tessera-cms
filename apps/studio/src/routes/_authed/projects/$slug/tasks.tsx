@@ -1,7 +1,16 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
-import { Button, Card, EmptyState, Icon, Page, PageHeader, Skeleton } from "@tessera/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  Skeleton,
+} from "@tessera/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -197,15 +206,7 @@ function TasksPage() {
             </Select>
           </div>
         </div>
-        <Loading
-          fallback={
-            <div class="flex flex-col gap-3 p-5">
-              <Skeleton class="h-12" />
-              <Skeleton class="h-12" />
-              <Skeleton class="h-12" />
-            </div>
-          }
-        >
+        <Loading fallback={<ListSkeleton rows={4} leading="avatar" />}>
           <ul class="m-0 list-none divide-y divide-line p-0" aria-label={t("common.tasks")}>
             <For
               each={tasks.data}

@@ -18,7 +18,7 @@ import { StageBadge, StageDot } from "~/components/stages/stageParts";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
+import { fieldErrorsOf, toAppError } from "~/lib/errors";
 import { createForm } from "~/lib/form";
 import { permissionDescription, permissionLabel, roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
@@ -241,7 +241,10 @@ function RoleDrawer(props: { role?: Role }) {
         }
         setOpen(false);
       } catch (cause) {
-        setError(toAppError(cause).message);
+        const appError = toAppError(cause);
+        const fieldErrors = fieldErrorsOf(appError);
+        form.setErrors(fieldErrors);
+        setError(Object.keys(fieldErrors).length > 0 ? null : appError.message);
       }
     },
   });
@@ -280,6 +283,7 @@ function RoleDrawer(props: { role?: Role }) {
         label={t("common.name")}
         placeholder={t("rolesSection.translator")}
         value={form.values().name}
+        error={form.errors().name}
         onValueChange={(value) => form.setValue("name", value)}
       />
       <fieldset class="m-0 flex min-w-0 flex-col border-0 p-0">

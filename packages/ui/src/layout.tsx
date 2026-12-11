@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { omit, Show } from "solid-js";
-import { Button } from "./display";
+import { For, omit, Show } from "solid-js";
+import { Button, tableClasses } from "./display";
 import { uiLocale, uiStrings } from "./i18n";
 import { Icon, type IconName } from "./icons";
 
@@ -288,12 +288,148 @@ export function Kbd(props: { children: JSX.Element }) {
   );
 }
 
-/** A placeholder block while content loads. */
+/**
+ * A placeholder block while content loads: size and place it like the content it stands in for,
+ * so nothing moves when that arrives. A light fill in both themes; the shimmer stops when the
+ * system asks for reduced motion.
+ */
 export function Skeleton(props: { class?: string }) {
   return (
     <span
       aria-hidden="true"
-      class={`block animate-pulse rounded-md bg-muted ${props.class ?? ""}`}
+      data-slot="skeleton"
+      class={`block rounded-md bg-muted/20 motion-safe:animate-pulse ${props.class ?? ""}`}
     />
+  );
+}
+
+/**
+ * A `PageHeader` while its page loads: the real header with placeholders for what's still unknown.
+ * Pass the `title` when it's known already; `actions` is how many buttons to hold room for.
+ */
+export function PageHeaderSkeleton(props: {
+  title?: JSX.Element;
+  eyebrow?: JSX.Element | true;
+  description?: boolean;
+  actions?: number;
+}) {
+  return (
+    <PageHeader
+      title={props.title ?? <Skeleton class="my-1.5 h-5 w-56 max-w-full" />}
+      eyebrow={props.eyebrow === true ? <Skeleton class="my-0.5 h-3 w-24" /> : props.eyebrow}
+      description={
+        props.description ? <Skeleton class="my-[3px] h-3.5 w-80 max-w-full" /> : undefined
+      }
+      actions={
+        props.actions ? (
+          <div class="flex items-center gap-2">
+            <For each={Array.from({ length: props.actions })}>
+              {() => <Skeleton class="h-8 w-24" />}
+            </For>
+          </div>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** A column of `TableSkeleton`: its real header label, and the width of its placeholder bar. */
+export interface SkeletonColumn {
+  label?: JSX.Element;
+  /** Hidden below this table width, as the real column is (`tableClasses.hideBelow`). */
+  hide?: keyof typeof tableClasses.hideBelow;
+  /** The placeholder's classes, e.g. `h-4 w-2/3`; a short bar by default. */
+  bar?: string;
+  /** Classes for the column's cells, e.g. `w-10 text-end` for an actions column. */
+  class?: string;
+}
+
+/**
+ * A loading table laid out like the real one: the same header row and cell padding, with bars in
+ * place of values. Put it where the table goes (in its flush `Card` or `tableClasses.frame`).
+ * `rowClass` sets the rows' height when the real rows are taller than one line of text.
+ */
+export function TableSkeleton(props: {
+  columns: SkeletonColumn[];
+  rows?: number;
+  rowClass?: string;
+  label?: string;
+}) {
+  const hide = (column: SkeletonColumn) => (column.hide ? tableClasses.hideBelow[column.hide] : "");
+  return (
+    <div class={tableClasses.scroller}>
+      <Show when={props.label}>
+        <span class="sr-only" role="status">
+          {props.label}
+        </span>
+      </Show>
+      <table class={tableClasses.table} aria-hidden="true">
+        <thead class={tableClasses.head}>
+          <tr>
+            <For each={props.columns}>
+              {(column) => (
+                <th class={`${tableClasses.headCell} ${hide(column)} ${column.class ?? ""}`}>
+                  {column.label}
+                </th>
+              )}
+            </For>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={Array.from({ length: props.rows ?? 4 })}>
+            {(_, row) => (
+              <tr class={`border-b border-line last:border-b-0 ${props.rowClass ?? ""}`}>
+                <For each={props.columns}>
+                  {(column, index) => (
+                    <td class={`${tableClasses.cell} ${hide(column)} ${column.class ?? ""}`}>
+                      <Skeleton
+                        class={
+                          column.bar ??
+                          (index() === 0
+                            ? `h-4 ${["w-3/5", "w-2/5", "w-1/2", "w-1/3"][row() % 4]}`
+                            : "h-3.5 w-16")
+                        }
+                      />
+                    </td>
+                  )}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Loading rows for a divided list (tasks, activity, an agenda): a leading icon or avatar, a title
+ * and a detail line, and a short trailing value. `rowClass` adds padding or a fixed height to match
+ * the real rows; `leading="none"` drops the icon.
+ */
+export function ListSkeleton(props: {
+  rows?: number;
+  rowClass?: string;
+  leading?: "icon" | "avatar" | "none";
+}) {
+  return (
+    <ul class="m-0 flex list-none flex-col divide-y divide-line p-0" aria-hidden="true">
+      <For each={Array.from({ length: props.rows ?? 3 })}>
+        {(_, index) => (
+          <li class={`flex items-center gap-3 px-5 py-3 ${props.rowClass ?? ""}`}>
+            <Show when={props.leading !== "none"}>
+              <Skeleton
+                class={props.leading === "avatar" ? "size-7 rounded-full" : "size-8 rounded-lg"}
+              />
+            </Show>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton class={`h-3.5 ${["w-2/5", "w-1/2", "w-1/3", "w-3/5"][index() % 4]}`} />
+              <Skeleton class="h-3 w-1/4" />
+            </div>
+            <Skeleton class="h-3 w-14 shrink-0" />
+          </li>
+        )}
+      </For>
+    </ul>
   );
 }

@@ -569,10 +569,9 @@ function checkModel(
       try {
         new RegExp(pattern.regex, pattern.flags);
       } catch (error) {
-        push(
-          path,
-          `The pattern of "${field.apiId}" isn't a valid regular expression: ${(error as Error).message}`,
-        );
+        // Engines already start the message with "Invalid regular expression: ".
+        const detail = (error as Error).message.replace(/^Invalid regular expression: /, "");
+        push(path, `The pattern of "${field.apiId}" isn't a valid regular expression: ${detail}`);
       }
     }
     fieldApiIds.add(field.apiId);

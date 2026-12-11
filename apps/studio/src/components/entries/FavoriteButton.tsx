@@ -17,7 +17,13 @@ export function FavoriteButton(props: { entryId: Id<"entries"> }) {
   const toggle = useConvexMutation(api.favorites.toggle);
   const starred = () => favorites.data.includes(props.entryId);
   return (
-    <Loading fallback={null}>
+    <Loading
+      fallback={
+        <Button variant="ghost" data-icon-only="" disabled aria-label={t("favoriteButton.star")}>
+          <Icon name="star" class="size-4" />
+        </Button>
+      }
+    >
       <Button
         variant="ghost"
         data-icon-only=""

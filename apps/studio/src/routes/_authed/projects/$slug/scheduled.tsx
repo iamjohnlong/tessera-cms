@@ -7,9 +7,9 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  ListSkeleton,
   Page,
   PageHeader,
-  Skeleton,
 } from "@tessera/ui";
 import {
   SegmentedControl,
@@ -152,7 +152,8 @@ function ScheduledPage() {
           </div>
         }
       >
-        <Loading fallback={<Skeleton class="m-4 h-96" />}>
+        {/* The month's grid doesn't depend on the data: it shows at once and fills in. */}
+        <Loading fallback={<MonthCalendar month={month()} items={[]} loading />}>
           <MonthCalendar month={month()} items={calendar.data} />
         </Loading>
       </Card>
@@ -177,7 +178,7 @@ function ScheduledPage() {
           </SegmentedControl>
         }
       >
-        <Loading fallback={<Skeleton class="m-4 h-32" />}>
+        <Loading fallback={<ListSkeleton rows={3} />}>
           <AgendaList
             items={agenda.data}
             actions

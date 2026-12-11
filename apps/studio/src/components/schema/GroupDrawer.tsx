@@ -48,6 +48,11 @@ export function GroupDrawer(props: {
   const form = createForm<GroupFormValues>({
     defaultValues: toFormValues(props.group),
     onSubmit: async (values) => {
+      if (!values.displayName.trim()) {
+        setIssues([]);
+        form.setErrors({ displayName: t("common.enterAName") });
+        return;
+      }
       const description = values.description.trim();
       const group: FieldGroupDef = {
         id: props.group?.id ?? newId("grp"),
@@ -153,6 +158,7 @@ export function GroupDrawer(props: {
         <div class="grid grid-cols-2 gap-3">
           <TextField
             label={t("common.displayName")}
+            error={form.errors().displayName}
             value={form.values().displayName}
             onValueChange={(value) => {
               form.setValue("displayName", value);

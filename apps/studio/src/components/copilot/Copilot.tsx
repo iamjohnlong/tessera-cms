@@ -47,13 +47,22 @@ const PAGE_TOOL_NAMES: Partial<Record<string, true>> = Object.fromEntries(
 /** The Copilot: a side panel, kept from the page agent's view, next to whatever page is open. */
 export function CopilotButton() {
   const [open, setOpen] = createSignal(false);
+  let toggle: HTMLElement | undefined;
+  // Closing (its button or Esc) hands focus back to the toggle, not to the page's body.
+  const close = () => {
+    setOpen(false);
+    toggle?.focus();
+  };
   return (
     <>
       <Button
         variant="ghost"
         class="h-8 w-8 gap-1.5 px-0 text-[0.8125rem] aria-pressed:bg-brand-soft aria-pressed:text-brand @2xl/header:w-auto @2xl/header:px-2.5"
         aria-pressed={open() ? "true" : "false"}
-        onClick={() => setOpen(!open())}
+        onClick={(event) => {
+          toggle = event.currentTarget;
+          setOpen(!open());
+        }}
       >
         <Icon name="sparkles" class="size-4 text-brand" />
         <span class="sr-only @2xl/header:not-sr-only">{t("copilot.copilot")}</span>
@@ -65,9 +74,12 @@ export function CopilotButton() {
             data-agent-hidden
             class="fixed top-16 end-2 bottom-2 z-30 flex w-[26rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl ring-1 ring-black/[0.03] dark:border-zinc-800 dark:ring-white/[0.03]"
             aria-label={t("copilot.copilot")}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.defaultPrevented) close();
+            }}
           >
             <Loading fallback={<Spinner label={t("copilot.openingTheCopilot")} />}>
-              <CopilotChat onClose={() => setOpen(false)} />
+              <CopilotChat onClose={close} />
             </Loading>
           </aside>
         </Portal>
@@ -210,6 +222,8 @@ function CopilotChat(props: { onClose: () => void }) {
   });
 
   let input: HTMLTextAreaElement | undefined;
+  // Opening the panel puts the cursor in the composer, so Esc and typing reach the panel.
+  onSettled(() => input?.focus());
   // The composer grows with its text, up to a few lines, and shrinks back once sent.
   createEffect(text, () => {
     if (!input) return;

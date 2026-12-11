@@ -28,7 +28,7 @@ import { Input } from "@ui-sdk/solid/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Textarea } from "@ui-sdk/solid/textarea";
 import { toast } from "@ui-sdk/solid/toast";
-import { createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { brandMarkClass } from "~/components/richtext/brandLint";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";
@@ -738,7 +738,8 @@ function TermTable<T>(props: {
   empty: T;
   onChange: (rows: Row<T>[]) => void;
   disabled: boolean;
-  cells: (row: Row<T>, update: (patch: Partial<T>) => void) => JSX.Element;
+  /** Builds the row's cells once; they read `row()` so typing doesn't re-create the inputs. */
+  cells: (row: Accessor<Row<T>>, update: (patch: Partial<T>) => void) => JSX.Element;
   name: (row: Row<T>) => string;
 }) {
   return (
@@ -778,7 +779,7 @@ function TermTable<T>(props: {
             >
               {(row) => (
                 <tr class={tableClasses.row}>
-                  {props.cells(row(), (next) =>
+                  {props.cells(row, (next) =>
                     props.onChange(
                       props.rows.map((other) =>
                         other.key === row().key
@@ -845,7 +846,7 @@ function BannedTerms(props: {
               aria-label={t("brandKitSection.bannedTerm")}
               placeholder="utilize"
               disabled={props.disabled}
-              value={row.value.term}
+              value={row().value.term}
               onValueChange={(term) => update({ term })}
             />
           </td>
@@ -853,22 +854,22 @@ function BannedTerms(props: {
             <Input
               class={INPUT_CLASS}
               aria-label={t("brandKitSection.writeInsteadOf", {
-                term: row.value.term || t("brandKitSection.theTerm"),
+                term: row().value.term || t("brandKitSection.theTerm"),
               })}
               placeholder="use"
               disabled={props.disabled}
-              value={row.value.replacement ?? ""}
+              value={row().value.replacement ?? ""}
               onValueChange={(replacement) => update({ replacement })}
             />
             {/* Narrow tables have no Why column: its input moves under this one. */}
             <Input
               class={`${INPUT_CLASS} mt-1.5 @md/table:hidden`}
               aria-label={t("brandKitSection.whyIsBanned", {
-                term: row.value.term || t("brandKitSection.theTerm"),
+                term: row().value.term || t("brandKitSection.theTerm"),
               })}
               placeholder={t("brandKitSection.whyOptional")}
               disabled={props.disabled}
-              value={row.value.reason ?? ""}
+              value={row().value.reason ?? ""}
               onValueChange={(reason) => update({ reason })}
             />
           </td>
@@ -876,21 +877,21 @@ function BannedTerms(props: {
             <Input
               class={INPUT_CLASS}
               aria-label={t("brandKitSection.whyIsBanned", {
-                term: row.value.term || t("brandKitSection.theTerm"),
+                term: row().value.term || t("brandKitSection.theTerm"),
               })}
               placeholder={t("brandKitSection.plainWords")}
               disabled={props.disabled}
-              value={row.value.reason ?? ""}
+              value={row().value.reason ?? ""}
               onValueChange={(reason) => update({ reason })}
             />
           </td>
           <td class={`${CELL} text-center`}>
             <CheckboxControl
               label={t("brandKitSection.matchCaseOf", {
-                term: row.value.term || t("brandKitSection.theTerm"),
+                term: row().value.term || t("brandKitSection.theTerm"),
               })}
               disabled={props.disabled}
-              checked={row.value.matchCase ?? false}
+              checked={row().value.matchCase ?? false}
               onCheckedChange={(matchCase) => update({ matchCase })}
             />
           </td>
@@ -928,7 +929,7 @@ function PreferredTerms(props: {
               aria-label={t("brandKitSection.preferredTerm")}
               placeholder={t("brandKitSection.signIn")}
               disabled={props.disabled}
-              value={row.value.use}
+              value={row().value.use}
               onValueChange={(use) => update({ use })}
             />
           </td>
@@ -936,21 +937,21 @@ function PreferredTerms(props: {
             <Input
               class={INPUT_CLASS}
               aria-label={t("brandKitSection.insteadOf", {
-                use: row.value.use || t("brandKitSection.thePreferredTerm"),
+                use: row().value.use || t("brandKitSection.thePreferredTerm"),
               })}
               placeholder="login"
               disabled={props.disabled}
-              value={row.value.avoid}
+              value={row().value.avoid}
               onValueChange={(avoid) => update({ avoid })}
             />
           </td>
           <td class={`${CELL} text-center`}>
             <CheckboxControl
               label={t("brandKitSection.matchCaseOf2", {
-                avoid: row.value.avoid || t("brandKitSection.theTerm"),
+                avoid: row().value.avoid || t("brandKitSection.theTerm"),
               })}
               disabled={props.disabled}
-              checked={row.value.matchCase ?? false}
+              checked={row().value.matchCase ?? false}
               onCheckedChange={(matchCase) => update({ matchCase })}
             />
           </td>

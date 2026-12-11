@@ -428,6 +428,15 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
   const form = createForm<WebhookValues>({
     defaultValues: initialValues(),
     onSubmit: async ({ preset, template, headers, ...values }) => {
+      // Both empty fields at once; the server reports only its first problem.
+      const missing: Record<string, string> = {};
+      if (values.name.trim() === "") missing.name = t("common.enterAName");
+      if (values.url.trim() === "") missing.url = t("common.required");
+      if (Object.keys(missing).length > 0) {
+        form.setErrors(missing);
+        setError(null);
+        return;
+      }
       const settings = {
         ...values,
         preset,
@@ -923,11 +932,21 @@ function DeliveriesBody(props: { webhook: Webhook }) {
           <Show
             when={deliveries.results().length > 0}
             fallback={
-              <EmptyState
-                icon="send"
-                title={t("webhooksSection.noDeliveriesYet")}
-                description={t("webhooksSection.sendATestEventToTry")}
-              />
+              <Show
+                when={status() === ALL && event() === ALL}
+                fallback={
+                  <EmptyState
+                    icon="filter"
+                    title={t("webhooksSection.noDeliveriesMatchTheseFilters")}
+                  />
+                }
+              >
+                <EmptyState
+                  icon="send"
+                  title={t("webhooksSection.noDeliveriesYet")}
+                  description={t("webhooksSection.sendATestEventToTry")}
+                />
+              </Show>
             }
           >
             <ul

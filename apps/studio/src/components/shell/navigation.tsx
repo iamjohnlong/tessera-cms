@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link, useMatches, useNavigate } from "@tanstack/solid-router";
 import { convexQuery } from "@tessera/convex-solid";
-import { Icon, SidebarGroup, SidebarItem, sidebarItemClass } from "@tessera/ui";
+import { Icon, SidebarGroup, SidebarItem, Skeleton, sidebarItemClass } from "@tessera/ui";
 import {
   Menu,
   MenuContent,
@@ -57,7 +57,14 @@ export function ProjectsGroup() {
   const projects = useQuery(() => convexQuery(api.projects.list, {}));
   return (
     <SidebarGroup label={t("common.projects")}>
-      <Loading>
+      <Loading
+        fallback={
+          <div class="flex h-8 items-center gap-2.5 px-2" aria-hidden="true">
+            <Skeleton class="size-4 rounded" />
+            <Skeleton class="h-3 w-20" />
+          </div>
+        }
+      >
         <For each={projects.data}>
           {(project) => (
             <SidebarItem

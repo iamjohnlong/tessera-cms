@@ -6,8 +6,10 @@ import {
   Card,
   EmptyState,
   Icon,
+  ListSkeleton,
   Page,
   PageHeader,
+  PageHeaderSkeleton,
   RelativeTime,
   Skeleton,
 } from "@tessera/ui";
@@ -55,8 +57,32 @@ function RunPage() {
     <Loading
       fallback={
         <Page width="default">
-          <Skeleton class="h-10 w-64" />
-          <Skeleton class="h-64" />
+          <PageHeaderSkeleton eyebrow={t("common.suggestions")} description actions={1} />
+          <Card>
+            <div class="flex flex-col gap-4" aria-hidden="true">
+              <div class="flex flex-col gap-1.5">
+                <Skeleton class="my-0.5 h-3 w-24" />
+                <Skeleton class="h-1.5 w-full rounded-full" />
+              </div>
+              <div class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                <For each={[0, 1, 2, 3]}>
+                  {() => (
+                    <div class="flex flex-col gap-1.5">
+                      <Skeleton class="my-0.5 h-3 w-16" />
+                      <Skeleton class="my-[3px] h-3.5 w-12" />
+                    </div>
+                  )}
+                </For>
+              </div>
+            </div>
+          </Card>
+          <div class="flex h-10 items-center gap-6 border-b border-line px-0.5" aria-hidden="true">
+            <Skeleton class="h-3.5 w-20" />
+            <Skeleton class="h-3.5 w-14" />
+          </div>
+          <Card flush>
+            <ListSkeleton rows={2} />
+          </Card>
         </Page>
       }
     >

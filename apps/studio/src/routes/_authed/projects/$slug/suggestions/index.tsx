@@ -10,7 +10,7 @@ import {
   Page,
   PageHeader,
   RelativeTime,
-  Skeleton,
+  TableSkeleton,
   tableClasses,
 } from "@tessera/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
@@ -76,7 +76,26 @@ function SuggestionsPage() {
         }
       />
       <Card flush>
-        <Loading fallback={<Skeleton class="m-4 h-32" />}>
+        <Loading
+          fallback={
+            <TableSkeleton
+              rowClass="h-14"
+              columns={[
+                { label: t("suggestions.run") },
+                { label: t("common.status"), bar: "h-5 w-20 rounded-md" },
+                { label: t("suggestions.toReview"), class: "text-end", bar: "ms-auto h-3.5 w-6" },
+                { label: t("suggestions.startedBy"), hide: "md", bar: "h-3.5 w-24" },
+                {
+                  label: t("common.tokens"),
+                  hide: "lg",
+                  class: "text-end",
+                  bar: "ms-auto h-3.5 w-12",
+                },
+                { label: t("common.started"), hide: "md", bar: "h-3.5 w-20" },
+              ]}
+            />
+          }
+        >
           <Show
             when={runs.data.length > 0}
             fallback={

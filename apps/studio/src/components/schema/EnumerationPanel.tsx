@@ -196,6 +196,11 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
   const form = createForm<EnumerationFormValues>({
     defaultValues: initialValues(),
     onSubmit: async (values) => {
+      if (!values.displayName.trim()) {
+        setIssues([]);
+        form.setErrors({ displayName: t("common.enterAName") });
+        return;
+      }
       const enumeration: EnumerationDef = {
         id: props.enumeration?.id ?? newId("enm"),
         apiId: values.apiId,
@@ -292,6 +297,7 @@ export function EnumerationDrawer(props: { enumeration?: EnumerationDef; compact
         <div class="grid grid-cols-2 gap-3">
           <TextField
             label={t("common.displayName")}
+            error={form.errors().displayName}
             value={form.values().displayName}
             onValueChange={(value) => {
               form.setValue("displayName", value);

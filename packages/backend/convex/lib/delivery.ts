@@ -314,6 +314,15 @@ export const PURGE_DELAY_MS = 1_000;
 export const PURGE_RETRY_DELAYS_MS = [10_000, 60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000];
 export const MAX_PURGE_ATTEMPTS = PURGE_RETRY_DELAYS_MS.length + 1;
 
+/** Whether the environment has somewhere to send purges: the edge Worker or a Cloudflare zone. */
+export function hasPurgeTargets(row: Doc<"deliverySettings"> | null): boolean {
+  return Boolean(
+    row &&
+      ((row.edgePurgeUrl && row.edgePurgeSecret) ||
+        (row.cloudflareZoneId && row.cloudflareApiToken)),
+  );
+}
+
 /**
  * Queues a purge of `tags` for the environment's edge cache, when it has one configured. Tags
  * join a purge that is still waiting for its first attempt, so a burst of changes is one purge.
@@ -327,10 +336,7 @@ export async function enqueuePurge(
   options: { force?: boolean } = {},
 ): Promise<Id<"cdnPurges"> | null> {
   const row = await deliverySettings(ctx, environmentId);
-  const hasTargets =
-    row &&
-    ((row.edgePurgeUrl && row.edgePurgeSecret) || (row.cloudflareZoneId && row.cloudflareApiToken));
-  if (!row || (!row.enabled && !options.force) || !hasTargets || tags.length === 0) {
+  if (!row || (!row.enabled && !options.force) || !hasPurgeTargets(row) || tags.length === 0) {
     return null;
   }
   const collapse = (all: string[]) =>

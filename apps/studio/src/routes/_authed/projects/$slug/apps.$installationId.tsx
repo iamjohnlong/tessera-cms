@@ -25,7 +25,7 @@ function AppPage() {
     appsAt(apps.data, "page").find((candidate) => candidate.app._id === params().installationId);
   return (
     <Page width="full">
-      <Loading fallback={<Skeleton class="h-96 w-full opacity-20" />}>
+      <Loading fallback={<Skeleton class="h-96 w-full" />}>
         <Show
           when={page()}
           fallback={

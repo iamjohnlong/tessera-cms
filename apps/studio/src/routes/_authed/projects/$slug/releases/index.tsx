@@ -9,7 +9,7 @@ import {
   Page,
   PageHeader,
   RelativeTime,
-  Skeleton,
+  TableSkeleton,
   tableClasses,
 } from "@tessera/ui";
 import {
@@ -98,7 +98,26 @@ function ReleasesPage() {
         }
       />
       <Card flush>
-        <Loading fallback={<Skeleton class="m-4 h-32" />}>
+        <Loading
+          fallback={
+            <TableSkeleton
+              rowClass="h-[3.3rem]"
+              columns={[
+                { label: t("common.release") },
+                { label: t("common.status"), bar: "h-5 w-20 rounded-md" },
+                {
+                  label: t("common.entries"),
+                  hide: "md",
+                  class: "text-end",
+                  bar: "ms-auto h-3.5 w-6",
+                },
+                { label: t("releases.runs"), hide: "md", bar: "h-3.5 w-24" },
+                { label: t("common.updated"), hide: "lg", bar: "h-3.5 w-20" },
+                { class: "w-10", bar: "size-8" },
+              ]}
+            />
+          }
+        >
           <Show
             when={releases.data.length > 0}
             fallback={

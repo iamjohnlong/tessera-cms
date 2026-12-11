@@ -168,7 +168,9 @@ function ModelEntries(props: { model: ModelDef }) {
       modelApiId: props.model.apiId,
     }),
   );
-  const activeView = () => views.data?.find((view) => view._id === search().view);
+  // Read the views only for a chosen view, so the default table doesn't wait for the list.
+  const activeView = () =>
+    search().view ? views.data?.find((view) => view._id === search().view) : undefined;
   const baseConfig = (): ViewConfig => activeView()?.config ?? defaultViewConfig(props.model);
   const config = (): ViewConfig => search().cfg ?? baseConfig();
   const dirty = () => search().cfg !== undefined;
@@ -276,6 +278,10 @@ function ModelEntries(props: { model: ModelDef }) {
           props.model.description || (
             <Loading fallback={<Skeleton class="mt-1 h-3.5 w-24" />}>
               {(() => {
+                // The paginated query reports an empty first page until it has loaded.
+                if (rows.status() === "LoadingFirstPage") {
+                  return <Skeleton class="mt-1 h-3.5 w-24" />;
+                }
                 const count = rows.results().length;
                 const more = rows.status() === "CanLoadMore" || rows.status() === "LoadingMore";
                 return t(
@@ -480,7 +486,14 @@ function ModelEntries(props: { model: ModelDef }) {
             <Show
               when={text() && searchable()}
               fallback={
-                <>
+                <Show
+                  when={rows.status() !== "LoadingFirstPage"}
+                  fallback={
+                    <EntryTableSkeleton
+                      labels={config().columns.map((key) => columnLabel(props.model, key))}
+                    />
+                  }
+                >
                   <EntryTable
                     slug={params().slug}
                     model={props.model}
@@ -558,7 +571,7 @@ function ModelEntries(props: { model: ModelDef }) {
                       </Button>
                     </div>
                   </Show>
-                </>
+                </Show>
               }
             >
               <SearchResults

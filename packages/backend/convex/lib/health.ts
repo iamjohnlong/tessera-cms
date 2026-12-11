@@ -184,7 +184,7 @@ export function healthChecks(facts: HealthFacts): HealthCheck[] {
             : "ok",
     summary:
       facts.purges.length === 0
-        ? "CDN caching is off"
+        ? "Caching is off, or no purge target is set"
         : purgeFailed > 0
           ? `${plural(purgeFailed, "purge")} failed`
           : purgeStuck > 0

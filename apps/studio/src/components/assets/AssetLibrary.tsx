@@ -226,19 +226,84 @@ export function AssetLibrary(props: {
       <Show
         when={assets.status() !== "LoadingFirstPage"}
         fallback={
-          <div role="status" class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+          <div role="status">
             <span class="sr-only">{t("assetLibrary.loadingAssets")}</span>
-            <For each={[0, 1, 2, 3, 4, 5]}>
-              {() => (
-                <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
-                  <Skeleton class="aspect-[4/3] w-full rounded-none opacity-15" />
-                  <div class="flex flex-col gap-1.5 p-3">
-                    <Skeleton class="h-3 w-3/4 opacity-25" />
-                    <Skeleton class="h-2.5 w-1/2 opacity-15" />
-                  </div>
+            <Show
+              when={layout() === "list"}
+              fallback={
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+                  <For each={["w-3/4", "w-2/3", "w-4/5", "w-1/2", "w-3/5", "w-2/3"]}>
+                    {(width) => (
+                      <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
+                        <Skeleton class="aspect-[4/3] w-full rounded-none" />
+                        <div class="flex flex-col gap-1 border-t border-line px-3 py-2.5">
+                          <Skeleton class={`my-[3px] h-3.5 ${width}`} />
+                          <Skeleton class="h-5 w-20" />
+                        </div>
+                      </div>
+                    )}
+                  </For>
                 </div>
-              )}
-            </For>
+              }
+            >
+              <div class={tableClasses.frame}>
+                <table class={tableClasses.table}>
+                  <thead class={tableClasses.head}>
+                    <tr>
+                      <Show when={props.onCheck}>
+                        <th class={`${tableClasses.headCell} w-10`}>
+                          <Skeleton class="size-4 rounded" />
+                        </th>
+                      </Show>
+                      <th class={tableClasses.headCell}>{t("common.name")}</th>
+                      <th class={`${tableClasses.headCell} hidden sm:table-cell`}>
+                        {t("common.type")}
+                      </th>
+                      <th class={`${tableClasses.headCell} hidden lg:table-cell`}>
+                        {t("common.tags")}
+                      </th>
+                      <th class={`${tableClasses.headCell} hidden md:table-cell`}>
+                        {t("assetLibrary.size")}
+                      </th>
+                      <th class={`${tableClasses.headCell} hidden md:table-cell`}>
+                        {t("common.uploaded")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={["w-48", "w-40", "w-56", "w-36", "w-44"]}>
+                      {(width) => (
+                        <tr class="border-b border-line last:border-b-0">
+                          <Show when={props.onCheck}>
+                            <td class={`${tableClasses.cell} w-10`}>
+                              <Skeleton class="size-4 rounded" />
+                            </td>
+                          </Show>
+                          <td class={tableClasses.cell}>
+                            <span class="flex items-center gap-3">
+                              <Skeleton class="size-9 shrink-0 rounded-md" />
+                              <Skeleton class={`h-3.5 max-w-full ${width}`} />
+                            </span>
+                          </td>
+                          <td class={`${tableClasses.cell} hidden sm:table-cell`}>
+                            <Skeleton class="h-5 w-14" />
+                          </td>
+                          <td class={`${tableClasses.cell} hidden lg:table-cell`}>
+                            <Skeleton class="h-3.5 w-20" />
+                          </td>
+                          <td class={`${tableClasses.cell} hidden md:table-cell`}>
+                            <Skeleton class="h-3.5 w-24" />
+                          </td>
+                          <td class={`${tableClasses.cell} hidden md:table-cell`}>
+                            <Skeleton class="h-3.5 w-20" />
+                          </td>
+                        </tr>
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+              </div>
+            </Show>
           </div>
         }
       >

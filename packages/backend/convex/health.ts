@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";
+import { hasPurgeTargets } from "./lib/delivery";
 import { fail } from "./lib/errors";
 import { query } from "./lib/functions";
 import {
@@ -152,7 +153,8 @@ export const details = query({
         .query("deliverySettings")
         .withIndex("by_env", (q) => q.eq("environmentId", environment._id))
         .unique();
-      if (delivery?.enabled) {
+      // Purges are sent only while caching is on and a target is set (see enqueuePurge).
+      if (delivery?.enabled && hasPurgeTargets(delivery)) {
         const [failed, queued, sending] = await Promise.all(
           (["failed", "queued", "sending"] as const).map((status) =>
             ctx.db

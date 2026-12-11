@@ -82,7 +82,7 @@ async function checkRole(
   except?: Id<"roles">,
 ): Promise<{ name: string; permissions: Permission[] }> {
   const name = input.name.trim();
-  if (!name) fail("VALIDATION_FAILED", "A role needs a name");
+  if (!name) fail("VALIDATION_FAILED", "A role needs a name", { field: "name" });
   const unknown = input.permissions.filter((permission) => !PERMISSION_SET[permission]);
   if (unknown.length > 0) fail("VALIDATION_FAILED", `Unknown permissions: ${unknown.join(", ")}`);
   // Without content:read a member couldn't open the project at all.
@@ -91,7 +91,7 @@ async function checkRole(
   }
   const roles = await projectRoles(ctx, projectId);
   if (roles.some((role) => role._id !== except && role.name.toLowerCase() === name.toLowerCase())) {
-    fail("CONFLICT", `A role named "${name}" already exists`);
+    fail("CONFLICT", `A role named "${name}" already exists`, { field: "name" });
   }
   return {
     name,

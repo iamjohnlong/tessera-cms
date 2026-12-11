@@ -138,6 +138,25 @@ function ActivityRows(props: { items: ActivityItem[]; showEntry: boolean }) {
   );
 }
 
+/** Timeline rows while the feed loads, laid out like `ActivityRows`. */
+function ActivitySkeleton() {
+  return (
+    <ol class="m-0 flex list-none flex-col p-0" aria-hidden="true">
+      <For each={["w-3/5", "w-1/2", "w-2/3", "w-2/5", "w-1/2", "w-3/5"]}>
+        {(width) => (
+          <li class="flex gap-3 px-5 py-2.5">
+            <Skeleton class="size-6 shrink-0 rounded-full" />
+            <div class="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
+              <Skeleton class={`my-[3px] h-3.5 ${width}`} />
+              <Skeleton class="my-0.5 h-3 w-16" />
+            </div>
+          </li>
+        )}
+      </For>
+    </ol>
+  );
+}
+
 /** A timeline with "Show more"; `limit` rows first, 30 more per click. */
 export function ActivityFeed(props: {
   scope: ActivityScope;
@@ -156,15 +175,7 @@ export function ActivityFeed(props: {
     }),
   );
   return (
-    <Loading
-      fallback={
-        <div class="flex flex-col gap-3 p-5">
-          <Skeleton class="h-8" />
-          <Skeleton class="h-8" />
-          <Skeleton class="h-8" />
-        </div>
-      }
-    >
+    <Loading fallback={<ActivitySkeleton />}>
       <Show
         when={feed.data.items.length > 0}
         fallback={

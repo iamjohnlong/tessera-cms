@@ -71,18 +71,25 @@ export const start = internalMutation({
       });
     }
     const events = args.events ?? from?.events ?? [...WEBHOOK_EVENTS];
-    const webhookId = await createWebhook(ctx, environment, `${TOKEN_ACTOR}${token._id}`, {
-      name: `tessera listen · ${token.name}`.slice(0, 100),
-      url: args.forward,
-      enabled: true,
-      events,
-      modelIds,
-      stages: from?.stages ?? [],
-      includePayload: from?.includePayload ?? true,
-      sources: from?.sources ?? [],
-      template: from?.template ?? null,
-      preset: from?.preset ?? null,
-    });
+    const webhookId = await createWebhook(
+      ctx,
+      environment,
+      `${TOKEN_ACTOR}${token._id}`,
+      {
+        name: `tessera listen · ${token.name}`.slice(0, 100),
+        url: args.forward,
+        enabled: true,
+        events,
+        modelIds,
+        stages: from?.stages ?? [],
+        includePayload: from?.includePayload ?? true,
+        sources: from?.sources ?? [],
+        template: from?.template ?? null,
+        preset: from?.preset ?? null,
+      },
+      undefined,
+      true,
+    );
     const expiresAt = Date.now() + LISTENER_TTL_MS;
     await ctx.db.patch(webhookId, { listener: { tokenId: token._id, expiresAt } });
     await ctx.scheduler.runAt(expiresAt, internal.webhookListeners.expire, { webhookId });

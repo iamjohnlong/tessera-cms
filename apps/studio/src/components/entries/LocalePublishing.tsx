@@ -54,7 +54,21 @@ export function LocaleStatusList(props: { entryId: Id<"entries"> }) {
   const nameOf = (code: string) =>
     workspace().environment.locales.find((locale) => locale.code === code)?.displayName ?? code;
   return (
-    <Loading fallback={<Skeleton class="h-14 w-full" />}>
+    <Loading
+      fallback={
+        // The locales are known: their names, with a placeholder where each status goes.
+        <ul class="m-0 flex w-full list-none flex-col gap-1.5 p-0" aria-hidden="true">
+          <For each={workspace().environment.locales}>
+            {(locale) => (
+              <li class="flex min-w-0 items-center gap-2">
+                <span class="min-w-0 flex-1 truncate">{locale.displayName}</span>
+                <Skeleton class="h-5 w-14 rounded-md" />
+              </li>
+            )}
+          </For>
+        </ul>
+      }
+    >
       <ul class="m-0 flex w-full list-none flex-col gap-1.5 p-0" aria-label={t("common.locales")}>
         <For each={rows.data}>
           {(row) => (

@@ -41,7 +41,12 @@ async function setup() {
   const { owner, environmentId } = project;
   await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
   const addWebhook = (
-    overrides: Partial<{ events: string[]; modelIds: string[]; stages: string[] }> = {},
+    overrides: Partial<{
+      events: string[];
+      modelIds: string[];
+      stages: string[];
+      url: string;
+    }> = {},
   ) =>
     owner.mutation(api.webhooks.create, {
       environmentId,
@@ -107,6 +112,17 @@ describe("webhooks", () => {
     const received = receiver(() => 200);
     expect(await errorCode(addWebhook({ modelIds: ["mdl_missing"] }))).toBe("VALIDATION_FAILED");
     expect(await errorCode(addWebhook({ stages: ["NOPE"] }))).toBe("VALIDATION_FAILED");
+    // Literal private addresses and local names are refused on save, unless allowed.
+    for (const url of [
+      "http://127.0.0.1:3001/hook",
+      "http://localhost/hook",
+      "http://[::1]/hook",
+    ]) {
+      expect(await errorCode(addWebhook({ url }))).toBe("VALIDATION_FAILED");
+    }
+    vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+    await addWebhook({ url: "http://10.0.0.5/hook", events: ["entry.delete"] });
+    vi.unstubAllEnvs();
     await addWebhook({ events: ["entry.create", "entry.publish"], stages: ["PUBLISHED"] });
     const entryId = await owner.mutation(api.entries.create, {
       environmentId,

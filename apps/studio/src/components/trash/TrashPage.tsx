@@ -12,6 +12,7 @@ import {
   PageHeader,
   RelativeTime,
   Skeleton,
+  TableSkeleton,
   tableClasses,
 } from "@tessera/ui";
 import {
@@ -56,14 +57,29 @@ export function TrashPage() {
       <PageHeader
         title={t("trashPage.trash")}
         description={
-          <Loading fallback={<Skeleton class="mt-1 h-3.5 w-64" />}>
+          <Loading fallback={<Skeleton class="my-[3px] h-3.5 w-64 max-w-full" />}>
             {t("trashPage.deletedEntriesStayHereForDays", {
               retentionDays: trash.data.retentionDays,
             })}
           </Loading>
         }
       />
-      <Loading fallback={<Skeleton class="h-48" />}>
+      <Loading
+        fallback={
+          <Card flush>
+            <TableSkeleton
+              rowClass="h-[3.3rem]"
+              columns={[
+                { label: t("common.entry2") },
+                { label: t("trashPage.deletedBy"), hide: "md", bar: "h-3.5 w-24" },
+                { label: t("trashPage.deleted"), hide: "md", bar: "h-3.5 w-20" },
+                { label: t("trashPage.purged"), hide: "lg", bar: "h-3.5 w-20" },
+                { class: "w-10", bar: "size-8" },
+              ]}
+            />
+          </Card>
+        }
+      >
         <Show
           when={trash.data.items.length > 0}
           fallback={

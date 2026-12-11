@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/solid-router";
-import { Badge, Icon, type IconName, Page, PageHeader } from "@tessera/ui";
-import { createEffect, For, Match, Show, Switch } from "solid-js";
+import { Badge, Icon, type IconName, ListSkeleton, Page, PageHeader, Skeleton } from "@tessera/ui";
+import { createEffect, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { AgentsSection } from "~/components/agents/AgentsSection";
 import { AiSection } from "~/components/settings/AiSection";
@@ -508,98 +508,135 @@ function SettingsPage() {
             </ul>
           </nav>
           <div class="min-w-0 flex-1">
-            <Switch>
-              <Match when={active() === "general"}>
-                <GeneralSection />
-              </Match>
-              <Match when={active() === "locales"}>
-                <LocalesSection />
-              </Match>
-              <Match when={active() === "translations"}>
-                <TranslationsSection />
-              </Match>
-              <Match when={active() === "brand-kit"}>
-                <BrandKitSection />
-              </Match>
-              <Match when={active() === "stages"}>
-                <StagesSection />
-              </Match>
-              <Match when={active() === "previews"}>
-                <PreviewSection />
-              </Match>
-              <Match when={active() === "members"}>
-                <MembersSection />
-              </Match>
-              <Match when={active() === "roles"}>
-                <RolesSection />
-              </Match>
-              <Match when={active() === "api-tokens"}>
-                <ApiTokensSection />
-              </Match>
-              <Match when={active() === "webhooks"}>
-                <WebhooksSection />
-              </Match>
-              <Match when={active() === "remote-sources"}>
-                <RemoteSourcesSection />
-              </Match>
-              <Match when={active() === "delivery"}>
-                <DeliverySection />
-              </Match>
-              <Match when={active() === "search"}>
-                <SearchSection />
-              </Match>
-              <Match when={active() === "public-api"}>
-                <PublicApiSection />
-              </Match>
-              <Match when={active() === "persisted-queries"}>
-                <PersistedQueriesSection />
-              </Match>
-              <Match when={active() === "audit-log"}>
-                <AuditSection />
-              </Match>
-              <Match when={active() === "import-export"}>
-                <TransferSection />
-              </Match>
-              <Match when={active() === "content-freeze"}>
-                <FreezeSection />
-              </Match>
-              <Match when={active() === "workflows"}>
-                <WorkflowsSection />
-              </Match>
-              <Match when={active() === "ai-agents"}>
-                <AgentsSection />
-              </Match>
-              <Match when={active() === "ai"}>
-                <AiSection />
-              </Match>
-              <Match when={active() === "usage"}>
-                <UsageSection />
-              </Match>
-              <Match when={active() === "appearance"}>
-                <AppearanceSection />
-              </Match>
-              <Match when={active() === "apps"}>
-                <AppsSection />
-              </Match>
-              <Match when={active() === "data-export"}>
-                <DataExportSection />
-              </Match>
-              <Match when={active() === "health"}>
-                <HealthSection />
-              </Match>
-              <Match when={active() === "segments"}>
-                <SegmentsSection />
-              </Match>
-              <Match when={active() === "validators"}>
-                <ValidatorsSection />
-              </Match>
-              <Match when={active() === "assets"}>
-                <AssetsSection />
-              </Match>
-            </Switch>
+            {/* A section loads in place: the header and nav stay, and choosing another section
+              shows its outline at once instead of keeping the previous one up. */}
+            <Loading
+              on={active()}
+              fallback={
+                <SectionSkeleton
+                  title={sections().find((section) => section.id === active())?.label ?? ""}
+                />
+              }
+            >
+              <Switch>
+                <Match when={active() === "general"}>
+                  <GeneralSection />
+                </Match>
+                <Match when={active() === "locales"}>
+                  <LocalesSection />
+                </Match>
+                <Match when={active() === "translations"}>
+                  <TranslationsSection />
+                </Match>
+                <Match when={active() === "brand-kit"}>
+                  <BrandKitSection />
+                </Match>
+                <Match when={active() === "stages"}>
+                  <StagesSection />
+                </Match>
+                <Match when={active() === "previews"}>
+                  <PreviewSection />
+                </Match>
+                <Match when={active() === "members"}>
+                  <MembersSection />
+                </Match>
+                <Match when={active() === "roles"}>
+                  <RolesSection />
+                </Match>
+                <Match when={active() === "api-tokens"}>
+                  <ApiTokensSection />
+                </Match>
+                <Match when={active() === "webhooks"}>
+                  <WebhooksSection />
+                </Match>
+                <Match when={active() === "remote-sources"}>
+                  <RemoteSourcesSection />
+                </Match>
+                <Match when={active() === "delivery"}>
+                  <DeliverySection />
+                </Match>
+                <Match when={active() === "search"}>
+                  <SearchSection />
+                </Match>
+                <Match when={active() === "public-api"}>
+                  <PublicApiSection />
+                </Match>
+                <Match when={active() === "persisted-queries"}>
+                  <PersistedQueriesSection />
+                </Match>
+                <Match when={active() === "audit-log"}>
+                  <AuditSection />
+                </Match>
+                <Match when={active() === "import-export"}>
+                  <TransferSection />
+                </Match>
+                <Match when={active() === "content-freeze"}>
+                  <FreezeSection />
+                </Match>
+                <Match when={active() === "workflows"}>
+                  <WorkflowsSection />
+                </Match>
+                <Match when={active() === "ai-agents"}>
+                  <AgentsSection />
+                </Match>
+                <Match when={active() === "ai"}>
+                  <AiSection />
+                </Match>
+                <Match when={active() === "usage"}>
+                  <UsageSection />
+                </Match>
+                <Match when={active() === "appearance"}>
+                  <AppearanceSection />
+                </Match>
+                <Match when={active() === "apps"}>
+                  <AppsSection />
+                </Match>
+                <Match when={active() === "data-export"}>
+                  <DataExportSection />
+                </Match>
+                <Match when={active() === "health"}>
+                  <HealthSection />
+                </Match>
+                <Match when={active() === "segments"}>
+                  <SegmentsSection />
+                </Match>
+                <Match when={active() === "validators"}>
+                  <ValidatorsSection />
+                </Match>
+                <Match when={active() === "assets"}>
+                  <AssetsSection />
+                </Match>
+              </Switch>
+            </Loading>
           </div>
         </div>
       </div>
     </Page>
+  );
+}
+
+/**
+ * A settings section while it loads, laid out like `SettingsSection`: its heading (the nav
+ * label), its description, then a card with a heading and a few rows.
+ */
+function SectionSkeleton(props: { title: string }) {
+  return (
+    <div role="status" class="flex flex-col gap-5">
+      <span class="sr-only">{t("common.loading")}</span>
+      <div class="flex min-w-0 flex-col gap-1">
+        <h2 class="text-lg leading-7 font-semibold tracking-tight">{props.title}</h2>
+        <div class="flex max-w-2xl flex-col">
+          <Skeleton class="my-0.75 h-3.5 w-full" />
+          <Skeleton class="my-0.75 h-3.5 w-2/3" />
+        </div>
+      </div>
+      <div class="overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
+        <div class="flex flex-col gap-1.5 border-b border-line px-5 py-4">
+          <Skeleton class="my-0.5 h-4 w-32" />
+          <Skeleton class="my-0.5 h-3.5 w-72 max-w-full" />
+        </div>
+        <ListSkeleton rows={4} leading="none" />
+      </div>
+    </div>
   );
 }

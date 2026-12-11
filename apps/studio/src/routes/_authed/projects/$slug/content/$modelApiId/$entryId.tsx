@@ -11,7 +11,11 @@ import {
   entryTitle,
   NewEntryLoader,
 } from "~/components/entries/EntryEditor";
-import { type EntryPanel, EntrySidebar } from "~/components/entries/EntrySidebar";
+import {
+  type EntryPanel,
+  EntrySidebar,
+  EntrySidebarSkeleton,
+} from "~/components/entries/EntrySidebar";
 import { FavoriteButton } from "~/components/entries/FavoriteButton";
 import { PreviewDrawer } from "~/components/preview/PreviewDrawer";
 import { createVisualEditingLink } from "~/components/preview/visualEditing";
@@ -72,7 +76,7 @@ function EntryPage() {
         <Show
           when={newEditor()}
           fallback={
-            <EntryLoader entryId={params().entryId as Id<"entries">} locale={locale()}>
+            <EntryLoader entryId={params().entryId as Id<"entries">} locale={locale()} withAside>
               {(entry, loaded) => (
                 <EntryPageEditor model={current()} entry={entry} locale={loaded} />
               )}
@@ -200,7 +204,7 @@ function EntryPageEditor(props: {
         aside={
           <Show when={props.entry}>
             {(entry) => (
-              <Loading fallback={null}>
+              <Loading fallback={<EntrySidebarSkeleton />}>
                 <EntrySidebar
                   entry={entry()}
                   model={props.model}

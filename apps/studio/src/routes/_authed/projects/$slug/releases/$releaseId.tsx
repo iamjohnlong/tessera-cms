@@ -7,8 +7,10 @@ import {
   Card,
   EmptyState,
   Icon,
+  ListSkeleton,
   Page,
   PageHeader,
+  PageHeaderSkeleton,
   RelativeTime,
   Skeleton,
   tableClasses,
@@ -93,8 +95,10 @@ function ReleasePage() {
     <Loading
       fallback={
         <Page width="wide">
-          <Skeleton class="h-10 w-64" />
-          <Skeleton class="h-64" />
+          <PageHeaderSkeleton eyebrow={t("common.releases")} actions={3} />
+          <Card title={t("common.entries")} actions={<Skeleton class="h-7 w-28" />} flush>
+            <ListSkeleton rows={3} />
+          </Card>
         </Page>
       }
     >

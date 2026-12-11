@@ -111,6 +111,60 @@ export function EntrySidebar(props: {
   );
 }
 
+/**
+ * The side column while the entry's details load: the same cards and tabs with their own labels,
+ * so the form beside it doesn't move when the column fills in.
+ */
+export function EntrySidebarSkeleton() {
+  const workspace = useWorkspace();
+  const detail = (label: string, bar: string) => (
+    <>
+      <dt class="text-muted">{label}</dt>
+      <dd class="m-0 flex h-5 items-center">
+        <Skeleton class={`h-3.5 ${bar}`} />
+      </dd>
+    </>
+  );
+  return (
+    <aside class="flex w-full shrink-0 flex-col gap-5 @4xl/editor:w-80" aria-hidden="true">
+      <Card title={t("common.details")}>
+        <dl class="m-0 grid grid-cols-[minmax(5rem,max-content)_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-[0.8125rem]">
+          {detail(t("common.status"), "w-14 rounded-full")}
+          {detail(t("common.created"), "w-24")}
+          {detail(t("common.updated"), "w-24")}
+          {detail(t("common.published"), "w-20")}
+          <dt class="self-start pt-0.5 text-muted">{t("common.locales")}</dt>
+          <dd class="m-0 flex min-w-0 flex-col gap-1.5">
+            <For each={workspace().environment.locales}>
+              {(locale) => (
+                <span class="flex min-w-0 items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate">{locale.displayName}</span>
+                  <Skeleton class="h-5 w-14 rounded-md" />
+                </span>
+              )}
+            </For>
+          </dd>
+          {detail("ID", "w-full")}
+        </dl>
+      </Card>
+      <Card title={t("common.tasks")} flush actions={<Skeleton class="h-7 w-20" />}>
+        <div class="flex flex-col px-5 py-4">
+          <Skeleton class="my-px h-3.5 w-4/5" />
+          <Skeleton class="my-px h-3.5 w-1/2" />
+        </div>
+      </Card>
+      <div class="flex gap-5 border-b border-line">
+        <span class={`${TAB_CLASS} border-brand text-ink`}>
+          {t("entrySidebar.comments", { openCommentCount: "" })}
+        </span>
+        <span class={TAB_CLASS}>{t("common.activity")}</span>
+        <span class={TAB_CLASS}>{t("common.history")}</span>
+      </div>
+      <Skeleton class="h-24 w-full rounded-lg" />
+    </aside>
+  );
+}
+
 /** The entry's status, times, locales and id. */
 function EntryDetails(props: { entry: EntryView }) {
   return (

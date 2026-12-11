@@ -183,6 +183,23 @@ describe("AI metering", () => {
     );
     expect(data.code).toBe("FORBIDDEN");
   });
+
+  it("rejects a negative limit on its field instead of saving it", async () => {
+    const { owner, projectId } = await setup();
+    const data = await failure(
+      owner.mutation(api.aiUsage.saveBudget, {
+        projectId,
+        monthlyTokens: -5,
+        userDailyTokens: null,
+        agentMonthlyTokens: null,
+        userPerMinute: null,
+      }),
+    );
+    expect(data).toMatchObject({
+      code: "VALIDATION_FAILED",
+      details: { errors: [{ path: "monthlyTokens", code: "min" }] },
+    });
+  });
 });
 
 describe("usage dashboard", () => {

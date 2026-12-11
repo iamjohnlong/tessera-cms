@@ -132,8 +132,10 @@ export function createMatcher(query: FindQuery): Matcher {
   try {
     pattern = new RegExp(query.find, `g${flags.join("")}`);
   } catch (error) {
+    // Engines already start the message with "Invalid regular expression: ".
+    const detail = error instanceof Error ? error.message : String(error);
     throw new FindQueryError(
-      `Invalid regular expression: ${error instanceof Error ? error.message : String(error)}`,
+      `Invalid regular expression: ${detail.replace(/^Invalid regular expression: /, "")}`,
     );
   }
   if (new RegExp(pattern.source, pattern.flags.replace("g", "")).test("")) {

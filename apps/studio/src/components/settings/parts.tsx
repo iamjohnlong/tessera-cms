@@ -128,9 +128,9 @@ export function RowsSkeleton(props: { rows?: number }) {
       <For each={Array.from({ length: props.rows ?? 3 })}>
         {() => (
           <div class="flex items-center gap-4 px-4 py-3.5">
-            <Skeleton class="h-3.5 w-32 opacity-20" />
-            <Skeleton class="h-3.5 flex-1 opacity-10" />
-            <Skeleton class="h-3.5 w-16 opacity-10" />
+            <Skeleton class="h-3.5 w-32" />
+            <Skeleton class="h-3.5 flex-1" />
+            <Skeleton class="h-3.5 w-16" />
           </div>
         )}
       </For>

@@ -245,6 +245,15 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
         displayName: values.displayName.trim(),
         fallbacks: values.fallbacks,
       };
+      // A nameless locale would show as a blank row and in every locale picker.
+      const missing = {
+        ...(locale.code ? {} : { code: t("common.required") }),
+        ...(locale.displayName ? {} : { displayName: t("common.enterAName") }),
+      };
+      if (Object.keys(missing).length > 0) {
+        form.setErrors(missing);
+        return;
+      }
       const locales = props.locale
         ? environment().locales.map((existing) =>
             existing.code === locale.code ? locale : existing,
@@ -298,12 +307,14 @@ function LocaleDrawer(props: { locale?: Locale; save: SaveLocales }) {
         placeholder="de"
         disabled={props.locale !== undefined}
         value={form.values().code}
+        error={form.errors().code}
         onValueChange={(value) => form.setValue("code", value)}
       />
       <TextField
         label={t("common.name")}
         placeholder={t("localesSection.german")}
         value={form.values().displayName}
+        error={form.errors().displayName}
         onValueChange={(value) => form.setValue("displayName", value)}
       />
       <MultiSelectField

@@ -34,14 +34,17 @@ import { useWorkspace } from "~/lib/workspace";
 
 export type Freeze = FunctionReturnType<typeof api.freezes.list>[number];
 
-/** "Jan 2, 09:00", in the viewer's time zone. */
-export const formatFreezeTime = (time: number) =>
-  new Date(time).toLocaleString(locale(), {
+/** "Jan 2, 09:00", in the viewer's time zone; with the year when it isn't this year's. */
+export const formatFreezeTime = (time: number) => {
+  const date = new Date(time);
+  return date.toLocaleString(locale(), {
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+};
 
 /**
  * The current time. Reading it tracks a tick every 30 seconds, so freezes start and end on

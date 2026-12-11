@@ -4,7 +4,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, Icon, IconButton, PageHeader } from "@tessera/ui";
+import { Badge, Button, Icon, IconButton, PageHeader, Skeleton } from "@tessera/ui";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/solid/resizable";
 import {
@@ -30,7 +30,7 @@ import {
   type IntrospectionQuery,
   printSchema,
 } from "graphql";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Loading, Show, untrack } from "solid-js";
 import { z } from "zod";
 import { AgentEndpointsMenu } from "~/components/AgentEndpointsMenu";
 import { CODE_PALETTE, CodeEditor } from "~/components/CodeEditor";
@@ -93,7 +93,11 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_authed/projects/$slug/playground")({
   ssr: false,
   validateSearch: searchSchema,
-  component: PlaygroundPage,
+  component: () => (
+    <Loading fallback={<PlaygroundSkeleton />}>
+      <PlaygroundPage />
+    </Loading>
+  ),
 });
 
 /** Where the deployment serves HTTP actions (the APIs), and its WebSocket URL for the client. */
@@ -162,6 +166,57 @@ function createFetched<T>(key: () => string | null, load: () => Promise<T>) {
     );
   });
   return state;
+}
+
+/** The playground while its context and saved queries load: header, toolbar and the panels. */
+function PlaygroundSkeleton() {
+  const libraryOpen =
+    (localStorage.getItem("tessera:playground:library") ?? String(window.innerWidth >= 1280)) ===
+    "true";
+  const panel = (extra: string) => (
+    <div class={`${PANEL_CLASS} ${extra}`}>
+      <div class="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
+        <Skeleton class="h-3.5 w-24" />
+      </div>
+    </div>
+  );
+  return (
+    <div
+      role="status"
+      class="flex flex-col gap-4 px-5 pt-7 pb-5 sm:px-8 lg:h-[calc(100svh-4rem-2px)]"
+    >
+      <span class="sr-only">{t("common.loading")}</span>
+      <PageHeader
+        title={t("common.apiPlayground")}
+        description={t("playground.runTheContentAndManagementApis")}
+        actions={
+          <div class="flex items-center gap-2">
+            <Skeleton class="h-8 w-8 sm:w-24" />
+            <Skeleton class="h-8 w-24" />
+            <Skeleton class="h-8 w-20" />
+          </div>
+        }
+      />
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <For each={["hidden w-8 lg:block", "w-44", "w-32", "w-28", "w-20", "w-32", "w-32"]}>
+          {(width) => <Skeleton class={`h-8 ${width}`} />}
+        </For>
+      </div>
+      <div
+        class={`grid min-h-0 flex-1 gap-4 ${
+          libraryOpen
+            ? "lg:grid-cols-[16rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]"
+            : "lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]"
+        }`}
+      >
+        {panel(
+          `order-last h-[26rem] lg:order-none lg:row-span-2 xl:row-span-1 ${libraryOpen ? "" : "lg:hidden"}`,
+        )}
+        {panel("")}
+        {panel("")}
+      </div>
+    </div>
+  );
 }
 
 function PlaygroundPage() {

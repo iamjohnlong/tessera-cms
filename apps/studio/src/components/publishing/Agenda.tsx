@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Card, EmptyState, Icon, RelativeTime, Skeleton } from "@tessera/ui";
+import { Card, EmptyState, Icon, ListSkeleton, RelativeTime } from "@tessera/ui";
 import {
   Menu,
   MenuContent,
@@ -277,7 +277,7 @@ export function UpcomingCard() {
         </Link>
       }
     >
-      <Loading fallback={<Skeleton class="m-4 h-24" />}>
+      <Loading fallback={<ListSkeleton rows={2} />}>
         <AgendaList
           items={upcoming.data}
           empty={

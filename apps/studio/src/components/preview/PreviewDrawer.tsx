@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
 import { type ModelDef, resolvePreviewUrl } from "@tessera/core";
-import { Button, EmptyState, Icon, IconButton } from "@tessera/ui";
+import { Button, EmptyState, Icon, IconButton, Skeleton } from "@tessera/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -34,7 +34,6 @@ import {
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, For, Loading, onCleanup, onSettled, Show } from "solid-js";
-import { Spinner } from "~/components/Spinner";
 import { locale, t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
@@ -50,6 +49,24 @@ import {
 
 type Device = "desktop" | "tablet" | "mobile";
 const DEVICE_WIDTHS: Record<Device, string> = { desktop: "100%", tablet: "768px", mobile: "390px" };
+
+/** The frame's outline at the device's width while the preview starts: a page in placeholders. */
+function FrameSkeleton(props: { width: string; label?: string }) {
+  return (
+    <div
+      role="status"
+      style={{ width: props.width }}
+      class="flex h-full max-w-full flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-sm"
+    >
+      <span class="sr-only">{props.label ?? t("common.loading")}</span>
+      <Skeleton class="h-5 w-1/3" />
+      <Skeleton class="h-40 w-full rounded-lg" />
+      <Skeleton class="h-3.5 w-11/12" />
+      <Skeleton class="h-3.5 w-4/5" />
+      <Skeleton class="h-3.5 w-2/3" />
+    </div>
+  );
+}
 
 const SHARE_DURATIONS = [
   {
@@ -132,10 +149,45 @@ export function PreviewDrawer(
             aria-label={t("previewDrawer.resizePreview")}
             class="mx-auto mt-2 h-1 w-10 shrink-0 cursor-grab rounded-full border-0 bg-zinc-300 p-0 hover:bg-zinc-400 dark:bg-zinc-700 dark:hover:bg-zinc-600"
           />
-          <PreviewPanel {...props} />
+          {/* Its own boundary: the sheet opens at once, and its URLs and token load inside. */}
+          <Loading fallback={<PreviewPanelSkeleton />}>
+            <PreviewPanel {...props} />
+          </Loading>
         </div>
       </DrawerContent>
     </Drawer>
+  );
+}
+
+/** The sheet's body while its preview URLs load: the header's title and controls, then the frame. */
+function PreviewPanelSkeleton() {
+  return (
+    <>
+      <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 pt-1.5 pb-3">
+        <DrawerTitle class="me-2 flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <Icon name="eye" class="size-4 shrink-0 text-muted" />
+          {t("common.preview")}
+        </DrawerTitle>
+        <div class="ms-auto flex items-center gap-2">
+          <Skeleton class="h-8 w-52" />
+          <Skeleton class="hidden h-8 w-72 sm:block" />
+          <DrawerClose
+            render={(closeProps) => (
+              <IconButton
+                {...closeProps}
+                icon="x"
+                variant="ghost"
+                size="sm"
+                label={t("common.close")}
+              />
+            )}
+          />
+        </div>
+      </div>
+      <div class="flex min-h-0 flex-1 justify-center overflow-auto bg-canvas p-4">
+        <FrameSkeleton width="100%" />
+      </div>
+    </>
   );
 }
 
@@ -315,7 +367,7 @@ function PreviewPanel(props: PreviewProps) {
         data-drawer-no-drag
         class="flex min-h-0 flex-1 justify-center overflow-auto bg-canvas p-4"
       >
-        <Loading fallback={<Spinner />}>
+        <Loading fallback={<FrameSkeleton width={DEVICE_WIDTHS[device()]} />}>
           <Show
             when={selected()}
             fallback={
@@ -346,7 +398,12 @@ function PreviewPanel(props: PreviewProps) {
             {(url) => (
               <Show
                 when={token()}
-                fallback={<Spinner label={t("previewDrawer.startingPreview")} />}
+                fallback={
+                  <FrameSkeleton
+                    width={DEVICE_WIDTHS[device()]}
+                    label={t("previewDrawer.startingPreview")}
+                  />
+                }
               >
                 {(previewToken) => (
                   // Keyed by the reload counter: a new frame loads the page again.

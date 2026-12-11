@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Button, Icon, IconButton, TextField } from "@tessera/ui";
+import { Button, Icon, IconButton, Skeleton, TextField } from "@tessera/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -21,7 +21,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk
 import { toast } from "@ui-sdk/solid/toast";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
@@ -337,13 +337,25 @@ export function FolderTree(props: {
             {t("common.unfiled")}
           </TreeItemLabel>
         </TreeItem>
-        <Nodes nodes={tree()} />
+        {/* The folders load in place; "All assets" and "Unfiled" don't wait for them. */}
+        <Loading fallback={null}>
+          <Nodes nodes={tree()} />
+        </Loading>
       </Tree>
-      <Show when={(folders.data?.length ?? 0) === 0}>
-        <p class="m-0 px-2 py-1.5 text-xs text-muted">
-          {canEdit() ? t("folderTree.noFoldersYetAddOneWith") : t("folderTree.noFoldersYet")}
-        </p>
-      </Show>
+      <Loading
+        fallback={
+          <div class="flex flex-col px-2 py-1.5" aria-hidden="true">
+            <Skeleton class="my-0.5 h-3 w-40" />
+            <Skeleton class="my-0.5 h-3 w-24" />
+          </div>
+        }
+      >
+        <Show when={(folders.data?.length ?? 0) === 0}>
+          <p class="m-0 px-2 py-1.5 text-xs text-muted">
+            {canEdit() ? t("folderTree.noFoldersYetAddOneWith") : t("folderTree.noFoldersYet")}
+          </p>
+        </Show>
+      </Loading>
       <Dialog open={dialog() !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogBackdrop />
         <DialogContent class="w-full max-w-sm">

@@ -646,31 +646,62 @@ function QuickActions() {
   );
 }
 
+/** A widget card in outline: its header (title and description), then `rows` list rows. */
+function WidgetSkeleton(props: { rows: number }) {
+  return (
+    <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xs">
+      <div class="flex flex-col gap-1.5 border-b border-line px-5 py-4">
+        <Skeleton class="my-0.5 h-4 w-28" />
+        <Skeleton class="my-0.5 h-3.5 w-56 max-w-full" />
+      </div>
+      <For each={Array.from({ length: props.rows })}>
+        {() => (
+          <div class="flex h-[3.75rem] items-center gap-3 border-b border-line px-5 last:border-b-0">
+            <Skeleton class="size-8 rounded-lg" />
+            <Skeleton class="h-3.5 w-1/3" />
+            <Skeleton class="ms-auto h-3 w-16" />
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/**
+ * The overview while it loads: one stat card per content model plus assets (the workspace already
+ * knows how many), then the two widget columns.
+ */
 function DashboardSkeleton() {
+  const workspace = useWorkspace();
+  const cards = () =>
+    workspace().snapshot.models.filter((model) => model.kind !== "component").length + 1;
   return (
     <div role="status" class="flex flex-col gap-6">
       <span class="sr-only">{t("dashboard.loadingTheOverview")}</span>
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
-        <For each={[0, 1, 2]}>
+        <For each={Array.from({ length: cards() })}>
           {() => (
-            <div class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-              <Skeleton class="h-3 w-24 opacity-30" />
-              <Skeleton class="h-6 w-12 opacity-30" />
-              <Skeleton class="h-1.5 w-full opacity-20" />
+            <div class={STAT_CARD}>
+              <div class="flex h-5 items-center gap-2">
+                <Skeleton class="size-4 rounded" />
+                <Skeleton class="h-3.5 w-20" />
+              </div>
+              <Skeleton class="h-6 w-16" />
+              <Skeleton class="h-1.5 w-full rounded-full" />
+              <Skeleton class="my-0.5 h-3 w-36 max-w-full" />
             </div>
           )}
         </For>
       </div>
-      <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
-        <For each={[0, 1, 2, 3, 4]}>
-          {() => (
-            <div class="flex items-center gap-4 border-b border-line px-5 py-3.5 last:border-b-0">
-              <Skeleton class="size-8 rounded-lg opacity-20" />
-              <Skeleton class="h-3 w-1/3 opacity-25" />
-              <Skeleton class="ms-auto h-3 w-16 opacity-15" />
-            </div>
-          )}
-        </For>
+      <div class="grid gap-6 lg:grid-cols-3">
+        <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <WidgetSkeleton rows={3} />
+          <WidgetSkeleton rows={4} />
+        </div>
+        <div class="flex min-w-0 flex-col gap-6">
+          <WidgetSkeleton rows={1} />
+          <WidgetSkeleton rows={2} />
+        </div>
       </div>
     </div>
   );

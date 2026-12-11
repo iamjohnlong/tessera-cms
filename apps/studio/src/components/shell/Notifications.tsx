@@ -115,10 +115,10 @@ function NotificationList(props: { onDone: () => void }) {
             <For each={[0, 1, 2]}>
               {() => (
                 <div class="flex gap-3">
-                  <Skeleton class="size-7 rounded-full opacity-20" />
+                  <Skeleton class="size-7 rounded-full" />
                   <div class="flex flex-1 flex-col gap-2">
-                    <Skeleton class="h-3 w-2/3 opacity-20" />
-                    <Skeleton class="h-2.5 w-full opacity-15" />
+                    <Skeleton class="h-3 w-2/3" />
+                    <Skeleton class="h-2.5 w-full" />
                   </div>
                 </div>
               )}

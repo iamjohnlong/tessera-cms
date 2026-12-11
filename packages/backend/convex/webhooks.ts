@@ -24,7 +24,13 @@ import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
-import { RemoteFetchError, safeFetch } from "./lib/remoteFetch";
+import {
+  allowPrivateTargets,
+  blockedHostReason,
+  RemoteFetchError,
+  refused,
+  safeFetch,
+} from "./lib/remoteFetch";
 import { canSealSecrets, openSecret, sealSecret } from "./lib/secrets";
 import { loadSnapshot } from "./lib/snapshot";
 import {
@@ -160,6 +166,8 @@ async function checkSettings(
     template?: string | null;
     preset?: string | null;
   },
+  /** A `tessera listen` webhook: the CLI forwards its deliveries, so a local URL is fine. */
+  forwardsLocally = false,
 ) {
   const name = args.name.trim();
   if (!name || name.length > 100) {
@@ -174,6 +182,11 @@ async function checkSettings(
   if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
     fail("VALIDATION_FAILED", "Enter an http(s) URL", { field: "url" });
   }
+  // The guarded outbound path's rules for what can be told without DNS: literal private
+  // addresses and local names. Names that resolve to one are refused at delivery.
+  const blocked =
+    forwardsLocally || allowPrivateTargets() ? undefined : blockedHostReason(url.hostname);
+  if (blocked) fail("VALIDATION_FAILED", refused(blocked).message, { field: "url" });
   if (args.events.length === 0) {
     fail("VALIDATION_FAILED", "Choose at least one event", { field: "events" });
   }
@@ -359,8 +372,9 @@ export async function createWebhook(
   actorId: string,
   args: WebhookSettings,
   secret?: string,
+  forwardsLocally = false,
 ): Promise<Id<"webhooks">> {
-  const checked = await checkSettings(ctx, environment, args);
+  const checked = await checkSettings(ctx, environment, args, forwardsLocally);
   const { sources: _s, template: _t, preset: _p, headers: _h, ...plain } = args;
   const webhookId = await ctx.db.insert("webhooks", {
     projectId: environment.projectId,
@@ -403,7 +417,7 @@ export async function updateWebhook(
   secret?: string,
 ): Promise<void> {
   const environment = await environmentOf(ctx, webhook.environmentId);
-  const checked = await checkSettings(ctx, environment, args);
+  const checked = await checkSettings(ctx, environment, args, webhook.listener !== undefined);
   const { sources: _s, template: _t, preset: _p, headers: _h, ...plain } = args;
   await ctx.db.patch(webhook._id, {
     ...plain,

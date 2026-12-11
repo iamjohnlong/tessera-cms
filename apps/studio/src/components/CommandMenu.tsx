@@ -105,7 +105,8 @@ function CommandBody(props: { onDone: () => void }) {
   const can = (permission: string) => workspace().permissions.some((held) => held === permission);
   const [text, setText] = createSignal("");
   const [query, setQuery] = createSignal("");
-  // Entry results arrive after typing pauses; the best one takes the highlight, so Enter opens it.
+  // Entry results arrive after typing pauses; the best one takes the highlight, so Enter opens it,
+  // unless a page or action matches the text: then that comes first and keeps the highlight.
   const [highlighted, setHighlighted] = createSignal<string | null>(null);
   createEffect(text, (value) => {
     const timer = window.setTimeout(() => setQuery(value.trim()), SEARCH_DELAY_MS);
@@ -185,6 +186,41 @@ function CommandBody(props: { onDone: () => void }) {
         )
       : pages();
   };
+  const firstCommand = () =>
+    COMMAND_GROUPS.flatMap((group) =>
+      matching().filter((command) => command.group === group.key),
+    )[0];
+  createEffect(
+    () => (text().trim() ? firstCommand()?.value : undefined),
+    (value) => {
+      if (value) setHighlighted(value);
+    },
+  );
+  const showEntry = (value: string) => {
+    if (!firstCommand()) setHighlighted(value);
+  };
+  const commandGroups = () => (
+    <For each={COMMAND_GROUPS}>
+      {(group) => (
+        <Show when={matching().some((command) => command.group === group.key)}>
+          <CommandGroup>
+            <CommandGroupLabel class={GROUP_LABEL}>{group.label}</CommandGroupLabel>
+            <For each={matching().filter((command) => command.group === group.key)}>
+              {(command) => (
+                <CommandItem value={command.value} class={ITEM}>
+                  <CommandItemIcon class={ITEM_ICON}>
+                    <Icon name={command.icon} class="size-3.5" />
+                  </CommandItemIcon>
+                  <span class="min-w-0 flex-1 truncate">{command.label}</span>
+                  <Icon name="arrowRight" class={ITEM_HINT} />
+                </CommandItem>
+              )}
+            </For>
+          </CommandGroup>
+        </Show>
+      )}
+    </For>
+  );
 
   const go = (target: Target) => {
     const slug = workspace().project.slug;
@@ -262,51 +298,37 @@ function CommandBody(props: { onDone: () => void }) {
         <Show
           when={query()}
           fallback={
-            <Loading>
-              <SavedEntries remember={remember} />
-            </Loading>
+            <>
+              <Loading>
+                <SavedEntries remember={remember} />
+              </Loading>
+              {commandGroups()}
+            </>
           }
         >
           {(current) => (
-            <Loading
-              fallback={
-                <p class="flex items-center gap-2 px-2.5 py-2 text-xs text-muted" role="status">
-                  <SpinnerIcon class="size-3.5" />
-                  {t("commandMenu.searchingEntries")}
-                </p>
-              }
-            >
-              <Show
-                when={semantic()}
+            <>
+              {commandGroups()}
+              <Loading
                 fallback={
-                  <FoundEntries text={current()} remember={remember} onResults={setHighlighted} />
+                  <p class="flex items-center gap-2 px-2.5 py-2 text-xs text-muted" role="status">
+                    <SpinnerIcon class="size-3.5" />
+                    {t("commandMenu.searchingEntries")}
+                  </p>
                 }
               >
-                <SemanticEntries text={current()} remember={remember} onResults={setHighlighted} />
-              </Show>
-            </Loading>
+                <Show
+                  when={semantic()}
+                  fallback={
+                    <FoundEntries text={current()} remember={remember} onResults={showEntry} />
+                  }
+                >
+                  <SemanticEntries text={current()} remember={remember} onResults={showEntry} />
+                </Show>
+              </Loading>
+            </>
           )}
         </Show>
-        <For each={COMMAND_GROUPS}>
-          {(group) => (
-            <Show when={matching().some((command) => command.group === group.key)}>
-              <CommandGroup>
-                <CommandGroupLabel class={GROUP_LABEL}>{group.label}</CommandGroupLabel>
-                <For each={matching().filter((command) => command.group === group.key)}>
-                  {(command) => (
-                    <CommandItem value={command.value} class={ITEM}>
-                      <CommandItemIcon class={ITEM_ICON}>
-                        <Icon name={command.icon} class="size-3.5" />
-                      </CommandItemIcon>
-                      <span class="min-w-0 flex-1 truncate">{command.label}</span>
-                      <Icon name="arrowRight" class={ITEM_HINT} />
-                    </CommandItem>
-                  )}
-                </For>
-              </CommandGroup>
-            </Show>
-          )}
-        </For>
       </CommandList>
       <CommandEmpty class="flex flex-col items-center gap-2 px-6 pt-10 pb-12 text-center empty:hidden">
         <span class="mb-1 flex size-10 items-center justify-center rounded-xl border border-line bg-canvas text-muted shadow-xs">

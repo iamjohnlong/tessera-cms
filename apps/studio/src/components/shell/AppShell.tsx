@@ -12,6 +12,7 @@ import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
+  Skeleton,
   sidebarItemClass,
 } from "@tessera/ui";
 import {
@@ -46,7 +47,17 @@ export function AppShell(props: {
         <SidebarHeader>{props.header}</SidebarHeader>
         <SidebarContent>{props.navigation}</SidebarContent>
         <SidebarFooter>
-          <Loading>
+          <Loading
+            fallback={
+              <div class="flex h-12 items-center gap-2.5 px-2" aria-hidden="true">
+                <Skeleton class="size-8 rounded-full" />
+                <div class="flex flex-1 flex-col gap-1.5">
+                  <Skeleton class="h-3 w-16" />
+                  <Skeleton class="h-2.5 w-10" />
+                </div>
+              </div>
+            }
+          >
             <AccountMenu />
           </Loading>
         </SidebarFooter>

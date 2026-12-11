@@ -604,6 +604,11 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
   const form = createForm<ModelFormValues>({
     defaultValues: initialValues(),
     onSubmit: async (values) => {
+      if (!values.displayName.trim()) {
+        setIssues([]);
+        form.setErrors({ displayName: t("common.enterAName") });
+        return;
+      }
       const description = values.description.trim();
       const model: ModelDef = {
         id: props.model?.id ?? newId("mdl"),
@@ -727,6 +732,7 @@ export function ModelDrawer(props: { model?: ModelDef; kind?: ModelKind; trigger
         <TextField
           label={t("common.displayName")}
           value={form.values().displayName}
+          error={form.errors().displayName}
           onValueChange={(value) => {
             form.setValue("displayName", value);
             const apiId = toModelApiId(value);

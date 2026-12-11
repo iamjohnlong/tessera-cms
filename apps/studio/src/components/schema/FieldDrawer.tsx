@@ -412,6 +412,11 @@ export function FieldDrawer(props: {
   const form = createForm<FieldFormValues>({
     defaultValues: toFormValues(props.field, isTitleField(), templateText(), inverses()),
     onSubmit: async (values) => {
+      if (!values.displayName.trim()) {
+        setIssues([]);
+        form.setErrors({ displayName: t("common.enterAName") });
+        return;
+      }
       const field = fromFormValues(values, props.field);
       const { titleFieldId, ...rest } = props.model;
       const keepsTitle = titleFieldId !== undefined && titleFieldId !== props.field?.id;
@@ -612,6 +617,7 @@ export function FieldDrawer(props: {
           <div class="grid grid-cols-2 gap-3">
             <TextField
               label={t("common.displayName")}
+              error={form.errors().displayName}
               value={form.values().displayName}
               onValueChange={(value) => {
                 form.setValue("displayName", value);

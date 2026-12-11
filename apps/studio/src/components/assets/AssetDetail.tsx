@@ -110,11 +110,39 @@ function AssetDetailBody(props: { assetId: Id<"assets">; onClose: () => void }) 
     <div class="flex h-full min-h-0 flex-col">
       <Loading
         fallback={
-          <div role="status" class="flex flex-col gap-5 p-6">
+          // Laid out like the form: its header (with a working close button), the preview, its
+          // caption and the file's details.
+          <div role="status" class="flex h-full min-h-0 flex-col">
             <span class="sr-only">{t("assetDetail.loadingTheAsset")}</span>
-            <Skeleton class="h-5 w-1/2 opacity-25" />
-            <Skeleton class="h-64 w-full rounded-xl opacity-15" />
-            <Skeleton class="h-24 w-full rounded-xl opacity-10" />
+            <div class="flex items-center gap-3 border-b border-line px-5 py-3.5">
+              <Skeleton class="size-9 shrink-0 rounded-lg" />
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton class="my-[3px] h-4 w-56 max-w-full" />
+                <Skeleton class="my-0.5 h-3 w-24" />
+              </div>
+              <Skeleton class="size-8" />
+              <DrawerClose aria-label={t("common.close")} class={CLOSE_CLASS}>
+                <Icon name="x" />
+              </DrawerClose>
+            </div>
+            <div class="flex flex-col gap-6 px-5 py-5">
+              <div class="flex flex-col gap-2">
+                <Skeleton class="aspect-[16/9] w-full rounded-xl" />
+                <div class="flex h-7 items-center">
+                  <Skeleton class="h-3 w-56 max-w-full" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 overflow-hidden rounded-xl border border-line sm:grid-cols-3">
+                <For each={[0, 1, 2, 3, 4, 5]}>
+                  {() => (
+                    <div class="flex flex-col gap-0.5 px-3.5 py-2.5">
+                      <Skeleton class="my-0.5 h-3 w-12" />
+                      <Skeleton class="my-[3px] h-3.5 w-20" />
+                    </div>
+                  )}
+                </For>
+              </div>
+            </div>
           </div>
         }
       >

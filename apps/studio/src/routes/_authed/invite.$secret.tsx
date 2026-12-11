@@ -55,9 +55,9 @@ function InvitePage() {
                 class="flex flex-col items-center gap-4 rounded-2xl border border-line bg-surface p-8"
               >
                 <span class="sr-only">{t("invite.loadingTheInvitation")}</span>
-                <Skeleton class="size-14 rounded-2xl opacity-20" />
-                <Skeleton class="h-5 w-48 opacity-25" />
-                <Skeleton class="h-3 w-64 opacity-15" />
+                <Skeleton class="size-14 rounded-2xl" />
+                <Skeleton class="h-5 w-48" />
+                <Skeleton class="h-3 w-64" />
               </div>
             }
           >
