@@ -55,6 +55,26 @@ export function EntryTable(props: {
     const count = props.rows.filter((row) => isSelected(row.id)).length;
     return count === 0 ? "none" : count === props.rows.length ? "all" : "some";
   };
+  // Shift with a click (or Space) selects or clears every row from the last row toggled to this
+  // one. The checkbox reports only its new state, so the cell notes whether Shift was held.
+  let anchor: Id<"entries"> | null = null;
+  let shiftHeld = false;
+  const noteShift = (event: MouseEvent | KeyboardEvent) => {
+    shiftHeld = event.shiftKey;
+  };
+  const toggleRow = (id: Id<"entries">, checked: boolean) => {
+    const ids = props.rows.map((row) => row.id);
+    const to = ids.indexOf(id);
+    const from = anchor ? ids.indexOf(anchor) : -1;
+    props.onSelect(
+      shiftHeld && from !== -1 && to !== -1
+        ? ids.slice(Math.min(from, to), Math.max(from, to) + 1)
+        : [id],
+      checked,
+    );
+    anchor = id;
+    shiftHeld = false;
+  };
   // The model's first field that holds images; its first file leads each row's title.
   const imageField = () =>
     props.model.fields.find(
@@ -112,13 +132,13 @@ export function EntryTable(props: {
               <tr
                 class={`${tableClasses.row} ${isSelected(row.id) ? "bg-brand-soft hover:bg-brand-soft" : ""}`}
               >
-                <td class={CHECK_CELL}>
+                <td class={CHECK_CELL} onPointerDown={noteShift} onKeyDown={noteShift}>
                   <CheckboxControl
                     label={t("entryTable.select", {
                       entryTitle: entryTitle(props.model, row.data),
                     })}
                     checked={isSelected(row.id)}
-                    onCheckedChange={(checked) => props.onSelect([row.id], checked)}
+                    onCheckedChange={(checked) => toggleRow(row.id, checked)}
                   />
                 </td>
                 <For each={props.columns}>

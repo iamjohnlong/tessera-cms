@@ -13,7 +13,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { actorGuard, type ContentGuard } from "./lib/contentRules";
-import { NEUTRAL_LOCALE } from "./lib/entryStore";
+import { NEUTRAL_LOCALE, watchSearchScope } from "./lib/entryStore";
 import { describeEntry, type EntryView, localeChain } from "./lib/entryView";
 import {
   createEntry,
@@ -506,19 +506,21 @@ export const search = query({
     const guard = await actorGuard(ctx, environment, userId, snapshot);
     // Localized text lives in the locale document and neutral text in "*": search both.
     const hits = await Promise.all(
-      [args.locale, NEUTRAL_LOCALE].map((locale) =>
-        ctx.db
+      [args.locale, NEUTRAL_LOCALE].map(async (locale) => {
+        const scope = { environmentId: environment._id, modelId: model.id, stage: args.stage };
+        await watchSearchScope(ctx, { ...scope, locale });
+        return await ctx.db
           .query("entryDocuments")
           .withSearchIndex("search_text", (q) =>
             q
               .search("searchText", args.text)
-              .eq("environmentId", environment._id)
-              .eq("modelId", model.id)
-              .eq("stage", args.stage)
+              .eq("environmentId", scope.environmentId)
+              .eq("modelId", scope.modelId)
+              .eq("stage", scope.stage)
               .eq("locale", locale),
           )
-          .take(20),
-      ),
+          .take(20);
+      }),
     );
     const entryIds = [...new Set(hits.flat().map((doc) => doc.entryId))].slice(0, 20);
     const views = await Promise.all(

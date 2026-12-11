@@ -2,7 +2,13 @@ import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera/convex-solid";
-import { defaultViewConfig, FILTER_OPS, type ModelDef, type ViewConfig } from "@tessera/core";
+import {
+  defaultViewConfig,
+  FILTER_OPS,
+  isDeepEqual,
+  type ModelDef,
+  type ViewConfig,
+} from "@tessera/core";
 import {
   Button,
   Card,
@@ -178,8 +184,12 @@ function ModelEntries(props: { model: ModelDef }) {
     ...new Set((views.data ?? []).flatMap((view) => (view.group ? [view.group] : []))),
   ];
 
+  // Settings back to the view's own (e.g. its filters added and removed again) aren't changes.
   const setConfig = (next: ViewConfig) =>
-    void navigate({ search: (prev) => ({ ...prev, cfg: next }), replace: true });
+    void navigate({
+      search: (prev) => ({ ...prev, cfg: isDeepEqual(next, baseConfig()) ? undefined : next }),
+      replace: true,
+    });
   const showView = (viewId: string | null) =>
     void navigate({ search: (prev) => ({ ...prev, view: viewId ?? undefined, cfg: undefined }) });
 

@@ -222,6 +222,9 @@ describe("uploads to R2", () => {
   });
 
   it("serves R2 files through presigned URLs that stay the same for a while", async () => {
+    // URLs are signed per 10-minute window: start mid-window, before any write, so the
+    // one-second step below can't cross a window boundary.
+    vi.setSystemTime(Date.UTC(2026, 11, 9, 12, 5));
     const { t, owner, environmentId } = await setup();
     const started = await owner.action(api.assetUploads.start, {
       environmentId,

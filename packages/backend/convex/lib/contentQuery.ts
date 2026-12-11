@@ -23,7 +23,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { ContentGuard } from "./contentRules";
 import type { DeliveryTrace } from "./delivery";
-import { NEUTRAL_LOCALE } from "./entryStore";
+import { NEUTRAL_LOCALE, watchSearchScope } from "./entryStore";
 import { describeEntry, type EntryView } from "./entryView";
 import {
   distanceMeters,
@@ -1069,6 +1069,12 @@ async function searchIds(scope: QueryScope, model: ModelDef, words: string[]): P
   ];
   const ranks = new Map<string, number>();
   for (const locale of locales) {
+    await watchSearchScope(scope.ctx, {
+      environmentId: scope.environment._id,
+      modelId: model.id,
+      stage: scope.stage,
+      locale,
+    });
     const docs = await scope.ctx.db
       .query("entryDocuments")
       .withSearchIndex("search_text", (q) =>

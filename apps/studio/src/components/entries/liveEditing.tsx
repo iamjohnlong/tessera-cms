@@ -400,12 +400,13 @@ export function DraftFeed(props: {
   const draft = useQuery(() =>
     convexQuery(api.entries.get, { entryId: props.entryId, stage: "DRAFT", locale: props.locale }),
   );
-  // The query's store keeps its objects as the data changes, so track the update time.
+  // The query's store keeps its objects as the data changes, so track the update time. The data
+  // is read here too: read in the callback while the query is still loading, it would throw and
+  // rebuild the project's pages from their error boundary (a new entry's first save).
   createEffect(
-    () => (draft.isSuccess ? draft.dataUpdatedAt : 0),
-    (updatedAt) => {
-      const data = draft.data;
-      if (updatedAt && data) props.onChange(snapshot(data));
+    () => (draft.isSuccess ? { updatedAt: draft.dataUpdatedAt, data: draft.data } : null),
+    (current) => {
+      if (current?.data) props.onChange(snapshot(current.data));
     },
   );
   return null;

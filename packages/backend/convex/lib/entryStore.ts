@@ -36,6 +36,30 @@ export const MAX_DOCUMENT_DATA_BYTES = 900_000;
 export const NEUTRAL_LOCALE = "*";
 
 /**
+ * Makes a query that searches the documents of one model, stage and locale run again when any
+ * of them is written. The local Convex backend (precompiled 2026-11-30) invalidates neither the
+ * subscription nor the cached result of a search when a document starts to match it, so a new
+ * or renamed entry never turned up in a search made before, not even after a reload. Every write
+ * moves its document to the newest `updatedAt`, which the range read here covers.
+ */
+export async function watchSearchScope(
+  ctx: QueryCtx,
+  scope: { environmentId: Id<"environments">; modelId: string; stage: string; locale: string },
+): Promise<void> {
+  await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_list", (q) =>
+      q
+        .eq("environmentId", scope.environmentId)
+        .eq("modelId", scope.modelId)
+        .eq("stage", scope.stage)
+        .eq("locale", scope.locale),
+    )
+    .order("desc")
+    .first();
+}
+
+/**
  * Whether a field's values live in documents of `locale` ("*" for non-localized fields). A
  * shared component field lives in both: its structure in "*", localized inner values in each
  * locale's document (docs/LOCALIZATION.md).
