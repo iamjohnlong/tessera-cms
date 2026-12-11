@@ -1,0 +1,55 @@
+---
+import { type Locale, sourceAttributes } from "~/lib/site";
+import type { PostSummaryFragment } from "~/lib/tessera.gen";
+import CoverImage from "./CoverImage.astro";
+
+interface Props {
+  post: PostSummaryFragment;
+  locale: Locale;
+}
+const { post, locale } = Astro.props;
+const preview = Astro.locals.preview !== null;
+---
+
+<article
+  {...sourceAttributes(preview, { entry: post.id, model: "Post" })}
+  class="flex flex-col overflow-hidden rounded-xl border border-slate-200"
+>
+  {
+    post.coverImage && (
+      <CoverImage
+        image={post.coverImage}
+        class="aspect-[40/21]"
+        attrs={sourceAttributes(preview, { field: "coverImage" })}
+      />
+    )
+  }
+  <div class="flex flex-1 flex-col gap-2 p-5">
+    <div class="flex items-center gap-2 text-xs text-slate-500">
+      {
+        post.category && (
+          <span class="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+            {post.category}
+          </span>
+        )
+      }
+      {post.readingMinutes ? <span>{post.readingMinutes} min read</span> : null}
+    </div>
+    <h3 class="text-lg font-semibold">
+      {
+        post.slug ? (
+          <a href={`/${locale}/blog/${post.slug}`} class="hover:underline">
+            {post.title}
+          </a>
+        ) : (
+          post.title
+        )
+      }
+    </h3>
+    {post.excerpt && <p class="text-sm text-slate-600">{post.excerpt}</p>}
+    <div class="mt-auto flex flex-wrap items-center gap-2 pt-2 text-xs text-slate-500">
+      {post.author && <span>by {post.author.name}</span>}
+      {post.tags?.map((tag) => <span>#{tag}</span>)}
+    </div>
+  </div>
+</article>

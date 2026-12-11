@@ -83,6 +83,7 @@ Each request is JSON:
   "environment": "main",
   "actor": { "type": "member", "id": "kx72…" },
   "entry": { "id": "j972…", "model": "Post", "stage": "PUBLISHED", "locales": ["de", "en"] },
+  "cacheTags": ["entry:j972…", "m:mdl_k3j9x0abc123"],
   "data": { "title": "Roadmap: what's next after 1.0", "slug": "roadmap", "…": "…" }
 }
 ```
@@ -91,6 +92,7 @@ Each request is JSON:
 - `locales` lists the locales the event touched, when it concerns some.
 - Asset events carry `asset: { id, fileName, mimeType }` instead of `entry`. `asset.replace` adds `sha256` and `previousSha256` (hex) and `previousFileName` (docs/ASSETS.md).
 - `data` is only present when the webhook has **Include entry data** on, and only for create, update and publish. It holds the entry's fields as the Content API returns them, in the event's stage and the default locale, unless the event concerns other locales only. Bodies over 256 KB are sent without `data` and with `"dataTruncated": true`.
+- `cacheTags` lists the [surrogate keys](./CACHING.md#surrogate-keys) of the cached reads the event makes stale, on entry, variant and asset events: see [Cache tags](#cache-tags).
 - `id` identifies the event. Redeliveries reuse the same body, so use `id` to skip events you've handled.
 
 Headers:
@@ -101,6 +103,45 @@ Headers:
 | `Tessera-Delivery`  | the delivery's id                       |
 | `Tessera-Signature` | `t=<Unix seconds>,v1=<hex HMAC-SHA256>` |
 | `User-Agent`        | `Tessera-Webhooks/1`                    |
+
+## Cache tags
+
+Entry, variant and asset events carry `cacheTags`: the same keys Tessera's own CDN purge sends for the change, and the keys cacheable reads list in `Surrogate-Key`. A frontend that keeps reads in its own cache tags each copy with the keys of its response, and drops the keys an event names:
+
+| Event                                                                  | `cacheTags`                                                     |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| An entry or variant event in a published stage (publish, unpublish, …) | `entry:<id>`, `m:<modelId>` (the model's lists)                 |
+| `entry.delete`, `variant.delete`                                       | `entry:<id>`, `m:<modelId>`                                     |
+| Creates and saves (`DRAFT`)                                            | `[]`: drafts are never cached                                   |
+| `asset.create`                                                         | `assets:<envId>`                                                |
+| `asset.replace`, `asset.delete`                                        | `a:<assetId>`, `assets:<envId>`, `e:<envId>` (entries embed it) |
+
+- A change to an entry with a [two-way reference](./SCHEMA.md#two-way-references) also changes what the inverse field shows on the entries it links to, or no longer links to: their `entry:<id>` keys are listed too.
+- **Include entry data** doesn't affect them: they're on every such event, with or without `data`.
+- Payload templates read them as `{{ cacheTags }}` (an array; `{{ cacheTags | join: "," }}` for text), and **Preview** shows them for the sample event.
+
+`createHttpClient` of `@tessera/client` returns a read's keys as `cacheTags` ([Content API](./CONTENT-API.md#http-client)). In Next.js that is all of it; the [Next.js starter](../examples/starter-next) does exactly this:
+
+```ts
+// Reading: cache the read under the keys of the content it read.
+async function read(query: string, variables: Record<string, unknown>) {
+  "use cache";
+  const { data, cacheTags } = await tessera.query(query, variables);
+  cacheTag(...cacheTags);
+  return data;
+}
+
+// app/api/revalidate/route.ts: the webhook's receiver.
+export async function POST(request: Request) {
+  const body = await request.text();
+  const secret = process.env.TESSERA_WEBHOOK_SECRET ?? "";
+  if (!(await verifyWebhook({ secret, body, headers: request.headers }))) {
+    return new Response("Bad signature", { status: 401 });
+  }
+  for (const tag of JSON.parse(body).cacheTags ?? []) revalidateTag(tag, { expire: 0 });
+  return new Response(null, { status: 204 });
+}
+```
 
 ## Verifying requests
 

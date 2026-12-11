@@ -1,0 +1,57 @@
+---
+/**
+ * Rich text (docs/RICH-TEXT.md) from `richTextTree` of `@tessera/client`: the same elements and
+ * safety rules as its HTML renderer, as data, so embeds are Astro markup. Assets come as
+ * figures; an embedded entry (an Author) and a Callout component are drawn here.
+ */
+import type { RichTextTreeNode } from "@tessera/client";
+
+/** What the post query selects of an embedded entry and of a component. */
+type Entry = { id: string; name?: string | null; bio?: string | null };
+type Component = {
+  __typename: string;
+  id?: string | null;
+  title?: string | null;
+  body?: string | null;
+};
+
+interface Props {
+  nodes: RichTextTreeNode<Entry, Component>[];
+}
+const { nodes } = Astro.props;
+---
+
+{
+  nodes.map((node) => {
+    if (node.kind === "text") return node.text;
+    if (node.kind === "element") {
+      const Tag = node.tag;
+      return node.children.length > 0 ? (
+        <Tag {...node.attrs}>
+          <Astro.self nodes={node.children} />
+        </Tag>
+      ) : (
+        <Tag {...node.attrs} />
+      );
+    }
+    if (node.kind === "entry") {
+      return (
+        <aside class="my-6 rounded-xl border border-slate-200 p-4">
+          <strong>{node.entry.name}</strong>
+          {node.entry.bio && <p class="mt-1 text-sm text-slate-600">{node.entry.bio}</p>}
+        </aside>
+      );
+    }
+    if (node.item.__typename !== "Callout") return null;
+    return node.inline ? (
+      <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-sm font-medium text-indigo-800">
+        {node.item.title}
+      </span>
+    ) : (
+      <aside class="my-6 rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-5 py-4">
+        <p class="m-0 font-semibold text-indigo-900">{node.item.title}</p>
+        {node.item.body && <p class="m-0 mt-1 text-sm text-indigo-800">{node.item.body}</p>}
+      </aside>
+    );
+  })
+}

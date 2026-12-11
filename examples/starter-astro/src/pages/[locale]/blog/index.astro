@@ -1,0 +1,47 @@
+---
+import Live from "~/components/Live.astro";
+import PostCard from "~/components/PostCard.astro";
+import Layout from "~/layouts/Layout.astro";
+import { BLOG } from "~/lib/queries";
+import { localeOf } from "~/lib/site";
+import { localeChain, read } from "~/lib/tessera";
+import type { Category } from "~/lib/tessera.gen";
+
+const CATEGORIES = ["News", "Guides", "Releases"] as const satisfies readonly Category[];
+
+const locale = localeOf(Astro.params.locale ?? "");
+if (!locale) return new Response(null, { status: 404 });
+// `?category=Guides` filters the list in the query.
+const wanted = Astro.url.searchParams.get("category");
+const category = CATEGORIES.find((candidate) => candidate === wanted);
+const variables = { locales: localeChain(locale), ...(category ? { where: { category } } : {}) };
+const blog = await read(BLOG, variables, Astro.locals.preview);
+const chip = (active: boolean) => [
+  "rounded-full px-3 py-1 text-sm",
+  active ? "bg-slate-900 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50",
+];
+---
+
+<Layout locale={locale} title="Blog">
+  <section class="mx-auto max-w-5xl px-6 py-12">
+    <Live query={String(BLOG)} variables={variables} />
+    <h1 class="text-3xl font-bold">Blog</h1>
+    <nav class="mt-6 flex flex-wrap gap-2" aria-label="Categories">
+      <a href={`/${locale}/blog`} class:list={chip(!category)}>All</a>
+      {
+        CATEGORIES.map((candidate) => (
+          <a
+            href={`/${locale}/blog?category=${candidate}`}
+            class:list={chip(category === candidate)}
+          >
+            {candidate}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="mt-8 grid gap-6 sm:grid-cols-2">
+      {blog.posts.length === 0 && <p class="text-slate-500">No posts in this category yet.</p>}
+      {blog.posts.map((post) => <PostCard post={post} locale={locale} />)}
+    </div>
+  </section>
+</Layout>

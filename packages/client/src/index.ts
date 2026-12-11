@@ -19,3 +19,5 @@ export {
   type WebhookEvent,
 } from "@tessera/core";
 export * from "./client";
+export * from "./http";
+export * from "./richTextTree";

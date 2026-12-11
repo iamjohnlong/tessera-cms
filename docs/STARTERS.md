@@ -1,0 +1,65 @@
+# Framework starters
+
+Five small sites read the same demo project, each written the way its framework is used. Pick the one for your stack, or read two side by side to see what changes and what doesn't (DX-01 in [FEATURES.md](./FEATURES.md)).
+
+Every starter has the same pages: a home page built from page blocks, a blog list with a category filter, post pages with rich text and its embeds, events, any other published page by slug, English and German with fallback, a preview mode that reads drafts with click-to-edit ([visual editing](./VISUAL-EDITING.md)), live updates, and queries typed by [`tessera typegen`](./TYPEGEN.md).
+
+|                          | [TanStack Start](../examples/starter)               | [Next.js](../examples/starter-next)                                 | [Astro](../examples/starter-astro)     | [SvelteKit](../examples/starter-sveltekit) | [Nuxt](../examples/starter-nuxt)                           |
+| ------------------------ | --------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| Framework                | TanStack Start 2 RC, Solid 2                        | Next.js 16 (App Router), React 19                                   | Astro 7                                | SvelteKit 3, Svelte 5                      | Nuxt 4, Vue 3                                              |
+| Port (`start:dev`)       | 3001 (`dev`)                                        | 3005                                                                | 3006                                   | 3007                                       | 3008                                                       |
+| Reads content with       | `createClient` (Convex connection) in route loaders | `createHttpClient` in Server Components                             | `createHttpClient` in page frontmatter | `createHttpClient` in server `load`        | `createHttpClient` behind a content endpoint, `useContent` |
+| API token in the browser | Yes (published-only)                                | Only for live updates (optional)                                    | Only for live updates (optional)       | Only for live updates (optional)           | Only for live updates (optional)                           |
+| Caching                  | None: every read is live                            | `"use cache"`, tagged with the read's surrogate keys                | None (rendered per request)            | None (rendered per request)                | None (rendered per request)                                |
+| Update on publish        | Live subscription replaces the data                 | Webhook → `revalidateTag` by `cacheTags`; live refresh of the route | Live: reloads the page                 | Live: `invalidateAll()`                    | Live: refreshes `useAsyncData`                             |
+| Locales                  | `?locale=de`                                        | `/en/…`, `/de/…`                                                    | `/en/…`, `/de/…`                       | `/en/…`, `/de/…`                           | `/en/…`, `/de/…`                                           |
+| Rich text                | `RichText` from `@tessera/client/solid`             | `RichText` from `@tessera/client/react`                             | `richTextTree` + `RichText.astro`      | `richTextTree` + `RichText.svelte`         | `RichText` from `@tessera/client/vue`                      |
+| Preview mode             | `?preview={token}`                                  | Draft mode: `/api/draft?token={token}&to=…`                         | Cookie: `/preview?token={token}&to=…`  | Cookie: `/preview?token={token}&to=…`      | Cookie: `/preview?token={token}&to=…`                      |
+| Typecheck                | `tsc` (TypeScript 7)                                | `next typegen && tsc`                                               | `astro check`                          | `svelte-check`                             | `nuxt typecheck` (`vue-tsc`)                               |
+| Production server        | Node (`docker/serve.mjs`)                           | `next start`                                                        | Node adapter                           | `adapter-node`                             | Nitro (Node)                                               |
+
+## Running one
+
+The root `pnpm dev` starts the Studio, the backend and the TanStack Start starter only. The others start on their own:
+
+```sh
+cp examples/starter-next/.env.example examples/starter-next/.env.local   # then fill it in
+pnpm --filter @tessera/example-starter-next start:dev        # http://localhost:3005
+pnpm --filter @tessera/example-starter-astro start:dev       # http://localhost:3006
+pnpm --filter @tessera/example-starter-sveltekit start:dev   # http://localhost:3007
+pnpm --filter @tessera/example-starter-nuxt start:dev        # http://localhost:3008
+```
+
+Each needs the deployment's **HTTP actions URL** (`TESSERA_URL`, `https://<deployment>.convex.site`; `http://127.0.0.1:3211` locally) and an API token that reads published content (`TESSERA_TOKEN`). For live updates they also take the **Convex deployment URL** and a published-only token under the framework's public prefix (`NEXT_PUBLIC_`, `PUBLIC_`, `NUXT_PUBLIC_`): that token ships to the browser. Each README lists its variables, its preview URL template and its deploy notes.
+
+`pnpm typecheck` and `pnpm build` (Turborepo) cover all five. None of their builds needs to reach Tessera.
+
+## Starting your own project from one
+
+The starters are workspace packages: they use the repository's version catalog and `workspace:*` for `@tessera/client`, `@tessera/visual-editing` and `@tessera/cli`. To use one outside this repository, copy it and replace those with versions:
+
+```sh
+npx degit <owner>/tessera/examples/starter-next my-site
+cd my-site
+# In package.json: replace each "catalog:" with the version pnpm-workspace.yaml pins, and each
+# "workspace:*" with the published version of that @tessera package. Change the `typegen`
+# scripts to `tessera typegen` and `tessera typegen --check`.
+npm install
+```
+
+The CLI has no `init` command yet.
+
+## What they share
+
+- **`@tessera/client`.** The four framework starters read over HTTP with [`createHttpClient`](./CONTENT-API.md#http-client), so the API token stays on the server, and use the live client only in the browser, through `onContentChange`, as a signal to fetch again. The TanStack Start starter uses the live client for everything.
+- **The same queries.** `queries.ts` and the generated `tessera.gen.ts` are identical in all five. Typegen reads `.ts` and `.tsx` files, so the Astro, Svelte and Vue starters keep queries in a `.ts` module.
+- **Preview.** A preview token replaces the site's token for the visit: reads return drafts with stega, `data-tessera-*` attributes mark images and blocks, and `enableVisualEditing()` runs in preview mode only. The published pages have none of it.
+- **Rich text.** One walk over the document (`packages/client/src/richTextRender.ts`) backs the React, Solid and Vue components, the neutral tree, and the same output as `richTextToHtml` ([RICH-TEXT.md](./RICH-TEXT.md#rendering-on-a-site)).
+
+## Toolchain notes
+
+- React, Vue, Svelte and Astro are dependencies of their example packages only (plus `react` and `vue` as dev dependencies of `@tessera/client`, to test its renderers). The Studio's dependency tree has none of them.
+- Next.js builds with Turbopack and PostCSS (`@tailwindcss/postcss`); the others use the workspace's Vite 8 with `@tailwindcss/vite`.
+- Vue is pinned to 3.5: Nuxt 4.7 requires `vue ^3.5.46`, which the 3.6 release candidates don't satisfy.
+- `astro check`, `svelte-check` and `vue-tsc` run on the workspace's `typescript` (TypeScript 6); Next's own type check does too. `tsc` in the Next starter is TypeScript 7, like the rest of the repository.
+- Biome lints the starters with the repository's rules. `biome.json` turns the Solid rules off for the Next.js starter (they rewrite `className`) and the unused-variable rules off in `.astro`, `.svelte` and `.vue` files, where Biome doesn't see the template's uses.

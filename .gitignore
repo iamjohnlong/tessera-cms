@@ -15,3 +15,10 @@ dist
 .netlify
 .vercel
 .wrangler
+
+# Framework starters (examples/starter-*): build output and generated types
+.next
+next-env.d.ts
+.astro
+.svelte-kit
+.nuxt

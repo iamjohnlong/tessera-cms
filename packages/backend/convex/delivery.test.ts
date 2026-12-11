@@ -185,6 +185,11 @@ describe("Content API cache headers", () => {
     expect(before.headers.get("Cache-Control")).toBe("private, max-age=0");
     expect(before.headers.get("Tessera-Edge-Cache")).toBeNull();
     expect(before.headers.get("ETag")).not.toBeNull();
+    // Private, but it lists its keys for the reader's own cache (never the token's key, and
+    // not as `Cache-Tag`, which is for CDNs).
+    expect(keys(before).some((key) => key.startsWith("m:"))).toBe(true);
+    expect(keys(before).some((key) => key.startsWith("t:"))).toBe(false);
+    expect(before.headers.get("Cache-Tag")).toBeNull();
 
     await settings({ cacheTokenReads: true });
     const opted = await read(reader);

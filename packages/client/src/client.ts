@@ -285,6 +285,25 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
   };
 }
 
+/**
+ * Calls `onChange` whenever a query's result changes after its first answer: the signal for a
+ * server-rendered page to fetch itself again (`router.refresh()`, `invalidateAll()`,
+ * `refreshNuxtData()`, a reload). Browser only: it opens the client's WebSocket.
+ */
+export function onContentChange(
+  client: Pick<TesseraClient, "subscribe">,
+  query: string | TypedDocument<unknown, never>,
+  variables: Variables | undefined,
+  onChange: () => void,
+): Subscription {
+  let last: string | undefined;
+  return client.subscribe(String(query), variables, (data) => {
+    const next = JSON.stringify(data);
+    if (last !== undefined && last !== next) onChange();
+    last = next;
+  });
+}
+
 /** How many levels of references and assets a REST read expands: 0 leaves them as ids. */
 export type PopulateDepth = 0 | 1 | 2;
 

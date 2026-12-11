@@ -534,7 +534,37 @@ const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) 
 subscription.unsubscribe();
 ```
 
-Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@tessera/client/react` and `@tessera/client/solid` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
+Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@tessera/client/react`, `@tessera/client/solid` and `@tessera/client/vue` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
+
+### HTTP client
+
+`createHttpClient` sends queries to the GraphQL endpoint with `fetch`, as cacheable `GET` requests. Use it where pages render on a server: it opens no WebSocket, a framework's `fetch` options pass through, and each read comes with its [surrogate keys](./CACHING.md#surrogate-keys).
+
+```ts
+import { createHttpClient } from "@tessera/client";
+
+const tessera = createHttpClient({
+  url: "https://happy-otter-123.convex.site", // the HTTP actions URL
+  token, // or { project: "demo" } for public reads
+  fetchOptions: { next: { revalidate: 60 } }, // passed to every fetch; any framework's options
+});
+
+const data = await tessera.request(HOME, { locales: ["de", "en"] });
+const { data, cacheTags, maxAge, etag } = await tessera.query(
+  HOME,
+  { locales: ["en"] },
+  {
+    fetchOptions: { cache: "no-store" }, // this request's, over the client's
+  },
+);
+```
+
+- `cacheTags` are the keys of the content the query read (`entry:<id>`, `m:<modelId>`, …): tag a cached copy with them, and drop it when a [webhook's `cacheTags`](./WEBHOOKS.md#cache-tags) name one. `cacheTagsOf(response)` reads them from any response. Draft and stega reads have none.
+- `maxAge` is the response's `s-maxage` when shared caches may keep it, else null.
+- `stega: true` asks for visual editing's source marks (preview tokens only), `fetch` replaces the global one (SvelteKit's `event.fetch`), and a query too long for a URL goes as a `POST`, which is never cacheable.
+- Both clients take the same typed documents. To keep a server-rendered page current, `onContentChange(client, query, variables, onChange)` follows a query with the live client in the browser and calls back when its result changes: refresh the route there (`router.refresh()`, `invalidateAll()`, `refreshNuxtData()`, a reload).
+
+The [framework starters](./STARTERS.md) read this way.
 
 **Typed queries.** [`tessera typegen`](./TYPEGEN.md) checks your queries against the schema and generates their types: write them with the generated `graphql()` and `request`/`subscribe` infer the data and check the variables (`await tessera.request(POST, { slug })`). For the REST API, `createRestClient<RestCollections>({ url, token })` reads collections with `list(collection, options)` and `get(collection, id?)`, typed by the generated content types.
 

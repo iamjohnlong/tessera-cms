@@ -1,0 +1,114 @@
+---
+/** The page frame: header and footer from Site settings and the pages marked for navigation. */
+import "~/styles/app.css";
+import { clean } from "@tessera/visual-editing/stega";
+import CtaLink from "~/components/CtaLink.astro";
+import Live from "~/components/Live.astro";
+import VisualEditing from "~/components/VisualEditing.astro";
+import { LAYOUT } from "~/lib/queries";
+import { LOCALES, type Locale } from "~/lib/site";
+import { localeChain, read } from "~/lib/tessera";
+
+interface Props {
+  locale: Locale;
+  title?: string | null;
+  description?: string | null;
+}
+const { locale, title, description } = Astro.props;
+const { preview } = Astro.locals;
+const variables = { locales: localeChain(locale) };
+const layout = await read(LAYOUT, variables, preview);
+const settings = layout.siteSettings;
+// Preview reads carry stega; the document title gets the plain text.
+const siteName = clean(settings?.siteName) ?? "Tessera starter";
+// The same page in the other language.
+const rest = Astro.url.pathname.split("/").slice(2).join("/");
+const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${clean(title)} · ${siteName}` : siteName}</title>
+    {description && <meta name="description" content={clean(description)} />}
+  </head>
+  <body class="min-h-screen bg-white font-sans text-slate-900 antialiased">
+    <Live query={String(LAYOUT)} variables={variables} />
+    {
+      preview && (
+        <div
+          role="status"
+          class="flex items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900"
+        >
+          <VisualEditing />
+          <span>Preview: showing drafts, updated as they're saved. Hover text to edit it.</span>
+          <a href={`/preview/exit?to=${Astro.url.pathname}`} class="font-medium underline">
+            Exit preview
+          </a>
+        </div>
+      )
+    }
+    <header class="border-b border-slate-200">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <a href={`/${locale}`} class="flex flex-col">
+          <span class="text-lg font-bold" style={`color:${settings?.primaryColor?.css ?? "inherit"}`}>
+            {settings?.siteName ?? "Tessera"}
+          </span>
+          {settings?.tagline && <span class="text-xs text-slate-500">{settings.tagline}</span>}
+        </a>
+        <nav class="flex items-center gap-5" aria-label="Main">
+          <a href={`/${locale}/blog`} class={NAV_CLASS}>Blog</a>
+          <a href={`/${locale}/events`} class={NAV_CLASS}>Events</a>
+          {
+            layout.pages.map((page) =>
+              page.slug && page.slug !== "home" ? (
+                <a href={`/${locale}/${page.slug}`} class={NAV_CLASS}>
+                  {page.title}
+                </a>
+              ) : null,
+            )
+          }
+          <fieldset class="m-0 flex gap-1 border-0 p-0 text-xs">
+            <legend class="sr-only">Language</legend>
+            {
+              LOCALES.map((other) => (
+                <a
+                  href={`/${other}${rest ? `/${rest}` : ""}${Astro.url.search}`}
+                  aria-current={other === locale ? "true" : undefined}
+                  class:list={[
+                    "rounded px-2 py-1 uppercase",
+                    other === locale
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-600 hover:bg-slate-100",
+                  ]}
+                >
+                  {other}
+                </a>
+              ))
+            }
+          </fieldset>
+        </nav>
+      </div>
+    </header>
+    <main><slot /></main>
+    <footer class="mt-24 border-t border-slate-200">
+      <div
+        class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500"
+      >
+        <span>Content from Tessera, live: publish in the Studio and this page updates by itself.</span>
+        <div class="flex items-center gap-4">
+          {
+            settings?.socialLinks?.map((href) => (
+              <a href={href} class="hover:text-slate-900">
+                {new URL(href).hostname}
+              </a>
+            ))
+          }
+          {settings?.footerCta && <CtaLink cta={settings.footerCta} />}
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

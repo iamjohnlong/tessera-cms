@@ -1,0 +1,26 @@
+---
+/**
+ * Visual editing (docs/VISUAL-EDITING.md), rendered in preview mode only: the overlay outlines
+ * content on hover and links it to the Studio; inside the Studio's preview, a click focuses the
+ * field.
+ */
+---
+
+<tessera-overlay hidden></tessera-overlay>
+
+<script>
+  import { enableVisualEditing } from "@tessera/visual-editing";
+
+  customElements.define(
+    "tessera-overlay",
+    class extends HTMLElement {
+      overlay: { disable(): void } | undefined;
+      connectedCallback() {
+        this.overlay = enableVisualEditing();
+      }
+      disconnectedCallback() {
+        this.overlay?.disable();
+      }
+    },
+  );
+</script>

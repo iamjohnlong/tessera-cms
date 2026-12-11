@@ -137,7 +137,6 @@ export const NO_STORE: CachePlan = {
   staleIfError: 0,
   tags: [],
 };
-export const PRIVATE: CachePlan = { ...NO_STORE, mode: "private" };
 
 /** Cloudflare accepts 16 KB of `Cache-Tag`; past this many characters, entry keys give way. */
 const MAX_TAG_LENGTH = 8_000;
@@ -163,17 +162,19 @@ export async function planCache(
   if (args.status !== 200 || !trace.storable) return NO_STORE;
   const config = configOf(await deliverySettings(ctx, environment._id));
   // Signed asset URLs expire: such a response is the reader's alone (lib/assetUrls.ts).
-  if (!config.enabled || containsSignedAssetUrl(args.body)) return PRIVATE;
+  let mode: CachePlan["mode"] =
+    !config.enabled || containsSignedAssetUrl(args.body) ? "private" : token ? "token" : "public";
   let { sMaxAge, staleWhileRevalidate, staleIfError } = config;
-  if (token) {
+  if (token && mode === "token") {
     // A token's reads are cached only when the environment opts in, only by the edge Worker
     // (keyed by the token's hash), and only for tokens that can't write.
     const readOnly = token.permissions.every((permission) => permission === "content:read");
-    if (!config.cacheTokenReads || !readOnly || token.kind !== undefined) return PRIVATE;
+    const left =
+      token.expiresAt === undefined ? null : Math.floor((token.expiresAt - Date.now()) / 1000);
+    if (!config.cacheTokenReads || !readOnly || token.kind !== undefined) mode = "private";
     // Nothing cached outlives the token.
-    if (token.expiresAt !== undefined) {
-      const left = Math.floor((token.expiresAt - Date.now()) / 1000);
-      if (left <= 0) return PRIVATE;
+    else if (left !== null && left <= 0) mode = "private";
+    else if (left !== null) {
       sMaxAge = Math.min(sMaxAge, left);
       staleWhileRevalidate = Math.min(staleWhileRevalidate, left - sMaxAge);
       staleIfError = Math.min(staleIfError, left - sMaxAge);
@@ -183,7 +184,7 @@ export async function planCache(
   const tags = [cacheTag.project(environment.projectId), cacheTag.environment(environment._id)];
   for (const modelId of trace.lists) tags.push(cacheTag.model(modelId));
   if (trace.assetList) tags.push(cacheTag.assetList(environment._id));
-  if (token) tags.push(cacheTag.token(token._id));
+  if (token && mode === "token") tags.push(cacheTag.token(token._id));
   const entryIds = new Set<string>();
   for (const key of args.views.keys()) entryIds.add(key.slice(0, key.indexOf("|")));
   const entryTags = [...entryIds].map(cacheTag.entry);
@@ -201,7 +202,9 @@ export async function planCache(
       if (!trace.lists.has(modelId)) tags.push(cacheTag.model(modelId));
     }
   }
-  return { mode: token ? "token" : "public", sMaxAge, staleWhileRevalidate, staleIfError, tags };
+  // A private read still lists its keys: no shared cache keeps it, but the reader's own cache
+  // (a frontend's data cache, tagged by them) can, and drop it when a webhook names a key.
+  return { mode, sMaxAge, staleWhileRevalidate, staleIfError, tags };
 }
 
 /** Request headers that change a read's response besides the URL (`Tessera-Locales`: L10N-02). */
@@ -231,7 +234,11 @@ export function cacheHeaders(plan: CachePlan): Record<string, string> {
         Vary: VARY,
       };
     case "private":
-      return { "Cache-Control": "private, max-age=0", Vary: VARY };
+      return {
+        "Cache-Control": "private, max-age=0",
+        ...(plan.tags.length > 0 ? { "Surrogate-Key": plan.tags.join(" ") } : {}),
+        Vary: VARY,
+      };
     case "no-store":
       return { "Cache-Control": "private, no-store" };
   }

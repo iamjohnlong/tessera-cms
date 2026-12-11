@@ -27,6 +27,7 @@ const GROUPS: { name: string; docs: string[] }[] = [
       "docs/MANAGEMENT-API.md",
       "docs/SCHEMA-AS-CODE.md",
       "docs/TYPEGEN.md",
+      "docs/STARTERS.md",
       "docs/WEBHOOKS.md",
       "docs/MCP.md",
       "docs/AI.md",

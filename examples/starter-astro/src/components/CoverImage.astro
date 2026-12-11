@@ -1,0 +1,34 @@
+---
+/**
+ * An asset image at a fixed aspect ratio, cropped to fill it. Its blurred preview and dominant
+ * color show until the file loads. `attrs` are extra attributes, e.g. its source in preview mode.
+ */
+import type { ImageFragment } from "~/lib/tessera.gen";
+
+interface Props {
+  image: ImageFragment & { url: string };
+  class?: string;
+  eager?: boolean;
+  attrs?: Record<string, string>;
+}
+const { image, eager, attrs } = Astro.props;
+const background = [
+  image.dominantColor ? `background-color:${image.dominantColor}` : "",
+  image.lqip ? `background-image:url("${image.lqip}")` : "",
+  "background-size:cover",
+]
+  .filter(Boolean)
+  .join(";");
+---
+
+<img
+  {...attrs}
+  src={image.url}
+  alt={image.alt ?? ""}
+  width={image.width}
+  height={image.height}
+  loading={eager ? "eager" : "lazy"}
+  decoding="async"
+  class:list={["w-full object-cover", Astro.props.class]}
+  style={background}
+/>

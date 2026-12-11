@@ -1,0 +1,57 @@
+---
+import Blocks from "~/components/Blocks.astro";
+import Live from "~/components/Live.astro";
+import PostCard from "~/components/PostCard.astro";
+import Layout from "~/layouts/Layout.astro";
+import { HOME } from "~/lib/queries";
+import { localeOf } from "~/lib/site";
+import { localeChain, read } from "~/lib/tessera";
+
+const locale = localeOf(Astro.params.locale ?? "");
+if (!locale) return new Response(null, { status: 404 });
+const variables = { locales: localeChain(locale) };
+const home = await read(HOME, variables, Astro.locals.preview);
+const featured = home.page?.featured ?? [];
+---
+
+<Layout locale={locale}>
+  <Live query={String(HOME)} variables={variables} />
+  {
+    home.page ? (
+      <Blocks blocks={home.page.blocks} page={{ id: home.page.id, model: "Page" }} />
+    ) : (
+      <p class="px-6 py-24 text-center text-slate-500">Publish a page with slug "home".</p>
+    )
+  }
+  <section class="mx-auto max-w-5xl px-6 py-12">
+    <div class="mb-6 flex items-baseline justify-between">
+      <h2 class="text-2xl font-semibold">Latest posts</h2>
+      <a href={`/${locale}/blog`} class="text-sm text-indigo-600">All posts →</a>
+    </div>
+    <div class="grid gap-6 sm:grid-cols-3">
+      {home.posts.map((post) => <PostCard post={post} locale={locale} />)}
+    </div>
+  </section>
+  {
+    featured.length > 0 && (
+      <section class="mx-auto max-w-5xl px-6 py-12">
+        <h2 class="mb-4 text-2xl font-semibold">Featured</h2>
+        <ul class="flex flex-wrap gap-3">
+          {featured.map((item) => (
+            <li class="rounded-full border border-slate-200 px-4 py-2 text-sm">
+              {item.__typename === "Author" ? (
+                <span>Author: {item.name}</span>
+              ) : item.slug ? (
+                <a href={`/${locale}/blog/${item.slug}`} class="hover:underline">
+                  {item.title}
+                </a>
+              ) : (
+                <span>{item.title}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</Layout>

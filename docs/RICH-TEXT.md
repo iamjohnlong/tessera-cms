@@ -51,4 +51,12 @@ import { RichText } from "@tessera/client/solid"; // or "@tessera/client/react" 
 />;
 ```
 
-Renderers are typed from the query: `components.Callout` gets the `Callout` item the query selected. React, `solid-js` and `@solidjs/web` are optional peer dependencies. The starter (`examples/starter`) renders post bodies this way.
+Renderers are typed from the query: `components.Callout` gets the `Callout` item the query selected. React, `solid-js`, `@solidjs/web` and Vue are optional peer dependencies. The starter (`examples/starter`) renders post bodies this way.
+
+**Vue** has the same component in `@tessera/client/vue`. A renderer is a function returning vnodes, or an SFC that declares the props it takes (`item` and `inline` for a component, `entry` for an entry, `asset`, `alt` and `caption` for an asset):
+
+```vue
+<RichText class="prose" :content="post.body" :renderers="{ entry: AuthorCard, components: { Callout } }" />
+```
+
+**Svelte, Astro and anything else:** `richTextTree(post.body)` returns the same markup as plain data: `{ kind: "element", tag, attrs, children }` and `{ kind: "text", text }` nodes, with embedded entries (`{ kind: "entry", entry }`) and components (`{ kind: "component", item, inline }`) as their own nodes carrying their data. Assets come as their default `figure`. One small recursive component renders it; the [SvelteKit](../examples/starter-sveltekit/src/lib/components/RichText.svelte) and [Astro](../examples/starter-astro/src/components/RichText.astro) starters each have one.

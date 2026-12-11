@@ -1,0 +1,35 @@
+{
+  "name": "@tessera/example-starter-sveltekit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A SvelteKit site that reads the Tessera demo content, live.",
+  "type": "module",
+  "scripts": {
+    "start:dev": "vite dev --port 3007",
+    "build": "vite build",
+    "start": "PORT=3007 node --env-file-if-exists=.env.local dist",
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "typegen": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
+    "typegen:check": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+  },
+  "dependencies": {
+    "@tessera/client": "workspace:*",
+    "@tessera/visual-editing": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "catalog:",
+    "@sveltejs/kit": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@tessera/cli": "workspace:*",
+    "@types/node": "catalog:",
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

@@ -29,6 +29,8 @@ A token can see content a public reader can't, and shared caches like Cloudflare
 Tessera-Edge-Cache: s-maxage=60, stale-while-revalidate=300, stale-if-error=86400
 ```
 
+A private token read still lists its keys in `Surrogate-Key` (not `Cache-Tag`, and without `t:<tokenId>`): no shared cache keeps it, but the reader's own cache can, such as a frontend's data cache that tags its copies and drops them when a [webhook's `cacheTags`](./WEBHOOKS.md#cache-tags) name a key.
+
 Only the Tessera edge Worker reads this header. It keys the cached copy by a hash of the token, so one token's reads never answer another's; every other cache still sees `private`. Cached token reads carry the key `t:<tokenId>`, purged when the token is revoked, and never outlive the token's expiry. Changes to a custom role's content rules reach cached reads within `s-maxage + stale-while-revalidate`.
 
 Reads with a token that has an [IP allowlist](./MANAGEMENT-API.md#ip-allowlists) never get this header, so the Worker doesn't store them, and changing a token's allowlist purges `t:<tokenId>`.

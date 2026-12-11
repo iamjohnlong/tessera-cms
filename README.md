@@ -16,6 +16,7 @@ packages/client/        @tessera/client: GraphQL Content API client, live querie
 packages/management/    @tessera/management: typed Management API client (schema, settings, tokens, environments)
 packages/cli/           @tessera/cli: schema as code (pull, plan, apply tessera.config.ts)
 examples/starter/       TanStack Start (Solid) site reading the demo content live
+examples/starter-*/     The same site on Next.js, Astro, SvelteKit and Nuxt (docs/STARTERS.md)
 docker/                 Self-hosting: Dockerfile, production server, setup and backup scripts
 docs/                   Feature catalog, architecture, roadmap, competitive research
 ```
@@ -80,6 +81,7 @@ It checks the deploy key and the host login first, then prints the Studio URL an
 - [Webhooks](docs/WEBHOOKS.md)
 - [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
 - [TypeScript types (`tessera typegen`)](docs/TYPEGEN.md)
+- [Framework starters](docs/STARTERS.md)
 - [MCP server](docs/MCP.md)
 - [AI: Copilot and AI Assist](docs/AI.md)
 - [Usage and AI budgets](docs/USAGE.md)

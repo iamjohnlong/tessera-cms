@@ -1,0 +1,57 @@
+---
+/**
+ * Keeps a server-rendered page current: it follows the page's query over Tessera's WebSocket
+ * and reloads the page when its result changes (drafts as they're saved, in preview mode).
+ * Renders nothing visible, and does nothing without `PUBLIC_TESSERA_LIVE_URL`.
+ */
+import { PUBLIC_TESSERA_LIVE_URL, PUBLIC_TESSERA_TOKEN } from "astro:env/client";
+
+interface Props {
+  query: string;
+  variables: object;
+}
+const { query, variables } = Astro.props;
+const token = Astro.locals.preview ?? PUBLIC_TESSERA_TOKEN;
+---
+
+{
+  PUBLIC_TESSERA_LIVE_URL && token && (
+    <tessera-live
+      hidden
+      data-url={PUBLIC_TESSERA_LIVE_URL}
+      data-token={token}
+      data-query={query}
+      data-variables={JSON.stringify(variables)}
+    />
+  )
+}
+
+<script>
+  import { createClient, onContentChange, type TesseraClient } from "@tessera/client";
+
+  /** One WebSocket per token for the whole page. */
+  const clients = new Map<string, TesseraClient>();
+
+  customElements.define(
+    "tessera-live",
+    class extends HTMLElement {
+      stop: (() => void) | undefined;
+      connectedCallback() {
+        const { url, token, query, variables } = this.dataset;
+        if (!url || !token || !query) return;
+        let client = clients.get(token);
+        if (!client) {
+          client = createClient({ url, token });
+          clients.set(token, client);
+        }
+        const subscription = onContentChange(client, query, JSON.parse(variables ?? "{}"), () =>
+          location.reload(),
+        );
+        this.stop = () => subscription.unsubscribe();
+      }
+      disconnectedCallback() {
+        this.stop?.();
+      }
+    },
+  );
+</script>

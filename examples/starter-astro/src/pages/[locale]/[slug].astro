@@ -1,0 +1,21 @@
+---
+/** Any published Page by slug, rendered from its blocks. */
+import Blocks from "~/components/Blocks.astro";
+import Live from "~/components/Live.astro";
+import Layout from "~/layouts/Layout.astro";
+import { PAGE } from "~/lib/queries";
+import { localeOf } from "~/lib/site";
+import { localeChain, read } from "~/lib/tessera";
+
+const locale = localeOf(Astro.params.locale ?? "");
+if (!locale) return new Response(null, { status: 404 });
+const variables = { slug: Astro.params.slug ?? "", locales: localeChain(locale) };
+const { page } = await read(PAGE, variables, Astro.locals.preview);
+if (!page) return new Response(null, { status: 404 });
+---
+
+<Layout locale={locale} title={page.title}>
+  <Live query={String(PAGE)} variables={variables} />
+  <h1 class="mx-auto max-w-3xl px-6 pt-12 text-4xl font-bold">{page.title}</h1>
+  <Blocks blocks={page.blocks} page={{ id: page.id, model: "Page" }} />
+</Layout>

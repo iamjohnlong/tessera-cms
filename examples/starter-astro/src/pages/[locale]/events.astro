@@ -1,0 +1,67 @@
+---
+import Live from "~/components/Live.astro";
+import Layout from "~/layouts/Layout.astro";
+import { EVENTS } from "~/lib/queries";
+import { formatDate, localeOf } from "~/lib/site";
+import { localeChain, read } from "~/lib/tessera";
+
+const locale = localeOf(Astro.params.locale ?? "");
+if (!locale) return new Response(null, { status: 404 });
+// "Now", rounded to the hour, so the live query's variables stay stable while the page is open.
+const now = new Date();
+now.setMinutes(0, 0, 0);
+const variables = { now: now.toISOString(), locales: localeChain(locale) };
+const events = await read(EVENTS, variables, Astro.locals.preview);
+const groups = [
+  { title: "Upcoming", items: events.upcoming, class: "mt-10", grid: "" },
+  { title: "Past", items: events.past, class: "mt-12", grid: "opacity-70" },
+];
+const price = (amount: number | null) =>
+  amount
+    ? new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(amount)
+    : "Free";
+---
+
+<Layout locale={locale} title="Events">
+  <section class="mx-auto max-w-5xl px-6 py-12">
+    <Live query={String(EVENTS)} variables={variables} />
+    <h1 class="text-3xl font-bold">Events</h1>
+    {
+      groups.map((group) => (
+        <>
+          <h2 class:list={["text-xl font-semibold", group.class]}>{group.title}</h2>
+          <div class:list={["mt-4 grid gap-4 sm:grid-cols-2", group.grid]}>
+            {group.items.length === 0 && <p class="text-slate-500">Nothing here yet.</p>}
+            {group.items.map((event) => (
+              <article class="rounded-xl border border-slate-200 p-5">
+                <p class="text-xs text-slate-500">
+                  {event.startsAt ? formatDate(event.startsAt, locale) : "Date to come"} ·{" "}
+                  {event.online
+                    ? "Online"
+                    : event.venue
+                      ? `${event.venue.latitude.toFixed(2)}, ${event.venue.longitude.toFixed(2)}`
+                      : "Venue to be announced"}
+                </p>
+                <h3 class="mt-1 text-lg font-semibold">{event.name}</h3>
+                <p class="mt-2 text-sm text-slate-600">
+                  {price(event.ticketPrice)}
+                  {event.capacity ? ` · ${event.capacity} seats` : ""}
+                </p>
+                {event.speakers && event.speakers.length > 0 && (
+                  <p class="mt-2 text-sm text-slate-600">
+                    With {event.speakers.map((speaker) => speaker.name).join(", ")}
+                  </p>
+                )}
+                {event.registrationUrl && (
+                  <a href={event.registrationUrl} class="mt-3 inline-block text-sm text-indigo-600">
+                    Register →
+                  </a>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      ))
+    }
+  </section>
+</Layout>

@@ -4,8 +4,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createComponent } from "solid-js";
 import { describe, expect, it } from "vitest";
+import { defineComponent, h } from "vue";
+import { renderToString as vueToString } from "vue/server-renderer";
 import { RichText as ReactRichText } from "./react";
+import { richTextTree } from "./richTextTree";
 import { RichText as SolidRichText } from "./solid";
+import { RichText as VueRichText } from "./vue";
 
 /** The React and Solid `RichText` components, rendered to HTML on the server. */
 
@@ -195,5 +199,80 @@ describe("Solid RichText", () => {
     );
     expect(plain(html)).toContain("[Careful]");
     expect(plain(html)).toContain("<div># Title &lt;1>");
+  });
+});
+
+describe("Vue RichText", () => {
+  it("renders nodes, marks, tables and embeds like the HTML renderer", async () => {
+    const html = await vueToString(h(VueRichText, { content, class: "prose" }));
+    // Vue writes void elements without the closing slash.
+    expect(plain(html)).toBe(
+      expected(`<div class="prose">${DEFAULTS.join("")}</div>`).replace('async"/>', 'async">'),
+    );
+  });
+
+  it("takes functions and components as renderers, each with the props it declares", async () => {
+    // An SFC-like component: `node` isn't declared, so it mustn't land on the root element.
+    const Callout = defineComponent({
+      props: ["item", "inline"],
+      setup: (props) => () => h("aside", `${props.item.title}:${props.inline}`),
+    });
+    const html = await vueToString(
+      h(
+        VueRichText<{ id: string; name: string }, (typeof content.assets)[number], Callout | Price>,
+        {
+          content,
+          renderers: {
+            components: {
+              Callout,
+              Price: (props) => h("b", `€${props.item.amount}:${props.inline}`),
+            },
+            entry: (props) => h("cite", props.entry.name),
+            marks: { bold: (props) => h("mark", [props.children]) },
+          },
+        },
+      ),
+    );
+    expect(html).toContain("<mark>Bold</mark>");
+    expect(html).toContain("<b>€5:true</b>");
+    expect(html).toContain("<aside>Careful:false</aside>");
+    expect(html).toContain("<cite>Ada</cite>");
+  });
+});
+
+describe("richTextTree", () => {
+  it("is the same markup as data, with entries and components as their own nodes", () => {
+    const tree = richTextTree(content);
+    expect(tree[0]).toEqual({
+      kind: "element",
+      tag: "h2",
+      attrs: {},
+      children: [{ kind: "text", text: "Title <1>" }],
+    });
+    // The default figure of an asset, undefined attributes left out.
+    expect(tree[3]).toMatchObject({
+      kind: "element",
+      tag: "figure",
+      attrs: { "data-asset-id": "a1" },
+      children: [
+        { tag: "img", attrs: { src: "https://cdn.test/cat.png", alt: "A cat sitting" } },
+        { tag: "figcaption", children: [{ kind: "text", text: "A cat" }] },
+      ],
+    });
+    expect(tree[4]).toMatchObject({
+      kind: "component",
+      inline: false,
+      item: { __typename: "Callout", title: "Careful" },
+    });
+    expect(tree[5]).toMatchObject({ kind: "entry", entry: { id: "e1", name: "Ada" } });
+    // The unsafe link is dropped, and the inline component sits in its paragraph.
+    const paragraph = tree[1];
+    expect(paragraph?.kind === "element" && paragraph.children.at(-1)).toMatchObject({
+      kind: "component",
+      inline: true,
+      item: { __typename: "Price", amount: 5 },
+    });
+    expect(JSON.stringify(tree)).not.toContain("javascript:");
+    expect(richTextTree(null)).toEqual([]);
   });
 });

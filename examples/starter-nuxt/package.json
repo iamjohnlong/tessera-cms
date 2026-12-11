@@ -1,0 +1,29 @@
+{
+  "name": "@tessera/example-starter-nuxt",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A Nuxt site that reads the Tessera demo content, live.",
+  "type": "module",
+  "scripts": {
+    "start:dev": "nuxt dev --port 3008 --dotenv .env.local",
+    "build": "nuxt build",
+    "start": "PORT=3008 node --env-file-if-exists=.env.local .output/server/index.mjs",
+    "typecheck": "nuxt typecheck",
+    "typegen": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
+    "typegen:check": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+  },
+  "dependencies": {
+    "@tessera/client": "workspace:*",
+    "@tessera/visual-editing": "workspace:*",
+    "nuxt": "catalog:",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
+    "@tessera/cli": "workspace:*",
+    "@types/node": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}
