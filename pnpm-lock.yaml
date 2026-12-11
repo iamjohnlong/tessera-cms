@@ -781,6 +781,9 @@ importers:
       '@tessera/visual-editing':
         specifier: workspace:*
         version: link:../../packages/visual-editing
+      marked:
+        specifier: 'catalog:'
+        version: 18.4.0
       solid-js:
         specifier: 'catalog:'
         version: 2.0.4

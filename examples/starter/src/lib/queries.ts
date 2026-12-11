@@ -92,3 +92,39 @@ export const EVENTS = graphql(`query Events($now: DateTime!, $locales: [Locale!]
 export const PAGE = graphql(`query Page($slug: String!, $locales: [Locale!]) {
   page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }
 }`);
+
+/** The field-type showcase (`SweepAll`): one field of every type, see `/sweep`. */
+export const SWEEP_SUMMARY = graphql(`fragment SweepSummary on SweepAll {
+  id title slug summary level featured startsAt
+  accent { css }
+  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }
+}`);
+
+export const SWEEPS = graphql(`query Sweeps($locales: [Locale!]) {
+  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }
+}`);
+
+export const SWEEP = graphql(`query Sweep($slug: String!, $locales: [Locale!]) {
+  sweepAll(where: { slug: $slug }, locales: $locales) {
+    id title summary notes slug localizations
+    content {
+      json references { id name bio }
+      assets { id url mimeType fileName alt width height srcSet }
+      components { __typename ... on SweepBlock { id heading body } }
+    }
+    count price featured eventDay startsAt
+    accent { hex css }
+    place { latitude longitude }
+    contact website meta snippet level levels
+    author { name bio website avatarColor { css } }
+    related { title slug }
+    sweepAllsRelatedFrom { title slug }
+    block { heading body }
+    blocks {
+      __typename
+      ... on SweepBlock { heading body }
+      ... on Callout { title body }
+    }
+    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }
+  }
+}`);

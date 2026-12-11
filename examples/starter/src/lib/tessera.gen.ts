@@ -145,11 +145,55 @@ export type Platform = "Web" | "iOS" | "Android" | "Desktop";
 
 export type ButtonStyle = "Primary" | "Secondary" | "Link";
 
+export type SweepEnum = "AlphaOne" | "Beta";
+
 export type Difficulty = "Beginner" | "Intermediate" | "Advanced";
+
+/** The fields of an entry of SweepAll. */
+export interface SweepAllFields<D extends PopulateDepth = 0> {
+  /**
+   * The entry title edited
+   *
+   * Required to publish. Localized: read in the requested locale chain.
+   */
+  title: string | null;
+  /** Localized: read in the requested locale chain. */
+  summary: string | null;
+  notes: string | null;
+  /** Unique. */
+  slug: string | null;
+  content: RichTextDocument | null;
+  count: number | null;
+  /** Localized: read in the requested locale chain. */
+  price: number | null;
+  featured: boolean | null;
+  eventDay: string | null;
+  startsAt: string | null;
+  accent: ColorValue | null;
+  place: LatLng | null;
+  contact: string | null;
+  website: string | null;
+  meta: unknown | null;
+  /** Code (typescript). */
+  snippet: string | null;
+  level: SweepEnum | null;
+  levels: SweepEnum[] | null;
+  author: EntryRef<Author, D> | null;
+  related: (EntryRef<SweepAll<Shallower<D>>, D>)[] | null;
+  /** Inverse of SweepAll.related: the SweepAlls whose related references this entry. */
+  sweepAllsRelatedFrom: (EntryRef<SweepAll<Shallower<D>>, D>)[] | null;
+  block: SweepBlock | null;
+  blocks: (SweepBlock | Callout)[] | null;
+  cover: AssetRef<D> | null;
+}
+
+/** An entry at `/rest/v1/sweepAlls`. */
+export interface SweepAll<D extends PopulateDepth = 0>
+  extends RestEntry<"SweepAll", SweepAllFields<D>> {}
 
 /** The fields of a Callout. */
 export interface CalloutData {
-  /** Required to publish. */
+  /** Required to publish. Localized: read in the requested locale chain. */
   title: string | null;
   body: string | null;
 }
@@ -244,6 +288,20 @@ export interface Gallery {
   data: GalleryData;
 }
 
+/** The fields of a SweepBlock. */
+export interface SweepBlockData {
+  heading: string | null;
+  body: string | null;
+}
+
+/** A Sweep Block item of a component field. */
+export interface SweepBlock {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "SweepBlock";
+  data: SweepBlockData;
+}
+
 /** The fields of a Seo. */
 export interface SeoData {
   metaTitle: string | null;
@@ -262,7 +320,7 @@ export interface Seo {
 
 /** The fields of a Quote. */
 export interface QuoteData {
-  /** Required to publish. */
+  /** Required to publish. Localized: read in the requested locale chain. */
   text: string | null;
   attribution: string | null;
 }
@@ -357,6 +415,7 @@ export interface Author
 
 /** Every model's entry type by apiId, read at populate depth `D`. */
 export interface ContentModels<D extends PopulateDepth = 0> {
+  SweepAll: SweepAll<D>;
   Post: Post<D>;
   SiteSettings: SiteSettings;
   Event: Event<D>;
@@ -366,6 +425,7 @@ export interface ContentModels<D extends PopulateDepth = 0> {
 
 /** The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@tessera/client`. */
 export type RestCollections = {
+  sweepAlls: [SweepAll<0>, SweepAll<1>, SweepAll<2>];
   posts: [Post<0>, Post<1>, Post<2>];
   siteSettings: [SiteSettings, SiteSettings, SiteSettings];
   events: [Event<0>, Event<1>, Event<2>];
@@ -477,6 +537,33 @@ export type EventSummaryFragment = {
   speakers: Array<{
     name: string | null;
   }> | null;
+};
+
+/** The fields fragment SweepSummary selects on SweepAll. */
+export type SweepSummaryFragment = {
+  id: string;
+  /** The entry title edited */
+  title: string | null;
+  slug: string | null;
+  summary: string | null;
+  level: SweepEnum | null;
+  featured: boolean | null;
+  startsAt: string | null;
+  accent: {
+    /** A CSS color: `rgb(30 41 59)`, or `rgb(30 41 59 / 0.5)` with transparency. */
+    css: string;
+  } | null;
+  cover: {
+    /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
+    url: string;
+    /** Alternative text, in the first of the requested locales that has one. */
+    alt: string | null;
+    width: number | null;
+    height: number | null;
+    /** A tiny blurred preview as a data URL, to show while the image loads. */
+    lqip: string | null;
+    dominantColor: string | null;
+  } | null;
 };
 
 /** The result of query Layout (src/lib/queries.ts:36:32). */
@@ -792,6 +879,158 @@ export type PageQueryVariables = {
 };
 
 export const PageDocument = new TypedDocumentString<PageQuery, PageQueryVariables>("query Page($slug: String!, $locales: [Locale!]) {\n  page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }\n}\n\nfragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}\n\nfragment CallToActionFields on CallToAction {\n  label url style\n}");
+
+/** The result of query Sweeps (src/lib/queries.ts:103:32). */
+export type SweepsQuery = {
+  sweepAlls: Array<{
+    id: string;
+    /** The entry title edited */
+    title: string | null;
+    slug: string | null;
+    summary: string | null;
+    level: SweepEnum | null;
+    featured: boolean | null;
+    startsAt: string | null;
+    accent: {
+      /** A CSS color: `rgb(30 41 59)`, or `rgb(30 41 59 / 0.5)` with transparency. */
+      css: string;
+    } | null;
+    cover: {
+      /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
+      url: string;
+      /** Alternative text, in the first of the requested locales that has one. */
+      alt: string | null;
+      width: number | null;
+      height: number | null;
+      /** A tiny blurred preview as a data URL, to show while the image loads. */
+      lqip: string | null;
+      dominantColor: string | null;
+    } | null;
+  }>;
+};
+
+export type SweepsQueryVariables = {
+  locales?: Locale[] | null;
+};
+
+export const SweepsDocument = new TypedDocumentString<SweepsQuery, SweepsQueryVariables>("query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}\n\nfragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+
+/** The result of query Sweep (src/lib/queries.ts:107:31). */
+export type SweepQuery = {
+  sweepAll: {
+    id: string;
+    /** The entry title edited */
+    title: string | null;
+    summary: string | null;
+    notes: string | null;
+    slug: string | null;
+    localizations: Locale[];
+    content: {
+      /** The document as ProseMirror JSON. */
+      json: RichTextDocument;
+      /** The entries the text embeds, in document order. Ones missing from this stage are left out. */
+      references: Array<{
+        id: string;
+        name: string | null;
+        bio: string | null;
+      }>;
+      /** The assets the text embeds (`assetEmbed` nodes by `assetId`), in document order; ones no longer in the library are left out. Their `url(transform:)` and `srcSet` give resized images. */
+      assets: Array<{
+        id: string;
+        /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
+        url: string;
+        mimeType: string;
+        fileName: string;
+        /** Alternative text, in the first of the requested locales that has one. */
+        alt: string | null;
+        width: number | null;
+        height: number | null;
+        /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+        srcSet: string | null;
+      }>;
+      /** The component items the text embeds (`componentEmbed` and `inlineComponentEmbed` nodes by `id`), typed, in document order. */
+      components: Array<{
+        __typename: "SweepBlock";
+        /** The item's stable id, unique within its entry and kept across locales. */
+        id: string;
+        heading: string | null;
+        body: string | null;
+      }>;
+    } | null;
+    count: number | null;
+    price: number | null;
+    featured: boolean | null;
+    eventDay: string | null;
+    startsAt: string | null;
+    accent: {
+      /** `#rrggbb`, or `#rrggbbaa` when not fully opaque; lowercase. */
+      hex: string;
+      /** A CSS color: `rgb(30 41 59)`, or `rgb(30 41 59 / 0.5)` with transparency. */
+      css: string;
+    } | null;
+    place: {
+      latitude: number;
+      longitude: number;
+    } | null;
+    contact: string | null;
+    website: string | null;
+    meta: unknown | null;
+    snippet: string | null;
+    level: SweepEnum | null;
+    levels: SweepEnum[] | null;
+    author: {
+      name: string | null;
+      bio: string | null;
+      website: string | null;
+      avatarColor: {
+        /** A CSS color: `rgb(30 41 59)`, or `rgb(30 41 59 / 0.5)` with transparency. */
+        css: string;
+      } | null;
+    } | null;
+    related: Array<{
+      /** The entry title edited */
+      title: string | null;
+      slug: string | null;
+    }> | null;
+    /** The inverse of SweepAll.related: the SweepAlls that reference this entry there. */
+    sweepAllsRelatedFrom: Array<{
+      /** The entry title edited */
+      title: string | null;
+      slug: string | null;
+    }> | null;
+    block: {
+      heading: string | null;
+      body: string | null;
+    } | null;
+    blocks: Array<{
+      __typename: "SweepBlock";
+      heading: string | null;
+      body: string | null;
+    } | {
+      __typename: "Callout";
+      title: string | null;
+      body: string | null;
+    }> | null;
+    cover: {
+      /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
+      url: string;
+      /** Alternative text, in the first of the requested locales that has one. */
+      alt: string | null;
+      width: number | null;
+      height: number | null;
+      /** A tiny blurred preview as a data URL, to show while the image loads. */
+      lqip: string | null;
+      dominantColor: string | null;
+    } | null;
+  } | null;
+};
+
+export type SweepQueryVariables = {
+  slug: string;
+  locales?: Locale[] | null;
+};
+
+export const SweepDocument = new TypedDocumentString<SweepQuery, SweepQueryVariables>("query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
 
 export type PostWhereInput = {
   id?: string | null;
@@ -1454,6 +1693,8 @@ export const PostSummaryFragmentDocument = new TypedDocumentString<PostSummaryFr
 
 export const EventSummaryFragmentDocument = new TypedDocumentString<EventSummaryFragment, Record<string, never>>("fragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}");
 
+export const SweepSummaryFragmentDocument = new TypedDocumentString<SweepSummaryFragment, Record<string, never>>("fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+
 /**
  * A GraphQL document, typed by its text when `tessera typegen` has seen it: write queries as
  * `graphql(\`query Posts { … }\`)` and run typegen again after changing one.
@@ -1469,6 +1710,9 @@ export function graphql(source: "query Post($slug: String!, $locales: [Locale!])
 export function graphql(source: "fragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}"): typeof EventSummaryFragmentDocument;
 export function graphql(source: "query Events($now: DateTime!, $locales: [Locale!]) {\n  upcoming: events(where: { startsAt_gte: $now }, orderBy: startsAt_ASC, locales: $locales) {\n    ...EventSummary\n  }\n  past: events(where: { startsAt_lt: $now }, orderBy: startsAt_DESC, locales: $locales) {\n    ...EventSummary\n  }\n}"): typeof EventsDocument;
 export function graphql(source: "query Page($slug: String!, $locales: [Locale!]) {\n  page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }\n}"): typeof PageDocument;
+export function graphql(source: "fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}"): typeof SweepSummaryFragmentDocument;
+export function graphql(source: "query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}"): typeof SweepsDocument;
+export function graphql(source: "query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}"): typeof SweepDocument;
 export function graphql(source: string): TypedDocumentString<unknown, { [variable: string]: unknown }>;
 export function graphql(source: string): unknown {
   return documents[source] ?? new TypedDocumentString(source);
@@ -1486,4 +1730,7 @@ const documents: { [source: string]: TypedDocumentString<unknown, never> } = {
   "fragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}": EventSummaryFragmentDocument,
   "query Events($now: DateTime!, $locales: [Locale!]) {\n  upcoming: events(where: { startsAt_gte: $now }, orderBy: startsAt_ASC, locales: $locales) {\n    ...EventSummary\n  }\n  past: events(where: { startsAt_lt: $now }, orderBy: startsAt_DESC, locales: $locales) {\n    ...EventSummary\n  }\n}": EventsDocument,
   "query Page($slug: String!, $locales: [Locale!]) {\n  page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }\n}": PageDocument,
+  "fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}": SweepSummaryFragmentDocument,
+  "query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}": SweepsDocument,
+  "query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}": SweepDocument,
 };

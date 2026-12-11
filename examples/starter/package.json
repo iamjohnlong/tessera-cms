@@ -18,6 +18,7 @@
     "@tanstack/solid-start": "catalog:",
     "@tessera/client": "workspace:*",
     "@tessera/visual-editing": "workspace:*",
+    "marked": "catalog:",
     "solid-js": "catalog:",
     "zod": "catalog:"
   },

@@ -14,6 +14,8 @@ import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
+import { Route as SweepIndexRouteImport } from './routes/sweep/index'
+import { Route as SweepSlugRouteImport } from './routes/sweep/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,20 +42,34 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SweepIndexRoute = SweepIndexRouteImport.update({
+  id: '/sweep/',
+  path: '/sweep/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SweepSlugRoute = SweepSlugRouteImport.update({
+  id: '/sweep/$slug',
+  path: '/sweep/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
   '/events': typeof EventsRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/sweep/$slug': typeof SweepSlugRoute
   '/blog/': typeof BlogIndexRoute
+  '/sweep/': typeof SweepIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
   '/events': typeof EventsRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/sweep/$slug': typeof SweepSlugRoute
   '/blog': typeof BlogIndexRoute
+  '/sweep': typeof SweepIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,14 +77,38 @@ export interface FileRoutesById {
   '/$slug': typeof SlugRoute
   '/events': typeof EventsRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/sweep/$slug': typeof SweepSlugRoute
   '/blog/': typeof BlogIndexRoute
+  '/sweep/': typeof SweepIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$slug' | '/events' | '/blog/$slug' | '/blog/'
+  fullPaths:
+    | '/'
+    | '/$slug'
+    | '/events'
+    | '/blog/$slug'
+    | '/sweep/$slug'
+    | '/blog/'
+    | '/sweep/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$slug' | '/events' | '/blog/$slug' | '/blog'
-  id: '__root__' | '/' | '/$slug' | '/events' | '/blog/$slug' | '/blog/'
+  to:
+    | '/'
+    | '/$slug'
+    | '/events'
+    | '/blog/$slug'
+    | '/sweep/$slug'
+    | '/blog'
+    | '/sweep'
+  id:
+    | '__root__'
+    | '/'
+    | '/$slug'
+    | '/events'
+    | '/blog/$slug'
+    | '/sweep/$slug'
+    | '/blog/'
+    | '/sweep/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,7 +116,9 @@ export interface RootRouteChildren {
   SlugRoute: typeof SlugRoute
   EventsRoute: typeof EventsRoute
   BlogSlugRoute: typeof BlogSlugRoute
+  SweepSlugRoute: typeof SweepSlugRoute
   BlogIndexRoute: typeof BlogIndexRoute
+  SweepIndexRoute: typeof SweepIndexRoute
 }
 
 declare module '@tanstack/solid-router' {
@@ -116,6 +158,20 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sweep/': {
+      id: '/sweep/'
+      path: '/sweep'
+      fullPath: '/sweep/'
+      preLoaderRoute: typeof SweepIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sweep/$slug': {
+      id: '/sweep/$slug'
+      path: '/sweep/$slug'
+      fullPath: '/sweep/$slug'
+      preLoaderRoute: typeof SweepSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -124,7 +180,9 @@ const rootRouteChildren: RootRouteChildren = {
   SlugRoute: SlugRoute,
   EventsRoute: EventsRoute,
   BlogSlugRoute: BlogSlugRoute,
+  SweepSlugRoute: SweepSlugRoute,
   BlogIndexRoute: BlogIndexRoute,
+  SweepIndexRoute: SweepIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

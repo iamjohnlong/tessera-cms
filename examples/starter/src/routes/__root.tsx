@@ -103,6 +103,9 @@ function RootComponent() {
               <Link to="/events" search={(prev) => ({ locale: prev.locale })} class={NAV_CLASS}>
                 Events
               </Link>
+              <Link to="/sweep" search={(prev) => ({ locale: prev.locale })} class={NAV_CLASS}>
+                Showcase
+              </Link>
               <For
                 each={layout().pages.flatMap(({ title, slug }) =>
                   slug && slug !== "home" ? [{ title, slug }] : [],

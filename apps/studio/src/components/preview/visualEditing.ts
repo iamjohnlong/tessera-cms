@@ -195,7 +195,13 @@ export function createEditorHandle(args: {
   const find = (form: HTMLFormElement, path: string) =>
     form.querySelector(`[name="${CSS.escape(path)}"]`) ??
     form.querySelector(`[aria-controls="${CSS.escape(`${path}-body`)}"]`) ??
-    form.querySelector(`[id="${CSS.escape(`${path}-label`)}"]`);
+    form.querySelector(`[id="${CSS.escape(`${path}-label`)}"]`) ??
+    // Fields without a named input (code, …): their wrapper.
+    form.querySelector(`[data-field="${CSS.escape(path)}"]`);
+  const focusable = (element: Element | null | undefined): element is HTMLElement =>
+    element instanceof HTMLElement &&
+    (element.tabIndex >= 0 || element.isContentEditable) &&
+    element.getAttribute("type") !== "hidden";
 
   return {
     focusField: (target) => {
@@ -231,14 +237,20 @@ export function createEditorHandle(args: {
           found.closest("fieldset") ??
           found;
         wrapper.scrollIntoView({ behavior: "smooth", block: "center" });
-        const control =
-          found instanceof HTMLElement &&
-          found.tabIndex >= 0 &&
-          found.getAttribute("type") !== "hidden"
-            ? found
-            : wrapper.querySelector<HTMLElement>(
-                "input:not([type=hidden]):not([tabindex='-1']), textarea:not([tabindex='-1']), [contenteditable='true'], button, [tabindex='0']",
-              );
+        // The control the field's label names, else its first input, else its first button
+        // outside the field headings (whose comments and AI Assist buttons come first).
+        const labelled = wrapper.querySelector("label[for]")?.getAttribute("for");
+        const control = [
+          found,
+          labelled ? form.ownerDocument.getElementById(labelled) : null,
+          wrapper.querySelector(
+            "input:not([type=hidden]):not([tabindex='-1']), textarea:not([tabindex='-1']), [contenteditable='true'], [role=switch], [role=combobox]",
+          ),
+          ...wrapper.querySelectorAll("button, [tabindex='0']"),
+        ].find(
+          (element): element is HTMLElement =>
+            focusable(element) && !element.closest("[data-field-heading]"),
+        );
         control?.focus({ preventScroll: true });
         flash(wrapper);
       })();

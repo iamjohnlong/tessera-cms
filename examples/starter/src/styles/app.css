@@ -25,3 +25,50 @@
 .prose-body figcaption {
   @apply mt-2 text-center text-sm text-slate-500;
 }
+.prose-body h1 {
+  @apply mt-8 mb-4 text-3xl font-bold;
+}
+.prose-body h3 {
+  @apply mt-6 mb-2 text-xl font-semibold;
+}
+.prose-body ul {
+  @apply my-4 list-disc pl-6;
+}
+.prose-body ol {
+  @apply my-4 list-decimal pl-6;
+}
+.prose-body li {
+  @apply my-1 leading-7 text-slate-700;
+}
+.prose-body li > p {
+  @apply my-0;
+}
+.prose-body blockquote {
+  @apply my-6 border-l-4 border-slate-200 pl-4 text-slate-600 italic;
+}
+.prose-body table {
+  @apply my-6 w-full border-collapse text-left text-sm;
+}
+.prose-body th,
+.prose-body td {
+  @apply border border-slate-200 px-3 py-2 align-top;
+}
+.prose-body th {
+  @apply bg-slate-50 font-semibold;
+}
+.prose-body th > p,
+.prose-body td > p {
+  @apply my-0 leading-6;
+}
+.prose-body code {
+  @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-sm;
+}
+.prose-body pre {
+  @apply my-6 overflow-x-auto rounded-lg bg-slate-900 p-4 text-sm text-slate-100;
+}
+.prose-body pre code {
+  @apply bg-transparent p-0 text-inherit;
+}
+.prose-body hr {
+  @apply my-8 border-slate-200;
+}

@@ -77,7 +77,7 @@ export function FieldHeading(props: {
   inherited?: boolean | undefined;
 }) {
   return (
-    <div class="flex min-h-7 min-w-0 items-center gap-2">
+    <div data-field-heading class="flex min-h-7 min-w-0 items-center gap-2">
       {props.label}
       <Show when={props.field.localized}>
         <span

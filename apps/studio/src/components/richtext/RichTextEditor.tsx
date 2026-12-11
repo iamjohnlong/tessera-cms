@@ -247,15 +247,38 @@ export function RichTextEditor(props: {
   /**
    * Inserts an embed at the cursor; with an embed selected (as after inserting one), after it
    * rather than over it.
+   *
+   * Embeds are picked in modal dialogs, which on closing put focus and the caret back where they
+   * were when the dialog opened: before the new embed. The editor would then read that caret as
+   * its selection, so typing on would land in front of the embed. When focus returns, the
+   * selection after the embed is put back.
    */
   const insertEmbed = (content: JSONContent) =>
     run((e) => {
       const { selection } = e.state;
+      const away = !e.view.hasFocus();
       if (selection instanceof NodeSelection) {
         e.chain().focus().insertContentAt(selection.to, content).run();
       } else {
         e.chain().focus().insertContent(content).run();
       }
+      if (!away) return;
+      const bookmark = e.state.selection.getBookmark();
+      const dom = e.view.dom;
+      const stop = () => {
+        dom.removeEventListener("focus", restore);
+        clearTimeout(timer);
+      };
+      // The dialog sets the caret right after focusing, in the same task.
+      const restore = () => {
+        stop();
+        queueMicrotask(() => {
+          if (!e.isDestroyed)
+            e.view.dispatch(e.state.tr.setSelection(bookmark.resolve(e.state.doc)));
+        });
+      };
+      const timer = setTimeout(stop, 1000);
+      dom.addEventListener("focus", restore);
     });
   /** Replaces attributes of the node at `pos`. */
   const setAttrs = (pos: number, attrs: Record<string, unknown>) =>

@@ -81,3 +81,6 @@ export const formatDate = (value: string, locale: Locale) =>
     day: "numeric",
     ...(value.length === 10 ? { timeZone: "UTC" } : {}),
   });
+
+/** An enumeration value's apiId as words: `AlphaOne` → "Alpha One". */
+export const enumLabel = (value: string) => value.replace(/(?<=[a-z0-9])(?=[A-Z])/g, " ");
