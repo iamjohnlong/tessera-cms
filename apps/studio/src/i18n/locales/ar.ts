@@ -2464,6 +2464,7 @@ const ar: Messages = {
   "fieldInput.fallback": "احتياطي",
   "fieldInput.increase": "زيادة {displayName}",
   "fieldInput.localizedThisFieldHoldsAValue": "مترجَم: لهذا الحقل قيمة لكل لغة",
+  "fieldInput.madeFromSourceOnSaveWhileEmpty": "يُولَّد من {field} عند الحفظ ما دام فارغًا.",
   "fieldInput.madeFromWhileEmptyAndKept":
     "يُولَّد من {slugTemplate} ما دام فارغًا، ويبقى متوافقًا حتى تعدّله.",
   "fieldInput.noValueYetShowingItsFallback": "لا قيمة بـ {locale} بعد: تُعرض قيمة لغته الاحتياطية",

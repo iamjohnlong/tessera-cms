@@ -48,6 +48,7 @@ import {
   onCleanup,
   onSettled,
   Show,
+  untrack,
 } from "solid-js";
 import { EntryRunAgentDialog } from "~/components/agents/RunAgentDialog";
 import { openRunAgent } from "~/components/agents/shared";
@@ -125,7 +126,12 @@ export function entryTitle(model: ModelDef, data: Record<string, unknown> | unde
 export function EntryLoader(props: {
   entryId: Id<"entries">;
   locale: string;
-  children: (entry: EntryView) => JSX.Element;
+  /**
+   * `locale` is the locale this editor instance is for. Use it, not `entry.locale`: the query's
+   * store updates `entry` in place when another locale's data arrives, just before the editor
+   * is replaced, and an editor reading it then would save its pending edits into that locale.
+   */
+  children: (entry: EntryView, locale: string) => JSX.Element;
 }) {
   const draft = useQuery(() =>
     convexQuery(api.entries.get, { entryId: props.entryId, stage: "DRAFT", locale: props.locale }),
@@ -139,7 +145,14 @@ export function EntryLoader(props: {
         {(entry) => (
           // Keyed by the loaded entry and its locale, so the form starts over once the data for
           // another entry or locale has arrived (keying by the URL would remount while it loads).
-          <For each={[`${entry().id}:${entry().locale}`]}>{() => props.children(entry())}</For>
+          <For each={[`${entry().id}:${entry().locale}`]}>
+            {() =>
+              props.children(
+                entry(),
+                untrack(() => entry().locale),
+              )
+            }
+          </For>
         )}
       </Show>
     </Loading>

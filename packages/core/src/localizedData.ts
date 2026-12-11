@@ -490,6 +490,11 @@ function resolve(
   layers.forEach((layer, index) => {
     for (const [key, value] of Object.entries(layer.data)) {
       if (sharedFields.has(key) || key in result) continue;
+      // An emptied value (the editor saves a cleared field as null) is no value of the locale's
+      // own: it falls back, as the editor and `localeStatus` show it. The last layer keeps it,
+      // so a field that's empty everywhere still reads as empty rather than absent.
+      const empty = value === null || value === "" || (Array.isArray(value) && value.length === 0);
+      if (empty && index < layers.length - 1) continue;
       result[key] = value;
       const field = fieldsById.get(key);
       if (index > 0 && field) options.inherited?.push({ path: field.apiId, locale: layer.locale });

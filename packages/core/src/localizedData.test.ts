@@ -259,6 +259,22 @@ describe("mergeLocalized", () => {
     );
   });
 
+  it("falls back past a cleared value, and keeps it where no locale has one", () => {
+    const chain = (title: unknown) =>
+      mergeLocalized(
+        page,
+        snapshot,
+        en.neutral,
+        layers(["de", { fld_page_title: title }], ["en", en.localized]),
+      ).fld_page_title;
+    expect(chain(null)).toBe(english.fld_page_title);
+    expect(chain("")).toBe(english.fld_page_title);
+    expect(
+      mergeLocalized(page, snapshot, en.neutral, layers(["de", { fld_page_title: null }]))
+        .fld_page_title,
+    ).toBeNull();
+  });
+
   it("reports the values inherited from fallback locales", () => {
     const { inherited } = mergeLocalizedWithSources(
       page,

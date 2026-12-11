@@ -30,7 +30,7 @@ import {
 } from "@ui-sdk/solid/select";
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
 import { Textarea } from "@ui-sdk/solid/textarea";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import { uiStrings, withLabel } from "./i18n";
 
 /**
@@ -132,6 +132,12 @@ export function NumberField(
     value: number | null;
     onValueChange: (value: number | null) => void;
     step?: number;
+    /**
+     * Takes any decimal. A Number Input snaps a typed value to its step grid, so this gets a
+     * step finer than anything typed (19.99 stays 19.99), Shift+arrow moving by 1, and no step
+     * buttons, which would move it by that fine step.
+     */
+    decimal?: boolean;
   },
 ) {
   return (
@@ -139,13 +145,20 @@ export function NumberField(
       <NumberInput
         value={props.value}
         onValueChange={(value) => props.onValueChange(value)}
-        step={props.step}
+        step={props.decimal ? 1e-9 : props.step}
+        largeStep={props.decimal ? 1 : undefined}
         required={props.required}
       >
         <NumberInputGroup>
-          <NumberInputDecrement aria-label={withLabel(uiStrings().decrease, props.label)} />
-          <NumberInputControl />
-          <NumberInputIncrement aria-label={withLabel(uiStrings().increase, props.label)} />
+          <Show when={!props.decimal}>
+            <NumberInputDecrement aria-label={withLabel(uiStrings().decrease, props.label)} />
+          </Show>
+          <NumberInputControl
+            class={props.decimal ? "w-full rounded-lg px-3 text-start" : undefined}
+          />
+          <Show when={!props.decimal}>
+            <NumberInputIncrement aria-label={withLabel(uiStrings().increase, props.label)} />
+          </Show>
         </NumberInputGroup>
       </NumberInput>
     </FieldShell>

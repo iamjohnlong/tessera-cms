@@ -139,9 +139,12 @@ function CompareBody(props: { entry: EntryView; model: ModelDef }) {
     }
     return list;
   };
-  // The newest published revision, else the draft as it was before its latest edits.
-  const [fromKey, setFromKey] = createSignal(
-    () => options().find((option) => option.key !== "draft")?.key ?? "draft",
+  // The newest published revision, else the draft as it was before its latest edits. A chosen
+  // version stays chosen when the list changes (a restore adds a draft snapshot).
+  const [fromKey, setFromKey] = createSignal<string>((previous) =>
+    previous !== undefined && options().some((option) => option.key === previous)
+      ? previous
+      : (options().find((option) => option.key !== "draft")?.key ?? "draft"),
   );
   const [toKey, setToKey] = createSignal("draft");
   const option = (key: string) =>

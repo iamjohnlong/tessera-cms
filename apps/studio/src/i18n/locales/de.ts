@@ -2575,6 +2575,8 @@ const de: Messages = {
   "fieldInput.fallback": "Fallback",
   "fieldInput.increase": "{displayName} erhöhen",
   "fieldInput.localizedThisFieldHoldsAValue": "Lokalisiert: Dieses Feld hat einen Wert pro Sprache",
+  "fieldInput.madeFromSourceOnSaveWhileEmpty":
+    "Wird beim Speichern aus {field} erzeugt, solange er leer ist.",
   "fieldInput.madeFromWhileEmptyAndKept":
     "Wird aus {slugTemplate} erzeugt, solange er leer ist, und mitgeführt, bis du ihn bearbeitest.",
   "fieldInput.noValueYetShowingItsFallback":

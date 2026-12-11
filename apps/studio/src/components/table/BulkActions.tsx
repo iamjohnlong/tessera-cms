@@ -293,7 +293,12 @@ function SetFieldControl(props: {
             />
           </Match>
           <Match when={kind() === "number"}>
-            <NumberField label={t("common.value")} value={number()} onValueChange={setValue} />
+            <NumberField
+              label={t("common.value")}
+              value={number()}
+              onValueChange={setValue}
+              decimal={field()?.type === "float"}
+            />
           </Match>
           <Match when={kind() === "enum"}>
             <SelectField

@@ -110,6 +110,37 @@ export const CODE_LANGUAGES = [
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 /**
+ * Display names of the code languages, looked up by `config.codeLanguage`. `plaintext` has none:
+ * the UI shows its own translated "Plain text".
+ */
+export const CODE_LANGUAGE_LABELS: Readonly<Record<string, string>> = {
+  bash: "Bash",
+  c: "C",
+  cpp: "C++",
+  csharp: "C#",
+  css: "CSS",
+  dockerfile: "Dockerfile",
+  go: "Go",
+  graphql: "GraphQL",
+  html: "HTML",
+  java: "Java",
+  javascript: "JavaScript",
+  json: "JSON",
+  jsx: "JSX",
+  kotlin: "Kotlin",
+  markdown: "Markdown",
+  python: "Python",
+  ruby: "Ruby",
+  rust: "Rust",
+  sql: "SQL",
+  swift: "Swift",
+  toml: "TOML",
+  tsx: "TSX",
+  typescript: "TypeScript",
+  yaml: "YAML",
+} satisfies Record<Exclude<CodeLanguage, "plaintext">, string>;
+
+/**
  * Types that can't be localized. Component fields can (docs/LOCALIZATION.md): a localized one
  * holds a whole value per locale, a shared one per-locale values of its localized inner fields.
  */

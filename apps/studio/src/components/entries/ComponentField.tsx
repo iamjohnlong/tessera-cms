@@ -141,6 +141,17 @@ export function ComponentField(props: {
     next.splice(to, 0, block);
     setBlocks(next);
   };
+  // A move button that ends up disabled (its block is now first or last) drops focus: hand it to
+  // the block's other move button once the list has re-rendered.
+  const moveWithFocus = (from: number, to: number, button: HTMLElement) => {
+    moveTo(from, to);
+    requestAnimationFrame(() => {
+      if (!button.matches(":disabled")) return;
+      button.parentElement
+        ?.querySelector<HTMLButtonElement>(`[data-move="${to < from ? "down" : "up"}"]`)
+        ?.focus();
+    });
+  };
   const duplicate = (index: number) => {
     const block = blocks()[index];
     if (!block) return;
@@ -400,23 +411,29 @@ export function ComponentField(props: {
                           icon="arrowUp"
                           variant="ghost"
                           size="sm"
+                          data-move="up"
                           label={t("componentField.moveUp", {
                             displayName: component()?.displayName ?? t("componentField.block"),
                             value: index() + 1,
                           })}
                           disabled={index() === 0}
-                          onClick={() => moveTo(index(), index() - 1)}
+                          onClick={(event) =>
+                            moveWithFocus(index(), index() - 1, event.currentTarget)
+                          }
                         />
                         <IconButton
                           icon="arrowDown"
                           variant="ghost"
                           size="sm"
+                          data-move="down"
                           label={t("componentField.moveDown", {
                             displayName: component()?.displayName ?? t("componentField.block"),
                             value: index() + 1,
                           })}
                           disabled={index() === blocks().length - 1}
-                          onClick={() => moveTo(index(), index() + 1)}
+                          onClick={(event) =>
+                            moveWithFocus(index(), index() + 1, event.currentTarget)
+                          }
                         />
                       </Show>
                       <Menu>

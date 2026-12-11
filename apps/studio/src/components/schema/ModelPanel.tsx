@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/solid-router";
 import {
+  CODE_LANGUAGE_LABELS,
   type FieldDef,
   type FieldGroupDef,
   type ModelDef,
@@ -550,7 +551,11 @@ function FieldSettings(props: { field: FieldDef }) {
         <span class={SETTING_CLASS}>{t("modelPanel.jsonSchema")}</span>
       </Show>
       <Show when={props.field.config?.codeLanguage}>
-        {(language) => <span class={SETTING_CLASS}>{language()}</span>}
+        {(language) => (
+          <span class={SETTING_CLASS}>
+            {CODE_LANGUAGE_LABELS[language()] ?? t("fieldDrawer.plainText")}
+          </span>
+        )}
       </Show>
       <Show when={props.field.config?.assetRules}>
         <span class={SETTING_CLASS}>{t("modelPanel.assetRules")}</span>

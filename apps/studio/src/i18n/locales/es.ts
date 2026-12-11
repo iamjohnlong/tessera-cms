@@ -2558,6 +2558,8 @@ const es: Messages = {
   "fieldInput.fallback": "Respaldo",
   "fieldInput.increase": "Aumentar {displayName}",
   "fieldInput.localizedThisFieldHoldsAValue": "Localizado: este campo tiene un valor por idioma",
+  "fieldInput.madeFromSourceOnSaveWhileEmpty":
+    "Se genera a partir de {field} al guardar, mientras está vacío.",
   "fieldInput.madeFromWhileEmptyAndKept":
     "Se genera a partir de {slugTemplate} mientras está vacío, y se mantiene al día hasta que lo editas.",
   "fieldInput.noValueYetShowingItsFallback":

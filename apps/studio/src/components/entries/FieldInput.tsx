@@ -184,14 +184,23 @@ export function FieldInput(props: {
     (widget() === "json" || widget() === "code"
       ? [...new Set([...nestedErrors(), ...schemaErrors()])].join(" ") || syntaxError()
       : undefined);
-  // Slug templates (FT-04): the template by apiId, for the field's hint.
-  const slugTemplate = () => {
-    const template = props.field.config?.slugTemplate;
+  // Slugs (FT-04): the template by apiId, or the source field's name, for the field's hint.
+  const slugHint = () => {
     const { snapshot } = workspace();
     const model = snapshot.models.find((candidate) =>
       candidate.fields.some((field) => field.id === props.field.id),
     );
-    return template && model ? slugTemplateToApiIds(model, snapshot, template) : undefined;
+    const config = props.field.config;
+    if (!model) return undefined;
+    if (config?.slugTemplate) {
+      return t("fieldInput.madeFromWhileEmptyAndKept", {
+        slugTemplate: slugTemplateToApiIds(model, snapshot, config.slugTemplate),
+      });
+    }
+    const source = model.fields.find((field) => field.id === config?.slugSourceFieldId);
+    return source
+      ? t("fieldInput.madeFromSourceOnSaveWhileEmpty", { field: source.displayName })
+      : undefined;
   };
   const text = () => (typeof props.value === "string" ? props.value : null);
   // JSON text that doesn't parse says so once typing pauses, not only on save.
@@ -540,12 +549,7 @@ export function FieldInput(props: {
           </Switch>
           <Show
             when={
-              props.field.description ??
-              (slugTemplate()
-                ? t("fieldInput.madeFromWhileEmptyAndKept", { slugTemplate: slugTemplate() })
-                : widget() === "json"
-                  ? "JSON"
-                  : undefined)
+              props.field.description ?? slugHint() ?? (widget() === "json" ? "JSON" : undefined)
             }
           >
             {(description) => (

@@ -54,7 +54,7 @@ function EntryPage() {
           fallback={<EntryPageEditor model={current()} entry={null} locale={locale()} />}
         >
           <EntryLoader entryId={params().entryId as Id<"entries">} locale={locale()}>
-            {(entry) => <EntryPageEditor model={current()} entry={entry} locale={entry.locale} />}
+            {(entry, loaded) => <EntryPageEditor model={current()} entry={entry} locale={loaded} />}
           </EntryLoader>
         </Show>
       )}

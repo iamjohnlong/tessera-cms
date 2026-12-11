@@ -2502,6 +2502,7 @@ export const en = {
   "fieldInput.fallback": "Fallback",
   "fieldInput.increase": "Increase {displayName}",
   "fieldInput.localizedThisFieldHoldsAValue": "Localized: this field holds a value per locale",
+  "fieldInput.madeFromSourceOnSaveWhileEmpty": "Made from {field} when you save while it's empty.",
   "fieldInput.madeFromWhileEmptyAndKept":
     "Made from {slugTemplate} while empty, and kept in step until you edit it.",
   "fieldInput.noValueYetShowingItsFallback":

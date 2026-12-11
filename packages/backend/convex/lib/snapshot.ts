@@ -70,11 +70,16 @@ export async function loadSnapshot(
       .withIndex("by_env_taxonomyId", (q) => q.eq("environmentId", environmentId))
       .collect(),
   ]);
+  // Index order is by random stable id; creation order matches the order `applyOps` appends in.
+  const byCreation = (a: { _creationTime: number }, b: { _creationTime: number }) =>
+    a._creationTime - b._creationTime;
   return {
-    models: models.map(modelFromRow),
-    enumerations: enumerations.map(enumerationFromRow),
+    models: models.sort(byCreation).map(modelFromRow),
+    enumerations: enumerations.sort(byCreation).map(enumerationFromRow),
     // Absent when there are none, as `applyOps` leaves it.
-    ...(taxonomies.length > 0 ? { taxonomies: taxonomies.map(taxonomyFromRow) } : {}),
+    ...(taxonomies.length > 0
+      ? { taxonomies: taxonomies.sort(byCreation).map(taxonomyFromRow) }
+      : {}),
   };
 }
 

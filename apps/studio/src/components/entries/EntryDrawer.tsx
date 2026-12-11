@@ -74,7 +74,7 @@ function DrawerBody(props: Parameters<typeof EntryDrawer>[0]) {
         >
           {(id) => (
             <EntryLoader entryId={id()} locale={locale()}>
-              {(entry) => (
+              {(entry, loaded) => (
                 <EntryEditor
                   layout="sheet"
                   onLocaleChange={setLocale}
@@ -82,7 +82,7 @@ function DrawerBody(props: Parameters<typeof EntryDrawer>[0]) {
                   end={closeButton()}
                   model={props.model}
                   entry={entry}
-                  locale={entry.locale}
+                  locale={loaded}
                   onCreated={() => undefined}
                   onDeleted={() => {
                     props.onDeleted(id());

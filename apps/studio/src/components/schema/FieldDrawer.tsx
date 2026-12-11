@@ -1,5 +1,6 @@
 import {
   type AssetRules,
+  CODE_LANGUAGE_LABELS,
   CODE_LANGUAGES,
   FIELD_TYPES,
   type FieldCondition,
@@ -776,7 +777,10 @@ export function FieldDrawer(props: {
                 label={t("fieldDrawer.language")}
                 description={t("fieldDrawer.highlightsTheCodeInTheEditor")}
                 placeholder={t("fieldDrawer.plainText")}
-                options={CODE_LANGUAGES.map((language) => ({ value: language, label: language }))}
+                options={CODE_LANGUAGES.map((language) => ({
+                  value: language,
+                  label: CODE_LANGUAGE_LABELS[language] ?? t("fieldDrawer.plainText"),
+                }))}
                 value={form.values().codeLanguage}
                 onValueChange={(value) => form.setValue("codeLanguage", value)}
               />
@@ -1044,11 +1048,13 @@ export function FieldDrawer(props: {
                 label={t("fieldDrawer.minimum")}
                 value={form.values().min}
                 onValueChange={(value) => form.setValue("min", value)}
+                decimal={type() === "float"}
               />
               <NumberField
                 label={t("fieldDrawer.maximum")}
                 value={form.values().max}
                 onValueChange={(value) => form.setValue("max", value)}
+                decimal={type() === "float"}
               />
             </div>
           </FormSection>
