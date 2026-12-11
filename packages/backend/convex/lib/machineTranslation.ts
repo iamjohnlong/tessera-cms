@@ -7,6 +7,7 @@ import {
   tokensToMachineXml,
   toPlaceholders,
 } from "@tessera/core";
+import { type Outbound, safeFetch } from "./remoteFetch";
 
 /**
  * Translation connectors (L10N-08, docs/TRANSLATION-FILES.md): machine translation and
@@ -47,6 +48,8 @@ export interface TranslationConnector {
 export class ConnectorError extends Error {}
 
 const TIMEOUT_MS = 30_000;
+/** The largest connector answer read (a batch is at most 200,000 characters of source). */
+const MAX_ANSWER_BYTES = 5_000_000;
 
 /** Which built-in connectors the deployment is configured for. */
 export function builtInConnectors(): { deepl: boolean; google: boolean } {
@@ -112,26 +115,43 @@ function tokensOf(xml: string): InlineToken[] | undefined {
   }
 }
 
+/**
+ * POSTs JSON and reads JSON back. `outbound` (the calling action's ctx) sends it through the SSRF
+ * guard: required for webhook connectors, whose URL a project chose; DeepL and Google are fixed
+ * public APIs and go out directly.
+ */
 async function postJson(
   url: string,
   init: { headers: Record<string, string>; body: string },
   service: string,
+  outbound?: Outbound,
 ): Promise<unknown> {
-  let response: Response;
+  const headers = { "Content-Type": "application/json", ...init.headers };
+  let response: { status: number; text: string };
   try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...init.headers },
-      body: init.body,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    if (outbound) {
+      response = await safeFetch(
+        outbound,
+        url,
+        { method: "POST", headers, body: init.body },
+        { timeoutMs: TIMEOUT_MS, maxBytes: MAX_ANSWER_BYTES },
+      );
+    } else {
+      const answer = await fetch(url, {
+        method: "POST",
+        headers,
+        body: init.body,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      response = { status: answer.status, text: await answer.text() };
+    }
   } catch (error) {
     throw new ConnectorError(
       `${service} didn't answer: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const text = await response.text();
-  if (!response.ok) {
+  const { text } = response;
+  if (response.status < 200 || response.status >= 300) {
     const reason =
       response.status === 403 || response.status === 401
         ? "the API key was refused"
@@ -291,11 +311,10 @@ export function googleConnector(apiKey: string): TranslationConnector {
  * reads `{ translations: [{ id, text }] }` (or `xml`) back. `text` uses `{1}…{/1}` and `{2/}`
  * placeholders for the codes; `xml` uses `<pc id>` and `<ph id/>`.
  */
-export function webhookConnector(connector: {
-  name: string;
-  url: string;
-  secret: string;
-}): TranslationConnector {
+export function webhookConnector(
+  connector: { name: string; url: string; secret: string },
+  outbound: Outbound,
+): TranslationConnector {
   return {
     name: connector.name,
     async translate(request) {
@@ -326,6 +345,7 @@ export function webhookConnector(connector: {
             body,
           },
           connector.name,
+          outbound,
         );
         const translations =
           typeof answer === "object" && answer !== null && "translations" in answer

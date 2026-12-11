@@ -22,6 +22,12 @@ export const oauthGrantV = v.object({
   refreshHash: v.string(),
   /** When the grant ends: the refresh token stops working and the token is gone. */
   refreshExpiresAt: v.number(),
+  /**
+   * The hashes of the last refresh tokens this grant rotated away from (newest first, at most
+   * 5). They share `refreshPrefix`; presenting one again means a copy is out there, so the
+   * whole grant is revoked (OAuth 2.1 refresh token reuse detection).
+   */
+  retiredRefreshHashes: v.optional(v.array(v.string())),
 });
 
 export const oauthTables = {

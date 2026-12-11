@@ -7,6 +7,7 @@ import {
   type PageSummary,
 } from "@tessera/importers";
 import type { ModelMessage } from "ai";
+import { type FetchedResponse, type Outbound, RemoteFetchError, safeFetch } from "./remoteFetch";
 
 /**
  * What the Copilot's import tools work with: a URL's content, the export a person pasted, and a
@@ -16,8 +17,14 @@ import type { ModelMessage } from "ai";
 /** Pages and exports larger than this aren't read. */
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** A URL's content as text, refusing what isn't http(s) or is too large. */
-export async function fetchText(raw: string): Promise<{ contentType: string; text: string }> {
+/**
+ * A URL's content as text, through the SSRF guard (lib/remoteFetch.ts): refuses what isn't
+ * http(s), private addresses, and what's too large.
+ */
+export async function fetchText(
+  ctx: Outbound,
+  raw: string,
+): Promise<{ contentType: string; text: string }> {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -27,18 +34,24 @@ export async function fetchText(raw: string): Promise<{ contentType: string; tex
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Only http and https URLs can be read");
   }
-  const response = await fetch(url, {
-    redirect: "follow",
-    signal: AbortSignal.timeout(20_000),
-    headers: { Accept: "application/json, text/html;q=0.9, */*;q=0.5" },
-  });
-  if (!response.ok) throw new Error(`The server answered ${response.status}`);
-  const body = await response.arrayBuffer();
-  if (body.byteLength > MAX_BYTES) throw new Error("The content is larger than 5 MB");
-  return {
-    contentType: (response.headers.get("content-type") ?? "").toLowerCase(),
-    text: new TextDecoder().decode(body),
-  };
+  let response: FetchedResponse;
+  try {
+    response = await safeFetch(
+      ctx,
+      url.toString(),
+      { method: "GET", headers: { Accept: "application/json, text/html;q=0.9, */*;q=0.5" } },
+      { timeoutMs: 20_000, maxBytes: MAX_BYTES },
+    );
+  } catch (error) {
+    if (error instanceof RemoteFetchError && error.code === "REMOTE_TOO_LARGE") {
+      throw new Error("The content is larger than 5 MB");
+    }
+    throw error;
+  }
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`The server answered ${response.status}`);
+  }
+  return { contentType: (response.contentType ?? "").toLowerCase(), text: response.text };
 }
 
 /** A proposal: ops against the live schema, and the changes in words. */
@@ -53,6 +66,7 @@ export function proposal(live: SchemaSnapshot, incoming: SchemaSnapshot) {
  * propose models from.
  */
 export async function inferFromUrl(
+  ctx: Outbound,
   url: string,
   live: SchemaSnapshot,
   name?: string,
@@ -66,7 +80,7 @@ export async function inferFromUrl(
     }
   | { kind: "page"; page: PageSummary; note: string }
 > {
-  const { contentType, text } = await fetchText(url);
+  const { contentType, text } = await fetchText(ctx, url);
   const trimmed = text.trimStart();
   if (contentType.includes("json") || trimmed.startsWith("{") || trimmed.startsWith("[")) {
     let sample: unknown;

@@ -15,6 +15,8 @@ import { ConvexError } from "convex/values";
 import { convexTest, type TestConvex, type TestConvexForDataModel } from "convex-test";
 import { api } from "../convex/_generated/api";
 import type { DataModel, Id } from "../convex/_generated/dataModel";
+import type { Outbound } from "../convex/lib/remoteFetch";
+import { type GuardedRequest, guardedText } from "../convex/outbound";
 import schema from "../convex/schema";
 
 /** Convex function modules and generated code, without tests and type declarations. */
@@ -45,6 +47,15 @@ export function newBackend(): Backend {
   registerActionRetrier(t, "r2/actionRetrier");
   return t;
 }
+
+/**
+ * Makes guarded requests (convex/outbound.ts) in-process, for tests that call lib code directly
+ * instead of through an action's ctx.
+ */
+export const directOutbound: Outbound = {
+  runAction: ((_action: unknown, args: GuardedRequest) =>
+    guardedText(args)) as Outbound["runAction"],
+};
 
 /** A test client calling as one signed-in session. */
 export type SessionClient = TestConvexForDataModel<DataModel> & { userId: string };

@@ -9,6 +9,7 @@ import {
   postModel,
   type SessionClient,
   setupProject,
+  signUp,
 } from "../test/setup";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -301,6 +302,29 @@ describe("content agents", () => {
     expect(after.presets.find((preset) => preset.preset === "summarizer")?.agent?.nextRunAt).toBe(
       Date.UTC(2026, 11, 11, 9, 30),
     );
+  });
+
+  it("doesn't run the schedule of a person who was deactivated", async () => {
+    vi.setSystemTime(Date.UTC(2026, 11, 9, 10, 0));
+    const { t, owner, environmentId, create, enable } = await setup();
+    await create("Launch");
+    answer([{ id: "excerpt", value: "Short." }]);
+    await enable("summarizer", { schedule: { frequency: "daily", hour: 9, minute: 30 } });
+    const boss = await signUp(t, "boss");
+    await boss.mutation(api.instance.ensureMember, {});
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("instanceMembers")
+        .withIndex("by_user", (q) => q.eq("userId", boss.userId))
+        .unique();
+      if (row) await ctx.db.patch(row._id, { role: "owner" });
+    });
+    await boss.mutation(api.organization.deactivate, { userId: owner.userId });
+
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    await t.finishInProgressScheduledFunctions();
+    expect(await boss.query(api.agentRuns.list, { environmentId })).toHaveLength(0);
+    expect(calls()).toBe(0);
   });
 
   it("checks links with the SSRF guards and suggests fixes it can know", async () => {

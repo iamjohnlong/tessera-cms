@@ -82,6 +82,7 @@ async function accessToken(
   const form = new URLSearchParams({ grant_type: "client_credentials" });
   if (auth.scope) form.set("scope", auth.scope);
   const response = await safeFetch(
+    ctx,
     auth.tokenUrl,
     {
       method: "POST",
@@ -171,6 +172,7 @@ interface Fetched {
 }
 
 async function fetchCall(
+  ctx: ActionCtx,
   source: Doc<"remoteSources">,
   prepared: Prepared,
   call: RemoteCall,
@@ -178,6 +180,7 @@ async function fetchCall(
   const headers: Record<string, string> = { Accept: "application/json", ...prepared.headers };
   if (call.body !== undefined) headers["Content-Type"] = "application/json";
   const response = await safeFetch(
+    ctx,
     callUrl(source.url, call.path),
     { method: call.method, headers, ...(call.body === undefined ? {} : { body: call.body }) },
     { timeoutMs: source.timeoutMs },
@@ -367,7 +370,7 @@ export async function resolveCalls(
             const started = Date.now();
             let fetched: Fetched;
             try {
-              fetched = await fetchCall(source, prepared, entry.call);
+              fetched = await fetchCall(ctx, source, prepared, entry.call);
             } catch (error) {
               fetched = {
                 outcome:

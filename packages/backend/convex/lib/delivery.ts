@@ -6,6 +6,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { containsSignedAssetUrl } from "./assetUrls";
 import type { PurgeResult } from "./deliverySchema";
 import type { EntryView } from "./entryView";
+import { type Outbound, safeFetch } from "./remoteFetch";
 import { openSecret } from "./secrets";
 
 /**
@@ -428,23 +429,32 @@ const PURGE_TIMEOUT_MS = 10_000;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Sends one purge to every configured target; each answers for itself. */
-export async function sendPurge(job: PurgeJob): Promise<PurgeResult[]> {
+/**
+ * Sends one purge to every configured target; each answers for itself. The edge Worker's URL is
+ * a project setting, so it goes through the SSRF guard (lib/remoteFetch.ts); Cloudflare's API
+ * is a fixed public host.
+ */
+export async function sendPurge(ctx: Outbound, job: PurgeJob): Promise<PurgeResult[]> {
   const results: PurgeResult[] = [];
   if (job.edgePurgeUrl && job.edgePurgeSecret) {
     try {
       const secret = await openSecret(job.edgePurgeSecret, EDGE_SECRET_PURPOSE);
-      const response = await fetch(job.edgePurgeUrl, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ tags: job.tags }),
-        signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
-      });
+      const response = await safeFetch(
+        ctx,
+        job.edgePurgeUrl,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ tags: job.tags }),
+        },
+        { timeoutMs: PURGE_TIMEOUT_MS, maxBytes: 300, followRedirects: false, truncate: true },
+      );
+      const ok = response.status >= 200 && response.status < 300;
       results.push({
         target: "edge",
-        ok: response.ok,
+        ok,
         status: response.status,
-        ...(response.ok ? {} : { error: (await response.text()).slice(0, 300) }),
+        ...(ok ? {} : { error: response.text }),
       });
     } catch (error) {
       results.push({ target: "edge", ok: false, error: errorText(error) });

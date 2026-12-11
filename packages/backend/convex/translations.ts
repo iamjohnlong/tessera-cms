@@ -10,11 +10,13 @@ import {
 import { requirePermission } from "./lib/access";
 import { authenticateToken, generateSecret } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
+import { contentGuard } from "./lib/contentRules";
 import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import { builtInConnectors } from "./lib/machineTranslation";
 import { checkRemoteUrl, RemoteFetchError } from "./lib/remoteFetch";
+import { loadSnapshot } from "./lib/snapshot";
 import {
   applyTranslations,
   exportTranslations,
@@ -166,6 +168,32 @@ export const applyImport = mutation({
 /** Rows read to count the memory per pair of locales. */
 const MAX_COUNTED = 5000;
 
+/**
+ * Which memory rows the caller may see: every row without content rules or field access limits;
+ * with them, only rows whose model and top-level field they may read here, in both locales.
+ * Rows that don't say where they came from (remembered before that was recorded) stay hidden
+ * from restricted roles.
+ */
+async function visibleMemory(
+  ctx: QueryCtx,
+  environment: Doc<"environments">,
+  userId: string,
+): Promise<(row: Doc<"translationMemory">) => boolean> {
+  const guard = await contentGuard(ctx, { environment, principal: { kind: "user", userId } });
+  if (!guard.restricted) return () => true;
+  return (row) => {
+    const model = guard.snapshot?.models.find((candidate) => candidate.id === row.modelId);
+    const field = model?.fields.find((candidate) => candidate.id === row.fieldId);
+    return (
+      !!model &&
+      !!field &&
+      guard.fields(model.id)[field.apiId] !== "hidden" &&
+      guard.allows("read", { modelId: model.id, locale: row.sourceLocale }) &&
+      guard.allows("read", { modelId: model.id, locale: row.targetLocale })
+    );
+  };
+}
+
 /** How big the project's translation memory is, per pair of locales. */
 export const memoryStats = query({
   args: { environmentId: v.id("environments") },
@@ -178,13 +206,14 @@ export const memoryStats = query({
   }),
   handler: async (ctx, { environmentId }) => {
     const environment = await loadEnvironment(ctx, environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
+    const visible = await visibleMemory(ctx, environment, userId);
     const rows = await ctx.db
       .query("translationMemory")
       .withIndex("by_project", (q) => q.eq("projectId", environment.projectId))
       .take(MAX_COUNTED + 1);
     const counts = new Map<string, number>();
-    for (const row of rows.slice(0, MAX_COUNTED)) {
+    for (const row of rows.slice(0, MAX_COUNTED).filter(visible)) {
       const key = `${row.sourceLocale}\n${row.targetLocale}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -203,7 +232,8 @@ export const memory = query({
   args: { environmentId: v.id("environments"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { environmentId, paginationOpts }) => {
     const environment = await loadEnvironment(ctx, environmentId);
-    await requirePermission(ctx, environment.projectId, "content:read");
+    const { userId } = await requirePermission(ctx, environment.projectId, "content:read");
+    const visible = await visibleMemory(ctx, environment, userId);
     const page = await ctx.db
       .query("translationMemory")
       .withIndex("by_project", (q) => q.eq("projectId", environment.projectId))
@@ -211,7 +241,8 @@ export const memory = query({
       .paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 100) });
     return {
       ...page,
-      page: page.page.map((row) => ({
+      // A restricted role's page can come back short; the cursor still moves on.
+      page: page.page.filter(visible).map((row) => ({
         _id: row._id,
         sourceLocale: row.sourceLocale,
         targetLocale: row.targetLocale,
@@ -282,7 +313,13 @@ export const deleteMemoryRow = mutation({
   },
 });
 
-const textPairV = v.object({ type: v.string(), source: v.any(), target: v.any() });
+const textPairV = v.object({
+  type: v.string(),
+  source: v.any(),
+  target: v.any(),
+  /** The entry's top-level field (apiId) the text belongs to. */
+  field: v.optional(v.string()),
+});
 
 /**
  * Remembers translations a person accepted (translate-from-locale's review): each text's
@@ -294,6 +331,8 @@ export const rememberApproved = mutation({
     sourceLocale: v.string(),
     targetLocale: v.string(),
     texts: v.array(textPairV),
+    /** The entry translated; recorded with each segment so content limits apply to it. */
+    entryId: v.optional(v.id("entries")),
   },
   returns: v.number(),
   handler: async (ctx, args) => {
@@ -304,6 +343,19 @@ export const rememberApproved = mutation({
       fail("VALIDATION_FAILED", "Use locales of this environment");
     }
     if (args.texts.length > 200) fail("VALIDATION_FAILED", "Remember at most 200 texts at once");
+    const entry = args.entryId ? await ctx.db.get(args.entryId) : null;
+    if (args.entryId && entry?.environmentId !== environment._id) {
+      fail("NOT_FOUND", "Entry not found");
+    }
+    const model = entry
+      ? (await loadSnapshot(ctx, environment._id)).models.find((m) => m.id === entry.modelId)
+      : undefined;
+    const fromOf = (apiId: string | undefined) => {
+      const field = model?.fields.find((candidate) => candidate.apiId === apiId);
+      return model && field && entry
+        ? { modelId: model.id, fieldId: field.id, entryId: entry._id }
+        : undefined;
+    };
     return await rememberSegments(
       ctx,
       {
@@ -313,7 +365,10 @@ export const rememberApproved = mutation({
         userId,
         origin: "approved",
       },
-      args.texts.flatMap((text) => segmentPairs(text.type, text.source, text.target)),
+      args.texts.flatMap((text) => {
+        const from = fromOf(text.field);
+        return segmentPairs(text.type, text.source, text.target).map((pair) => ({ ...pair, from }));
+      }),
     );
   },
 });

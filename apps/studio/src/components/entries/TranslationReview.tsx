@@ -372,12 +372,14 @@ function ReviewBody(
                       type: typeof part.source === "string" ? "text" : "richText",
                       source: part.source,
                       target: part.suggestion,
+                      field: result.apiId,
                     }))
                 : [
                     {
                       type: fieldOf(result.apiId)?.type ?? "text",
                       source: result.source,
                       target: result.suggestion,
+                      field: result.apiId,
                     },
                   ],
             );
@@ -387,6 +389,7 @@ function ReviewBody(
                 sourceLocale: props.sourceLocale,
                 targetLocale: props.targetLocale,
                 texts: texts.slice(0, 200),
+                entryId: props.entryId,
               }).catch((cause: unknown) =>
                 toast(t("translationReview.theTranslationsWerentRemembered"), {
                   description: toAppError(cause).message,

@@ -58,11 +58,25 @@ export async function memoryMatches(
   return found;
 }
 
-/** Adds or updates pairs of segments (source tokens → target tokens). Returns how many. */
+/** Where a remembered pair came from (a top-level field of a model, and the entry when known). */
+export interface MemorySource {
+  modelId: string;
+  fieldId: string;
+  entryId?: Id<"entries"> | undefined;
+}
+
+/**
+ * Adds or updates pairs of segments (source tokens → target tokens). Returns how many. A pair
+ * without `from` is visible only to roles without content limits (convex/translations.ts).
+ */
 export async function rememberSegments(
   ctx: MutationCtx,
   locales: MemoryLocales & { userId: string; origin: "import" | "approved" },
-  pairs: readonly { source: readonly InlineToken[]; target: readonly InlineToken[] }[],
+  pairs: readonly {
+    source: readonly InlineToken[];
+    target: readonly InlineToken[];
+    from?: MemorySource | undefined;
+  }[],
 ): Promise<number> {
   let count = 0;
   const now = Date.now();
@@ -112,6 +126,10 @@ export async function rememberSegments(
       origin: locales.origin,
       updatedBy: locales.userId,
       updatedAt: now,
+      // Replaced (or cleared) with each translation: the row says where its latest came from.
+      modelId: pair.from?.modelId,
+      fieldId: pair.from?.fieldId,
+      entryId: pair.from?.entryId,
     };
     if (row) await ctx.db.patch(row._id, values);
     else {

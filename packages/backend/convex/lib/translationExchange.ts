@@ -641,7 +641,9 @@ export async function applyTranslations(
         },
         unit.segmented.segments.flatMap((segment) => {
           const translated = unit.targets?.get(segment.id);
-          return translated ? [{ source: segment.source, target: translated }] : [];
+          if (!translated || !unit.ref) return [];
+          const from = { modelId: model.id, fieldId: unit.ref.field.id, entryId: entry._id };
+          return [{ source: segment.source, target: translated, from }];
         }),
       );
     }

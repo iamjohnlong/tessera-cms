@@ -44,6 +44,7 @@ export function algolia(connection: EngineConnection): SearchEngine {
   };
   const call = (host: string, method: string, path: string, body?: unknown, accept?: number[]) =>
     engineRequest(
+      connection.outbound,
       `${host}${path}`,
       { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
       accept,

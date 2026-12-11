@@ -1,10 +1,16 @@
+import { internal } from "../_generated/api";
+import type { ActionCtx } from "../_generated/server";
+
 /**
- * Fetching from remote sources safely (docs/REMOTE-CONTENT.md, "Security"): only http(s), no
- * private, loopback or link-local addresses (unless `TESSERA_REMOTE_ALLOW_PRIVATE=1`, for local
- * development), redirects followed by hand and checked the same way, a timeout, and a cap on the
- * response size. Host names are checked as written: a public name that resolves to a private
- * address (DNS rebinding) isn't caught here, so run the deployment where private networks are
- * firewalled from it.
+ * Outbound requests to addresses someone typed (docs/SECURITY.md, "Outbound requests"): only
+ * http(s); no private, loopback, link-local, carrier-grade NAT, unique-local, multicast or NAT64
+ * addresses (unless `TESSERA_REMOTE_ALLOW_PRIVATE=1`, for local development); redirects followed
+ * by hand and checked the same way; a timeout; and a cap on the response size.
+ *
+ * Host names are checked against the addresses they resolve to, and the connection goes to the
+ * address that was checked (so a second lookup can't answer differently: DNS rebinding). The
+ * default Convex runtime can't resolve names, so the request itself runs in a Node action
+ * (convex/outbound.ts); `safeFetch` is how any action calls it.
  */
 
 export class RemoteFetchError extends Error {
@@ -15,8 +21,6 @@ export class RemoteFetchError extends Error {
     super(message);
   }
 }
-
-const MAX_REDIRECTS = 3;
 
 /** Whether private targets are allowed (local development against a mock server). */
 export const allowPrivateTargets = () => process.env.TESSERA_REMOTE_ALLOW_PRIVATE === "1";
@@ -54,7 +58,62 @@ function ipv4Number(host: string): number | undefined {
 const privateIpv4 = (address: number) =>
   PRIVATE_V4.some(([network, bits]) => address >= network && address < network + 2 ** (32 - bits));
 
-/** Why a host name may not be fetched, or undefined when it may. */
+/** An IPv6 address as its 8 16-bit groups (a trailing dotted IPv4 included), or undefined. */
+function ipv6Groups(host: string): number[] | undefined {
+  let text = host.replace(/%.*$/, "");
+  const dotted = /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(text);
+  if (dotted?.[1] && dotted[2]) {
+    const v4 = ipv4Number(dotted[2]);
+    if (v4 === undefined) return undefined;
+    text = `${dotted[1]}${Math.floor(v4 / 65536).toString(16)}:${(v4 % 65536).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return undefined;
+  const parse = (part: string) =>
+    part === ""
+      ? []
+      : part
+          .split(":")
+          .map((group) =>
+            /^[0-9a-f]{1,4}$/i.test(group) ? Number.parseInt(group, 16) : Number.NaN,
+          );
+  const head = parse(halves[0] ?? "");
+  const tail = halves.length === 2 ? parse(halves[1] ?? "") : [];
+  if ([...head, ...tail].some(Number.isNaN)) return undefined;
+  if (halves.length === 1) return head.length === 8 ? head : undefined;
+  const fill = 8 - head.length - tail.length;
+  return fill < 1 ? undefined : [...head, ...new Array<number>(fill).fill(0), ...tail];
+}
+
+function privateIpv6(groups: number[]): boolean {
+  const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0, g6 = 0, g7 = 0] = groups;
+  const embedded = (high: number, low: number) => privateIpv4(high * 65536 + low);
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0) {
+    // ::, ::1, IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible (::a.b.c.d) addresses.
+    if (g5 === 0xffff || g5 === 0) return (g5 === 0 && g6 === 0 && g7 <= 1) || embedded(g6, g7);
+  }
+  return (
+    (g0 === 0x64 && g1 === 0xff9b) || // 64:ff9b::/96 and 64:ff9b:1::/48 NAT64
+    (g0 === 0x100 && g1 === 0 && g2 === 0 && g3 === 0) || // 100::/64 discard
+    (g0 === 0x2002 && embedded(g1, g2)) || // 6to4 around a private IPv4
+    (g0 & 0xfe00) === 0xfc00 || // fc00::/7 unique local
+    (g0 & 0xffc0) === 0xfe80 || // fe80::/10 link-local
+    (g0 & 0xffc0) === 0xfec0 || // fec0::/10 site-local (deprecated)
+    (g0 & 0xff00) === 0xff00 // ff00::/8 multicast
+  );
+}
+
+/** Whether `host` is an IP address rather than a name. */
+export function isIpLiteral(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  return ipv4Number(host) !== undefined || ipv6Groups(host) !== undefined;
+}
+
+/**
+ * Why a host may not be fetched, or undefined when it may. Takes a URL's host name or an
+ * address a name resolved to; a name that isn't obviously local passes here and is checked
+ * again once resolved (convex/outbound.ts).
+ */
 export function blockedHostReason(hostname: string): string | undefined {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (host === "localhost" || PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
@@ -63,20 +122,8 @@ export function blockedHostReason(hostname: string): string | undefined {
   const v4 = ipv4Number(host);
   if (v4 !== undefined) return privateIpv4(v4) ? `${host} is a private address` : undefined;
   if (host.includes(":")) {
-    // IPv4-mapped (`::ffff:7f00:1`, as URL normalizes `::ffff:127.0.0.1`) checks the IPv4 part.
-    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
-    if (mapped?.[1] && mapped[2]) {
-      const address = Number.parseInt(mapped[1], 16) * 65536 + Number.parseInt(mapped[2], 16);
-      return privateIpv4(address) ? `${host} is a private address` : undefined;
-    }
-    const first = Number.parseInt(host.split(":")[0] || "0", 16);
-    const isPrivate =
-      host === "::" ||
-      host === "::1" ||
-      (first & 0xfe00) === 0xfc00 || // fc00::/7 unique local
-      (first & 0xffc0) === 0xfe80 || // fe80::/10 link-local
-      (first & 0xff00) === 0xff00; // ff00::/8 multicast
-    return isPrivate ? `${host} is a private address` : undefined;
+    const groups = ipv6Groups(host);
+    return !groups || privateIpv6(groups) ? `${host} is a private address` : undefined;
   }
   return undefined;
 }
@@ -96,113 +143,61 @@ export function checkRemoteUrl(text: string): URL {
     throw new RemoteFetchError("REMOTE_URL_REFUSED", "Put credentials in a header, not in the URL");
   }
   const reason = allowPrivateTargets() ? undefined : blockedHostReason(url.hostname);
-  if (reason) {
-    throw new RemoteFetchError(
-      "REMOTE_URL_REFUSED",
-      `Refused: ${reason}. Set TESSERA_REMOTE_ALLOW_PRIVATE=1 on the deployment for local development`,
-    );
-  }
+  if (reason) throw refused(reason);
   return url;
 }
+
+export const refused = (reason: string) =>
+  new RemoteFetchError(
+    "REMOTE_URL_REFUSED",
+    `Refused: ${reason}. Set TESSERA_REMOTE_ALLOW_PRIVATE=1 on the deployment for local development`,
+  );
 
 export interface FetchedResponse {
   status: number;
   text: string;
   url: string;
+  contentType: string | null;
 }
 
-/** Reads at most `maxBytes` of a body; throws REMOTE_TOO_LARGE past it. */
-async function readCapped(response: Response, maxBytes: number): Promise<string> {
-  const declared = Number(response.headers.get("Content-Length") ?? "");
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    throw new RemoteFetchError("REMOTE_TOO_LARGE", `The response is over ${maxBytes} bytes`);
-  }
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      throw new RemoteFetchError("REMOTE_TOO_LARGE", `The response is over ${maxBytes} bytes`);
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
+/** What can make a guarded request: any action's ctx (HTTP actions and agent tools included). */
+export type Outbound = Pick<ActionCtx, "runAction">;
+
+export interface FetchOptions {
+  timeoutMs: number;
+  /** The largest body read; `maxResponseBytes()` by default. */
+  maxBytes?: number;
+  /** Follow redirects (at most 3, each target checked); otherwise the 3xx itself comes back. */
+  followRedirects?: boolean;
+  /** Keep the first `maxBytes` of a larger body instead of failing with REMOTE_TOO_LARGE. */
+  truncate?: boolean;
 }
 
 /**
- * Fetches `url` with the SSRF checks: redirects are followed by hand (at most 3), each target
- * checked like the first; the whole exchange times out after `timeoutMs`.
+ * Fetches `url` with the SSRF checks above, in convex/outbound.ts. Throws RemoteFetchError:
+ * REMOTE_URL_REFUSED, REMOTE_TIMEOUT, REMOTE_UNREACHABLE or REMOTE_TOO_LARGE.
  */
 export async function safeFetch(
+  ctx: Outbound,
   url: string,
   init: { method: string; headers: Record<string, string>; body?: string },
-  options: { timeoutMs: number; maxBytes?: number },
+  options: FetchOptions,
 ): Promise<FetchedResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs);
-  let target = checkRemoteUrl(url);
-  let request = init;
-  try {
-    for (let hop = 0; ; hop++) {
-      let response: Response;
-      try {
-        response = await fetch(target, {
-          method: request.method,
-          headers: request.headers,
-          ...(request.body === undefined ? {} : { body: request.body }),
-          redirect: "manual",
-          signal: controller.signal,
-        });
-      } catch (error) {
-        if (controller.signal.aborted) {
-          throw new RemoteFetchError(
-            "REMOTE_TIMEOUT",
-            `The source didn't answer within ${options.timeoutMs} ms`,
-          );
-        }
-        throw new RemoteFetchError(
-          "REMOTE_UNREACHABLE",
-          `Couldn't reach the source: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-      const location = response.headers.get("Location");
-      if (response.status >= 300 && response.status < 400 && location) {
-        if (hop >= MAX_REDIRECTS) {
-          throw new RemoteFetchError("REMOTE_UNREACHABLE", "Too many redirects");
-        }
-        await response.body?.cancel();
-        target = checkRemoteUrl(new URL(location, target).toString());
-        // 303 (and 301/302 for POST, as browsers do) turn into a GET without a body.
-        if (response.status === 303 || (request.method === "POST" && response.status < 307)) {
-          const { body: _body, ...rest } = request;
-          request = { ...rest, method: "GET" };
-        }
-        continue;
-      }
-      const text = await readCapped(response, options.maxBytes ?? maxResponseBytes());
-      return { status: response.status, text, url: target.toString() };
-    }
-  } catch (error) {
-    if (error instanceof RemoteFetchError) throw error;
-    if (controller.signal.aborted) {
-      throw new RemoteFetchError(
-        "REMOTE_TIMEOUT",
-        `The source didn't answer within ${options.timeoutMs} ms`,
-      );
-    }
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
+  const result = await ctx.runAction(internal.outbound.request, {
+    url,
+    method: init.method,
+    headers: Object.entries(init.headers).map(([name, value]) => ({ name, value })),
+    ...(init.body === undefined ? {} : { body: init.body }),
+    timeoutMs: options.timeoutMs,
+    maxBytes: options.maxBytes ?? maxResponseBytes(),
+    followRedirects: options.followRedirects ?? true,
+    truncate: options.truncate ?? false,
+  });
+  if (!result.ok) throw new RemoteFetchError(result.code, result.message);
+  return {
+    status: result.status,
+    text: result.text,
+    url: result.url,
+    contentType: result.contentType,
+  };
 }

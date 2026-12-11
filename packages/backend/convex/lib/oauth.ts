@@ -1,4 +1,5 @@
 import type { Permission } from "@tessera/core";
+import { type FetchedResponse, type Outbound, RemoteFetchError, safeFetch } from "./remoteFetch";
 
 /**
  * OAuth for the MCP server (AI-04, docs/MCP.md), per the MCP authorization spec (2026-07-28):
@@ -280,24 +281,32 @@ const MAX_METADATA_BYTES = 16 * 1024;
 
 /**
  * Fetches and checks a client ID metadata document: its `client_id` must be its own URL. The
- * URL is the client's to choose, so only https is fetched, without redirects, with a timeout
- * and a size cap.
+ * URL is the client's to choose, so only https is fetched, through the SSRF guard
+ * (lib/remoteFetch.ts), without redirects, with a timeout and a size cap.
  */
-export async function fetchClientMetadata(clientId: string): Promise<ClientMetadata> {
+export async function fetchClientMetadata(
+  ctx: Outbound,
+  clientId: string,
+): Promise<ClientMetadata> {
   if (!isMetadataClientId(clientId)) throw new Error("The client id isn't an https URL");
-  let response: Response;
+  let response: FetchedResponse;
   try {
-    response = await fetch(clientId, {
-      redirect: "error",
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(5_000),
-    });
-  } catch {
+    response = await safeFetch(
+      ctx,
+      clientId,
+      { method: "GET", headers: { Accept: "application/json" } },
+      { timeoutMs: 5_000, maxBytes: MAX_METADATA_BYTES, followRedirects: false },
+    );
+  } catch (error) {
+    if (error instanceof RemoteFetchError && error.code === "REMOTE_TOO_LARGE") {
+      throw new Error("The client's metadata is too large");
+    }
     throw new Error("The client's metadata document couldn't be fetched");
   }
-  if (!response.ok) throw new Error(`The client's metadata document answered ${response.status}`);
-  const text = await response.text();
-  if (text.length > MAX_METADATA_BYTES) throw new Error("The client's metadata is too large");
+  if (response.status !== 200) {
+    throw new Error(`The client's metadata document answered ${response.status}`);
+  }
+  const { text } = response;
   let body: unknown;
   try {
     body = JSON.parse(text);

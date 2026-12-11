@@ -8,6 +8,7 @@ import {
   postModel,
   type SessionClient,
   setupProject,
+  signUp,
 } from "../test/setup";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -288,6 +289,139 @@ describe("MCP OAuth", () => {
     expect(
       await errorCode(authorize(viewer, { clientId, environmentId, scope: "content:write" })),
     ).toBe("FORBIDDEN");
+  });
+
+  it("refresh follows the person's current custom role", async () => {
+    const t = newBackend();
+    const { owner, environmentId, projectId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    const role = (name: string, fieldId: string) =>
+      owner.mutation(api.roles.create, {
+        projectId,
+        name,
+        permissions: ["content:read"],
+        fieldAccess: [{ modelId: postModel.id, fieldId, access: "hidden" }],
+      });
+    const wide = await role("Wide", "fld_slug");
+    const narrow = await role("Narrow", "fld_title");
+    const member = await addMember(t, projectId, "rita", "viewer");
+    const setRole = (roleId: Id<"roles">) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db
+          .query("projectMembers")
+          .withIndex("by_project_user", (q) =>
+            q.eq("projectId", projectId).eq("userId", member.userId),
+          )
+          .unique();
+        if (row) await ctx.db.patch(row._id, { roleId });
+      });
+    await setRole(wide);
+    const { clientId, tokens } = await connect(t, member, environmentId, "content:read");
+    const tokenRole = () =>
+      t.run(
+        async (ctx) => (await ctx.db.query("apiTokens").collect()).find((row) => row.oauth)?.roleId,
+      );
+    expect(await tokenRole()).toBe(wide);
+
+    let refreshToken: string = tokens.refresh_token;
+    const refresh = async () => {
+      const renewed = await exchange(t, {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      });
+      expect(renewed.status).toBe(200);
+      refreshToken = renewed.body.refresh_token;
+    };
+    await setRole(narrow);
+    await refresh();
+    expect(await tokenRole()).toBe(narrow);
+    // A system role doesn't restrict: the token follows no custom role any more.
+    const viewer = await t.run(async (ctx) =>
+      ctx.db
+        .query("roles")
+        .withIndex("by_project_key", (q) => q.eq("projectId", projectId).eq("key", "viewer"))
+        .unique(),
+    );
+    if (!viewer) throw new Error("no viewer role");
+    await setRole(viewer._id);
+    await refresh();
+    // (`t.run` hands back an absent value as null.)
+    expect(await tokenRole()).toBeNull();
+  });
+
+  it("revokes the grant when a rotated-away refresh token comes back", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    const { clientId, tokens, mcp } = await connect(t, owner, environmentId, "content:read");
+    const refresh = (refreshToken: string) =>
+      exchange(t, {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      });
+    // Someone with a copy refreshes first; the stolen chain keeps going.
+    const stolen = await refresh(tokens.refresh_token);
+    expect(stolen.status).toBe(200);
+    const again = await refresh(stolen.body.refresh_token);
+    expect(again.status).toBe(200);
+    // The legitimate client presents its (now retired) token: the whole grant ends.
+    const reused = await refresh(tokens.refresh_token);
+    expect(reused.body.error).toBe("invalid_grant");
+    expect((await refresh(again.body.refresh_token)).body.error).toBe("invalid_grant");
+    expect((await mcp("tools/list", undefined, again.body.access_token)).status).toBe(401);
+    expect(await owner.query(api.oauth.myGrants, {})).toHaveLength(0);
+  });
+
+  it("cuts a deactivated admin off: refresh fails, OAuth and API tokens stop working", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [{ op: "createModel", model: postModel }]);
+    const admin = await signUp(t, "ada");
+    await admin.mutation(api.instance.ensureMember, {});
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("instanceMembers")
+        .withIndex("by_user", (q) => q.eq("userId", admin.userId))
+        .unique();
+      if (row) await ctx.db.patch(row._id, { role: "admin" });
+    });
+    const { clientId, tokens, access, mcp } = await connect(
+      t,
+      admin,
+      environmentId,
+      "schema:write",
+    );
+    const { token } = await admin.mutation(api.apiTokens.create, {
+      environmentId,
+      name: "Ada's server",
+      permissions: ["content:read"],
+      stages: ["PUBLISHED"],
+    });
+    const rest = (secret: string) =>
+      t.fetch("/rest/v1/posts", { headers: { Authorization: `Bearer ${secret}` } });
+    expect((await rest(token)).status).toBe(200);
+
+    await owner.mutation(api.organization.deactivate, { userId: admin.userId });
+    const refreshed = await exchange(t, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: clientId,
+    });
+    expect(refreshed.body.error).toBe("invalid_grant");
+    expect((await mcp("tools/list", undefined, access)).status).toBe(401);
+    expect((await rest(token)).status).toBe(401);
+    // One audit entry per revoked token, so admins see what stopped working.
+    const revocations = await t.run(async (ctx) =>
+      (await ctx.db.query("auditLog").collect()).filter((row) => row.action === "token.revoke"),
+    );
+    expect(revocations.map((row) => row.details)).toEqual(
+      expect.arrayContaining([
+        { name: "Ada's server", reason: "user.deactivate" },
+        expect.objectContaining({ reason: "user.deactivate" }),
+      ]),
+    );
+    expect(revocations).toHaveLength(2);
   });
 
   it("works releases as the client, audited as its token", async () => {

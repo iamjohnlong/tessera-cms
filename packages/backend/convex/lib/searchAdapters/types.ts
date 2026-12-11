@@ -1,4 +1,4 @@
-import { type FetchedResponse, RemoteFetchError, safeFetch } from "../remoteFetch";
+import { type FetchedResponse, type Outbound, RemoteFetchError, safeFetch } from "../remoteFetch";
 
 /**
  * External search engines (SRCH-03, docs/SEARCH.md): one interface over Meilisearch, Typesense
@@ -87,6 +87,8 @@ export interface EngineConnection {
   /** Algolia's application id. */
   appId?: string | undefined;
   apiKey: string;
+  /** What makes the guarded requests: the calling action's ctx (lib/remoteFetch.ts). */
+  outbound: Outbound;
 }
 
 /** An engine answered with an error, or couldn't be reached. */
@@ -113,13 +115,17 @@ export interface EngineResponse {
  * status is in `accept` (e.g. 404 for "no such index").
  */
 export async function engineRequest(
+  outbound: Outbound,
   url: string,
   init: { method: string; headers: Record<string, string>; body?: string },
   accept: readonly number[] = [],
 ): Promise<EngineResponse> {
   let response: FetchedResponse;
   try {
-    response = await safeFetch(url, init, { timeoutMs: TIMEOUT_MS, maxBytes: MAX_RESPONSE_BYTES });
+    response = await safeFetch(outbound, url, init, {
+      timeoutMs: TIMEOUT_MS,
+      maxBytes: MAX_RESPONSE_BYTES,
+    });
   } catch (error) {
     if (error instanceof RemoteFetchError) throw new SearchEngineError(error.message);
     throw error;

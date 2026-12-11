@@ -619,7 +619,7 @@ export const processBatch = internalAction({
     for (const entry of batch.entries) {
       const entryId = entry.id;
       try {
-        results.push({ entryId, drafts: await runAgentOnEntry(context, ask, entry, links) });
+        results.push({ entryId, drafts: await runAgentOnEntry(context, ask, entry, links, ctx) });
       } catch (error) {
         const info = errorInfo(error);
         if (

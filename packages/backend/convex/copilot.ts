@@ -186,7 +186,7 @@ const serverTools = {
       });
       if ("error" in live) return live;
       try {
-        return await inferFromUrl(input.url, live, input.name);
+        return await inferFromUrl(ctx, input.url, live, input.name);
       } catch (error) {
         return { error: messageOf(error) };
       }
@@ -214,7 +214,7 @@ const serverTools = {
       let text: string;
       try {
         text = input.url
-          ? (await fetchText(input.url)).text
+          ? (await fetchText(ctx, input.url)).text
           : exportIn(lastUserText(options.messages));
       } catch (error) {
         return { error: messageOf(error) };

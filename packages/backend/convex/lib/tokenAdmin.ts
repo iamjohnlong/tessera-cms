@@ -211,6 +211,7 @@ export async function revokeApiToken(
   ctx: MutationCtx,
   admin: TokenAdmin,
   token: Doc<"apiTokens">,
+  reason?: string,
 ): Promise<void> {
   await ctx.db.delete(token._id);
   await audit(ctx, {
@@ -220,7 +221,7 @@ export async function revokeApiToken(
     action: "token.revoke",
     targetType: "apiToken",
     targetId: token._id,
-    details: { name: token.name },
+    details: reason === undefined ? { name: token.name } : { name: token.name, reason },
   });
   // CDN purges (lib/delivery.ts): the edge mustn't keep answering the revoked token.
   await enqueuePurge(ctx, token.environmentId, [cacheTag.token(token._id)], "token.revoke");

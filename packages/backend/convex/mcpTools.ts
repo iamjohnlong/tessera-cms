@@ -11,7 +11,7 @@ import {
 import { fetchAssetFromUrl, insertAsset, updateAsset } from "./assets";
 import { authenticateToken } from "./lib/apiTokens";
 import { folderIdByPath, folderPath, listLibraryAssets } from "./lib/assetLibrary";
-import { storedFileV, storeFile } from "./lib/assetStorage";
+import { storedFileV } from "./lib/assetStorage";
 import { assetFileUrl } from "./lib/assetUrls";
 import { audit } from "./lib/audit";
 import { tokenEnvironment } from "./lib/environments";
@@ -291,16 +291,12 @@ export const uploadFromUrl = internalAction({
       token: args.token,
       ...(args.folder ? { folder: args.folder } : {}),
     });
-    const download = await fetchAssetFromUrl(args.url);
-    // The deployment's storage: Convex, or R2 when configured (lib/assetStorage.ts).
-    const file = await storeFile(ctx, new Uint8Array(download.body), {
-      fileName: download.fileName,
-      contentType: download.contentType,
-    });
+    // Through the SSRF guard, into the deployment's storage (Convex, or R2 when configured).
+    const { file, fileName } = await fetchAssetFromUrl(ctx, args.url);
     return await ctx.runMutation(internal.mcpTools.insertUploaded, {
       token: args.token,
       file,
-      fileName: download.fileName,
+      fileName,
       ...(folderId ? { folderId } : {}),
     });
   },

@@ -18,6 +18,7 @@ import {
 } from "./lib/apiTokens";
 import { audit } from "./lib/audit";
 import { requireUserId } from "./lib/auth";
+import { restrictingRoleId } from "./lib/contentRules";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import {
@@ -155,7 +156,7 @@ export const describeClient = action({
       const cached = await ctx.runQuery(internal.oauth.clientById, { clientId });
       if (!cached?.fetchedAt || cached.fetchedAt < Date.now() - CLIENT_METADATA_TTL_MS) {
         try {
-          const metadata = await fetchClientMetadata(clientId);
+          const metadata = await fetchClientMetadata(ctx, clientId);
           await ctx.runMutation(internal.oauth.cacheClient, { clientId, ...metadata });
         } catch (cause) {
           fail("VALIDATION_FAILED", cause instanceof Error ? cause.message : String(cause));
@@ -372,9 +373,14 @@ async function grantPermissions(
   return { held, granted: level.permissions.filter((permission) => held.includes(permission)) };
 }
 
-/** A new refresh token for a grant: the secret, and what the row stores of it. */
-async function newRefreshToken() {
-  const secret = generateSecret(REFRESH_PREFIX);
+/**
+ * A new refresh token for a grant: the secret, and what the row stores of it. A rotation keeps
+ * the grant's lookup prefix (the rest stays 216 random bits), so a retired token still finds its
+ * row and its reuse is caught.
+ */
+async function newRefreshToken(lookupPrefix?: string) {
+  const fresh = generateSecret(REFRESH_PREFIX);
+  const secret = lookupPrefix ? lookupPrefix + fresh.slice(lookupPrefix.length) : fresh;
   return {
     secret,
     refreshPrefix: secret.slice(0, REFRESH_LOOKUP_LENGTH),
@@ -487,7 +493,13 @@ const messageOf = (error: ConvexError<Value>) =>
     ? String(error.data.message)
     : "Not allowed";
 
-/** The OAuth token row a refresh token belongs to, while the grant lasts. */
+/** Retired refresh token hashes kept per grant, to catch their reuse. */
+const RETIRED_REFRESH_KEPT = 5;
+
+/**
+ * The OAuth token row a refresh token belongs to, while the grant lasts. `reused`: the token is
+ * one the grant already rotated away from.
+ */
 async function grantOfRefresh(ctx: QueryCtx, secret: string) {
   if (!secret.startsWith(REFRESH_PREFIX)) return null;
   const candidates = await ctx.db
@@ -497,22 +509,38 @@ async function grantOfRefresh(ctx: QueryCtx, secret: string) {
     )
     .take(10);
   const hash = await hashToken(secret);
-  const token = candidates.find((candidate) => candidate.oauth?.refreshHash === hash);
-  return token?.oauth && token.oauth.refreshExpiresAt > Date.now()
-    ? { token, grant: token.oauth }
-    : null;
+  for (const token of candidates) {
+    const grant = token.oauth;
+    if (!grant || grant.refreshExpiresAt <= Date.now()) continue;
+    if (grant.refreshHash === hash) return { token, grant, reused: false };
+    if (grant.retiredRefreshHashes?.includes(hash)) return { token, grant, reused: true };
+  }
+  return null;
 }
 
 /**
  * `grant_type=refresh_token`: a new access token and a new refresh token (the old one stops
- * working), with the person's permissions as they are now. A grant whose person lost access
- * ends here.
+ * working), with the person's permissions and custom role as they are now. A grant whose person
+ * lost access ends here, and so does one whose retired refresh token comes back (a copy of it
+ * is in someone else's hands).
  */
 export const refresh = internalMutation({
   args: { refreshToken: v.string(), clientId: v.string() },
   returns: oauthResponseV,
   handler: async (ctx, args): Promise<OAuthResponse> => {
     const found = await grantOfRefresh(ctx, args.refreshToken);
+    if (found?.reused) {
+      await revokeApiToken(
+        ctx,
+        { kind: "token", token: found.token },
+        found.token,
+        "refresh.reuse",
+      );
+      return oauthError(
+        "invalid_grant",
+        "The refresh token was already used; the grant is revoked",
+      );
+    }
     if (!found || found.grant.clientId !== args.clientId) {
       return oauthError("invalid_grant", "The refresh token is invalid or has expired");
     }
@@ -523,17 +551,23 @@ export const refresh = internalMutation({
       return oauthError("invalid_grant", "The person who approved this can't access it any more");
     }
     const secret = generateSecret(TOKEN_PREFIX);
-    const next = await newRefreshToken();
+    const next = await newRefreshToken(grant.refreshPrefix);
     await ctx.db.patch(token._id, {
       prefix: secret.slice(0, TOKEN_LOOKUP_LENGTH),
       hash: await hashToken(secret),
       expiresAt: Date.now() + ACCESS_TOKEN_TTL_MS,
       permissions: now.granted,
+      // The custom role the person holds now; none once they aren't restricted.
+      roleId: await restrictingRoleId(ctx, token.projectId, grant.userId),
       oauth: {
         ...grant,
         refreshPrefix: next.refreshPrefix,
         refreshHash: next.refreshHash,
         refreshExpiresAt: next.refreshExpiresAt,
+        retiredRefreshHashes: [grant.refreshHash, ...(grant.retiredRefreshHashes ?? [])].slice(
+          0,
+          RETIRED_REFRESH_KEPT,
+        ),
       },
     });
     return { status: 200, body: tokenBody(secret, next.secret, grant.scope) };

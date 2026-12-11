@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
   changeSchema,
+  directOutbound,
   errorCode,
   field,
   newBackend,
@@ -120,6 +121,7 @@ describe("search adapters", () => {
     const index = searchEngine("meilisearch", {
       url: "https://search.example.com/",
       apiKey: "admin-key",
+      outbound: directOutbound,
     }).index("posts_ja");
     await index.configure(SETTINGS);
     await index.upsert([DOCUMENT]);
@@ -203,6 +205,7 @@ describe("search adapters", () => {
     const index = searchEngine("meilisearch", {
       url: "https://search.example.com",
       apiKey: "k",
+      outbound: directOutbound,
     }).index("posts");
     await index.configure({ ...SETTINGS, language: null });
     await expect(index.upsert([DOCUMENT])).rejects.toThrow("bad id");
@@ -230,6 +233,7 @@ describe("search adapters", () => {
     const index = searchEngine("typesense", {
       url: "https://search.example.com",
       apiKey: "ts-key",
+      outbound: directOutbound,
     }).index("posts");
     await index.configure(SETTINGS);
     await index.upsert([DOCUMENT]);
@@ -308,6 +312,7 @@ describe("search adapters", () => {
     const index = searchEngine("typesense", {
       url: "https://search.example.com",
       apiKey: "k",
+      outbound: directOutbound,
     }).index("posts");
     await index.configure({ ...SETTINGS, language: null });
     const patch = received.find((request) => request.method === "PATCH");
@@ -328,9 +333,11 @@ describe("search adapters", () => {
         ? { body: { hits: [{ ...DOCUMENT, objectID: DOCUMENT.id }], nbHits: 1, facets: {} } }
         : { body: { taskID: 1 } },
     );
-    const index = searchEngine("algolia", { appId: "ABC123", apiKey: "algolia-key" }).index(
-      "posts",
-    );
+    const index = searchEngine("algolia", {
+      appId: "ABC123",
+      apiKey: "algolia-key",
+      outbound: directOutbound,
+    }).index("posts");
     await index.configure(SETTINGS);
     await index.upsert([DOCUMENT]);
     await index.delete(["e2_PUBLISHED_ja"]);
@@ -377,7 +384,11 @@ describe("search adapters", () => {
 
   it("refuses private engine addresses unless TESSERA_REMOTE_ALLOW_PRIVATE is set", async () => {
     stubFetch(() => ({ body: { taskUid: 1 } }));
-    const local = searchEngine("meilisearch", { url: "http://localhost:7700", apiKey: "k" });
+    const local = searchEngine("meilisearch", {
+      url: "http://localhost:7700",
+      apiKey: "k",
+      outbound: directOutbound,
+    });
     await expect(local.index("posts").clear()).rejects.toThrow("local name");
     vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
     stubFetch((request) =>

@@ -827,6 +827,7 @@ export const run = internalAction({
           url: connection.url,
           appId: connection.appId,
           apiKey: await openSecret(connection.apiKey, API_KEY_PURPOSE),
+          outbound: ctx,
         });
         let committed: boolean;
         if (batch.kind === "configure") {

@@ -74,6 +74,7 @@ export function typesense(connection: EngineConnection): SearchEngine {
   const headers = { "X-TYPESENSE-API-KEY": connection.apiKey, "Content-Type": "application/json" };
   const call = (method: string, path: string, body?: string, accept?: number[]) =>
     engineRequest(
+      connection.outbound,
       `${base}${path}`,
       { method, headers, ...(body === undefined ? {} : { body }) },
       accept,

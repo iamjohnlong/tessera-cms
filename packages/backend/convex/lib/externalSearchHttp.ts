@@ -76,6 +76,7 @@ export async function searchProxy(
       url: connection.url,
       appId: connection.appId,
       apiKey: await openSecret(connection.apiKey, SEARCH_KEY_PURPOSE),
+      outbound: ctx,
     });
     const result = await engine.index(target.index).search({
       q,

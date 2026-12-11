@@ -19,6 +19,10 @@ export function requireAll(access: Access, permissions: readonly string[], actio
 
 export type InstanceRole = Doc<"instanceMembers">["role"];
 
+/**
+ * The user's instance role; null when they aren't an instance member or were deactivated
+ * (lib/directory.ts `deactivateUser`): a deactivated owner or admin holds nothing.
+ */
 export async function getInstanceRole(
   ctx: QueryCtx | MutationCtx,
   userId: string,
@@ -27,7 +31,7 @@ export async function getInstanceRole(
     .query("instanceMembers")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .unique();
-  return member?.role ?? null;
+  return member && member.deactivatedAt === undefined ? member.role : null;
 }
 
 export interface Access {
@@ -58,16 +62,21 @@ export async function requirePermission(
 }
 
 /**
- * What `userId` may do in a project, or null when they aren't a member. For work that runs on a
- * person's behalf without their session, like an agent's scheduled turn.
+ * What `userId` may do in a project, or null when they aren't a member or were deactivated. For
+ * work that runs on a person's behalf without their session, like an agent's scheduled turn: a
+ * deactivated person's scheduled work stops.
  */
 export async function permissionsOf(
   ctx: QueryCtx | MutationCtx,
   projectId: Id<"projects">,
   userId: string,
 ): Promise<readonly Permission[] | null> {
-  const instanceRole = await getInstanceRole(ctx, userId);
-  if (instanceRole === "owner" || instanceRole === "admin") return PERMISSIONS;
+  const instance = await ctx.db
+    .query("instanceMembers")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  if (instance?.deactivatedAt !== undefined) return null;
+  if (instance?.role === "owner" || instance?.role === "admin") return PERMISSIONS;
   const member = await ctx.db
     .query("projectMembers")
     .withIndex("by_project_user", (q) => q.eq("projectId", projectId).eq("userId", userId))

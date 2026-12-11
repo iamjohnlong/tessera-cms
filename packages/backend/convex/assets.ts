@@ -46,7 +46,6 @@ import {
   type StoredFile,
   sameRef,
   storedFileV,
-  storeFile,
 } from "./lib/assetStorage";
 import { storageBackendV } from "./lib/assetStorageSchema";
 import { keepsLocation } from "./lib/assetStorageSettings";
@@ -63,6 +62,7 @@ import { audit } from "./lib/audit";
 import { recordAssetChange } from "./lib/changes";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
+import type { Outbound } from "./lib/remoteFetch";
 import { emitWebhookEvent } from "./lib/webhooks";
 
 /**
@@ -665,12 +665,13 @@ function fileNameFromUrl(url: URL): string {
 }
 
 /**
- * Downloads a file from a public http(s) URL. Downloads are held in memory, so they're capped at
- * Convex storage's limit whatever the storage.
+ * Downloads a file from a public http(s) URL through the SSRF guard (convex/outbound.ts) into
+ * the deployment's storage. Capped at Convex storage's limit whatever the storage.
  */
 export async function fetchAssetFromUrl(
+  ctx: Outbound,
   input: string,
-): Promise<{ body: ArrayBuffer; contentType: string; fileName: string }> {
+): Promise<{ file: StoredFile; fileName: string }> {
   let url: URL;
   try {
     url = new URL(input.trim());
@@ -680,23 +681,25 @@ export async function fetchAssetFromUrl(
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     fail("VALIDATION_FAILED", "Only http and https URLs can be imported");
   }
-  let response: Response;
-  try {
-    response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30_000) });
-  } catch {
-    fail("VALIDATION_FAILED", "The file couldn't be downloaded");
+  const fileName = fileNameFromUrl(url);
+  const result = await ctx.runAction(internal.outbound.download, {
+    url: url.toString(),
+    maxBytes: CONVEX_MAX_ASSET_BYTES,
+    timeoutMs: 30_000,
+    fileName,
+  });
+  if (!result.ok) {
+    fail(
+      "VALIDATION_FAILED",
+      result.code === "REMOTE_TOO_LARGE"
+        ? `Files from a URL can be up to ${formatMb(CONVEX_MAX_ASSET_BYTES)}`
+        : result.code === "REMOTE_URL_REFUSED"
+          ? result.message
+          : `The file couldn't be downloaded: ${result.message}`,
+    );
   }
-  if (!response.ok) fail("VALIDATION_FAILED", `The server answered ${response.status}`);
-  const declared = Number(response.headers.get("content-length") ?? "0");
-  const tooLarge = `Files from a URL can be up to ${formatMb(CONVEX_MAX_ASSET_BYTES)}`;
-  if (declared > CONVEX_MAX_ASSET_BYTES) fail("VALIDATION_FAILED", tooLarge);
-  const body = await response.arrayBuffer();
-  if (body.byteLength > CONVEX_MAX_ASSET_BYTES) fail("VALIDATION_FAILED", tooLarge);
-  return {
-    body,
-    contentType: response.headers.get("content-type") ?? "application/octet-stream",
-    fileName: fileNameFromUrl(url),
-  };
+  if (!result.file) fail("VALIDATION_FAILED", `The server answered ${result.status}`);
+  return { file: result.file, fileName };
 }
 
 /** Downloads a file from a public URL into the library, in the deployment's storage. */
@@ -709,8 +712,7 @@ export const importFromUrl = action({
   returns: v.object({ assetId: v.id("assets"), duplicate: v.boolean() }),
   handler: async (ctx, args): Promise<{ assetId: Id<"assets">; duplicate: boolean }> => {
     await ctx.runQuery(internal.assets.checkUploadAccess, { environmentId: args.environmentId });
-    const { body, contentType, fileName } = await fetchAssetFromUrl(args.url);
-    const file = await storeFile(ctx, new Uint8Array(body), { fileName, contentType });
+    const { file, fileName } = await fetchAssetFromUrl(ctx, args.url);
     return await ctx.runMutation(internal.assets.createStored, {
       environmentId: args.environmentId,
       file,

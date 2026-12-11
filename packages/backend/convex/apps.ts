@@ -28,7 +28,7 @@ import { appConfigValueV, appManifestV, appScopeV } from "./lib/appsSchema";
 import { audit } from "./lib/audit";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
-import { RemoteFetchError, safeFetch } from "./lib/remoteFetch";
+import { type Outbound, RemoteFetchError, safeFetch } from "./lib/remoteFetch";
 import { loadSnapshot } from "./lib/snapshot";
 
 /**
@@ -65,10 +65,14 @@ async function installationOf(ctx: QueryCtx, installationId: Id<"appInstallation
 }
 
 /** Fetches and checks a manifest; fails with every problem found in `details.errors`. */
-async function fetchManifest(url: string): Promise<{ manifestUrl: string; manifest: AppManifest }> {
+async function fetchManifest(
+  ctx: Outbound,
+  url: string,
+): Promise<{ manifestUrl: string; manifest: AppManifest }> {
   let response: { status: number; text: string; url: string };
   try {
     response = await safeFetch(
+      ctx,
       url,
       { method: "GET", headers: { Accept: "application/json" } },
       { timeoutMs: 10_000, maxBytes: MANIFEST_MAX_BYTES },
@@ -120,7 +124,7 @@ export const previewManifest = action({
     { projectId, url },
   ): Promise<{ manifestUrl: string; manifest: AppManifest }> => {
     await ctx.runQuery(internal.apps.assertCanManage, { projectId });
-    return await fetchManifest(url.trim());
+    return await fetchManifest(ctx, url.trim());
   },
 });
 
@@ -143,7 +147,7 @@ export const install = action({
     args,
   ): Promise<{ installationId: Id<"appInstallations">; token: string }> => {
     await ctx.runQuery(internal.apps.assertCanManage, { projectId: args.projectId });
-    const { manifestUrl, manifest } = await fetchManifest(args.manifestUrl);
+    const { manifestUrl, manifest } = await fetchManifest(ctx, args.manifestUrl);
     const asked = [...manifest.permissions].sort();
     const consented = [...new Set(args.scopes)].sort();
     if (asked.join() !== consented.join()) {

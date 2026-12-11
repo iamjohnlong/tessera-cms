@@ -5,6 +5,7 @@ import {
   addMember,
   type Backend,
   changeSchema,
+  directOutbound,
   errorCode,
   field,
   newBackend,
@@ -230,7 +231,12 @@ describe("remote source settings", () => {
       ),
     );
     await expect(
-      safeFetch("https://example.com/", { method: "GET", headers: {} }, { timeoutMs: 1000 }),
+      safeFetch(
+        directOutbound,
+        "https://example.com/",
+        { method: "GET", headers: {} },
+        { timeoutMs: 1000 },
+      ),
     ).rejects.toThrow(/private address/);
 
     const t = newBackend();

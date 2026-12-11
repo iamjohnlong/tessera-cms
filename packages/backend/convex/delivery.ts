@@ -351,7 +351,7 @@ export const send = internalAction({
   handler: async (ctx, { purgeId }): Promise<null> => {
     const job: PurgeJob | null = await ctx.runMutation(internal.delivery.claim, { purgeId });
     if (!job) return null;
-    const results = await sendPurge(job);
+    const results = await sendPurge(ctx, job);
     await ctx.runMutation(internal.delivery.finish, { purgeId, results });
     return null;
   },

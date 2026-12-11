@@ -6,6 +6,7 @@ import { rolePermissions } from "./access";
 import { audit } from "./audit";
 import { requireUserId } from "./auth";
 import { fail } from "./errors";
+import { revokeApiToken } from "./tokenAdmin";
 
 /**
  * The instance directory shared by SSO, SCIM and the Organization page (docs/SSO.md):
@@ -103,7 +104,8 @@ async function revokeSessions(ctx: MutationCtx, userId: string): Promise<number>
  * Deactivates a user: no sign-in (users.onSignIn refuses), every session revoked, every
  * project membership removed (each audited in its project). The user record, group
  * memberships and history stay, so audit attribution keeps working and reactivation can
- * restore SCIM-granted access. The last active instance owner can't be deactivated.
+ * restore SCIM-granted access, but not the API tokens and MCP grants revoked here. The last
+ * active instance owner can't be deactivated.
  */
 export async function deactivateUser(
   ctx: MutationCtx,
@@ -149,13 +151,42 @@ export async function deactivateUser(
     .collect();
   for (const row of managed) await ctx.db.delete(row._id);
   const sessions = await revokeSessions(ctx, userId);
+  const tokens = await revokeUserTokens(ctx, userId, actorId);
   await instanceAudit(ctx, {
     actorId,
     action: "user.deactivate",
     targetType: "user",
     targetId: userId,
-    details: { reason, projects: memberships.length, sessions },
+    details: { reason, projects: memberships.length, sessions, tokens },
   });
+}
+
+/**
+ * Revokes every API token `userId` created (playground and preview tokens included) and every
+ * MCP OAuth grant they approved, one `token.revoke` audit entry each so admins can see what
+ * stopped working. Reactivating doesn't bring them back. Returns how many went.
+ */
+async function revokeUserTokens(
+  ctx: MutationCtx,
+  userId: string,
+  actorId: string,
+): Promise<number> {
+  const created = await ctx.db
+    .query("apiTokens")
+    .withIndex("by_created_by", (q) => q.eq("createdBy", userId))
+    .collect();
+  const granted = await ctx.db
+    .query("apiTokens")
+    .withIndex("by_oauth_user", (q) => q.eq("oauth.userId", userId))
+    .collect();
+  const ids = new Set([...created, ...granted].map((token) => token._id));
+  const admin = { kind: "user", userId: actorId, permissions: [] } as const;
+  for (const id of ids) {
+    // Revoking an app's token takes its session tokens with it, so re-read each one.
+    const token = await ctx.db.get(id);
+    if (token) await revokeApiToken(ctx, admin, token, "user.deactivate");
+  }
+  return ids.size;
 }
 
 /** Lets a deactivated user sign in again and restores the project roles their groups grant. */

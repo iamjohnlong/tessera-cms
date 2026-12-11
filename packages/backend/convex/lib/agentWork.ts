@@ -20,7 +20,7 @@ import { agentFields, componentOf, writable } from "./agentPresets";
 import type { AgentPreset, AgentSettings, SuggestionItem } from "./agentsSchema";
 import type { Glossary } from "./glossary";
 import { itemsOf } from "./itemPaths";
-import { checkRemoteUrl, RemoteFetchError, safeFetch } from "./remoteFetch";
+import { checkRemoteUrl, type Outbound, RemoteFetchError, safeFetch } from "./remoteFetch";
 import { type TranslationPart, translatedComponent, translationParts } from "./translationParts";
 
 /**
@@ -727,7 +727,7 @@ export type LinkResult =
   | { state: "refused"; message: string };
 
 /** Checks one URL: HEAD first, GET when the server doesn't do HEAD. Never throws. */
-export async function checkLink(url: string): Promise<LinkResult> {
+export async function checkLink(ctx: Outbound, url: string): Promise<LinkResult> {
   try {
     checkRemoteUrl(url);
   } catch (error) {
@@ -739,6 +739,7 @@ export async function checkLink(url: string): Promise<LinkResult> {
   const headers = { "User-Agent": "Tessera link checker", Accept: "*/*" };
   try {
     let response = await safeFetch(
+      ctx,
       url,
       { method: "HEAD", headers },
       { timeoutMs: LINK_TIMEOUT_MS, maxBytes: LINK_MAX_BYTES },
@@ -746,6 +747,7 @@ export async function checkLink(url: string): Promise<LinkResult> {
     if (response.status === 405 || response.status === 501 || response.status === 403) {
       try {
         response = await safeFetch(
+          ctx,
           url,
           { method: "GET", headers },
           { timeoutMs: LINK_TIMEOUT_MS, maxBytes: LINK_MAX_BYTES },
@@ -911,6 +913,7 @@ async function checkLinks(
   model: ModelDef,
   entry: AgentEntry,
   results: Map<string, Promise<LinkResult>>,
+  outbound: Outbound,
 ): Promise<SuggestionDraft[]> {
   const fields = agentFields("linkChecker", context.settings, model, context.snapshot);
   const drafts: SuggestionDraft[] = [];
@@ -921,7 +924,7 @@ async function checkLinks(
       for (const url of urls) {
         let pending = results.get(url);
         if (!pending) {
-          pending = checkLink(url);
+          pending = checkLink(outbound, url);
           results.set(url, pending);
         }
         const result = await pending;
@@ -1154,6 +1157,7 @@ export async function runAgentOnEntry(
   ask: Ask,
   entry: AgentEntry,
   links: Map<string, Promise<LinkResult>>,
+  outbound: Outbound,
 ): Promise<SuggestionDraft[]> {
   const model = context.snapshot.models.find((candidate) => candidate.id === entry.modelId);
   if (!model) return [];
@@ -1166,7 +1170,7 @@ export async function runAgentOnEntry(
     case "tagger":
       return await tag(context, ask, model, entry);
     case "linkChecker":
-      return await checkLinks(context, model, entry, links);
+      return await checkLinks(context, model, entry, links, outbound);
     case "contentHealth":
       return await checkHealth(context, ask, model, entry);
   }

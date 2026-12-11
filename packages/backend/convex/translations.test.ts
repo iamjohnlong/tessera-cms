@@ -1,6 +1,6 @@
 import { type ModelDef, parseCsv } from "@tessera/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { changeSchema, field, newBackend, setupProject } from "../test/setup";
+import { changeSchema, field, newBackend, setupProject, signUp } from "../test/setup";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -335,6 +335,63 @@ describe("translation memory", () => {
       origin: "approved",
     });
     void entryId;
+  });
+
+  it("shows restricted roles only rows from content they may read", {
+    timeout: 30_000,
+  }, async () => {
+    const { t, owner, environmentId, entryId, exportFile } = await setup();
+    const exported = await exportFile("xliff2");
+    await owner.mutation(api.translations.applyImport, {
+      environmentId,
+      content: translateXliff(exported.content),
+    });
+    const remember = (source: string, target: string, from?: { field: string }) =>
+      owner.mutation(api.translations.rememberApproved, {
+        environmentId,
+        sourceLocale: "en",
+        targetLocale: "de",
+        texts: [{ type: "string", source, target, ...(from ? { field: from.field } : {}) }],
+        ...(from ? { entryId } : {}),
+      });
+    // Without saying where it came from (as rows remembered before this was recorded).
+    await remember("Contact us", "Kontakt");
+    await remember("Thanks", "Danke", { field: "title" });
+
+    const projectId = (await t.run(
+      async (ctx) => (await ctx.db.get(environmentId))?.projectId,
+    )) as Id<"projects">;
+    const roleId = await owner.mutation(api.roles.create, {
+      projectId,
+      name: "No bodies",
+      permissions: ["content:read"],
+      fieldAccess: [{ modelId: "mdl_page", fieldId: "fld_body", access: "hidden" }],
+    });
+    const reader = await signUp(t, "reader");
+    await reader.mutation(api.instance.ensureMember, {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectMembers", { projectId, userId: reader.userId, roleId });
+    });
+    const sources = async (client: typeof owner) =>
+      (
+        await client.query(api.translations.memory, {
+          environmentId,
+          paginationOpts: { numItems: 50, cursor: null },
+        })
+      ).page.map((row) => row.source);
+
+    const all = await sources(owner);
+    const visible = await sources(reader);
+    expect(all).toEqual(expect.arrayContaining(["Contact us", "Thanks", "Welcome", "Big news"]));
+    expect(all.some((source) => source.includes("the docs"))).toBe(true);
+    // The hidden body's segments and the row that doesn't say where it's from stay hidden.
+    expect(visible).toEqual(expect.arrayContaining(["Thanks", "Welcome", "Big news"]));
+    expect(visible).not.toContain("Contact us");
+    expect(visible.some((source) => source.includes("the docs"))).toBe(false);
+    const stats = await reader.query(api.translations.memoryStats, { environmentId });
+    expect(stats.pairs).toEqual([
+      { sourceLocale: "en", targetLocale: "de", count: visible.length },
+    ]);
   });
 });
 

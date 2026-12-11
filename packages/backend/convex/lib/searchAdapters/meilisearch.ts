@@ -69,6 +69,7 @@ export function meilisearch(connection: EngineConnection): SearchEngine {
   };
   const call = (method: string, path: string, body?: unknown, accept?: number[]) =>
     engineRequest(
+      connection.outbound,
       `${base}${path}`,
       { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
       accept,

@@ -56,6 +56,15 @@ export const translationTables = {
     origin: memoryOriginV,
     updatedBy: v.string(),
     updatedAt: v.number(),
+    /**
+     * Where the latest translation came from: the model and top-level field (and entry, when
+     * known). Restricted roles see only rows whose model and field they may read; rows without
+     * them (remembered before these were recorded) only roles without content rules or field
+     * access limits see.
+     */
+    modelId: v.optional(v.string()),
+    fieldId: v.optional(v.string()),
+    entryId: v.optional(v.id("entries")),
   })
     .index("by_key", ["projectId", "sourceLocale", "targetLocale", "sourceKey"])
     .index("by_project", ["projectId", "updatedAt"]),

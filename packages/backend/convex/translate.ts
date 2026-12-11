@@ -518,7 +518,7 @@ export const fields = action({
           internal.translations.connectorFor,
           { projectId: source.projectId, connectorId: provider.connectorId },
         );
-        connector = webhookConnector(row);
+        connector = webhookConnector(row, ctx);
       } else {
         const variable = provider.kind === "deepl" ? "DEEPL_API_KEY" : "GOOGLE_TRANSLATE_API_KEY";
         const key = process.env[variable];

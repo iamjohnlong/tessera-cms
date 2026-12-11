@@ -684,7 +684,10 @@ export default defineSchema({
     .index("by_kind_expiry", ["kind", "expiresAt"])
     .index("by_project_alias", ["projectId", "alias"])
     .index("by_app_installation", ["appInstallationId"])
-    .index("by_oauth_refresh", ["oauth.refreshPrefix"]),
+    .index("by_oauth_refresh", ["oauth.refreshPrefix"])
+    // Deactivating a user (lib/directory.ts) revokes the tokens they made and their OAuth grants.
+    .index("by_created_by", ["createdBy"])
+    .index("by_oauth_user", ["oauth.userId"]),
 
   /** Where a frontend shows a model's entries; see `@tessera/core` previewUrl. */
   previewUrls: defineTable({

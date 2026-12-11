@@ -24,6 +24,7 @@ import { describeEntry, localeChain } from "./lib/entryView";
 import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 import { logEvent } from "./lib/log";
+import { RemoteFetchError, safeFetch } from "./lib/remoteFetch";
 import { canSealSecrets, openSecret, sealSecret } from "./lib/secrets";
 import { loadSnapshot } from "./lib/snapshot";
 import {
@@ -785,21 +786,31 @@ export const deliver = internalAction({
           "a custom header couldn't be decrypted; TESSERA_ENCRYPTION_KEY changed, enter its value again",
         );
       });
-      const response = await fetch(delivery.url, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: {
-          ...Object.fromEntries(custom),
-          "Content-Type": "application/json",
-          "User-Agent": "Tessera-Webhooks/1",
-          "Tessera-Event": delivery.event,
-          "Tessera-Delivery": deliveryId,
-          [SIGNATURE_HEADER]: await signWebhook(delivery.secret, timestamp, delivery.body),
+      // Through the SSRF guard (lib/remoteFetch.ts): redirects aren't followed, the answer
+      // kept is capped.
+      const response = await safeFetch(
+        ctx,
+        delivery.url,
+        {
+          method: "POST",
+          headers: {
+            ...Object.fromEntries(custom),
+            "Content-Type": "application/json",
+            "User-Agent": "Tessera-Webhooks/1",
+            "Tessera-Event": delivery.event,
+            "Tessera-Delivery": deliveryId,
+            [SIGNATURE_HEADER]: await signWebhook(delivery.secret, timestamp, delivery.body),
+          },
+          body: delivery.body,
         },
-        body: delivery.body,
-      });
-      const text = (await response.text().catch(() => "")).slice(0, MAX_RESPONSE_TEXT);
+        {
+          timeoutMs: TIMEOUT_MS,
+          maxBytes: MAX_RESPONSE_TEXT,
+          followRedirects: false,
+          truncate: true,
+        },
+      );
+      const text = response.text.slice(0, MAX_RESPONSE_TEXT);
       await ctx.runMutation(internal.webhooks.recordAttempt, {
         deliveryId,
         ok: response.status >= 200 && response.status < 300,
@@ -809,14 +820,18 @@ export const deliver = internalAction({
         durationMs: Date.now() - started,
       });
     } catch (error) {
-      const timedOut = error instanceof Error && error.name === "TimeoutError";
+      const code = error instanceof RemoteFetchError ? error.code : null;
       await ctx.runMutation(internal.webhooks.recordAttempt, {
         deliveryId,
         ok: false,
-        retry: true,
-        responseText: timedOut
-          ? `No answer within ${TIMEOUT_MS / 1000} seconds`
-          : `Couldn't connect: ${error instanceof Error ? error.message : String(error)}`,
+        // A refused address stays refused.
+        retry: code !== "REMOTE_URL_REFUSED",
+        responseText:
+          code === "REMOTE_TIMEOUT"
+            ? `No answer within ${TIMEOUT_MS / 1000} seconds`
+            : code === "REMOTE_URL_REFUSED"
+              ? (error as Error).message
+              : `Couldn't connect: ${error instanceof Error ? error.message : String(error)}`,
         durationMs: Date.now() - started,
       });
     }

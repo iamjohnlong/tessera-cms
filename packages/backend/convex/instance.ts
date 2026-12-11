@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { getInstanceRole } from "./lib/access";
 import { requireUserId } from "./lib/auth";
+import { fail } from "./lib/errors";
 import { mutation, query } from "./lib/functions";
 
 const instanceRoleV = v.union(v.literal("owner"), v.literal("admin"), v.literal("member"));
@@ -12,8 +13,12 @@ export const ensureMember = mutation({
   returns: instanceRoleV,
   handler: async (ctx) => {
     const userId = await requireUserId(ctx);
-    const existing = await getInstanceRole(ctx, userId);
-    if (existing) return existing;
+    const existing = await ctx.db
+      .query("instanceMembers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (existing?.deactivatedAt !== undefined) fail("FORBIDDEN", "This account is deactivated");
+    if (existing) return existing.role;
     const anyMember = await ctx.db.query("instanceMembers").first();
     const role = anyMember ? "member" : "owner";
     await ctx.db.insert("instanceMembers", { userId, role });
