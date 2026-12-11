@@ -82,7 +82,7 @@ export function ProposedChanges() {
                 />
               </h2>
               <p class="text-[0.8125rem] text-muted">
-                {t("proposedChanges.agentsAndCodeProposedTheseSchema")}
+                {t("proposedChanges.schemaChangesFromAgentsCodeAndStudio")}
               </p>
             </div>
           </div>

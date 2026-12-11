@@ -1777,7 +1777,7 @@ const es: Messages = {
   "dashboardWidgets.errors": "{errors} errores",
   "dashboardWidgets.info": "{info} informativos",
   "dashboardWidgets.latestRunCheckedEntriesReviewIn":
-    "La última ejecución revisó {processed} entradas · <span>Revisar en Sugerencias</span>",
+    "La última ejecución revisó {processed, plural, one {# entrada} other {# entradas}} · <span>Revisar en Sugerencias</span>",
   "dashboardWidgets.missing": "{span}{missing} sin traducir",
   "dashboardWidgets.modelsWithLocalizedFields": "{count} modelos con campos localizados",
   "dashboardWidgets.noEntriesToTranslateYet": "Aún no hay entradas que traducir.",
@@ -3641,8 +3641,8 @@ const es: Messages = {
     "{count, plural, one {# proyecto en este espacio de trabajo.} other {# proyectos en este espacio de trabajo.}}",
   "projects.updated": "Actualizado {relativeTime}",
   "proposedChanges.adds": "Añade",
-  "proposedChanges.agentsAndCodeProposedTheseSchema":
-    "Agentes y código han propuesto estos cambios de esquema. Revísalos antes de aplicarlos.",
+  "proposedChanges.schemaChangesFromAgentsCodeAndStudio":
+    "Cambios de esquema propuestos por agentes, código y el Studio. Revísalos antes de aplicarlos.",
   "proposedChanges.anAgent": "un agente",
   "proposedChanges.anotherEnvironment": "otro entorno",
   "proposedChanges.apply": "¿Aplicar «{title}»?",
@@ -4270,7 +4270,7 @@ const es: Messages = {
   "runAgentDialog.reviewItsSuggestionsAsTheyArrive": "Revisa sus sugerencias a medida que llegan.",
   "runAgentDialog.runAgent": "Ejecutar agente",
   "runAgentDialog.runAgent2": "Ejecutar agente…",
-  "runAgentDialog.runAnAiAgent": "Ejecutar un agente de IA",
+  "runAgentDialog.runAnAgent": "Ejecutar un agente",
   "runAgentDialog.runOn": "Ejecutar en",
   "runAgentDialog.selectedEntries":
     "{count, plural, one {Esta entrada} other {# entradas seleccionadas}}",

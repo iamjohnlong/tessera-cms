@@ -67,9 +67,11 @@ export function BulkActions(props: { assets: AssetView[]; onClear: () => void })
   const count = () => t("bulkActions.assets", { count: props.assets.length });
 
   const run = async (label: string, work: () => Promise<unknown>) => {
+    // Read before the work: deleting clears the selection the count comes from.
+    const description = count();
     try {
       await work();
-      toast(label, { description: count() });
+      toast(label, { description });
     } catch (cause) {
       toast(t("bulkActions.thatDidntWork"), { description: toAppError(cause).message });
     }

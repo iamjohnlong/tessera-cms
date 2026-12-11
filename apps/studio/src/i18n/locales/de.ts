@@ -1791,7 +1791,7 @@ const de: Messages = {
   "dashboardWidgets.errors": "{errors} Fehler",
   "dashboardWidgets.info": "{info} Hinweise",
   "dashboardWidgets.latestRunCheckedEntriesReviewIn":
-    "Letzter Lauf hat {processed} Einträge geprüft · <span>In „Vorschläge“ prüfen</span>",
+    "Letzter Lauf hat {processed, plural, one {# Eintrag} other {# Einträge}} geprüft · <span>In „Vorschläge“ prüfen</span>",
   "dashboardWidgets.missing": "{span}{missing} fehlen",
   "dashboardWidgets.modelsWithLocalizedFields": "{count} Modelle mit lokalisierten Feldern",
   "dashboardWidgets.noEntriesToTranslateYet": "Noch keine Einträge zu übersetzen.",
@@ -3669,8 +3669,8 @@ const de: Messages = {
     "{count, plural, one {# Projekt in diesem Arbeitsbereich.} other {# Projekte in diesem Arbeitsbereich.}}",
   "projects.updated": "Aktualisiert {relativeTime}",
   "proposedChanges.adds": "Fügt hinzu",
-  "proposedChanges.agentsAndCodeProposedTheseSchema":
-    "Agenten und Code haben diese Schemaänderungen vorgeschlagen. Prüfe sie, bevor sie angewendet werden.",
+  "proposedChanges.schemaChangesFromAgentsCodeAndStudio":
+    "Schemaänderungen, vorgeschlagen von Agenten, Code und dem Studio. Prüfe sie, bevor sie angewendet werden.",
   "proposedChanges.anAgent": "ein Agent",
   "proposedChanges.anotherEnvironment": "eine andere Umgebung",
   "proposedChanges.apply": "„{title}“ anwenden?",
@@ -4296,7 +4296,7 @@ const de: Messages = {
     "Prüfe seine Vorschläge, sobald sie eintreffen.",
   "runAgentDialog.runAgent": "Agent starten",
   "runAgentDialog.runAgent2": "Agent starten…",
-  "runAgentDialog.runAnAiAgent": "KI-Agenten starten",
+  "runAgentDialog.runAnAgent": "Agenten starten",
   "runAgentDialog.runOn": "Ausführen für",
   "runAgentDialog.selectedEntries":
     "{count, plural, one {Diesen Eintrag} other {# ausgewählte Einträge}}",

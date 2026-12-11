@@ -748,6 +748,8 @@ export default defineSchema({
     previousFiles: v.optional(v.array(previousFileV)),
   })
     .index("by_env", ["environmentId"])
+    /** The newest write of an environment's assets; makes library searches re-run (lib/assetLibrary.ts). */
+    .index("by_env_updated", ["environmentId", "updatedAt"])
     .index("by_env_kind", ["environmentId", "kind"])
     .index("by_env_sha", ["environmentId", "sha256"])
     .index("by_env_folder", ["environmentId", "folderId"])

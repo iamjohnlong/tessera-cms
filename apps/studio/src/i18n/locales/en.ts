@@ -1736,7 +1736,7 @@ export const en = {
   "dashboardWidgets.errors": "{errors} errors",
   "dashboardWidgets.info": "{info} info",
   "dashboardWidgets.latestRunCheckedEntriesReviewIn":
-    "Latest run checked {processed} entries · <span>Review in Suggestions</span>",
+    "Latest run checked {processed, plural, one {# entry} other {# entries}} · <span>Review in Suggestions</span>",
   "dashboardWidgets.missing": "{span}{missing} missing",
   "dashboardWidgets.modelsWithLocalizedFields": "{count} models with localized fields",
   "dashboardWidgets.noEntriesToTranslateYet": "No entries to translate yet.",
@@ -3565,8 +3565,8 @@ export const en = {
     "{count, plural, one {# project in this workspace.} other {# projects in this workspace.}}",
   "projects.updated": "Updated {relativeTime}",
   "proposedChanges.adds": "Adds",
-  "proposedChanges.agentsAndCodeProposedTheseSchema":
-    "Agents and code proposed these schema changes. Review them before they apply.",
+  "proposedChanges.schemaChangesFromAgentsCodeAndStudio":
+    "Schema changes proposed by agents, code and the Studio. Review them before they apply.",
   "proposedChanges.anAgent": "an agent",
   "proposedChanges.anotherEnvironment": "another environment",
   "proposedChanges.apply": "Apply “{title}”?",
@@ -4181,7 +4181,7 @@ export const en = {
   "runAgentDialog.reviewItsSuggestionsAsTheyArrive": "Review its suggestions as they arrive.",
   "runAgentDialog.runAgent": "Run agent",
   "runAgentDialog.runAgent2": "Run agent…",
-  "runAgentDialog.runAnAiAgent": "Run an AI agent",
+  "runAgentDialog.runAnAgent": "Run an agent",
   "runAgentDialog.runOn": "Run on",
   "runAgentDialog.selectedEntries": "{count, plural, one {This entry} other {# selected entries}}",
   "runAgentDialog.theAgentSuggestsChangesNothingIs":

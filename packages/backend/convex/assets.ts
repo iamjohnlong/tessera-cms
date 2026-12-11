@@ -28,6 +28,7 @@ import {
   searchTextOf,
   setAssetTags,
   sha256Hex,
+  watchAssetSearch,
 } from "./lib/assetLibrary";
 import {
   assetFileRefV,
@@ -760,6 +761,7 @@ export const list = query({
 
     const search = args.search?.trim();
     if (search) {
+      await watchAssetSearch(ctx, environment._id);
       const hits = await ctx.db
         .query("assets")
         .withSearchIndex("search_text", (q) => {

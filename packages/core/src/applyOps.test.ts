@@ -74,6 +74,33 @@ describe("applyOps", () => {
     expect(issues[0]?.path).toBe("models.Post.fields.1abc");
   });
 
+  it("rejects a blank display name", () => {
+    const issues = issuesOf(blogSnapshot, [
+      { op: "createModel", model: tagModel({ displayName: " " }) },
+      {
+        op: "updateField",
+        modelId: "mdl_post",
+        fieldId: "fld_post_rating",
+        patch: { displayName: "" },
+      },
+    ]);
+    expect(issues.map((issue) => issue.message)).toEqual(
+      expect.arrayContaining(['"Tag" needs a display name', 'Field "rating" needs a display name']),
+    );
+  });
+
+  it("rejects a pattern that isn't a regular expression", () => {
+    const issues = issuesOf(blogSnapshot, [
+      {
+        op: "updateField",
+        modelId: "mdl_post",
+        fieldId: "fld_post_title",
+        patch: { validations: { pattern: { regex: "[" } } },
+      },
+    ]);
+    expect(issues[0]?.message).toMatch(/^The pattern of "title" isn't a valid regular expression/);
+  });
+
   it("rejects a reference that targets a component", () => {
     const issues = issuesOf(blogSnapshot, [
       {

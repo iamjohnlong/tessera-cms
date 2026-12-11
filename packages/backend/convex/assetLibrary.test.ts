@@ -496,9 +496,11 @@ describe("private assets", () => {
   it("serves signed URLs until they expire, and refuses tampered ones", async () => {
     const { t, owner, assetId } = await privateSetup();
     await owner.mutation(api.assets.update, { assetId, visibility: "private" });
+    // The lifetime counts from the mutation's own clock, which is no earlier than `before`.
+    const before = Date.now();
     const { url, expiresAt } = await owner.mutation(api.assets.createSignedUrl, { assetId });
     const path = url.slice(url.indexOf("/assets/"));
-    expect(expiresAt - Date.now()).toBeGreaterThanOrEqual(15 * 60 * 1000);
+    expect(expiresAt - before).toBeGreaterThanOrEqual(15 * 60 * 1000);
     expect(expiresAt - Date.now()).toBeLessThanOrEqual(16 * 60 * 1000);
 
     const ok = await t.fetch(path);

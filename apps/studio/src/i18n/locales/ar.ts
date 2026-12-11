@@ -1722,7 +1722,7 @@ const ar: Messages = {
   "dashboardWidgets.errors": "{errors} أخطاء",
   "dashboardWidgets.info": "{info} معلومات",
   "dashboardWidgets.latestRunCheckedEntriesReviewIn":
-    "فحص آخر تشغيل {processed} إدخالًا · <span>راجع في الاقتراحات</span>",
+    "فحص آخر تشغيل {processed, plural, one {إدخالًا واحدًا} two {إدخالين} few {# إدخالات} other {# إدخالًا}} · <span>راجع في الاقتراحات</span>",
   "dashboardWidgets.missing": "{span}{missing} ناقص",
   "dashboardWidgets.modelsWithLocalizedFields": "{count} نماذج بحقول مترجَمة",
   "dashboardWidgets.noEntriesToTranslateYet": "لا إدخالات للترجمة بعد.",
@@ -3497,8 +3497,8 @@ const ar: Messages = {
     "{count, plural, one {مشروع واحد في مساحة العمل هذه.} two {مشروعان في مساحة العمل هذه.} few {# مشاريع في مساحة العمل هذه.} other {# مشروعًا في مساحة العمل هذه.}}",
   "projects.updated": "حُدّث {relativeTime}",
   "proposedChanges.adds": "يضيف",
-  "proposedChanges.agentsAndCodeProposedTheseSchema":
-    "اقترح الوكلاء والكود هذه التغييرات على المخطط. راجعها قبل تطبيقها.",
+  "proposedChanges.schemaChangesFromAgentsCodeAndStudio":
+    "تغييرات على المخطط اقترحها الوكلاء والكود وStudio. راجعها قبل تطبيقها.",
   "proposedChanges.anAgent": "وكيل",
   "proposedChanges.anotherEnvironment": "بيئة أخرى",
   "proposedChanges.apply": "تطبيق «{title}»؟",
@@ -4104,7 +4104,7 @@ const ar: Messages = {
   "runAgentDialog.reviewItsSuggestionsAsTheyArrive": "راجع اقتراحاته فور وصولها.",
   "runAgentDialog.runAgent": "تشغيل وكيل",
   "runAgentDialog.runAgent2": "تشغيل وكيل…",
-  "runAgentDialog.runAnAiAgent": "تشغيل وكيل ذكاء اصطناعي",
+  "runAgentDialog.runAnAgent": "تشغيل وكيل",
   "runAgentDialog.runOn": "التشغيل على",
   "runAgentDialog.selectedEntries":
     "{count, plural, one {هذا الإدخال} two {الإدخالان المحدَّدان} few {# إدخالات محدَّدة} other {# إدخال محدَّد}}",

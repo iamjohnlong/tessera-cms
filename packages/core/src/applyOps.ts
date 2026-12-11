@@ -431,6 +431,13 @@ export function checkInvariants(
     const opIndex = touchedBy.get(enumeration.id) ?? -1;
     const path = `enumerations.${enumeration.apiId}`;
     claimTypeName(enumeration.apiId, enumeration.id, opIndex, path);
+    if (!enumeration.displayName.trim()) {
+      issues.push({
+        opIndex,
+        path,
+        message: `Enumeration "${enumeration.apiId}" needs a display name`,
+      });
+    }
     issues.push(...checkEnumeration(enumeration, opIndex, path));
   }
 
@@ -438,6 +445,9 @@ export function checkInvariants(
     const opIndex = touchedBy.get(model.id) ?? -1;
     const path = `models.${model.apiId}`;
     claimTypeName(model.apiId, model.id, opIndex, path);
+    if (!model.displayName.trim()) {
+      issues.push({ opIndex, path, message: `"${model.apiId}" needs a display name` });
+    }
     if (model.pluralApiId === model.apiId) {
       issues.push({
         opIndex,
@@ -485,6 +495,13 @@ function checkEnumeration(enumeration: EnumerationDef, opIndex: number, path: st
     const valuePath = `${path}.values.${value.apiId}`;
     if (!API_ID_PATTERN.test(value.apiId)) {
       issues.push({ opIndex, path: valuePath, message: invalidApiId(value.apiId) });
+    }
+    if (!value.displayName.trim()) {
+      issues.push({
+        opIndex,
+        path: valuePath,
+        message: `Value "${value.apiId}" needs a display name`,
+      });
     }
     if (ids.has(value.id)) {
       issues.push({ opIndex, path: valuePath, message: `Duplicate value id "${value.id}"` });
@@ -546,6 +563,18 @@ function checkModel(
     }
     if (fieldApiIds.has(field.apiId)) push(path, `Duplicate field apiId "${field.apiId}"`);
     if (fieldIds.has(field.id)) push(path, `Duplicate field id "${field.id}"`);
+    if (!field.displayName.trim()) push(path, `Field "${field.apiId}" needs a display name`);
+    const pattern = field.validations?.pattern;
+    if (pattern) {
+      try {
+        new RegExp(pattern.regex, pattern.flags);
+      } catch (error) {
+        push(
+          path,
+          `The pattern of "${field.apiId}" isn't a valid regular expression: ${(error as Error).message}`,
+        );
+      }
+    }
     fieldApiIds.add(field.apiId);
     fieldIds.add(field.id);
     if (field.groupId !== undefined && !groupIds.has(field.groupId)) {

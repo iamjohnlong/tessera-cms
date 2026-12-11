@@ -10,7 +10,12 @@ import {
 } from "./_generated/server";
 import { fetchAssetFromUrl, insertAsset, updateAsset } from "./assets";
 import { authenticateToken } from "./lib/apiTokens";
-import { folderIdByPath, folderPath, listLibraryAssets } from "./lib/assetLibrary";
+import {
+  folderIdByPath,
+  folderPath,
+  listLibraryAssets,
+  watchAssetSearch,
+} from "./lib/assetLibrary";
 import { storedFileV } from "./lib/assetStorage";
 import { assetFileUrl } from "./lib/assetUrls";
 import { audit } from "./lib/audit";
@@ -214,6 +219,7 @@ export const listAssets = internalQuery({
     const { environment } = await tokenCaller(ctx, args.token, "content:read");
     const limit = Math.max(1, Math.min(Math.floor(args.first ?? 25), 100));
     const search = args.search?.trim();
+    if (search) await watchAssetSearch(ctx, environment._id);
     const rows = search
       ? await ctx.db
           .query("assets")

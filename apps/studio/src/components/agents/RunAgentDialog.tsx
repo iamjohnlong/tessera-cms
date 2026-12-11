@@ -42,7 +42,7 @@ export function RunAgentDialog(props: RunAgentProps) {
       <DialogContent class="w-full max-w-md gap-0 p-0">
         <header class="flex flex-col gap-1 px-5 pt-5 pb-4">
           <DialogTitle class="text-base font-semibold">
-            {t("runAgentDialog.runAnAiAgent")}
+            {t("runAgentDialog.runAnAgent")}
           </DialogTitle>
           <DialogDescription class="text-[0.8125rem] text-muted">
             {t("runAgentDialog.theAgentSuggestsChangesNothingIs")}

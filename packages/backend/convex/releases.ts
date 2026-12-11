@@ -400,8 +400,17 @@ export async function addReleaseItems(
       added += 1;
     }
   }
-  await ctx.db.patch(release._id, { updatedAt: Date.now() });
+  await itemsChanged(ctx, release._id);
   return { added, updated };
+}
+
+/** Marks a release's items as changed: the last check no longer describes them. */
+async function itemsChanged(ctx: MutationCtx, releaseId: Id<"releases">) {
+  await ctx.db.patch(releaseId, {
+    updatedAt: Date.now(),
+    checkedAt: undefined,
+    estimate: undefined,
+  });
 }
 
 export const addItems = mutation({
@@ -424,7 +433,7 @@ export const removeItem = mutation({
     await requirePermission(ctx, release.projectId, "content:publish");
     assertEditable(release);
     await ctx.db.delete(itemId);
-    await ctx.db.patch(release._id, { updatedAt: Date.now() });
+    await itemsChanged(ctx, release._id);
     return null;
   },
 });
@@ -465,7 +474,7 @@ export const merge = mutation({
     }
     if (source.status === "scheduled" && source.jobId) await ctx.scheduler.cancel(source.jobId);
     await ctx.db.delete(sourceId);
-    await ctx.db.patch(targetId, { updatedAt: Date.now() });
+    await itemsChanged(ctx, targetId);
     await audit(ctx, {
       projectId: target.projectId,
       environmentId: target.environmentId,

@@ -42,6 +42,20 @@ export const searchTextOf = (asset: Pick<Doc<"assets">, "fileName" | "alt" | "ti
     ...(asset.tags ?? []),
   ].join("\n");
 
+/**
+ * Makes a query that searches an environment's assets run again when any of them is written,
+ * the asset twin of `watchSearchScope` (lib/entryStore.ts): the local Convex backend invalidates
+ * neither the subscription nor the cached result of a search when a document starts to match it.
+ * Every write moves its asset to the newest `updatedAt`, which the range read here covers.
+ */
+export async function watchAssetSearch(ctx: QueryCtx, environmentId: Id<"environments">) {
+  await ctx.db
+    .query("assets")
+    .withIndex("by_env_updated", (q) => q.eq("environmentId", environmentId))
+    .order("desc")
+    .first();
+}
+
 /** Gives an asset exactly `tags` (normalized, deduplicated), with its tag links and search text. */
 export async function setAssetTags(
   ctx: MutationCtx,
