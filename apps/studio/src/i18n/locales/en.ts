@@ -404,7 +404,7 @@ export const en = {
   "apiTokensSection.canRead": "Can read",
   "apiTokensSection.canWrite": "Can write",
   "apiTokensSection.contentWritesLetTheTokenRun":
-    "Content writes let the token run mutations; schema, settings and role changes let the CLI apply tessera.config.ts. Leave empty for a read-only token.",
+    "Content writes let the token run mutations; schema, settings and role changes let the CLI apply tessera.config.ts. Choose nothing for a read-only token.",
   "apiTokensSection.copy": "Copy",
   "apiTokensSection.copyTheGraphqlEndpoint": "Copy the GraphQL endpoint",
   "apiTokensSection.copyTheMcpServerUrl": "Copy the MCP server URL",
@@ -445,7 +445,7 @@ export const en = {
     "This is the only time it is shown. Store it somewhere safe; if it's lost, revoke it and create another.",
   "apiTokensSection.tokenPrefixCopied": "Token prefix copied",
   "apiTokensSection.tokensReadAndWithWritePermissions":
-    "Tokens read, and with write permissions change, this environment's content over the GraphQL and REST APIs. Send one as <code>Authorization: Bearer …</code>.",
+    "Tokens let your apps read this environment's content over the GraphQL and REST APIs, and change it when the token can write. Send one as <code>Authorization: Bearer …</code>.",
   "apiTokensSection.update": "Update",
   "apiTokensSection.website": "Website",
   "apiTokensSection.whatRequestsWithThisTokenMay":
@@ -561,7 +561,7 @@ export const en = {
   "assetDetail.onlySignedLinksThatExpireAre":
     "Only signed links that expire are handed out, to API tokens and members. Public reads leave it out.",
   "assetDetail.openFile": "Open file",
-  "assetDetail.organise": "Organise",
+  "assetDetail.organise": "Organize",
   "assetDetail.privateUntilPublished": "Private until published",
   "assetDetail.privateWhileOnlyDraftsUseIt":
     "Private while only drafts use it; public once a published entry does. Good for launches.",
@@ -4459,7 +4459,7 @@ export const en = {
   "schemaHealth.warnings": "Warnings",
   "schemaLabels.aCalendarDay": "A calendar day",
   "schemaLabels.aCollectionOfEntriesLikePosts": "A collection of entries, like posts or products.",
-  "schemaLabels.aHexColour": "A hex colour",
+  "schemaLabels.aHexColour": "A hex color",
   "schemaLabels.aMomentInUtc": "A moment in UTC",
   "schemaLabels.aRecordPickedFromAnExternal": "A record picked from an external API",
   "schemaLabels.aReusableGroupOfFieldsEmbedded": "A reusable group of fields embedded in entries.",
@@ -5052,7 +5052,7 @@ export const en = {
   "termPicker.selected": "{count} selected",
   "termPicker.thisTaxonomyHasNoTermsYet": "This taxonomy has no terms yet.",
   "themeForm.aLink": "A link",
-  "themeForm.accentColour": "Accent colour",
+  "themeForm.accentColour": "Accent color",
   "themeForm.adjusted": " · adjusted",
   "themeForm.buttonsLinksFocusRingsAndHighlights":
     "Buttons, links, focus rings and highlights. Shades for light and dark mode are made from it, darkened or lightened where needed to stay readable.",
@@ -5064,7 +5064,7 @@ export const en = {
   "themeForm.instanceAdmin": "instance admin",
   "themeForm.light": "Light",
   "themeForm.logo": "Logo",
-  "themeForm.pickTheAccentColour": "Pick the accent colour",
+  "themeForm.pickTheAccentColour": "Pick the accent color",
   "themeForm.previewingUnsavedChanges": "Previewing unsaved changes",
   "themeForm.productName": "Product name",
   "themeForm.removeThe": "Remove the {label}",

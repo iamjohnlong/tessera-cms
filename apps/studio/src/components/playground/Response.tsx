@@ -290,6 +290,7 @@ function ResponseView(props: {
             value={tab()}
             onValueChange={(next) => next && setTab(next)}
             data-size="sm"
+            class="shrink-0"
           >
             <SegmentedControlIndicator />
             <SegmentedControlItem value="body">{t("common.body")}</SegmentedControlItem>
@@ -304,7 +305,7 @@ function ResponseView(props: {
         </span>
         <div class="ms-auto flex shrink-0 items-center gap-2">
           <Show when={props.ms !== undefined}>
-            <span class="text-xs whitespace-nowrap text-muted tabular-nums">
+            <span class="hidden text-xs whitespace-nowrap text-muted tabular-nums 2xl:inline">
               {t("response.ms", { ms: props.ms })}
             </span>
           </Show>

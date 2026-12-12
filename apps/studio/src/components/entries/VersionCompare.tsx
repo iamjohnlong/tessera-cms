@@ -73,6 +73,7 @@ const CHANGE_BADGES = {
  * draft, whole or one field at a time.
  */
 export function VersionCompare(props: { entry: EntryView; model: ModelDef }) {
+  const workspace = useWorkspace();
   const [open, setOpen] = createSignal(false);
   return (
     <>
@@ -88,7 +89,9 @@ export function VersionCompare(props: { entry: EntryView; model: ModelDef }) {
               {t("versionCompare.compareVersions")}
             </DialogTitle>
             <DialogDescription class="text-[0.8125rem] text-muted">
-              {t("versionCompare.onlyTheFieldsThatDifferIn", { locale: props.entry.locale })}
+              {t("versionCompare.onlyTheFieldsThatDifferIn", {
+                locale: languageName(workspace().environment.locales, props.entry.locale),
+              })}
             </DialogDescription>
           </header>
           <Show when={open()}>
@@ -210,6 +213,7 @@ function ChangeList(props: {
   const canRestore = () =>
     props.from.ref.kind !== "draft" &&
     workspace().permissions.some((permission) => permission === "content:update");
+  const language = () => languageName(workspace().environment.locales, props.entry.locale);
 
   const run = async (fields?: string[]) => {
     setBusy(true);
@@ -251,7 +255,7 @@ function ChangeList(props: {
             fallback={
               <p class="m-0 flex items-center gap-2 py-6 text-sm text-muted">
                 <Icon name="circleCheck" class="size-4" />
-                {t("versionCompare.noDifferencesInOrTheShared", { locale: props.entry.locale })}
+                {t("versionCompare.noDifferencesInOrTheShared", { locale: language() })}
               </p>
             }
           >
@@ -293,7 +297,7 @@ function ChangeList(props: {
           <Show when={canRestore()}>
             <Button
               variant="solid"
-              disabled={busy() || !before.data}
+              disabled={busy() || !before.data || changes().length === 0}
               onClick={() =>
                 void confirmRestore().then((confirmed) => {
                   if (confirmed) void run();
@@ -315,7 +319,7 @@ function ChangeList(props: {
             </AlertDialogTitle>
             <AlertDialogDescription class="text-sm text-muted">
               {t("versionCompare.everyFieldInAndTheShared", {
-                locale: props.entry.locale,
+                locale: language(),
                 label: props.from.label,
               })}
             </AlertDialogDescription>
@@ -518,4 +522,9 @@ export function ItemList(props: {
       </For>
     </ul>
   );
+}
+
+/** A locale's display name ("German"), or its code when it isn't configured. */
+function languageName(locales: { code: string; displayName: string }[], code: string) {
+  return locales.find((locale) => locale.code === code)?.displayName ?? code;
 }

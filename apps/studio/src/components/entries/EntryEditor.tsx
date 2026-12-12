@@ -1199,14 +1199,17 @@ export function EntryEditor(props: {
             </Show>
           </div>
           <Show when={savedId()}>
-            <StatusBadge
-              status={props.entry ? entryStatus(props.entry) : "draft"}
-              title={
-                props.entry && entryStatus(props.entry) === "changed"
-                  ? t("entryEditor.publishedWithNewerDraftChanges")
-                  : undefined
-              }
-            />
+            {/* On a phone the title needs the room; the status is in the Details panel too. */}
+            <span class="hidden shrink-0 @md/editor:flex">
+              <StatusBadge
+                status={props.entry ? entryStatus(props.entry) : "draft"}
+                title={
+                  props.entry && entryStatus(props.entry) === "changed"
+                    ? t("entryEditor.publishedWithNewerDraftChanges")
+                    : undefined
+                }
+              />
+            </span>
             {/* Stages: the custom stages the entry is in. */}
             <span class="hidden items-center gap-1 @2xl/editor:flex">
               <CustomStageBadges stages={props.entry?.documentInStages ?? []} />
@@ -1687,14 +1690,16 @@ export function EntryEditor(props: {
                   </Select>
                 )}
               </Show>
-              <span class="flex items-center gap-1 text-xs text-muted">
-                <Trans
-                  message="entryEditor.fieldsMarkedHoldAValuePer"
-                  values={{
-                    icon: <Icon name="globe" class="size-3" label={t("entryEditor.localized")} />,
-                  }}
-                />
-              </span>
+              <Show when={props.model.fields.some((field) => field.localized)}>
+                <span class="flex items-center gap-1 text-xs text-muted">
+                  <Trans
+                    message="entryEditor.fieldsMarkedHoldAValuePer"
+                    values={{
+                      icon: <Icon name="globe" class="size-3" label={t("entryEditor.localized")} />,
+                    }}
+                  />
+                </span>
+              </Show>
             </div>
           </Show>
           {/* Variants (Variants.tsx, docs/VARIANTS.md): the entry, or one of its variants. */}

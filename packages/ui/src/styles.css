@@ -109,6 +109,11 @@ body {
     text-decoration: none;
   }
 
+  /* Header cells line up with their column's cells; browsers centre them by default. */
+  th {
+    text-align: start;
+  }
+
   .link {
     color: var(--ui-primary);
     text-decoration: underline;
@@ -269,6 +274,21 @@ body {
   }
   :is([data-slot="calendar-previous"], [data-slot="calendar-next"]):not(:has(svg)) {
     font-size: 0;
+  }
+
+  /*
+   * Overlays render where their trigger sits, so they would inherit its text alignment (a
+   * drawer opened from a centred empty state centred every label). They start-align their
+   * own content; a `text-*` class on the content still wins.
+   */
+  :where(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="drawer-content"],
+    [data-slot="popover-content"],
+    [data-slot="menu-content"]
+  ) {
+    text-align: start;
   }
 
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
