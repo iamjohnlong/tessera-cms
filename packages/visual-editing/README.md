@@ -1,6 +1,6 @@
 # @tessera-cms/visual-editing
 
-Click-to-edit for [Tessera](https://tessera.example.com) previews: content source maps hidden in text (stega, in Vercel's format), the hover overlay that opens the matching field in the Studio, and the bridge between the preview and the Studio.
+Click-to-edit for [Tessera](https://github.com/iamjohnlong/tessera-cms) previews: content source maps hidden in text (stega, in Vercel's format), the hover overlay that opens the matching field in the Studio, and the bridge between the preview and the Studio.
 
 ## Install
 
@@ -29,7 +29,7 @@ Without a bundler, the script tag starts by itself (`window.TesseraVisualEditing
 
 ## Documentation
 
-https://docs.tessera.example.com
+https://github.com/iamjohnlong/tessera-cms/tree/main/docs
 
 ## License
 

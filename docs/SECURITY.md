@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security problems privately through GitHub's private vulnerability reporting: https://github.com/your-org/tessera/security/advisories/new. Don't open a public issue for them. Include what you found, how to reproduce it and which version or commit you used.
+Please report security problems privately through GitHub's private vulnerability reporting: https://github.com/iamjohnlong/tessera-cms/security/advisories/new. Don't open a public issue for them. Include what you found, how to reproduce it and which version or commit you used.
 
 ## How access is decided
 

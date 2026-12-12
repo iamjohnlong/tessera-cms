@@ -1,6 +1,6 @@
 # @tessera-cms/app-sdk
 
-Build apps for the [Tessera](https://tessera.example.com) Studio. An app is a web page the Studio loads in a sandboxed iframe at a field, sidebar, page or dashboard location; this SDK speaks the Studio's postMessage protocol for it. It has no dependencies; React (`@tessera-cms/app-sdk/react`) and Solid (`@tessera-cms/app-sdk/solid`) bindings are optional peer dependencies.
+Build apps for the [Tessera](https://github.com/iamjohnlong/tessera-cms) Studio. An app is a web page the Studio loads in a sandboxed iframe at a field, sidebar, page or dashboard location; this SDK speaks the Studio's postMessage protocol for it. It has no dependencies; React (`@tessera-cms/app-sdk/react`) and Solid (`@tessera-cms/app-sdk/solid`) bindings are optional peer dependencies.
 
 ## Install
 
@@ -26,7 +26,7 @@ sdk.on("field.value", ({ value }) => render(value));
 
 ## Documentation
 
-https://docs.tessera.example.com
+https://github.com/iamjohnlong/tessera-cms/tree/main/docs
 
 ## License
 

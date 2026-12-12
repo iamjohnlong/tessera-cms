@@ -11,13 +11,13 @@
     "rich-text",
     "convex"
   ],
-  "homepage": "https://docs.tessera.example.com",
+  "homepage": "https://github.com/iamjohnlong/tessera-cms/tree/main/packages/client#readme",
   "bugs": {
-    "url": "https://github.com/your-org/tessera/issues"
+    "url": "https://github.com/iamjohnlong/tessera-cms/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/your-org/tessera.git",
+    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
     "directory": "packages/client"
   },
   "license": "MIT",

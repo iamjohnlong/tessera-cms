@@ -1,6 +1,6 @@
 # @tessera-cms/client
 
-The client for [Tessera](https://tessera.example.com)'s Content API: GraphQL over HTTP or live over Convex (results update when content is published), a REST client, typed documents from `tessera typegen`, webhook signature checks, and rich text rendering to HTML, Markdown and plain text, with React (`@tessera-cms/client/react`), Solid (`@tessera-cms/client/solid`) and Vue (`@tessera-cms/client/vue`) components.
+The client for [Tessera](https://github.com/iamjohnlong/tessera-cms)'s Content API: GraphQL over HTTP or live over Convex (results update when content is published), a REST client, typed documents from `tessera typegen`, webhook signature checks, and rich text rendering to HTML, Markdown and plain text, with React (`@tessera-cms/client/react`), Solid (`@tessera-cms/client/solid`) and Vue (`@tessera-cms/client/vue`) components.
 
 ## Install
 
@@ -29,7 +29,7 @@ subscription.unsubscribe();
 
 ## Documentation
 
-https://docs.tessera.example.com
+https://github.com/iamjohnlong/tessera-cms/tree/main/docs
 
 ## License
 

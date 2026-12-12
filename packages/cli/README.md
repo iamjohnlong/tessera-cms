@@ -1,6 +1,6 @@
 # @tessera-cms/cli
 
-The `tessera` command for [Tessera](https://tessera.example.com): the schema and settings as code (`tessera.config.ts` with `pull`, `plan` and `apply`), content migrations, environments and aliases, import and export (including other CMSs' exports), schema lint, a local webhook forwarder, translation files and TypeScript types (`typegen`).
+The `tessera` command for [Tessera](https://github.com/iamjohnlong/tessera-cms): the schema and settings as code (`tessera.config.ts` with `pull`, `plan` and `apply`), content migrations, environments and aliases, import and export (including other CMSs' exports), schema lint, a local webhook forwarder, translation files and TypeScript types (`typegen`).
 
 ## Install
 
@@ -40,7 +40,7 @@ npx tessera apply   # refuses a stale plan; asks before deleting content
 
 ## Documentation
 
-https://docs.tessera.example.com
+https://github.com/iamjohnlong/tessera-cms/tree/main/docs
 
 ## License
 

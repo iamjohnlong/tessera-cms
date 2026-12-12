@@ -1,6 +1,6 @@
 # @tessera-cms/management
 
-A typed client for [Tessera](https://tessera.example.com)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. Its code imports nothing at runtime (its dependency, `@tessera-cms/core`, provides types) and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
+A typed client for [Tessera](https://github.com/iamjohnlong/tessera-cms)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. Its code imports nothing at runtime (its dependency, `@tessera-cms/core`, provides types) and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
 
 ## Install
 
@@ -12,7 +12,7 @@ npm install @tessera-cms/management convex
 
 ## Usage
 
-Create an API token under **Settings → API tokens** with the permissions your script needs (each call's permission is listed in the [Management API docs](https://docs.tessera.example.com)), and point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for a local Tessera started with `pnpm dev`):
+Create an API token under **Settings → API tokens** with the permissions your script needs (each call's permission is listed in the [Management API docs](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/MANAGEMENT-API.md)), and point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for a local Tessera started with `pnpm dev`):
 
 ```ts
 import { ApiError, ManagementClient } from "@tessera-cms/management";
@@ -76,7 +76,7 @@ A refused call throws an `ApiError` with the HTTP `status`, the API's `code` (`U
 
 ## Documentation
 
-https://docs.tessera.example.com
+https://github.com/iamjohnlong/tessera-cms/tree/main/docs
 
 ## License
 
