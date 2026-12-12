@@ -1,0 +1,25 @@
+{
+  "name": "@tessera-cms/management",
+  "version": "0.1.0",
+  "description": "Typed client for the Tessera Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "directory": "packages/management"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "peerDependencies": {
+    "convex": "^1.51.1"
+  }
+}
