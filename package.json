@@ -1,0 +1,54 @@
+{
+  "name": "@tessera-cms/app-sdk",
+  "version": "0.1.0",
+  "description": "Build Tessera Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "directory": "packages/app-sdk"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./protocol": {
+      "types": "./dist/types/protocol.d.ts",
+      "default": "./dist/protocol.js"
+    },
+    "./manifest": {
+      "types": "./dist/types/manifest.d.ts",
+      "default": "./dist/manifest.js"
+    },
+    "./host": {
+      "types": "./dist/types/host.d.ts",
+      "default": "./dist/host.js"
+    },
+    "./react": {
+      "types": "./dist/types/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./solid": {
+      "types": "./dist/types/solid.d.ts",
+      "default": "./dist/solid.js"
+    }
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "solid-js": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  }
+}
