@@ -23,8 +23,7 @@
     "ai:key": "pnpm --filter @tessera-cms/backend ai:key",
     "deploy:cloud": "node scripts/deploy/deploy.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "turbo run build --filter=@tessera-cms/core --filter=@tessera-cms/client --filter=@tessera-cms/management --filter=@tessera-cms/cli --filter=@tessera-cms/app-sdk --filter=@tessera-cms/visual-editing && changeset publish"
+    "version-packages": "changeset version"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

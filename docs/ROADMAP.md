@@ -17,7 +17,7 @@ Feature IDs refer to [FEATURES.md](./FEATURES.md).
 
 ## P1 — MVP: usable headless CMS (done)
 
-Everything below is built, except email notifications (COL-05 email), which are deferred.
+Everything below is built, including email notifications (COL-05; see [NOTIFICATIONS.md](./NOTIFICATIONS.md)).
 
 1. **Studio editing:**
    - ED-01..07, ED-14

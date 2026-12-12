@@ -75,7 +75,7 @@ To edit a field with an app, open the field in **Schema** and pick the app under
 
 ## SDK
 
-`@tessera-cms/app-sdk` has no dependencies. Its core is framework-agnostic; `@tessera-cms/app-sdk/react` and `@tessera-cms/app-sdk/solid` add bindings. A script-tag build (`dist/tessera-app-sdk.js`) exposes `TesseraApp.connect()`.
+`@tessera-cms/app-sdk` has no dependencies. Its core is framework-agnostic; `@tessera-cms/app-sdk/react` and `@tessera-cms/app-sdk/solid` add bindings. Install it from the repository at a version tag ([installing the packages](./INSTALLING.md)). A script-tag build (`dist/tessera-app-sdk.js`) exposes `TesseraApp.connect()`: serve the file from your app ([script files](./INSTALLING.md#script-files)) and load it with `<script src="/tessera-app-sdk.js"></script>`.
 
 ```ts
 import { connect } from "@tessera-cms/app-sdk";

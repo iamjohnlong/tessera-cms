@@ -33,7 +33,6 @@
     ".": "./src/index.ts"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/types/index.d.ts",
@@ -50,8 +49,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tessera-cms/core": "workspace:*",
-    "@tessera-cms/management": "workspace:*",
     "esbuild": "catalog:",
     "graphql": "catalog:",
     "typescript": "catalog:"
@@ -60,6 +57,8 @@
     "convex": "catalog:peers"
   },
   "devDependencies": {
+    "@tessera-cms/core": "workspace:*",
+    "@tessera-cms/management": "workspace:*",
     "@tessera-cms/importers": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",

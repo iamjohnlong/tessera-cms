@@ -1,12 +1,17 @@
 # @tessera-cms/management
 
-A typed client for [Tessera](https://github.com/iamjohnlong/tessera-cms)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. Its code imports nothing at runtime (its dependency, `@tessera-cms/core`, provides types) and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
+A typed client for [Tessera](https://github.com/iamjohnlong/tessera-cms)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. It has no runtime dependencies and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
 
 ## Install
 
+Install from Tessera's GitHub repository at a version tag, with `convex` beside it:
+
 ```sh
-npm install @tessera-cms/management convex
+pnpm add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#management-v0.1.0 convex
+bun add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#management-v0.1.0 convex
 ```
+
+If the repository is public, `pnpm add github:iamjohnlong/tessera-cms#management-v0.1.0` works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md).
 
 `convex` is a peer dependency (`^1.51.1`), so the package shares your app's copy.
 

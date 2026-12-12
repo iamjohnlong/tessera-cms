@@ -17,7 +17,16 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 
 /** Sidebar groups in order; a doc not listed here lands in "More" (keep that group empty). */
 const GROUPS: { name: string; docs: string[] }[] = [
-  { name: "Start", docs: ["README.md", "docs/FEATURES.md", "docs/ROADMAP.md", "CONTRIBUTING.md"] },
+  {
+    name: "Start",
+    docs: [
+      "README.md",
+      "docs/INSTALLING.md",
+      "docs/FEATURES.md",
+      "docs/ROADMAP.md",
+      "CONTRIBUTING.md",
+    ],
+  },
   {
     name: "Hosting & operations",
     docs: [

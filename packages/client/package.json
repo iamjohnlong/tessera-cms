@@ -33,7 +33,6 @@
     "./vue": "./src/vue.ts"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/types/index.d.ts",
@@ -61,9 +60,6 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@tessera-cms/core": "workspace:*"
-  },
   "peerDependencies": {
     "@solidjs/web": ">=2.0.0",
     "convex": "catalog:peers",
@@ -86,6 +82,7 @@
     }
   },
   "devDependencies": {
+    "@tessera-cms/core": "workspace:*",
     "@solidjs/web": "catalog:",
     "convex": "catalog:",
     "@types/react": "catalog:",

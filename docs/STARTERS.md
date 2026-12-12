@@ -36,16 +36,22 @@ Each needs the deployment's **HTTP actions URL** (`TESSERA_URL`, `https://<deplo
 
 ## Starting your own project from one
 
-The starters are workspace packages: they use the repository's version catalog and `workspace:*` for `@tessera-cms/client`, `@tessera-cms/visual-editing` and `@tessera-cms/cli`. To use one outside this repository, copy it and replace those with versions:
+The starters are workspace packages: they use the repository's version catalog and `workspace:*` for `@tessera-cms/client`, `@tessera-cms/visual-editing` and `@tessera-cms/cli`. To use one outside this repository, copy it out and point those at version tags ([installing the packages](./INSTALLING.md)):
 
 ```sh
-npx degit <owner>/tessera/examples/starter-next my-site
+git clone --depth 1 --filter=blob:none --sparse git@github.com:iamjohnlong/tessera-cms.git tessera
+git -C tessera sparse-checkout set examples/starter-next
+cp -r tessera/examples/starter-next my-site && rm -rf tessera
 cd my-site
-# In package.json: replace each "catalog:" with the version pnpm-workspace.yaml pins, and each
-# "workspace:*" with the published version of that @tessera-cms package. Change the `typegen`
-# scripts to `tessera typegen` and `tessera typegen --check`.
-npm install
 ```
+
+Then, in its `package.json`:
+
+- Replace each `"catalog:"` with the version `pnpm-workspace.yaml` pins.
+- Replace each `"workspace:*"` with the package's tag, for example `"@tessera-cms/client": "git+ssh://git@github.com/iamjohnlong/tessera-cms.git#client-v0.1.0"`, and add `"convex": "^1.51.1"`.
+- Change the `typegen` scripts to `tessera typegen` and `tessera typegen --check`.
+
+Then `pnpm install` (or `bun install`).
 
 The CLI has no `init` command yet.
 

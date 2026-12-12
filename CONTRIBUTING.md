@@ -38,17 +38,23 @@ Add tests for behavior a user or API consumer would notice breaking. Backend tes
 - **Docs.** A user-visible change updates the page in `docs/` that describes it. A new page needs a place in the docs site's navigation: add it to `GROUPS` in `apps/docs/docsPlugin.ts`. Relative links between docs become links on the site, so link to files (`./PUBLISHING.md#scheduling`), not to URLs.
 - **URLs.** The repository is `https://github.com/iamjohnlong/tessera-cms`. The marketing and docs sites don't have their final addresses yet: use exactly `https://tessera.example.com` and `https://docs.tessera.example.com`, so one find-and-replace fixes them later.
 
-## Changesets
+## Changesets and releases
 
-The packages published to npm (`@tessera-cms/core`, `@tessera-cms/client`, `@tessera-cms/management`, `@tessera-cms/cli`, `@tessera-cms/app-sdk`, `@tessera-cms/visual-editing`) are versioned with [Changesets](https://github.com/changesets/changesets). After a user-visible change to one of them, run:
+The installable packages (`@tessera-cms/client`, `@tessera-cms/management`, `@tessera-cms/cli`, `@tessera-cms/app-sdk`, `@tessera-cms/visual-editing`) are versioned together with [Changesets](https://github.com/changesets/changesets). After a user-visible change to one of them, or to the private `@tessera-cms/core` (name the packages that bundle it: client, management and cli), run:
 
 ```sh
 pnpm changeset
 ```
 
-Pick the packages and the kind of change (patch, minor, major), write a sentence for the changelog, and commit the generated `.changeset/*.md` with your change. Changes to private packages (the backend, the Studio, the UI kit, examples, docs) don't need one.
+Pick the packages and the kind of change (patch, minor, major), write a sentence for the changelog, and commit the generated `.changeset/*.md` with your change. Changes to private packages only (the backend, the Studio, the UI kit, examples, docs) don't need one.
 
-Maintainers don't publish by hand: on `main`, the release workflow (`.github/workflows/release.yml`) opens a "Version Packages" pull request from the pending changesets, and merging it publishes the new versions.
+There is no package registry: users install from this repository ([docs/INSTALLING.md](docs/INSTALLING.md)). To release:
+
+1. Run `pnpm version-packages` on a branch. It turns the pending changesets into version bumps and `CHANGELOG.md` entries.
+2. Merge that to `main`.
+3. On every push to `main`, the Dist workflow (`.github/workflows/dist.yml`) runs `node scripts/dist-branches.mjs --remote origin`. It builds each package (`scripts/dist-package.mjs`), commits the build to its `dist/<package>` branch when it changed, and tags `<package>-v<version>` the first time a version lands. Tags never move.
+
+To see what a package's built copy will contain, run `node scripts/dist-package.mjs client` (it prints the folder it wrote). To try the whole flow without touching GitHub, point `dist-branches.mjs` at a bare repository: `git init --bare /tmp/tessera-dist.git && node scripts/dist-branches.mjs --remote /tmp/tessera-dist.git`.
 
 ## Pull requests
 

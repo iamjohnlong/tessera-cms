@@ -91,12 +91,12 @@ The overlay also strips them from text copied off the page.
    const overlay = enableVisualEditing(); // overlay.disable() when leaving preview mode
    ```
 
-   Without a bundler, use the script tag. It starts by itself, and `window.TesseraVisualEditing`
-   holds the API:
+   Without a bundler, serve `dist/tessera-visual-editing.js` from your site
+   ([script files](./INSTALLING.md#script-files)) and load it with a script tag. It starts by
+   itself, and `window.TesseraVisualEditing` holds the API:
 
    ```html
-   <script src="https://unpkg.com/@tessera-cms/visual-editing/dist/tessera-visual-editing.js"
-           data-studio-origin="https://studio.example.com"></script>
+   <script src="/tessera-visual-editing.js" data-studio-origin="https://studio.example.com"></script>
    ```
 
 3. Mark what stega can't carry, again in preview mode only:

@@ -4,10 +4,17 @@ The `tessera` command for [Tessera](https://github.com/iamjohnlong/tessera-cms):
 
 ## Install
 
+Install from Tessera's GitHub repository at a version tag, with `convex` beside it:
+
 ```sh
-npm install --save-dev @tessera-cms/cli convex
-npx tessera --help
+pnpm add -D git+ssh://git@github.com/iamjohnlong/tessera-cms.git#cli-v0.1.0 convex
+pnpm exec tessera --help
+
+bun add -d git+ssh://git@github.com/iamjohnlong/tessera-cms.git#cli-v0.1.0 convex
+bun x tessera --help
 ```
+
+If the repository is public, `pnpm add -D github:iamjohnlong/tessera-cms#cli-v0.1.0` works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md). pnpm asks you to approve esbuild's build script once (`pnpm approve-builds`); the CLI uses esbuild to load `tessera.config.ts`.
 
 `convex` is a peer dependency (`^1.51.1`), so the CLI uses your project's copy.
 
@@ -34,8 +41,8 @@ export default defineConfig({
 
 ```sh
 export TESSERA_URL=https://happy-otter-123.convex.site TESSERA_TOKEN=...
-npx tessera plan    # the changes, as ops
-npx tessera apply   # refuses a stale plan; asks before deleting content
+pnpm exec tessera plan    # the changes, as ops
+pnpm exec tessera apply   # refuses a stale plan; asks before deleting content
 ```
 
 ## Documentation

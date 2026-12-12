@@ -31,7 +31,6 @@
     "./protocol": "./src/protocol.ts"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/types/index.d.ts",
@@ -45,8 +44,7 @@
         "types": "./dist/types/protocol.d.ts",
         "default": "./dist/protocol.js"
       }
-    },
-    "unpkg": "./dist/tessera-visual-editing.js"
+    }
   },
   "files": [
     "dist"

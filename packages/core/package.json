@@ -1,7 +1,8 @@
 {
   "name": "@tessera-cms/core",
   "version": "0.1.0",
-  "description": "Tessera's schema model and changeset engine, entry validation, rich text and webhook helpers: shared by its clients, CLI and backend.",
+  "private": true,
+  "description": "Tessera's schema model and changeset engine, entry validation, rich text and webhook helpers. Internal: the backend and Studio use it from source, and the installable packages bundle it.",
   "keywords": [
     "tessera",
     "cms",
@@ -27,20 +28,7 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "publishConfig": {
-    "access": "public",
-    "exports": {
-      ".": {
-        "types": "./dist/types/index.d.ts",
-        "default": "./dist/index.js"
-      }
-    }
-  },
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

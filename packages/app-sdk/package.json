@@ -35,7 +35,6 @@
     "./solid": "./src/solid.ts"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/types/index.d.ts",
@@ -61,8 +60,7 @@
         "types": "./dist/types/solid.d.ts",
         "default": "./dist/solid.js"
       }
-    },
-    "unpkg": "./dist/tessera-app-sdk.js"
+    }
   },
   "files": [
     "dist"

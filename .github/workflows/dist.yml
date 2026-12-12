@@ -1,0 +1,37 @@
+# Builds the installable packages and commits each one's copy to its dist/<pkg> branch, tagged
+# <pkg>-v<version> the first time that version lands (docs/INSTALLING.md). Versions come from
+# Changesets: merging a version bump to main tags the new versions.
+name: Dist
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Runs one at a time, in push order: each run commits on top of the previous one's branches.
+concurrency:
+  group: dist
+  cancel-in-progress: false
+
+permissions:
+  contents: write # the dist/<pkg> branches and their tags
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Commit and tag the dist branches
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: node scripts/dist-branches.mjs --remote origin

@@ -1,14 +1,10 @@
 # @tessera-cms/core
 
-The schema model of [Tessera](https://github.com/iamjohnlong/tessera-cms), the open-source headless CMS on Convex: schema validators and changeset operations (`applyOps`, `diffSchemas`), entry validation, rich text rendering (HTML, Markdown, plain text) and webhook signature checks. Tessera's clients, CLI and backend share it; most projects use it through [`@tessera-cms/client`](https://www.npmjs.com/package/@tessera-cms/client) or [`@tessera-cms/cli`](https://www.npmjs.com/package/@tessera-cms/cli).
+The schema model of [Tessera](https://github.com/iamjohnlong/tessera-cms), the open-source headless CMS on Convex: schema validators and changeset operations (`applyOps`, `diffSchemas`), entry validation, rich text rendering (HTML, Markdown, plain text) and webhook signature checks. Tessera's backend and Studio use it from source.
 
-## Install
+## Not installable
 
-```sh
-npm install @tessera-cms/core convex
-```
-
-`convex` is a peer dependency (`^1.51.1`), so the package shares your app's copy.
+This package is internal to the repository. `@tessera-cms/client`, `@tessera-cms/management` and `@tessera-cms/cli` bundle the parts they use, types included, so projects get it through them ([installing the packages](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md)).
 
 ## Usage
 

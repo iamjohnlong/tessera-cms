@@ -4,11 +4,16 @@ Build apps for the [Tessera](https://github.com/iamjohnlong/tessera-cms) Studio.
 
 ## Install
 
+Install from Tessera's GitHub repository at a version tag:
+
 ```sh
-npm install @tessera-cms/app-sdk
+pnpm add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#app-sdk-v0.1.0
+bun add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#app-sdk-v0.1.0
 ```
 
-Or without a bundler: `<script src="https://unpkg.com/@tessera-cms/app-sdk/dist/tessera-app-sdk.js"></script>`, then `await TesseraApp.connect()`.
+If the repository is public, `pnpm add github:iamjohnlong/tessera-cms#app-sdk-v0.1.0` works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md).
+
+Without a bundler, serve `dist/tessera-app-sdk.js` from your app ([script files](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md#script-files)), load it with `<script src="/tessera-app-sdk.js"></script>`, then `await TesseraApp.connect()`.
 
 ## Usage
 
