@@ -27,4 +27,6 @@ test("no user-visible text is hardcoded", () => {
     ),
   );
   expect(found).toEqual([]);
-});
+  // It parses every Studio source file: about 1.5 s locally, over 5 s on a shared 2-core CI
+  // runner while Turborepo runs the other packages' tests alongside.
+}, 60_000);
