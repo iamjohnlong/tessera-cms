@@ -133,7 +133,7 @@ export function ModelDetail(props: { model: ModelDef }) {
       ...(remaining.length > 0 ? { groups: remaining } : {}),
     };
     void edit(
-      t("modelPanel.deleteGroup", { apiId: props.model.apiId, apiId2: group.apiId }),
+      t("modelPanel.deleteGroup", { name: group.displayName }),
       withModel(model),
       t("modelPanel.deleted", { displayName: group.displayName }),
     );
@@ -147,18 +147,20 @@ export function ModelDetail(props: { model: ModelDef }) {
       ...(titleFieldId && titleFieldId !== field.id ? { titleFieldId } : {}),
     };
     void edit(
-      t("modelPanel.deleteField", { apiId: props.model.apiId, apiId2: field.apiId }),
+      t("modelPanel.deleteField", { name: field.displayName }),
       withModel(model),
       t("modelPanel.deleted", { displayName: field.displayName }),
+      { confirmLabel: t("modelPanel.deleteField3") },
     );
   };
 
   const deleteModel = () => {
     const snapshot = workspace().snapshot;
     void edit(
-      t("modelPanel.deleteModel", { apiId: props.model.apiId }),
+      t("modelPanel.deleteModel", { name: props.model.displayName }),
       { ...snapshot, models: snapshot.models.filter((m) => m.id !== props.model.id) },
       t("modelPanel.deleted", { displayName: props.model.displayName }),
+      { confirmLabel: t("modelPanel.deleteModel2") },
     );
   };
 

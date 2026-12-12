@@ -26,12 +26,13 @@ export function EnumerationDetail(props: { enumeration: EnumerationDef }) {
   const remove = () => {
     const snapshot = workspace().snapshot;
     void edit(
-      t("enumerationPanel.deleteEnumeration", { apiId: props.enumeration.apiId }),
+      t("enumerationPanel.deleteEnumeration", { name: props.enumeration.displayName }),
       {
         ...snapshot,
         enumerations: snapshot.enumerations.filter((e) => e.id !== props.enumeration.id),
       },
       t("enumerationPanel.deleted", { displayName: props.enumeration.displayName }),
+      { confirmLabel: t("enumerationPanel.deleteEnumeration2") },
     );
   };
 

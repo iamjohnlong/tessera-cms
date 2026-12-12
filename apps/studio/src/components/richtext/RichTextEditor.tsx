@@ -16,8 +16,26 @@ import { Placeholder } from "@tiptap/extensions";
 import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { createDialogController } from "@ui-sdk/solid/dialog";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuItemIcon,
+  MenuItemIndicator,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
-import { createEffect, createSignal, For, onSettled, Show, untrack, useContext } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+  useContext,
+} from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";
 import { useEntryBrand } from "~/components/brand/EntryBrand";
 import { LockedFields } from "~/components/entries/contentAccess";
@@ -135,6 +153,22 @@ function ToolButton(props: {
 const TOOL_GROUP =
   "relative flex items-center gap-0.5 not-first:before:absolute not-first:before:top-1.5 not-first:before:bottom-1.5 not-first:before:-start-[4.5px] not-first:before:w-px not-first:before:bg-line";
 
+/** A toolbar button that can also move into the "More" menu when the toolbar is narrow. */
+type Tool = {
+  label: string;
+  icon: () => JSX.Element;
+  /** Shown beside the icon while the toolbar is wide (embed buttons). */
+  text?: string;
+  active?: () => boolean;
+  disabled?: () => boolean;
+  run: () => void;
+};
+
+/** The groups that overflow into "More", in the order they leave the row. Marks always stay. */
+const OVERFLOW_ORDER = ["history", "insert", "blocks"] as const;
+type OverflowGroup = (typeof OVERFLOW_ORDER)[number];
+/** The toolbar's `gap-x-2`. */
+const GROUP_GAP = 8;
 /**
  * Edits a rich text field with Tiptap: headings, marks, links, lists, quotes, code, tables and,
  * when the field allows it, embedded entries. A toolbar and a "/" menu insert blocks; Markdown
@@ -685,6 +719,172 @@ export function RichTextEditor(props: {
     setLinkOpen(false);
   };
 
+  const tools: Record<OverflowGroup, () => Tool[]> = {
+    blocks: () => [
+      {
+        label: t("richTextEditor.paragraph"),
+        icon: () => <ToolIcon name="paragraph" />,
+        active: () => active("paragraph"),
+        run: () => run((e) => e.chain().focus().setParagraph().run()),
+      },
+      ...([1, 2, 3] as const).map(
+        (level): Tool => ({
+          label: t("richTextEditor.heading", { level }),
+          icon: () => <ToolIcon name={`heading${level}`} />,
+          active: () => active("heading", { level }),
+          run: () => run((e) => e.chain().focus().toggleHeading({ level }).run()),
+        }),
+      ),
+    ],
+    insert: () => [
+      {
+        label: t("richTextEditor.bulletedList"),
+        icon: () => <ToolIcon name="bulletList" />,
+        active: () => active("bulletList"),
+        run: () => run((e) => e.chain().focus().toggleBulletList().run()),
+      },
+      {
+        label: t("richTextEditor.numberedList"),
+        icon: () => <ToolIcon name="orderedList" />,
+        active: () => active("orderedList"),
+        run: () => run((e) => e.chain().focus().toggleOrderedList().run()),
+      },
+      {
+        label: t("richTextEditor.quote"),
+        icon: () => <ToolIcon name="quote" />,
+        active: () => active("blockquote"),
+        run: () => run((e) => e.chain().focus().toggleBlockquote().run()),
+      },
+      {
+        label: t("richTextEditor.codeBlock"),
+        icon: () => <ToolIcon name="codeBlock" />,
+        active: () => active("codeBlock"),
+        run: () => run((e) => e.chain().focus().toggleCodeBlock().run()),
+      },
+      {
+        label: t("richTextEditor.divider"),
+        icon: () => <ToolIcon name="divider" />,
+        run: () => run((e) => e.chain().focus().setHorizontalRule().run()),
+      },
+      {
+        label: t("richTextEditor.table"),
+        icon: () => <ToolIcon name="table" />,
+        run: () =>
+          run((e) =>
+            e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+          ),
+      },
+      ...(canEmbed()
+        ? [
+            {
+              label: t("richTextEditor.embedEntry"),
+              icon: () => <Icon name="layers" />,
+              text: t("richTextEditor.embed"),
+              run: () => setPicking(true),
+            },
+          ]
+        : []),
+      ...(canEmbedAssets()
+        ? [
+            {
+              label: t("richTextEditor.insertAsset"),
+              icon: () => <Icon name="image" />,
+              text: t("common.asset"),
+              run: () => setPickingAsset(true),
+            },
+          ]
+        : []),
+      ...(canEmbedComponents()
+        ? [
+            {
+              label: t("richTextEditor.insertComponent"),
+              icon: () => <Icon name="box" />,
+              text: t("common.component"),
+              run: () => openComponent(null, false),
+            },
+          ]
+        : []),
+    ],
+    history: () => [
+      {
+        label: t("common.undo"),
+        icon: () => <ToolIcon name="undo" />,
+        disabled: () => !can((e) => e.can().undo()),
+        run: () => run((e) => e.chain().focus().undo().run()),
+      },
+      {
+        label: t("richTextEditor.redo"),
+        icon: () => <ToolIcon name="redo" />,
+        disabled: () => !can((e) => e.can().redo()),
+        run: () => run((e) => e.chain().focus().redo().run()),
+      },
+    ],
+  };
+
+  // The toolbar keeps one row: groups that don't fit move into "More", history first. Each
+  // group's width is remembered from when it was last shown, so hidden groups can come back.
+  const [overflowCount, setOverflowCount] = createSignal(0);
+  const overflowed = (group: OverflowGroup) => OVERFLOW_ORDER.indexOf(group) < overflowCount();
+  let toolbarEl: HTMLDivElement | undefined;
+  let marksEl: HTMLDivElement | undefined;
+  let moreEl: HTMLButtonElement | undefined;
+  const groupEls: Partial<Record<OverflowGroup, HTMLDivElement>> = {};
+  const widths: Partial<Record<OverflowGroup | "marks" | "more", number>> = {};
+  const fit = () => {
+    if (!toolbarEl) return;
+    for (const [key, el] of [
+      ...Object.entries(groupEls),
+      ["marks", marksEl],
+      ["more", moreEl],
+    ] as const) {
+      if (el && el.offsetWidth > 0) widths[key as keyof typeof widths] = el.offsetWidth;
+    }
+    const available = toolbarEl.clientWidth;
+    const rowWidth = (count: number) => {
+      const shown = OVERFLOW_ORDER.slice(count).map((group) => widths[group] ?? 0);
+      if (count > 0) shown.push(widths.more ?? 32);
+      shown.push(widths.marks ?? 0);
+      return shown.reduce((sum, width) => sum + width, 0) + GROUP_GAP * (shown.length - 1);
+    };
+    let count = 0;
+    while (count < OVERFLOW_ORDER.length && rowWidth(count) > available) count++;
+    setOverflowCount(count);
+  };
+  let resizeObserver: ResizeObserver | undefined;
+  onSettled(() => {
+    resizeObserver = new ResizeObserver(fit);
+    for (const el of [toolbarEl, marksEl, ...Object.values(groupEls)]) {
+      if (el) resizeObserver.observe(el);
+    }
+  });
+  onCleanup(() => resizeObserver?.disconnect());
+
+  const ToolGroup = (groupProps: { group: OverflowGroup; class?: string }) => (
+    <div
+      ref={(el) => {
+        groupEls[groupProps.group] = el;
+      }}
+      class={`${TOOL_GROUP} ${groupProps.class ?? ""} ${overflowed(groupProps.group) ? "hidden" : ""}`}
+    >
+      <For each={tools[groupProps.group]()}>
+        {(tool) => (
+          <ToolButton
+            label={tool.label}
+            active={tool.active?.()}
+            disabled={tool.disabled?.()}
+            onClick={tool.run}
+          >
+            {tool.icon()}
+            <Show when={tool.text}>
+              {/* Icon only while the toolbar is narrow, so the tools fit. */}
+              <span class="ms-1 hidden @2xl/toolbar:inline">{tool.text}</span>
+            </Show>
+          </ToolButton>
+        )}
+      </For>
+    </div>
+  );
+
   return (
     <div class="flex min-w-0 flex-col gap-1.5">
       <FieldHeading
@@ -706,31 +906,13 @@ export function RichTextEditor(props: {
         {/* Stays in view below the page's bars while long text scrolls. */}
         <div class="@container/toolbar sticky top-[var(--editor-sticky-top,0px)] z-[5] border-b border-line bg-surface/95 backdrop-blur-sm">
           <div
+            ref={toolbarEl}
             role="toolbar"
             aria-label={t("richTextEditor.formatting", { label: props.label })}
-            class="mx-1.5 my-1 flex flex-wrap items-center gap-x-2 gap-y-1 overflow-clip [overflow-clip-margin:3px]"
+            class="mx-1.5 my-1 flex flex-nowrap items-center gap-x-2 overflow-clip [overflow-clip-margin:3px]"
           >
-            <div class={TOOL_GROUP}>
-              <ToolButton
-                label={t("richTextEditor.paragraph")}
-                active={active("paragraph")}
-                onClick={() => run((e) => e.chain().focus().setParagraph().run())}
-              >
-                <ToolIcon name="paragraph" />
-              </ToolButton>
-              <For each={[1, 2, 3] as const}>
-                {(level) => (
-                  <ToolButton
-                    label={t("richTextEditor.heading", { level })}
-                    active={active("heading", { level })}
-                    onClick={() => run((e) => e.chain().focus().toggleHeading({ level }).run())}
-                  >
-                    <ToolIcon name={`heading${level}`} />
-                  </ToolButton>
-                )}
-              </For>
-            </div>
-            <div class={TOOL_GROUP}>
+            <ToolGroup group="blocks" />
+            <div ref={marksEl} class={TOOL_GROUP}>
               <ToolButton
                 label={t("richTextEditor.bold")}
                 active={active("bold")}
@@ -820,93 +1002,56 @@ export function RichTextEditor(props: {
                 </PopoverContent>
               </Popover>
             </div>
-            <div class={TOOL_GROUP}>
-              <ToolButton
-                label={t("richTextEditor.bulletedList")}
-                active={active("bulletList")}
-                onClick={() => run((e) => e.chain().focus().toggleBulletList().run())}
-              >
-                <ToolIcon name="bulletList" />
-              </ToolButton>
-              <ToolButton
-                label={t("richTextEditor.numberedList")}
-                active={active("orderedList")}
-                onClick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
-              >
-                <ToolIcon name="orderedList" />
-              </ToolButton>
-              <ToolButton
-                label={t("richTextEditor.quote")}
-                active={active("blockquote")}
-                onClick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
-              >
-                <ToolIcon name="quote" />
-              </ToolButton>
-              <ToolButton
-                label={t("richTextEditor.codeBlock")}
-                active={active("codeBlock")}
-                onClick={() => run((e) => e.chain().focus().toggleCodeBlock().run())}
-              >
-                <ToolIcon name="codeBlock" />
-              </ToolButton>
-              <ToolButton
-                label={t("richTextEditor.divider")}
-                onClick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
-              >
-                <ToolIcon name="divider" />
-              </ToolButton>
-              <ToolButton
-                label={t("richTextEditor.table")}
-                onClick={() =>
-                  run((e) =>
-                    e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-                  )
-                }
-              >
-                <ToolIcon name="table" />
-              </ToolButton>
-              <Show when={canEmbed()}>
-                <ToolButton label={t("richTextEditor.embedEntry")} onClick={() => setPicking(true)}>
-                  <Icon name="layers" />
-                  {/* Icon only while the toolbar is narrow, so the tools fit on fewer rows. */}
-                  <span class="ms-1 hidden @2xl/toolbar:inline">{t("richTextEditor.embed")}</span>
-                </ToolButton>
-              </Show>
-              <Show when={canEmbedAssets()}>
-                <ToolButton
-                  label={t("richTextEditor.insertAsset")}
-                  onClick={() => setPickingAsset(true)}
-                >
-                  <Icon name="image" />
-                  <span class="ms-1 hidden @2xl/toolbar:inline">{t("common.asset")}</span>
-                </ToolButton>
-              </Show>
-              <Show when={canEmbedComponents()}>
-                <ToolButton
-                  label={t("richTextEditor.insertComponent")}
-                  onClick={() => openComponent(null, false)}
-                >
-                  <Icon name="box" />
-                  <span class="ms-1 hidden @2xl/toolbar:inline">{t("common.component")}</span>
-                </ToolButton>
-              </Show>
-            </div>
-            <div class={`${TOOL_GROUP} ms-auto`}>
-              <ToolButton
-                label={t("common.undo")}
-                disabled={!can((e) => e.can().undo())}
-                onClick={() => run((e) => e.chain().focus().undo().run())}
-              >
-                <ToolIcon name="undo" />
-              </ToolButton>
-              <ToolButton
-                label={t("richTextEditor.redo")}
-                disabled={!can((e) => e.can().redo())}
-                onClick={() => run((e) => e.chain().focus().redo().run())}
-              >
-                <ToolIcon name="redo" />
-              </ToolButton>
-            </div>
+            <ToolGroup group="insert" />
+            <ToolGroup group="history" class="ms-auto" />
+            <Show when={overflowCount() > 0}>
+              <div class={`${TOOL_GROUP} ms-auto`}>
+                <Menu>
+                  <MenuTrigger
+                    ref={moreEl}
+                    aria-label={t("richTextEditor.moreTools")}
+                    title={t("richTextEditor.moreTools")}
+                    onMouseDown={(event) => event.preventDefault()}
+                    class={TOOL_CLASS}
+                  >
+                    <Icon name="ellipsis" />
+                  </MenuTrigger>
+                  <MenuContent align="end" class="min-w-52">
+                    <For each={OVERFLOW_ORDER.filter(overflowed).toReversed()}>
+                      {(group) => (
+                        <For each={tools[group]()}>
+                          {(tool) => (
+                            <Show
+                              when={tool.active}
+                              fallback={
+                                <MenuItem disabled={tool.disabled?.()} onSelect={tool.run}>
+                                  <MenuItemIcon>{tool.icon()}</MenuItemIcon>
+                                  {tool.label}
+                                </MenuItem>
+                              }
+                            >
+                              {(isActive) => (
+                                <MenuCheckboxItem
+                                  value={tool.label}
+                                  checked={isActive()()}
+                                  onCheckedChange={() => tool.run()}
+                                >
+                                  <MenuItemIcon>{tool.icon()}</MenuItemIcon>
+                                  {tool.label}
+                                  <MenuItemIndicator class="ms-auto">
+                                    <Icon name="check" class="size-3.5" />
+                                  </MenuItemIndicator>
+                                </MenuCheckboxItem>
+                              )}
+                            </Show>
+                          )}
+                        </For>
+                      )}
+                    </For>
+                  </MenuContent>
+                </Menu>
+              </div>
+            </Show>
           </div>
           <Show when={active("table")}>
             <div

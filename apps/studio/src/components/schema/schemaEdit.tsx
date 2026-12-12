@@ -32,7 +32,11 @@ export type SchemaEdit = (
   title: string,
   next: SchemaSnapshot,
   success: string,
-  options?: { migrationValues?: Record<string, unknown> },
+  options?: {
+    migrationValues?: Record<string, unknown>;
+    /** The confirm button of a destructive change, naming the action ("Delete field"). */
+    confirmLabel?: string;
+  },
 ) => Promise<string[] | null>;
 
 const SchemaEditContext = createContext<SchemaEdit>();
@@ -46,6 +50,7 @@ interface Confirmation {
   removes: boolean;
   /** Some effects change existing content (the others, like deleting an inverse field, don't). */
   changes: boolean;
+  confirmLabel?: string;
 }
 
 /**
@@ -178,6 +183,7 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
         effects: [...effects, ...pairs.effects, ...fillEffects],
         removes,
         changes: effects.length + fillEffects.length > 0,
+        ...(options?.confirmLabel ? { confirmLabel: options.confirmLabel } : {}),
       }))
     ) {
       return null;
@@ -228,7 +234,7 @@ export function SchemaEditProvider(props: { children: JSX.Element }) {
               <div class="flex justify-end gap-2">
                 <AlertDialogClose>{t("common.cancel")}</AlertDialogClose>
                 <AlertDialogClose data-variant="destructive" value="confirm">
-                  {t("schemaEdit.applyChange")}
+                  {state.payload?.confirmLabel ?? t("schemaEdit.applyChange")}
                 </AlertDialogClose>
               </div>
             </div>

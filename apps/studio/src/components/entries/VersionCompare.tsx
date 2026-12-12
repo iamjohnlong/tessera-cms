@@ -28,7 +28,7 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionArgs } from "convex/server";
-import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
+import { createSignal, For, Loading, Match, Show, Switch, untrack } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { api } from "~/lib/convex";
@@ -72,9 +72,20 @@ const CHANGE_BADGES = {
  * current locale (with the shared fields), field by field, and restores the older one into the
  * draft, whole or one field at a time.
  */
-export function VersionCompare(props: { entry: EntryView; model: ModelDef }) {
+export function VersionCompare(props: {
+  entry: EntryView;
+  model: ModelDef;
+  /** A version key (`rev:<stage>:<revision>`) to open the dialog with, chosen elsewhere. */
+  pick?: string | undefined;
+  onPickChange?: (key: string | undefined) => void;
+}) {
   const workspace = useWorkspace();
-  const [open, setOpen] = createSignal(false);
+  const [buttonOpen, setButtonOpen] = createSignal(false);
+  const open = () => buttonOpen() || props.pick !== undefined;
+  const setOpen = (next: boolean) => {
+    setButtonOpen(next);
+    if (!next) props.onPickChange?.(undefined);
+  };
   return (
     <>
       <Button size="sm" class="self-start" onClick={() => setOpen(true)}>
@@ -96,7 +107,7 @@ export function VersionCompare(props: { entry: EntryView; model: ModelDef }) {
           </header>
           <Show when={open()}>
             <Loading fallback={<Skeleton class="m-5 h-40" />}>
-              <CompareBody entry={props.entry} model={props.model} />
+              <CompareBody entry={props.entry} model={props.model} initialFrom={props.pick} />
             </Loading>
           </Show>
         </DialogContent>
@@ -106,7 +117,11 @@ export function VersionCompare(props: { entry: EntryView; model: ModelDef }) {
 }
 
 /** The version pickers and the changes; created when the dialog opens. */
-function CompareBody(props: { entry: EntryView; model: ModelDef }) {
+function CompareBody(props: {
+  entry: EntryView;
+  model: ModelDef;
+  initialFrom?: string | undefined;
+}) {
   const workspace = useWorkspace();
   const versions = useQuery(() => convexQuery(api.entries.versions, { entryId: props.entry.id }));
   const history = useQuery(() =>
@@ -144,11 +159,12 @@ function CompareBody(props: { entry: EntryView; model: ModelDef }) {
   };
   // The newest published revision, else the draft as it was before its latest edits. A chosen
   // version stays chosen when the list changes (a restore adds a draft snapshot).
-  const [fromKey, setFromKey] = createSignal<string>((previous) =>
-    previous !== undefined && options().some((option) => option.key === previous)
-      ? previous
-      : (options().find((option) => option.key !== "draft")?.key ?? "draft"),
-  );
+  const [fromKey, setFromKey] = createSignal<string>((previous) => {
+    const keep = previous ?? untrack(() => props.initialFrom);
+    return keep !== undefined && options().some((option) => option.key === keep)
+      ? keep
+      : (options().find((option) => option.key !== "draft")?.key ?? "draft");
+  });
   const [toKey, setToKey] = createSignal("draft");
   const option = (key: string) =>
     options().find((candidate) => candidate.key === key) ?? (options()[0] as VersionOption);

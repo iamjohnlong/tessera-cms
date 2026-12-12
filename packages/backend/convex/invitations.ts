@@ -80,7 +80,7 @@ export const create = mutation({
     const role = await grantableRole(ctx, access, projectId, roleId);
     const address = email?.trim() || undefined;
     if (address !== undefined && !EMAIL_PATTERN.test(address)) {
-      fail("VALIDATION_FAILED", "That doesn't look like an email address");
+      fail("VALIDATION_FAILED", "That doesn't look like an email address", { field: "email" });
     }
     if (send && address === undefined) {
       fail("VALIDATION_FAILED", "Enter the email address to send the invitation to", {

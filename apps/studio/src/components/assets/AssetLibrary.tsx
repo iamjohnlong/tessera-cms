@@ -7,6 +7,7 @@ import {
   CheckboxControl,
   EmptyState,
   Icon,
+  IconButton,
   RelativeTime,
   Skeleton,
   Toolbar,
@@ -108,6 +109,11 @@ export function AssetLibrary(props: {
    * with the reason.
    */
   unavailable?: (asset: AssetView) => string | undefined;
+  /**
+   * Opens an asset's details. Given (in pickers, where a click selects), each asset gets its
+   * own small details button.
+   */
+  onDetails?: (asset: AssetView) => void;
 }) {
   const workspace = useWorkspace();
   const filters =
@@ -369,7 +375,7 @@ export function AssetLibrary(props: {
                               ? `${asset.width} × ${asset.height}`
                               : ASSET_KIND_INFO[asset.kind].label}
                             <span class="ms-auto inline-flex items-center gap-1">
-                              {props.selected
+                              {props.selected || props.onDetails
                                 ? isSelected(asset)
                                   ? t("common.remove")
                                   : t("assetLibrary.select")
@@ -391,7 +397,9 @@ export function AssetLibrary(props: {
                             </span>
                           </Show>
                         </span>
-                        <span class="flex min-w-0 flex-col gap-1 border-t border-line px-3 py-2.5">
+                        <span
+                          class={`flex min-w-0 flex-col gap-1 border-t border-line py-2.5 ps-3 ${props.onDetails ? "pe-10" : "pe-3"}`}
+                        >
                           <span
                             class="truncate text-[0.8125rem] font-medium"
                             title={asset.fileName}
@@ -429,6 +437,17 @@ export function AssetLibrary(props: {
                               onCheckedChange={(checked) => onCheck()([asset], checked)}
                             />
                           </span>
+                        )}
+                      </Show>
+                      <Show when={props.onDetails}>
+                        {(onDetails) => (
+                          <IconButton
+                            size="sm"
+                            icon="eye"
+                            class="absolute end-1.5 bottom-1.5"
+                            label={t("assetField.detailsOf", { fileName: asset.fileName })}
+                            onClick={() => onDetails()(asset)}
+                          />
                         )}
                       </Show>
                     </li>
@@ -512,6 +531,17 @@ export function AssetLibrary(props: {
                                       : t("assetLibrary.privateUntilPublished")
                                   }
                                 />
+                              </Show>
+                              <Show when={props.onDetails}>
+                                {(onDetails) => (
+                                  <IconButton
+                                    size="sm"
+                                    icon="eye"
+                                    class="relative z-10 ms-auto shrink-0"
+                                    label={t("assetField.detailsOf", { fileName: asset.fileName })}
+                                    onClick={() => onDetails()(asset)}
+                                  />
+                                )}
                               </Show>
                               <Show when={isSelected(asset)}>
                                 <Icon

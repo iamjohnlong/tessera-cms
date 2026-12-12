@@ -244,6 +244,36 @@ const SAVE_STATE_LABELS = {
   },
 } as const;
 
+/**
+ * Explains autosave once: shown the first time this person edits, until they dismiss it
+ * (remembered per user on this device).
+ */
+function AutosaveHint() {
+  const me = useQuery(() => convexQuery(api.instance.me, {}));
+  const storageKey = () => `tessera:autosaveHintDismissed:${me.data.userId}`;
+  const [dismissed, setDismissed] = createSignal(false);
+  return (
+    <Show when={!dismissed() && localStorage.getItem(storageKey()) === null}>
+      <span
+        role="note"
+        class="flex shrink-0 items-center gap-1 rounded-md bg-brand-soft py-0.5 ps-2 pe-0.5 text-xs text-brand"
+      >
+        {t("entryEditor.autosaveHint")}
+        <IconButton
+          icon="x"
+          variant="ghost"
+          size="sm"
+          label={t("common.dismiss")}
+          onClick={() => {
+            localStorage.setItem(storageKey(), "1");
+            setDismissed(true);
+          }}
+        />
+      </span>
+    </Show>
+  );
+}
+
 /** Where the sticky bar sits, and how far below it the rich text toolbars stick. */
 const LAYOUTS = {
   page: { bar: "top-12", stickyTop: "6.5rem" },
@@ -581,6 +611,14 @@ export function EntryEditor(props: {
   const [saveState, setSaveState] = createSignal<"saved" | "pending" | "saving" | "failed">(
     "saved",
   );
+  // Whether this person has edited here, which shows the one-time autosave hint.
+  const [editedHere, setEditedHere] = createSignal(false);
+  // The draft matches the published version for this locale: nothing new to publish.
+  const upToDate = () => {
+    const entry = props.entry;
+    if (!entry) return false;
+    return entryStatus(entry) === "published" && saveState() === "saved" && !buttonStage();
+  };
 
   /**
    * Saves the draft; returns the entry id, or null when the save failed. `publishing`: a publish
@@ -698,6 +736,7 @@ export function EntryEditor(props: {
     (values) => {
       if (!values || !isDirty()) return;
       setSaveState("pending");
+      setEditedHere(true);
       const timer = window.setTimeout(() => void autosave(), AUTOSAVE_DELAY_MS);
       return () => window.clearTimeout(timer);
     },
@@ -1240,6 +1279,11 @@ export function EntryEditor(props: {
               {SAVE_STATE_LABELS[saveState()]}
             </span>
           </Show>
+          <Show when={editedHere()}>
+            <Loading fallback={null}>
+              <AutosaveHint />
+            </Loading>
+          </Show>
           <Show when={!canSave()}>
             <Badge>{t("common.readOnly")}</Badge>
             {/* Content permissions: why the rules keep this locale read-only. */}
@@ -1299,19 +1343,26 @@ export function EntryEditor(props: {
           >
             <div
               class="flex items-center"
-              title={freeze.reason("publish", buttonStage()?.apiId ?? "PUBLISHED")}
+              title={
+                freeze.reason("publish", buttonStage()?.apiId ?? "PUBLISHED") ??
+                (upToDate() ? t("entryEditor.nothingNewToPublish") : undefined)
+              }
             >
               <Button
                 variant="solid"
                 class={publishMenu() ? "rounded-e-none" : ""}
                 disabled={
-                  busy() || Boolean(freeze.locked("publish", buttonStage()?.apiId ?? "PUBLISHED"))
+                  busy() ||
+                  upToDate() ||
+                  Boolean(freeze.locked("publish", buttonStage()?.apiId ?? "PUBLISHED"))
                 }
                 onClick={() => void onPublish(undefined, buttonStage()?.apiId)}
               >
                 {buttonStage()
                   ? t("entryEditor.publishTo", { displayName: buttonStage()?.displayName })
-                  : t("common.publish")}
+                  : upToDate()
+                    ? t("common.published")
+                    : t("common.publish")}
               </Button>
               <Show when={publishMenu()}>
                 <Menu>

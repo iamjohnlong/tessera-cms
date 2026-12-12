@@ -253,6 +253,7 @@ export function AssetPicker(props: {
 function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
   const workspace = useWorkspace();
   const [checked, setChecked] = createSignal<string[]>([]);
+  const [detail, setDetail] = createSignal<Id<"assets"> | null>(null);
   const patterns = () => props.allowedMimeTypes ?? [];
   const kinds = () => {
     const mapped = patterns().map((pattern) => KIND_OF_PATTERN[pattern]);
@@ -305,7 +306,9 @@ function PickerBody(props: Parameters<typeof AssetPicker>[0]) {
               : [...checked(), asset._id],
           );
         }}
+        onDetails={(asset) => setDetail(asset._id)}
       />
+      <AssetDetail assetId={detail()} onOpenChange={(open) => !open && setDetail(null)} />
       <div class="sticky bottom-0 flex justify-end gap-2 bg-surface pt-2">
         <DialogClose>{t("common.cancel")}</DialogClose>
         <Show when={props.multiple}>

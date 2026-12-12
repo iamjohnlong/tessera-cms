@@ -36,8 +36,8 @@ import { Spinner } from "~/components/Spinner";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { api, type Id } from "~/lib/convex";
-import { toAppError } from "~/lib/errors";
-import { createForm } from "~/lib/form";
+import { fieldErrorsOf, toAppError } from "~/lib/errors";
+import { createForm, type FormErrors } from "~/lib/form";
 import { roleText } from "~/lib/permissionText";
 import { useWorkspace } from "~/lib/workspace";
 import {
@@ -263,6 +263,23 @@ function PendingInvitations() {
     convexQuery(api.invitations.list, { projectId: workspace().project._id }),
   );
   const revoke = useConvexMutation(api.invitations.revoke);
+  const confirm = createConfirm<Confirmation>();
+  const onRevoke = async (invitationId: Id<"invitations">, label: string) => {
+    const confirmed = await confirm({
+      title: t("membersSection.revokeTheInvitationForConfirm", { label }),
+      description: t("membersSection.theLinkStopsWorkingRightAway"),
+      action: t("membersSection.revokeInvitation"),
+    });
+    if (!confirmed) return;
+    try {
+      await revoke({ invitationId });
+      toast(t("membersSection.invitationRevoked"), { description: label });
+    } catch (error) {
+      toast(t("membersSection.couldntRevokeTheInvitation"), {
+        description: toAppError(error).message,
+      });
+    }
+  };
   return (
     <Show when={invitations.data.length > 0}>
       <Card
@@ -335,15 +352,7 @@ function PendingInvitations() {
                               aria-label={t("membersSection.revokeTheInvitationFor", {
                                 label: label(),
                               })}
-                              onSelect={() =>
-                                void revoke({ invitationId: invitation()._id })
-                                  .then(() => toast(t("membersSection.invitationRevoked")))
-                                  .catch((error) =>
-                                    toast(t("membersSection.couldntRevokeTheInvitation"), {
-                                      description: toAppError(error).message,
-                                    }),
-                                  )
-                              }
+                              onSelect={() => void onRevoke(invitation()._id, label())}
                             >
                               <MenuItemIcon>
                                 <Icon name="x" class="size-4" />
@@ -361,6 +370,7 @@ function PendingInvitations() {
           </table>
         </div>
       </Card>
+      <ConfirmDialog controller={confirm.controller} />
     </Show>
   );
 }
@@ -377,15 +387,18 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
   const email = useQuery(() => convexQuery(api.notificationEmails.status, {}));
   const [open, setOpen] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [fieldErrors, setFieldErrors] = createSignal<FormErrors>({});
   const [sendEmail, setSendEmail] = createSignal(true);
   const empty = (): InviteFormValues => ({ email: "", roleId: "" });
 
   const form = createForm<InviteFormValues>({
     defaultValues: empty(),
     onSubmit: async (values) => {
+      setError(null);
+      setFieldErrors({});
       const role = grantable().find((candidate) => candidate._id === values.roleId);
       if (!role) {
-        setError(t("membersSection.chooseARole"));
+        setFieldErrors({ roleId: t("membersSection.chooseARole") });
         return;
       }
       try {
@@ -403,7 +416,10 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
           emailed,
         });
       } catch (cause) {
-        setError(toAppError(cause).message);
+        const appError = toAppError(cause);
+        const fields = fieldErrorsOf(appError);
+        if (Object.keys(fields).length > 0) setFieldErrors(fields);
+        else setError(appError.message);
       }
     },
   });
@@ -422,6 +438,7 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
           form.reset(empty());
           setSendEmail(true);
           setError(null);
+          setFieldErrors({});
         }
         setOpen(next);
       }}
@@ -441,7 +458,11 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
         type="email"
         placeholder="name@example.com"
         value={form.values().email}
-        onValueChange={(value) => form.setValue("email", value)}
+        error={fieldErrors().email}
+        onValueChange={(value) => {
+          form.setValue("email", value);
+          setFieldErrors(({ email: _cleared, ...rest }) => rest);
+        }}
       />
       <Show
         when={email.data.configured}
@@ -465,7 +486,11 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
           description={t("membersSection.whatTheyCanDoOnceThey")}
           options={grantable().map((role) => ({ value: role._id, label: roleText(role.name) }))}
           value={form.values().roleId || null}
-          onValueChange={(value) => form.setValue("roleId", value ?? "")}
+          error={fieldErrors().roleId}
+          onValueChange={(value) => {
+            form.setValue("roleId", value ?? "");
+            setFieldErrors(({ roleId: _cleared, ...rest }) => rest);
+          }}
         />
       </Loading>
       <FormError message={error()} />

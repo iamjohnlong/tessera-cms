@@ -46,12 +46,14 @@ export function EntrySidebar(props: {
   field: string | null;
   onFieldChange: (field: string | null) => void;
 }) {
+  // History: a clicked revision opens Compare versions with it selected.
+  const [comparePick, setComparePick] = createSignal<string>();
   return (
     <aside
       class="flex w-full shrink-0 flex-col gap-5 @4xl/editor:w-80"
       aria-label={t("entrySidebar.detailsCommentsAndHistory")}
     >
-      <EntryDetails entry={props.entry} />
+      <EntryDetails entry={props.entry} model={props.model} />
       {/* Hierarchies: parent and path (components/hierarchy). */}
       <Show when={props.model.hierarchical}>
         <HierarchyCard entry={props.entry} model={props.model} />
@@ -103,8 +105,13 @@ export function EntrySidebar(props: {
           <EntryActivity entryId={props.entry.id} />
         </TabsPanel>
         <TabsPanel value="history" class="flex flex-col gap-5 pt-4">
-          <VersionCompare entry={props.entry} model={props.model} />
-          <EntryHistory entryId={props.entry.id} />
+          <VersionCompare
+            entry={props.entry}
+            model={props.model}
+            pick={comparePick()}
+            onPickChange={setComparePick}
+          />
+          <EntryHistory entryId={props.entry.id} onOpenRevision={setComparePick} />
         </TabsPanel>
       </Tabs>
     </aside>
@@ -166,7 +173,7 @@ export function EntrySidebarSkeleton() {
 }
 
 /** The entry's status, times, locales and id. */
-function EntryDetails(props: { entry: EntryView }) {
+function EntryDetails(props: { entry: EntryView; model: ModelDef }) {
   return (
     <Card title={t("common.details")}>
       <dl class="m-0 grid grid-cols-[minmax(5rem,max-content)_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-[0.8125rem]">
@@ -195,7 +202,13 @@ function EntryDetails(props: { entry: EntryView }) {
         <EntryStageRows entryId={props.entry.id} documentInStages={props.entry.documentInStages} />
         <dt class="self-start pt-0.5 text-muted">{t("common.locales")}</dt>
         <dd class="m-0 min-w-0">
-          <LocaleStatusList entryId={props.entry.id} />
+          {/* Per-locale status only means something when the model has localized fields. */}
+          <Show
+            when={props.model.fields.some((field) => field.localized)}
+            fallback={<span class="text-muted">{t("entrySidebar.modelNotLocalized")}</span>}
+          >
+            <LocaleStatusList entryId={props.entry.id} />
+          </Show>
         </dd>
         <dt class="text-muted">ID</dt>
         <dd class="m-0 flex min-w-0 items-center gap-1">
@@ -220,7 +233,11 @@ function EntryDetails(props: { entry: EntryView }) {
 }
 
 /** Published versions by revision, then who changed the draft and when. */
-export function EntryHistory(props: { entryId: Id<"entries"> }) {
+export function EntryHistory(props: {
+  entryId: Id<"entries">;
+  /** Opens Compare versions with this version key selected. */
+  onOpenRevision?: (key: string) => void;
+}) {
   const workspace = useWorkspace();
   const versions = useQuery(() => convexQuery(api.entries.versions, { entryId: props.entryId }));
   // One row per publish: its documents (shared fields and each locale) share a revision.
@@ -265,8 +282,14 @@ export function EntryHistory(props: { entryId: Id<"entries"> }) {
                         index() === 0 ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-600"
                       }`}
                     />
-                    <div class="flex min-w-0 flex-col gap-0.5">
-                      <p class="m-0 flex items-center gap-2 text-[0.8125rem] font-medium">
+                    <button
+                      type="button"
+                      disabled={!props.onOpenRevision}
+                      title={t("versionCompare.compareVersions")}
+                      onClick={() => props.onOpenRevision?.(`rev:${row.stage}:${row.revision}`)}
+                      class="-mx-1.5 -my-1 flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-md px-1.5 py-1 text-start hover:bg-canvas focus-visible:outline-2 focus-visible:outline-[var(--ui-ring-border)] disabled:cursor-default disabled:hover:bg-transparent"
+                    >
+                      <span class="flex items-center gap-2 text-[0.8125rem] font-medium">
                         <Trans
                           message="entrySidebar.revision"
                           values={{ revision: row.revision, stage: stageName(row.stage) }}
@@ -278,12 +301,12 @@ export function EntryHistory(props: { entryId: Id<"entries"> }) {
                             ),
                           }}
                         />
-                      </p>
-                      <p class="m-0 text-xs text-muted">
+                      </span>
+                      <span class="text-xs text-muted">
                         {row.locales.map(localeLabel).join(", ")} ·{" "}
                         <RelativeTime time={row.createdAt} />
-                      </p>
-                    </div>
+                      </span>
+                    </button>
                   </li>
                 )}
               </For>

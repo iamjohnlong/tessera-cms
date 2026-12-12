@@ -435,9 +435,12 @@ function SettingsPage() {
     return sections().find((section) => section.id === wanted)?.id ?? "general";
   };
   let navList: HTMLUListElement | undefined;
+  let content: HTMLDivElement | undefined;
 
-  // The nav scrolls when it doesn't fit: a tab row on narrow pages keeps the current section
-  // centred; a list taller than the window on wide ones brings it into view if it's outside.
+  // The nav scrolls itself, never the page, when it doesn't fit: a tab row on narrow pages keeps
+  // the current section centred; a list taller than the window on wide ones brings it into view
+  // if it's outside. A section opened while the page is scrolled past its heading scrolls back
+  // so the heading shows below the top bar (`scroll-mt-16`).
   createEffect(active, () => {
     const current = navList?.querySelector('[aria-current="page"]');
     if (!navList || !current) return;
@@ -447,6 +450,8 @@ function SettingsPage() {
       navList.scrollLeft += item.left - list.left - (list.width - item.width) / 2;
     else if (item.top < list.top || item.bottom > list.bottom)
       navList.scrollTop += item.top - list.top - (list.height - item.height) / 2;
+    if (content && content.getBoundingClientRect().top < list.top)
+      content.scrollIntoView({ block: "start" });
   });
 
   return (
@@ -473,7 +478,7 @@ function SettingsPage() {
               ref={(element) => {
                 navList = element;
               }}
-              class="scroll-fade-x flex gap-5 overflow-x-auto overscroll-x-contain px-5 [scrollbar-width:none] sm:px-8 @3xl/settings:-mx-1 @3xl/settings:max-h-[calc(100svh-6rem)] @3xl/settings:animate-none @3xl/settings:flex-col @3xl/settings:gap-0.5 @3xl/settings:overflow-x-hidden @3xl/settings:overflow-y-auto @3xl/settings:overscroll-y-contain @3xl/settings:p-1 @3xl/settings:mask-none @3xl/settings:[scrollbar-width:thin]"
+              class="scroll-fade-x flex gap-5 overflow-x-auto overscroll-x-contain px-5 [scrollbar-width:none] sm:px-8 @3xl/settings:-mx-1 @3xl/settings:max-h-[calc(100svh-11rem)] @3xl/settings:animate-none @3xl/settings:flex-col @3xl/settings:gap-0.5 @3xl/settings:overflow-x-hidden @3xl/settings:overflow-y-auto @3xl/settings:overscroll-y-contain @3xl/settings:p-1 @3xl/settings:mask-none @3xl/settings:[scrollbar-width:thin]"
             >
               <For each={sections()}>
                 {(section, index) => (
@@ -507,7 +512,12 @@ function SettingsPage() {
               </For>
             </ul>
           </nav>
-          <div class="min-w-0 flex-1">
+          <div
+            ref={(element) => {
+              content = element;
+            }}
+            class="min-w-0 flex-1 scroll-mt-16"
+          >
             {/* A section loads in place: the header and nav stay, and choosing another section
               shows its outline at once instead of keeping the previous one up. */}
             <Loading
