@@ -159,10 +159,18 @@ export interface S3Target {
   credentials: SigV4Credentials;
 }
 
-/** An object's URL: path style, or virtual-hosted (the bucket as a subdomain). */
+/**
+ * An object's URL: path style, or virtual-hosted (the bucket as a subdomain). Keys with a `.`
+ * or `..` segment are refused: URLs resolve those (encoded or not), so the request would go to,
+ * and be signed for, another key, or another bucket in path style.
+ */
 export function objectUrl(target: S3Target, key: string): string {
   const endpoint = new URL(target.endpoint);
-  const path = key.split("/").map(uriEncode).join("/");
+  const segments = key.split("/");
+  if (segments.some((segment) => segment === "." || segment === "..")) {
+    throw new Error(`Object keys can't have "." or ".." segments: ${key}`);
+  }
+  const path = segments.map(uriEncode).join("/");
   const base = endpoint.pathname.replace(/\/+$/, "");
   return target.pathStyle
     ? `${endpoint.protocol}//${endpoint.host}${base}/${uriEncode(target.bucket)}/${path}`

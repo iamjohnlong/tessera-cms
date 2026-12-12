@@ -1,15 +1,10 @@
-// Bundles the `tessera` command into one file; esbuild stays a dependency, for loading configs,
-// and so does typescript (typegen parses code with it), which is too big to bundle.
-import { build } from "esbuild";
+// Builds the `tessera` command and the module that configs and migrations import. Dependencies
+// stay imports (esbuild loads configs, typescript parses code for typegen); the private
+// @tessera/importers is bundled in.
+import { buildPackage } from "../../scripts/build-package.mjs";
 
-await build({
-  entryPoints: ["src/bin.ts"],
-  outfile: "dist/tessera.js",
-  bundle: true,
-  format: "esm",
+await buildPackage({
+  entryPoints: { tessera: "src/bin.ts", index: "src/index.ts" },
   platform: "node",
-  target: "node22",
-  external: ["esbuild", "typescript"],
-  banner: { js: "#!/usr/bin/env node" },
-  logLevel: "warning",
+  banner: "#!/usr/bin/env node",
 });

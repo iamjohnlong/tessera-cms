@@ -2,30 +2,50 @@
 
 Tessera is an open-source (MIT) headless CMS built on [Convex](https://convex.dev): GraphQL-first, real-time, and self-hostable, with every feature free. It aims for full parity with Hygraph (content modeling, localization, stages, versions, workflows, federation) and adds schema changesets shared by the visual builder, schema-as-code and an AI Model Copilot, live content over WebSockets, and unlimited locales, stages and environments.
 
+Documentation: <https://docs.tessera.example.com> (the same pages as [`docs/`](docs/FEATURES.md), built by `apps/docs`).
+
 ## Repository layout
 
 ```
-apps/studio/            Editor app: TanStack Start + Solid 2, ui-sdk components, Tailwind v4
-apps/docs/              Documentation site: renders docs/*.md, with search and llms.txt
-apps/site/              Marketing site: one static page (Vite + Tailwind)
-packages/core/          Pure TypeScript: schema validators, changeset engine, entry validation, indexing
-packages/backend/       Convex schema and functions
-packages/convex-solid/  Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
-packages/ui/            Tessera component kit on ui-sdk (@ui-sdk/solid)
-packages/client/        @tessera/client: GraphQL Content API client, live queries, rich text rendering
-packages/management/    @tessera/management: typed Management API client (schema, settings, tokens, environments)
-packages/cli/           @tessera/cli: schema as code (pull, plan, apply tessera.config.ts)
-examples/starter/       TanStack Start (Solid) site reading the demo content live
-examples/starter-*/     The same site on Next.js, Astro, SvelteKit and Nuxt (docs/STARTERS.md)
-docker/                 Self-hosting: Dockerfile, production server, setup and backup scripts
-docs/                   Feature catalog, architecture, roadmap, competitive research
+apps/studio/              Editor app: TanStack Start + Solid 2, ui-sdk components, Tailwind v4
+apps/docs/                Documentation site: renders docs/*.md, with search and llms.txt
+apps/site/                Marketing site: one static page (Vite + Tailwind)
+packages/core/            Pure TypeScript: schema validators, changeset engine, entry validation, indexing
+packages/backend/         Convex schema and functions
+packages/convex-solid/    Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
+packages/ui/              Tessera component kit on ui-sdk (@ui-sdk/solid)
+packages/client/          GraphQL Content API client, live queries, rich text rendering
+packages/management/      Typed Management API client (schema, settings, tokens, environments)
+packages/cli/             The `tessera` CLI: schema as code, migrations, environments, import/export, typegen
+packages/importers/       Export bundles and importers from other CMSs (bundled into the CLI)
+packages/app-sdk/         Build Studio apps: the iframe protocol, the SDK, React and Solid bindings
+packages/visual-editing/  Click-to-edit for previews: content source maps, overlay, Studio bridge
+packages/edge/            Optional Cloudflare Worker that caches the Content API at the edge
+examples/starter/         TanStack Start (Solid) site reading the demo content live
+examples/starter-*/       The same site on Next.js, Astro, SvelteKit and Nuxt (docs/STARTERS.md)
+examples/app-hello/       A tiny Studio app (docs/APPS.md)
+docker/                   Self-hosting: Dockerfile, production server, setup and backup scripts
+docs/                     The documentation (served by apps/docs)
 ```
 
 The workspace uses pnpm workspaces with a version catalog (`pnpm-workspace.yaml`) and Turborepo for tasks.
 
+### Packages on npm
+
+Once released, these are published to npm; everything else in the repository is private to it:
+
+| Package                   | What it is                                                 |
+| ------------------------- | ---------------------------------------------------------- |
+| `@tessera/core`           | Schema model, changeset engine and entry validation        |
+| `@tessera/client`         | Content API client, live queries and rich text renderers   |
+| `@tessera/management`     | Management API client                                      |
+| `@tessera/cli`            | The `tessera` command                                      |
+| `@tessera/app-sdk`        | SDK for Studio apps                                        |
+| `@tessera/visual-editing` | Click-to-edit overlay and content source maps for previews |
+
 ## Prerequisites
 
-- Node.js 22 or newer
+- Node.js 22.12+, 24 or 26 (Convex's local backend deploys Node actions only on those major versions)
 - pnpm 12 (`corepack enable` picks up the version in `package.json`)
 
 ## Getting started
@@ -35,7 +55,17 @@ pnpm install
 pnpm dev        # `convex dev` (backend), the Studio (:3000), the starter (:3001), the docs site (:3002) and the marketing site (:3003)
 ```
 
-Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`.
+The first `pnpm dev` starts a local Convex backend and writes its URL to `packages/backend/.env.local`. Open the Studio at http://localhost:3000 and sign up: the first account owns the install.
+
+To fill a fresh install with demo content (every field type, localized entries, the field-type showcase and the starter's preview links), with `pnpm dev` running:
+
+```sh
+TESSERA_USERNAME=owner TESSERA_PASSWORD='choose-a-password' pnpm --filter @tessera/backend seed:demo
+```
+
+It signs up that user if the install has none, creates the `demo` project, and only adds what's missing, so it's safe to run again.
+
+Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks a change needs.
 
 The docs site alone: `pnpm --filter @tessera/docs dev`. `pnpm --filter @tessera/docs build` writes a static site to `apps/docs/dist` (each page as its own HTML file, plus `llms.txt`, `llms-full.txt` and every page's Markdown) for any static host; set `DOCS_BASE` to serve it under a path and `DOCS_SITE_URL` for absolute links in `llms.txt`.
 
@@ -73,21 +103,19 @@ It checks the deploy key and the host login first, then prints the Studio URL an
 
 ## Documentation
 
-- [Feature catalog](docs/FEATURES.md)
+The full documentation is at <https://docs.tessera.example.com>. Good places to start:
+
+- [Feature catalog](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Competitive research](docs/COMPETITIVE-RESEARCH.md)
-- [GraphQL Content API](docs/CONTENT-API.md)
-- [Webhooks](docs/WEBHOOKS.md)
-- [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md)
-- [TypeScript types (`tessera typegen`)](docs/TYPEGEN.md)
+- [Self-hosting](docs/SELF-HOSTING.md), [deploying to Convex Cloud](docs/DEPLOY.md), [backups](docs/BACKUPS.md)
+- [GraphQL Content API](docs/CONTENT-API.md) and [Management API](docs/MANAGEMENT-API.md)
+- [Schema as code (CLI)](docs/SCHEMA-AS-CODE.md) and [TypeScript types](docs/TYPEGEN.md)
 - [Framework starters](docs/STARTERS.md)
-- [MCP server](docs/MCP.md)
-- [AI: Copilot and AI Assist](docs/AI.md)
-- [Usage and AI budgets](docs/USAGE.md)
-- [Self-hosting](docs/SELF-HOSTING.md)
-- [Deploying to Convex Cloud](docs/DEPLOY.md)
-- [Backups and restore](docs/BACKUPS.md)
+- [Security model](docs/SECURITY.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [docs/SECURITY.md](docs/SECURITY.md#reporting-a-vulnerability), not in public issues.
 
 ## License
 

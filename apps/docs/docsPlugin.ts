@@ -1,7 +1,8 @@
 /**
- * Turns the repository's Markdown (README.md, docs/**\/*.md) into the docs site's content at build
- * time: rendered HTML per page, a search index, `llms.txt` / `llms-full.txt`, raw `.md` copies, and
- * one prerendered `index.html` per page so every URL works on any static host, even without JS.
+ * Turns the repository's Markdown (README.md, CONTRIBUTING.md, docs/**\/*.md) into the docs site's
+ * content at build time: rendered HTML per page, a search index, `llms.txt` / `llms-full.txt`, raw
+ * `.md` copies, and one prerendered `index.html` per page so every URL works on any static host,
+ * even without JS.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative } from "node:path";
@@ -14,36 +15,79 @@ const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 /** The entities marked's text renderer emits, decoded for headings shown as plain text. */
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
 
-/** Sidebar groups in order; a doc not listed here lands in "More". */
+/** Sidebar groups in order; a doc not listed here lands in "More" (keep that group empty). */
 const GROUPS: { name: string; docs: string[] }[] = [
-  { name: "Start", docs: ["README.md"] },
+  { name: "Start", docs: ["README.md", "docs/FEATURES.md", "docs/ROADMAP.md", "CONTRIBUTING.md"] },
   {
-    name: "Guides",
+    name: "Hosting & operations",
     docs: [
       "docs/SELF-HOSTING.md",
+      "docs/DEPLOY.md",
       "docs/BACKUPS.md",
+      "docs/OBSERVABILITY.md",
+      "docs/USAGE.md",
+      "docs/DATA-EXPORT.md",
+    ],
+  },
+  {
+    name: "Projects & access",
+    docs: [
+      "docs/PROJECTS.md",
+      "docs/ENVIRONMENTS.md",
       "docs/AUTH.md",
+      "docs/SSO.md",
+      "docs/PERMISSIONS.md",
+      "docs/SECURITY.md",
+    ],
+  },
+  {
+    name: "Content modeling",
+    docs: [
+      "docs/SCHEMA.md",
+      "docs/SCHEMA-AS-CODE.md",
+      "docs/MIGRATIONS.md",
+      "docs/CUSTOM-VALIDATORS.md",
+      "docs/RICH-TEXT.md",
+      "docs/ASSETS.md",
+      "docs/TAXONOMIES.md",
+      "docs/GEO.md",
+      "docs/REMOTE-CONTENT.md",
+    ],
+  },
+  {
+    name: "Editing & publishing",
+    docs: [
+      "docs/CONTENT-LIFECYCLE.md",
+      "docs/PUBLISHING.md",
+      "docs/WORKFLOWS.md",
+      "docs/COLLABORATION.md",
+      "docs/NOTIFICATIONS.md",
+      "docs/DASHBOARD.md",
+      "docs/VISUAL-EDITING.md",
+      "docs/VARIANTS.md",
+    ],
+  },
+  {
+    name: "Localization",
+    docs: ["docs/LOCALIZATION.md", "docs/TRANSLATION-FILES.md", "docs/STUDIO-I18N.md"],
+  },
+  {
+    name: "APIs & integration",
+    docs: [
       "docs/CONTENT-API.md",
       "docs/MANAGEMENT-API.md",
-      "docs/SCHEMA-AS-CODE.md",
+      "docs/SEARCH.md",
+      "docs/SEMANTIC-SEARCH.md",
+      "docs/CACHING.md",
+      "docs/WEBHOOKS.md",
       "docs/TYPEGEN.md",
       "docs/STARTERS.md",
-      "docs/WEBHOOKS.md",
-      "docs/MCP.md",
-      "docs/AI.md",
-      "docs/LOCALIZATION.md",
       "docs/IMPORT-EXPORT.md",
     ],
   },
-  {
-    name: "Product",
-    docs: [
-      "docs/FEATURES.md",
-      "docs/ROADMAP.md",
-      "docs/ARCHITECTURE.md",
-      "docs/COMPETITIVE-RESEARCH.md",
-    ],
-  },
+  { name: "AI", docs: ["docs/AI.md", "docs/AGENTS.md", "docs/BRAND-KIT.md", "docs/MCP.md"] },
+  { name: "Extending", docs: ["docs/APPS.md", "docs/THEMING.md"] },
+  { name: "Background", docs: ["docs/ARCHITECTURE.md", "docs/COMPETITIVE-RESEARCH.md"] },
 ];
 
 export interface DocHeading {
@@ -98,11 +142,13 @@ function plain(markdown: string): string {
 function loadSources(root: string, base: string, repoUrl: string | undefined): Source[] {
   const files = [
     "README.md",
+    "CONTRIBUTING.md",
     ...readdirSync(join(root, "docs"), { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".md"))
       .map((file) => posix.join("docs", file.split("\\").join("/"))),
   ];
-  // Repository path → page slug: docs/FEATURES.md → "features", README.md → "" (the home page).
+  // Repository path → page slug: docs/FEATURES.md → "features", CONTRIBUTING.md → "contributing",
+  // README.md → "" (the home page).
   const known: Record<string, string> = {};
   for (const file of files) {
     known[file] =
@@ -293,7 +339,11 @@ export function tesseraDocs(options: { root: string; repoUrl?: string; siteUrl?:
     },
     configureServer(server) {
       const docsDir = join(options.root, "docs");
-      server.watcher.add([docsDir, join(options.root, "README.md")]);
+      server.watcher.add([
+        docsDir,
+        join(options.root, "README.md"),
+        join(options.root, "CONTRIBUTING.md"),
+      ]);
       server.watcher.on("all", (_event, file) => {
         if (!file.endsWith(".md") || relative(options.root, file).startsWith("..")) return;
         sources = undefined;

@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
@@ -7,6 +7,12 @@
     "outDir": "dist/types",
     "rootDir": "src"
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": [
+    "src/index.ts",
+    "src/protocol.ts",
+    "src/manifest.ts",
+    "src/host.ts",
+    "src/react.ts",
+    "src/solid.ts"
+  ]
 }

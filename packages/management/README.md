@@ -1,10 +1,16 @@
 # @tessera/management
 
-A typed client for Tessera's [Management API](../../docs/MANAGEMENT-API.md): the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. It has no dependencies at runtime and only needs `fetch`, so it runs in Node 18+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
+A typed client for [Tessera](https://tessera.example.com)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. Its code imports nothing at runtime (its dependency, `@tessera/core`, provides types) and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
+
+## Install
+
+```sh
+npm install @tessera/management
+```
 
 ## Usage
 
-Create an API token under **Settings → API tokens** with the permissions your script needs (each call's permission is listed in the [Management API docs](../../docs/MANAGEMENT-API.md#tokens-and-permissions)), and point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for `pnpm dev`):
+Create an API token under **Settings → API tokens** with the permissions your script needs (each call's permission is listed in the [Management API docs](https://docs.tessera.example.com)), and point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for a local Tessera started with `pnpm dev`):
 
 ```ts
 import { ApiError, ManagementClient } from "@tessera/management";
@@ -65,3 +71,11 @@ A call refused with 429 (the token's Management or Content API rate limit) is re
 ## Errors
 
 A refused call throws an `ApiError` with the HTTP `status`, the API's `code` (`UNAUTHENTICATED`, `FORBIDDEN`, `IP_NOT_ALLOWED`, `NOT_FOUND`, `CONFLICT`, `STALE_CHANGESET`, `CONFIRMATION_REQUIRED`, `VALIDATION_FAILED`, `INVALID_SCHEMA`, …), its `message` and any `details`. `graphql()` throws the first GraphQL error the same way.
+
+## Documentation
+
+https://docs.tessera.example.com
+
+## License
+
+MIT

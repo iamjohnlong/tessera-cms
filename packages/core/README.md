@@ -1,0 +1,28 @@
+# @tessera/core
+
+The schema model of [Tessera](https://tessera.example.com), the open-source headless CMS on Convex: schema validators and changeset operations (`applyOps`, `diffSchemas`), entry validation, rich text rendering (HTML, Markdown, plain text) and webhook signature checks. Tessera's clients, CLI and backend share it; most projects use it through [`@tessera/client`](https://www.npmjs.com/package/@tessera/client) or [`@tessera/cli`](https://www.npmjs.com/package/@tessera/cli).
+
+## Install
+
+```sh
+npm install @tessera/core
+```
+
+## Usage
+
+```ts
+import { applyOps, diffSchemas, type SchemaSnapshot } from "@tessera/core";
+
+const empty: SchemaSnapshot = { models: [], enumerations: [] };
+// The ops that turn one schema into another; applying them gives `next` back.
+const ops = diffSchemas(empty, next);
+const result = applyOps(empty, ops); // throws a SchemaError listing every issue
+```
+
+## Documentation
+
+https://docs.tessera.example.com
+
+## License
+
+MIT

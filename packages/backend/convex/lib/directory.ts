@@ -152,13 +152,41 @@ export async function deactivateUser(
   for (const row of managed) await ctx.db.delete(row._id);
   const sessions = await revokeSessions(ctx, userId);
   const tokens = await revokeUserTokens(ctx, userId, actorId);
+  const scimTokens = await revokeScimTokens(ctx, userId, actorId);
   await instanceAudit(ctx, {
     actorId,
     action: "user.deactivate",
     targetType: "user",
     targetId: userId,
-    details: { reason, projects: memberships.length, sessions, tokens },
+    details: { reason, projects: memberships.length, sessions, tokens, scimTokens },
   });
+}
+
+/**
+ * Revokes the SCIM tokens `userId` created. A token outliving its owner's deactivation could
+ * reactivate them (`PATCH active=true`) and grant project roles through groups. Few rows: the
+ * table holds one token per identity provider.
+ */
+async function revokeScimTokens(
+  ctx: MutationCtx,
+  userId: string,
+  actorId: string,
+): Promise<number> {
+  const tokens = await ctx.db
+    .query("scimTokens")
+    .filter((q) => q.eq(q.field("createdBy"), userId))
+    .collect();
+  for (const token of tokens) {
+    await ctx.db.delete(token._id);
+    await instanceAudit(ctx, {
+      actorId,
+      action: "scimToken.revoke",
+      targetType: "scimToken",
+      targetId: token._id,
+      details: { name: token.name, reason: "user.deactivate" },
+    });
+  }
+  return tokens.length;
 }
 
 /**

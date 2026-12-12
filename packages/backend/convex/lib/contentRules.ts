@@ -202,7 +202,13 @@ function compileGuard(
       if (!model) return null;
       const target = { modelId: model.id, locale: view.locale, stage: view.stage, data: view.data };
       if (!allows("read", target)) return null;
-      return { ...view, data: strip(model.id, view.data) };
+      // `changed` compares every field of the draft: it says nothing to a principal who can't
+      // read the draft, or who has fields hidden (they could change unseen).
+      const changed =
+        view.changed &&
+        allows("read", { ...target, stage: "DRAFT" }) &&
+        !Object.values(fields(model.id)).includes("hidden");
+      return { ...view, changed, data: strip(model.id, view.data) };
     },
   };
 }

@@ -1,0 +1,45 @@
+# Lint, type-check, test and build on every push and pull request. Nothing here needs a running
+# Convex deployment: the backend tests run on convex-test.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A newer push to the same branch or pull request supersedes a running check.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Turborepo's local cache: unchanged packages skip their tasks.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build the Studio, starter, docs, site and CLI
+        run: >-
+          pnpm turbo run build
+          --filter=@tessera/studio
+          --filter=@tessera/example-starter
+          --filter=@tessera/docs
+          --filter=@tessera/site
+          --filter=@tessera/cli

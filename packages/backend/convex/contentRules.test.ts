@@ -1,6 +1,6 @@
 import type { ContentRule, FieldAccess } from "@tessera/core";
 import { ConvexError } from "convex/values";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type Backend,
   changeSchema,
@@ -301,6 +301,36 @@ describe("content rules", () => {
     expect(await editor.query(api.contentAccess.forEntry, { entryId, locale: "en" })).toMatchObject(
       { fields: { body: "hidden", rating: "readOnly" }, update: true, publish: ["PUBLISHED"] },
     );
+  });
+
+  it("report a changed draft only to those who can read the whole draft", async () => {
+    const t = newBackend();
+    const { owner, projectId, post, role } = await setup(t);
+    const entryId = await post({ title: "Hello", body: "Public" }, { title: "Hallo" });
+    await owner.mutation(api.entries.publish, { entryId });
+    // The draft must be saved later than the publish: move the clock instead of waiting.
+    vi.useFakeTimers({ now: Date.now() + 1000 });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await owner.mutation(api.entries.update, { entryId, locale: "en", data: { body: "Draft" } });
+    const changedFor = async (client: SessionClient) =>
+      (await client.query(api.entries.get, { entryId, stage: "PUBLISHED", locale: "en" }))?.changed;
+    expect(await changedFor(owner)).toBe(true);
+
+    const publishedOnly = await role(
+      "Published readers",
+      ["content:read"],
+      [{ actions: ["read"], stages: ["PUBLISHED"] }],
+    );
+    expect(await changedFor(await member(t, projectId, publishedOnly, "live"))).toBe(false);
+    const bodyHidden = await role(
+      "Body hidden",
+      ["content:read"],
+      [],
+      [{ modelId: POST, fieldId: "fld_body", access: "hidden" }],
+    );
+    expect(await changedFor(await member(t, projectId, bodyHidden, "nobody"))).toBe(false);
   });
 
   it("never let anyone hand out more than they have", async () => {

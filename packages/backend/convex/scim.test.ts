@@ -51,6 +51,7 @@ describe("SCIM token auth", () => {
   test("requires a valid, unrevoked SCIM token", async () => {
     const { owner, scim, token } = await setup();
     expect((await scim("GET", "/ServiceProviderConfig")).status).toBe(200);
+    expect((await scim("GET", "/Users/%E0%A4%A")).status).toBe(400);
     expect((await scim("GET", "/Users", undefined, "tscim_wrong-token-value")).status).toBe(401);
     expect((await scim("GET", "/Users", undefined, "tsr_an-api-token")).status).toBe(401);
     const missing = await scim("GET", "/Users", undefined, "");
@@ -69,6 +70,42 @@ describe("SCIM token auth", () => {
     const member = await signUp(t, "member");
     await member.mutation(api.instance.ensureMember, {});
     expect(await errorCode(member.mutation(api.scim.createToken, { name: "x" }))).toBe("FORBIDDEN");
+  });
+
+  test("deactivating the token's creator revokes it, so it can't reactivate them", async () => {
+    const { t, owner } = await setup();
+    const second = await signUp(t, "second-owner");
+    await second.mutation(api.instance.ensureMember, {});
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("instanceMembers")
+        .withIndex("by_user", (q) => q.eq("userId", second.userId))
+        .unique();
+      if (row) await ctx.db.patch(row._id, { role: "owner" });
+    });
+    const { token } = await second.mutation(api.scim.createToken, { name: "Kept copy" });
+    const call = (method: string, path: string, body?: unknown) =>
+      t.fetch(`/scim/v2${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/scim+json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    expect((await call("GET", "/Users")).status).toBe(200);
+
+    await owner.mutation(api.organization.deactivate, { userId: second.userId });
+    const reactivate = await call("PATCH", `/Users/${second.userId}`, {
+      schemas: [PATCH_OP],
+      Operations: [{ op: "replace", path: "active", value: true }],
+    });
+    expect(reactivate.status).toBe(401);
+    const deactivated = await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("instanceMembers")
+        .withIndex("by_user", (q) => q.eq("userId", second.userId))
+        .unique();
+      return row?.deactivatedAt !== undefined;
+    });
+    expect(deactivated).toBe(true);
   });
 });
 

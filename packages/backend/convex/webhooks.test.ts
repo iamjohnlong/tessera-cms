@@ -117,6 +117,15 @@ describe("webhooks", () => {
       "http://127.0.0.1:3001/hook",
       "http://localhost/hook",
       "http://[::1]/hook",
+      // Spellings of the same addresses and names.
+      "http://[::ffff:127.0.0.1]/hook",
+      "http://[::ffff:a9fe:a9fe]/hook",
+      "http://2130706433/hook",
+      "http://0177.0.0.1/hook",
+      "http://0x7f.1/hook",
+      "http://127.0.0.1./hook",
+      "http://localhost./hook",
+      "http://metadata.google.internal./hook",
     ]) {
       expect(await errorCode(addWebhook({ url }))).toBe("VALIDATION_FAILED");
     }

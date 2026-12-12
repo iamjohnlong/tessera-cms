@@ -243,6 +243,11 @@ describe("warehouse export", () => {
     expect(
       await errorCode(owner.mutation(api.warehouseExports.save, { ...base, stages: ["QA"] })),
     ).toBe("VALIDATION_FAILED");
+    expect(
+      await errorCode(
+        owner.mutation(api.warehouseExports.save, { ...base, prefix: "tessera/../other-bucket" }),
+      ),
+    ).toBe("VALIDATION_FAILED");
     const editor = await addMember(t, projectId, "editor", "editor");
     expect(await errorCode(editor.mutation(api.warehouseExports.save, base))).toBe("FORBIDDEN");
     expect(

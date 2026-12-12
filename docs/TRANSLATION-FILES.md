@@ -26,7 +26,7 @@ Choose:
 A file holds one **unit** per text of the draft in the source locale (the locale's own values, not fallbacks):
 
 - a localized text field (string, text, Markdown or rich text);
-- a text inside a block: a shared block list's localized fields, by item id, or every text field of a localized block list (see [Components](./LOCALIZATION.md#components)).
+- a text inside a block: a shared block list's localized fields, by item id, or every text field of a localized block list (see [Translating components](./LOCALIZATION.md#translating-components)).
 
 Hidden fields, and fields your role can't read, are left out.
 

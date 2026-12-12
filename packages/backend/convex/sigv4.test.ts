@@ -108,5 +108,10 @@ describe("SigV4", () => {
         "tessera/demo/main/manifest.json",
       ),
     ).toBe("https://exports.s3.eu-west-1.amazonaws.com/tessera/demo/main/manifest.json");
+    // URLs resolve dot segments: `../other` would reach (and be signed for) another bucket.
+    const pathStyle = { ...target, endpoint: "http://localhost:9000", pathStyle: true };
+    expect(() => objectUrl(pathStyle, "../other-bucket/x.json")).toThrow(/"\.\."/);
+    expect(() => objectUrl(pathStyle, "a/./b.json")).toThrow();
+    expect(objectUrl(pathStyle, "a/..b/.c")).toBe("http://localhost:9000/exports/a/..b/.c");
   });
 });

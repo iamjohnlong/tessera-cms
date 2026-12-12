@@ -1,6 +1,12 @@
 # Security model
 
-How the backend decides what a caller may do. There are three layers, and each assumes the ones above it might have a bug.
+## Reporting a vulnerability
+
+Please report security problems privately through GitHub's private vulnerability reporting: https://github.com/your-org/tessera/security/advisories/new. Don't open a public issue for them. Include what you found, how to reproduce it and which version or commit you used.
+
+## How access is decided
+
+There are three layers, and each assumes the ones above it might have a bug.
 
 1. **Permissions** (`lib/access.ts` `requirePermission`). Every public function checks the caller's project permission first: instance owners and admins pass every check, non-members get `NOT_FOUND` (so private projects don't leak), members without the permission get `FORBIDDEN`. See [PERMISSIONS.md](./PERMISSIONS.md).
 2. **Content rules and field access** (`lib/contentRules.ts`). A custom role, or a token following one, is limited to the entries, locales, stages and fields its rules allow. Every read and write of content goes through these guards.
@@ -12,7 +18,7 @@ API tokens also carry an optional **IP allowlist** (SEC-05). Every HTTP route th
 
 Requests to an address someone typed in the project (remote sources, webhooks, translation connectors, search adapters, link checks, app manifests, asset imports from a URL, Copilot URL reads, MCP client metadata, edge purges) go through one guard: `safeFetch` in `lib/remoteFetch.ts`, which runs the request in the Node action `outbound.ts`.
 
-- **Address rules.** Only `http`/`https`, no credentials in the URL. Private, loopback, link-local (cloud metadata), carrier-grade NAT, unique-local, site-local and multicast addresses are refused, also when wrapped in NAT64, IPv4-mapped, IPv4-compatible or 6to4 form.
+- **Address rules.** Only `http`/`https`, no credentials in the URL. Private, loopback, link-local (cloud metadata), carrier-grade NAT, unique-local, site-local and multicast addresses are refused, also when wrapped in NAT64, IPv4-mapped, IPv4-compatible or 6to4 form, and in any spelling the URL parser accepts (decimal, octal or hex numbers, short forms). Local names (`localhost`, `.local`, `.internal`…) are refused with or without a final dot.
 - **DNS pinning.** Each request resolves the host name, refuses it when any answer is private, and connects to the checked address (Host and SNI stay the name), so a name can't be rebound to a private address between the check and the connection.
 - **Redirects** are followed by hand, at most 3, and every hop is checked again.
 - **Size caps and timeouts.** Bodies past the caller's limit fail with `REMOTE_TOO_LARGE` (or are truncated where the caller asks for it); every request has a timeout.
@@ -31,7 +37,7 @@ Raw `fetch` calls left, and why:
 Deactivating a user (instance settings) takes effect at once and isn't undone by reactivating them:
 
 - They can't sign in or call anything: their instance role and project permissions read as none, and `ensureMember` refuses them.
-- Every API token they created (playground, preview and app tokens included) and every MCP OAuth grant they approved is revoked, each with a `token.revoke` audit entry (reason `user.deactivate`).
+- Every API token they created (playground, preview and app tokens included) and every MCP OAuth grant they approved is revoked, each with a `token.revoke` audit entry (reason `user.deactivate`). So is every SCIM token they created (`scimToken.revoke`), so a copy kept by a former owner can't reactivate them or grant roles through groups.
 - Scheduled work on their behalf stops: their agent schedules skip, and their scheduled publishes and releases fail with "no longer has access". Warehouse exports run as the system and continue.
 - Reactivating restores access to their memberships, but not their tokens or grants: they create new ones.
 
@@ -119,6 +125,8 @@ Uploaders choose the MIME type, so asset URLs never let a file act as a page:
 
 SVGs still show in the Studio, because images inside `<img>` don't run scripts.
 
+Image transforms of private assets go through signed URLs: the signature covers the asset, the transform and the expiry, so a link can't be changed to another size or asset. Only images go to the image server, and only within the transform size limits, checked again when the link is used (the file may have been replaced since). An image whose dimensions couldn't be read from its file counts as over the megapixel limit. The image server only ever fetches originals from addresses Tessera builds; a request can't name a source.
+
 ## CSV exports
 
 Every CSV writer uses `csvCell` from `@tessera/core`: translations, the audit logs and usage. A cell starting with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so spreadsheets show it as text instead of running it as a formula. Translation CSV imports remove exactly that prefix, so files round-trip unchanged.
@@ -128,9 +136,29 @@ Every CSV writer uses `csvCell` from `@tessera/core`: translations, the audit lo
 - **Whole-file R2 upload URLs:** they sign the declared `Content-Length` and `Content-Type` and expire after 5 minutes.
 - **Multipart part URLs:** each signs its exact size and also expires after 5 minutes.
 - **After `finish`:** a single-PUT upload is copied server-side to a new key that no client URL points at, then hashed there. Writing to the old URL afterwards can't change the committed file. A completed multipart upload accepts no more parts, so it keeps its key.
+- **Object keys** are a random folder plus the file name reduced to letters, digits, `.`, `_` and `-`, so a file name can't reach another folder. Keys with `.` or `..` segments are refused when signing, and warehouse export prefixes can't contain them.
+
+## Rendered Markdown and rich text
+
+- **HTML output** (`richTextToHtml`, the React, Solid and Vue `RichText` components): text and attributes are escaped, links and asset URLs must be http(s), mailto or a path (`javascript:` and `data:` are dropped), code block languages are limited to letters, digits and `+ # - _`, and there's no way to put raw HTML in.
+- **Markdown output** (`richTextToMarkdown`): text is escaped, code spans and code blocks use fences longer than any backtick run in them, a code span's line breaks become spaces, languages follow the HTML rule, and link targets have parentheses and spaces encoded. A rendered document's code stays code, even with a renderer that allows raw HTML.
+- **The starter** renders Markdown fields with raw HTML shown as text and links and images limited to http(s), mailto and relative URLs.
+- The Studio doesn't set `innerHTML` from content.
 
 ## Adding a table or a function
 
 - **A table** with a required `projectId`, `environmentId` or `entryId` column needs nothing more. Any other table needs a rule in `EXPLICIT` (`lib/rlsRules.ts`), with a comment saying why. `rls.test.ts` fails for a table without a rule.
 - **A public function** imports `query`/`mutation` from `./lib/functions`, and still calls `requirePermission` first. `rls.test.ts` fails for a module that imports them from `_generated/server`. A function that must run without row-level security uses `unguardedQuery`/`unguardedMutation` and gets an `RLS_EXEMPTIONS` entry; the test checks that the two match.
 - **A token-authenticated function** verifies its token with `authenticateToken` before reading project rows. The verification is what lets the call reach the token's project.
+
+## Review history
+
+Three security passes have reviewed the backend. The third covered image transforms of private assets, SCIM, S3/R2 request signing, the HTML and Markdown renderers, search refreshes, the webhook address check and the "changed" flag on entries. It fixed:
+
+- transforms of images of unknown size, and of files that stopped being images after a signed link was made, reaching the image server without the size limits;
+- SCIM tokens surviving their creator's deactivation;
+- `.` and `..` segments in object keys and warehouse prefixes, which could make a request go to another key or bucket;
+- Markdown output in which crafted code, code languages or link targets could break out into live Markdown or HTML;
+- local names with a final dot (`localhost.`) getting past the webhook address check on save (they were refused when sending);
+- the "changed" flag telling roles that can't read drafts, or have hidden fields, that a draft changed;
+- a malformed SCIM URL causing a server error instead of a 400.

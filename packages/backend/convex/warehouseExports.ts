@@ -165,8 +165,15 @@ export const save = mutation({
       field("region", "Give the bucket's region, e.g. us-east-1 (R2: auto)");
     }
     const prefix = args.prefix.trim().replace(/^\/+|\/+$/g, "");
-    if (prefix.length > 200 || /[\\{}^%`[\]"<>~#|]/.test(prefix)) {
-      field("prefix", "Use up to 200 letters, digits, dashes, dots and slashes");
+    if (
+      prefix.length > 200 ||
+      /[\\{}^%`[\]"<>~#|]/.test(prefix) ||
+      prefix.split("/").some((part) => part === "." || part === "..")
+    ) {
+      field(
+        "prefix",
+        "Use up to 200 letters, digits, dashes, dots and slashes, without . or .. folders",
+      );
     }
     const accessKeyId = args.accessKeyId.trim();
     if (!accessKeyId) field("accessKeyId", "Give the access key id");

@@ -260,6 +260,51 @@ describe("richTextToMarkdown", () => {
       ].join("\n\n"),
     );
   });
+
+  it("keeps crafted code and languages inside their code", () => {
+    const code = (value: string) => text(value, [{ type: "code" }]);
+    const markdown = (node: RichTextNode) => richTextToMarkdown({ type: "doc", content: [node] });
+    // A run of backticks inside can't close the span; a line break can't start an HTML block.
+    expect(markdown(paragraph(code("a``<img src=x onerror=alert(1)>")))).toBe(
+      "```a``<img src=x onerror=alert(1)>```",
+    );
+    expect(markdown(paragraph(code("x\n<script>alert(1)</script>")))).toBe(
+      "`x <script>alert(1)</script>`",
+    );
+    expect(markdown(paragraph(code("`tick`")))).toBe("`` `tick` ``");
+    // A link around code can't end early on a parenthesis.
+    expect(
+      markdown(
+        paragraph(
+          text("c", [
+            { type: "code" },
+            { type: "link", attrs: { href: "https://x.test/a)<img src=x onerror=1>" } },
+          ]),
+        ),
+      ),
+    ).toBe("[`c`](https://x.test/a%29<img%20src=x%20onerror=1>)");
+    // A language with a backtick would stop the fence from opening; code with ``` can't close it.
+    expect(
+      markdown({
+        type: "codeBlock",
+        attrs: { language: "x`" },
+        content: [text("<img src=x onerror=alert(1)>")],
+      }),
+    ).toBe("```\n<img src=x onerror=alert(1)>\n```");
+    expect(
+      markdown({
+        type: "codeBlock",
+        attrs: { language: "md" },
+        content: [text("~~~~\n````\n<b>")],
+      }),
+    ).toBe("`````md\n~~~~\n````\n<b>\n`````");
+    expect(
+      richTextToHtml({
+        type: "doc",
+        content: [{ type: "codeBlock", attrs: { language: 'js" onclick="x' }, content: [] }],
+      }),
+    ).toBe("<pre><code></code></pre>");
+  });
 });
 
 describe("asset and component embeds", () => {

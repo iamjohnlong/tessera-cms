@@ -21,12 +21,17 @@
     "codegen": "turbo run codegen",
     "lint": "biome check .",
     "ai:key": "pnpm --filter @tessera/backend ai:key",
-    "deploy:cloud": "node scripts/deploy/deploy.mjs"
+    "deploy:cloud": "node scripts/deploy/deploy.mjs",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "turbo run build --filter=@tessera/core --filter=@tessera/client --filter=@tessera/management --filter=@tessera/cli --filter=@tessera/app-sdk --filter=@tessera/visual-editing && changeset publish"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
+    "@changesets/cli": "catalog:",
     "@tanstack/oracles": "catalog:",
     "@typescript/native": "catalog:",
+    "esbuild": "catalog:",
     "fast-check": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",

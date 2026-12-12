@@ -445,7 +445,9 @@ export function assetEmbedHtml(embed: RichTextAssetEmbed, asset: RichTextAsset):
     ? ` srcset="${escapeHtml(asset.srcSet)}" sizes="(min-width: 48rem) 48rem, 100vw"`
     : "";
   const size =
-    asset.width && asset.height ? ` width="${asset.width}" height="${asset.height}"` : "";
+    asset.width && asset.height
+      ? ` width="${Number(asset.width)}" height="${Number(asset.height)}"`
+      : "";
   return `<figure ${attrs}><img src="${escapeHtml(url)}" alt="${alt}"${srcSet}${size} loading="lazy" decoding="async">${caption}</figure>`;
 }
 
@@ -527,7 +529,7 @@ function renderHtml(node: RichTextNode, options: RichTextRenderOptions): string 
     case "codeBlock": {
       const language = node.attrs?.language;
       const cls =
-        typeof language === "string" && /^[\w+#-]+$/.test(language)
+        typeof language === "string" && CODE_LANGUAGE.test(language)
           ? ` class="language-${language}"`
           : "";
       return `<pre><code${cls}>${children}</code></pre>`;
@@ -585,6 +587,29 @@ export function richTextToPlainText(document: RichTextNode | null | undefined): 
 
 const escapeMarkdown = (text: string) => text.replace(/([\\`*_[\]<>|~])/g, "\\$1");
 
+/** Code block languages the outputs name (`language-…` classes, fence info): no spaces or quotes. */
+const CODE_LANGUAGE = /^[\w+#-]+$/;
+
+/** The longest run of `char` in `text`. */
+function longestRun(text: string, char: string): number {
+  let longest = 0;
+  let run = 0;
+  for (const c of text) {
+    run = c === char ? run + 1 : 0;
+    if (run > longest) longest = run;
+  }
+  return longest;
+}
+
+/**
+ * A link destination: parentheses and white space encoded, so it can't end the link early
+ * (`encodeURIComponent` leaves parentheses as they are).
+ */
+const markdownHref = (href: string) =>
+  href.replace(/[()\s]/g, (char) =>
+    char === "(" ? "%28" : char === ")" ? "%29" : encodeURIComponent(char),
+  );
+
 function markdownInline(nodes: RichTextNode[] | undefined, options: RichTextRenderOptions): string {
   return (nodes ?? [])
     .map((node) => {
@@ -596,10 +621,15 @@ function markdownInline(nodes: RichTextNode[] | undefined, options: RichTextRend
       const has = (type: string) => marks.some((mark) => mark.type === type);
       const raw = node.text ?? "";
       if (has("code")) {
-        const fence = raw.includes("`") ? "``" : "`";
-        let code = `${fence}${raw}${fence}`;
+        // A fence longer than any backtick run inside, so the text can't close the span early;
+        // line breaks become spaces (as a code span shows them anyway), so no line of it can
+        // start a block, such as raw HTML, before the span is read.
+        const flat = raw.replace(/\r\n?|\n/g, " ");
+        const fence = "`".repeat(longestRun(flat, "`") + 1);
+        const pad = /^`|`$/.test(flat) ? " " : "";
+        let code = `${fence}${pad}${flat}${pad}${fence}`;
         const href = safeHref(marks.find((mark) => mark.type === "link")?.attrs?.href);
-        if (href) code = `[${code}](${href})`;
+        if (href) code = `[${code}](${markdownHref(href)})`;
         return code;
       }
       // Markdown emphasis can't start or end with spaces: they stay outside the markers.
@@ -610,7 +640,7 @@ function markdownInline(nodes: RichTextNode[] | undefined, options: RichTextRend
       if (has("italic")) text = `_${text}_`;
       if (has("bold")) text = `**${text}**`;
       const href = safeHref(marks.find((mark) => mark.type === "link")?.attrs?.href);
-      if (href) text = `[${text}](${href.replace(/[()\s]/g, encodeURIComponent)})`;
+      if (href) text = `[${text}](${markdownHref(href)})`;
       return `${lead}${text}${trail}`;
     })
     .join("");
@@ -649,9 +679,13 @@ function markdownBlock(node: RichTextNode, options: RichTextRenderOptions): stri
         .join("\n");
     }
     case "codeBlock": {
-      const language = typeof node.attrs?.language === "string" ? node.attrs.language : "";
+      // The language as the HTML output allows it: anything else could end the fence's line.
+      const language =
+        typeof node.attrs?.language === "string" && CODE_LANGUAGE.test(node.attrs.language)
+          ? node.attrs.language
+          : "";
       const code = (node.content ?? []).map((child) => child.text ?? "").join("");
-      const fence = code.includes("```") ? "~~~~" : "```";
+      const fence = "`".repeat(Math.max(3, longestRun(code, "`") + 1));
       return `${fence}${language}\n${code}\n${fence}`;
     }
     case "horizontalRule":
@@ -679,7 +713,8 @@ function markdownBlock(node: RichTextNode, options: RichTextRenderOptions): stri
       const found = assetOf(node, options);
       if (!found) return "";
       if (options.renderAsset) return options.renderAsset(found.embed, found.asset);
-      const url = safeHref(found.asset.url)?.replace(/[()\s]/g, encodeURIComponent);
+      const safe = safeHref(found.asset.url);
+      const url = safe && markdownHref(safe);
       if (!url) return "";
       const { embed, asset } = found;
       const caption = embed.caption ? `\n\n_${escapeMarkdown(embed.caption)}_` : "";

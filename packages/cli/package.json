@@ -1,15 +1,49 @@
 {
   "name": "@tessera/cli",
   "version": "0.0.0",
-  "private": true,
   "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export, TypeScript types.",
+  "keywords": [
+    "tessera",
+    "cms",
+    "headless-cms",
+    "cli",
+    "schema-as-code",
+    "migrations",
+    "typegen"
+  ],
+  "homepage": "https://docs.tessera.example.com",
+  "bugs": {
+    "url": "https://github.com/your-org/tessera/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/tessera.git",
+    "directory": "packages/cli"
+  },
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "bin": {
     "tessera": "./dist/tessera.js"
   },
   "exports": {
     ".": "./src/index.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json",
@@ -17,7 +51,6 @@
   },
   "dependencies": {
     "@tessera/core": "workspace:*",
-    "@tessera/importers": "workspace:*",
     "@tessera/management": "workspace:*",
     "convex": "catalog:",
     "esbuild": "catalog:",
@@ -25,6 +58,7 @@
     "typescript": "catalog:"
   },
   "devDependencies": {
+    "@tessera/importers": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "vitest": "catalog:"

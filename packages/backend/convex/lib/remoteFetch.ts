@@ -115,7 +115,11 @@ export function isIpLiteral(hostname: string): boolean {
  * again once resolved (convex/outbound.ts).
  */
 export function blockedHostReason(hostname: string): string | undefined {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  // `localhost.` and `x.internal.` are the same names as without the final dot (fully qualified).
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "");
   if (host === "localhost" || PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
     return `${host} is a local name`;
   }

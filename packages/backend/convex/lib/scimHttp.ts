@@ -42,11 +42,12 @@ export function registerScimRoutes(http: HttpRouter) {
       return response;
     }
     const url = new URL(request.url);
-    const path = url.pathname
-      .slice(PREFIX.length)
-      .split("/")
-      .filter(Boolean)
-      .map(decodeURIComponent);
+    let path: string[];
+    try {
+      path = url.pathname.slice(PREFIX.length).split("/").filter(Boolean).map(decodeURIComponent);
+    } catch {
+      return scimError(new ScimError(400, "The path isn't valid percent-encoding", "invalidPath"));
+    }
     const body =
       request.method === "GET" || request.method === "DELETE" ? undefined : await request.text();
     try {

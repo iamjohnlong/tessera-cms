@@ -156,7 +156,7 @@ JPEG, PNG, WebP, HEIC/AVIF and TIFF are read. The parser is Tessera's own (`@tes
 
 ## Image transform limits (AST-03)
 
-Decoding a huge original costs the image server memory and time for every size asked of it, so transforms take originals up to a size: 50 megapixels and 50 MB by default (`TESSERA_TRANSFORM_MAX_MEGAPIXELS`, `TESSERA_TRANSFORM_MAX_BYTES`; 0 turns one off). For a larger original:
+Decoding a huge original costs the image server memory and time for every size asked of it, so transforms take originals up to a size: 50 megapixels and 50 MB by default (`TESSERA_TRANSFORM_MAX_MEGAPIXELS`, `TESSERA_TRANSFORM_MAX_BYTES`; 0 turns one off). An image whose width and height couldn't be read from its file counts as over the megapixel limit (unless it's 0), since its byte size says nothing about how many pixels it decodes to. For a larger original:
 
 - by default (`TESSERA_TRANSFORM_OVERSIZE=original`), `url(transform: …)` gives the original as it is; signed transform URLs serve the original with an `X-Tessera-Transform: original; …` header saying why;
 - with `TESSERA_TRANSFORM_OVERSIZE=refuse`, GraphQL fails with `TRANSFORM_SOURCE_TOO_LARGE` and signed transform URLs answer `422`.

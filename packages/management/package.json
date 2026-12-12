@@ -1,13 +1,47 @@
 {
   "name": "@tessera/management",
   "version": "0.0.0",
-  "private": true,
   "description": "Typed client for the Tessera Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
+  "keywords": [
+    "tessera",
+    "cms",
+    "headless-cms",
+    "management-api",
+    "schema",
+    "ci"
+  ],
+  "homepage": "https://docs.tessera.example.com",
+  "bugs": {
+    "url": "https://github.com/your-org/tessera/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/tessera.git",
+    "directory": "packages/management"
+  },
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

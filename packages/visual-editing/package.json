@@ -1,17 +1,37 @@
 {
   "name": "@tessera/visual-editing",
   "version": "0.0.0",
-  "private": true,
   "description": "Click-to-edit for Tessera previews: content source maps (stega), the hover overlay and the Studio bridge.",
+  "keywords": [
+    "tessera",
+    "cms",
+    "headless-cms",
+    "visual-editing",
+    "preview",
+    "stega"
+  ],
+  "homepage": "https://docs.tessera.example.com",
+  "bugs": {
+    "url": "https://github.com/your-org/tessera/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/tessera.git",
+    "directory": "packages/visual-editing"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./stega": "./src/stega.ts",
     "./protocol": "./src/protocol.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/types/index.d.ts",
@@ -32,7 +52,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "node build.mjs && tsc -p tsconfig.build.json",
+    "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

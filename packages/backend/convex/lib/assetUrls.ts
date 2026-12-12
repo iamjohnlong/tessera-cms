@@ -87,11 +87,21 @@ export const oversizeTransforms = (): "original" | "refuse" =>
 const transformable = (asset: Pick<Doc<"assets">, "kind" | "mimeType">) =>
   asset.kind === "image" && asset.mimeType !== "image/svg+xml";
 
-/** Why transforms of this asset serve or refuse the original (it's too large), or null. */
+/**
+ * Why transforms of this asset serve or refuse the original (it's too large), or null. With a
+ * megapixel limit, an image whose dimensions weren't read from its file (not analyzed yet, or a
+ * header the reader doesn't know) counts as too large: its byte size says nothing about how
+ * many pixels the image server would decode.
+ */
 export function transformSourceProblemOf(
   asset: Pick<Doc<"assets">, "kind" | "mimeType" | "width" | "height" | "size">,
 ): string | null {
-  return transformable(asset) ? transformSourceProblem(asset, transformSourceLimits()) : null;
+  if (!transformable(asset)) return null;
+  const limits = transformSourceLimits();
+  if (limits.maxMegapixels > 0 && (asset.width === undefined || asset.height === undefined)) {
+    return "The image's dimensions haven't been read from its file, so it isn't transformed";
+  }
+  return transformSourceProblem(asset, limits);
 }
 
 const encoder = new TextEncoder();
@@ -308,7 +318,9 @@ export async function privateTransformUrl(
   transform: ImageTransform,
 ): Promise<string | null> {
   const settings = imgproxySettings();
-  if (!settings || transformSourceProblemOf(asset)) return null;
+  // A signed URL outlives replacements of the asset's file: only a transformable image within
+  // the limits goes to imgproxy, whatever the URL was signed for.
+  if (!settings || !transformable(asset) || transformSourceProblemOf(asset)) return null;
   const source = await signedAssetUrl(ctx, asset, { ttlSeconds: SOURCE_URL_TTL_SECONDS });
   if (!source) return null;
   const origin = process.env.IMGPROXY_SITE_SOURCE_URL?.replace(/\/$/, "");

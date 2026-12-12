@@ -1,0 +1,33 @@
+# @tessera/app-sdk
+
+Build apps for the [Tessera](https://tessera.example.com) Studio. An app is a web page the Studio loads in a sandboxed iframe at a field, sidebar, page or dashboard location; this SDK speaks the Studio's postMessage protocol for it. It has no dependencies; React (`@tessera/app-sdk/react`) and Solid (`@tessera/app-sdk/solid`) bindings are optional peer dependencies.
+
+## Install
+
+```sh
+npm install @tessera/app-sdk
+```
+
+Or without a bundler: `<script src="https://unpkg.com/@tessera/app-sdk/dist/tessera-app-sdk.js"></script>`, then `await TesseraApp.connect()`.
+
+## Usage
+
+```ts
+import { connect } from "@tessera/app-sdk";
+
+const sdk = await connect(); // handshakes with the Studio; rejects with TIMEOUT outside it
+sdk.autoResize(); // keeps the frame as tall as the page
+
+// Field locations
+sdk.field?.value();
+await sdk.field?.setValue(4); // the editor autosaves the draft
+sdk.on("field.value", ({ value }) => render(value));
+```
+
+## Documentation
+
+https://docs.tessera.example.com
+
+## License
+
+MIT

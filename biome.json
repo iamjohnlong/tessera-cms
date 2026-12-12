@@ -14,7 +14,8 @@
       "!**/.turbo",
       "!TESSERA_PLAN.md",
       "!.agents",
-      "!.claude"
+      "!.claude",
+      "!.changeset/*.md"
     ]
   },
   "formatter": {

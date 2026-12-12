@@ -611,4 +611,55 @@ describe("transform source cap", () => {
       message: "The image is 48 megapixels; transforms take originals up to 20",
     });
   });
+
+  it("doesn't send images of unknown size, or files no longer images, to imgproxy", async () => {
+    const { t, owner, environmentId } = await setup("convex");
+    vi.stubEnv("IMGPROXY_URL", "https://img.example.com");
+    vi.stubEnv("IMGPROXY_KEY", "00");
+    vi.stubEnv("IMGPROXY_SALT", "00");
+    // Bytes no image reader knows: the analysis can't read a width and height.
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([fileOf(100)], { type: "image/png" })),
+    );
+    const { assetId } = await owner.mutation(api.assets.create, {
+      environmentId,
+      storageId,
+      fileName: "a.png",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const row = await t.run(async (ctx) => await rowOf(ctx, assetId));
+    expect(row.width).toBeUndefined();
+    const publicUrl = await t.run(async (ctx) =>
+      assetFileUrl(ctx, await rowOf(ctx, assetId), { publicRead: true, transform: { width: 400 } }),
+    );
+    expect(publicUrl).toMatch(/\/assets\/[^/]+\/a\.png$/);
+
+    await owner.mutation(api.assets.update, { assetId, visibility: "private" });
+    const signed = async () => {
+      const url = await t.run(async (ctx) =>
+        signedAssetUrl(ctx, await rowOf(ctx, assetId), { transform: { width: 400 } }),
+      );
+      const params = new URL(url ?? "").searchParams;
+      return await t.query(internal.assetFiles.signedFile, {
+        assetId,
+        expires: params.get("exp") ?? "",
+        sig: params.get("sig") ?? "",
+        transform: params.get("t") ?? "",
+        now: Date.now(),
+      });
+    };
+    expect(await signed()).toMatchObject({ kind: "file" });
+
+    // Measured, it transforms; once its file is a video, the same signed transform doesn't.
+    await t.run(async (ctx) => await ctx.db.patch(assetId, { width: 640, height: 480 }));
+    expect(await signed()).toMatchObject({
+      kind: "redirect",
+      url: expect.stringMatching(/^https:\/\/img\.example\.com\//),
+    });
+    await t.run(
+      async (ctx) =>
+        await ctx.db.patch(assetId, { kind: "video", mimeType: "video/mp4", size: 4 * 1024 * MiB }),
+    );
+    expect(await signed()).toMatchObject({ kind: "file" });
+  });
 });

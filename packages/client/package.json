@@ -1,16 +1,63 @@
 {
   "name": "@tessera/client",
   "version": "0.0.0",
-  "private": true,
   "description": "Typed GraphQL client for the Tessera Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
+  "keywords": [
+    "tessera",
+    "cms",
+    "headless-cms",
+    "graphql",
+    "client",
+    "rich-text",
+    "convex"
+  ],
+  "homepage": "https://docs.tessera.example.com",
+  "bugs": {
+    "url": "https://github.com/your-org/tessera/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/tessera.git",
+    "directory": "packages/client"
+  },
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./react": "./src/react.ts",
     "./solid": "./src/solid.ts",
     "./vue": "./src/vue.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./react": {
+        "types": "./dist/types/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "./solid": {
+        "types": "./dist/types/solid.d.ts",
+        "default": "./dist/solid.js"
+      },
+      "./vue": {
+        "types": "./dist/types/vue.d.ts",
+        "default": "./dist/vue.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
