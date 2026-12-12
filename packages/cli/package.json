@@ -1,6 +1,6 @@
 {
   "name": "@tessera-cms/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export, TypeScript types.",
   "keywords": [
     "tessera",

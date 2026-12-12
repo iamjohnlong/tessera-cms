@@ -1,6 +1,6 @@
 {
   "name": "@tessera-cms/visual-editing",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Click-to-edit for Tessera previews: content source maps (stega), the hover overlay and the Studio bridge.",
   "keywords": [
     "tessera",

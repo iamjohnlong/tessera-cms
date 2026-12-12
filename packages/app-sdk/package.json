@@ -1,6 +1,6 @@
 {
   "name": "@tessera-cms/app-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Build Tessera Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
   "keywords": [
     "tessera",

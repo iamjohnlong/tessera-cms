@@ -1,6 +1,6 @@
 {
   "name": "@tessera-cms/client",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Typed GraphQL client for the Tessera Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
   "keywords": [
     "tessera",
