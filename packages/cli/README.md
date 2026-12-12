@@ -5,9 +5,11 @@ The `tessera` command for [Tessera](https://tessera.example.com): the schema and
 ## Install
 
 ```sh
-npm install --save-dev @tessera/cli
+npm install --save-dev @tessera/cli convex
 npx tessera --help
 ```
+
+`convex` is a peer dependency (`^1.51.1`), so the CLI uses your project's copy.
 
 ## Usage
 

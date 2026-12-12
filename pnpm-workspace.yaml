@@ -172,6 +172,13 @@ catalog:
   vue: 3.5.47
   vue-tsc: 3.4.1
 
+# Peer dependency ranges of the published npm packages (core, client, cli). Apps bring their own
+# Convex, and a range lets it dedupe instead of pulling a second copy. Floor = the catalog pin
+# above, the version these packages are built and tested against.
+catalogs:
+  peers:
+    convex: ^1.51.1
+
 # The framework starters bring Next.js, Vue and Svelte into the workspace, and pnpm would link
 # them into these Convex components as their optional peers, and so into the backend's and the
 # Studio's dependency trees. Neither uses those bindings: drop the peers.

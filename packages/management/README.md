@@ -5,8 +5,10 @@ A typed client for [Tessera](https://tessera.example.com)'s Management API: the 
 ## Install
 
 ```sh
-npm install @tessera/management
+npm install @tessera/management convex
 ```
+
+`convex` is a peer dependency (`^1.51.1`), so the package shares your app's copy.
 
 ## Usage
 

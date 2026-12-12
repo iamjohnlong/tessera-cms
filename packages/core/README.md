@@ -5,8 +5,10 @@ The schema model of [Tessera](https://tessera.example.com), the open-source head
 ## Install
 
 ```sh
-npm install @tessera/core
+npm install @tessera/core convex
 ```
+
+`convex` is a peer dependency (`^1.51.1`), so the package shares your app's copy.
 
 ## Usage
 

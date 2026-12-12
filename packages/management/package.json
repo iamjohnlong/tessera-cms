@@ -48,8 +48,12 @@
   "dependencies": {
     "@tessera/core": "workspace:*"
   },
+  "peerDependencies": {
+    "convex": "catalog:peers"
+  },
   "devDependencies": {
     "@typescript/native": "catalog:",
+    "convex": "catalog:",
     "vitest": "catalog:"
   }
 }

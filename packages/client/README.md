@@ -5,10 +5,10 @@ The client for [Tessera](https://tessera.example.com)'s Content API: GraphQL ove
 ## Install
 
 ```sh
-npm install @tessera/client
+npm install @tessera/client convex
 ```
 
-React, Solid and Vue are optional peer dependencies: install the one whose entry point you import.
+`convex` is a peer dependency (`^1.51.1`), so the client shares your app's copy. React, Solid and Vue are optional peer dependencies: install the one whose entry point you import.
 
 ## Usage
 

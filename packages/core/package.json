@@ -45,11 +45,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cfworker/json-schema": "catalog:",
-    "convex": "catalog:"
+    "@cfworker/json-schema": "catalog:"
+  },
+  "peerDependencies": {
+    "convex": "catalog:peers"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",
+    "convex": "catalog:",
     "vitest": "catalog:"
   }
 }

@@ -52,15 +52,18 @@
   "dependencies": {
     "@tessera/core": "workspace:*",
     "@tessera/management": "workspace:*",
-    "convex": "catalog:",
     "esbuild": "catalog:",
     "graphql": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "convex": "catalog:peers"
   },
   "devDependencies": {
     "@tessera/importers": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
+    "convex": "catalog:",
     "vitest": "catalog:"
   }
 }

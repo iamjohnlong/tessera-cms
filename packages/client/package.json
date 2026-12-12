@@ -62,11 +62,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "convex": "catalog:",
     "@tessera/core": "workspace:*"
   },
   "peerDependencies": {
     "@solidjs/web": ">=2.0.0",
+    "convex": "catalog:peers",
     "react": ">=18",
     "solid-js": ">=2.0.0",
     "vue": ">=3.3"
@@ -87,6 +87,7 @@
   },
   "devDependencies": {
     "@solidjs/web": "catalog:",
+    "convex": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@typescript/native": "catalog:",
