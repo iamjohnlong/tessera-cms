@@ -1,5 +1,5 @@
-import { useConvexMutation } from "@tessera/convex-solid";
-import { PERMISSION_INFO, type Permission } from "@tessera/core";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { PERMISSION_INFO, type Permission } from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -8,7 +8,7 @@ import {
   PasswordField,
   relativeTime,
   SelectField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import {
   SegmentedControl,

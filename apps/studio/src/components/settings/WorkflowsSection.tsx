@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { newId, STAGE_API_ID_PATTERN } from "@tessera/core";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { newId, STAGE_API_ID_PATTERN } from "@tessera-cms/core";
 import {
   Badge,
   Card,
@@ -11,7 +11,7 @@ import {
   SelectField,
   SwitchField,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";

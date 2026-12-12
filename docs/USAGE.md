@@ -66,7 +66,7 @@ day,category,metric,dimension,value
 ## Accuracy
 
 - **GraphQL, REST and MCP** requests are counted in the same transaction that takes them from the rate limiter, so metering adds no extra round trip. Every admitted request counts, including ones that then fail (a bad query, a missing entry). Requests refused by the rate limiter, requests with an unknown token, and the `/graphql/schema.graphql` and `/llms.txt` descriptions aren't counted. CDN cache hits never reach Tessera and aren't counted either.
-- **Live SDK** reads run as Convex queries over the WebSocket, which can't write. `@tessera/client` reports each `subscribe` and `request` call; updates pushed to an open subscription aren't counted. Other Convex clients calling `graphql:live` directly aren't counted.
+- **Live SDK** reads run as Convex queries over the WebSocket, which can't write. `@tessera-cms/client` reports each `subscribe` and `request` call; updates pushed to an open subscription aren't counted. Other Convex clients calling `graphql:live` directly aren't counted.
 - **Counters are sharded:** each request adds to one of 8 rows per day, token and API, picked at random, so concurrent requests rarely conflict. A daily job folds past days into one row. Totals are exact.
 - **Bandwidth:** files streamed by signed (private) asset URLs are measured exactly. Public asset URLs redirect to file storage; those are counted at the file's size when the redirect is served, an estimate (browsers and CDNs may cache the redirect or the file). Transformed images, served by imgproxy or Cloudflare Images, aren't counted.
 - **Storage** is a snapshot taken daily at 00:30 UTC; days before the first snapshot are empty. Cloned environments share files, and each environment's assets count in full.

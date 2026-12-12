@@ -1,5 +1,5 @@
 <script lang="ts">
-import { richTextTree } from "@tessera/client";
+import { richTextTree } from "@tessera-cms/client";
 import CoverImage from "#lib/components/CoverImage.svelte";
 import Live from "#lib/components/Live.svelte";
 import RichText from "#lib/components/RichText.svelte";

@@ -1,6 +1,6 @@
 <script lang="ts">
 import "../../app.css";
-import { clean } from "@tessera/visual-editing/stega";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import CtaLink from "#lib/components/CtaLink.svelte";
 import Live from "#lib/components/Live.svelte";
 import VisualEditing from "#lib/components/VisualEditing.svelte";

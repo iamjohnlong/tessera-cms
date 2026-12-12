@@ -1,4 +1,4 @@
-import type { ModelKind, SchemaSnapshot } from "@tessera/core";
+import type { ModelKind, SchemaSnapshot } from "@tessera-cms/core";
 
 /**
  * A layered (Sugiyama-style) layout of the schema graph, in plain TypeScript: models, components

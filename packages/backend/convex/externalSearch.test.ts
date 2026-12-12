@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera/core";
+import type { ModelDef } from "@tessera-cms/core";
 import type { FunctionArgs } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

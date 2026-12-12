@@ -6,20 +6,20 @@ pages with rich text, events, and any other published page by slug, in English a
 [TanStack Start starter](../starter); [docs/STARTERS.md](../../docs/STARTERS.md) compares the five.
 
 - **Rendered on demand** (`output: "server"`, the Node adapter): pages read content with
-  `createHttpClient` from `@tessera/client` (GraphQL over HTTP, typed by `tessera typegen`), so
+  `createHttpClient` from `@tessera-cms/client` (GraphQL over HTTP, typed by `tessera typegen`), so
   publishing shows on the next request.
-- **No UI framework.** Rich text is `richTextTree` from `@tessera/client`, drawn by one recursive
+- **No UI framework.** Rich text is `richTextTree` from `@tessera-cms/client`, drawn by one recursive
   Astro component (`src/components/RichText.astro`) that also renders the embeds.
 - **Live.** A custom element (`src/components/Live.astro`) follows each page's query over
   Tessera's WebSocket and reloads the page when its result changes.
-- **Preview** is a cookie set by `/preview`, with click-to-edit from `@tessera/visual-editing`.
+- **Preview** is a cookie set by `/preview`, with click-to-edit from `@tessera-cms/visual-editing`.
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo`.
+1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill it in.
-4. `pnpm --filter @tessera/example-starter-astro start:dev`, then open http://localhost:3006.
+4. `pnpm --filter @tessera-cms/example-starter-astro start:dev`, then open http://localhost:3006.
    The root `pnpm dev` doesn't start the framework starters.
 
 `build` writes the Node server to `dist/`, and `start` runs it (the variables then come from the
@@ -57,8 +57,8 @@ published site.
 regenerate it after changing a query or the schema:
 
 ```sh
-pnpm --filter @tessera/example-starter-astro typegen        # writes src/lib/tessera.gen.ts
-pnpm --filter @tessera/example-starter-astro typegen:check  # exits with 1 when it's out of date
+pnpm --filter @tessera-cms/example-starter-astro typegen        # writes src/lib/tessera.gen.ts
+pnpm --filter @tessera-cms/example-starter-astro typegen:check  # exits with 1 when it's out of date
 ```
 
 ## Static pages

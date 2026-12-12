@@ -1,5 +1,5 @@
-import type { ModelDef } from "@tessera/core";
-import { renderJsonTemplate, renderTemplate } from "@tessera/core";
+import type { ModelDef } from "@tessera-cms/core";
+import { renderJsonTemplate, renderTemplate } from "@tessera-cms/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,

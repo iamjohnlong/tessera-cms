@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Button, Icon } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Button, Icon } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { Loading } from "solid-js";
 import { t } from "~/i18n";

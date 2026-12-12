@@ -9,7 +9,7 @@ import {
   toApi,
   variantFields,
   variantModel,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   type BundleAsset,
   type BundleEntry,
@@ -23,7 +23,7 @@ import {
   type DocumentData,
   mapLinks,
   withBundleItemIds,
-} from "@tessera/importers";
+} from "@tessera-cms/importers";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -45,7 +45,7 @@ import { createVariant, publishVariant, segmentsById, updateVariantDraft } from 
 import { emitWebhookEvent } from "./webhooks";
 
 /**
- * Export and import of environments as Tessera bundles (see `@tessera/importers` and
+ * Export and import of environments as Tessera bundles (see `@tessera-cms/importers` and
  * docs/IMPORT-EXPORT.md). Export reads an environment page by page in the bundle's shapes.
  * Import goes through the same paths as every other write: the schema through a changeset (the
  * CLI applies it with the management API), entries through `entryWrites`, assets deduplicated by

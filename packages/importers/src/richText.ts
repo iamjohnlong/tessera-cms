@@ -1,4 +1,4 @@
-import { isSafeLinkHref, type RichTextNode } from "@tessera/core";
+import { isSafeLinkHref, type RichTextNode } from "@tessera-cms/core";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import { type MarkupNode, parseMarkup, textOf } from "./markup";
 import type { Warnings } from "./values";

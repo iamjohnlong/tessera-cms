@@ -1,6 +1,6 @@
 "use client";
 
-import { createClient, onContentChange, type TesseraClient } from "@tessera/client";
+import { createClient, onContentChange, type TesseraClient } from "@tessera-cms/client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 

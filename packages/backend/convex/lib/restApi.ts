@@ -8,7 +8,7 @@ import {
   type ModelDef,
   type SchemaSnapshot,
   variantFields,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc } from "../_generated/dataModel";
 import { folderPath } from "./assetLibrary";
 import { assetFileUrl, SIGNED_ASSET_PATH } from "./assetUrls";

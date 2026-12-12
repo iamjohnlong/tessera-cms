@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery } from "@tessera-cms/convex-solid";
 import {
   type FieldDef,
   fieldPatch,
@@ -7,8 +7,8 @@ import {
   type ModelDef,
   mergeRemoteFields,
   type SchemaSnapshot,
-} from "@tessera/core";
-import { Icon } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Icon } from "@tessera-cms/ui";
 import { createContext, createEffect, createMemo, createSignal, Show, snapshot } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

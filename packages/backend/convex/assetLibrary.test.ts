@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import type { ModelDef } from "@tessera/core";
+import type { ModelDef } from "@tessera-cms/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,

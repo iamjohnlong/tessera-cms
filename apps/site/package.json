@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/site",
+  "name": "@tessera-cms/site",
   "version": "0.0.0",
   "private": true,
   "description": "The marketing site: one static, prerendered page built with Vite and Tailwind.",

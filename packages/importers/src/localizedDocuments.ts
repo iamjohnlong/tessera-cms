@@ -10,7 +10,7 @@ import {
   splitLocalized,
   toApi,
   toStored,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { type BundleEntry, type DocumentData, NEUTRAL_LOCALE } from "./bundle";
 
 /**
@@ -23,7 +23,7 @@ import { type BundleEntry, type DocumentData, NEUTRAL_LOCALE } from "./bundle";
  * localized field like any other: the whole value is in each locale's document.
  *
  * These helpers turn bundle documents into each locale's view and back through the core helpers
- * (`@tessera/core` localizedData), never reading stored overlays themselves.
+ * (`@tessera-cms/core` localizedData), never reading stored overlays themselves.
  */
 
 /**

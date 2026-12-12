@@ -1,4 +1,4 @@
-import { newId } from "@tessera/core";
+import { newId } from "@tessera-cms/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,

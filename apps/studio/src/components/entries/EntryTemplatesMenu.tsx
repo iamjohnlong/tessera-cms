@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
-import { EmptyState, Icon, IconButton, RelativeTime, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import type { ModelDef } from "@tessera-cms/core";
+import { EmptyState, Icon, IconButton, RelativeTime, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

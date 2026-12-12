@@ -1,6 +1,6 @@
-import { useConvexMutation } from "@tessera/convex-solid";
-import { normalizeIpAllowlist } from "@tessera/core";
-import { Button, TextAreaField } from "@tessera/ui";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { normalizeIpAllowlist } from "@tessera-cms/core";
+import { Button, TextAreaField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

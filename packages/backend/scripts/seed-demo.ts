@@ -11,7 +11,7 @@
  * in as a member who may change the schema. Safe to re-run: existing models, fields, entries
  * (matched by apiId and slug) and preview URLs are kept, and nothing is deleted.
  *
- *   TESSERA_USERNAME=owner TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo [slug]
+ *   TESSERA_USERNAME=owner TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo [slug]
  */
 
 import { crc32, deflateSync } from "node:zlib";
@@ -22,7 +22,7 @@ import type {
   ModelDef,
   SchemaOp,
   SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 import type { Id } from "../convex/_generated/dataModel.js";

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EMPTY_SNAPSHOT } from "@tessera/core";
+import { EMPTY_SNAPSHOT } from "@tessera-cms/core";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveConfig, type SchemaConfig } from "./config";

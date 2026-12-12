@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   Badge,
   Button,
@@ -10,7 +10,7 @@ import {
   SelectField,
   TextField,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";

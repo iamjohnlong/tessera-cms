@@ -1,4 +1,4 @@
-import type { FieldDef, FieldType, ModelDef } from "@tessera/core";
+import type { FieldDef, FieldType, ModelDef } from "@tessera-cms/core";
 import { isRecord } from "./guards";
 import type { SchemaMapping } from "./importer";
 import { SchemaBuilder } from "./schemaBuilder";

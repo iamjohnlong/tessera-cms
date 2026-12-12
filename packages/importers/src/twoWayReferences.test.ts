@@ -1,4 +1,4 @@
-import { applyOps, EMPTY_SNAPSHOT, referencePairs } from "@tessera/core";
+import { applyOps, EMPTY_SNAPSHOT, referencePairs } from "@tessera-cms/core";
 import { describe, expect, it } from "vitest";
 import { blogSnapshot, field } from "../../core/src/__fixtures__/blog";
 import { mergeSchemas } from "./mergeSchema";

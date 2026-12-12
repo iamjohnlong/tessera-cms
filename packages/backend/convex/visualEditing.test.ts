@@ -1,4 +1,4 @@
-import { clean, decodeSources, hasStega, type SourceRef } from "@tessera/visual-editing/stega";
+import { clean, decodeSources, hasStega, type SourceRef } from "@tessera-cms/visual-editing/stega";
 import { describe, expect, it } from "vitest";
 import {
   type Backend,

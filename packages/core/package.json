@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/core",
+  "name": "@tessera-cms/core",
   "version": "0.0.0",
   "description": "Tessera's schema model and changeset engine, entry validation, rich text and webhook helpers: shared by its clients, CLI and backend.",
   "keywords": [

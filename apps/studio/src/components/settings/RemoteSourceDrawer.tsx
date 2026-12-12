@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera/convex-solid";
-import type { RemoteRequest } from "@tessera/core";
+import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import type { RemoteRequest } from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -13,7 +13,7 @@ import {
   SelectField,
   SwitchField,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,

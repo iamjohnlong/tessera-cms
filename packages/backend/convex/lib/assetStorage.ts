@@ -7,7 +7,7 @@ import {
   MULTIPART_PART_BYTES,
   MULTIPART_THRESHOLD_BYTES,
   multipartPartSize,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { type Infer, v } from "convex/values";
 import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";

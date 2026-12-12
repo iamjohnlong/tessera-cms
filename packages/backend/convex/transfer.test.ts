@@ -1,5 +1,5 @@
-import type { ModelDef } from "@tessera/core";
-import { type BundleEntry, mergeSchemas } from "@tessera/importers";
+import type { ModelDef } from "@tessera-cms/core";
+import { type BundleEntry, mergeSchemas } from "@tessera-cms/importers";
 import { describe, expect, it } from "vitest";
 import {
   addMember,

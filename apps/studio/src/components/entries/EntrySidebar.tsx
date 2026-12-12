@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
-import { Avatar, Badge, Card, IconButton, RelativeTime, Skeleton, StatusBadge } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { ModelDef } from "@tessera-cms/core";
+import {
+  Avatar,
+  Badge,
+  Card,
+  IconButton,
+  RelativeTime,
+  Skeleton,
+  StatusBadge,
+} from "@tessera-cms/ui";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, For, Loading, Show } from "solid-js";

@@ -5,10 +5,10 @@ import {
   type AppLocationType,
   type AppScope,
   findLocation,
-} from "@tessera/app-sdk/manifest";
-import type { JsonValue } from "@tessera/app-sdk/protocol";
-import { convexQuery } from "@tessera/convex-solid";
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
+} from "@tessera-cms/app-sdk/manifest";
+import type { JsonValue } from "@tessera-cms/app-sdk/protocol";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera-cms/core";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal } from "solid-js";
 import { toData, toFormValues } from "~/components/entries/formValues";

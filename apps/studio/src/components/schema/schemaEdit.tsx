@@ -5,7 +5,7 @@ import {
   pairsOfOwner,
   type SchemaOp,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   AlertDialog,
   AlertDialogBackdrop,

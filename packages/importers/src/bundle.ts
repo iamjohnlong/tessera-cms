@@ -1,4 +1,4 @@
-import { type SchemaSnapshot, schemaSnapshotV } from "@tessera/core";
+import { type SchemaSnapshot, schemaSnapshotV } from "@tessera-cms/core";
 import { validate } from "convex-helpers/validators";
 import { isRecord } from "./guards";
 

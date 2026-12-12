@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   Avatar,
   Badge,
@@ -14,7 +14,7 @@ import {
   Skeleton,
   TableSkeleton,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

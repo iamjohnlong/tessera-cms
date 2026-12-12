@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
-import { Badge, Icon } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import { Badge, Icon } from "@tessera-cms/ui";
 import { MenuGroup, MenuGroupLabel, MenuItem } from "@ui-sdk/solid/menu";
 import { For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";

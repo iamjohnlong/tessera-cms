@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera/core";
+import type { ModelDef } from "@tessera-cms/core";
 import {
   GraphQLBoolean,
   type GraphQLEnumType,

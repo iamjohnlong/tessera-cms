@@ -1,5 +1,5 @@
 import { renderToString as solidToString } from "@solidjs/web";
-import type { RichTextNode } from "@tessera/core";
+import type { RichTextNode } from "@tessera-cms/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createComponent } from "solid-js";

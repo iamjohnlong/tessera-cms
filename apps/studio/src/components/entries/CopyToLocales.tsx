@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
-import type { FieldDef } from "@tessera/core";
-import { Button, CheckboxControl, Skeleton } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { FieldDef } from "@tessera-cms/core";
+import { Button, CheckboxControl, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

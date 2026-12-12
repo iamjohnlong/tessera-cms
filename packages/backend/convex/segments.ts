@@ -1,4 +1,4 @@
-import { API_ID_PATTERN, DEFAULT_MAX_VARIANTS, MAX_VARIANTS_LIMIT } from "@tessera/core";
+import { API_ID_PATTERN, DEFAULT_MAX_VARIANTS, MAX_VARIANTS_LIMIT } from "@tessera-cms/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

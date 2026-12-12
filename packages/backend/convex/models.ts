@@ -1,4 +1,4 @@
-import { schemaSnapshotV } from "@tessera/core";
+import { schemaSnapshotV } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { requirePermission } from "./lib/access";
 import { fail } from "./lib/errors";

@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera/core";
+import type { ModelDef } from "@tessera-cms/core";
 import type { Id } from "../_generated/dataModel";
 import {
   CANDIDATE_LIMIT,

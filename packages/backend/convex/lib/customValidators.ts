@@ -1,4 +1,4 @@
-import type { SchemaSnapshot } from "@tessera/core";
+import type { SchemaSnapshot } from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fail } from "./errors";

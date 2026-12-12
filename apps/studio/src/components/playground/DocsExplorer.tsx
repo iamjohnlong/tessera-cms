@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { Badge, EmptyState, Icon, IconButton } from "@tessera/ui";
+import { Badge, EmptyState, Icon, IconButton } from "@tessera-cms/ui";
 import {
   type GraphQLArgument,
   type GraphQLEnumValue,

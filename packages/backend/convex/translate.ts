@@ -13,7 +13,7 @@ import {
   schemaSnapshotV,
   segmentValue,
   translateValue,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";

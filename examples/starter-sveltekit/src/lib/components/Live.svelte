@@ -1,5 +1,5 @@
 <script lang="ts" module>
-import { createClient, onContentChange, type TesseraClient } from "@tessera/client";
+import { createClient, onContentChange, type TesseraClient } from "@tessera-cms/client";
 
 /** One WebSocket per token for the whole page. */
 const clients = new Map<string, TesseraClient>();

@@ -1,9 +1,9 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
-import { EmptyState, Icon, RelativeTime, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import type { ModelDef } from "@tessera-cms/core";
+import { EmptyState, Icon, RelativeTime, Skeleton } from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";

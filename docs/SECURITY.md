@@ -129,7 +129,7 @@ Image transforms of private assets go through signed URLs: the signature covers 
 
 ## CSV exports
 
-Every CSV writer uses `csvCell` from `@tessera/core`: translations, the audit logs and usage. A cell starting with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so spreadsheets show it as text instead of running it as a formula. Translation CSV imports remove exactly that prefix, so files round-trip unchanged.
+Every CSV writer uses `csvCell` from `@tessera-cms/core`: translations, the audit logs and usage. A cell starting with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so spreadsheets show it as text instead of running it as a formula. Translation CSV imports remove exactly that prefix, so files round-trip unchanged.
 
 ## Presigned uploads
 

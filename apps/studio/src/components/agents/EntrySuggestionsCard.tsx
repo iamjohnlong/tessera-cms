@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
-import { Badge, Button, Card, Icon } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import { Badge, Button, Card, Icon } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

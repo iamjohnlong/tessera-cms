@@ -4,7 +4,7 @@ import {
   type WebhookEvent,
   type WebhookSource,
   WebhookTemplateError,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

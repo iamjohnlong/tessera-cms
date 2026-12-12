@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { isDeepEqual } from "@tessera/core";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { isDeepEqual } from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -13,7 +13,7 @@ import {
   TextAreaField,
   TextField,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { Input } from "@ui-sdk/solid/input";
 import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";

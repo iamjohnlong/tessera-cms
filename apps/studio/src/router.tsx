@@ -2,7 +2,7 @@ import { isServer } from "@solidjs/web";
 import { QueryClient } from "@tanstack/solid-query";
 import { createRouter, defaultParseSearch } from "@tanstack/solid-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/solid-router-ssr-query";
-import { ConvexAuthProvider, ConvexQueryClient } from "@tessera/convex-solid";
+import { ConvexAuthProvider, ConvexQueryClient } from "@tessera-cms/convex-solid";
 import { ConvexClient } from "convex/browser";
 import { NotFound } from "./components/NotFound";
 import { initLanguage } from "./i18n";

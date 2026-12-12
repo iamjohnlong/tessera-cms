@@ -13,7 +13,7 @@ import {
   type StageDocuments,
   type StoredData,
   UNIQUE_CAPABLE_TYPES,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { getConvexSize, type Value } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

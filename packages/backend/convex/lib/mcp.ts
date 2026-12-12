@@ -1,5 +1,5 @@
-import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera/core";
-import { ASSET_KINDS, DRAFT_STAGE, pairsOfOwner, schemaOpV } from "@tessera/core";
+import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera-cms/core";
+import { ASSET_KINDS, DRAFT_STAGE, pairsOfOwner, schemaOpV } from "@tessera-cms/core";
 import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";

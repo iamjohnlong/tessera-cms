@@ -115,7 +115,7 @@ export interface RichTextNode {
 /**
  * A rich text value. Embeds are nodes too (docs/RICH-TEXT.md): `RichTextEntryEmbed`,
  * `RichTextAssetEmbed` and `RichTextComponentEmbed`. Render it with the React or Solid
- * `RichText` component of `@tessera/client`, or `richTextToHtml`.
+ * `RichText` component of `@tessera-cms/client`, or `richTextToHtml`.
  */
 export interface RichTextDocument extends RichTextNode {
   type: "doc";
@@ -364,7 +364,7 @@ export interface ContentModels<D extends PopulateDepth = 0> {
   Author: Author;
 }
 
-/** The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@tessera/client`. */
+/** The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@tessera-cms/client`. */
 export type RestCollections = {
   posts: [Post<0>, Post<1>, Post<2>];
   siteSettings: [SiteSettings, SiteSettings, SiteSettings];
@@ -377,7 +377,7 @@ export type RestCollections = {
 
 /**
  * A GraphQL document carrying its result and variables types (`__apiType`, as graphql-codegen's
- * TypedDocumentString). It's a String, so any GraphQL client can send it; `@tessera/client`
+ * TypedDocumentString). It's a String, so any GraphQL client can send it; `@tessera-cms/client`
  * infers `request`'s and `subscribe`'s data and variables from it.
  */
 export class TypedDocumentString<TResult, TVariables> extends String {

@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/example-starter-next",
+  "name": "@tessera-cms/example-starter-next",
   "version": "0.0.0",
   "private": true,
   "description": "A Next.js (App Router) site that reads the Tessera demo content, cached by tag and revalidated by webhook.",
@@ -9,19 +9,19 @@
     "build": "next build",
     "start": "next start --port 3005",
     "typecheck": "next typegen && tsc -p tsconfig.json",
-    "typegen": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
-    "typegen:check": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+    "typegen": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
+    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
   },
   "dependencies": {
-    "@tessera/client": "workspace:*",
-    "@tessera/visual-editing": "workspace:*",
+    "@tessera-cms/client": "workspace:*",
+    "@tessera-cms/visual-editing": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",
-    "@tessera/cli": "workspace:*",
+    "@tessera-cms/cli": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

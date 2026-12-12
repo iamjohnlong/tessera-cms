@@ -3,7 +3,7 @@ import {
   type ProjectTemplate,
   resolveSampleReferences,
   templateOps,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { applyChangeset, proposeChangeset } from "./changesets";

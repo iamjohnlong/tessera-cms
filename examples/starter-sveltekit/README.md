@@ -6,20 +6,20 @@ English and German (`/en/…`, `/de/…`; German falls back to English). It show
 as the [TanStack Start starter](../starter); [docs/STARTERS.md](../../docs/STARTERS.md) compares
 the five.
 
-- **Server `load` functions** read content with `createHttpClient` from `@tessera/client`
+- **Server `load` functions** read content with `createHttpClient` from `@tessera-cms/client`
   (GraphQL over HTTP, typed by `tessera typegen`); the API token never reaches the browser.
 - **Live.** `Live.svelte` follows each page's query over Tessera's WebSocket and calls
   `invalidateAll()` when its result changes, so the page's `load` functions run again.
-- **Rich text** is `richTextTree` from `@tessera/client`, drawn by a small recursive component
+- **Rich text** is `richTextTree` from `@tessera-cms/client`, drawn by a small recursive component
   (`src/lib/components/RichText.svelte`) that takes snippets for embedded entries and components.
-- **Preview** is a cookie set by `/preview`, with click-to-edit from `@tessera/visual-editing`.
+- **Preview** is a cookie set by `/preview`, with click-to-edit from `@tessera-cms/visual-editing`.
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo`.
+1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill it in.
-4. `pnpm --filter @tessera/example-starter-sveltekit start:dev`, then open http://localhost:3007.
+4. `pnpm --filter @tessera-cms/example-starter-sveltekit start:dev`, then open http://localhost:3007.
    The root `pnpm dev` doesn't start the framework starters.
 
 `build` writes a Node server to `dist/` (`@sveltejs/adapter-node`), and `start` runs it.
@@ -57,8 +57,8 @@ the pages' `data` prop carries the types. The generated file is committed; regen
 changing a query or the schema:
 
 ```sh
-pnpm --filter @tessera/example-starter-sveltekit typegen        # writes src/lib/tessera.gen.ts
-pnpm --filter @tessera/example-starter-sveltekit typegen:check  # exits with 1 when it's out of date
+pnpm --filter @tessera-cms/example-starter-sveltekit typegen        # writes src/lib/tessera.gen.ts
+pnpm --filter @tessera-cms/example-starter-sveltekit typegen:check  # exits with 1 when it's out of date
 ```
 
 ## Deploying

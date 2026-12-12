@@ -1,8 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { TRANSLATION_FORMATS, type TranslationFormat } from "@tessera/core";
-import { call, type Remote } from "@tessera/management";
+import { TRANSLATION_FORMATS, type TranslationFormat } from "@tessera-cms/core";
+import { call, type Remote } from "@tessera-cms/management";
 import { remoteOf } from "./transfer";
 
 export const TRANSLATIONS_USAGE = `Translations (docs/TRANSLATION-FILES.md):

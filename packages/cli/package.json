@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/cli",
+  "name": "@tessera-cms/cli",
   "version": "0.0.0",
   "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export, TypeScript types.",
   "keywords": [
@@ -50,8 +50,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tessera/core": "workspace:*",
-    "@tessera/management": "workspace:*",
+    "@tessera-cms/core": "workspace:*",
+    "@tessera-cms/management": "workspace:*",
     "esbuild": "catalog:",
     "graphql": "catalog:",
     "typescript": "catalog:"
@@ -60,7 +60,7 @@
     "convex": "catalog:peers"
   },
   "devDependencies": {
-    "@tessera/importers": "workspace:*",
+    "@tessera-cms/importers": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "convex": "catalog:",

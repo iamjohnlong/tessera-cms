@@ -1,5 +1,5 @@
-import { useConvexAction, useConvexMutation } from "@tessera/convex-solid";
-import { stripGps } from "@tessera/core";
+import { useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import { stripGps } from "@tessera-cms/core";
 import { api, type Id } from "./convex";
 
 /** Width of the blurred preview stored with an image. */

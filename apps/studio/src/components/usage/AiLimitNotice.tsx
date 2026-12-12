@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/solid-router";
-import { Icon, RelativeTime, relativeTime } from "@tessera/ui";
+import { Icon, RelativeTime, relativeTime } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { Show } from "solid-js";
 import { t } from "~/i18n";

@@ -1,4 +1,4 @@
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera/client";
+import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
 import { cacheLife, cacheTag } from "next/cache";
 import { cookies, draftMode } from "next/headers";
 import { connection } from "next/server";

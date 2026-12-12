@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import { useConvex } from "@tessera/convex-solid";
+import { useConvex } from "@tessera-cms/convex-solid";
 import {
   addAssetFile,
   type Bundle,
@@ -9,8 +9,8 @@ import {
   bundleFiles,
   makeManifest,
   zipFiles,
-} from "@tessera/importers";
-import { Button, Card, Icon, SwitchField } from "@tessera/ui";
+} from "@tessera-cms/importers";
+import { Button, Card, Icon, SwitchField } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Show } from "solid-js";

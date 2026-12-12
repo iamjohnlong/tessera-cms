@@ -25,7 +25,7 @@ import {
   type Validations,
   type Visibility,
   type WebhookEvent,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 
 /**
  * Schema as code: `tessera.config.ts` exports `defineConfig({ models, enumerations, taxonomies })`.

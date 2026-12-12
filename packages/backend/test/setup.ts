@@ -10,7 +10,7 @@ import { register as registerProsemirrorSync } from "@convex-dev/prosemirror-syn
 import { register as registerR2 } from "@convex-dev/r2/test";
 import { register as registerRag } from "@convex-dev/rag/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
-import type { FieldDef, ModelDef, SchemaOp } from "@tessera/core";
+import type { FieldDef, ModelDef, SchemaOp } from "@tessera-cms/core";
 import { ConvexError } from "convex/values";
 import { convexTest, type TestConvex, type TestConvexForDataModel } from "convex-test";
 import { api } from "../convex/_generated/api";

@@ -1,4 +1,4 @@
-import { type FieldDef, fieldAiInstructions, fieldDefV } from "@tessera/core";
+import { type FieldDef, fieldAiInstructions, fieldDefV } from "@tessera-cms/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";

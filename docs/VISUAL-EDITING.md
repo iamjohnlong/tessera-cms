@@ -9,7 +9,7 @@ It has three parts:
 1. **Content source maps.** A preview read can ask the Content API to mark where each value
    comes from. Text values carry the marker as invisible characters (stega). Other values are
    listed in a separate source map.
-2. **The overlay**, `@tessera/visual-editing`. It's a small browser library with no framework
+2. **The overlay**, `@tessera-cms/visual-editing`. It's a small browser library with no framework
    dependency. It finds marked content on the page, outlines it on hover, and talks to the Studio.
 3. **The Studio bridge.** The entry editor's Preview sheet runs the preview in a frame and
    answers the overlay.
@@ -18,12 +18,12 @@ It has three parts:
 
 ### Asking for them
 
-| API                         | Stega in text values                                                                   | Plain source map                                                                                                                                             |
-| --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| GraphQL over HTTP           | `X-Tessera-Stega: 1` header, or `extensions: { tessera: { stega: true } }` in the body | `X-Tessera-Source-Map: 1`, or `extensions.tessera.sourceMap: true`. Returned in `extensions.tesseraSourceMap`, keyed by response path (`posts.0.coverImage`) |
-| `@tessera/client` (live)    | `createClient({ url, token, stega: true })`                                            | —                                                                                                                                                            |
-| `graphql:live` Convex query | `stega: true` argument                                                                 | `sourceMap: true` argument                                                                                                                                   |
-| REST                        | `?stega=1`                                                                             | `?sourceMap=1`. Returned as `sourceMap`, keyed by JSON path (`data[0].fields.coverImage`)                                                                    |
+| API                          | Stega in text values                                                                   | Plain source map                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GraphQL over HTTP            | `X-Tessera-Stega: 1` header, or `extensions: { tessera: { stega: true } }` in the body | `X-Tessera-Source-Map: 1`, or `extensions.tessera.sourceMap: true`. Returned in `extensions.tesseraSourceMap`, keyed by response path (`posts.0.coverImage`) |
+| `@tessera-cms/client` (live) | `createClient({ url, token, stega: true })`                                            | —                                                                                                                                                            |
+| `graphql:live` Convex query  | `stega: true` argument                                                                 | `sourceMap: true` argument                                                                                                                                   |
+| REST                         | `?stega=1`                                                                             | `?sourceMap=1`. Returned as `sourceMap`, keyed by JSON path (`data[0].fields.coverImage`)                                                                    |
 
 Each source map entry is `{ entry, model, path, locale, type, href }`.
 
@@ -73,7 +73,7 @@ Stega characters are invisible, but they are still part of the string. Strip the
 is compared, used as a key or URL, or put in `<title>` or meta tags:
 
 ```ts
-import { clean, split } from "@tessera/visual-editing/stega";
+import { clean, split } from "@tessera-cms/visual-editing/stega";
 clean(post.title); // also works on whole objects and arrays
 split(post.title); // { cleaned, encoded }
 ```
@@ -82,12 +82,12 @@ The overlay also strips them from text copied off the page.
 
 ## Setting up a frontend
 
-1. In preview mode only, ask for stega in reads. With `@tessera/client`, create the preview
+1. In preview mode only, ask for stega in reads. With `@tessera-cms/client`, create the preview
    client with `stega: true`. Keep the published client as it is.
 2. In preview mode only, start the overlay in the browser:
 
    ```ts
-   import { enableVisualEditing } from "@tessera/visual-editing";
+   import { enableVisualEditing } from "@tessera-cms/visual-editing";
    const overlay = enableVisualEditing(); // overlay.disable() when leaving preview mode
    ```
 
@@ -95,7 +95,7 @@ The overlay also strips them from text copied off the page.
    holds the API:
 
    ```html
-   <script src="https://unpkg.com/@tessera/visual-editing/dist/tessera-visual-editing.js"
+   <script src="https://unpkg.com/@tessera-cms/visual-editing/dist/tessera-visual-editing.js"
            data-studio-origin="https://studio.example.com"></script>
    ```
 
@@ -144,7 +144,7 @@ Open an entry and press **Preview**. Once the overlay in the frame has connected
 
 The overlay and the Studio talk with `postMessage`. Every message is a plain object of the form
 `{ source, version: 1, type, … }`, where `source` is `tessera-preview` or `tessera-studio`.
-Both sides validate every message with the parsers in `@tessera/visual-editing/protocol` and
+Both sides validate every message with the parsers in `@tessera-cms/visual-editing/protocol` and
 drop anything else.
 
 | Direction        | Message     | Contents                                                                                                                   |

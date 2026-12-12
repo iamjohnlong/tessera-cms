@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/app-hello",
+  "name": "@tessera-cms/app-hello",
   "version": "0.0.0",
   "private": true,
   "description": "A tiny Tessera Studio app: a star-rating field, a word-count sidebar and a text-tools entry action (docs/APPS.md).",
@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@tessera/app-sdk": "workspace:*"
+    "@tessera-cms/app-sdk": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

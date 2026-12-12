@@ -18,7 +18,7 @@ import {
   type SchemaSnapshot,
   schemaOpV,
   schemaSnapshotV,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   IMPORT_SOURCES,
   inferSchemaFromSample,
@@ -26,7 +26,7 @@ import {
   mergeSchemas,
   type SchemaMapping,
   schemaFromExport,
-} from "@tessera/importers";
+} from "@tessera-cms/importers";
 import { jsonSchema, type ToolSet, tool } from "ai";
 import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";

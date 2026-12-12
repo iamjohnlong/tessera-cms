@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   WEBHOOK_EVENTS,
   WEBHOOK_PRESETS,
@@ -7,7 +7,7 @@ import {
   type WebhookEvent,
   type WebhookPreset,
   type WebhookSource,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -23,7 +23,7 @@ import {
   TextField,
   Toolbar,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Drawer,

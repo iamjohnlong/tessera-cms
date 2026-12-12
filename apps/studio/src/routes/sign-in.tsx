@@ -7,9 +7,9 @@ import {
   passkeysSupported,
   useConvex,
   useConvexAuth,
-} from "@tessera/convex-solid";
-import { signInPanel } from "@tessera/core";
-import { Button, Icon, type IconName, PasswordField, TextField } from "@tessera/ui";
+} from "@tessera-cms/convex-solid";
+import { signInPanel } from "@tessera-cms/core";
+import { Button, Icon, type IconName, PasswordField, TextField } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,

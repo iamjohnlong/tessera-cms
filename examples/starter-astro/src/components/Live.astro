@@ -27,7 +27,7 @@ const token = Astro.locals.preview ?? PUBLIC_TESSERA_TOKEN;
 }
 
 <script>
-  import { createClient, onContentChange, type TesseraClient } from "@tessera/client";
+  import { createClient, onContentChange, type TesseraClient } from "@tessera-cms/client";
 
   /** One WebSocket per token for the whole page. */
   const clients = new Map<string, TesseraClient>();

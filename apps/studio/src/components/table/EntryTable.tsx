@@ -1,9 +1,9 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
-import { CheckboxControl, Icon, Skeleton, tableClasses } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { ModelDef } from "@tessera-cms/core";
+import { CheckboxControl, Icon, Skeleton, tableClasses } from "@tessera-cms/ui";
 import { createMemo, For, Loading, Show } from "solid-js";
 import { AppFieldCell } from "~/components/apps/AppLocations";
 import { AssetThumb } from "~/components/assets/AssetThumb";

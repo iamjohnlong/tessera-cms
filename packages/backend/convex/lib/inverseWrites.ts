@@ -10,7 +10,7 @@ import {
   type ReferencePair,
   referencedEntryIds,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";

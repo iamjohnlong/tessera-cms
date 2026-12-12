@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, EmptyState, Icon, SelectField, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Badge, EmptyState, Icon, SelectField, Skeleton } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";

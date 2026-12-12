@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { Icon } from "@tessera/ui";
+import { Icon } from "@tessera-cms/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 

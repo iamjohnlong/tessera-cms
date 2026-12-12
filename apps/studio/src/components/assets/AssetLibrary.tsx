@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { createPaginatedQuery } from "@tessera/convex-solid";
-import type { AssetKind } from "@tessera/core";
+import { createPaginatedQuery } from "@tessera-cms/convex-solid";
+import type { AssetKind } from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -12,7 +12,7 @@ import {
   Skeleton,
   Toolbar,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,

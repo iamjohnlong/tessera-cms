@@ -1,6 +1,6 @@
 # Schema and settings as code
 
-`@tessera/cli` keeps an environment's schema, and its settings (locales, stages, custom roles, webhooks, workflows and preview URLs), in `tessera.config.ts`, next to your code. The Studio and the config produce the same changes, so you can switch between them: pull what the Studio changed, edit, plan, apply.
+`@tessera-cms/cli` keeps an environment's schema, and its settings (locales, stages, custom roles, webhooks, workflows and preview URLs), in `tessera.config.ts`, next to your code. The Studio and the config produce the same changes, so you can switch between them: pull what the Studio changed, edit, plan, apply.
 
 ## Setup
 
@@ -29,7 +29,7 @@ export TESSERA_TOKEN=tsr_…
 ## The config
 
 ```ts
-import { defineConfig } from "@tessera/cli";
+import { defineConfig } from "@tessera-cms/cli";
 
 export default defineConfig({
   enumerations: [{ apiId: "Category", values: ["News", "Guides"] }],
@@ -61,7 +61,7 @@ export default defineConfig({
 [Taxonomies](./TAXONOMIES.md) are declared with `defineTaxonomy` (or a plain object in `taxonomies`), and a `type: "taxonomy"` field names its taxonomy by apiId. A model with `hierarchical: true` gives its entries a parent and an order among siblings.
 
 ```ts
-import { defineConfig, defineTaxonomy } from "@tessera/cli";
+import { defineConfig, defineTaxonomy } from "@tessera-cms/cli";
 
 export default defineConfig({
   taxonomies: [defineTaxonomy({ apiId: "Topics", description: "What a page is about" })],
@@ -149,7 +149,7 @@ A remote field can't be `required`, `unique`, `filterable`, `searchable` or `loc
 Groups arrange a model's (or component's) fields in the Studio's entry editor. They are layout only: the GraphQL, REST and live APIs don't see them, and adding, changing or removing a group never touches content.
 
 ```ts
-import { defineConfig, defineField, defineGroup, defineModel } from "@tessera/cli";
+import { defineConfig, defineField, defineGroup, defineModel } from "@tessera-cms/cli";
 
 export default defineConfig({
   models: [
@@ -219,7 +219,7 @@ defineModel({
 Every section is optional. A section you leave out isn't managed by code: `apply` never touches it. A section you declare adds and changes what it lists, and keeps what it doesn't, unless `prune` names it.
 
 ```ts
-import { defineConfig } from "@tessera/cli";
+import { defineConfig } from "@tessera-cms/cli";
 
 export default defineConfig({
   locales: {

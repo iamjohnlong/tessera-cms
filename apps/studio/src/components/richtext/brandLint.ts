@@ -1,4 +1,4 @@
-import { type BrandIssue, type BrandLinter, blockText, type RichTextNode } from "@tessera/core";
+import { type BrandIssue, type BrandLinter, blockText, type RichTextNode } from "@tessera-cms/core";
 import { type Editor, Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";

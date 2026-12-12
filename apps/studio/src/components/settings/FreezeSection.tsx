@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   FREEZE_ACTION_LABELS,
   FREEZE_ACTIONS,
   type FreezeAction,
   freezeActive,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   Badge,
   Card,
@@ -16,7 +16,7 @@ import {
   MultiSelectField,
   TextField,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";

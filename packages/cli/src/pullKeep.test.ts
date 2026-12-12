@@ -25,7 +25,7 @@ const SCHEMA = ["models", "enumerations", "taxonomies"];
 const SETTINGS = ["locales", "stages", "roles", "webhooks", "workflows", "previewUrls"];
 
 const EXISTING = `// Schema and settings as code: \`tessera plan\` shows what \`tessera apply\` would change.
-import { defineConfig, defineModel } from "@tessera/cli";
+import { defineConfig, defineModel } from "@tessera-cms/cli";
 
 /** Shared with the site's build. */
 const scalars = { Json: "unknown" };
@@ -52,7 +52,7 @@ describe("pull --force", () => {
     expect(written).toContain(
       '/** Shared with the site\'s build. */\nconst scalars = { Json: "unknown" };',
     );
-    expect(written).toContain('import { defineModel } from "@tessera/cli";');
+    expect(written).toContain('import { defineModel } from "@tessera-cms/cli";');
     expect(written).not.toContain('"Old"');
     expect(written).not.toContain("locales:");
     const config = await load(written);
@@ -80,7 +80,7 @@ describe("pull --force", () => {
   it("finds a config exported through a variable, and refuses a file it can't read", async () => {
     const kept = await keptConfig(
       "tessera.config.ts",
-      `import { defineConfig } from "@tessera/cli";\nconst config = defineConfig({ models: [], typegen: { out: "types.ts" } });\nexport default config;\n`,
+      `import { defineConfig } from "@tessera-cms/cli";\nconst config = defineConfig({ models: [], typegen: { out: "types.ts" } });\nexport default config;\n`,
       new Set(SCHEMA),
     );
     expect(kept).toEqual({ statements: [], properties: ['typegen: { out: "types.ts" }'] });

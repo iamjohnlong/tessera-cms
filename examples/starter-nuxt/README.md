@@ -6,20 +6,20 @@ German (`/en/…`, `/de/…`; German falls back to English). It shows the same c
 [TanStack Start starter](../starter); [docs/STARTERS.md](../../docs/STARTERS.md) compares the five.
 
 - **A content endpoint** (`server/api/content/[name].get.ts`) runs the site's own queries with
-  `createHttpClient` from `@tessera/client`, so the API token never reaches the browser.
+  `createHttpClient` from `@tessera-cms/client`, so the API token never reaches the browser.
 - **`useContent(name, variables)`** loads a query through it with `useAsyncData`, typed by the
   query's name, on the server and on navigation.
 - **Live.** In the browser `useContent` follows the same query over Tessera's WebSocket and
   refreshes when its result changes.
-- **Rich text** is the `RichText` component of `@tessera/client/vue`, with SFCs for the embeds.
-- **Preview** is a cookie set by `/preview`, with click-to-edit from `@tessera/visual-editing`.
+- **Rich text** is the `RichText` component of `@tessera-cms/client/vue`, with SFCs for the embeds.
+- **Preview** is a cookie set by `/preview`, with click-to-edit from `@tessera-cms/visual-editing`.
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo`.
+1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill it in.
-4. `pnpm --filter @tessera/example-starter-nuxt start:dev`, then open http://localhost:3008.
+4. `pnpm --filter @tessera-cms/example-starter-nuxt start:dev`, then open http://localhost:3008.
    The root `pnpm dev` doesn't start the framework starters.
 
 `build` writes the Nitro server to `.output/`, and `start` runs it.
@@ -57,8 +57,8 @@ content endpoint runs. The generated file is committed; regenerate it after chan
 the schema:
 
 ```sh
-pnpm --filter @tessera/example-starter-nuxt typegen        # writes shared/tessera.gen.ts
-pnpm --filter @tessera/example-starter-nuxt typegen:check  # exits with 1 when it's out of date
+pnpm --filter @tessera-cms/example-starter-nuxt typegen        # writes shared/tessera.gen.ts
+pnpm --filter @tessera-cms/example-starter-nuxt typegen:check  # exits with 1 when it's out of date
 ```
 
 ## Deploying

@@ -31,7 +31,7 @@ Everything lives in `apps/studio/src/i18n/`.
 
 1. Add the message to `locales/en.ts`. Keys are `<area>.<camelCaseSummary>`; the area is the file's name (`entryEditor.saveDraft`), `common.*` for text shared by several screens, `ui.*` for text the component kit renders.
 2. Use it: `t("entryEditor.saveDraft")`, or `t("contentList.count", { count })`.
-3. Add the same key to every other locale file. `pnpm --filter @tessera/studio test` fails until each language has it, with the same placeholders and tags.
+3. Add the same key to every other locale file. `pnpm --filter @tessera-cms/studio test` fails until each language has it, with the same placeholders and tags.
 
 Rules that keep this working:
 
@@ -41,7 +41,7 @@ Rules that keep this working:
 - Dates and numbers go through `formatDate`, `formatDateTime`, `formatTime`, `formatRelative`, `formatNumber`, `formatList` or `dateFormatter(options)`, never `toLocaleString()` with no locale.
 - Error toasts go through `lib/errors.ts`, which maps `ConvexError` codes to `error.*` and validation issue codes to `issue.*`.
 - Text that depends on an id known only at runtime (permissions, agent presets, activity actions) uses `tDynamic(prefix, id, fallback, values)`, which falls back when a key does not exist.
-- Layout uses logical properties so Arabic mirrors: `ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`/`text-end`, `border-s`/`border-e`, `rounded-s`/`rounded-e`, and `side="start" | "end"` on drawers and sidebars. Icons that point (arrows, chevrons) come from `@tessera/ui` and flip by themselves.
+- Layout uses logical properties so Arabic mirrors: `ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`/`text-end`, `border-s`/`border-e`, `rounded-s`/`rounded-e`, and `side="start" | "end"` on drawers and sidebars. Icons that point (arrows, chevrons) come from `@tessera-cms/ui` and flip by themselves.
 
 ### Message syntax
 
@@ -76,11 +76,11 @@ The hardcoded-text test (`src/i18n/hardcoded.test.ts`) fails when a component re
 3. Write `locales/GLOSSARY.<code>.md` first: the tone (formal or informal), how buttons and confirmations are phrased, and one translation per product term (entry, draft, publish, stage, locale, model, field, asset, release, workflow, environment). Keep API names, HTTP headers, code and CLI commands untranslated.
 4. Add the file to `LOCALES` in `locales.test.ts` and run the tests.
 
-`@tessera/ui` has no messages of its own: the Studio hands it its strings and locale with `configureUi` when the language loads, so another app using the kit can do the same.
+`@tessera-cms/ui` has no messages of its own: the Studio hands it its strings and locale with `configureUi` when the language loads, so another app using the kit can do the same.
 
 ### Tests
 
-`pnpm --filter @tessera/studio test` runs:
+`pnpm --filter @tessera-cms/studio test` runs:
 
 - `locales.test.ts`: the formatter; every language has exactly English's keys; each message parses and uses English's placeholders and tags; every key is used somewhere in the source.
 - `hardcoded.test.ts`: no user-visible literal text in `apps/studio/src` outside the locale files.

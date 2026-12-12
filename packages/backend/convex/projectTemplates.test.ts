@@ -1,4 +1,4 @@
-import { PROJECT_TEMPLATES } from "@tessera/core";
+import { PROJECT_TEMPLATES } from "@tessera-cms/core";
 import { describe, expect, it } from "vitest";
 import { errorCode, newBackend, type SessionClient, signUp } from "../test/setup";
 import { api } from "./_generated/api";

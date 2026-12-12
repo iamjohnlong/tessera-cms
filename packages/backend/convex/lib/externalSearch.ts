@@ -1,4 +1,4 @@
-import type { ModelDef, SchemaSnapshot } from "@tessera/core";
+import type { ModelDef, SchemaSnapshot } from "@tessera-cms/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

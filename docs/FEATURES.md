@@ -177,7 +177,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - Parameters: `where` (JSON), `select`, `populate` (depth-limited), `locale`, `stage`, cursor pagination.
   - An OpenAPI 3.1 spec is generated per environment.
   - Origin: PL, ST, D, N.
-- **API-06 (P1):** live content SDK `@tessera/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
+- **API-06 (P1):** live content SDK `@tessera-cms/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
 - **API-07 (P2):** Sync/CDC feed: `GET /rest/v1/changes?since=<cursor>` (and GraphQL `changes`), in commit order, for static builds, search indexers and data warehouses. Origin: C (Sync API).
 - **API-08 (P1):** Management API: GraphQL and REST over changesets, plus an SDK, covering schema, locales, stages, roles, webhooks and tokens. Origin: H.
 - **API-09 (P1):** TypeScript typegen (`tessera typegen`) from the schema and from GraphQL operations. Origin: S, PR, PL.
@@ -227,7 +227,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **PRV-03 (P1):** side-by-side live preview with device sizes. Draft edits stream into the preview instantly over Convex subscriptions. Origin: H, DA, N.
 - **PRV-04 (P2):** click-to-edit visual editing:
   - Stega-encoded content source maps, compatible with Vercel Content Link.
-  - An overlay script `@tessera/visual-editing` and a postMessage bridge.
+  - An overlay script `@tessera-cms/visual-editing` and a postMessage bridge.
   - Bidirectional navigation: clicking in the preview focuses the field; focusing a field scrolls the preview.
   - Origin: S, DA, H.
 - **PRV-05 (P2):** in-preview block operations: add, reorder or remove components on the page. Origin: SB, C (Studio).
@@ -278,7 +278,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
   - sidebar panel, full page, dashboard widget;
   - entry action, bulk action.
     Apps also have install/config flows and scoped app tokens. Origin: H, C.
-- **EXT-02 (P2):** App SDK (`@tessera/app-sdk`). The core is framework-agnostic: apps run in sandboxed iframes and talk to the Studio over postMessage, so the Studio being Solid doesn't constrain app authors. Bindings for React and Solid:
+- **EXT-02 (P2):** App SDK (`@tessera-cms/app-sdk`). The core is framework-agnostic: apps run in sandboxed iframes and talk to the Studio over postMessage, so the Studio being Solid doesn't constrain app authors. Bindings for React and Solid:
   - form and field state subscriptions;
   - dialogs, toasts, asset picker, entry picker.
     Origin: H.
@@ -337,7 +337,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 ## 22. Developer experience
 
 - **DX-01 (P1):** framework starters: TanStack Start (first), Next.js, Astro, SvelteKit, Nuxt. Origin: H, PR.
-- **DX-02 (P1):** `@tessera/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
+- **DX-02 (P1):** `@tessera-cms/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
 - **DX-03 (P1):** API playground in the Studio (GraphiQL-style, built on the Studio's own editor), with a token picker and saved queries. Origin: H.
 - **DX-04 (P2):** webhook signature verify helper and local webhook tunnel (`tessera listen`). Origin: H, N.
 - **DX-05 (P1):** documentation site, `llms.txt`, examples. Origin: C.

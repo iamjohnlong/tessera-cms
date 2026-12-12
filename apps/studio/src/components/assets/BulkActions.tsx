@@ -1,5 +1,5 @@
-import { useConvexAction, useConvexMutation } from "@tessera/convex-solid";
-import { Button, Icon } from "@tessera/ui";
+import { useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Button, Icon } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

@@ -1,4 +1,4 @@
-import { MAX_INVERSE_EDIT_ENTRIES, type ModelDef, newId, type SchemaOp } from "@tessera/core";
+import { MAX_INVERSE_EDIT_ENTRIES, type ModelDef, newId, type SchemaOp } from "@tessera-cms/core";
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

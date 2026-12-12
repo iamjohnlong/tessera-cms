@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/solid-router";
-import { type EnumerationDef, type EnumerationValue, newId, toModelApiId } from "@tessera/core";
-import { Badge, Button, Card, EmptyState, Icon, IconButton, TextField } from "@tessera/ui";
+import { type EnumerationDef, type EnumerationValue, newId, toModelApiId } from "@tessera-cms/core";
+import { Badge, Button, Card, EmptyState, Icon, IconButton, TextField } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";

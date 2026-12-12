@@ -1,4 +1,4 @@
-import { SYSTEM_ROLES } from "@tessera/core";
+import { SYSTEM_ROLES } from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { getInstanceRole } from "./access";

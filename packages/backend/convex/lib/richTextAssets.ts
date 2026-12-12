@@ -3,7 +3,7 @@ import {
   type RichTextAsset,
   type RichTextNode,
   richTextAssetIds,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import {

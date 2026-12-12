@@ -9,7 +9,7 @@ import {
   type TableFilter,
   type TableSort,
   TERM_WITHIN_PREFIX,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   Button,
   CheckboxControl,
@@ -18,7 +18,7 @@ import {
   SelectField,
   SwitchField,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import {
   Popover,

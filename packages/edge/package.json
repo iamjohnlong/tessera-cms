@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/edge",
+  "name": "@tessera-cms/edge",
   "version": "0.0.0",
   "private": true,
   "description": "Optional Cloudflare Worker that caches Tessera's Content API at the edge and purges by surrogate key.",

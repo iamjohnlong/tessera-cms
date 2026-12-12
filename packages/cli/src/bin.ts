@@ -4,7 +4,7 @@ import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { describeOp, SchemaError, type SchemaSnapshot } from "@tessera/core";
+import { describeOp, SchemaError, type SchemaSnapshot } from "@tessera-cms/core";
 import {
   ApiError,
   applyPlan,
@@ -15,7 +15,7 @@ import {
   type RemoteSettings,
   type SettingsChange,
   type SettingsSection,
-} from "@tessera/management";
+} from "@tessera-cms/management";
 import { printConfig } from "./codegen";
 import { ConfigError, migrationValuesOf, resolveConfig, type TesseraConfig } from "./config";
 import { ENV_USAGE, runEnv, runQueries } from "./environments";

@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import type { OAuthCompleteRef, OAuthStartRef } from "@tessera/convex-solid";
+import type { OAuthCompleteRef, OAuthStartRef } from "@tessera-cms/convex-solid";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";
 

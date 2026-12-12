@@ -1,5 +1,5 @@
 import { GeospatialIndex } from "@convex-dev/geospatial";
-import { type FieldDef, GEO_INDEXABLE_TYPES } from "@tessera/core";
+import { type FieldDef, GEO_INDEXABLE_TYPES } from "@tessera-cms/core";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

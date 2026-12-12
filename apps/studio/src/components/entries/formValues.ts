@@ -5,7 +5,7 @@ import {
   type ModelDef,
   newId,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 

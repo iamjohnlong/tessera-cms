@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
-import { type FieldDef, hasLocalizedInner, innerValueKey } from "@tessera/core";
-import { Icon, Skeleton } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import { type FieldDef, hasLocalizedInner, innerValueKey } from "@tessera-cms/core";
+import { Icon, Skeleton } from "@tessera-cms/ui";
 import { For, Loading, Match, Show, Switch } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { ModelDef } from "@tessera-cms/core";
 import {
   Button,
   Card,
@@ -11,7 +11,7 @@ import {
   type IconName,
   RelativeTime,
   Skeleton,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { Sheet } from "~/components/environments/Sheet";

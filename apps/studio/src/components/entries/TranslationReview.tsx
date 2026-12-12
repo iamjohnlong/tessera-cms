@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera/convex-solid";
-import { innerValueKey, type ModelDef } from "@tessera/core";
-import { Badge, Button, Icon, SelectField } from "@tessera/ui";
+import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import { innerValueKey, type ModelDef } from "@tessera-cms/core";
+import { Badge, Button, Icon, SelectField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

@@ -1,4 +1,4 @@
-import type { FieldAccessLevel } from "@tessera/core";
+import type { FieldAccessLevel } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { requirePermission } from "./lib/access";
 import { actorGuard, localeData } from "./lib/contentRules";

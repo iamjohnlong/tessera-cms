@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   PROJECT_TEMPLATES,
   planSchemaImport,
@@ -9,8 +9,15 @@ import {
   type SchemaImportResolution,
   type SchemaSnapshot,
   templateSchema,
-} from "@tessera/core";
-import { Badge, CheckboxControl, Icon, type IconName, SelectField, Skeleton } from "@tessera/ui";
+} from "@tessera-cms/core";
+import {
+  Badge,
+  CheckboxControl,
+  Icon,
+  type IconName,
+  SelectField,
+  Skeleton,
+} from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,

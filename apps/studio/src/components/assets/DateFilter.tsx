@@ -1,4 +1,4 @@
-import { Button, DateField, Icon } from "@tessera/ui";
+import { Button, DateField, Icon } from "@tessera-cms/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { Show } from "solid-js";
 import { t } from "~/i18n";

@@ -4,8 +4,8 @@ import {
   isDeepEqual,
   type ModelDef,
   type SchemaSnapshot,
-} from "@tessera/core";
-import { call, type Remote } from "@tessera/management";
+} from "@tessera-cms/core";
+import { call, type Remote } from "@tessera-cms/management";
 import type {
   EntryData,
   ForEachEntryOptions,

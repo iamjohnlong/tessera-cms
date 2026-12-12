@@ -1,4 +1,4 @@
-import { HEX_COLOR, PRODUCT_NAME_MAX_LENGTH } from "@tessera/core";
+import { HEX_COLOR, PRODUCT_NAME_MAX_LENGTH } from "@tessera-cms/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

@@ -1,5 +1,5 @@
 import "../globals.css";
-import { clean } from "@tessera/visual-editing/stega";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";

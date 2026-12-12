@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyOps, describeOp, EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera/core";
+import { applyOps, describeOp, EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera-cms/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
@@ -120,7 +120,7 @@ describe("schema as code", () => {
 
   it("pulls, plans and applies field groups named by apiId", async () => {
     const grouped = await load(`
-      import { defineConfig, defineField, defineGroup, defineModel } from "@tessera/cli";
+      import { defineConfig, defineField, defineGroup, defineModel } from "@tessera-cms/cli";
       export default defineConfig({
         models: [
           defineModel({
@@ -222,7 +222,7 @@ describe("schema as code", () => {
 
     // Written by hand, without ids: matched by apiId; changes plan as updates.
     const handWritten = await load(`
-      import { defineConfig, defineTaxonomy } from "@tessera/cli";
+      import { defineConfig, defineTaxonomy } from "@tessera-cms/cli";
       export default defineConfig({
         taxonomies: [defineTaxonomy({ apiId: "Topics", description: "What it's about" })],
         models: [{

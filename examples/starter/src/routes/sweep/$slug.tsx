@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
-import { RichText } from "@tessera/client/solid";
-import { clean } from "@tessera/visual-editing/stega";
+import { RichText } from "@tessera-cms/client/solid";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import { Marked } from "marked";
 import { For, Match, Show, Switch } from "solid-js";
 import { CoverImage } from "~/components/CoverImage";

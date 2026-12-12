@@ -1,14 +1,14 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   FREEZE_ACTION_LABELS,
   FREEZE_ACTIONS,
   type FreezeAction,
   freezeActive,
   freezeBlocks,
-} from "@tessera/core";
-import { Icon, TextAreaField } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Icon, TextAreaField } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

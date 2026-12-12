@@ -89,7 +89,7 @@ Machine connectors translate paragraph by paragraph with formatting as tags (Dee
 
 ### Webhook connectors
 
-Tessera POSTs JSON to the connector's URL, signed like webhooks (`Tessera-Signature: t=…,v1=…`, HMAC-SHA256 of `<t>.<body>` with the connector's secret; verify it with `verifyWebhook` from `@tessera/core`, see [WEBHOOKS.md](./WEBHOOKS.md)):
+Tessera POSTs JSON to the connector's URL, signed like webhooks (`Tessera-Signature: t=…,v1=…`, HMAC-SHA256 of `<t>.<body>` with the connector's secret; verify it with `verifyWebhook` from `@tessera-cms/core`, see [WEBHOOKS.md](./WEBHOOKS.md)):
 
 ```json
 {

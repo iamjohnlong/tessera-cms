@@ -72,7 +72,7 @@ curl -G "$CONVEX_SITE_URL/rest/v1/posts" -H "Authorization: Bearer $TESSERA_TOKE
 - `_similar` belongs at the top level of a filter, not inside `AND`, `OR` or `NOT`.
 - `related(first: 5, models: ["Post"])` on entries of searchable models: the closest entries of any (or the named) indexed models, at most 20.
 
-**HTTP only.** Vector search runs in Convex actions, so the `/graphql` and `/rest/v1` endpoints run it first and then the query with the ranked ids, the way [remote fields](./REMOTE-CONTENT.md) resolve. Live queries (`@tessera/client` subscriptions), mutations and the Studio's playground answer `SEMANTIC_SEARCH_UNAVAILABLE`.
+**HTTP only.** Vector search runs in Convex actions, so the `/graphql` and `/rest/v1` endpoints run it first and then the query with the ranked ids, the way [remote fields](./REMOTE-CONTENT.md) resolve. Live queries (`@tessera-cms/client` subscriptions), mutations and the Studio's playground answer `SEMANTIC_SEARCH_UNAVAILABLE`.
 
 **Errors.** `SEMANTIC_SEARCH_DISABLED` (REST 409) when no provider is set up, it's off in the environment, or the model isn't indexed; `SEMANTIC_SEARCH_FAILED` (REST 502) when the provider fails.
 

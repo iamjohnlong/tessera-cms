@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import { Card, Icon, Page, PageHeader } from "@tessera/ui";
+import { Card, Icon, Page, PageHeader } from "@tessera-cms/ui";
 import {
   Select,
   SelectContent,

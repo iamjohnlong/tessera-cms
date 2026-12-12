@@ -86,7 +86,7 @@ export async function keptConfig(
     if (
       ts.isImportDeclaration(statement) &&
       ts.isStringLiteral(statement.moduleSpecifier) &&
-      statement.moduleSpecifier.text === "@tessera/cli"
+      statement.moduleSpecifier.text === "@tessera-cms/cli"
     ) {
       const bindings = statement.importClause?.namedBindings;
       if (!bindings || !ts.isNamedImports(bindings) || statement.importClause?.name) {
@@ -96,7 +96,7 @@ export async function keptConfig(
       if (others.length === 0) return [];
       const kind = statement.importClause.isTypeOnly ? "import type" : "import";
       return [
-        `${kind} { ${others.map((element) => element.getText(file)).join(", ")} } from "@tessera/cli";`,
+        `${kind} { ${others.map((element) => element.getText(file)).join(", ")} } from "@tessera-cms/cli";`,
       ];
     }
     return [textOf(statement)];

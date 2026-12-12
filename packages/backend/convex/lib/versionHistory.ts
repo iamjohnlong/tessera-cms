@@ -5,7 +5,7 @@ import {
   mergeLocalized,
   type StoredData,
   toApi,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryScope } from "./contentQuery";
 import { NEUTRAL_LOCALE } from "./entryStore";

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { describeOp, validateEntryData } from "@tessera/core";
+import { describeOp, validateEntryData } from "@tessera-cms/core";
 import {
   addAssetFile,
   type Bundle,
@@ -23,8 +23,8 @@ import {
   NEUTRAL_LOCALE,
   orderTerms,
   withBundleItemIds,
-} from "@tessera/importers";
-import { applyPlan, fetchSchema, type Remote } from "@tessera/management";
+} from "@tessera-cms/importers";
+import { applyPlan, fetchSchema, type Remote } from "@tessera-cms/management";
 import { readBundlePath, untarGz, writeBundlePath } from "./bundleIo";
 import {
   exportAssets,

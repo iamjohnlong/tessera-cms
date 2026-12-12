@@ -1,11 +1,11 @@
-import { describeOp, type SchemaSnapshot } from "@tessera/core";
+import { describeOp, type SchemaSnapshot } from "@tessera-cms/core";
 import {
   inferSchemaFromJson,
   inferSchemaFromJsonLd,
   inspectHtml,
   mergeSchemas,
   type PageSummary,
-} from "@tessera/importers";
+} from "@tessera-cms/importers";
 import type { ModelMessage } from "ai";
 import { type FetchedResponse, type Outbound, RemoteFetchError, safeFetch } from "./remoteFetch";
 

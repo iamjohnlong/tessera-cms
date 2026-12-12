@@ -79,10 +79,10 @@ Tessera-Signature: t=1765360800,v1=<hex HMAC-SHA256>
 }
 ```
 
-With `EMAIL_WEBHOOK_SECRET` set, the request is signed like Tessera's [webhooks](./WEBHOOKS.md); check it with `verifyWebhook` from `@tessera/core`. Answer with any 2xx. Other answers and network errors are retried 4 times, after 30 s, 1, 2 and 4 minutes. A relay to SMTP with Nodemailer:
+With `EMAIL_WEBHOOK_SECRET` set, the request is signed like Tessera's [webhooks](./WEBHOOKS.md); check it with `verifyWebhook` from `@tessera-cms/core`. Answer with any 2xx. Other answers and network errors are retried 4 times, after 30 s, 1, 2 and 4 minutes. A relay to SMTP with Nodemailer:
 
 ```ts
-import { verifyWebhook } from "@tessera/core";
+import { verifyWebhook } from "@tessera-cms/core";
 import { createServer } from "node:http";
 import nodemailer from "nodemailer";
 

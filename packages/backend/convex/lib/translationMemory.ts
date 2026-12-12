@@ -6,7 +6,7 @@ import {
   memoryForm,
   segmentValue,
   toPlaceholders,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 

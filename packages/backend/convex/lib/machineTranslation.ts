@@ -6,7 +6,7 @@ import {
   TranslationFileError,
   tokensToMachineXml,
   toPlaceholders,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { type Outbound, safeFetch } from "./remoteFetch";
 
 /**

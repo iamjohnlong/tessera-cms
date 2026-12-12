@@ -17,7 +17,7 @@ export {
   verifyWebhook,
   WEBHOOK_EVENTS,
   type WebhookEvent,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 export * from "./client";
 export * from "./http";
 export * from "./richTextTree";

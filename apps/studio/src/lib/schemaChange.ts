@@ -1,5 +1,5 @@
-import { useConvexMutation } from "@tessera/convex-solid";
-import type { SchemaOp } from "@tessera/core";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import type { SchemaOp } from "@tessera-cms/core";
 import { api, type Id } from "./convex";
 
 /**

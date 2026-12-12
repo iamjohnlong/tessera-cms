@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexAction } from "@tessera/convex-solid";
-import { Button, Icon, type IconName, Kbd } from "@tessera/ui";
+import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
+import { Button, Icon, type IconName, Kbd } from "@tessera-cms/ui";
 import {
   Command,
   CommandEmpty,

@@ -5,7 +5,7 @@ const config: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // The workspace packages ship TypeScript source.
-  transpilePackages: ["@tessera/client", "@tessera/core", "@tessera/visual-editing"],
+  transpilePackages: ["@tessera-cms/client", "@tessera-cms/core", "@tessera-cms/visual-editing"],
   redirects: async () => [{ source: "/", destination: "/en", permanent: false }],
 };
 

@@ -89,7 +89,7 @@ services:
       dockerfile: docker/Dockerfile
       target: app
       args:
-        APP: "@tessera/studio"
+        APP: "@tessera-cms/studio"
         APP_DIR: apps/studio
         VITE_CONVEX_URL: ${CONVEX_CLOUD_ORIGIN:-http://127.0.0.1:3210}
         VITE_CONVEX_SITE_URL: ${CONVEX_SITE_ORIGIN:-http://127.0.0.1:3211}
@@ -182,7 +182,7 @@ services:
       dockerfile: docker/Dockerfile
       target: app
       args:
-        APP: "@tessera/example-starter"
+        APP: "@tessera-cms/example-starter"
         APP_DIR: examples/starter
         VITE_TESSERA_URL: ${CONVEX_CLOUD_ORIGIN:-http://127.0.0.1:3210}
         VITE_TESSERA_TOKEN: ${STARTER_TOKEN:-}

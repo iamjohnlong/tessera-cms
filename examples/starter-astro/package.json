@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/example-starter-astro",
+  "name": "@tessera-cms/example-starter-astro",
   "version": "0.0.0",
   "private": true,
   "description": "An Astro site that reads the Tessera demo content, rendered on demand.",
@@ -9,19 +9,19 @@
     "build": "astro build",
     "start": "HOST=127.0.0.1 PORT=3006 node dist/server/entry.mjs",
     "typecheck": "astro check",
-    "typegen": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
-    "typegen:check": "pnpm --filter @tessera/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+    "typegen": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
+    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
   },
   "dependencies": {
     "@astrojs/node": "catalog:",
-    "@tessera/client": "workspace:*",
-    "@tessera/visual-editing": "workspace:*",
+    "@tessera-cms/client": "workspace:*",
+    "@tessera-cms/visual-editing": "workspace:*",
     "astro": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@tessera/cli": "workspace:*",
+    "@tessera-cms/cli": "workspace:*",
     "@types/node": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

@@ -105,7 +105,7 @@ In the entry editor, **Choose record** (or **Add record** for a list) opens a pi
 
 **Errors.** When a source fails, its field is null, with an error at that path: `REMOTE_HTTP_ERROR`, `REMOTE_TIMEOUT`, `REMOTE_UNREACHABLE`, `REMOTE_INVALID_JSON`, `REMOTE_RATE_LIMITED`, `REMOTE_URL_REFUSED`, `REMOTE_SECRET_MISSING`, `REMOTE_AUTH_FAILED`, `REMOTE_TOO_LARGE`, `REMOTE_SHAPE` (a list where one value was expected, or the reverse), or `REMOTE_SOURCE_MISSING`. The rest of the query is unaffected.
 
-**Live queries and mutations.** Convex subscriptions (`@tessera/client` live queries) and mutation responses don't fetch remote data. Remote fields and `record` there are null with `REMOTE_UNAVAILABLE`; an external reference's stored `id`, `source`, `type` and `label` are still returned. Read remote data from the HTTP endpoints. The same applies to the Studio's GraphQL playground, which runs as a live query.
+**Live queries and mutations.** Convex subscriptions (`@tessera-cms/client` live queries) and mutation responses don't fetch remote data. Remote fields and `record` there are null with `REMOTE_UNAVAILABLE`; an external reference's stored `id`, `source`, `type` and `label` are still returned. Read remote data from the HTTP endpoints. The same applies to the Studio's GraphQL playground, which runs as a live query.
 
 ### How remote fields resolve
 

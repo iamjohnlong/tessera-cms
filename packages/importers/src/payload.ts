@@ -4,7 +4,7 @@ import {
   ITEM_ID_PATTERN,
   type ModelDef,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { BundleAsset, BundleEntry, BundleLocale } from "./bundle";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import {

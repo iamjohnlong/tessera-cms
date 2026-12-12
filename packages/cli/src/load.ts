@@ -3,7 +3,7 @@ import type { TesseraConfig } from "./config";
 import type { Migration } from "./migrationSdk";
 
 /**
- * The module that `@tessera/cli` resolves to while loading a config or a migration: the define
+ * The module that `@tessera-cms/cli` resolves to while loading a config or a migration: the define
  * functions are identities, so a file loads without the package being resolvable from its folder.
  */
 const DSL_MODULE = `
@@ -29,7 +29,7 @@ async function importDefault(path: string): Promise<unknown> {
       {
         name: "tessera-dsl",
         setup(plugin) {
-          plugin.onResolve({ filter: /^@tessera\/cli$/ }, () => ({
+          plugin.onResolve({ filter: /^@tessera-cms\/cli$/ }, () => ({
             path: "dsl",
             namespace: "tessera",
           }));

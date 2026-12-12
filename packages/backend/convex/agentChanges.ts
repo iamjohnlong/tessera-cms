@@ -1,4 +1,4 @@
-import { DRAFT_STAGE, isDeepEqual, toApi } from "@tessera/core";
+import { DRAFT_STAGE, isDeepEqual, toApi } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";

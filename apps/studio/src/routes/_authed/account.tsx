@@ -8,7 +8,7 @@ import {
   passkeysSupported,
   useConvex,
   useConvexAuth,
-} from "@tessera/convex-solid";
+} from "@tessera-cms/convex-solid";
 import {
   Avatar,
   Button,
@@ -21,7 +21,7 @@ import {
   RelativeTime,
   Skeleton,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Dialog,

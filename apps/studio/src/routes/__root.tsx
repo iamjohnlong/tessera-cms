@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import type { QueryClient } from "@tanstack/solid-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/solid-router";
-import { ToastHost } from "@tessera/ui";
+import { ToastHost } from "@tessera-cms/ui";
 import type { ConvexClient } from "convex/browser";
 import { Show } from "solid-js";
 import { BrandingSync } from "~/components/branding/BrandingSync";

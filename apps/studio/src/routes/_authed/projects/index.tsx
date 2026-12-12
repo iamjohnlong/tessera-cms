@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery } from "@tessera-cms/convex-solid";
 import {
   Button,
   Card,
@@ -10,7 +10,7 @@ import {
   PageHeader,
   RelativeTime,
   Skeleton,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { NewProjectDrawer } from "~/components/projects/NewProjectDrawer";
 import { AppShell } from "~/components/shell/AppShell";

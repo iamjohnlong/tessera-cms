@@ -6,7 +6,7 @@ The user wants an open-source, MIT-licensed alternative to Hygraph, with full fe
 2. A pnpm + Turborepo monorepo with TanStack Start for Solid and ui-sdk (Studio app) and Convex (backend), implementing the core data model end to end. That covers projects, environments, locales, a changeset-based schema engine, entries with draft/publish/versions, field indexing, and a minimal Studio that exercises all of it.
 
 ## Fixed decisions (user-chosen or settled by research)
-- **Name:** Tessera. Package scope `@tessera/*`. License MIT, with "Copyright (c) 2026 Tessera contributors". Every feature is free; there is no enterprise gating.
+- **Name:** Tessera. Package scope `@tessera-cms/*`. License MIT, with "Copyright (c) 2026 Tessera contributors". Every feature is free; there is no enterprise gating.
 - **Stack (user override of the React default, 2026-12-05):** TanStack Start for **SolidJS**: Router, Query, Form, Table; Solid 2, TypeScript strict, Tailwind v4. UI components come from **ui-sdk** (`@ui-sdk/solid`, https://ui-sdk.dev), not shadcn/ui. Convex is the backend; Zod handles forms and search params. Use the latest versions, including pre-releases.
   - `@ui-sdk/solid` (0.1.0-beta.24, Apache-2.0) requires `solid-js ^2` and `@solidjs/web ^2`. That puts the whole Studio on the Solid 2 line. TanStack develops it on the `solid-router-v2-pre` branch, which publishes the `rc` tags:
     - `@tanstack/solid-start` and `@tanstack/solid-router`: `2.0.0-rc.12`;
@@ -17,11 +17,11 @@ The user wants an open-source, MIT-licensed alternative to Hygraph, with full fe
     - Both `@tanstack/solid-form` lines (1.33.6 and 2.0.0-alpha.3) are built against Solid 1.
     - `@tanstack/solid-table` 9.x is capped at Solid 1 (TanStack/table#6643), and the Solid 2 version (v10) is still an open PR (#6648).
     - **Form:** the Studio uses `@tanstack/form-core` (framework-agnostic) through a thin Solid 2 adapter in `apps/studio/src/lib/form.ts`, swapped for the official adapter once it ships.
-    - **Table:** P0 renders the entries table with `<For>` and `@tessera/ui` table styles, and adopts `@tanstack/solid-table` v10 when it's released.
-  - There are no official Convex Solid bindings. `@convex-dev/react-query` and `@convex-dev/auth/react` are React-only, and `convex-solidjs` (0.0.3) targets Solid 1 and hasn't been updated since Aug 2025. Tessera therefore ships its own small `@tessera/convex-solid` package (Step 4a).
+    - **Table:** P0 renders the entries table with `<For>` and `@tessera-cms/ui` table styles, and adopts `@tanstack/solid-table` v10 when it's released.
+  - There are no official Convex Solid bindings. `@convex-dev/react-query` and `@convex-dev/auth/react` are React-only, and `convex-solidjs` (0.0.3) targets Solid 1 and hasn't been updated since Aug 2025. Tessera therefore ships its own small `@tessera-cms/convex-solid` package (Step 4a).
 - **Monorepo:** pnpm workspaces with a pnpm **catalog** in `pnpm-workspace.yaml`, so every package uses one version of `solid-js`, `convex`, TanStack, ui-sdk, TypeScript, Vitest and Zod. **Turborepo** runs the task graph (`dev`, `build`, `typecheck`, `test`, `codegen`) with caching. Biome runs from the root.
 - **Auth:** Convex Auth (`@convex-dev/auth`, 2.x) with the **username + password** method in Phase 0 (updated in C6). In 2.x every method is a Convex component; email + password needs Resend and email verification, so it comes later along with OAuth and passkeys.
-  - The Solid client is built on the framework-agnostic `@convex-dev/auth/browser` export (`AuthClient`, `TokenStorage`, `runWithMutex`) in `@tessera/convex-solid`.
+  - The Solid client is built on the framework-agnostic `@convex-dev/auth/browser` export (`AuthClient`, `TokenStorage`, `runWithMutex`) in `@tessera-cms/convex-solid`.
   - Convex Auth has no TanStack Start SSR integration, so every Studio route that needs auth sets `ssr: false`. The Studio is app-like.
   - The only code that reads identity is `packages/backend/convex/lib/auth.ts`.
 - **AI runtime (Phase 1+):** the Convex Agent component (`@convex-dev/agent`, AI SDK v7). Users bring their own provider key.
@@ -44,14 +44,14 @@ The steps below are built in 13 small chunks. Each chunk ends green before the n
 |---|---|---|---|
 | C1 | Monorepo skeleton | Step 1: root `package.json`, `pnpm-workspace.yaml` (catalog), `turbo.json`, `tsconfig.base.json`, `biome.json`, `.gitignore`, `LICENSE`, `README.md`, `AGENTS.md`, `git init` | `pnpm install` and `pnpm lint` pass; `pnpm typecheck` runs (no packages yet) |
 | C2 | Docs | Step 5: `docs/*.md` + `docs/research/*` | files written; `pnpm lint` passes |
-| C3 | Core: schema + changesets | Step 2 files 1–5 (`ids`, `fieldTypes`, `schemaTypes`, `ops`, `applyOps`) + `applyOps.test.ts` | `@tessera/core` typecheck + test green |
+| C3 | Core: schema + changesets | Step 2 files 1–5 (`ids`, `fieldTypes`, `schemaTypes`, `ops`, `applyOps`) + `applyOps.test.ts` | `@tessera-cms/core` typecheck + test green |
 | C4 | Core: diff | Step 2 file 6 (`diff`) + `diff.test.ts` | core typecheck + test green |
 | C5 | Core: entries | Step 2 files 7–10 (`entryData`, `validateEntry`, `indexing`, `index`) + `validateEntry.test.ts` | core typecheck + test green |
 | C6 | Backend: foundation | Step 3 package setup, local Convex deployment + codegen, Convex Auth, `schema.ts`, `lib/errors`, `lib/auth`, `lib/access`, `instance.ts`, `projects.ts`, `environments.ts` + `projects.test.ts` | backend codegen, typecheck + test green |
 | C7 | Backend: schema engine | `lib/snapshot`, `models.ts`, `changesets.ts`, `maintenance.ts` + `changesets.test.ts` | backend typecheck + test green |
 | C8 | Backend: content | `lib/entryStore`, `entries.ts` + `entries.test.ts` | backend typecheck + test green |
-| C9 | Convex ↔ Solid bindings | Step 4a: `@tessera/convex-solid` + `queryClient.test.ts` | package typecheck + test green |
-| C10 | UI kit | Step 4b: `@tessera/ui` wrappers + `styles.css`, ui-sdk skill | package typecheck green |
+| C9 | Convex ↔ Solid bindings | Step 4a: `@tessera-cms/convex-solid` + `queryClient.test.ts` | package typecheck + test green |
+| C10 | UI kit | Step 4b: `@tessera-cms/ui` wrappers + `styles.css`, ui-sdk skill | package typecheck green |
 | C11 | Studio: shell + auth + projects | Step 4c scaffold, `vite.config.ts`, `router.tsx`, `form.ts`, `__root`, `sign-in`, `_authed` guard, projects list + create dialog | typecheck green; in the browser: sign up and create project "Demo" |
 | C12 | Studio: schema builder | `$slug` layout + `schema.tsx` (add model, add field, delete field) | typecheck green; in the browser: add model `Post` with its 3 fields |
 | C13 | Studio: content | entries list + entry editor (create, save, publish, unpublish, delete, versions) | full Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test`, the complete manual end-to-end, and a screenshot |
@@ -92,7 +92,7 @@ Create these files at the repo root:
   - `build`: `dependsOn: ["^build"]`, `outputs: ["dist/**", ".output/**"]`.
   - `typecheck`: no outputs.
   - `test`: no outputs.
-  - `codegen`: `cache: false`. Only `@tessera/backend` defines it, and `convex/_generated` is committed, so typecheck doesn't depend on it.
+  - `codegen`: `cache: false`. Only `@tessera-cms/backend` defines it, and `convex/_generated` is committed, so typecheck doesn't depend on it.
 - `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes: false`, `target: ES2023`, `module: ESNext`, `moduleResolution: Bundler`, `skipLibCheck`, `isolatedModules`. The Solid packages (`ui`, `convex-solid`, `studio`) add `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` in their own tsconfig. In Solid 2 the renderer package owns the JSX types.
 - `biome.json`: recommended rules plus the Solid domain (`"domains": {"solid": "recommended"}`); React-only rules stay off. Ignore `**/_generated/**`, `**/routeTree.gen.ts` and `.turbo`.
 - `.gitignore`: `node_modules`, `.env.local`, `.convex/`, `dist`, `.output`, `.tanstack`, `.vinxi`, `.turbo`.
@@ -101,7 +101,7 @@ Create these files at the repo root:
 - `README.md`: what Tessera is (1 paragraph), the repo layout, prerequisites (Node ≥22, pnpm), `pnpm install`, `pnpm dev`, and links to `docs/*`.
 - `git init` if the repo isn't a git repo yet.
 
-### Step 2 — `packages/core` (`@tessera/core`): schema model, changeset engine, entry validation
+### Step 2 — `packages/core` (`@tessera-cms/core`): schema model, changeset engine, entry validation
 - **Package setup:**
   - Pure TypeScript with no runtime dependencies other than `convex`, which supplies `convex/values`.
   - `package.json` has `"type": "module"` and `exports: {".": "./src/index.ts"}`. It is consumed as source: Convex's esbuild bundles workspace packages, and Vite handles TS source.
@@ -199,7 +199,7 @@ Files (all under `packages/core/src/`):
 
 Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts`, with the cases listed under Verification.
 
-### Step 3 — `packages/backend` (`@tessera/backend`): Convex schema and functions
+### Step 3 — `packages/backend` (`@tessera-cms/backend`): Convex schema and functions
 - **Package setup:**
   - Holds `package.json`, `convex/`, `vitest.config.ts` and `tsconfig.json`. No `convex.json` is needed, because the default `convex/` directory is used.
   - Scripts:
@@ -207,7 +207,7 @@ Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts
     - `codegen: convex codegen`
     - `typecheck: tsc --noEmit -p convex`
     - `test: vitest run`
-  - Dependencies: `convex`, `convex-helpers`, `@convex-dev/auth` (plus its required `@auth/core` version), `@tessera/core: workspace:*`.
+  - Dependencies: `convex`, `convex-helpers`, `@convex-dev/auth` (plus its required `@auth/core` version), `@tessera-cms/core: workspace:*`.
   - devDependencies: `convex-test`, `vitest`, `@edge-runtime/vm`.
   - The vitest config uses `environment: "edge-runtime"` and `server.deps.inline: ["convex-test"]`.
   - Commit `convex/_generated`.
@@ -262,7 +262,7 @@ Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts
   - `assertUnique(ctx, model, stage, locale, data, entryId)` runs a `by_value` eq lookup with `.take(2)` for each unique field. Any hit with a different `entryId` fails with `UNIQUE_VIOLATION` and `details: {field: apiId, value}`.
   - `deleteEntryEverywhere(ctx, entryId)`.
 
-**Public functions.** Every one calls `requirePermission`, and every args validator uses the `v.*` validators from `@tessera/core`.
+**Public functions.** Every one calls `requirePermission`, and every args validator uses the `v.*` validators from `@tessera-cms/core`.
 - **`instance.ts`**: `ensureMember` mutation, called by the Studio after sign-in. It inserts `instanceMembers` with role `owner` if the table is empty, otherwise `member`. It is idempotent.
 - **`projects.ts`**
   - `list` query: the projects the caller is a member of; instance owners and admins see all.
@@ -346,7 +346,7 @@ Tests: `src/applyOps.test.ts`, `src/diff.test.ts` and `src/validateEntry.test.ts
 
 Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `convexTest(schema, modules)` and registers the Convex Auth core, password and username components. `signUp(t, name)` signs up for real and returns `t.withIdentity(sessionIdentity(tokens))`. Vitest loads Argon2id's `.wasm` through `vite-plugin-wasm-module` and sets `CONVEX_CLOUD_URL`. Cases are listed under Verification.
 
-### Step 4a — `packages/convex-solid` (`@tessera/convex-solid`): Convex + TanStack Solid Query + Convex Auth bindings
+### Step 4a — `packages/convex-solid` (`@tessera-cms/convex-solid`): Convex + TanStack Solid Query + Convex Auth bindings
 - **Package setup:**
   - Consumed as source, with `exports` pointing at `./src/index.ts`.
   - Dependencies: `convex`, `@convex-dev/auth` and `@tanstack/solid-query`, with `solid-js` as a peer.
@@ -372,7 +372,7 @@ Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `co
   - Removing the query from the cache unsubscribes.
   - Two observers of the same key share one subscription.
 
-### Step 4b — `packages/ui` (`@tessera/ui`): Tessera's component kit on ui-sdk
+### Step 4b — `packages/ui` (`@tessera-cms/ui`): Tessera's component kit on ui-sdk
 - **Package setup:**
   - Dependencies: `@ui-sdk/solid` and `@ui-sdk/core` (catalog-pinned, exact beta), Tailwind v4, with `solid-js` as a peer.
   - Install the ui-sdk agent skill (`npx skills@latest add vercel-labs/ui --skill ui-sdk`) so coding agents build components from behaviors correctly.
@@ -385,21 +385,21 @@ Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `co
   - Every wrapper requires an accessible name (a label or `aria-label`). This serves screen readers and is also what lets the ui-sdk agent bridge (AI-10, Phase 1) find each control.
 - No tests. Its behavior is ui-sdk's, and it is exercised through the Studio end-to-end.
 
-### Step 4c — `apps/studio` (`@tessera/studio`): minimal Studio over the core model (TanStack Start + Solid)
+### Step 4c — `apps/studio` (`@tessera-cms/studio`): minimal Studio over the core model (TanStack Start + Solid)
 - **Scaffold and wiring:**
   - Scaffold from TanStack's Solid 2 example: `npx gitpick TanStack/router/tree/solid-router-v2-pre/examples/solid/start-basic-solid-query apps/studio`. Then switch its dependencies to `catalog:`.
     - It already wires `@solidjs/vite-plugin` and Tailwind v4.
     - The plugin order is `[tailwindcss(), tanstackStart(), viteSolid({ ssr: true })]`; the Solid plugin must come after Start's.
     - Drop the example's `nitro()` plugin in P0. Self-host packaging comes in P1.
     - The docs' `npx @tanstack/cli create --framework solid` scaffolds the Solid 1 (v1) line, so it isn't used.
-  - Add `convex`, `@tanstack/solid-query`, `@tanstack/solid-router-ssr-query`, `@tanstack/form-core`, `zod`, and the workspace packages `@tessera/backend`, `@tessera/core`, `@tessera/convex-solid` and `@tessera/ui`. Import `@tessera/ui/styles.css` in the root route.
+  - Add `convex`, `@tanstack/solid-query`, `@tanstack/solid-router-ssr-query`, `@tanstack/form-core`, `zod`, and the workspace packages `@tessera-cms/backend`, `@tessera-cms/core`, `@tessera-cms/convex-solid` and `@tessera-cms/ui`. Import `@tessera-cms/ui/styles.css` in the root route.
   - `src/lib/form.ts`: `createForm(opts)` wraps `new FormApi(opts)` from `@tanstack/form-core` **1.33.6** (the 2.0 alpha's API is undocumented, so the fallback below was taken). It mounts in `onSettled` and mirrors `form.store` into a Solid signal through `store.subscribe`. Field state is read from the form's values, with server errors (`setErrors`) in a separate signal; there is no `createField`/`FieldApi` wrapper. Only the APIs the Studio uses are covered: values, `setValue`, field errors, `submit`, `reset`, `isSubmitting`.
   - `vite.config.ts`: if `VITE_CONVEX_URL` isn't set, read `../../packages/backend/.env.local` with `loadEnv(mode, backendDir, "")`, and set `define["import.meta.env.VITE_CONVEX_URL"]` to `CONVEX_URL ?? VITE_CONVEX_URL`.
-  - `src/router.tsx`: `getRouter()` creates the `ConvexQueryClient` (from `@tessera/convex-solid`) and a `QueryClient` with `queryKeyHashFn: convexQueryClient.hashFn()`, `queryFn: convexQueryClient.queryFn()` and `staleTime: Infinity`.
+  - `src/router.tsx`: `getRouter()` creates the `ConvexQueryClient` (from `@tessera-cms/convex-solid`) and a `QueryClient` with `queryKeyHashFn: convexQueryClient.hashFn()`, `queryFn: convexQueryClient.queryFn()` and `staleTime: Infinity`.
     - It calls `connect` and puts `{queryClient, convexQueryClient}` in the router context.
     - It sets `Wrap` to `<ConvexAuthProvider client={convexQueryClient.convexClient}>` inside `<QueryClientProvider>`.
     - It finishes with `setupRouterSsrQueryIntegration`.
-  - Import the API from `@tessera/backend/convex/_generated/api`. Put the `convexQuery` factories in `src/lib/queries/*.ts`.
+  - Import the API from `@tessera-cms/backend/convex/_generated/api`. Put the `convexQuery` factories in `src/lib/queries/*.ts`.
 - **Routes** (`src/routes/`):
   - Every route under `_authed` has `ssr: false`.
   - `_authed.tsx` (`ssr: false`) renders a guard component:
@@ -407,7 +407,7 @@ Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `co
     - While loading, it shows a spinner.
     - When unauthenticated, it renders `<Navigate to="/sign-in" />`.
     - When authenticated, it calls `instance.ensureMember` once (in `onMount`/`createEffect`) and then renders `<Outlet />`.
-  - `sign-in.tsx`: a form built with `createForm` (`src/lib/form.ts`, over `@tanstack/form-core`) plus Zod (username; password ≥ Convex Auth's minimum), on `Field` + `Input` + `PasswordInput`, with sign-in and sign-up `Tabs`. It calls the username + password sign-up/sign-in through `@tessera/convex-solid` and shows the method's `userError` codes (e.g. `USERNAME_TAKEN`, `INVALID_CREDENTIALS`).
+  - `sign-in.tsx`: a form built with `createForm` (`src/lib/form.ts`, over `@tanstack/form-core`) plus Zod (username; password ≥ Convex Auth's minimum), on `Field` + `Input` + `PasswordInput`, with sign-in and sign-up `Tabs`. It calls the username + password sign-up/sign-in through `@tessera-cms/convex-solid` and shows the method's `userError` codes (e.g. `USERNAME_TAKEN`, `INVALID_CREDENTIALS`).
   - `_authed/index.tsx` redirects to `/projects`.
   - `_authed/projects/index.tsx`: the project list plus a "New project" `Dialog` (name, plus a slug auto-derived from the name and editable). `CONFLICT` and `FORBIDDEN` errors are shown as `Toast`s.
   - `_authed/projects/$slug.tsx`: the layout, with a sidebar (Schema, Content → one link per non-component model). `_authed/projects/$slug/index.tsx` redirects to `schema`.
@@ -422,11 +422,11 @@ Tests (`convex/*.test.ts`) use `newBackend()` from `test/setup.ts`. It calls `co
     - Every action calls `changesets.propose` and then `changesets.apply` with `source:"ui"`. Destructive applies pass `confirmDestructive:true` only after the `AlertDialog` is confirmed.
     - `INVALID_SCHEMA` issues are rendered inline in the dialog.
   - `_authed/projects/$slug/content/$modelApiId/index.tsx`:
-    - An entries table (`<For>` over `@tessera/ui` table styles; `@tanstack/solid-table` v10 replaces it once released) with columns: title field (or id), updatedAt, and stage badges from `documentInStages`.
-    - Data comes from `createPaginatedQuery(api.entries.list, args, {initialNumItems: 25})` (from `@tessera/convex-solid`), with a "Load more" button.
+    - An entries table (`<For>` over `@tessera-cms/ui` table styles; `@tanstack/solid-table` v10 replaces it once released) with columns: title field (or id), updatedAt, and stage badges from `documentInStages`.
+    - Data comes from `createPaginatedQuery(api.entries.list, args, {initialNumItems: 25})` (from `@tessera-cms/convex-solid`), with a "Load more" button.
     - A stage `SegmentedControl` (DRAFT/PUBLISHED) and a locale `Select` from the environment's locales.
     - A "New entry" button that navigates to `$entryId = "new"`.
-  - `_authed/projects/$slug/content/$modelApiId/$entryId.tsx`: the entry editor, generated from the model with `createForm` (TanStack `form-core`). With `$entryId === "new"` it is in create mode; the entry is created on its first save, and the page moves to its URL once the whole action (save, or save + publish) succeeds, so inline errors survive. Widgets by field type, all from `@tessera/ui`:
+  - `_authed/projects/$slug/content/$modelApiId/$entryId.tsx`: the entry editor, generated from the model with `createForm` (TanStack `form-core`). With `$entryId === "new"` it is in create mode; the entry is created on its first save, and the page moves to its URL once the whole action (save, or save + publish) succeeds, so inline errors survive. Widgets by field type, all from `@tessera-cms/ui`:
     - string, slug, email, url → `Input`;
     - text, markdown → `Textarea`;
     - int, float → `NumberInput`;
@@ -460,7 +460,7 @@ If the session artifacts `local://research-hygraph.md`, `local://research-sanity
 ## Verification
 Run from `/Users/johnlong/Code/cms` after the last edit:
 1. `pnpm install`.
-2. `pnpm --filter @tessera/backend codegen`. With no deployment configured, this auto-provisions a local anonymous backend in non-interactive shells. If it doesn't, run `cd packages/backend && npx convex dev --once` first.
+2. `pnpm --filter @tessera-cms/backend codegen`. With no deployment configured, this auto-provisions a local anonymous backend in non-interactive shells. If it doesn't, run `cd packages/backend && npx convex dev --once` first.
 3. `pnpm typecheck` (Turborepo): passes in all 5 packages (`core`, `backend`, `convex-solid`, `ui`, `studio`).
 4. `pnpm lint`: passes.
 5. `pnpm test`: all green. Required test cases:
@@ -713,7 +713,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - Parameters: `where` (JSON), `select`, `populate` (depth-limited), `locale`, `stage`, cursor pagination.
   - An OpenAPI 3.1 spec is generated per environment.
   - Origin: PL, ST, D, N.
-- **API-06 (P1):** live content SDK `@tessera/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
+- **API-06 (P1):** live content SDK `@tessera-cms/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
 - **API-07 (P2):** Sync/CDC feed: `changesSince(cursor)`, ordered by commit timestamp, for static builds, search indexers and data warehouses. Origin: C (Sync API).
 - **API-08 (P1):** Management API: GraphQL and REST over changesets, plus an SDK, covering schema, locales, stages, roles, webhooks and tokens. Origin: H.
 - **API-09 (P1):** TypeScript typegen (`tessera typegen`) from the schema and from GraphQL operations. Origin: S, PR, PL.
@@ -759,7 +759,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **PRV-03 (P1):** side-by-side live preview with device sizes. Draft edits stream into the preview instantly over Convex subscriptions. Origin: H, DA, N.
 - **PRV-04 (P2):** click-to-edit visual editing:
   - Stega-encoded content source maps, compatible with Vercel Content Link.
-  - An overlay script `@tessera/visual-editing` and a postMessage bridge.
+  - An overlay script `@tessera-cms/visual-editing` and a postMessage bridge.
   - Bidirectional navigation: clicking in the preview focuses the field; focusing a field scrolls the preview.
   - Origin: S, DA, H.
 - **PRV-05 (P2):** in-preview block operations: add, reorder or remove components on the page. Origin: SB, C (Studio).
@@ -806,7 +806,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
   - sidebar panel, full page, dashboard widget;
   - entry action, bulk action.
   Apps also have install/config flows and scoped app tokens. Origin: H, C.
-- **EXT-02 (P2):** App SDK (`@tessera/app-sdk`). The core is framework-agnostic: apps run in sandboxed iframes and talk to the Studio over postMessage, so the Studio being Solid doesn't constrain app authors. Bindings for React and Solid:
+- **EXT-02 (P2):** App SDK (`@tessera-cms/app-sdk`). The core is framework-agnostic: apps run in sandboxed iframes and talk to the Studio over postMessage, so the Studio being Solid doesn't constrain app authors. Bindings for React and Solid:
   - form and field state subscriptions;
   - dialogs, toasts, asset picker, entry picker.
   Origin: H.
@@ -860,7 +860,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 
 ## 22. Developer experience
 - **DX-01 (P1):** framework starters: TanStack Start (first), Next.js, Astro, SvelteKit, Nuxt. Origin: H, PR.
-- **DX-02 (P1):** `@tessera/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
+- **DX-02 (P1):** `@tessera-cms/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
 - **DX-03 (P1):** API playground (GraphiQL) in the Studio, with token picker and saved queries. Origin: H.
 - **DX-04 (P2):** webhook signature verify helper and local webhook tunnel (`tessera listen`). Origin: H, N.
 - **DX-05 (P1):** documentation site, `llms.txt`, examples. Origin: C.
@@ -938,7 +938,7 @@ stateDiagram-v2
   draft --> draft: STALE_CHANGESET - rebase by re-diffing
   applied --> [*]
 ```
-- The UI builder, the CLI (`tessera.config.ts` → `diffSchemas`) and the Model Copilot agent all produce `SchemaOp[]`. `applyOps` in `@tessera/core` is the single source of schema invariants.
+- The UI builder, the CLI (`tessera.config.ts` → `diffSchemas`) and the Model Copilot agent all produce `SchemaOp[]`. `applyOps` in `@tessera-cms/core` is the single source of schema invariants.
 - Destructive ops (delete model/field/enumeration or enum value, toggling `localized`, list→single) need `confirmDestructive`. Their data clean-up runs as self-rescheduling batched internal mutations of 200 documents each (`maintenance.ts`).
 
 ## Query engine (P1/P2)
@@ -1031,7 +1031,7 @@ Feature IDs refer to [FEATURES.md](./FEATURES.md).
 
 ## P0 — Core scaffold (done)
 **Includes:**
-- Monorepo (pnpm workspaces + catalog, Turborepo): `@tessera/core`, `@tessera/backend`, `@tessera/convex-solid`, `@tessera/ui`, `@tessera/studio`.
+- Monorepo (pnpm workspaces + catalog, Turborepo): `@tessera-cms/core`, `@tessera-cms/backend`, `@tessera-cms/convex-solid`, `@tessera-cms/ui`, `@tessera-cms/studio`.
 - Projects, system roles, environment `main`, locales with fallbacks, DRAFT/PUBLISHED.
 - Changeset engine (propose/apply/discard, stale and destructive protection, batched maintenance).
 - Entries: create, update, get, list (with indexed filter), publish, unpublish, remove, versions, search.
@@ -1061,7 +1061,7 @@ Feature IDs refer to [FEATURES.md](./FEATURES.md).
 8. **Schema-as-code and import:** CLI with pull/plan/apply (ENV-04), import/export and importers (ENV-08).
 9. **Ops and DX:**
    - Docker Compose self-host, backups (OPS-01, 02).
-   - `@tessera/client`, GraphiQL playground, TanStack Start starter, docs site (DX-01..03, DX-05).
+   - `@tessera-cms/client`, GraphiQL playground, TanStack Start starter, docs site (DX-01..03, DX-05).
 
 **Exit criteria:** a TanStack Start starter site reads published content via GraphQL, and the preview updates live while editing in the Studio.
 

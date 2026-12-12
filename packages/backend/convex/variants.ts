@@ -1,4 +1,4 @@
-import { toApi, variantFields, variantModel } from "@tessera/core";
+import { toApi, variantFields, variantModel } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";

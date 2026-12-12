@@ -4,7 +4,7 @@ import {
   isMissingValue,
   type ModelDef,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { itemComponent, itemsOf, withInnerValues } from "./itemPaths";
 
 /**

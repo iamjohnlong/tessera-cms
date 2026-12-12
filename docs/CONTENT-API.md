@@ -183,7 +183,7 @@ REST returns the same items as `{ "id", "component", "data" }`, and writes take 
 - **Assets** (Embed assets, with allowed file types and asset rules): `{ "type": "assetEmbed", "attrs": { "assetId", "alt", "caption" } }`; the field's `assets` lists them (`url(transform:)`, `srcSet`). `html` renders a `<figure>` with an `<img>` (alt text, `srcset` when images are resized, size, lazy loading) and the caption; `markdown` an image. Files held back for their location check are left out.
 - **Components** (Embeddable components), a block or inline: `{ "type": "componentEmbed" | "inlineComponentEmbed", "attrs": { "id", "component", "data" } }` with the component's apiId and its fields by apiId; the field's `components` returns them typed, in document order. `html` (and `markdown`) render `<div data-component="Callout" data-id="cmp_…" data-props="{…}"></div>` (`<span>` inline) for a script or framework to hydrate.
 
-Render embeds your way with `richTextToHtml(json, { renderEmbed, assets, renderAsset, renderComponent })` or the React and Solid `RichText` components of `@tessera/client`. REST `populate` expands embeds in place: `attrs.entry`, `attrs.asset`, and components' `data`.
+Render embeds your way with `richTextToHtml(json, { renderEmbed, assets, renderAsset, renderComponent })` or the React and Solid `RichText` components of `@tessera-cms/client`. REST `populate` expands embeds in place: `attrs.entry`, `attrs.asset`, and components' `data`.
 
 ## Assets
 
@@ -518,10 +518,10 @@ curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKE
 
 ## JavaScript client and live queries
 
-`@tessera/client` sends the same requests over the deployment's Convex connection, and can keep a query live: the callback runs again whenever the content the query read changes.
+`@tessera-cms/client` sends the same requests over the deployment's Convex connection, and can keep a query live: the callback runs again whenever the content the query read changes.
 
 ```ts
-import { createClient, richTextToHtml } from "@tessera/client";
+import { createClient, richTextToHtml } from "@tessera-cms/client";
 
 const tessera = createClient({ url: "https://happy-otter-123.convex.cloud", token });
 
@@ -534,14 +534,14 @@ const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) 
 subscription.unsubscribe();
 ```
 
-Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@tessera/client/react`, `@tessera/client/solid` and `@tessera/client/vue` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
+Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@tessera-cms/client/react`, `@tessera-cms/client/solid` and `@tessera-cms/client/vue` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
 
 ### HTTP client
 
 `createHttpClient` sends queries to the GraphQL endpoint with `fetch`, as cacheable `GET` requests. Use it where pages render on a server: it opens no WebSocket, a framework's `fetch` options pass through, and each read comes with its [surrogate keys](./CACHING.md#surrogate-keys).
 
 ```ts
-import { createHttpClient } from "@tessera/client";
+import { createHttpClient } from "@tessera-cms/client";
 
 const tessera = createHttpClient({
   url: "https://happy-otter-123.convex.site", // the HTTP actions URL
@@ -605,7 +605,7 @@ curl "$CONVEX_SITE_URL/rest/v1/changes?since=$CURSOR" -H "Authorization: Bearer 
 - **Ordering.** Changes are numbered per environment in the order their writes committed, with no gaps: every change takes the next number from one counter row in the same transaction as the write. Convex runs writes serializably, so two writes that take a number at once conflict and one of them retries; a reader at number N has therefore seen every change before N. The cost is that content writes in one environment serialize on that row, so an environment's write throughput is bounded by how fast single-row commits go (hundreds per second), however many writers there are.
 - **Retention.** Changes are kept for 30 days (the `TESSERA_CHANGES_RETENTION_DAYS` deployment variable changes it) and purged hourly. A cursor older than that answers `CURSOR_EXPIRED` (HTTP 410): sync everything again, then read on from the cursor of a request without `since`. A cursor is tied to its environment, so after an alias is promoted to another environment an alias-scoped token's old cursor answers `CURSOR_EXPIRED` too.
 - **GraphQL** has the same feed as `changes(since: String, first: Int)`, returning `{ changes { cursor type action id model stages locales at } cursor hasMore }` (tokens and the playground; not public requests). As a live query it updates when changes arrive.
-- **JavaScript:** `@tessera/client` reads it as an async iterator.
+- **JavaScript:** `@tessera-cms/client` reads it as an async iterator.
 
 ```ts
 for await (const change of tessera.changes({ since: savedCursor })) {
@@ -675,7 +675,7 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 
 **Read context.** The controls beside the identity set what a Content API read asks for, as the argument or header the API takes: the **environment or alias** (your session reads it directly; public requests send `X-Tessera-Environment`; a token always reads its own), the **stage**, **segments** and **release perspective** (added as `stage`, `segments` and `release` arguments to root fields that don't set them; `stage` and `segments` parameters in the REST console), the **locale chain** (the `Tessera-Locales` header) and **stega** (`X-Tessera-Stega`, GraphQL reads with a token or as you).
 
-**Response.** The body is JSON with folding (collapse all, expand all, copy), with the status, timing and size. HTTP runs also show the response headers, with what the caching headers mean, the surrogate keys, and the edge cache's `X-Tessera-Cache` status when the request went through the [edge Worker](./CACHING.md#the-edge-worker). Queries go as `GET`, so they're cacheable like a frontend's. **Copy as** gives the request as cURL, `fetch` or `@tessera/client` code, with `$TESSERA_TOKEN` in place of the secret.
+**Response.** The body is JSON with folding (collapse all, expand all, copy), with the status, timing and size. HTTP runs also show the response headers, with what the caching headers mean, the surrogate keys, and the edge cache's `X-Tessera-Cache` status when the request went through the [edge Worker](./CACHING.md#the-edge-worker). Queries go as `GET`, so they're cacheable like a frontend's. **Copy as** gives the request as cURL, `fetch` or `@tessera-cms/client` code, with `$TESSERA_TOKEN` in place of the secret.
 
 **Saved queries and history.** The sidebar lists the project's saved queries, with search, folders and tags, and this browser's last 50 runs. A saved query holds the request, its variables, headers and read context, for any of the four endpoints; it never holds who runs it, and a request carrying an `Authorization` header or an API token anywhere is refused. Everyone who can read content keeps personal ones; **shared** ones are listed for the whole project and take _Change settings_ to create, change, share or delete. Each change of the request keeps the earlier one (the newest 20) under **Versions…**, to restore. **Copy link** gives a URL that opens the query: for anyone in the project when it's shared, for you alone otherwise. **Save as persisted query** registers the open query as a [persisted query](#persisted-queries) and copies its id.
 

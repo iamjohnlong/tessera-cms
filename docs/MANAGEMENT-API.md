@@ -1,6 +1,6 @@
 # Management API
 
-The Management API changes a project's structure rather than its content: the schema and its changesets, locales, stages, custom roles, webhooks, workflows, preview URLs, API tokens, environments and aliases, and releases. It comes as REST (`/management/v1/*`) and GraphQL (`/management/graphql`), and both run the same functions, so they check the same permissions and answer the same error codes. The CLI (`tessera pull/plan/apply`, `tessera env`, …) and the [`@tessera/management`](../packages/management/README.md) SDK use it.
+The Management API changes a project's structure rather than its content: the schema and its changesets, locales, stages, custom roles, webhooks, workflows, preview URLs, API tokens, environments and aliases, and releases. It comes as REST (`/management/v1/*`) and GraphQL (`/management/graphql`), and both run the same functions, so they check the same permissions and answer the same error codes. The CLI (`tessera pull/plan/apply`, `tessera env`, …) and the [`@tessera-cms/management`](../packages/management/README.md) SDK use it.
 
 ## Tokens and permissions
 
@@ -33,7 +33,7 @@ A token can be limited to IPv4 and IPv6 addresses and CIDR ranges (`203.0.113.0/
 
 Every HTTP entry point that takes a token checks the list before anything else runs: the GraphQL and REST Content APIs (and their schema and `llms.txt` downloads, persisted queries and the change feed), MCP, and the whole Management API. A request from elsewhere is refused with HTTP 403 and code `IP_NOT_ALLOWED`. IPv4 clients that the server sees as IPv4-mapped IPv6 (`::ffff:203.0.113.9`) match IPv4 ranges.
 
-- Live queries (`@tessera/client` `subscribe`) run as Convex queries over a WebSocket, which can't see the client's address, so a restricted token can't subscribe: it gets `IP_NOT_ALLOWED`. Use the HTTP API, or a token without a list, for live reads.
+- Live queries (`@tessera-cms/client` `subscribe`) run as Convex queries over a WebSocket, which can't see the client's address, so a restricted token can't subscribe: it gets `IP_NOT_ALLOWED`. Use the HTTP API, or a token without a list, for live reads.
 - The edge Worker never stores responses to restricted tokens, so a cached copy can't answer another address.
 - A `tessera listen` session is checked when it starts.
 
@@ -170,10 +170,10 @@ Bodies and answers are JSON; errors are `{ "error": { "code", "message", "detail
 
 ## SDK
 
-[`@tessera/management`](../packages/management/README.md) wraps both APIs with types, for scripts and CI:
+[`@tessera-cms/management`](../packages/management/README.md) wraps both APIs with types, for scripts and CI:
 
 ```ts
-import { ManagementClient } from "@tessera/management";
+import { ManagementClient } from "@tessera-cms/management";
 
 const tessera = new ManagementClient({
   url: process.env.TESSERA_URL!,

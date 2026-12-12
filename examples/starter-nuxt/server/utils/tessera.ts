@@ -1,4 +1,4 @@
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera/client";
+import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
 
 /** The deployment's HTTP actions URL and the site's API token: server only. */
 export function tesseraConfig(): { url: string; token: string } {

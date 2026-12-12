@@ -1,4 +1,4 @@
-import { mergeLocalized, toApi, UNIQUE_CAPABLE_TYPES } from "@tessera/core";
+import { mergeLocalized, toApi, UNIQUE_CAPABLE_TYPES } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { requirePermission } from "./lib/access";

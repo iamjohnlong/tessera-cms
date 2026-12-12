@@ -1,17 +1,17 @@
-import { type FieldDef, isComponentValue, type SchemaSnapshot } from "@tessera/core";
+import { type FieldDef, isComponentValue, type SchemaSnapshot } from "@tessera-cms/core";
 import {
   encodeSource,
   isStegaField,
   type SourceRef,
   sourceHref,
-} from "@tessera/visual-editing/stega";
+} from "@tessera-cms/visual-editing/stega";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 /**
  * Content source maps for visual editing (docs/VISUAL-EDITING.md). A preview read may ask for
  * them: `stega` hides where each text value comes from inside the value (Vercel's stega
- * encoding, readable by Vercel Content Link and `@tessera/visual-editing`), and `sourceMap`
+ * encoding, readable by Vercel Content Link and `@tessera-cms/visual-editing`), and `sourceMap`
  * returns the other fields' sources beside the data, by response path.
  *
  * They apply only to reads with an API token, and only to stages other than PUBLISHED: a public

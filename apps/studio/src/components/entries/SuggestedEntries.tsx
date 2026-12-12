@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction } from "@tessera/convex-solid";
-import { Icon, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
+import { Icon, Skeleton } from "@tessera-cms/ui";
 import { For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

@@ -1,4 +1,4 @@
-import { Badge } from "@tessera/ui";
+import { Badge } from "@tessera-cms/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal } from "solid-js";
 import { t } from "~/i18n";

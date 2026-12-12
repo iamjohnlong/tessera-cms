@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { type FieldDef, jsonSchemaIssues, slugTemplateToApiIds } from "@tessera/core";
-import { Icon } from "@tessera/ui";
+import { type FieldDef, jsonSchemaIssues, slugTemplateToApiIds } from "@tessera-cms/core";
+import { Icon } from "@tessera-cms/ui";
 import { DateInput } from "@ui-sdk/solid/date-input";
 import {
   DatePicker,

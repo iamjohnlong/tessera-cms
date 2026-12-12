@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   Button,
   Card,
@@ -11,7 +11,7 @@ import {
   RelativeTime,
   TableSkeleton,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

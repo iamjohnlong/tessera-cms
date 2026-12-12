@@ -1,12 +1,12 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction } from "@tessera/convex-solid";
+import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
 import {
   type ExternalReferenceValue,
   type FieldDef,
   isExternalReferenceValue,
-} from "@tessera/core";
-import { Badge, Button, EmptyState, Icon, IconButton, Skeleton } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Badge, Button, EmptyState, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

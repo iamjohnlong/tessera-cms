@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import type { FieldType } from "@tessera/core";
-import { Button, Icon } from "@tessera/ui";
+import type { FieldType } from "@tessera-cms/core";
+import { Button, Icon } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,

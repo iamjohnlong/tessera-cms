@@ -1,4 +1,4 @@
-import { readExif, stripGps } from "@tessera/core";
+import { readExif, stripGps } from "@tessera-cms/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAKE_R2_ENV, fakeS3 } from "../test/fakeS3";
 import { errorCode, newBackend, setupProject } from "../test/setup";

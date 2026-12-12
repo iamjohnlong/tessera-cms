@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   Button,
   DateTimeField,
@@ -9,7 +9,7 @@ import {
   SwitchField,
   TextAreaField,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

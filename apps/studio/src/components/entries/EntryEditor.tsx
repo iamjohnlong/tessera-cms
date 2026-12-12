@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   type FieldDef,
   hasLocalizedInner,
@@ -10,8 +10,8 @@ import {
   type ModelDef,
   mapLocalizedInner,
   validateEntryData,
-} from "@tessera/core";
-import { Badge, Button, Icon, IconButton, Skeleton, StatusBadge } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Badge, Button, Icon, IconButton, Skeleton, StatusBadge } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

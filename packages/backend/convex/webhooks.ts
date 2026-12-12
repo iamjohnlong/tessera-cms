@@ -6,7 +6,7 @@ import {
   WEBHOOK_EVENTS,
   WEBHOOK_PRESETS,
   WEBHOOK_SOURCES,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";

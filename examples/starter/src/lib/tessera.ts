@@ -1,4 +1,4 @@
-import { createClient, type TesseraClient, type TypedDocument } from "@tessera/client";
+import { createClient, type TesseraClient, type TypedDocument } from "@tessera-cms/client";
 import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const url = import.meta.env.VITE_TESSERA_URL as string | undefined;

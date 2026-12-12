@@ -1,5 +1,5 @@
-import { useConvexMutation } from "@tessera/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera/core";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import type { FieldDef, ModelDef } from "@tessera-cms/core";
 import {
   Button,
   Icon,
@@ -8,7 +8,7 @@ import {
   SelectField,
   SwitchField,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

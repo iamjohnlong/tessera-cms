@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, createPaginatedQuery, useConvexAction } from "@tessera/convex-solid";
+import { convexQuery, createPaginatedQuery, useConvexAction } from "@tessera-cms/convex-solid";
 import {
   Avatar,
   Button,
@@ -11,7 +11,7 @@ import {
   RelativeTime,
   Toolbar,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import {
   Select,

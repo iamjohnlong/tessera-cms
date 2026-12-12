@@ -1,4 +1,4 @@
-import { type FieldDef, isDeepEqual, type ModelDef, type SchemaSnapshot } from "@tessera/core";
+import { type FieldDef, isDeepEqual, type ModelDef, type SchemaSnapshot } from "@tessera-cms/core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

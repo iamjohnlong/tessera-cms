@@ -51,7 +51,7 @@ It first checks `CONVEX_DEPLOY_KEY` and the host login and stops with a list of 
    | Host       | Command                                                                                                                                                                                                                                                        |
    | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
    | Vercel     | Copies the build into `apps/studio/dist/vercel/.vercel/output` ([Build Output API](https://vercel.com/docs/build-output-api/v3), with the SPA rewrite in its `config.json`), then `vercel deploy --prebuilt --prod --yes --project <name> --create-if-missing` |
-   | Netlify    | `netlify deploy --filter @tessera/studio --prod --no-build --dir <repo>/apps/studio/dist/client --json --site <id>` (or `--site-name <name>`), from the repository root so `netlify.toml` applies                                                              |
+   | Netlify    | `netlify deploy --filter @tessera-cms/studio --prod --no-build --dir <repo>/apps/studio/dist/client --json --site <id>` (or `--site-name <name>`), from the repository root so `netlify.toml` applies                                                          |
    | Cloudflare | `wrangler deploy --config wrangler.toml` (`--name <name>` with `--project`): a Worker with [static assets](https://developers.cloudflare.com/workers/static-assets/) only, no script                                                                           |
 
 3. **The Studio URL and the next steps**, printed at the end:
@@ -92,7 +92,7 @@ Each host serves a file when the path is one and the shell otherwise, so deep li
 
 Files take precedence over the rewrite on all three, and all three revalidate the shell on every load, so a new deploy reaches open browsers on their next navigation.
 
-Why static rather than the server build that [Docker](SELF-HOSTING.md#how-the-studio-is-served) uses: the server build's only job is to send that same shell. Running it in Vercel Functions, Netlify Functions or a Worker script would add cold starts, a server runtime and per-host adapter code for no difference in what the browser gets, while a static site works on any host and any CDN. The normal `pnpm --filter @tessera/studio build` (without `STUDIO_STATIC`) is unchanged and is still what the Docker image runs with `docker/serve.mjs`.
+Why static rather than the server build that [Docker](SELF-HOSTING.md#how-the-studio-is-served) uses: the server build's only job is to send that same shell. Running it in Vercel Functions, Netlify Functions or a Worker script would add cold starts, a server runtime and per-host adapter code for no difference in what the browser gets, while a static site works on any host and any CDN. The normal `pnpm --filter @tessera-cms/studio build` (without `STUDIO_STATIC`) is unchanged and is still what the Docker image runs with `docker/serve.mjs`.
 
 Every URL gets a 200 response with the shell, so a URL that matches no Studio route shows the Studio's "Page not found" page (the catch-all route `apps/studio/src/routes/$.tsx`) rather than an HTTP 404.
 

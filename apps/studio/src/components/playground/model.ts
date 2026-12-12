@@ -530,7 +530,7 @@ export function fetchCodeOf(request: HttpRequest): string {
   ].join("\n");
 }
 
-/** A Content GraphQL request as `@tessera/client` code (docs/CONTENT-API.md). */
+/** A Content GraphQL request as `@tessera-cms/client` code (docs/CONTENT-API.md). */
 export function clientCodeOf(input: RequestInput, convexUrl: string): string {
   const query = applyContext(input.draft.query, input.schema, input.context).trim();
   let variables = "";
@@ -542,7 +542,7 @@ export function clientCodeOf(input: RequestInput, convexUrl: string): string {
     // Left out: the run reports variables that aren't JSON.
   }
   return [
-    'import { createClient } from "@tessera/client";',
+    'import { createClient } from "@tessera-cms/client";',
     "",
     "const tessera = createClient({",
     `  url: ${JSON.stringify(convexUrl)},`,

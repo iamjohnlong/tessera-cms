@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Button, MultiSelectField, SelectField, Skeleton, TextField } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Button, MultiSelectField, SelectField, Skeleton, TextField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

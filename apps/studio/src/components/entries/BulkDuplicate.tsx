@@ -1,6 +1,6 @@
-import { useConvexMutation } from "@tessera/convex-solid";
-import type { ModelDef } from "@tessera/core";
-import { Button, Icon } from "@tessera/ui";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import type { ModelDef } from "@tessera-cms/core";
+import { Button, Icon } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";

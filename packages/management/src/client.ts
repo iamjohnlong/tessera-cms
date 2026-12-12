@@ -1,4 +1,4 @@
-import type { SchemaOp } from "@tessera/core";
+import type { SchemaOp } from "@tessera-cms/core";
 import {
   type CloneRequest,
   cloneEnvironment,

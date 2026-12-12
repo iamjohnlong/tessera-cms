@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexAuth } from "@tessera/convex-solid";
+import { convexQuery, useConvexAuth } from "@tessera-cms/convex-solid";
 import {
   Avatar,
   Icon,
@@ -14,7 +14,7 @@ import {
   SidebarTrigger,
   Skeleton,
   sidebarItemClass,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   Menu,
   MenuContent,

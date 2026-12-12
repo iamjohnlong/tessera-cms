@@ -1,4 +1,4 @@
-import type { FieldDef, ReferencePair } from "@tessera/core";
+import type { FieldDef, ReferencePair } from "@tessera-cms/core";
 import {
   type GraphQLEnumType,
   type GraphQLFieldConfigMap,

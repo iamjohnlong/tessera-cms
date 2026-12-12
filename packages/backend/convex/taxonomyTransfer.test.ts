@@ -1,5 +1,10 @@
-import type { ModelDef } from "@tessera/core";
-import { type BundleEntry, type BundleTerm, mergeSchemas, orderTerms } from "@tessera/importers";
+import type { ModelDef } from "@tessera-cms/core";
+import {
+  type BundleEntry,
+  type BundleTerm,
+  mergeSchemas,
+  orderTerms,
+} from "@tessera-cms/importers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Backend,

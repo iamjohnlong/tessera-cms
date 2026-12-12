@@ -1,5 +1,5 @@
 import { TESSERA_TOKEN, TESSERA_URL } from "astro:env/server";
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera/client";
+import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
 import type { Locale } from "./site";
 
 /**

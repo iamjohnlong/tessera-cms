@@ -1,4 +1,4 @@
-import { type AppSdk, connect, type JsonValue } from "@tessera/app-sdk";
+import { type AppSdk, connect, type JsonValue } from "@tessera-cms/app-sdk";
 import "./style.css";
 
 /**

@@ -1,4 +1,4 @@
-import { toApi, toStored, validateEntryData, withoutItemIds } from "@tessera/core";
+import { toApi, toStored, validateEntryData, withoutItemIds } from "@tessera-cms/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";

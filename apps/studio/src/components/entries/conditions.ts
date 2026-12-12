@@ -3,7 +3,7 @@ import {
   type FieldDef,
   fieldConditionStates,
   type ModelDef,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { createMemo } from "solid-js";
 import { type FormValues, widgetOf } from "./formValues";
 

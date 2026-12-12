@@ -1,7 +1,7 @@
 # Tessera starter (TanStack Start + Solid)
 
 A small site that reads the demo project's content over the GraphQL Content API with
-[`@tessera/client`](../../packages/client): a home page built from page blocks, a blog with
+[`@tessera-cms/client`](../../packages/client): a home page built from page blocks, a blog with
 category filters, post pages with rich text, events, and any other published page by slug. English
 and German, with German falling back to English.
 
@@ -10,10 +10,10 @@ query in the browser: publish in the Studio and the open page updates without a 
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo`.
+1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill in the deployment URL and the token.
-4. `pnpm dev` from the repository root (or `pnpm --filter @tessera/example-starter dev`), then open
+4. `pnpm dev` from the repository root (or `pnpm --filter @tessera-cms/example-starter dev`), then open
    http://localhost:3001.
 
 The token reaches the browser for live updates, so give it published-only access.
@@ -36,8 +36,8 @@ settings are in `tessera.config.ts`). Each query is typed by its text, so loader
 changing a query or the schema:
 
 ```sh
-pnpm --filter @tessera/example-starter typegen        # writes src/lib/tessera.gen.ts
-pnpm --filter @tessera/example-starter typegen:check  # exits with 1 when it's out of date
+pnpm --filter @tessera-cms/example-starter typegen        # writes src/lib/tessera.gen.ts
+pnpm --filter @tessera-cms/example-starter typegen:check  # exits with 1 when it's out of date
 ```
 
 Both read `TESSERA_URL` (the deployment's HTTP actions URL, e.g. `http://127.0.0.1:3211`) and

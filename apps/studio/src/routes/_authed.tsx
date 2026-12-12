@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createFileRoute, Navigate, Outlet, useLocation } from "@tanstack/solid-router";
-import { useConvexAuth, useConvexMutation } from "@tessera/convex-solid";
+import { useConvexAuth, useConvexMutation } from "@tessera-cms/convex-solid";
 import { createSignal, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { LanguageSync } from "~/components/account/LanguagePreference";
 import { ShellSkeleton } from "~/components/Spinner";

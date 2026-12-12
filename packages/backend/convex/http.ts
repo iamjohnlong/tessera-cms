@@ -1,4 +1,4 @@
-import { schemaOpV } from "@tessera/core";
+import { schemaOpV } from "@tessera-cms/core";
 import { httpRouter } from "convex/server";
 import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";

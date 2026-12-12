@@ -28,7 +28,7 @@ if (!siteUrl) {
 }
 
 console.log(`build-studio: Studio for ${convexUrl} (HTTP actions ${siteUrl})`);
-const build = spawnSync("pnpm", ["--filter", "@tessera/studio", "build"], {
+const build = spawnSync("pnpm", ["--filter", "@tessera-cms/studio", "build"], {
   cwd: repoRoot,
   stdio: "inherit",
   env: {

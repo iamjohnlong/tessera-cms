@@ -1,4 +1,4 @@
-import { MAX_HIERARCHY_DEPTH } from "@tessera/core";
+import { MAX_HIERARCHY_DEPTH } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";

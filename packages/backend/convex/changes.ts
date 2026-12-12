@@ -9,7 +9,7 @@ import { query } from "./lib/functions";
 
 /**
  * The change feed's entry points (lib/changes.ts): `read` serves `GET /rest/v1/changes`, and
- * `feed` is the same read as a Convex query for `@tessera/client`'s `changes()`. Both answer
+ * `feed` is the same read as a Convex query for `@tessera-cms/client`'s `changes()`. Both answer
  * `{ data, cursor, hasMore }`, or `{ error: { code, message } }` with the HTTP status.
  */
 

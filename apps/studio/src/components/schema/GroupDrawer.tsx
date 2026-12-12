@@ -4,8 +4,8 @@ import {
   type ModelDef,
   newId,
   toFieldApiId,
-} from "@tessera/core";
-import { Icon, SwitchField, TextField } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Icon, SwitchField, TextField } from "@tessera-cms/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { createForm } from "~/lib/form";

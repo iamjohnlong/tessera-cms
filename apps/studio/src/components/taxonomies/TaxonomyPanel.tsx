@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link, useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { newId, type TaxonomyDef, toFieldApiId, toModelApiId } from "@tessera/core";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { newId, type TaxonomyDef, toFieldApiId, toModelApiId } from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -11,7 +11,7 @@ import {
   IconButton,
   Skeleton,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

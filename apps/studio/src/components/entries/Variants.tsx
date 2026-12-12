@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { type FieldDef, isDeepEqual, type ModelDef, variantFields } from "@tessera/core";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { type FieldDef, isDeepEqual, type ModelDef, variantFields } from "@tessera-cms/core";
 import {
   Badge,
   Button,
@@ -11,7 +11,7 @@ import {
   MultiSelectField,
   StatusBadge,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";

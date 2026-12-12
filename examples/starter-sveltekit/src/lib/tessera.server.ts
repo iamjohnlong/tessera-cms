@@ -1,4 +1,4 @@
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera/client";
+import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
 import { TESSERA_TOKEN, TESSERA_URL } from "$app/env/private";
 import type { Locale } from "./site";
 

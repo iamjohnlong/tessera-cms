@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvex } from "@tessera/convex-solid";
-import { Button, Card, Icon, type IconName, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvex } from "@tessera-cms/convex-solid";
+import { Button, Card, Icon, type IconName, Skeleton } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,

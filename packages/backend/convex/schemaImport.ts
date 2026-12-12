@@ -6,7 +6,7 @@ import {
   schemaImportResolutionV,
   schemaSnapshotV,
   templateSchema,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import type { Id } from "./_generated/dataModel";

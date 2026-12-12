@@ -1,4 +1,4 @@
-import { describeOp, diffSchemas, isDestructiveOp, type SchemaOp } from "@tessera/core";
+import { describeOp, diffSchemas, isDestructiveOp, type SchemaOp } from "@tessera-cms/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

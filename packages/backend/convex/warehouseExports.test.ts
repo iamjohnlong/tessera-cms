@@ -1,4 +1,4 @@
-import { type ModelDef, type SchemaSnapshot, splitLocalized } from "@tessera/core";
+import { type ModelDef, type SchemaSnapshot, splitLocalized } from "@tessera-cms/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,

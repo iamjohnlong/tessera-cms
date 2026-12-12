@@ -1,4 +1,4 @@
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera/core";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { type GraphQLSchema, isObjectType, printSchema } from "graphql";
 import type { Doc } from "./_generated/dataModel";

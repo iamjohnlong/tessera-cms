@@ -8,7 +8,7 @@ import {
   signImgproxyPath,
   type TransformSourceLimits,
   transformSourceProblem,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fileRefOf, fileUrl, r2 } from "./assetStorage";

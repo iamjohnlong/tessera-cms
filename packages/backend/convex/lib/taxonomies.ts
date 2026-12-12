@@ -8,7 +8,7 @@ import {
   type TaxonomyTermInfo,
   taxonomyTermIds,
   taxonomyWithinValues,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { FilterKey, QueryScope, Where } from "./contentQuery";

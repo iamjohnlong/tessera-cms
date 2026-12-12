@@ -17,7 +17,7 @@ import {
   toFieldApiId,
   toModelApiId,
   UNIQUE_CAPABLE_TYPES,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 
 /** At most this many filterable fields per model, as the schema allows. */
 const MAX_FILTERABLE = 64;

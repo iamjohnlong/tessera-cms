@@ -5,8 +5,8 @@ import {
   type FieldConditionRule,
   type FieldDef,
   type ModelDef,
-} from "@tessera/core";
-import { Button, IconButton, SwitchField } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Button, IconButton, SwitchField } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   Select,

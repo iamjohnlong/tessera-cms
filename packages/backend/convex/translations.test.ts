@@ -1,4 +1,4 @@
-import { type ModelDef, parseCsv } from "@tessera/core";
+import { type ModelDef, parseCsv } from "@tessera-cms/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeSchema, field, newBackend, setupProject, signUp } from "../test/setup";
 import { api } from "./_generated/api";

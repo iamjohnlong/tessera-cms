@@ -6,7 +6,7 @@ English and German (`/en/…`, `/de/…`; German falls back to English). It show
 as the [TanStack Start starter](../starter); [docs/STARTERS.md](../../docs/STARTERS.md) compares
 the five.
 
-- **Server Components** read content with `createHttpClient` from `@tessera/client`: GraphQL over
+- **Server Components** read content with `createHttpClient` from `@tessera-cms/client`: GraphQL over
   HTTP, typed by `tessera typegen`.
 - **Cached by tag.** Reads run in a `"use cache"` function and are tagged with the surrogate keys
   Tessera returns for them (`entry:<id>`, `m:<modelId>`; [docs/CACHING.md](../../docs/CACHING.md)).
@@ -15,17 +15,17 @@ the five.
   that read the changed content render again.
 - **Live.** A small client component follows each page's query over Tessera's WebSocket and
   refreshes the route when its result changes.
-- **Preview** uses Next's draft mode, with click-to-edit from `@tessera/visual-editing`.
+- **Preview** uses Next's draft mode, with click-to-edit from `@tessera-cms/visual-editing`.
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera/backend seed:demo`.
+1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill it in.
-4. `pnpm --filter @tessera/example-starter-next start:dev`, then open http://localhost:3005.
+4. `pnpm --filter @tessera-cms/example-starter-next start:dev`, then open http://localhost:3005.
    The root `pnpm dev` doesn't start the framework starters.
 
-`pnpm --filter @tessera/example-starter-next build` and `start` run the production build.
+`pnpm --filter @tessera-cms/example-starter-next build` and `start` run the production build.
 
 | Variable                       | What it is                                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -67,8 +67,8 @@ a reload. **Exit preview** (`/api/draft/disable`) returns to the published site.
 committed; regenerate it after changing a query or the schema:
 
 ```sh
-pnpm --filter @tessera/example-starter-next typegen        # writes src/lib/tessera.gen.ts
-pnpm --filter @tessera/example-starter-next typegen:check  # exits with 1 when it's out of date
+pnpm --filter @tessera-cms/example-starter-next typegen        # writes src/lib/tessera.gen.ts
+pnpm --filter @tessera-cms/example-starter-next typegen:check  # exits with 1 when it's out of date
 ```
 
 Both read `TESSERA_URL` and `TESSERA_TOKEN` from the environment or `.env.local`.

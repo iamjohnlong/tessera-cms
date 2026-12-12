@@ -1,4 +1,4 @@
-import { Icon, type IconName, Toolbar } from "@tessera/ui";
+import { Icon, type IconName, Toolbar } from "@tessera-cms/ui";
 import {
   Select,
   SelectContent,

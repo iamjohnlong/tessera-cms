@@ -1,4 +1,4 @@
-import { type SchemaSnapshot, schemaOpV } from "@tessera/core";
+import { type SchemaSnapshot, schemaOpV } from "@tessera-cms/core";
 import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { buildSchema, GraphQLError, type GraphQLSchema, graphql, printSchema } from "graphql";
@@ -156,7 +156,7 @@ type SchemaInfo {
   project: String
   environment: String!
   schemaVersion: Int!
-  """The whole schema as @tessera/core's SchemaSnapshot."""
+  """The whole schema as @tessera-cms/core's SchemaSnapshot."""
   snapshot: JSON!
   models: [Model!]!
   enumerations: [Enumeration!]!
@@ -636,7 +636,7 @@ const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const opsOf = (ops: unknown) => {
   const value = plain(ops);
   if (!validate(v.array(schemaOpV), value)) {
-    throw apiError("BAD_REQUEST", "ops must be schema ops (see @tessera/core SchemaOp)");
+    throw apiError("BAD_REQUEST", "ops must be schema ops (see @tessera-cms/core SchemaOp)");
   }
   return value;
 };

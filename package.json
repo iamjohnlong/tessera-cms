@@ -20,11 +20,11 @@
     "test": "turbo run test",
     "codegen": "turbo run codegen",
     "lint": "biome check .",
-    "ai:key": "pnpm --filter @tessera/backend ai:key",
+    "ai:key": "pnpm --filter @tessera-cms/backend ai:key",
     "deploy:cloud": "node scripts/deploy/deploy.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "turbo run build --filter=@tessera/core --filter=@tessera/client --filter=@tessera/management --filter=@tessera/cli --filter=@tessera/app-sdk --filter=@tessera/visual-editing && changeset publish"
+    "release": "turbo run build --filter=@tessera-cms/core --filter=@tessera-cms/client --filter=@tessera-cms/management --filter=@tessera-cms/cli --filter=@tessera-cms/app-sdk --filter=@tessera-cms/visual-editing && changeset publish"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

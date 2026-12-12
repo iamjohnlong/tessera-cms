@@ -8,8 +8,8 @@ import {
   pairsOfOwner,
   type SchemaSnapshot,
   toFieldApiId,
-} from "@tessera/core";
-import { Badge, SelectField, SwitchField, TextField } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Badge, SelectField, SwitchField, TextField } from "@tessera-cms/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

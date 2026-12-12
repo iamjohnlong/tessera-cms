@@ -1,4 +1,4 @@
-import type { SchemaOp, SchemaSnapshot } from "@tessera/core";
+import type { SchemaOp, SchemaSnapshot } from "@tessera-cms/core";
 import { call, fetchText, post, type Remote } from "./http";
 
 export interface RemoteSchema {

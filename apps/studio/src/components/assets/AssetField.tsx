@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery } from "@tessera-cms/convex-solid";
 import {
   type AssetKind,
   type AssetRules,
@@ -8,8 +8,8 @@ import {
   describeAssetRules,
   type FieldDef,
   mimeAllowed,
-} from "@tessera/core";
-import { Button, Icon, IconButton, Skeleton } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Button, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

@@ -1,4 +1,4 @@
-import { verifyWebhook } from "@tessera/client";
+import { verifyWebhook } from "@tessera-cms/client";
 import { revalidateTag } from "next/cache";
 
 /**

@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/client",
+  "name": "@tessera-cms/client",
   "version": "0.0.0",
   "description": "Typed GraphQL client for the Tessera Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
   "keywords": [
@@ -62,7 +62,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tessera/core": "workspace:*"
+    "@tessera-cms/core": "workspace:*"
   },
   "peerDependencies": {
     "@solidjs/web": ">=2.0.0",

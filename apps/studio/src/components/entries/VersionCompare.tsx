@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   describeValue,
   diffEntryData,
@@ -7,8 +7,8 @@ import {
   type FieldDef,
   type ModelDef,
   type TextSegment,
-} from "@tessera/core";
-import { Badge, Button, Icon, relativeTime, SelectField, Skeleton } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Badge, Button, Icon, relativeTime, SelectField, Skeleton } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

@@ -1,4 +1,4 @@
-import { Icon, type IconName } from "@tessera/ui";
+import { Icon, type IconName } from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Show } from "solid-js";

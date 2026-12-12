@@ -1,4 +1,4 @@
-import type { FieldDef, FieldType, ModelDef, SchemaSnapshot } from "@tessera/core";
+import type { FieldDef, FieldType, ModelDef, SchemaSnapshot } from "@tessera-cms/core";
 import type { BundleAsset, BundleEntry, BundleLocale } from "./bundle";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import {

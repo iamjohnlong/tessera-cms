@@ -1,4 +1,4 @@
-import type { Permission } from "@tessera/core";
+import type { Permission } from "@tessera-cms/core";
 import { type FetchedResponse, type Outbound, RemoteFetchError, safeFetch } from "./remoteFetch";
 
 /**

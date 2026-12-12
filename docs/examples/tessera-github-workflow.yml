@@ -1,7 +1,7 @@
 # Example: copy to .github/workflows/tessera.yml in the repository that holds tessera.config.ts
 # and migrations/, copy Tessera's .github/actions/tessera folder next to it, and add the secrets
 # TESSERA_URL and TESSERA_TOKEN (Settings → Secrets and variables → Actions). The repository
-# needs @tessera/cli as a dev dependency (the action runs `npx --no-install tessera`).
+# needs @tessera-cms/cli as a dev dependency (the action runs `npx --no-install tessera`).
 # See docs/MIGRATIONS.md.
 #
 # Pull requests that touch the config or the migrations get the plan as a comment (one comment,

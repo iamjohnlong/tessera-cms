@@ -1,4 +1,4 @@
-import { clean } from "@tessera/visual-editing/stega";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Blocks } from "~/components/Blocks";

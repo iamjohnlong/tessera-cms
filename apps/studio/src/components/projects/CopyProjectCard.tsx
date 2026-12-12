@@ -1,7 +1,15 @@
 import { useNavigate } from "@tanstack/solid-router";
-import { useConvexMutation } from "@tessera/convex-solid";
-import { slugify } from "@tessera/core";
-import { Button, Card, FormDrawer, Icon, SwitchField, TextAreaField, TextField } from "@tessera/ui";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { slugify } from "@tessera-cms/core";
+import {
+  Button,
+  Card,
+  FormDrawer,
+  Icon,
+  SwitchField,
+  TextAreaField,
+  TextField,
+} from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,

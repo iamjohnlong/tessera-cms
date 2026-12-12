@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Any published Page by slug, rendered from its blocks. */
-import { clean } from "@tessera/visual-editing/stega";
+import { clean } from "@tessera-cms/visual-editing/stega";
 
 const route = useRoute();
 const locale = useLocale();

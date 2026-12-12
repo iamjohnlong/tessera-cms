@@ -1,6 +1,6 @@
-import type { ResultOf } from "@tessera/client";
-import { type ComponentProps, type EntryProps, RichText } from "@tessera/client/react";
-import { clean } from "@tessera/visual-editing/stega";
+import type { ResultOf } from "@tessera-cms/client";
+import { type ComponentProps, type EntryProps, RichText } from "@tessera-cms/client/react";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";

@@ -1,4 +1,4 @@
-import { migrationFills, type SchemaOp, type SchemaSnapshot } from "@tessera/core";
+import { migrationFills, type SchemaOp, type SchemaSnapshot } from "@tessera-cms/core";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";

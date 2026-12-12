@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyOps, EMPTY_SNAPSHOT, referencePairs } from "@tessera/core";
+import { applyOps, EMPTY_SNAPSHOT, referencePairs } from "@tessera-cms/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot, field } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";

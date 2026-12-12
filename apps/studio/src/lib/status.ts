@@ -1,4 +1,4 @@
-import type { EntryStatus } from "@tessera/ui";
+import type { EntryStatus } from "@tessera-cms/ui";
 
 /**
  * An entry's one status: never published is a draft; published with a draft whose content

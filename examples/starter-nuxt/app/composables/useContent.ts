@@ -4,7 +4,7 @@ import {
   type ResultOf,
   type TesseraClient,
   type VariablesOf,
-} from "@tessera/client";
+} from "@tessera-cms/client";
 import { QUERIES, type QueryName } from "#shared/queries";
 
 /** One WebSocket per token for the whole page. */

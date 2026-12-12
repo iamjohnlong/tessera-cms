@@ -4,7 +4,7 @@ import {
   type FieldDef,
   isExternalReferenceValue,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { QueryScope } from "./contentQuery";

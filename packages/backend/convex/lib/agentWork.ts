@@ -14,7 +14,7 @@ import {
   type RichTextNode,
   richTextToPlainText,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { segmentsOf, type TextToTranslate, translatedValue } from "../translate";
 import { agentFields, componentOf, writable } from "./agentPresets";
 import type { AgentPreset, AgentSettings, SuggestionItem } from "./agentsSchema";

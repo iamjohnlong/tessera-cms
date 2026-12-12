@@ -1,4 +1,4 @@
-import type { ContentRule, FieldAccess } from "@tessera/core";
+import type { ContentRule, FieldAccess } from "@tessera-cms/core";
 import { call, type Remote } from "./http";
 
 /** Settings sections config as code manages, in the order changes are applied. */

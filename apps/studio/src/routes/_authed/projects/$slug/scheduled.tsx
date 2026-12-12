@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery } from "@tessera-cms/convex-solid";
 import {
   Button,
   Card,
@@ -10,7 +10,7 @@ import {
   ListSkeleton,
   Page,
   PageHeader,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,

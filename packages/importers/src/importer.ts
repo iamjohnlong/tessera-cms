@@ -4,7 +4,7 @@ import {
   EMPTY_SNAPSHOT,
   type FieldDef,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   type Bundle,
   type BundleAsset,

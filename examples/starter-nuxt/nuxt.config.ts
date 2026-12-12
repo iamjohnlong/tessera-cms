@@ -6,9 +6,9 @@ export default defineNuxtConfig({
   css: ["~/assets/app.css"],
   vite: { plugins: [tailwindcss()] },
   // The workspace packages ship TypeScript source.
-  build: { transpile: ["@tessera/client", "@tessera/core", "@tessera/visual-editing"] },
+  build: { transpile: ["@tessera-cms/client", "@tessera-cms/core", "@tessera-cms/visual-editing"] },
   // `/` is the default locale's home. Nitro's default target (es2019) predates the BigInt
-  // literals in @tessera/core.
+  // literals in @tessera-cms/core.
   routeRules: { "/": { redirect: { to: "/en", statusCode: 307 } } },
   nitro: { esbuild: { options: { target: "es2022" } } },
   runtimeConfig: {

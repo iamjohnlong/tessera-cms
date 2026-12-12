@@ -1,5 +1,5 @@
-import { useConvexMutation } from "@tessera/convex-solid";
-import { Button, DateTimeField, MultiSelectField, SelectField } from "@tessera/ui";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { Button, DateTimeField, MultiSelectField, SelectField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

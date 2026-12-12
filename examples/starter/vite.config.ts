@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   // The workspace packages ship TypeScript source: compile them during server rendering
   // instead of letting Node load them as external modules.
-  ssr: { noExternal: [/^@tessera\//] },
+  ssr: { noExternal: [/^@tessera-cms\//] },
   // The Solid plugin must come after Start's.
   plugins: [tailwindcss(), tanstackStart(), viteSolid({ ssr: true })],
 });

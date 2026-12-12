@@ -1,4 +1,4 @@
-import { createHttpClient } from "@tessera/client";
+import { createHttpClient } from "@tessera-cms/client";
 import { localPath, PREVIEW_COOKIE } from "#shared/site";
 
 /**

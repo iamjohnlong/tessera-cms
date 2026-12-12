@@ -3,8 +3,8 @@ import { foldAll, unfoldAll } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, EmptyState, Icon, IconButton, type IconName, Kbd } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Badge, EmptyState, Icon, IconButton, type IconName, Kbd } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,

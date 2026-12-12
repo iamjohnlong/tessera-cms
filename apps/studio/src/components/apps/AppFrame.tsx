@@ -5,11 +5,11 @@ import {
   type Host,
   HostError,
   type HostHandlers,
-} from "@tessera/app-sdk/host";
-import { type AppLocation, locationUrl } from "@tessera/app-sdk/manifest";
-import type { AppContext, JsonObject, JsonValue } from "@tessera/app-sdk/protocol";
-import { useConvexMutation } from "@tessera/convex-solid";
-import { Icon } from "@tessera/ui";
+} from "@tessera-cms/app-sdk/host";
+import { type AppLocation, locationUrl } from "@tessera-cms/app-sdk/manifest";
+import type { AppContext, JsonObject, JsonValue } from "@tessera-cms/app-sdk/protocol";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { Icon } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "~/i18n";
@@ -43,7 +43,7 @@ const sessions = new Map<string, Promise<{ token: string; expiresAt: number }>>(
 
 /**
  * One app frame (docs/APPS.md): a sandboxed iframe on the app's origin, the handshake, and every
- * request the app makes, checked by `@tessera/app-sdk/host` (method, params and scopes) before
+ * request the app makes, checked by `@tessera-cms/app-sdk/host` (method, params and scopes) before
  * a handler runs. Toasts, dialogs, pickers, navigation and API sessions work everywhere;
  * `handlers` adds what the location offers (a field's value, the open entry…). `watch` pushes
  * changes to the app as events.

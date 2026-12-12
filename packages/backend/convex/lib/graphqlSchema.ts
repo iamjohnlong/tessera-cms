@@ -22,7 +22,7 @@ import {
   richTextToPlainText,
   type SchemaSnapshot,
   variantFields,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   type DocumentNode,
   GraphQLBoolean,

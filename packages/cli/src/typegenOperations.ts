@@ -436,7 +436,7 @@ const documents: { [source: string]: TypedDocumentString<unknown, never> } = {${
 /** The document class operations are typed with; it comes before the documents in the file. */
 export const TYPED_DOCUMENT_CLASS = `/**
  * A GraphQL document carrying its result and variables types (\`__apiType\`, as graphql-codegen's
- * TypedDocumentString). It's a String, so any GraphQL client can send it; \`@tessera/client\`
+ * TypedDocumentString). It's a String, so any GraphQL client can send it; \`@tessera-cms/client\`
  * infers \`request\`'s and \`subscribe\`'s data and variables from it.
  */
 export class TypedDocumentString<TResult, TVariables> extends String {

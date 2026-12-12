@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/solid-router";
-import { clean } from "@tessera/visual-editing/stega";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import { Show } from "solid-js";
 import { Blocks } from "~/components/Blocks";
 import { PAGE } from "~/lib/queries";

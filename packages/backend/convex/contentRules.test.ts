@@ -1,4 +1,4 @@
-import type { ContentRule, FieldAccess } from "@tessera/core";
+import type { ContentRule, FieldAccess } from "@tessera-cms/core";
 import { ConvexError } from "convex/values";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {

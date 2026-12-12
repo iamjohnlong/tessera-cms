@@ -1,4 +1,4 @@
-import { accentCss } from "@tessera/core";
+import { accentCss } from "@tessera-cms/core";
 import { createSignal } from "solid-js";
 
 /**

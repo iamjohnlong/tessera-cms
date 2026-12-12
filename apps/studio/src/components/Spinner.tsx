@@ -1,4 +1,4 @@
-import { Page, Skeleton } from "@tessera/ui";
+import { Page, Skeleton } from "@tessera-cms/ui";
 import { For } from "solid-js";
 import { t } from "~/i18n";
 

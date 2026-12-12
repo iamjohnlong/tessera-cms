@@ -1,5 +1,5 @@
-import type { ModelDef } from "@tessera/core";
-import { IconButton } from "@tessera/ui";
+import type { ModelDef } from "@tessera-cms/core";
+import { IconButton } from "@tessera-cms/ui";
 import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle } from "@ui-sdk/solid/drawer";
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";

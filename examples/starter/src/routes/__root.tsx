@@ -7,8 +7,8 @@ import {
   retainSearchParams,
   Scripts,
 } from "@tanstack/solid-router";
-import { enableVisualEditing } from "@tessera/visual-editing";
-import { clean } from "@tessera/visual-editing/stega";
+import { enableVisualEditing } from "@tessera-cms/visual-editing";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import { createEffect, For, Show } from "solid-js";
 import { z } from "zod";
 import { CtaLink } from "~/components/Blocks";

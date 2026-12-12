@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery } from "@tessera-cms/convex-solid";
 import {
   COMPONENT_EMBED_TYPES,
   componentItemOf,
@@ -8,8 +8,8 @@ import {
   isDeepEqual,
   isSafeLinkHref,
   type ModelDef,
-} from "@tessera/core";
-import { Button, Icon, TextField } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Button, Icon, TextField } from "@tessera-cms/ui";
 import { type AnyExtension, Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";

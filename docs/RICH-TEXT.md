@@ -35,10 +35,10 @@ The toolbar and the `/` menu insert assets (from the library, or uploaded) and c
 
 ## Rendering on a site
 
-`@tessera/client` renders rich text to HTML (`richTextToHtml(json, { assets, renderComponent, renderAsset, renderEmbed })`) and Markdown, and has React and Solid components that take the field as queried and override any node, mark or embed:
+`@tessera-cms/client` renders rich text to HTML (`richTextToHtml(json, { assets, renderComponent, renderAsset, renderEmbed })`) and Markdown, and has React and Solid components that take the field as queried and override any node, mark or embed:
 
 ```tsx
-import { RichText } from "@tessera/client/solid"; // or "@tessera/client/react" (className)
+import { RichText } from "@tessera-cms/client/solid"; // or "@tessera-cms/client/react" (className)
 
 <RichText
   class="prose"
@@ -53,7 +53,7 @@ import { RichText } from "@tessera/client/solid"; // or "@tessera/client/react" 
 
 Renderers are typed from the query: `components.Callout` gets the `Callout` item the query selected. React, `solid-js`, `@solidjs/web` and Vue are optional peer dependencies. The starter (`examples/starter`) renders post bodies this way.
 
-**Vue** has the same component in `@tessera/client/vue`. A renderer is a function returning vnodes, or an SFC that declares the props it takes (`item` and `inline` for a component, `entry` for an entry, `asset`, `alt` and `caption` for an asset):
+**Vue** has the same component in `@tessera-cms/client/vue`. A renderer is a function returning vnodes, or an SFC that declares the props it takes (`item` and `inline` for a component, `entry` for an entry, `asset`, `alt` and `caption` for an asset):
 
 ```vue
 <RichText class="prose" :content="post.body" :renderers="{ entry: AuthorCard, components: { Callout } }" />

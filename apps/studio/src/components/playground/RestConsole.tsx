@@ -1,6 +1,6 @@
 import { json } from "@codemirror/lang-json";
 import type { Extension } from "@codemirror/state";
-import { Button, Icon, IconButton } from "@tessera/ui";
+import { Button, Icon, IconButton } from "@tessera-cms/ui";
 import {
   Autocomplete,
   AutocompleteContent,

@@ -1,14 +1,14 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   defaultViewConfig,
   FILTER_OPS,
   isDeepEqual,
   type ModelDef,
   type ViewConfig,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   Button,
   Card,
@@ -19,7 +19,7 @@ import {
   Skeleton,
   TextField,
   Toolbar,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { Button, Icon, IconButton } from "@tessera/ui";
+import { Button, Icon, IconButton } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";

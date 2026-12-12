@@ -13,7 +13,7 @@ import {
   type Remote,
   rollbackAlias,
   schemaDiff,
-} from "@tessera/management";
+} from "@tessera-cms/management";
 import { remoteOf } from "./transfer";
 
 /**

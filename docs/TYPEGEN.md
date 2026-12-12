@@ -19,7 +19,7 @@ export TESSERA_TOKEN=tsr_…
 Then say where your queries are, in the `typegen` section of `tessera.config.ts` (a config with only this section is fine; `plan` and `apply` ignore it, and `pull --force` keeps it):
 
 ```ts
-import { defineConfig } from "@tessera/cli";
+import { defineConfig } from "@tessera-cms/cli";
 
 export default defineConfig({
   typegen: {
@@ -54,7 +54,7 @@ Paths in the config are relative to the config file. The generated file starts w
 Write each query with `graphql()` from the generated file. Typegen finds the calls, checks them, and adds an overload for each one's exact text, so the call returns a document typed with its result and variables:
 
 ```ts
-import { createClient } from "@tessera/client";
+import { createClient } from "@tessera-cms/client";
 import { graphql } from "./lib/tessera.gen";
 
 const POST = graphql(`query Post($slug: String!, $locales: [Locale!]) {
@@ -76,7 +76,7 @@ tessera.subscribe(POST, { slug: "hello" }, (data) => render(data.post));
 - **Unions** (`... on Hero`) become a union of one object type per possible type, discriminated by `__typename` when you select it. **Aliases** name the property. Fields under `@include` or `@skip` are optional.
 - **Nullability** follows the schema. Entry fields are nullable, since drafts may lack required values, so handle `null` even for required fields. List fields are nullable lists of non-null items.
 - A query typegen hasn't seen yet, for example one you just edited, returns an untyped document (`unknown` data) until you run typegen again.
-- The documents are `TypedDocumentString` objects: strings that carry `__apiType`, like graphql-codegen's, so other GraphQL clients (urql, graphql-request) accept them too. `ResultOf<typeof POST>` and `VariablesOf<typeof POST>` from `@tessera/client` name their types.
+- The documents are `TypedDocumentString` objects: strings that carry `__apiType`, like graphql-codegen's, so other GraphQL clients (urql, graphql-request) accept them too. `ResultOf<typeof POST>` and `VariablesOf<typeof POST>` from `@tessera-cms/client` name their types.
 
 Each operation needs a name, and names must be unique, as must fragment names: typegen names the types after them.
 
@@ -107,7 +107,7 @@ typegen: {
 For each model the file has an entry type as the REST API returns it, with its fields under `fields`:
 
 ```ts
-import { createRestClient } from "@tessera/client";
+import { createRestClient } from "@tessera-cms/client";
 import type { Post, RestCollections } from "./lib/tessera.gen";
 
 const rest = createRestClient<RestCollections>({
@@ -136,4 +136,4 @@ TESSERA_URL=… TESSERA_TOKEN=… tessera typegen --check
 
 It exits with 1 when the queries or the schema changed since the file was generated. Without a token in CI, keep the schema in the repository (`typegen.schema`, refreshed from `/graphql/schema.graphql`) and the models in `tessera.config.ts`.
 
-[`examples/starter`](../examples/starter) uses typegen for all its queries: `pnpm --filter @tessera/example-starter typegen`.
+[`examples/starter`](../examples/starter) uses typegen for all its queries: `pnpm --filter @tessera-cms/example-starter typegen`.

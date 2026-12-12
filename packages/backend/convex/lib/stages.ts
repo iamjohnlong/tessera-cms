@@ -1,4 +1,4 @@
-import { canPublishToStage, DRAFT_STAGE, STAGE_API_ID_PATTERN } from "@tessera/core";
+import { canPublishToStage, DRAFT_STAGE, STAGE_API_ID_PATTERN } from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getInstanceRole } from "./access";

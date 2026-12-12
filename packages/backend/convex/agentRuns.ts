@@ -8,7 +8,7 @@ import {
   type SchemaSnapshot,
   TERM_WITHIN_PREFIX,
   validateEntryData,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";

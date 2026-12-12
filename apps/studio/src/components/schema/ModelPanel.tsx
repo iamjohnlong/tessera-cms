@@ -8,8 +8,16 @@ import {
   newId,
   pluralize,
   toModelApiId,
-} from "@tessera/core";
-import { Badge, Card, EmptyState, Icon, SelectField, SwitchField, TextField } from "@tessera/ui";
+} from "@tessera-cms/core";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  Icon,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";

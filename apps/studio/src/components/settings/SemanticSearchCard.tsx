@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   Badge,
   Button,
@@ -10,7 +10,7 @@ import {
   RelativeTime,
   SwitchField,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import { createSignal, Errored, For, Loading, Match, Show, Switch } from "solid-js";
 import { locale, t } from "~/i18n";

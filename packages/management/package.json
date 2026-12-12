@@ -1,5 +1,5 @@
 {
-  "name": "@tessera/management",
+  "name": "@tessera-cms/management",
   "version": "0.0.0",
   "description": "Typed client for the Tessera Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
   "keywords": [
@@ -46,7 +46,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tessera/core": "workspace:*"
+    "@tessera-cms/core": "workspace:*"
   },
   "peerDependencies": {
     "convex": "catalog:peers"

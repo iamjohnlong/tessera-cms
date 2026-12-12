@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
-import { RichText } from "@tessera/client/solid";
-import { clean } from "@tessera/visual-editing/stega";
+import { RichText } from "@tessera-cms/client/solid";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import { For, Show } from "solid-js";
 import { CoverImage } from "~/components/CoverImage";
 import { POST } from "~/lib/queries";

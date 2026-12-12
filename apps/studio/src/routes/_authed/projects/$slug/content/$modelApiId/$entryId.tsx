@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import type { ModelDef } from "@tessera/core";
-import { Button, Icon } from "@tessera/ui";
+import type { ModelDef } from "@tessera-cms/core";
+import { Button, Icon } from "@tessera-cms/ui";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import { FieldCommentButton } from "~/components/entries/CommentsPanel";

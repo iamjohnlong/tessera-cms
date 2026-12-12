@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction } from "@tessera/convex-solid";
+import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
 import {
   applyEntryBrandFix,
   type BrandFix,
@@ -17,8 +17,8 @@ import {
   type ModelDef,
   plainBrandText,
   resolveBrandKit,
-} from "@tessera/core";
-import { Badge, Button, Card, Icon } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Badge, Button, Card, Icon } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
 import {
   type Accessor,

@@ -1,5 +1,5 @@
 import { TESSERA_URL } from "astro:env/server";
-import { createHttpClient } from "@tessera/client";
+import { createHttpClient } from "@tessera-cms/client";
 import type { APIRoute } from "astro";
 import { localPath, PREVIEW_COOKIE } from "~/lib/site";
 

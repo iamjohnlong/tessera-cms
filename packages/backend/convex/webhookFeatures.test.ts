@@ -1,4 +1,4 @@
-import { signWebhook, WEBHOOK_PRESETS } from "@tessera/core";
+import { signWebhook, WEBHOOK_PRESETS } from "@tessera-cms/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type Backend,

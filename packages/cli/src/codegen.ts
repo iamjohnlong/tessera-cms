@@ -7,7 +7,7 @@ import {
   pluralize,
   type SchemaSnapshot,
   slugTemplateToApiIds,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type {
   ConditionInput,
   ConditionRuleInput,
@@ -67,7 +67,7 @@ export function printConfig(
           .join("\n")}\n}`;
   return [
     "// Schema and settings as code: `tessera plan` shows what `tessera apply` would change.",
-    'import { defineConfig } from "@tessera/cli";',
+    'import { defineConfig } from "@tessera-cms/cli";',
     ...(kept.statements.length > 0 ? ["", ...kept.statements] : []),
     "",
     `export default defineConfig(${body});`,

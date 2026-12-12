@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import type { AssetKind } from "@tessera/core";
+import type { AssetKind } from "@tessera-cms/core";
 import type { FunctionReturnType } from "convex/server";
 import { Show } from "solid-js";
 import { t } from "~/i18n";

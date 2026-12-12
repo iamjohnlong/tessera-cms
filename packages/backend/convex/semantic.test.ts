@@ -1,4 +1,4 @@
-import type { ContentRule } from "@tessera/core";
+import type { ContentRule } from "@tessera-cms/core";
 import { MockEmbeddingModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

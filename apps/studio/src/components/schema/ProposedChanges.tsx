@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { applyOps, describeOp, SchemaError, type SchemaSnapshot } from "@tessera/core";
-import { Badge, Button, Icon } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { applyOps, describeOp, SchemaError, type SchemaSnapshot } from "@tessera-cms/core";
+import { Badge, Button, Icon } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

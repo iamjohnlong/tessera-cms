@@ -4,7 +4,7 @@ import {
   isDestructiveOp,
   type SchemaOp,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 
 export interface Plan {
   ops: SchemaOp[];

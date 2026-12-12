@@ -1,5 +1,5 @@
-import type { FieldDef } from "@tessera/core";
-import { slugify } from "@tessera/core";
+import type { FieldDef } from "@tessera-cms/core";
+import { slugify } from "@tessera-cms/core";
 import { isRecord } from "./guards";
 
 /**

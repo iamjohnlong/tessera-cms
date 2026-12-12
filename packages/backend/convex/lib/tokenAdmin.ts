@@ -4,7 +4,7 @@ import {
   normalizeIpAllowlist,
   PERMISSIONS,
   type Permission,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { generateSecret, hashToken, TOKEN_LOOKUP_LENGTH, TOKEN_PREFIX } from "./apiTokens";

@@ -1,11 +1,11 @@
-# @tessera/client
+# @tessera-cms/client
 
-The client for [Tessera](https://tessera.example.com)'s Content API: GraphQL over HTTP or live over Convex (results update when content is published), a REST client, typed documents from `tessera typegen`, webhook signature checks, and rich text rendering to HTML, Markdown and plain text, with React (`@tessera/client/react`), Solid (`@tessera/client/solid`) and Vue (`@tessera/client/vue`) components.
+The client for [Tessera](https://tessera.example.com)'s Content API: GraphQL over HTTP or live over Convex (results update when content is published), a REST client, typed documents from `tessera typegen`, webhook signature checks, and rich text rendering to HTML, Markdown and plain text, with React (`@tessera-cms/client/react`), Solid (`@tessera-cms/client/solid`) and Vue (`@tessera-cms/client/vue`) components.
 
 ## Install
 
 ```sh
-npm install @tessera/client convex
+npm install @tessera-cms/client convex
 ```
 
 `convex` is a peer dependency (`^1.51.1`), so the client shares your app's copy. React, Solid and Vue are optional peer dependencies: install the one whose entry point you import.
@@ -13,7 +13,7 @@ npm install @tessera/client convex
 ## Usage
 
 ```ts
-import { createClient, richTextToHtml } from "@tessera/client";
+import { createClient, richTextToHtml } from "@tessera-cms/client";
 
 const tessera = createClient({ url: "https://happy-otter-123.convex.cloud", token });
 

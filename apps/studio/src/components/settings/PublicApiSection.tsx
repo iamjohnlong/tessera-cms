@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Card, CheckboxControl, EmptyState, Icon, tableClasses } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Badge, Card, CheckboxControl, EmptyState, Icon, tableClasses } from "@tessera-cms/ui";
 import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
 import { toast } from "@ui-sdk/solid/toast";
 import { For, Loading, Show } from "solid-js";

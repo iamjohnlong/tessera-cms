@@ -1,4 +1,4 @@
-import { newId, STAGE_API_ID_PATTERN } from "@tessera/core";
+import { newId, STAGE_API_ID_PATTERN } from "@tessera-cms/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";

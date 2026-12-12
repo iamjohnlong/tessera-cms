@@ -1,5 +1,5 @@
-import type { FieldGroupKind, FieldType, ModelKind } from "@tessera/core";
-import type { IconName } from "@tessera/ui";
+import type { FieldGroupKind, FieldType, ModelKind } from "@tessera-cms/core";
+import type { IconName } from "@tessera-cms/ui";
 import { t } from "~/i18n";
 
 export const KIND_LABELS: Record<ModelKind, string> = {

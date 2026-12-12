@@ -1,5 +1,5 @@
-import type { DialogSize } from "@tessera/app-sdk/protocol";
-import { IconButton } from "@tessera/ui";
+import type { DialogSize } from "@tessera-cms/app-sdk/protocol";
+import { IconButton } from "@tessera-cms/ui";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/solid/dialog";
 import { For, Show } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";

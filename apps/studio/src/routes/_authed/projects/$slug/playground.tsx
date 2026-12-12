@@ -3,8 +3,8 @@ import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, Icon, IconButton, PageHeader, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Badge, Button, Icon, IconButton, PageHeader, Skeleton } from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/solid/resizable";
 import {
@@ -672,14 +672,14 @@ function PlaygroundPage() {
                     onSelect={() =>
                       copy(
                         clientCodeOf(requestInput(), CONVEX_URL ?? ""),
-                        "@tessera/client code copied",
+                        "@tessera-cms/client code copied",
                       )
                     }
                   >
                     <MenuItemIcon>
                       <Icon name="box" class="size-4" />
                     </MenuItemIcon>
-                    @tessera/client
+                    @tessera-cms/client
                   </MenuItem>
                 </Show>
               </MenuContent>

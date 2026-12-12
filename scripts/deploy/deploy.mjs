@@ -221,7 +221,7 @@ if (hostKey === "vercel") {
       ...NETLIFY,
       "deploy",
       "--filter",
-      "@tessera/studio",
+      "@tessera-cms/studio",
       "--prod",
       "--no-build",
       "--dir",

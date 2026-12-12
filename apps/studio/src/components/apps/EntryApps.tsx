@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web";
-import { HostError, type HostHandlers } from "@tessera/app-sdk/host";
-import type { AppContext, JsonObject, JsonValue } from "@tessera/app-sdk/protocol";
-import type { FieldDef, ModelDef } from "@tessera/core";
-import { Card, Icon } from "@tessera/ui";
+import { HostError, type HostHandlers } from "@tessera-cms/app-sdk/host";
+import type { AppContext, JsonObject, JsonValue } from "@tessera-cms/app-sdk/protocol";
+import type { FieldDef, ModelDef } from "@tessera-cms/core";
+import { Card, Icon } from "@tessera-cms/ui";
 import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
 import { createContext, createMemo, For, Show, useContext } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";

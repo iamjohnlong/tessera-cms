@@ -1,4 +1,4 @@
-import { type ModelDef, type StoredData, variantFields } from "@tessera/core";
+import { type ModelDef, type StoredData, variantFields } from "@tessera-cms/core";
 import { getConvexSize, type Value } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

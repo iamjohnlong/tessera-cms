@@ -1,4 +1,4 @@
-import { assetKindV } from "@tessera/core";
+import { assetKindV } from "@tessera-cms/core";
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 

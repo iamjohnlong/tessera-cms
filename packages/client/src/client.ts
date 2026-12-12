@@ -150,7 +150,7 @@ export interface TesseraClientOptions {
   token: string;
   /**
    * Visual editing (docs/VISUAL-EDITING.md): text fields of draft reads carry stega, so
-   * `@tessera/visual-editing` can link them to the Studio. Set it for preview tokens only;
+   * `@tessera-cms/visual-editing` can link them to the Studio. Set it for preview tokens only;
    * published reads are never encoded.
    */
   stega?: boolean;

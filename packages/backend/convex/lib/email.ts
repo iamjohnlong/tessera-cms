@@ -1,5 +1,5 @@
 import { Resend } from "@convex-dev/resend";
-import { accentTheme } from "@tessera/core";
+import { accentTheme } from "@tessera-cms/core";
 import { type Infer, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { components, internal } from "../_generated/api";

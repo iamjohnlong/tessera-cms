@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   type BannedTerm,
   type BrandChecks,
@@ -10,7 +10,7 @@ import {
   createBrandLinter,
   isDeepEqual,
   type PreferredTerm,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   Button,
   Card,
@@ -23,7 +23,7 @@ import {
   TextAreaField,
   TextField,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Textarea } from "@ui-sdk/solid/textarea";

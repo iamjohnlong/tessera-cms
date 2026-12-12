@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, Icon, SelectField, Skeleton } from "@tessera/ui";
+import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Badge, Button, Icon, SelectField, Skeleton } from "@tessera-cms/ui";
 import { Field, FieldLabel } from "@ui-sdk/solid/field";
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/solid/radio";
 import {

@@ -11,7 +11,7 @@ import {
   modelKindV,
   schemaOpV,
   viewConfigV,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { agentTables } from "./lib/agentsSchema";
@@ -671,7 +671,7 @@ export default defineSchema({
      */
     appInstallationId: v.optional(v.id("appInstallations")),
     /**
-     * SEC-05: the addresses and CIDR ranges (IPv4 and IPv6, normalized by `@tessera/core`
+     * SEC-05: the addresses and CIDR ranges (IPv4 and IPv6, normalized by `@tessera-cms/core`
      * ipAllowlist) the token may be used from; absent or empty: anywhere. Checked by every HTTP
      * entry point that takes a token (lib/tokenIp.ts).
      */
@@ -689,7 +689,7 @@ export default defineSchema({
     .index("by_created_by", ["createdBy"])
     .index("by_oauth_user", ["oauth.userId"]),
 
-  /** Where a frontend shows a model's entries; see `@tessera/core` previewUrl. */
+  /** Where a frontend shows a model's entries; see `@tessera-cms/core` previewUrl. */
   previewUrls: defineTable({
     projectId: v.id("projects"),
     environmentId: v.id("environments"),
@@ -889,7 +889,7 @@ export default defineSchema({
     startsAt: v.number(),
     /** Absent: until someone ends it. */
     endsAt: v.optional(v.number()),
-    /** What's blocked: `FREEZE_ACTIONS` from `@tessera/core`. */
+    /** What's blocked: `FREEZE_ACTIONS` from `@tessera-cms/core`. */
     actions: v.array(v.string()),
     /** Stable model ids; empty: every model. */
     modelIds: v.array(v.string()),

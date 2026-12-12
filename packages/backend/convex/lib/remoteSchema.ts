@@ -1,4 +1,4 @@
-import { remoteRequestV } from "@tessera/core";
+import { remoteRequestV } from "@tessera-cms/core";
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 

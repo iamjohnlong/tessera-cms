@@ -28,7 +28,7 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
 /**
  * Entry points of the GraphQL Content API. They share one executor:
  * - `execute` serves the HTTP endpoint (`/graphql`) for an API token;
- * - `live` is the same request as a Convex query, so `@tessera/client` can subscribe to it and
+ * - `live` is the same request as a Convex query, so `@tessera-cms/client` can subscribe to it and
  *   get a new result whenever the content it read changes;
  * - `executeMutation` serves the same endpoint for a mutation, as a Convex mutation; the
  *   request runs in `mutateAtomically`, so a failed mutation field saves nothing;

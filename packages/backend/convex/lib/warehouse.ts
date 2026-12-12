@@ -1,4 +1,4 @@
-import { type ModelDef, mergeLocalized, type SchemaSnapshot, toApi } from "@tessera/core";
+import { type ModelDef, mergeLocalized, type SchemaSnapshot, toApi } from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { NEUTRAL_LOCALE } from "./entryStore";

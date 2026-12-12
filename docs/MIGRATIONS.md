@@ -6,7 +6,7 @@
 
 ```ts
 // migrations/2026-12-add-reading-time.ts
-import { defineMigration } from "@tessera/cli";
+import { defineMigration } from "@tessera-cms/cli";
 
 export default defineMigration({
   name: "2026-12-add-reading-time", // default: the file name
@@ -29,7 +29,7 @@ export default defineMigration({
 For more than one model, or to create entries, export `run` instead and use the helpers:
 
 ```ts
-import { defineMigration } from "@tessera/cli";
+import { defineMigration } from "@tessera-cms/cli";
 
 export default defineMigration({
   name: "2026-12-default-author",
@@ -73,7 +73,7 @@ tessera migrate --status               # what ran in this environment
 | `working-directory` | `.`                        | Where the config and migrations are.                                                              |
 | `config`            | `tessera.config.ts`        |                                                                                                   |
 | `migrations`        | `migrations`               | Files or a folder for `migrate`; nothing to run when it doesn't exist.                            |
-| `cli`               | `npx --no-install tessera` | How to run the CLI (add `@tessera/cli` as a dev dependency).                                      |
+| `cli`               | `npx --no-install tessera` | How to run the CLI (add `@tessera-cms/cli` as a dev dependency).                                  |
 | `comment`           | `true`                     | `plan` on a pull request posts the plan as a comment, and updates that one comment on every push. |
 
 [examples/tessera-github-workflow.yml](./examples/tessera-github-workflow.yml) is a complete workflow: plan on pull requests that touch the config or the migrations, apply and migrate on pushes to `main`. Merging is the confirmation, so `apply` runs with `--yes`; a GitHub environment with required reviewers can gate production. Give the plan job `pull-requests: write` for the comment.

@@ -1,4 +1,4 @@
-import { ITEM_ID_PATTERN } from "@tessera/core";
+import { ITEM_ID_PATTERN } from "@tessera-cms/core";
 import type { BundleAsset, BundleEntry } from "./bundle";
 import { isRecord, stringOf } from "./guards";
 import {

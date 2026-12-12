@@ -1,4 +1,4 @@
-import { DRAFT_STAGE, STAGE_API_ID_PATTERN, STAGE_COLOR_PATTERN } from "@tessera/core";
+import { DRAFT_STAGE, STAGE_API_ID_PATTERN, STAGE_COLOR_PATTERN } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";

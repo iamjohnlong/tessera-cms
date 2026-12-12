@@ -1,7 +1,7 @@
 import { syncExtension } from "@convex-dev/prosemirror-sync/tiptap/core";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvex, useConvexMutation } from "@tessera/convex-solid";
-import type { FieldDef } from "@tessera/core";
+import { convexQuery, useConvex, useConvexMutation } from "@tessera-cms/convex-solid";
+import type { FieldDef } from "@tessera-cms/core";
 import { type AnyExtension, type Editor, Extension, type JSONContent } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";

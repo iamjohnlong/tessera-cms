@@ -4,8 +4,8 @@ import {
   APP_SCOPE_INFO,
   type AppConfigField,
   type AppManifest,
-} from "@tessera/app-sdk/manifest";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera/convex-solid";
+} from "@tessera-cms/app-sdk/manifest";
+import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   Badge,
   Button,
@@ -21,7 +21,7 @@ import {
   TextAreaField,
   TextField,
   tableClasses,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";

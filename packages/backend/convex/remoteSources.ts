@@ -7,7 +7,7 @@ import {
   renderTemplate,
   requestProblems,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { type Infer, v } from "convex/values";
 import { getIntrospectionQuery, type IntrospectionQuery } from "graphql";
 import { internal } from "./_generated/api";

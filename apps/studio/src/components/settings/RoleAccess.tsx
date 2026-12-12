@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   CONDITION_FIELD_TYPES,
   CONTENT_ACTION_INFO,
@@ -11,7 +11,7 @@ import {
   type FieldAccessLevel,
   type FieldDef,
   STAGED_ACTIONS,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import {
   Button,
   Icon,
@@ -20,7 +20,7 @@ import {
   NumberField,
   SelectField,
   TextField,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,

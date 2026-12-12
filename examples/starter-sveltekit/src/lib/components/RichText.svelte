@@ -1,10 +1,10 @@
 <script lang="ts" generics="TEntry extends { id: string }, TComponent extends RichTextComponentData">
 /**
- * Rich text (docs/RICH-TEXT.md) from `richTextTree` of `@tessera/client`: the same elements
+ * Rich text (docs/RICH-TEXT.md) from `richTextTree` of `@tessera-cms/client`: the same elements
  * and safety rules as its HTML renderer, as data. Assets come as figures; embedded entries
  * and components are drawn by the `entry` and `component` snippets.
  */
-import type { RichTextComponentData, RichTextTreeNode } from "@tessera/client";
+import type { RichTextComponentData, RichTextTreeNode } from "@tessera-cms/client";
 import type { Snippet } from "svelte";
 import RichText from "./RichText.svelte";
 

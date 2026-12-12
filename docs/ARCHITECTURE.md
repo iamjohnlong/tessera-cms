@@ -59,7 +59,7 @@ stateDiagram-v2
   applied --> [*]
 ```
 
-- The UI builder, the CLI (`tessera.config.ts` → `diffSchemas`) and the Model Copilot agent all produce `SchemaOp[]`. `applyOps` in `@tessera/core` is the single source of schema invariants.
+- The UI builder, the CLI (`tessera.config.ts` → `diffSchemas`) and the Model Copilot agent all produce `SchemaOp[]`. `applyOps` in `@tessera-cms/core` is the single source of schema invariants.
 - Destructive ops (delete model/field/enumeration or enum value, toggling `localized`, list→single) need `confirmDestructive`. Their data clean-up runs as self-rescheduling batched internal mutations of 200 documents each (`maintenance.ts`).
 
 ## Query engine (P1/P2)
@@ -109,7 +109,7 @@ stateDiagram-v2
 ## Assets
 
 - Originals are stored in R2 through the R2 component, which provides signed, expiring URLs for private and draft assets. Convex file storage is allowed for small self-hosted installs.
-- Metadata (dimensions, a low-quality placeholder, EXIF, sha256) is computed at upload; a small EXIF reader in `@tessera/core` removes photo locations, in the Studio first and again on the server for every file however it arrived.
+- Metadata (dimensions, a low-quality placeholder, EXIF, sha256) is computed at upload; a small EXIF reader in `@tessera-cms/core` removes photo locations, in the Studio first and again on the server for every file however it arrived.
 - Transforms are served by imgproxy or Cloudflare Images behind signed URLs.
 
 ## Collaboration
@@ -130,7 +130,7 @@ stateDiagram-v2
 - Users authenticate with Convex Auth. `lib/auth.ts#requireUserId` is the only reader of identity.
 - Authorization: `lib/access.ts#requirePermission(ctx, projectId, permission)` runs in every public function.
   - Instance roles: owner, admin, member.
-  - Project roles: 6 system roles plus custom roles holding permission strings (`@tessera/core` `PERMISSIONS`). Every role reads content.
+  - Project roles: 6 system roles plus custom roles holding permission strings (`@tessera-cms/core` `PERMISSIONS`). Every role reads content.
   - Members join through invitation links: single-use, valid 7 days, stored hashed. There's no mail provider; the Studio offers the link and a `mailto:` draft.
   - Nobody grants, changes or removes a role holding permissions they lack, and a project always keeps a member with the owner role.
   - Content conditions and field-level rules (SEC-03, SEC-04): `lib/contentRules.ts`.

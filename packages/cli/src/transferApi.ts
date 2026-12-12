@@ -1,12 +1,12 @@
-import type { SchemaSnapshot } from "@tessera/core";
+import type { SchemaSnapshot } from "@tessera-cms/core";
 import type {
   BundleAsset,
   BundleEntry,
   BundleEnvironment,
   BundleSegment,
   BundleTerm,
-} from "@tessera/importers";
-import { ApiError, call, type Remote } from "@tessera/management";
+} from "@tessera-cms/importers";
+import { ApiError, call, type Remote } from "@tessera-cms/management";
 
 /** The management API's export and import endpoints (`lib/transferHttp.ts` in the backend). */
 

@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
 import {
   lintSummary,
   SCHEMA_LINT_RULES,
   type SchemaLintFinding,
   type SchemaLintSeverity,
-} from "@tessera/core";
-import { Badge, Button, EmptyState, Icon, type IconName } from "@tessera/ui";
+} from "@tessera-cms/core";
+import { Badge, Button, EmptyState, Icon, type IconName } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,

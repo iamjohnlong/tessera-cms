@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
-import type { Permission } from "@tessera/core";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { Permission } from "@tessera-cms/core";
 import {
   Avatar,
   Button,
@@ -14,7 +14,7 @@ import {
   RelativeTime,
   Skeleton,
   StatusBadge,
-} from "@tessera/ui";
+} from "@tessera-cms/ui";
 import {
   Menu,
   MenuContent,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The page frame: header and footer from Site settings and the pages marked for navigation. */
-import { clean } from "@tessera/visual-editing/stega";
+import { clean } from "@tessera-cms/visual-editing/stega";
 import { LOCALES } from "#shared/site";
 
 const route = useRoute();

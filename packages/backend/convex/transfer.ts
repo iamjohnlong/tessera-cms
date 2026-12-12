@@ -1,4 +1,4 @@
-import { schemaSnapshotV } from "@tessera/core";
+import { schemaSnapshotV } from "@tessera-cms/core";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";

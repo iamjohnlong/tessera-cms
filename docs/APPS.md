@@ -1,6 +1,6 @@
 # Apps
 
-Apps extend the Studio (EXT-01, EXT-02). An app is a set of web pages that the Studio shows in sandboxed frames. It can show up as a custom field editor, a table cell, an entry sidebar panel, a page, a dashboard widget, an entry action or a bulk action. Apps talk to the Studio over `postMessage` through `@tessera/app-sdk`, and they call the Content and Management APIs with a short-lived token.
+Apps extend the Studio (EXT-01, EXT-02). An app is a set of web pages that the Studio shows in sandboxed frames. It can show up as a custom field editor, a table cell, an entry sidebar panel, a page, a dashboard widget, an entry action or a bulk action. Apps talk to the Studio over `postMessage` through `@tessera-cms/app-sdk`, and they call the Content and Management APIs with a short-lived token.
 
 ## Installing an app
 
@@ -75,10 +75,10 @@ To edit a field with an app, open the field in **Schema** and pick the app under
 
 ## SDK
 
-`@tessera/app-sdk` has no dependencies. Its core is framework-agnostic; `@tessera/app-sdk/react` and `@tessera/app-sdk/solid` add bindings. A script-tag build (`dist/tessera-app-sdk.js`) exposes `TesseraApp.connect()`.
+`@tessera-cms/app-sdk` has no dependencies. Its core is framework-agnostic; `@tessera-cms/app-sdk/react` and `@tessera-cms/app-sdk/solid` add bindings. A script-tag build (`dist/tessera-app-sdk.js`) exposes `TesseraApp.connect()`.
 
 ```ts
-import { connect } from "@tessera/app-sdk";
+import { connect } from "@tessera-cms/app-sdk";
 
 const sdk = await connect(); // handshakes with the Studio; rejects with TIMEOUT outside it
 sdk.autoResize(); // keeps the frame as tall as the page
@@ -112,13 +112,13 @@ Solid: `createAppSdk()`, `createFieldValue(sdk)`, `createFieldState(sdk)`, `crea
 
 ### Protocol
 
-Every message is `{ source, version: 1, … }`, with `source` either `tessera-app` or `tessera-host`, and both sides drop anything that doesn't validate (`@tessera/app-sdk/protocol`):
+Every message is `{ source, version: 1, … }`, with `source` either `tessera-app` or `tessera-host`, and both sides drop anything that doesn't validate (`@tessera-cms/app-sdk/protocol`):
 
 - The app sends `ready` with a nonce. The host answers `init` with the context and a session id; a reloaded frame gets a new session.
 - `request` messages carry an id, a method and params. The host answers each with a `response` holding a result, or an error `{ code, message }`. Codes: `INVALID_REQUEST`, `UNSUPPORTED`, `FORBIDDEN`, `NOT_FOUND`, `FAILED`, plus `TIMEOUT` and `CLOSED` on the app side.
 - The host pushes `event`s: `field.value`, `field.errors`, `field.disabled`, `entry.data`, `locale` and `theme`.
 
-Methods: `frame.resize`, `field.setValue`, `entry.getData`, `entry.setField`, `dialog.open`, `dialog.close`, `toast.show`, `picker.entry`, `picker.asset`, `navigate`, `api.session`. `@tessera/app-sdk/host` implements the host side (the Studio uses it), checking each request's params and scope before a handler runs.
+Methods: `frame.resize`, `field.setValue`, `entry.getData`, `entry.setField`, `dialog.open`, `dialog.close`, `toast.show`, `picker.entry`, `picker.asset`, `navigate`, `api.session`. `@tessera-cms/app-sdk/host` implements the host side (the Studio uses it), checking each request's params and scope before a handler runs.
 
 ## Security model
 
@@ -135,7 +135,7 @@ Methods: `frame.resize`, `field.setValue`, `entry.getData`, `entry.setField`, `d
 `examples/app-hello` is a plain TypeScript + Vite app with every location: a star rating for number fields (and its table cell), a word-count and search-preview sidebar, a text-tools entry action, a selection summary bulk action, and a schema overview page and dashboard widget that read the Management API.
 
 ```sh
-pnpm --filter @tessera/app-hello dev   # http://localhost:3004
+pnpm --filter @tessera-cms/app-hello dev   # http://localhost:3004
 ```
 
 Then install `http://localhost:3004/manifest.json`. On a local deployment, set `TESSERA_REMOTE_ALLOW_PRIVATE=1` first. `pnpm dev` also runs it, since the package has a `dev` script.

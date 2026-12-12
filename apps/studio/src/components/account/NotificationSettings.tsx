@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { Badge, Button, Card, Icon, SwitchField, TextField } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Badge, Button, Card, Icon, SwitchField, TextField } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/solid-router";
-import type { ModelKind } from "@tessera/core";
-import { Card, EmptyState, Icon, type IconName, Page } from "@tessera/ui";
+import type { ModelKind } from "@tessera-cms/core";
+import { Card, EmptyState, Icon, type IconName, Page } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,

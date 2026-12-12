@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { Badge, Icon, IconButton, Skeleton } from "@tessera/ui";
+import { Badge, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

@@ -1,4 +1,4 @@
-import type { ModelDef, Permission } from "@tessera/core";
+import type { ModelDef, Permission } from "@tessera-cms/core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";

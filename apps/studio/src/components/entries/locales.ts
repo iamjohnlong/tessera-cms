@@ -1,4 +1,4 @@
-import type { FieldDef, SchemaSnapshot } from "@tessera/core";
+import type { FieldDef, SchemaSnapshot } from "@tessera-cms/core";
 
 /** Languages written right to left; regional variants (ar-EG, he-IL) follow their language. */
 const RTL_LANGUAGES: Partial<Record<string, true>> = {

@@ -115,7 +115,7 @@ npx wrangler deploy
 
 Then in **Settings → Delivery**, set the purge URL to `https://<your Worker host>/__tessera/purge` with the same secret, save, and press **Test purge**. Frontends read through the Worker's host instead of `.convex.site`.
 
-To try it locally against `pnpm dev`, run `pnpm --filter @tessera/edge edge:dev` (it uses `ORIGIN_URL=http://127.0.0.1:3211`, a local KV, and a `PURGE_SECRET` from `--var PURGE_SECRET:<secret>` or `.dev.vars`) and set the purge URL to `http://127.0.0.1:8787/__tessera/purge`.
+To try it locally against `pnpm dev`, run `pnpm --filter @tessera-cms/edge edge:dev` (it uses `ORIGIN_URL=http://127.0.0.1:3211`, a local KV, and a `PURGE_SECRET` from `--var PURGE_SECRET:<secret>` or `.dev.vars`) and set the purge URL to `http://127.0.0.1:8787/__tessera/purge`.
 
 | Worker setting      | What it is                                                                 |
 | ------------------- | -------------------------------------------------------------------------- |
@@ -139,4 +139,4 @@ Any CDN that honours `s-maxage` and purges by surrogate key works with the heade
 - Responses with errors, including remote-data errors.
 - Responses holding signed asset URLs.
 - Token reads, unless the environment opts in and the token is read-only; then only by the edge Worker.
-- The live client (`@tessera/client` subscriptions) and the Studio: they read over WebSockets, not HTTP.
+- The live client (`@tessera-cms/client` subscriptions) and the Studio: they read over WebSockets, not HTTP.

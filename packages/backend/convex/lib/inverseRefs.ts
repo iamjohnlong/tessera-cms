@@ -4,7 +4,7 @@ import {
   pairsOfOwner,
   type ReferencePair,
   type SchemaSnapshot,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 

@@ -1,10 +1,10 @@
 ---
 /**
- * Rich text (docs/RICH-TEXT.md) from `richTextTree` of `@tessera/client`: the same elements and
+ * Rich text (docs/RICH-TEXT.md) from `richTextTree` of `@tessera-cms/client`: the same elements and
  * safety rules as its HTML renderer, as data, so embeds are Astro markup. Assets come as
  * figures; an embedded entry (an Author) and a Callout component are drawn here.
  */
-import type { RichTextTreeNode } from "@tessera/client";
+import type { RichTextTreeNode } from "@tessera-cms/client";
 
 /** What the post query selects of an embedded entry and of a component. */
 type Entry = { id: string; name?: string | null; bio?: string | null };

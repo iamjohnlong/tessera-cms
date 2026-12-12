@@ -4,7 +4,7 @@
  * content on hover and links it to the Studio; inside the Studio's preview, a click focuses
  * the field.
  */
-import { enableVisualEditing } from "@tessera/visual-editing";
+import { enableVisualEditing } from "@tessera-cms/visual-editing";
 
 $effect(() => {
   const overlay = enableVisualEditing();

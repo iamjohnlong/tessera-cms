@@ -9,7 +9,7 @@ import {
   richTextToPlainText,
   type SchemaSnapshot,
   searchableLocations,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { itemsOf } from "./itemPaths";
 import type {
   AttributeType,

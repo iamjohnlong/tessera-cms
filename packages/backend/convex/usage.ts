@@ -1,4 +1,4 @@
-import { csvCell } from "@tessera/core";
+import { csvCell } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -131,7 +131,7 @@ async function limitOn(
 }
 
 /**
- * Live SDK reads (`@tessera/client` `subscribe` and `request`) run as Convex queries, which
+ * Live SDK reads (`@tessera-cms/client` `subscribe` and `request`) run as Convex queries, which
  * can't write; the SDK reports each one here. An unknown token is ignored.
  */
 export const countLive = mutation({

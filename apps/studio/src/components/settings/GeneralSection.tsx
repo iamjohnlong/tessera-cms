@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/solid-router";
-import { useConvexMutation } from "@tessera/convex-solid";
-import { Card, TextField } from "@tessera/ui";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { Card, TextField } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,

@@ -44,7 +44,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: The package version (for example `@tessera/cli` 0.1.0) or the repository commit.
+      description: The package version (for example `@tessera-cms/cli` 0.1.0) or the repository commit.
   - type: dropdown
     id: deployment
     attributes:

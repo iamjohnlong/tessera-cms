@@ -8,12 +8,12 @@
   "ignore": [],
   "fixed": [
     [
-      "@tessera/core",
-      "@tessera/client",
-      "@tessera/management",
-      "@tessera/cli",
-      "@tessera/app-sdk",
-      "@tessera/visual-editing"
+      "@tessera-cms/core",
+      "@tessera-cms/client",
+      "@tessera-cms/management",
+      "@tessera-cms/cli",
+      "@tessera-cms/app-sdk",
+      "@tessera-cms/visual-editing"
     ]
   ],
   "linked": [],

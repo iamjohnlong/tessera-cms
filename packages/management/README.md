@@ -1,11 +1,11 @@
-# @tessera/management
+# @tessera-cms/management
 
-A typed client for [Tessera](https://tessera.example.com)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. Its code imports nothing at runtime (its dependency, `@tessera/core`, provides types) and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
+A typed client for [Tessera](https://tessera.example.com)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. Its code imports nothing at runtime (its dependency, `@tessera-cms/core`, provides types) and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
 
 ## Install
 
 ```sh
-npm install @tessera/management convex
+npm install @tessera-cms/management convex
 ```
 
 `convex` is a peer dependency (`^1.51.1`), so the package shares your app's copy.
@@ -15,7 +15,7 @@ npm install @tessera/management convex
 Create an API token under **Settings → API tokens** with the permissions your script needs (each call's permission is listed in the [Management API docs](https://docs.tessera.example.com)), and point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for a local Tessera started with `pnpm dev`):
 
 ```ts
-import { ApiError, ManagementClient } from "@tessera/management";
+import { ApiError, ManagementClient } from "@tessera-cms/management";
 
 const tessera = new ManagementClient({
   url: process.env.TESSERA_URL!,

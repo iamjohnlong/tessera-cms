@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link, useMatches, useNavigate } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
-import { Icon, SidebarGroup, SidebarItem, Skeleton, sidebarItemClass } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import { Icon, SidebarGroup, SidebarItem, Skeleton, sidebarItemClass } from "@tessera-cms/ui";
 import {
   Menu,
   MenuContent,

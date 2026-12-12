@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useLocation } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera/convex-solid";
+import { convexQuery } from "@tessera-cms/convex-solid";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { applyTheme, setStudioTheme, themePreview } from "~/lib/branding";
 import { api } from "~/lib/convex";

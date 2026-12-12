@@ -1,4 +1,4 @@
-import { type ApiData, isDeepEqual, type SchemaSnapshot, toApi } from "@tessera/core";
+import { type ApiData, isDeepEqual, type SchemaSnapshot, toApi } from "@tessera-cms/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { mergeLocales, NEUTRAL_LOCALE } from "./entryStore";

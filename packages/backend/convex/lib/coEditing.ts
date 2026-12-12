@@ -1,5 +1,5 @@
 import { ProsemirrorSync } from "@convex-dev/prosemirror-sync";
-import { type FieldDef, type ModelDef, type SchemaSnapshot, toApi } from "@tessera/core";
+import { type FieldDef, type ModelDef, type SchemaSnapshot, toApi } from "@tessera-cms/core";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

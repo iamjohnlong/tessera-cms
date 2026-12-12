@@ -1,4 +1,4 @@
-import { useConvexMutation } from "@tessera/convex-solid";
+import { useConvexMutation } from "@tessera-cms/convex-solid";
 import { type Accessor, createEffect, createSignal } from "solid-js";
 import { z } from "zod";
 import { api, type Id } from "./convex";

@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera/core";
-import { Button, Icon, IconButton, Skeleton } from "@tessera/ui";
+import { convexQuery } from "@tessera-cms/convex-solid";
+import type { FieldDef, ModelDef } from "@tessera-cms/core";
+import { Button, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";

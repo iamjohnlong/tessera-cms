@@ -1,5 +1,5 @@
-import { useConvex, useConvexAuth } from "@tessera/convex-solid";
-import { Button, Icon, TextField } from "@tessera/ui";
+import { useConvex, useConvexAuth } from "@tessera-cms/convex-solid";
+import { Button, Icon, TextField } from "@tessera-cms/ui";
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

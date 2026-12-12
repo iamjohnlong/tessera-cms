@@ -1,4 +1,4 @@
-import { applyOps, type ModelDef, type SchemaSnapshot } from "@tessera/core";
+import { applyOps, type ModelDef, type SchemaSnapshot } from "@tessera-cms/core";
 import { describe, expect, it } from "vitest";
 import {
   type Bundle,

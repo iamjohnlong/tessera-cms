@@ -213,7 +213,7 @@ The backend and dashboard images are pinned to a tested Convex release in `compo
 
 ## How the Studio is served
 
-`pnpm --filter @tessera/studio build` produces `dist/client` (static assets) and `dist/server/server.js`, whose default export is TanStack Start's `{ fetch }` request handler (the build has no nitro server preset). `docker/serve.mjs` is a small production server around it, using only Node built-ins: files under `dist/client` are served directly (with year-long caching for Vite's fingerprinted `/assets` and Brotli or gzip compression), and every other request goes to the handler, which renders the document. It honours `PORT` and `HOST` and stops cleanly on `SIGTERM`.
+`pnpm --filter @tessera-cms/studio build` produces `dist/client` (static assets) and `dist/server/server.js`, whose default export is TanStack Start's `{ fetch }` request handler (the build has no nitro server preset). `docker/serve.mjs` is a small production server around it, using only Node built-ins: files under `dist/client` are served directly (with year-long caching for Vite's fingerprinted `/assets` and Brotli or gzip compression), and every other request goes to the handler, which renders the document. It honours `PORT` and `HOST` and stops cleanly on `SIGTERM`.
 
 This was chosen over `vite preview`, which is meant for checking a build locally, needs the full build toolchain at runtime and takes Vite's dev-server code paths, and over adding nitro, which would add another build layer for what is a page shell: the signed-in Studio renders in the browser, so the server's job is mostly static files.
 
@@ -221,8 +221,8 @@ The image (`docker/Dockerfile`, target `app`) installs the workspace with pnpm, 
 
 ```sh
 VITE_CONVEX_URL=https://api.cms.example.com VITE_CONVEX_SITE_URL=https://site.cms.example.com \
-  pnpm --filter @tessera/studio build
-PORT=3000 pnpm --filter @tessera/studio start
+  pnpm --filter @tessera-cms/studio build
+PORT=3000 pnpm --filter @tessera-cms/studio start
 ```
 
 ## The example site

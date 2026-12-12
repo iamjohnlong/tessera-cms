@@ -1,4 +1,4 @@
-import { verifyWebhook } from "@tessera/core";
+import { verifyWebhook } from "@tessera-cms/core";
 import { describe, expect, it, vi } from "vitest";
 import { forwardDelivery } from "./listen";
 

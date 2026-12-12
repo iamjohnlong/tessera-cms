@@ -10,7 +10,7 @@ import {
   type SchemaSnapshot,
   WEBHOOK_EVENTS,
   type WebhookEvent,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import type {
   RemoteLocale,
   RemoteRole,
@@ -22,7 +22,7 @@ import type {
   RemoteWorkflowStep,
   SettingsChange,
   SettingsSection,
-} from "@tessera/management";
+} from "@tessera-cms/management";
 import {
   ConfigError,
   type ContentRuleInput,

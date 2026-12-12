@@ -1,4 +1,4 @@
-import type { AssetKind } from "@tessera/core";
+import type { AssetKind } from "@tessera-cms/core";
 import { type Accessor, createEffect, createSignal, type Setter } from "solid-js";
 import type { Id } from "~/lib/convex";
 

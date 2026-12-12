@@ -1,5 +1,5 @@
-import type { FieldDef } from "@tessera/core";
-import { Button, TextField } from "@tessera/ui";
+import type { FieldDef } from "@tessera-cms/core";
+import { Button, TextField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,

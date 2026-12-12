@@ -1,11 +1,11 @@
-# @tessera/cli
+# @tessera-cms/cli
 
 The `tessera` command for [Tessera](https://tessera.example.com): the schema and settings as code (`tessera.config.ts` with `pull`, `plan` and `apply`), content migrations, environments and aliases, import and export (including other CMSs' exports), schema lint, a local webhook forwarder, translation files and TypeScript types (`typegen`).
 
 ## Install
 
 ```sh
-npm install --save-dev @tessera/cli convex
+npm install --save-dev @tessera-cms/cli convex
 npx tessera --help
 ```
 
@@ -15,7 +15,7 @@ npx tessera --help
 
 ```ts
 // tessera.config.ts
-import { defineConfig } from "@tessera/cli";
+import { defineConfig } from "@tessera-cms/cli";
 
 export default defineConfig({
   enumerations: [{ apiId: "Category", values: ["News", "Guides"] }],

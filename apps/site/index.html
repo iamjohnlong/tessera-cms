@@ -312,7 +312,7 @@
                     <span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span>
                     <span class="ml-2 font-mono">tessera.config.ts</span>
                   </div>
-<pre class="code overflow-x-auto p-5"><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@tessera/cli"</span>;
+<pre class="code overflow-x-auto p-5"><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@tessera-cms/cli"</span>;
 
 <span class="k">export default</span> <span class="f">defineConfig</span>({
   <span class="p">enumerations</span>: [{ <span class="p">apiId</span>: <span class="s">"Category"</span>, <span class="p">values</span>: [<span class="s">"News"</span>, <span class="s">"Guides"</span>] }],
@@ -375,7 +375,7 @@ Applied: blog/main is at schema version 42.</pre>
               <span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span>
               <span class="ml-2 font-mono">posts.ts</span>
             </div>
-<pre class="code overflow-x-auto p-5"><span class="k">import</span> { createClient } <span class="k">from</span> <span class="s">"@tessera/client"</span>;
+<pre class="code overflow-x-auto p-5"><span class="k">import</span> { createClient } <span class="k">from</span> <span class="s">"@tessera-cms/client"</span>;
 
 <span class="k">const</span> tessera = <span class="f">createClient</span>({
   <span class="p">url</span>: process.env.<span class="p">TESSERA_URL</span>,

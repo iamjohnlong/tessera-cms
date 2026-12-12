@@ -1,10 +1,10 @@
-import type { AppManifest } from "@tessera/app-sdk/manifest";
+import type { AppManifest } from "@tessera-cms/app-sdk/manifest";
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 
 /**
  * Tables of the App Framework (EXT-01, convex/apps.ts, docs/APPS.md). `schema.ts` spreads them
- * in. A manifest is stored as `@tessera/app-sdk/manifest` checked it when it was fetched.
+ * in. A manifest is stored as `@tessera-cms/app-sdk/manifest` checked it when it was fetched.
  */
 
 export const appLocationV = v.object({

@@ -39,7 +39,7 @@ async function member(t: Backend, projectId: Id<"projects">, username: string, r
   return client;
 }
 
-/** Runs a GraphQL query with a token, the way `@tessera/client` does. */
+/** Runs a GraphQL query with a token, the way `@tessera-cms/client` does. */
 async function read(client: Backend | SessionClient, token: string, query: string) {
   return JSON.parse(await client.query(api.graphql.live, { token, query }));
 }

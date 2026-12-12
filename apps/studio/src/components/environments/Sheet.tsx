@@ -1,5 +1,5 @@
 import { type JSX, Portal } from "@solidjs/web";
-import { Button } from "@tessera/ui";
+import { Button } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,

@@ -1,4 +1,4 @@
-import { newId } from "@tessera/core";
+import { newId } from "@tessera-cms/core";
 import { type Editor, Extension, mergeAttributes, Node } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";

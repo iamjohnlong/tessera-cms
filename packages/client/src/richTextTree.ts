@@ -1,4 +1,4 @@
-import type { RichTextNode } from "@tessera/core";
+import type { RichTextNode } from "@tessera-cms/core";
 import {
   type RichTextAssetData,
   type RichTextComponentData,

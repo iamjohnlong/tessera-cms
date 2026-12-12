@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera/convex-solid";
-import { STAGE_API_ID_PATTERN } from "@tessera/core";
-import { Badge, Card, FormDrawer, Icon, IconButton, TextField, tableClasses } from "@tessera/ui";
+import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { STAGE_API_ID_PATTERN } from "@tessera-cms/core";
+import {
+  Badge,
+  Card,
+  FormDrawer,
+  Icon,
+  IconButton,
+  TextField,
+  tableClasses,
+} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";

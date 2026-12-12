@@ -120,7 +120,7 @@ Entry, variant and asset events carry `cacheTags`: the same keys Tessera's own C
 - **Include entry data** doesn't affect them: they're on every such event, with or without `data`.
 - Payload templates read them as `{{ cacheTags }}` (an array; `{{ cacheTags | join: "," }}` for text), and **Preview** shows them for the sample event.
 
-`createHttpClient` of `@tessera/client` returns a read's keys as `cacheTags` ([Content API](./CONTENT-API.md#http-client)). In Next.js that is all of it; the [Next.js starter](../examples/starter-next) does exactly this:
+`createHttpClient` of `@tessera-cms/client` returns a read's keys as `cacheTags` ([Content API](./CONTENT-API.md#http-client)). In Next.js that is all of it; the [Next.js starter](../examples/starter-next) does exactly this:
 
 ```ts
 // Reading: cache the read under the keys of the content it read.
@@ -145,10 +145,10 @@ export async function POST(request: Request) {
 
 ## Verifying requests
 
-Every webhook has a signing secret (`whsec_…`), shown under **Edit**, where it can also be rotated. The signature is the HMAC-SHA256 of `"<t>.<raw body>"` with the secret. Check it against the body exactly as it arrived, and reject old timestamps so captured requests can't be replayed. `@tessera/client` does both:
+Every webhook has a signing secret (`whsec_…`), shown under **Edit**, where it can also be rotated. The signature is the HMAC-SHA256 of `"<t>.<raw body>"` with the secret. Check it against the body exactly as it arrived, and reject old timestamps so captured requests can't be replayed. `@tessera-cms/client` does both:
 
 ```ts
-import { verifyWebhook } from "@tessera/client";
+import { verifyWebhook } from "@tessera-cms/client";
 
 export async function POST(request: Request) {
   const body = await request.text();

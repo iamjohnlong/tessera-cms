@@ -1,4 +1,4 @@
-import { type ModelDef, type ViewConfig, viewConfigProblems, viewConfigV } from "@tessera/core";
+import { type ModelDef, type ViewConfig, viewConfigProblems, viewConfigV } from "@tessera-cms/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";

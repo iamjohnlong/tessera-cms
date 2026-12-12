@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera/core";
+import type { ModelDef } from "@tessera-cms/core";
 import { describe, expect, it } from "vitest";
 import { type Backend, changeSchema, field, newBackend, setupProject } from "../test/setup";
 import { api } from "./_generated/api";

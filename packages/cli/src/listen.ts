@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import { SIGNATURE_HEADER, signWebhook } from "@tessera/core";
-import { call } from "@tessera/management";
+import { SIGNATURE_HEADER, signWebhook } from "@tessera-cms/core";
+import { call } from "@tessera-cms/management";
 import { ConvexClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { remoteOf } from "./transfer";

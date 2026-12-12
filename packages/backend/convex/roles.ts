@@ -5,7 +5,7 @@ import {
   fieldAccessV,
   PERMISSIONS,
   type Permission,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

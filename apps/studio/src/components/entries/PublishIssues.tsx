@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton } from "@tessera/ui";
+import { Button, Icon, IconButton } from "@tessera-cms/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { t } from "~/i18n";
 import { type AppError, fieldErrorsOf } from "~/lib/errors";

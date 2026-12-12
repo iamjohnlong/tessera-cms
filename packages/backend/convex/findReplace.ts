@@ -12,7 +12,7 @@ import {
   type StoredData,
   splitLocalized,
   toApi,
-} from "@tessera/core";
+} from "@tessera-cms/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, type Infer, v } from "convex/values";
 import { requirePermission } from "./lib/access";
@@ -30,7 +30,7 @@ import { getModelByApiId, loadSnapshot } from "./lib/snapshot";
  * Find and replace across entries (ED-12). The Studio scans a model's drafts page by page
  * (`scan`), shows every match, and applies the selected ones in batches (`apply`) as draft
  * edits through `updateDraft`, so validation, freezes, history and webhooks apply as for any
- * save. The matching itself is `@tessera/core`'s findReplace.
+ * save. The matching itself is `@tessera-cms/core`'s findReplace.
  */
 
 /** Entries per scanned page: each reads its documents in the chosen locales. */

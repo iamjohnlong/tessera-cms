@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import { EMPTY_BRAND_KIT } from "@tessera/core";
+import { EMPTY_BRAND_KIT } from "@tessera-cms/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   addMember,

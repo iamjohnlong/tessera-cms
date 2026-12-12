@@ -11,7 +11,7 @@ COPY . .
 
 # ---- app: build one workspace app, then keep only its production dependencies ----
 FROM base AS app-build
-ARG APP=@tessera/studio
+ARG APP=@tessera-cms/studio
 ARG APP_DIR=apps/studio
 RUN --mount=type=cache,id=tessera-pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store --filter "${APP}..."
@@ -40,7 +40,7 @@ CMD ["node", "/serve.mjs", "/app"]
 # ---- convex: the backend sources and the Convex CLI (production dependencies are enough) ----
 FROM base AS convex
 RUN --mount=type=cache,id=tessera-pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --prod --store-dir /pnpm-store --filter "@tessera/backend..."
+    pnpm install --frozen-lockfile --prod --store-dir /pnpm-store --filter "@tessera-cms/backend..."
 WORKDIR /repo/packages/backend
 ENTRYPOINT ["/repo/docker/convex.sh"]
 CMD ["deploy"]

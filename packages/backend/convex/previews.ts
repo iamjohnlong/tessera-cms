@@ -1,4 +1,4 @@
-import { checkPreviewTemplate } from "@tessera/core";
+import { checkPreviewTemplate } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";

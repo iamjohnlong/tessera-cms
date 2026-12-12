@@ -1,4 +1,4 @@
-import { buildSearchText, indexValues, replayLocalizedToggles } from "@tessera/core";
+import { buildSearchText, indexValues, replayLocalizedToggles } from "@tessera-cms/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
