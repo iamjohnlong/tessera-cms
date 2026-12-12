@@ -1,0 +1,122 @@
+// src/protocol.ts
+var PROTOCOL_VERSION = 1;
+var PREVIEW_SOURCE = "tessera-preview";
+var STUDIO_SOURCE = "tessera-studio";
+var PATH_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\[\d{1,4}\]|\[id=[A-Za-z0-9][A-Za-z0-9_-]{0,63}\]|\.[A-Za-z][A-Za-z0-9_]*)*$/;
+var ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+var API_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+var LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+var MAX_INDEX = 9999;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var matches = (value, pattern) => typeof value === "string" && pattern.test(value);
+var isIndex = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_INDEX;
+var isSession = (value) => typeof value === "string" && value.length >= 16 && value.length <= 64;
+var isFieldPath = (value) => matches(value, PATH_PATTERN);
+function parseTarget(value) {
+  if (!isRecord(value) || !matches(value.entry, ID_PATTERN) || !isFieldPath(value.path)) {
+    return null;
+  }
+  return { entry: value.entry, path: value.path };
+}
+function parseBlockOp(value) {
+  if (!isRecord(value) || !matches(value.entry, ID_PATTERN)) return null;
+  if (!matches(value.field, API_ID_PATTERN)) return null;
+  const { entry, field } = value;
+  if (value.type !== void 0 && !matches(value.type, API_ID_PATTERN)) return null;
+  const expected = typeof value.type === "string" ? { type: value.type } : {};
+  switch (value.kind) {
+    case "move":
+      return isIndex(value.from) && isIndex(value.to) && value.from !== value.to ? { kind: "move", entry, field, from: value.from, to: value.to, ...expected } : null;
+    case "remove":
+      return isIndex(value.index) ? { kind: "remove", entry, field, index: value.index, ...expected } : null;
+    case "insert":
+      return isIndex(value.index) && matches(value.component, API_ID_PATTERN) ? { kind: "insert", entry, field, index: value.index, component: value.component } : null;
+    default:
+      return null;
+  }
+}
+function parseContext(value) {
+  if (!isRecord(value) || !matches(value.entry, ID_PATTERN)) return null;
+  if (!matches(value.model, API_ID_PATTERN) || !matches(value.locale, LOCALE_PATTERN)) return null;
+  if (!isRecord(value.blockFields) || !isRecord(value.labels)) return null;
+  const blockFields = {};
+  for (const [field, types] of Object.entries(value.blockFields)) {
+    if (!API_ID_PATTERN.test(field) || !Array.isArray(types)) return null;
+    const parsed = types.flatMap(
+      (type) => isRecord(type) && matches(type.apiId, API_ID_PATTERN) && typeof type.displayName === "string" ? [{ apiId: type.apiId, displayName: type.displayName.slice(0, 100) }] : []
+    );
+    if (parsed.length !== types.length) return null;
+    blockFields[field] = parsed;
+  }
+  const labels = {};
+  for (const [path, label] of Object.entries(value.labels)) {
+    if (typeof label === "string" && path.length <= 200) labels[path] = label.slice(0, 100);
+  }
+  return { entry: value.entry, model: value.model, locale: value.locale, blockFields, labels };
+}
+function parsePreviewMessage(data) {
+  if (!isRecord(data) || data.source !== PREVIEW_SOURCE || data.version !== PROTOCOL_VERSION) {
+    return null;
+  }
+  switch (data.type) {
+    case "ready":
+      return typeof data.url === "string" && data.url.length <= 4096 ? { type: "ready", url: data.url } : null;
+    case "focus": {
+      if (!isSession(data.session) || !isRecord(data.target)) return null;
+      const target = parseTarget(data.target);
+      const { model, locale } = data.target;
+      if (!target || !matches(model, API_ID_PATTERN) || !matches(locale, LOCALE_PATTERN)) {
+        return null;
+      }
+      return { type: "focus", session: data.session, target: { ...target, model, locale } };
+    }
+    case "block": {
+      const op = parseBlockOp(data.op);
+      return isSession(data.session) && op ? { type: "block", session: data.session, op } : null;
+    }
+    default:
+      return null;
+  }
+}
+function parseStudioMessage(data) {
+  if (!isRecord(data) || data.source !== STUDIO_SOURCE || data.version !== PROTOCOL_VERSION) {
+    return null;
+  }
+  if (!isSession(data.session)) return null;
+  switch (data.type) {
+    case "hello": {
+      const context = parseContext(data.context);
+      return context ? { type: "hello", session: data.session, context } : null;
+    }
+    case "highlight": {
+      if (data.target === null) return { type: "highlight", session: data.session, target: null };
+      const target = parseTarget(data.target);
+      return target ? { type: "highlight", session: data.session, target } : null;
+    }
+    default:
+      return null;
+  }
+}
+var previewEnvelope = (message) => ({
+  ...message,
+  source: PREVIEW_SOURCE,
+  version: PROTOCOL_VERSION
+});
+var studioEnvelope = (message) => ({
+  ...message,
+  source: STUDIO_SOURCE,
+  version: PROTOCOL_VERSION
+});
+var labelKey = (path) => path.replace(/\[(?:\d+|id=[^\]]+)\]/g, "");
+
+export {
+  PROTOCOL_VERSION,
+  PREVIEW_SOURCE,
+  STUDIO_SOURCE,
+  isFieldPath,
+  parsePreviewMessage,
+  parseStudioMessage,
+  previewEnvelope,
+  studioEnvelope,
+  labelKey
+};
