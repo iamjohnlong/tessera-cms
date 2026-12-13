@@ -99,6 +99,33 @@ Every image the starter renders (post and showcase covers, and images embedded i
 
 Vercel bills image optimization by transformations (each new combination of source image, width, quality and format) and by optimized-image cache reads and writes, with an allowance included in each plan. A fixed list of sizes and one quality keep the number of combinations small, and the 31-day cache means a transformation runs again only when it expires. The files themselves are still served from Convex, once per transformation. See [Vercel's limits and pricing](https://vercel.com/docs/image-optimization/limits-and-pricing).
 
+### From the command line
+
+The same setup without the Vercel dashboard, with the CLI logged in (`pnpm dlx vercel@68.6.0 login`; add `--scope <team>` to each command when your login sees more than one team). Run from `examples/starter`:
+
+```sh
+V="pnpm dlx vercel@68.6.0"
+$V link --yes --project my-blog                 # creates the project; in a Git checkout it also connects the repository
+$V api /v9/projects/my-blog -X PATCH -F rootDirectory=examples/starter   # for builds started by Git pushes
+
+# Environment variables (repeat each for --environment preview).
+echo "https://<deployment>.convex.cloud" | $V env add VITE_TESSERA_URL --environment production --type config --yes
+# The published-only token is meant to reach the browser, so it's `config`, not `secret`;
+# the CLI asks you to choose because the name looks like a credential.
+$V env add VITE_TESSERA_TOKEN --environment production --type config --yes < token.txt
+
+# First deploy, built on your machine (later pushes to the connected branch build on Vercel):
+$V pull --yes --environment production
+$V build --prod
+$V deploy --prebuilt --prod --yes
+
+# Domains: --force moves a domain that another project of yours holds.
+$V domains add www.example.com my-blog --force
+$V domains add example.com my-blog --force --redirect www.example.com --redirect-status-code 308
+```
+
+A domain that another domain redirects to can't move until that redirect does: move the redirecting domain (here the bare `example.com`) first.
+
 ### After the first deploy
 
 - Add the blog's domain (for example `blog.example.com`) under the Vercel project's **Domains**.
