@@ -40,6 +40,7 @@ import {
 } from "./lib/publishingSchema";
 import { remoteTables } from "./lib/remoteSchema";
 import { semanticTables } from "./lib/semanticSchema";
+import { signupTables } from "./lib/signupsSchema";
 import { ssoTables } from "./lib/ssoSchema";
 import { taxonomyTables } from "./lib/taxonomiesSchema";
 import { translationTables } from "./lib/translationSchema";
@@ -59,6 +60,8 @@ export default defineSchema({
   ...customValidatorTables,
   /** Enterprise SSO and SCIM (lib/ssoSchema.ts). */
   ...ssoTables,
+  /** The sign-up policy and sign-ups in progress (lib/signupsSchema.ts, docs/AUTH.md). */
+  ...signupTables,
   /** MCP OAuth clients and authorization codes (lib/oauthSchema.ts, docs/MCP.md). */
   ...oauthTables,
   /** The change feed and persisted queries (lib/apiExtrasSchema.ts). */
@@ -173,6 +176,8 @@ export default defineSchema({
     hash: v.string(),
     invitedBy: v.string(),
     expiresAt: v.number(),
+    /** The account created from this link (lib/signups.ts): a link creates at most one. */
+    signupUserId: v.optional(v.string()),
   })
     .index("by_project", ["projectId"])
     .index("by_hash", ["hash"])

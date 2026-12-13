@@ -16,9 +16,10 @@
   to = "/index.html"
   status = 200
 
-# No page may frame the Studio (docs/SECURITY.md "Framing").
+# No page may frame the Studio (docs/SECURITY.md "Framing"), and search engines don't index it.
 [[headers]]
   for = "/*"
   [headers.values]
     Content-Security-Policy = "frame-ancestors 'none'"
     X-Frame-Options = "DENY"
+    X-Robots-Tag = "noindex, nofollow"

@@ -91,13 +91,15 @@ export interface ConvexAuth {
    * Starts an OAuth sign-in: Convex Auth mints the state, this tab keeps it, and the result is
    * the provider URL to open. The provider returns to `redirectTo` (an allowed origin).
    * Called while signed in, the provider account is linked to the signed-in user. `args` are
-   * extra arguments of `start` (enterprise SSO's takes the email it routes by).
+   * extra arguments of `start` (enterprise SSO's takes the email it routes by);
+   * `completeArgs` are kept with the flow and passed to `complete` (e.g. an invitation).
    */
   startOAuth: (
     start: OAuthStartRef,
     complete: OAuthCompleteRef,
     redirectTo: string,
     args?: Record<string, string>,
+    completeArgs?: Record<string, string>,
   ) => Promise<URL>;
   /** Emails a sign-in link and keeps its browser secret: the link works only in this browser. */
   sendEmailLink: (
@@ -106,9 +108,13 @@ export interface ConvexAuth {
   ) => Promise<FunctionReturnType<EmailLinkSendRef>>;
   /**
    * Finishes a sign-in the page URL carries (an OAuth callback, or an emailed link when
-   * `emailLink` is given), removing its parameters from the URL. "none" when there is none.
+   * `emailLink` is given, with `emailLinkArgs`), removing its parameters from the URL. "none"
+   * when there is none.
    */
-  completeRedirect: (emailLink?: EmailLinkSignInRef) => Promise<RedirectSignIn>;
+  completeRedirect: (
+    emailLink?: EmailLinkSignInRef,
+    emailLinkArgs?: Record<string, string>,
+  ) => Promise<RedirectSignIn>;
 }
 
 const ConvexAuthContext = createContext<ConvexAuth>();
@@ -218,11 +224,11 @@ function createConvexAuth(client: ConvexClient, url: string, api: ConvexAuthApi)
     isAuthenticated,
     signIn,
     signOut: () => authClient.signOut(),
-    startOAuth: async (start, complete, redirectTo, args) => {
+    startOAuth: async (start, complete, redirectTo, args, completeArgs) => {
       const { redirect, state } = await client.mutation(start, { ...args, redirectTo });
       sessionStorage.setItem(
         OAUTH_FLOW_KEY,
-        JSON.stringify({ state, complete: getFunctionName(complete) }),
+        JSON.stringify({ state, complete: getFunctionName(complete), args: completeArgs }),
       );
       return new URL(redirect);
     },
@@ -231,7 +237,7 @@ function createConvexAuth(client: ConvexClient, url: string, api: ConvexAuthApi)
       if (result.success) localStorage.setItem(EMAIL_SECRET_KEY, result.browserSecret);
       return result;
     },
-    completeRedirect: async (emailLink) => {
+    completeRedirect: async (emailLink, emailLinkArgs) => {
       const url = new URL(window.location.href);
       const oauthCode = url.searchParams.get(OAUTH_CODE_PARAM);
       const oauthError = url.searchParams.get(OAUTH_ERROR_PARAM);
@@ -247,10 +253,20 @@ function createConvexAuth(client: ConvexClient, url: string, api: ConvexAuthApi)
         const raw = sessionStorage.getItem(OAUTH_FLOW_KEY);
         sessionStorage.removeItem(OAUTH_FLOW_KEY);
         if (oauthError !== null) return { status: "error", error: oauthError.toUpperCase() };
-        const flow = raw ? (JSON.parse(raw) as { state: string; complete: string }) : null;
+        const flow = raw
+          ? (JSON.parse(raw) as {
+              state: string;
+              complete: string;
+              args?: Record<string, string>;
+            })
+          : null;
         if (!flow || oauthCode === null) return { status: "error", error: "INVALID_FLOW" };
         const complete: OAuthCompleteRef = makeFunctionReference(flow.complete);
-        const result = await signIn(complete, { code: oauthCode, state: flow.state });
+        const result = await signIn(complete, {
+          ...flow.args,
+          code: oauthCode,
+          state: flow.state,
+        });
         return result.status === "complete"
           ? { status: "complete" }
           : { status: "error", error: result.userError.error };
@@ -260,7 +276,7 @@ function createConvexAuth(client: ConvexClient, url: string, api: ConvexAuthApi)
       if (!emailLink || emailCode === null || browserSecret === null) {
         return { status: "error", error: "OTHER_BROWSER" };
       }
-      const result = await signIn(emailLink, { emailCode, browserSecret });
+      const result = await signIn(emailLink, { ...emailLinkArgs, emailCode, browserSecret });
       if (result.status === "complete") {
         localStorage.removeItem(EMAIL_SECRET_KEY);
         return { status: "complete" };

@@ -166,6 +166,10 @@ const EXPLICIT: Rules<RowLevelSecurity, DataModel> = {
   },
   // Saved project templates belong to the install; only instance owners and admins use them.
   savedTemplates: always(instanceAdmin),
+  // The sign-up policy (lib/signups.ts): anyone signed in may read it, owners and admins set it.
+  instanceSettings: { read: authenticated, insert: instanceAdmin, modify: instanceAdmin },
+  // Sign-ups in progress: written and deleted inside the exempt sign-up wrappers (convex/auth.ts).
+  signupGrants: always(deny),
   // A clone is visible from either side.
   projectClones: always(
     async (rls, doc: Pick<Doc<"projectClones">, "sourceProjectId" | "targetProjectId">) =>

@@ -143,8 +143,10 @@ const es: Messages = {
   "activitySection.last24Hours": "Últimas 24 horas",
   "activitySection.last30Days": "Últimos 30 días",
   "activitySection.last7Days": "Últimos 7 días",
+  "activitySection.madeSignUpsInviteOnly": "limitó los registros a invitaciones",
   "activitySection.nothingMatchesTheseFilters": "Nada coincide con estos filtros",
   "activitySection.nothingRecordedYet": "Aún no hay nada registrado",
+  "activitySection.openedSignUpsToAnyone": "abrió los registros a cualquiera",
   "activitySection.organizationPage": " (página Organización)",
   "activitySection.provisioned": "aprovisionó a {userName}",
   "activitySection.reactivated": "reactivó a {target}",
@@ -158,6 +160,7 @@ const es: Messages = {
   "activitySection.scimTokenCreated": "Token SCIM creado",
   "activitySection.scimTokenRevoked": "Token SCIM revocado",
   "activitySection.showDetails": "Mostrar detalles",
+  "activitySection.signUpsChanged": "Registros cambiados",
   "activitySection.signedInWithSso": "Inicio de sesión con SSO",
   "activitySection.signedInWithSso2": "inició sesión con SSO",
   "activitySection.singleSignOnSettingsAndSign":
@@ -2443,6 +2446,8 @@ const es: Messages = {
   "error.LOCALE_IN_USE": "Este idioma todavía tiene contenido.",
   "error.NOT_FOUND": "No se encontró. Puede que se haya eliminado.",
   "error.RATE_LIMITED": "Demasiadas solicitudes. Inténtalo de nuevo en un momento.",
+  "error.SIGNUPS_CLOSED":
+    "Las cuentas nuevas se crean desde una invitación. Pide a un administrador del proyecto que te invite.",
   "error.SINGLETON_EXISTS": "Este modelo solo puede tener una entrada, y ya existe.",
   "error.STALE_CHANGESET": "El esquema cambió mientras tanto. Revisa el cambio de nuevo.",
   "error.UNAUTHENTICATED": "Tu sesión se ha cerrado. Inicia sesión de nuevo.",
@@ -4768,6 +4773,8 @@ const es: Messages = {
   "settingsParts.changingThisNeedsThePermission": "Cambiar esto requiere el permiso {permission}",
   "settingsParts.copied": "Copiado",
   "settingsParts.viewOnly": "Solo ver",
+  "signIn.accountsAreCreatedFromAnInvitation":
+    "Las cuentas nuevas se crean desde una invitación. Abre tu enlace de invitación para crear una.",
   "signIn.checkForASignInLink":
     "Busca en <span>{address}</span> un enlace de inicio de sesión. Funciona durante 10 minutos, solo en este navegador.",
   "signIn.checking": "Comprobando…",
@@ -4815,6 +4822,18 @@ const es: Messages = {
   "signIn.waitingForYourPasskey": "Esperando tu llave de acceso…",
   "signIn.welcomeBack": "Hola de nuevo",
   "signIn.youveBeenInvitedToAProject": "Te han invitado a un proyecto.",
+  "signupsSection.anyoneWhoReachesTheStudioCan":
+    "Cualquiera que pueda acceder a este Studio puede crear una cuenta.",
+  "signupsSection.chooseWhoCanCreateAnAccount":
+    "Quién puede crear una cuenta. La primera cuenta, las personas invitadas y los usuarios de SSO siempre pueden unirse.",
+  "signupsSection.couldntChangeSignUps": "No se pudieron cambiar los registros",
+  "signupsSection.inviteOnly": "Solo con invitación",
+  "signupsSection.newAccountsComeFromProjectInvitations":
+    "Las cuentas nuevas solo se crean desde una invitación a un proyecto.",
+  "signupsSection.open": "Abierto",
+  "signupsSection.signUps": "Registros",
+  "signupsSection.signUpsAreInviteOnly": "Los registros son solo con invitación",
+  "signupsSection.signUpsAreOpen": "Los registros están abiertos",
   "singleSignOnSection.aSecretIsStoredLeaveEmpty":
     "Hay un secreto guardado. Déjalo vacío para conservarlo.",
   "singleSignOnSection.actionsForTheSsoConnection": "Acciones de la conexión SSO",

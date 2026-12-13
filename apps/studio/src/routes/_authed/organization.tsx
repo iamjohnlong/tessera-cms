@@ -6,6 +6,7 @@ import { Loading, Show } from "solid-js";
 import { ActivitySection } from "~/components/organization/ActivitySection";
 import { InstanceMembersSection } from "~/components/organization/InstanceMembersSection";
 import { ScimSection } from "~/components/organization/ScimSection";
+import { SignupsSection } from "~/components/organization/SignupsSection";
 import { SingleSignOnSection } from "~/components/organization/SingleSignOnSection";
 import { ThemeSection } from "~/components/organization/ThemeSection";
 import { RowsSkeleton } from "~/components/settings/parts";
@@ -57,6 +58,7 @@ function OrganizationSections() {
       }
     >
       <div class="flex flex-col gap-12">
+        <SignupsSection />
         <SingleSignOnSection />
         <ScimSection />
         <InstanceMembersSection />

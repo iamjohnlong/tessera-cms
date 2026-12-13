@@ -201,6 +201,8 @@ import type * as lib_semantic from "../lib/semantic.js";
 import type * as lib_semanticGraphql from "../lib/semanticGraphql.js";
 import type * as lib_semanticSchema from "../lib/semanticSchema.js";
 import type * as lib_semanticSearch from "../lib/semanticSearch.js";
+import type * as lib_signups from "../lib/signups.js";
+import type * as lib_signupsSchema from "../lib/signupsSchema.js";
 import type * as lib_sigv4 from "../lib/sigv4.js";
 import type * as lib_slugTemplates from "../lib/slugTemplates.js";
 import type * as lib_snapshot from "../lib/snapshot.js";
@@ -494,6 +496,8 @@ declare const fullApi: ApiFromModules<{
   "lib/semanticGraphql": typeof lib_semanticGraphql;
   "lib/semanticSchema": typeof lib_semanticSchema;
   "lib/semanticSearch": typeof lib_semanticSearch;
+  "lib/signups": typeof lib_signups;
+  "lib/signupsSchema": typeof lib_signupsSchema;
   "lib/sigv4": typeof lib_sigv4;
   "lib/slugTemplates": typeof lib_slugTemplates;
   "lib/snapshot": typeof lib_snapshot;

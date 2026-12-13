@@ -23,6 +23,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { charset: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Tessera Studio" },
+      // The Studio is an app, not content: keep it out of search engines (X-Robots-Tag too).
+      // i18n-ignore: a robots directive, not interface text
+      { name: "robots", content: "noindex, nofollow" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

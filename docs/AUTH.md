@@ -113,6 +113,21 @@ Membership doesn't depend on the method: after any sign-in the Studio calls `ins
 
 **Deactivated users** (by SCIM or on the Organization page) can't sign in with any method: `users.onSignIn` refuses them, and their sessions are revoked when they are deactivated.
 
+## Sign-up policy
+
+Who may create an account is an instance setting: **Organization → Sign-ups**, for instance owners and admins (audited as `signups.update` in the Organization activity). It is **Invite-only** by default; **Open** lets anyone who reaches the Studio create one. Whatever the setting, a new account may be created when:
+
+1. the install has no user and no member yet: the first account, which becomes the owner;
+2. it is created while accepting a valid project invitation (unexpired, not revoked, and no account was created from it yet: a link creates one account);
+3. sign-ups are open;
+4. it comes from enterprise SSO or SCIM, which the identity provider controls ([SSO.md](./SSO.md)).
+
+The server enforces it in `users.createUser`, the callback every Convex Auth method (password, passkey, email link, GitHub, Google, Discord, Apple, SSO) calls to create a user, so no method gets around it. A refused sign-up fails with `SIGNUPS_CLOSED`. Signing in to an existing account, and connecting a provider to it, are never affected.
+
+The invitation reaches the server with the sign-up: the sign-up mutations (`auth.signUpWithUsernamePassword`, `auth.finishSignUpWithUsernamePasskey`) and the ones that finish an OAuth or email-link sign-in (`auth.completeSignInWith…`, `auth.signInWithEmailMagicLink`) take an optional `invite` (the link's secret), and run the method's own mutation (`auth.raw…`) with that invitation granted, in one transaction. The two sign-up mutations check the policy before the username is looked up, so a refusal reads the same whether or not the username exists. The sign-in page passes the invitation when it was opened from an invitation link (for OAuth it is kept with the flow; for email links with the link's destination).
+
+The sign-in page reads `instance.signupPolicy` (the policy, and whether the next account is the first). When sign-ups are invite-only and the page wasn't opened from an invitation, it hides **Create account** and says accounts are created from an invitation; OAuth and email-link buttons stay, for people who already have an account.
+
 ## Account page
 
 The Account page (account menu → Account, `/account`) shows the username and workspace role, the linked sign-in methods with their last use, buttons to connect the configured providers that aren't linked yet, the passkeys, a change-password form (for accounts with a password), and Sign out.

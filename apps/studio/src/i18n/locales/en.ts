@@ -142,8 +142,10 @@ export const en = {
   "activitySection.last24Hours": "Last 24 hours",
   "activitySection.last30Days": "Last 30 days",
   "activitySection.last7Days": "Last 7 days",
+  "activitySection.madeSignUpsInviteOnly": "made sign-ups invite-only",
   "activitySection.nothingMatchesTheseFilters": "Nothing matches these filters",
   "activitySection.nothingRecordedYet": "Nothing recorded yet",
+  "activitySection.openedSignUpsToAnyone": "opened sign-ups to anyone",
   "activitySection.organizationPage": " (Organization page)",
   "activitySection.provisioned": "provisioned {userName}",
   "activitySection.reactivated": "reactivated {target}",
@@ -157,6 +159,7 @@ export const en = {
   "activitySection.scimTokenCreated": "SCIM token created",
   "activitySection.scimTokenRevoked": "SCIM token revoked",
   "activitySection.showDetails": "Show details",
+  "activitySection.signUpsChanged": "Sign-ups changed",
   "activitySection.signedInWithSso": "Signed in with SSO",
   "activitySection.signedInWithSso2": "signed in with SSO",
   "activitySection.singleSignOnSettingsAndSign":
@@ -2392,6 +2395,8 @@ export const en = {
   "error.LOCALE_IN_USE": "This locale still has content.",
   "error.NOT_FOUND": "That wasn't found. It may have been deleted.",
   "error.RATE_LIMITED": "Too many requests. Try again in a moment.",
+  "error.SIGNUPS_CLOSED":
+    "New accounts are created from an invitation. Ask a project admin to invite you.",
   "error.SINGLETON_EXISTS": "This model can only have one entry, and it already exists.",
   "error.STALE_CHANGESET": "The schema changed in the meantime. Review the change again.",
   "error.UNAUTHENTICATED": "You're signed out. Sign in again.",
@@ -4665,6 +4670,8 @@ export const en = {
   "settingsParts.changingThisNeedsThePermission": "Changing this needs the {permission} permission",
   "settingsParts.copied": "Copied",
   "settingsParts.viewOnly": "View only",
+  "signIn.accountsAreCreatedFromAnInvitation":
+    "New accounts are created from an invitation. Open your invitation link to create one.",
   "signIn.checkForASignInLink":
     "Check <span>{address}</span> for a sign-in link. It works for 10 minutes, in this browser only.",
   "signIn.checking": "Checking…",
@@ -4708,6 +4715,18 @@ export const en = {
   "signIn.waitingForYourPasskey": "Waiting for your passkey…",
   "signIn.welcomeBack": "Welcome back",
   "signIn.youveBeenInvitedToAProject": "You've been invited to a project.",
+  "signupsSection.anyoneWhoReachesTheStudioCan":
+    "Anyone who can reach this Studio can create an account.",
+  "signupsSection.chooseWhoCanCreateAnAccount":
+    "Who can create an account. The first account, invitees and SSO users can always join.",
+  "signupsSection.couldntChangeSignUps": "Couldn't change sign-ups",
+  "signupsSection.inviteOnly": "Invite-only",
+  "signupsSection.newAccountsComeFromProjectInvitations":
+    "New accounts are created only from a project invitation.",
+  "signupsSection.open": "Open",
+  "signupsSection.signUps": "Sign-ups",
+  "signupsSection.signUpsAreInviteOnly": "Sign-ups are invite-only",
+  "signupsSection.signUpsAreOpen": "Sign-ups are open",
   "singleSignOnSection.aSecretIsStoredLeaveEmpty": "A secret is stored. Leave empty to keep it.",
   "singleSignOnSection.actionsForTheSsoConnection": "Actions for the SSO connection",
   "singleSignOnSection.adminEveryProject": "Admin (every project)",

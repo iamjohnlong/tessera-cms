@@ -146,8 +146,10 @@ const de: Messages = {
   "activitySection.last24Hours": "Letzte 24 Stunden",
   "activitySection.last30Days": "Letzte 30 Tage",
   "activitySection.last7Days": "Letzte 7 Tage",
+  "activitySection.madeSignUpsInviteOnly": "hat Registrierungen auf Einladungen beschränkt",
   "activitySection.nothingMatchesTheseFilters": "Nichts passt zu diesen Filtern",
   "activitySection.nothingRecordedYet": "Noch nichts aufgezeichnet",
+  "activitySection.openedSignUpsToAnyone": "hat Registrierungen für alle geöffnet",
   "activitySection.organizationPage": " (Seite „Organisation“)",
   "activitySection.provisioned": "hat {userName} provisioniert",
   "activitySection.reactivated": "hat {target} reaktiviert",
@@ -161,6 +163,7 @@ const de: Messages = {
   "activitySection.scimTokenCreated": "SCIM-Token erstellt",
   "activitySection.scimTokenRevoked": "SCIM-Token widerrufen",
   "activitySection.showDetails": "Details anzeigen",
+  "activitySection.signUpsChanged": "Registrierung geändert",
   "activitySection.signedInWithSso": "Per SSO angemeldet",
   "activitySection.signedInWithSso2": "hat sich per SSO angemeldet",
   "activitySection.singleSignOnSettingsAndSign":
@@ -2461,6 +2464,8 @@ const de: Messages = {
   "error.LOCALE_IN_USE": "Diese Sprache hat noch Inhalte.",
   "error.NOT_FOUND": "Das wurde nicht gefunden. Vielleicht wurde es gelöscht.",
   "error.RATE_LIMITED": "Zu viele Anfragen. Versuch es gleich noch einmal.",
+  "error.SIGNUPS_CLOSED":
+    "Neue Konten entstehen über eine Einladung. Bitte eine Projekt-Admin oder einen Projekt-Admin, dich einzuladen.",
   "error.SINGLETON_EXISTS": "Dieses Modell kann nur einen Eintrag haben, und den gibt es bereits.",
   "error.STALE_CHANGESET":
     "Das Schema hat sich inzwischen geändert. Prüfe die Änderung noch einmal.",
@@ -4801,6 +4806,8 @@ const de: Messages = {
     "Zum Ändern ist die Berechtigung {permission} nötig",
   "settingsParts.copied": "Kopiert",
   "settingsParts.viewOnly": "Nur ansehen",
+  "signIn.accountsAreCreatedFromAnInvitation":
+    "Neue Konten entstehen über eine Einladung. Öffne deinen Einladungslink, um eins zu erstellen.",
   "signIn.checkForASignInLink":
     "Sieh bei <span>{address}</span> nach einem Anmeldelink. Er funktioniert 10 Minuten lang, nur in diesem Browser.",
   "signIn.checking": "Wird geprüft…",
@@ -4848,6 +4855,18 @@ const de: Messages = {
   "signIn.waitingForYourPasskey": "Warten auf deinen Passkey…",
   "signIn.welcomeBack": "Willkommen zurück",
   "signIn.youveBeenInvitedToAProject": "Du wurdest zu einem Projekt eingeladen.",
+  "signupsSection.anyoneWhoReachesTheStudioCan":
+    "Alle, die dieses Studio erreichen, können ein Konto erstellen.",
+  "signupsSection.chooseWhoCanCreateAnAccount":
+    "Wer ein Konto erstellen kann. Das erste Konto, Eingeladene und SSO-Nutzer können immer beitreten.",
+  "signupsSection.couldntChangeSignUps": "Registrierung konnte nicht geändert werden",
+  "signupsSection.inviteOnly": "Nur mit Einladung",
+  "signupsSection.newAccountsComeFromProjectInvitations":
+    "Neue Konten entstehen nur über eine Projekteinladung.",
+  "signupsSection.open": "Offen",
+  "signupsSection.signUps": "Registrierung",
+  "signupsSection.signUpsAreInviteOnly": "Registrierung nur mit Einladung",
+  "signupsSection.signUpsAreOpen": "Registrierung ist offen",
   "singleSignOnSection.aSecretIsStoredLeaveEmpty":
     "Ein Secret ist gespeichert. Leer lassen, um es zu behalten.",
   "singleSignOnSection.actionsForTheSsoConnection": "Aktionen für die SSO-Verbindung",

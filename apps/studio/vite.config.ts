@@ -5,23 +5,26 @@ import { tanstackStart } from "@tanstack/solid-start/plugin/vite";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
 /**
- * No page may frame the Studio (docs/SECURITY.md "Framing"); docker/serve.mjs and the static
- * hosts send the same headers. A middleware, because `server.headers` skips the responses
- * Start's SSR handler writes.
+ * No page may frame the Studio (docs/SECURITY.md "Framing"), and search engines don't index it
+ * (docs/SECURITY.md "Search engines"); docker/serve.mjs and the static hosts send the same
+ * headers. A middleware, because `server.headers` skips the responses Start's SSR handler writes.
  */
-const frameHeaders: Plugin = {
-  name: "tessera-frame-headers",
+const STUDIO_HEADERS = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Robots-Tag": "noindex, nofollow",
+};
+const studioHeaders: Plugin = {
+  name: "tessera-studio-headers",
   configureServer(server) {
     server.middlewares.use((_req, res, next) => {
-      res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
-      res.setHeader("X-Frame-Options", "DENY");
+      for (const [name, value] of Object.entries(STUDIO_HEADERS)) res.setHeader(name, value);
       next();
     });
   },
   configurePreviewServer(server) {
     server.middlewares.use((_req, res, next) => {
-      res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
-      res.setHeader("X-Frame-Options", "DENY");
+      for (const [name, value] of Object.entries(STUDIO_HEADERS)) res.setHeader(name, value);
       next();
     });
   },
@@ -56,7 +59,7 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: { exclude: ["@ui-sdk/core"] },
     // The Solid plugin must come after Start's.
     plugins: [
-      frameHeaders,
+      studioHeaders,
       tailwindcss(),
       tanstackStart(
         staticBuild ? { spa: { enabled: true, prerender: { outputPath: "/index" } } } : {},

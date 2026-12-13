@@ -7,6 +7,7 @@ import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { currentUserId } from "./lib/auth";
+import { admitNewUser } from "./lib/signups";
 import { assertSignInAllowed, ssoProfileV } from "./lib/sso";
 
 /** Every sign-in method of convex/auth.ts, as Convex Auth passes it to the user callbacks. */
@@ -37,8 +38,10 @@ function verifiedEmail(method: SignInMethod): string | undefined {
  * - an OAuth account whose provider attests a verified email links to the user that already
  *   signed in with that verified email (another OAuth account or a magic link; every sign-in
  *   records it in `authIdentities`).
- * Otherwise a new user is created. Membership (`instance.ensureMember`) happens after sign-in,
- * so the first user of the install becomes the owner whichever method they use.
+ * Otherwise a new user is created, when the sign-up policy allows it (lib/signups.ts): this is
+ * where every method creates users, so none can bypass it. Membership (`instance.ensureMember`)
+ * happens after sign-in, so the first user of the install becomes the owner whichever method
+ * they use.
  */
 export const createUser = internalMutation({
   args: { method: methodV },
@@ -56,7 +59,10 @@ export const createUser = internalMutation({
         .first();
       if (known) return known.userId as Id<"users">;
     }
-    return await ctx.db.insert("users", {});
+    const invitationId = await admitNewUser(ctx, method.name);
+    const userId = await ctx.db.insert("users", {});
+    if (invitationId) await ctx.db.patch(invitationId, { signupUserId: userId });
+    return userId;
   },
 });
 

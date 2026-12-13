@@ -206,6 +206,7 @@ if (hostKey === "vercel") {
                 headers: {
                   "content-security-policy": "frame-ancestors 'none'",
                   "x-frame-options": "DENY",
+                  "x-robots-tag": "noindex, nofollow",
                 },
                 continue: true,
               },

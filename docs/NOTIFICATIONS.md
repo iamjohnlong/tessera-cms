@@ -44,6 +44,8 @@ The links are signed with a secret of the install (`TESSERA_EMAIL_SECRET`, or on
 
 In **Settings → Members → Invite people**, entering an email address offers **Send invitation email** (on by default when email is set up). The invitee gets an email with the project, the role, who invited them and the link; the inviter still sees the link once, to copy. Pending invitations that were emailed show an **Emailed** badge. Without email set up the form says so and the invitation is a link to share, as before. The management API and SCIM/SSO provisioning are unchanged.
 
+Opening the link signed out leads to the sign-in page, which offers **Create account** even when sign-ups are invite-only: the new account is created from the invitation (one account per link, while it is unexpired and not revoked), then joins the project when the invite page accepts it. See [AUTH.md](./AUTH.md#sign-up-policy).
+
 ## Setting up email
 
 Email is off until the deployment has a transport and a From address. Set these deployment variables (`npx convex env set NAME value`, or in `.env` for [Docker Compose](./SELF-HOSTING.md)):

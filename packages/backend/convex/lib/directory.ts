@@ -32,7 +32,9 @@ export type InstanceAuditAction =
   | "group.update"
   | "group.delete"
   // Studio theming (convex/branding.ts, docs/THEMING.md)
-  | "branding.update";
+  | "branding.update"
+  // The sign-up policy (convex/instance.ts, docs/AUTH.md)
+  | "signups.update";
 
 export async function instanceAudit(
   ctx: MutationCtx,

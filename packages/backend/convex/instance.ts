@@ -2,8 +2,11 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { getInstanceRole } from "./lib/access";
 import { requireUserId } from "./lib/auth";
+import { instanceAudit, requireInstanceAdmin } from "./lib/directory";
 import { fail } from "./lib/errors";
-import { mutation, query } from "./lib/functions";
+import { mutation, query, unguardedQuery } from "./lib/functions";
+import { signupPolicy as currentSignupPolicy, isFirstAccount } from "./lib/signups";
+import { signupPolicyV } from "./lib/signupsSchema";
 
 const instanceRoleV = v.union(v.literal("owner"), v.literal("admin"), v.literal("member"));
 
@@ -41,5 +44,40 @@ export const me = query({
       getInstanceRole(ctx, userId),
     ]);
     return { userId, username, role };
+  },
+});
+
+/**
+ * What the sign-in page needs to know about sign-ups (docs/AUTH.md): the policy, and whether
+ * the next account is the install's first (which may always be created, and becomes owner).
+ */
+export const signupPolicy = unguardedQuery({
+  args: {},
+  returns: v.object({ signups: signupPolicyV, firstAccount: v.boolean() }),
+  handler: async (ctx) => ({
+    signups: await currentSignupPolicy(ctx),
+    firstAccount: await isFirstAccount(ctx),
+  }),
+});
+
+/** Sets who may create an account. Instance owners and admins; audited. */
+export const setSignupPolicy = mutation({
+  args: { signups: signupPolicyV },
+  returns: v.null(),
+  handler: async (ctx, { signups }) => {
+    const { userId } = await requireInstanceAdmin(ctx, { allowAdmin: true });
+    const existing = await ctx.db.query("instanceSettings").first();
+    const previous = existing?.signups ?? "invite";
+    if (previous === signups) return null;
+    if (existing) await ctx.db.patch(existing._id, { signups, updatedBy: userId });
+    else await ctx.db.insert("instanceSettings", { signups, updatedBy: userId });
+    await instanceAudit(ctx, {
+      actorId: userId,
+      action: "signups.update",
+      targetType: "signups",
+      targetId: "signups",
+      details: { signups, previous },
+    });
+    return null;
   },
 });

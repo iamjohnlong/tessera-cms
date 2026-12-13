@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/access";
 import { generateSecret, hashToken } from "./lib/apiTokens";
@@ -11,15 +10,16 @@ import { renderInvitation } from "./lib/emailTemplates";
 import { fail } from "./lib/errors";
 import { mutation, query, unguardedMutation, unguardedQuery } from "./lib/functions";
 import { grantableRole } from "./lib/roles";
+import { invitationBySecret as bySecret, INVITE_PREFIX } from "./lib/signups";
 
 /**
  * Invitations are single-use links: whoever opens one while signed in (or after creating an
- * account) joins the project with its role. With an email address and email set up
+ * account) joins the project with its role. A link also lets one new account be created when
+ * sign-ups are invite-only (lib/signups.ts). With an email address and email set up
  * (lib/email.ts), the link is emailed (`sendEmail`); otherwise the inviter shares it however
  * they like. The secret is shown once and stored hashed.
  */
 
-const INVITE_PREFIX = "inv_";
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -143,15 +143,6 @@ export const revoke = mutation({
     return null;
   },
 });
-
-async function bySecret(ctx: QueryCtx, secret: string): Promise<Doc<"invitations"> | null> {
-  if (!secret.startsWith(INVITE_PREFIX)) return null;
-  const hash = await hashToken(secret);
-  return await ctx.db
-    .query("invitations")
-    .withIndex("by_hash", (q) => q.eq("hash", hash))
-    .unique();
-}
 
 /** What an invitation link offers, for the signed-in person who opened it; null when unknown. */
 export const preview = unguardedQuery({

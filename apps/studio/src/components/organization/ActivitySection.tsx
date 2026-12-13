@@ -151,6 +151,15 @@ const ACTIONS: Record<
         ? t("activitySection.resetTheStudiosTheme")
         : t("activitySection.changedTheStudiosTheme"),
   },
+  "signups.update": {
+    get label() {
+      return t("activitySection.signUpsChanged");
+    },
+    describe: (d) =>
+      d.signups === "open"
+        ? t("activitySection.openedSignUpsToAnyone")
+        : t("activitySection.madeSignUpsInviteOnly"),
+  },
 };
 
 const TARGET_TYPES: Record<string, string> = {
@@ -168,6 +177,9 @@ const TARGET_TYPES: Record<string, string> = {
   },
   get branding() {
     return t("common.theme");
+  },
+  get signups() {
+    return t("signupsSection.signUps");
   },
 };
 

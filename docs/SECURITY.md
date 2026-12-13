@@ -45,6 +45,10 @@ Deactivating a user (instance settings) takes effect at once and isn't undone by
 
 No page may put the Studio in a frame: every Studio response carries `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, from `docker/serve.mjs`, the static hosts (`vercel.json`, `netlify.toml`, the `_headers` file the static build writes for Netlify and Cloudflare, and the Vercel output `pnpm deploy:cloud` stages) and the Vite dev server. The Studio frames the site (preview) and apps from their own origins, which this doesn't affect.
 
+## Search engines
+
+The Studio stays out of search engines: every Studio response carries `X-Robots-Tag: noindex, nofollow` from the same places as the framing headers, the root route's head has `<meta name="robots" content="noindex, nofollow">`, and `apps/studio/public/robots.txt` disallows everything. New accounts are invite-only by default ([AUTH.md](./AUTH.md#sign-up-policy)).
+
 ## Row-level security
 
 Every public query and mutation is built with `query`/`mutation` from `convex/lib/functions.ts`, not from `_generated/server`. Their `ctx.db` checks the rules in `convex/lib/rlsRules.ts` on every row the function reads or writes (convex-helpers `wrapDatabaseReader`/`wrapDatabaseWriter`):

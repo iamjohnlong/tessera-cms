@@ -6,10 +6,13 @@ import { setupGoogle } from "@convex-dev/auth/methods/google/server";
 import { setupUsernamePasskey } from "@convex-dev/auth/methods/username-passkey/server";
 import { setupUsernamePassword } from "@convex-dev/auth/methods/username-password/server";
 import { setupConvexAuth } from "@convex-dev/auth/server";
+import type { RegisteredMutation } from "convex/server";
 import { v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
+import type { MutationCtx } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
-import { mutation, query, unguardedQuery } from "./lib/functions";
+import { mutation, query, unguardedMutation, unguardedQuery } from "./lib/functions";
+import { assertSignupAllowed, grantSignup } from "./lib/signups";
 import { setupSso } from "./lib/sso";
 
 /**
@@ -25,16 +28,33 @@ const oauthOptions = { allowedRedirectOrigins: [SITE_URL.origin] };
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;
 
-export const { signUpWithUsernamePassword, signInWithUsernamePassword, changePassword } =
-  setupUsernamePassword(auth, {
-    component: components.authPassword,
-    usernameComponent: components.authUsername,
-  }).attachUserCallbacks(callbacks);
+/**
+ * Every method that can create an account is exported twice (docs/AUTH.md, "Sign-up policy"):
+ * - `raw…` is the method's own mutation. `users.createUser` refuses a new user the sign-up
+ *   policy doesn't allow (lib/signups.ts), so calling it directly creates no account the policy
+ *   forbids.
+ * - the usual name, which the Studio calls, takes the invitation the person came from
+ *   (`invite`, the link's secret) and runs the method's mutation in the same transaction with
+ *   that invitation granted. The two sign-up methods also refuse up front, before the method
+ *   looks the username up, so a refusal says the same whether or not the username exists.
+ */
+const password = setupUsernamePassword(auth, {
+  component: components.authPassword,
+  usernameComponent: components.authUsername,
+}).attachUserCallbacks(callbacks);
+export const { signInWithUsernamePassword, changePassword } = password;
+export const rawSignUpWithUsernamePassword = password.signUpWithUsernamePassword;
 
+const passkey = setupUsernamePasskey(auth, {
+  component: components.authPasskey,
+  usernameComponent: components.authUsername,
+  rpId: SITE_URL.hostname,
+  origin: SITE_URL.origin,
+  rpName: "Tessera",
+}).attachUserCallbacks(callbacks);
 export const {
   startSignInWithUsernamePasskey,
   startAutofillSignInWithUsernamePasskey,
-  finishSignUpWithUsernamePasskey,
   finishSignInWithUsernamePasskey,
   listPasskeys,
   renamePasskey,
@@ -43,35 +63,38 @@ export const {
   finishAddPasskey,
   startRemovePasskey,
   finishRemovePasskey,
-} = setupUsernamePasskey(auth, {
-  component: components.authPasskey,
-  usernameComponent: components.authUsername,
-  rpId: SITE_URL.hostname,
-  origin: SITE_URL.origin,
-  rpName: "Tessera",
-}).attachUserCallbacks(callbacks);
+} = passkey;
+export const rawFinishSignUpWithUsernamePasskey = passkey.finishSignUpWithUsernamePasskey;
 
-export const { startSignInWithGithub, completeSignInWithGithub } = setupGithub(auth, {
+const github = setupGithub(auth, {
   component: components.authGithub,
   ...oauthOptions,
 }).attachUserCallbacks(callbacks);
+export const { startSignInWithGithub } = github;
+export const rawCompleteSignInWithGithub = github.completeSignInWithGithub;
 
-export const { startSignInWithGoogle, completeSignInWithGoogle } = setupGoogle(auth, {
+const google = setupGoogle(auth, {
   component: components.authGoogle,
   ...oauthOptions,
 }).attachUserCallbacks(callbacks);
+export const { startSignInWithGoogle } = google;
+export const rawCompleteSignInWithGoogle = google.completeSignInWithGoogle;
 
-export const { startSignInWithDiscord, completeSignInWithDiscord } = setupDiscord(auth, {
+const discord = setupDiscord(auth, {
   component: components.authDiscord,
   ...oauthOptions,
 }).attachUserCallbacks(callbacks);
+export const { startSignInWithDiscord } = discord;
+export const rawCompleteSignInWithDiscord = discord.completeSignInWithDiscord;
 
-export const { startSignInWithApple, completeSignInWithApple } = setupApple(auth, {
+const apple = setupApple(auth, {
   component: components.authApple,
   ...oauthOptions,
 }).attachUserCallbacks(callbacks);
+export const { startSignInWithApple } = apple;
+export const rawCompleteSignInWithApple = apple.completeSignInWithApple;
 
-export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicLink(auth, {
+const emailLink = setupEmailMagicLink(auth, {
   component: components.authEmail,
   emailSender: {
     kind: "resend",
@@ -81,6 +104,119 @@ export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicL
   },
   url: new URL("/sign-in", SITE_URL).toString(),
 }).attachUserCallbacks(callbacks);
+export const { sendEmailMagicLink } = emailLink;
+export const rawSignInWithEmailMagicLink = emailLink.signInWithEmailMagicLink;
+
+/** What a method's own mutation returns. */
+type MethodResult<F> =
+  F extends RegisteredMutation<"public", infer _Args, infer R> ? Awaited<R> : never;
+
+/** A method's result; each method's own mutation validates its `userError` precisely. */
+const methodResultV = v.union(
+  v.object({
+    status: v.literal("complete"),
+    tokens: v.object({
+      accessToken: v.string(),
+      refreshToken: v.string(),
+      refreshTokenExpiresAt: v.number(),
+      userId: v.string(),
+    }),
+  }),
+  v.object({ status: v.literal("error"), userError: v.any() }),
+);
+
+/**
+ * Runs a method's mutation with the invitation `invite` granted (when it may still create an
+ * account), then removes the grant, so it never commits. `refuseEarly`: refuse a sign-up the
+ * policy doesn't allow before the method runs.
+ */
+async function withInvitation<R>(
+  ctx: MutationCtx,
+  invite: string | undefined,
+  refuseEarly: boolean,
+  run: () => Promise<R>,
+): Promise<R> {
+  const grant = await grantSignup(ctx, invite);
+  if (refuseEarly) await assertSignupAllowed(ctx, grant !== null);
+  try {
+    return await run();
+  } finally {
+    if (grant) await ctx.db.delete(grant);
+  }
+}
+
+const inviteArg = { invite: v.optional(v.string()) };
+const oauthArgs = { code: v.string(), state: v.string(), ...inviteArg };
+
+export const signUpWithUsernamePassword = unguardedMutation({
+  args: { username: v.string(), password: v.string(), ...inviteArg },
+  returns: methodResultV,
+  handler: (
+    ctx,
+    { invite, ...args },
+  ): Promise<MethodResult<typeof rawSignUpWithUsernamePassword>> =>
+    withInvitation(ctx, invite, true, () =>
+      ctx.runMutation(api.auth.rawSignUpWithUsernamePassword, args),
+    ),
+});
+
+export const finishSignUpWithUsernamePasskey = unguardedMutation({
+  // `response` is the WebAuthn registration; the method's own mutation validates it.
+  args: { username: v.string(), response: v.any(), ...inviteArg },
+  returns: methodResultV,
+  handler: (
+    ctx,
+    { invite, ...args },
+  ): Promise<MethodResult<typeof rawFinishSignUpWithUsernamePasskey>> =>
+    withInvitation(ctx, invite, true, () =>
+      ctx.runMutation(api.auth.rawFinishSignUpWithUsernamePasskey, args),
+    ),
+});
+
+export const completeSignInWithGithub = unguardedMutation({
+  args: oauthArgs,
+  returns: methodResultV,
+  handler: (ctx, { invite, ...args }): Promise<MethodResult<typeof rawCompleteSignInWithGithub>> =>
+    withInvitation(ctx, invite, false, () =>
+      ctx.runMutation(api.auth.rawCompleteSignInWithGithub, args),
+    ),
+});
+
+export const completeSignInWithGoogle = unguardedMutation({
+  args: oauthArgs,
+  returns: methodResultV,
+  handler: (ctx, { invite, ...args }): Promise<MethodResult<typeof rawCompleteSignInWithGoogle>> =>
+    withInvitation(ctx, invite, false, () =>
+      ctx.runMutation(api.auth.rawCompleteSignInWithGoogle, args),
+    ),
+});
+
+export const completeSignInWithDiscord = unguardedMutation({
+  args: oauthArgs,
+  returns: methodResultV,
+  handler: (ctx, { invite, ...args }): Promise<MethodResult<typeof rawCompleteSignInWithDiscord>> =>
+    withInvitation(ctx, invite, false, () =>
+      ctx.runMutation(api.auth.rawCompleteSignInWithDiscord, args),
+    ),
+});
+
+export const completeSignInWithApple = unguardedMutation({
+  args: oauthArgs,
+  returns: methodResultV,
+  handler: (ctx, { invite, ...args }): Promise<MethodResult<typeof rawCompleteSignInWithApple>> =>
+    withInvitation(ctx, invite, false, () =>
+      ctx.runMutation(api.auth.rawCompleteSignInWithApple, args),
+    ),
+});
+
+export const signInWithEmailMagicLink = unguardedMutation({
+  args: { emailCode: v.string(), browserSecret: v.string(), ...inviteArg },
+  returns: methodResultV,
+  handler: (ctx, { invite, ...args }): Promise<MethodResult<typeof rawSignInWithEmailMagicLink>> =>
+    withInvitation(ctx, invite, false, () =>
+      ctx.runMutation(api.auth.rawSignInWithEmailMagicLink, args),
+    ),
+});
 
 /** Enterprise SSO (OIDC), configured on the Organization page; see docs/SSO.md and lib/sso.ts. */
 export const { completeSignInWithSso } = setupSso(auth).attachUserCallbacks(callbacks);

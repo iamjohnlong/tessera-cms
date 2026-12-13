@@ -1,7 +1,7 @@
 import { registerGithubOauth } from "@convex-dev/auth/components/github/test";
 import { registerPasskey } from "@convex-dev/auth/components/passkey/test";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { newBackend, signUp, TEST_PASSWORD } from "../test/setup";
+import { newBackend, setSignupPolicy, signUp, TEST_PASSWORD } from "../test/setup";
 import { api, components, internal } from "./_generated/api";
 
 function backend() {
@@ -132,6 +132,8 @@ describe("OAuth", () => {
 describe("account linking", () => {
   test("a verified OAuth email links to the user that already has it", async () => {
     const t = backend();
+    // The third account below is a new user: open sign-ups (lib/signups.ts).
+    await setSignupPolicy(t, "open");
     const first = await t.mutation(internal.users.createUser, {
       method: { name: "github", profile: githubProfile({}) },
     });

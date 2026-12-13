@@ -58,6 +58,22 @@ export const RLS_EXEMPTIONS: Record<string, string> = {
     "the invitee isn't a member yet: the invitation's secret, not membership, grants the read",
   "invitations.accept":
     "the invitee isn't a member yet: the invitation's secret lets them read it and join",
+  "instance.signupPolicy":
+    "the sign-in page, signed out: whether sign-ups are invite-only and the next account is the first",
+  "auth.signUpWithUsernamePassword":
+    "signing up, signed out: grants the presented invitation, then runs the password method",
+  "auth.finishSignUpWithUsernamePasskey":
+    "signing up, signed out: grants the presented invitation, then runs the passkey method",
+  "auth.completeSignInWithGithub":
+    "signing in, signed out: grants the presented invitation, then finishes the GitHub sign-in",
+  "auth.completeSignInWithGoogle":
+    "signing in, signed out: grants the presented invitation, then finishes the Google sign-in",
+  "auth.completeSignInWithDiscord":
+    "signing in, signed out: grants the presented invitation, then finishes the Discord sign-in",
+  "auth.completeSignInWithApple":
+    "signing in, signed out: grants the presented invitation, then finishes the Apple sign-in",
+  "auth.signInWithEmailMagicLink":
+    "signing in, signed out: grants the presented invitation, then finishes the email link sign-in",
 };
 
 export { unguardedMutation, unguardedQuery };

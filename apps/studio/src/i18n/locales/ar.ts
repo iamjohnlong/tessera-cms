@@ -139,8 +139,10 @@ const ar: Messages = {
   "activitySection.last24Hours": "آخر 24 ساعة",
   "activitySection.last30Days": "آخر 30 يومًا",
   "activitySection.last7Days": "آخر 7 أيام",
+  "activitySection.madeSignUpsInviteOnly": "قصر التسجيل على الدعوات",
   "activitySection.nothingMatchesTheseFilters": "لا شيء يطابق عوامل التصفية هذه",
   "activitySection.nothingRecordedYet": "لم يُسجَّل شيء بعد",
+  "activitySection.openedSignUpsToAnyone": "فتح التسجيل للجميع",
   "activitySection.organizationPage": " (صفحة المؤسسة)",
   "activitySection.provisioned": "زوّد {userName}",
   "activitySection.reactivated": "أعاد تفعيل {target}",
@@ -154,6 +156,7 @@ const ar: Messages = {
   "activitySection.scimTokenCreated": "أُنشئ رمز SCIM",
   "activitySection.scimTokenRevoked": "أُلغي رمز SCIM",
   "activitySection.showDetails": "عرض التفاصيل",
+  "activitySection.signUpsChanged": "تغيّر التسجيل",
   "activitySection.signedInWithSso": "تسجيل دخول عبر SSO",
   "activitySection.signedInWithSso2": "سجّل الدخول عبر SSO",
   "activitySection.singleSignOnSettingsAndSign":
@@ -2362,6 +2365,7 @@ const ar: Messages = {
   "error.LOCALE_IN_USE": "ما زال لهذه اللغة محتوى.",
   "error.NOT_FOUND": "لم يُعثر عليه. ربما حُذف.",
   "error.RATE_LIMITED": "طلبات كثيرة. حاول بعد لحظة.",
+  "error.SIGNUPS_CLOSED": "تُنشأ الحسابات الجديدة من دعوة. اطلب من مسؤول المشروع دعوتك.",
   "error.SINGLETON_EXISTS": "هذا النموذج لا يقبل إلا إدخالًا واحدًا، وهو موجود.",
   "error.STALE_CHANGESET": "تغيّر المخطط في الأثناء. راجع التغيير مجددًا.",
   "error.UNAUTHENTICATED": "سُجّل خروجك. سجّل الدخول مجددًا.",
@@ -4585,6 +4589,8 @@ const ar: Messages = {
   "settingsParts.changingThisNeedsThePermission": "تغيير هذا يتطلب صلاحية {permission}",
   "settingsParts.copied": "نُسخ",
   "settingsParts.viewOnly": "عرض فقط",
+  "signIn.accountsAreCreatedFromAnInvitation":
+    "تُنشأ الحسابات الجديدة من دعوة. افتح رابط دعوتك لإنشاء حساب.",
   "signIn.checkForASignInLink":
     "ابحث في <span>{address}</span> عن رابط تسجيل الدخول. يعمل 10 دقائق، في هذا المتصفح فقط.",
   "signIn.checking": "جارٍ الفحص…",
@@ -4626,6 +4632,17 @@ const ar: Messages = {
   "signIn.waitingForYourPasskey": "بانتظار مفتاح المرور…",
   "signIn.welcomeBack": "مرحبًا بعودتك",
   "signIn.youveBeenInvitedToAProject": "دُعيت إلى مشروع.",
+  "signupsSection.anyoneWhoReachesTheStudioCan": "يمكن لأي شخص يصل إلى Studio هذا إنشاء حساب.",
+  "signupsSection.chooseWhoCanCreateAnAccount":
+    "من يمكنه إنشاء حساب. يمكن للحساب الأول والمدعوين ومستخدمي SSO الانضمام دائمًا.",
+  "signupsSection.couldntChangeSignUps": "تعذّر تغيير التسجيل",
+  "signupsSection.inviteOnly": "بالدعوة فقط",
+  "signupsSection.newAccountsComeFromProjectInvitations":
+    "لا تُنشأ الحسابات الجديدة إلا من دعوة إلى مشروع.",
+  "signupsSection.open": "مفتوح",
+  "signupsSection.signUps": "التسجيل",
+  "signupsSection.signUpsAreInviteOnly": "التسجيل بالدعوة فقط",
+  "signupsSection.signUpsAreOpen": "التسجيل مفتوح",
   "singleSignOnSection.aSecretIsStoredLeaveEmpty": "يوجد سرّ مخزَّن. اتركه فارغًا للإبقاء عليه.",
   "singleSignOnSection.actionsForTheSsoConnection": "إجراءات اتصال SSO",
   "singleSignOnSection.adminEveryProject": "مسؤول (كل المشاريع)",

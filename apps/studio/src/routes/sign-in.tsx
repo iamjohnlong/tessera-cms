@@ -60,6 +60,17 @@ type Mode = "signIn" | "signUp";
 /** Emailed links always land on /sign-in; this keeps where the person was going (invites). */
 const EMAIL_LINK_DESTINATION_KEY = "tessera:auth:emailLinkDestination";
 
+/** The invitation secret of an `/invite/<secret>` path, which sign-ups present (docs/AUTH.md). */
+function inviteOf(path: string | null | undefined): string | undefined {
+  const match = path?.match(/^\/invite\/([^/?#]+)/);
+  return match?.[1] ? decodeURIComponent(match[1]) : undefined;
+}
+
+/** The `invite` argument of the sign-up and sign-in mutations, when there is one. */
+function inviteArgs(invite: string | undefined): { invite?: string } {
+  return invite ? { invite } : {};
+}
+
 const errorClass =
   "flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[0.8125rem] text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300";
 
@@ -71,6 +82,7 @@ function SignInPage() {
   const [linkDestination, setLinkDestination] = createSignal<string | null>(null);
   const destination = () => linkDestination() ?? search().redirect ?? "/projects";
   const invited = () => search().redirect?.startsWith("/invite/") ?? false;
+  const invite = () => inviteOf(search().redirect);
   const [mode, setMode] = createSignal<Mode>("signIn");
   const [formError, setFormError] = createSignal("");
   /** Which non-form action is running: a passkey ceremony or a returning redirect. */
@@ -89,7 +101,7 @@ function SignInPage() {
     setBusy("redirect");
     const stored = localStorage.getItem(EMAIL_LINK_DESTINATION_KEY);
     void auth
-      .completeRedirect(api.auth.signInWithEmailMagicLink)
+      .completeRedirect(api.auth.signInWithEmailMagicLink, inviteArgs(inviteOf(stored)))
       .then((result) => {
         if (result.status === "complete" && stored) {
           localStorage.removeItem(EMAIL_LINK_DESTINATION_KEY);
@@ -109,7 +121,10 @@ function SignInPage() {
       try {
         const result =
           mode() === "signUp"
-            ? await auth.signIn(api.auth.signUpWithUsernamePassword, values)
+            ? await auth.signIn(api.auth.signUpWithUsernamePassword, {
+                ...values,
+                ...inviteArgs(invite()),
+              })
             : await auth.signIn(api.auth.signInWithUsernamePassword, values);
         // Once the session is in, the effect above moves on.
         if (result.status === "complete") return;
@@ -149,6 +164,7 @@ function SignInPage() {
       const result = await auth.signIn(api.auth.finishSignUpWithUsernamePasskey, {
         username,
         response,
+        ...inviteArgs(invite()),
       });
       if (result.status === "error") setFormError(describeAuthError(result.userError));
     } catch (error) {
@@ -199,21 +215,16 @@ function SignInPage() {
                 void form.submit();
               }}
             >
-              <SegmentedControl<Mode>
-                aria-label={t("common.account")}
-                value={mode()}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setMode(value);
-                  setFormError("");
-                }}
-              >
-                <SegmentedControlIndicator />
-                <SegmentedControlItem value="signIn">{t("signIn.signIn")}</SegmentedControlItem>
-                <SegmentedControlItem value="signUp">
-                  {t("signIn.createAccount")}
-                </SegmentedControlItem>
-              </SegmentedControl>
+              <Loading fallback={null}>
+                <ModeChoice
+                  mode={mode()}
+                  invited={invited()}
+                  onModeChange={(value) => {
+                    setMode(value);
+                    setFormError("");
+                  }}
+                />
+              </Loading>
               <TextField
                 label={t("signIn.username")}
                 name="username"
@@ -275,6 +286,7 @@ function SignInPage() {
                 <OtherMethods
                   disabled={busy() !== null}
                   destination={destination()}
+                  invite={invite()}
                   onError={setFormError}
                 />
               </Loading>
@@ -291,10 +303,46 @@ function SignInPage() {
   );
 }
 
+/**
+ * Sign in or create an account. Creating one is offered only when the sign-up policy allows it
+ * (docs/AUTH.md): open sign-ups, the install's first account, or an invitation link.
+ */
+function ModeChoice(props: { mode: Mode; invited: boolean; onModeChange: (mode: Mode) => void }) {
+  const policy = useQuery(() => convexQuery(api.instance.signupPolicy, {}));
+  const canSignUp = () =>
+    props.invited || policy.data.signups === "open" || policy.data.firstAccount;
+  // A hidden "Create account" can't stay chosen.
+  createEffect(canSignUp, (allowed) => {
+    if (!allowed && props.mode === "signUp") props.onModeChange("signIn");
+  });
+  return (
+    <Show
+      when={canSignUp()}
+      fallback={
+        <p class="text-[0.8125rem] text-muted">{t("signIn.accountsAreCreatedFromAnInvitation")}</p>
+      }
+    >
+      <SegmentedControl<Mode>
+        aria-label={t("common.account")}
+        value={props.mode}
+        onValueChange={(value) => {
+          if (value) props.onModeChange(value);
+        }}
+      >
+        <SegmentedControlIndicator />
+        <SegmentedControlItem value="signIn">{t("signIn.signIn")}</SegmentedControlItem>
+        <SegmentedControlItem value="signUp">{t("signIn.createAccount")}</SegmentedControlItem>
+      </SegmentedControl>
+    </Show>
+  );
+}
+
 /** The OAuth providers and the email link: only those the deployment has configured. */
 function OtherMethods(props: {
   disabled: boolean;
   destination: string;
+  /** The invitation the person came from: an OAuth sign-in may create their account with it. */
+  invite: string | undefined;
   onError: (message: string) => void;
 }) {
   const auth = useConvexAuth();
@@ -308,7 +356,13 @@ function OtherMethods(props: {
     props.onError("");
     try {
       // Back to this page (with its ?redirect), where the callback is finished.
-      const url = await auth.startOAuth(provider.start, provider.complete, window.location.href);
+      const url = await auth.startOAuth(
+        provider.start,
+        provider.complete,
+        window.location.href,
+        undefined,
+        inviteArgs(props.invite),
+      );
       window.location.assign(url);
     } catch (error) {
       props.onError(toAppError(error).message);

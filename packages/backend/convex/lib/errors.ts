@@ -23,7 +23,9 @@ export type ErrorCode =
   /** Variants (lib/variants.ts): the entry has as many variants as its environment allows. */
   | "VARIANT_LIMIT"
   /** A translation connector (DeepL, Google, a webhook) failed (lib/machineTranslation.ts). */
-  | "CONNECTOR_FAILED";
+  | "CONNECTOR_FAILED"
+  /** The sign-up policy (lib/signups.ts) refused to create a new account. */
+  | "SIGNUPS_CLOSED";
 
 export interface ErrorData {
   code: ErrorCode;

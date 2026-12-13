@@ -60,8 +60,24 @@ export const directOutbound: Outbound = {
 /** A test client calling as one signed-in session. */
 export type SessionClient = TestConvexForDataModel<DataModel> & { userId: string };
 
+/**
+ * Sets the sign-up policy (lib/signups.ts) directly. Tests sign up several people, so `signUp`
+ * opens sign-ups unless the test chose a policy first.
+ */
+export async function setSignupPolicy(t: Backend, signups: "invite" | "open"): Promise<void> {
+  await t.run(async (ctx) => {
+    const existing = await ctx.db.query("instanceSettings").first();
+    if (existing) await ctx.db.patch(existing._id, { signups });
+    else await ctx.db.insert("instanceSettings", { signups, updatedBy: "test" });
+  });
+}
+
 /** Signs a user up for real and returns a client acting as that user's session. */
 export async function signUp(t: Backend, username: string): Promise<SessionClient> {
+  const chosen = await t.run(
+    async (ctx) => (await ctx.db.query("instanceSettings").first()) !== null,
+  );
+  if (!chosen) await setSignupPolicy(t, "open");
   const result = await t.mutation(api.auth.signUpWithUsernamePassword, {
     username,
     password: TEST_PASSWORD,

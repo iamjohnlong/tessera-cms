@@ -45,11 +45,13 @@ if (!existsSync(`${clientDir}index.html`)) {
 }
 
 // Headers for hosts that read a `_headers` file (Netlify, Cloudflare); vercel.json has its own.
-// No page may frame the Studio (docs/SECURITY.md "Framing"). Vite fingerprints everything under
-// /assets; the hosts already revalidate the HTML shell.
+// No page may frame the Studio (docs/SECURITY.md "Framing"), and search engines don't index it
+// ("Search engines"). Vite fingerprints everything under /assets; the hosts already revalidate
+// the HTML shell.
 writeFileSync(
   `${clientDir}_headers`,
   "/*\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n" +
+    "  X-Robots-Tag: noindex, nofollow\n" +
     "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",
 );
 console.log("build-studio: wrote apps/studio/dist/client");
