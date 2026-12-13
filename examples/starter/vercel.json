@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd ../.. && npx --yes pnpm@12.27.0 install --frozen-lockfile --filter @tessera-cms/example-starter...",
-  "buildCommand": "cd ../.. && npx --yes pnpm@12.27.0 --filter @tessera-cms/example-starter build"
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter @tessera-cms/example-starter...",
+  "buildCommand": "cd ../.. && pnpm --filter @tessera-cms/example-starter build"
 }

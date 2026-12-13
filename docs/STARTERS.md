@@ -68,7 +68,7 @@ VERCEL=1 pnpm --filter @tessera-cms/example-starter build   # writes examples/st
 Import the repository as a new Vercel project and set **Root Directory** to `examples/starter`. `examples/starter/vercel.json` sets the rest, so leave the framework preset and the commands at their defaults:
 
 - **Framework preset:** none (`"framework": null`). The build writes the [Build Output API](https://vercel.com/docs/build-output-api) layout itself: `.vercel/output/static` for the client files, one function (`__server.func`) that renders every page, and `config.json` with the routes and the image settings.
-- **Install command:** `pnpm install --frozen-lockfile --filter @tessera-cms/example-starter...`, run at the workspace root (`cd ../..`), so only the starter and the workspace packages it uses are installed. It runs pnpm 12.27.0 through `npx`, the version the root `package.json` pins in `packageManager`: change both together.
+- **Install command:** `pnpm install --frozen-lockfile --filter @tessera-cms/example-starter...`, run at the workspace root (`cd ../..`), so only the starter and the workspace packages it uses are installed. Set the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` on the project: Vercel then runs the pnpm version the root `package.json` pins in `packageManager` (12.27.0). Without it Vercel picks its own pnpm, and `npx pnpm@…` doesn't work here because npm refuses to run in this repository on any Node version but the one in `devEngines`.
 - **Build command:** `pnpm --filter @tessera-cms/example-starter build`, also from the workspace root.
 - **Node.js:** the function's runtime follows the Node version of the build (22, 24 or 26).
 
@@ -109,6 +109,7 @@ $V link --yes --project my-blog                 # creates the project; in a Git 
 $V api /v9/projects/my-blog -X PATCH -F rootDirectory=examples/starter   # for builds started by Git pushes
 
 # Environment variables (repeat each for --environment preview).
+echo 1 | $V env add ENABLE_EXPERIMENTAL_COREPACK --environment production --type config --yes   # pnpm from packageManager
 echo "https://<deployment>.convex.cloud" | $V env add VITE_TESSERA_URL --environment production --type config --yes
 # The published-only token is meant to reach the browser, so it's `config`, not `secret`;
 # the CLI asks you to choose because the name looks like a credential.
