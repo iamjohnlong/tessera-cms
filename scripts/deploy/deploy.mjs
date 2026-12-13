@@ -50,6 +50,7 @@ Options:
   --host <host>      vercel, netlify or cloudflare
   --project <name>   Vercel project / Netlify site / Cloudflare Worker name
                      (default tessera-studio; Netlify needs it or NETLIFY_SITE_ID)
+  --scope <team>     Vercel team slug, when your login can see more than one team
   --dry-run          print the commands without running them
   --build-only       deploy the backend and build the Studio, without uploading (for hosted CI)
   -h, --help         show this help
@@ -68,6 +69,7 @@ try {
     options: {
       host: { type: "string" },
       project: { type: "string" },
+      scope: { type: "string" },
       "dry-run": { type: "boolean", default: false },
       "build-only": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
@@ -228,6 +230,7 @@ if (hostKey === "vercel") {
       ...(process.env.VERCEL_PROJECT_ID
         ? []
         : ["--project", args.project ?? "tessera-studio", "--create-if-missing"]),
+      ...(args.scope ? ["--scope", args.scope] : []),
     ]),
     { cwd: vercelDir, capture: true },
   );

@@ -43,6 +43,7 @@ pnpm deploy:cloud --host vercel|netlify|cloudflare [--project <name>] [--dry-run
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `--host`           | `vercel`, `netlify` or `cloudflare`                                                                                                  |
 | `--project <name>` | Vercel project, Netlify site or Cloudflare Worker name. Default `tessera-studio` (Netlify: required unless `NETLIFY_SITE_ID` is set) |
+| `--scope <team>`   | Vercel team slug (`vercel teams ls`), needed when your login can see more than one team                                              |
 | `--dry-run`        | Print the commands and the missing prerequisites without running anything                                                            |
 | `--build-only`     | Deploy the backend and build the Studio, without uploading it. Used by hosted Git builds (below)                                     |
 
