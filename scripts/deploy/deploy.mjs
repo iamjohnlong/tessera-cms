@@ -4,9 +4,10 @@
 //   pnpm deploy:cloud --host vercel|netlify|cloudflare [--project <name>] [--dry-run]
 //   node scripts/deploy/deploy.mjs --build-only     # backend + Studio build, no upload (hosted CI)
 //
-// Needs CONVEX_DEPLOY_KEY (a production deploy key) and the provider's login or token.
+// Needs CONVEX_DEPLOY_KEY (a production deploy key), or a Convex login with packages/backend linked
+// to a Convex Cloud project (`convex dev --configure`), and the provider's login or token.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -42,8 +43,8 @@ const HOSTS = {
 
 const USAGE = `Usage: pnpm deploy:cloud --host vercel|netlify|cloudflare [options]
 
-Deploys the Convex backend with CONVEX_DEPLOY_KEY, builds the Studio as a static site for that
-deployment, and uploads it to the host.
+Deploys the Convex backend (with CONVEX_DEPLOY_KEY, or your Convex login), builds the Studio as a
+static site for that deployment, and uploads it to the host.
 
 Options:
   --host <host>      vercel, netlify or cloudflare
@@ -54,7 +55,9 @@ Options:
   -h, --help         show this help
 
 Environment:
-  CONVEX_DEPLOY_KEY                     production deploy key (Convex dashboard → Settings)
+  CONVEX_DEPLOY_KEY                     production deploy key (Convex dashboard → Settings); without
+                                        it, your Convex login deploys the production deployment of
+                                        the project packages/backend is linked to
   VERCEL_TOKEN                          or \`vercel login\`; VERCEL_ORG_ID + VERCEL_PROJECT_ID optional
   NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID   or \`netlify login\` and --project
   CLOUDFLARE_API_TOKEN                  or \`wrangler login\`; CLOUDFLARE_ACCOUNT_ID optional`;
@@ -93,10 +96,25 @@ if (!buildOnly && !host) {
 // ---- Preflight: everything that can be checked before anything is deployed ----
 const problems = [];
 const deployKey = process.env.CONVEX_DEPLOY_KEY;
-if (!deployKey) {
+// Without a key, `convex deploy` uses the Convex login and the project of the cloud deployment in
+// packages/backend/.env.local (written by `convex dev --configure`); a local or anonymous
+// deployment there has no production deployment to push to.
+const linkedDeployment = deployKey ? undefined : linkedCloudDeployment();
+if (!deployKey && !linkedDeployment) {
   problems.push(
-    "CONVEX_DEPLOY_KEY is not set. In the Convex dashboard open your project's production deployment → Settings → Deploy keys, generate a key and `export CONVEX_DEPLOY_KEY=…`.",
+    "No Convex deployment to push to. Either export CONVEX_DEPLOY_KEY (Convex dashboard → your project's production deployment → Settings → Deploy keys), or log in and link packages/backend to a Convex Cloud project: `cd packages/backend && pnpm exec convex login && pnpm exec convex dev --configure --once`.",
   );
+} else if (!deployKey) {
+  const login = spawnSync("pnpm", ["exec", "convex", "login", "status"], {
+    cwd: backendDir,
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  if (!/Status: Logged in/.test(`${login.stdout}${login.stderr}`)) {
+    problems.push(
+      "Not logged in to Convex: run `cd packages/backend && pnpm exec convex login`, or export CONVEX_DEPLOY_KEY.",
+    );
+  }
 } else if (!buildOnly && deployKey.startsWith("preview:")) {
   // Hosted CI (--build-only) may use a preview key: Convex names the preview after the branch.
   problems.push(
@@ -145,6 +163,8 @@ run(
     "node ../../scripts/deploy/build-studio.mjs",
     "--cmd-url-env-var-name",
     "VITE_CONVEX_URL",
+    // With a login instead of a key, `convex deploy` asks before pushing to production.
+    ...(deployKey ? [] : ["--yes"]),
   ],
   { cwd: backendDir },
 );
@@ -254,11 +274,11 @@ const deployment = /^prod:([a-z0-9-]+)\|/.exec(deployKey ?? "")?.[1];
 const siteUrl = `https://${deployment ?? "<deployment>"}.convex.site`;
 console.log(`
 Studio: ${studioUrl ?? "(see the output above)"}${hostKey === "vercel" ? "\n        (production domain: https://<project>.vercel.app, or yours, in the Vercel dashboard)" : ""}
-Convex: ${deployment ? `https://${deployment}.convex.cloud` : "(the deployment of CONVEX_DEPLOY_KEY)"}
+Convex: ${deployment ? `https://${deployment}.convex.cloud` : deployKey ? "(the deployment of CONVEX_DEPLOY_KEY)" : "(the production deployment printed above)"}
 
-Next steps (in packages/backend, with CONVEX_DEPLOY_KEY still set):
+Next steps (in packages/backend${deployKey ? ", with CONVEX_DEPLOY_KEY still set" : "; with your login, add --prod to each env command"}):
   1. Tell Convex Auth where the Studio lives (OAuth redirects, email links, passkeys):
-       pnpm exec convex env set SITE_URL ${studioUrl ?? "<studio url>"}
+       pnpm exec convex env set ${deployKey ? "" : "--prod "}SITE_URL ${studioUrl ?? "<studio url>"}
      Use the Studio's final origin: a custom domain, if you add one, changes it.
   2. Optional:
        pnpm exec convex env set ANTHROPIC_API_KEY sk-ant-…   # Model Copilot, AI Assist
@@ -267,6 +287,14 @@ Next steps (in packages/backend, with CONVEX_DEPLOY_KEY still set):
      OAuth callbacks: ${siteUrl}/oauth/<provider>/callback. OAuth credentials take effect on
      the next push, so run this command again after setting them (docs/AUTH.md).
   3. Open the Studio and sign up: the first account becomes the instance owner.`);
+
+/** The cloud deployment packages/backend is linked to (`dev:<name>` in .env.local), if any. */
+function linkedCloudDeployment() {
+  const envFile = `${backendDir}/.env.local`;
+  if (!existsSync(envFile)) return undefined;
+  const value = /^CONVEX_DEPLOYMENT=([^\s#]+)/m.exec(readFileSync(envFile, "utf8"))?.[1];
+  return value?.startsWith("dev:") ? value.slice(4) : undefined;
+}
 
 // ---- helpers ----
 

@@ -12,7 +12,17 @@ To run everything on your own server instead, see [Self-hosting](SELF-HOSTING.md
 ## What you need
 
 - A checkout of this repository with `pnpm install` done (Node and pnpm as in the [README](../README.md)).
-- A Convex project. Create one in the [Convex dashboard](https://dashboard.convex.dev), open its **production** deployment, then **Settings → Deploy keys → Generate production deploy key**. Export it as `CONVEX_DEPLOY_KEY`. A production key looks like `prod:<deployment-name>|…`; keep it secret, it can push code to the deployment.
+- A Convex project and a way to push to its production deployment, either of:
+  - **A deploy key** (best for CI): create the project in the [Convex dashboard](https://dashboard.convex.dev), open its **production** deployment, then **Settings → Deploy keys → Generate production deploy key**. Export it as `CONVEX_DEPLOY_KEY`. A production key looks like `prod:<deployment-name>|…`; keep it secret, it can push code to the deployment.
+  - **Your Convex login** (command line only, no dashboard): link `packages/backend` to a new or existing project once, then run `pnpm deploy:cloud` without `CONVEX_DEPLOY_KEY`. It pushes to that project's production deployment with your login:
+
+    ```sh
+    cd packages/backend
+    pnpm exec convex login                                      # once per machine
+    pnpm exec convex dev --configure new --project tessera --once   # or: --configure existing --project <name>
+    ```
+
+    Linking writes the project's development deployment into `packages/backend/.env.local`, so `pnpm dev` then runs against that cloud deployment instead of a local backend. To keep a local backend for development, deploy from a second checkout (`git worktree add ../tessera-deploy main`). With a login, `convex env` commands for production take `--prod`.
 - An account with the host, and its CLI logged in or a token in the environment:
 
 | Host                 | Token variable                                      | Or log in with                                         | Optional                                                                                                              |
