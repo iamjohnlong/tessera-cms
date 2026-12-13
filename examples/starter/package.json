@@ -10,7 +10,8 @@
     "start": "PORT=${PORT:-3001} node ../../docker/serve.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "typegen": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
-    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check",
+    "test": "vitest run"
   },
   "dependencies": {
     "@solidjs/web": "catalog:",
@@ -28,8 +29,10 @@
     "@tessera-cms/cli": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
+    "nitro": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

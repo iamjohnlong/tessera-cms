@@ -4,7 +4,7 @@ import { RichText } from "@tessera-cms/client/solid";
 import { clean } from "@tessera-cms/visual-editing/stega";
 import { Marked } from "marked";
 import { For, Match, Show, Switch } from "solid-js";
-import { CoverImage } from "~/components/CoverImage";
+import { AssetFigure, Image } from "~/components/Image";
 import { SWEEP } from "~/lib/queries";
 import {
   createLive,
@@ -143,10 +143,11 @@ function SweepPage() {
           </Show>
           <Show when={sweep().cover}>
             {(image) => (
-              <CoverImage
+              <Image
                 image={image()}
                 eager
-                class="mt-6 aspect-[40/21] rounded-xl"
+                sizes="(min-width: 48rem) 45rem, 100vw"
+                class="mt-6 aspect-[40/21] w-full rounded-xl object-cover"
                 attrs={source({ field: "cover" })}
               />
             )}
@@ -160,6 +161,7 @@ function SweepPage() {
               class="prose-body mt-4"
               content={sweep().content}
               renderers={{
+                asset: AssetFigure,
                 entry: (props) => (
                   <aside class="my-6 rounded-xl border border-slate-200 p-4">
                     <strong>{props.entry.name}</strong>

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import type { PostSummaryFragment } from "~/lib/tessera.gen";
 import { useSourceAttributes } from "~/lib/visualEditing";
-import { CoverImage } from "./CoverImage";
+import { Image } from "./Image";
 
 export function PostCard(props: { post: PostSummaryFragment }) {
   const source = useSourceAttributes();
@@ -13,9 +13,10 @@ export function PostCard(props: { post: PostSummaryFragment }) {
     >
       <Show when={props.post.coverImage}>
         {(image) => (
-          <CoverImage
+          <Image
             image={image()}
-            class="aspect-[40/21]"
+            sizes="(min-width: 64rem) 21rem, (min-width: 40rem) 50vw, 100vw"
+            class="aspect-[40/21] w-full object-cover"
             attrs={source({ field: "coverImage" })}
           />
         )}

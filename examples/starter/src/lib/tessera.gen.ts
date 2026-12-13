@@ -141,13 +141,235 @@ export interface RichTextComponentEmbed extends RichTextNode {
 
 export type Category = "News" | "Guides" | "Releases";
 
+export type Difficulty = "Beginner" | "Intermediate" | "Advanced";
+
 export type Platform = "Web" | "iOS" | "Android" | "Desktop";
 
 export type ButtonStyle = "Primary" | "Secondary" | "Link";
 
 export type SweepEnum = "AlphaOne" | "Beta";
 
-export type Difficulty = "Beginner" | "Intermediate" | "Advanced";
+/** The fields of an entry of Post. */
+export interface PostFields<D extends PopulateDepth = 0> {
+  /**
+   * Shown in lists and the browser tab
+   *
+   * Required to publish. Localized: read in the requested locale chain.
+   */
+  title: string | null;
+  category: Category | null;
+  /** Unique. */
+  slug: string | null;
+  /** Localized: read in the requested locale chain. */
+  body: RichTextDocument | null;
+  /** Localized: read in the requested locale chain. */
+  excerpt: string | null;
+  readingMinutes: number | null;
+  rating: number | null;
+  featured: boolean | null;
+  publishedOn: string | null;
+  embargoUntil: string | null;
+  difficulty: Difficulty | null;
+  platforms: Platform[] | null;
+  tags: string[] | null;
+  seo: Seo | null;
+  metadata: unknown | null;
+  author: EntryRef<Author, D> | null;
+  relatedPosts: (EntryRef<Post<Shallower<D>>, D>)[] | null;
+  coverImage: AssetRef<D> | null;
+}
+
+/** An entry at `/rest/v1/posts`. */
+export interface Post<D extends PopulateDepth = 0>
+  extends RestEntry<"Post", PostFields<D>> {}
+
+/** The fields of a Seo. */
+export interface SeoData {
+  metaTitle: string | null;
+  metaDescription: string | null;
+  ogImageUrl: string | null;
+  noIndex: boolean | null;
+}
+
+/** A SEO item of a component field. */
+export interface Seo {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "Seo";
+  data: SeoData;
+}
+
+/** The fields of a CallToAction. */
+export interface CallToActionData {
+  /** Required to publish. */
+  label: string | null;
+  /** Required to publish. */
+  url: string | null;
+  style: ButtonStyle | null;
+}
+
+/** A Call to action item of a component field. */
+export interface CallToAction {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "CallToAction";
+  data: CallToActionData;
+}
+
+/** The fields of a Quote. */
+export interface QuoteData {
+  /** Required to publish. Localized: read in the requested locale chain. */
+  text: string | null;
+  attribution: string | null;
+}
+
+/** A Quote item of a component field. */
+export interface Quote {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "Quote";
+  data: QuoteData;
+}
+
+/** The fields of a Gallery. */
+export interface GalleryData {
+  imageUrls: string[] | null;
+  caption: string | null;
+}
+
+/** A Gallery item of a component field. */
+export interface Gallery {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "Gallery";
+  data: GalleryData;
+}
+
+/** The fields of a Hero. */
+export interface HeroData {
+  /** Required to publish. Localized: read in the requested locale chain. */
+  heading: string | null;
+  subheading: string | null;
+  backgroundColor: ColorValue | null;
+  cta: CallToAction | null;
+}
+
+/** A Hero item of a component field. */
+export interface Hero {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "Hero";
+  data: HeroData;
+}
+
+/** The fields of an entry of Author. */
+export interface AuthorFields {
+  /** Required to publish. */
+  name: string | null;
+  /** Unique. */
+  slug: string | null;
+  email: string | null;
+  website: string | null;
+  /** Localized: read in the requested locale chain. */
+  bio: string | null;
+  avatarColor: ColorValue | null;
+  hometown: LatLng | null;
+  joinedOn: string | null;
+}
+
+/** An entry at `/rest/v1/authors`. */
+export interface Author
+  extends RestEntry<"Author", AuthorFields> {}
+
+/** The fields of an entry of Page. */
+export interface PageFields<D extends PopulateDepth = 0> {
+  /** Required to publish. Localized: read in the requested locale chain. */
+  title: string | null;
+  /** Unique. */
+  slug: string | null;
+  blocks: (Hero | Quote | Gallery | CallToAction)[] | null;
+  seo: Seo | null;
+  showInNavigation: boolean | null;
+  navigationOrder: number | null;
+  parent: EntryRef<Page<Shallower<D>>, D> | null;
+  featured: (EntryRef<Post<Shallower<D>> | Author, D>)[] | null;
+}
+
+/** An entry at `/rest/v1/pages`. */
+export interface Page<D extends PopulateDepth = 0>
+  extends RestEntry<"Page", PageFields<D>> {}
+
+/** The fields of an entry of Event. */
+export interface EventFields<D extends PopulateDepth = 0> {
+  /** Required to publish. Localized: read in the requested locale chain. */
+  name: string | null;
+  /** Unique. */
+  slug: string | null;
+  /** Required to publish. */
+  startsAt: string | null;
+  endsAt: string | null;
+  venue: LatLng | null;
+  online: boolean | null;
+  capacity: number | null;
+  ticketPrice: number | null;
+  registrationUrl: string | null;
+  speakers: (EntryRef<Author, D>)[] | null;
+  platforms: Platform[] | null;
+}
+
+/** An entry at `/rest/v1/events`. */
+export interface Event<D extends PopulateDepth = 0>
+  extends RestEntry<"Event", EventFields<D>> {}
+
+/** The fields of an entry of SiteSettings. */
+export interface SiteSettingsFields {
+  /** Required to publish. */
+  siteName: string | null;
+  /** Localized: read in the requested locale chain. */
+  tagline: string | null;
+  primaryColor: ColorValue | null;
+  logoUrl: string | null;
+  contactEmail: string | null;
+  socialLinks: string[] | null;
+  office: LatLng | null;
+  footerCta: CallToAction | null;
+  maintenanceMode: boolean | null;
+  launchedAt: string | null;
+  analytics: unknown | null;
+}
+
+/** The singleton at `/rest/v1/siteSettings`. */
+export interface SiteSettings
+  extends RestEntry<"SiteSettings", SiteSettingsFields> {}
+
+/** The fields of a Callout. */
+export interface CalloutData {
+  /** Required to publish. Localized: read in the requested locale chain. */
+  title: string | null;
+  body: string | null;
+}
+
+/** A highlighted note inside rich text */
+export interface Callout {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "Callout";
+  data: CalloutData;
+}
+
+/** The fields of a SweepBlock. */
+export interface SweepBlockData {
+  heading: string | null;
+  body: string | null;
+}
+
+/** A Sweep Block item of a component field. */
+export interface SweepBlock {
+  /** The item's stable id, the same in every locale. */
+  id: string;
+  component: "SweepBlock";
+  data: SweepBlockData;
+}
 
 /** The fields of an entry of SweepAll. */
 export interface SweepAllFields<D extends PopulateDepth = 0> {
@@ -191,246 +413,24 @@ export interface SweepAllFields<D extends PopulateDepth = 0> {
 export interface SweepAll<D extends PopulateDepth = 0>
   extends RestEntry<"SweepAll", SweepAllFields<D>> {}
 
-/** The fields of a Callout. */
-export interface CalloutData {
-  /** Required to publish. Localized: read in the requested locale chain. */
-  title: string | null;
-  body: string | null;
-}
-
-/** A highlighted note inside rich text */
-export interface Callout {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "Callout";
-  data: CalloutData;
-}
-
-/** The fields of an entry of Post. */
-export interface PostFields<D extends PopulateDepth = 0> {
-  /**
-   * Shown in lists and the browser tab
-   *
-   * Required to publish. Localized: read in the requested locale chain.
-   */
-  title: string | null;
-  category: Category | null;
-  /** Unique. */
-  slug: string | null;
-  /** Localized: read in the requested locale chain. */
-  body: RichTextDocument | null;
-  /** Localized: read in the requested locale chain. */
-  excerpt: string | null;
-  readingMinutes: number | null;
-  rating: number | null;
-  featured: boolean | null;
-  publishedOn: string | null;
-  embargoUntil: string | null;
-  difficulty: Difficulty | null;
-  platforms: Platform[] | null;
-  tags: string[] | null;
-  seo: Seo | null;
-  metadata: unknown | null;
-  author: EntryRef<Author, D> | null;
-  relatedPosts: (EntryRef<Post<Shallower<D>>, D>)[] | null;
-  coverImage: AssetRef<D> | null;
-}
-
-/** An entry at `/rest/v1/posts`. */
-export interface Post<D extends PopulateDepth = 0>
-  extends RestEntry<"Post", PostFields<D>> {}
-
-/** The fields of a CallToAction. */
-export interface CallToActionData {
-  /** Required to publish. */
-  label: string | null;
-  /** Required to publish. */
-  url: string | null;
-  style: ButtonStyle | null;
-}
-
-/** A Call to action item of a component field. */
-export interface CallToAction {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "CallToAction";
-  data: CallToActionData;
-}
-
-/** The fields of a Hero. */
-export interface HeroData {
-  /** Required to publish. Localized: read in the requested locale chain. */
-  heading: string | null;
-  subheading: string | null;
-  backgroundColor: ColorValue | null;
-  cta: CallToAction | null;
-}
-
-/** A Hero item of a component field. */
-export interface Hero {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "Hero";
-  data: HeroData;
-}
-
-/** The fields of a Gallery. */
-export interface GalleryData {
-  imageUrls: string[] | null;
-  caption: string | null;
-}
-
-/** A Gallery item of a component field. */
-export interface Gallery {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "Gallery";
-  data: GalleryData;
-}
-
-/** The fields of a SweepBlock. */
-export interface SweepBlockData {
-  heading: string | null;
-  body: string | null;
-}
-
-/** A Sweep Block item of a component field. */
-export interface SweepBlock {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "SweepBlock";
-  data: SweepBlockData;
-}
-
-/** The fields of a Seo. */
-export interface SeoData {
-  metaTitle: string | null;
-  metaDescription: string | null;
-  ogImageUrl: string | null;
-  noIndex: boolean | null;
-}
-
-/** A SEO item of a component field. */
-export interface Seo {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "Seo";
-  data: SeoData;
-}
-
-/** The fields of a Quote. */
-export interface QuoteData {
-  /** Required to publish. Localized: read in the requested locale chain. */
-  text: string | null;
-  attribution: string | null;
-}
-
-/** A Quote item of a component field. */
-export interface Quote {
-  /** The item's stable id, the same in every locale. */
-  id: string;
-  component: "Quote";
-  data: QuoteData;
-}
-
-/** The fields of an entry of SiteSettings. */
-export interface SiteSettingsFields {
-  /** Required to publish. */
-  siteName: string | null;
-  /** Localized: read in the requested locale chain. */
-  tagline: string | null;
-  primaryColor: ColorValue | null;
-  logoUrl: string | null;
-  contactEmail: string | null;
-  socialLinks: string[] | null;
-  office: LatLng | null;
-  footerCta: CallToAction | null;
-  maintenanceMode: boolean | null;
-  launchedAt: string | null;
-  analytics: unknown | null;
-}
-
-/** The singleton at `/rest/v1/siteSettings`. */
-export interface SiteSettings
-  extends RestEntry<"SiteSettings", SiteSettingsFields> {}
-
-/** The fields of an entry of Event. */
-export interface EventFields<D extends PopulateDepth = 0> {
-  /** Required to publish. Localized: read in the requested locale chain. */
-  name: string | null;
-  /** Unique. */
-  slug: string | null;
-  /** Required to publish. */
-  startsAt: string | null;
-  endsAt: string | null;
-  venue: LatLng | null;
-  online: boolean | null;
-  capacity: number | null;
-  ticketPrice: number | null;
-  registrationUrl: string | null;
-  speakers: (EntryRef<Author, D>)[] | null;
-  platforms: Platform[] | null;
-}
-
-/** An entry at `/rest/v1/events`. */
-export interface Event<D extends PopulateDepth = 0>
-  extends RestEntry<"Event", EventFields<D>> {}
-
-/** The fields of an entry of Page. */
-export interface PageFields<D extends PopulateDepth = 0> {
-  /** Required to publish. Localized: read in the requested locale chain. */
-  title: string | null;
-  /** Unique. */
-  slug: string | null;
-  blocks: (Hero | Quote | Gallery | CallToAction)[] | null;
-  seo: Seo | null;
-  showInNavigation: boolean | null;
-  navigationOrder: number | null;
-  parent: EntryRef<Page<Shallower<D>>, D> | null;
-  featured: (EntryRef<Post<Shallower<D>> | Author, D>)[] | null;
-}
-
-/** An entry at `/rest/v1/pages`. */
-export interface Page<D extends PopulateDepth = 0>
-  extends RestEntry<"Page", PageFields<D>> {}
-
-/** The fields of an entry of Author. */
-export interface AuthorFields {
-  /** Required to publish. */
-  name: string | null;
-  /** Unique. */
-  slug: string | null;
-  email: string | null;
-  website: string | null;
-  /** Localized: read in the requested locale chain. */
-  bio: string | null;
-  avatarColor: ColorValue | null;
-  hometown: LatLng | null;
-  joinedOn: string | null;
-}
-
-/** An entry at `/rest/v1/authors`. */
-export interface Author
-  extends RestEntry<"Author", AuthorFields> {}
-
 /** Every model's entry type by apiId, read at populate depth `D`. */
 export interface ContentModels<D extends PopulateDepth = 0> {
-  SweepAll: SweepAll<D>;
   Post: Post<D>;
-  SiteSettings: SiteSettings;
-  Event: Event<D>;
-  Page: Page<D>;
   Author: Author;
+  Page: Page<D>;
+  Event: Event<D>;
+  SiteSettings: SiteSettings;
+  SweepAll: SweepAll<D>;
 }
 
 /** The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@tessera-cms/client`. */
 export type RestCollections = {
-  sweepAlls: [SweepAll<0>, SweepAll<1>, SweepAll<2>];
   posts: [Post<0>, Post<1>, Post<2>];
-  siteSettings: [SiteSettings, SiteSettings, SiteSettings];
-  events: [Event<0>, Event<1>, Event<2>];
-  pages: [Page<0>, Page<1>, Page<2>];
   authors: [Author, Author, Author];
+  pages: [Page<0>, Page<1>, Page<2>];
+  events: [Event<0>, Event<1>, Event<2>];
+  siteSettings: [SiteSettings, SiteSettings, SiteSettings];
+  sweepAlls: [SweepAll<0>, SweepAll<1>, SweepAll<2>];
 };
 
 // --- GraphQL operations --------------------------------------------------------------------------
@@ -484,6 +484,9 @@ export type BlocksFragment = {
 
 /** The fields fragment Image selects on Asset. */
 export type ImageFragment = {
+  /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
+  url: string;
+  mimeType: string;
   /** Alternative text, in the first of the requested locales that has one. */
   alt: string | null;
   width: number | null;
@@ -491,6 +494,10 @@ export type ImageFragment = {
   /** A tiny blurred preview as a data URL, to show while the image loads. */
   lqip: string | null;
   dominantColor: string | null;
+  focalPoint: {
+    x: number;
+    y: number;
+  } | null;
 };
 
 /** The fields fragment PostSummary selects on Post. */
@@ -510,6 +517,7 @@ export type PostSummaryFragment = {
   coverImage: {
     /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
     url: string;
+    mimeType: string;
     /** Alternative text, in the first of the requested locales that has one. */
     alt: string | null;
     width: number | null;
@@ -517,6 +525,12 @@ export type PostSummaryFragment = {
     /** A tiny blurred preview as a data URL, to show while the image loads. */
     lqip: string | null;
     dominantColor: string | null;
+    focalPoint: {
+      x: number;
+      y: number;
+    } | null;
+    /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+    srcSet: string | null;
   } | null;
 };
 
@@ -556,6 +570,7 @@ export type SweepSummaryFragment = {
   cover: {
     /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
     url: string;
+    mimeType: string;
     /** Alternative text, in the first of the requested locales that has one. */
     alt: string | null;
     width: number | null;
@@ -563,10 +578,16 @@ export type SweepSummaryFragment = {
     /** A tiny blurred preview as a data URL, to show while the image loads. */
     lqip: string | null;
     dominantColor: string | null;
+    focalPoint: {
+      x: number;
+      y: number;
+    } | null;
+    /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+    srcSet: string | null;
   } | null;
 };
 
-/** The result of query Layout (src/lib/queries.ts:36:32). */
+/** The result of query Layout (src/lib/queries.ts:39:32). */
 export type LayoutQuery = {
   siteSettings: {
     siteName: string | null;
@@ -594,7 +615,7 @@ export type LayoutQueryVariables = {
 
 export const LayoutDocument = new TypedDocumentString<LayoutQuery, LayoutQueryVariables>("query Layout($locales: [Locale!]) {\n  siteSettings(locales: $locales) {\n    siteName tagline primaryColor { css } socialLinks\n    footerCta { ...CallToActionFields }\n  }\n  pages(where: { showInNavigation: true }, orderBy: navigationOrder_ASC, locales: $locales) {\n    title slug\n  }\n}\n\nfragment CallToActionFields on CallToAction {\n  label url style\n}");
 
-/** The result of query Home (src/lib/queries.ts:46:30). */
+/** The result of query Home (src/lib/queries.ts:49:30). */
 export type HomeQuery = {
   page: {
     id: string;
@@ -654,6 +675,7 @@ export type HomeQuery = {
     coverImage: {
       /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
       url: string;
+      mimeType: string;
       /** Alternative text, in the first of the requested locales that has one. */
       alt: string | null;
       width: number | null;
@@ -661,6 +683,12 @@ export type HomeQuery = {
       /** A tiny blurred preview as a data URL, to show while the image loads. */
       lqip: string | null;
       dominantColor: string | null;
+      focalPoint: {
+        x: number;
+        y: number;
+      } | null;
+      /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+      srcSet: string | null;
     } | null;
   }>;
 };
@@ -669,9 +697,9 @@ export type HomeQueryVariables = {
   locales?: Locale[] | null;
 };
 
-export const HomeDocument = new TypedDocumentString<HomeQuery, HomeQueryVariables>("query Home($locales: [Locale!]) {\n  page(where: { slug: \"home\" }, locales: $locales) {\n    id title ...Blocks\n    featured {\n      __typename\n      ... on Post { title slug excerpt }\n      ... on Author { name slug }\n    }\n  }\n  posts(first: 3, orderBy: publishedOn_DESC, locales: $locales) { ...PostSummary }\n}\n\nfragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}\n\nfragment CallToActionFields on CallToAction {\n  label url style\n}\n\nfragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const HomeDocument = new TypedDocumentString<HomeQuery, HomeQueryVariables>("query Home($locales: [Locale!]) {\n  page(where: { slug: \"home\" }, locales: $locales) {\n    id title ...Blocks\n    featured {\n      __typename\n      ... on Post { title slug excerpt }\n      ... on Author { name slug }\n    }\n  }\n  posts(first: 3, orderBy: publishedOn_DESC, locales: $locales) { ...PostSummary }\n}\n\nfragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}\n\nfragment CallToActionFields on CallToAction {\n  label url style\n}\n\nfragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
-/** The result of query Blog (src/lib/queries.ts:58:30). */
+/** The result of query Blog (src/lib/queries.ts:61:30). */
 export type BlogQuery = {
   posts: Array<{
     id: string;
@@ -689,6 +717,7 @@ export type BlogQuery = {
     coverImage: {
       /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
       url: string;
+      mimeType: string;
       /** Alternative text, in the first of the requested locales that has one. */
       alt: string | null;
       width: number | null;
@@ -696,6 +725,12 @@ export type BlogQuery = {
       /** A tiny blurred preview as a data URL, to show while the image loads. */
       lqip: string | null;
       dominantColor: string | null;
+      focalPoint: {
+        x: number;
+        y: number;
+      } | null;
+      /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+      srcSet: string | null;
     } | null;
   }>;
 };
@@ -705,9 +740,9 @@ export type BlogQueryVariables = {
   locales?: Locale[] | null;
 };
 
-export const BlogDocument = new TypedDocumentString<BlogQuery, BlogQueryVariables>("query Blog($where: PostWhereInput, $locales: [Locale!]) {\n  posts(where: $where, orderBy: publishedOn_DESC, first: 50, locales: $locales) { ...PostSummary }\n}\n\nfragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const BlogDocument = new TypedDocumentString<BlogQuery, BlogQueryVariables>("query Blog($where: PostWhereInput, $locales: [Locale!]) {\n  posts(where: $where, orderBy: publishedOn_DESC, first: 50, locales: $locales) { ...PostSummary }\n}\n\nfragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
-/** The result of query Post (src/lib/queries.ts:62:30). */
+/** The result of query Post (src/lib/queries.ts:65:30). */
 export type PostQuery = {
   post: {
     id: string;
@@ -775,6 +810,7 @@ export type PostQuery = {
     coverImage: {
       /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
       url: string;
+      mimeType: string;
       /** Alternative text, in the first of the requested locales that has one. */
       alt: string | null;
       width: number | null;
@@ -782,6 +818,12 @@ export type PostQuery = {
       /** A tiny blurred preview as a data URL, to show while the image loads. */
       lqip: string | null;
       dominantColor: string | null;
+      focalPoint: {
+        x: number;
+        y: number;
+      } | null;
+      /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+      srcSet: string | null;
     } | null;
   } | null;
 };
@@ -791,9 +833,9 @@ export type PostQueryVariables = {
   locales?: Locale[] | null;
 };
 
-export const PostDocument = new TypedDocumentString<PostQuery, PostQueryVariables>("query Post($slug: String!, $locales: [Locale!]) {\n  post(where: { slug: $slug }, locales: $locales) {\n    id title excerpt publishedOn readingMinutes rating category difficulty\n    body {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on Callout { id title body } }\n    }\n    platforms tags localizations\n    seo { metaTitle metaDescription }\n    author { name bio website avatarColor { css } }\n    relatedPosts { title slug }\n    coverImage { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const PostDocument = new TypedDocumentString<PostQuery, PostQueryVariables>("query Post($slug: String!, $locales: [Locale!]) {\n  post(where: { slug: $slug }, locales: $locales) {\n    id title excerpt publishedOn readingMinutes rating category difficulty\n    body {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on Callout { id title body } }\n    }\n    platforms tags localizations\n    seo { metaTitle metaDescription }\n    author { name bio website avatarColor { css } }\n    relatedPosts { title slug }\n    coverImage { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }\n  }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
-/** The result of query Events (src/lib/queries.ts:83:32). */
+/** The result of query Events (src/lib/queries.ts:86:32). */
 export type EventsQuery = {
   upcoming: Array<{
     name: string | null;
@@ -838,7 +880,7 @@ export type EventsQueryVariables = {
 
 export const EventsDocument = new TypedDocumentString<EventsQuery, EventsQueryVariables>("query Events($now: DateTime!, $locales: [Locale!]) {\n  upcoming: events(where: { startsAt_gte: $now }, orderBy: startsAt_ASC, locales: $locales) {\n    ...EventSummary\n  }\n  past: events(where: { startsAt_lt: $now }, orderBy: startsAt_DESC, locales: $locales) {\n    ...EventSummary\n  }\n}\n\nfragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}");
 
-/** The result of query Page (src/lib/queries.ts:92:30). */
+/** The result of query Page (src/lib/queries.ts:95:30). */
 export type PageQuery = {
   page: {
     id: string;
@@ -880,7 +922,7 @@ export type PageQueryVariables = {
 
 export const PageDocument = new TypedDocumentString<PageQuery, PageQueryVariables>("query Page($slug: String!, $locales: [Locale!]) {\n  page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }\n}\n\nfragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}\n\nfragment CallToActionFields on CallToAction {\n  label url style\n}");
 
-/** The result of query Sweeps (src/lib/queries.ts:103:32). */
+/** The result of query Sweeps (src/lib/queries.ts:106:32). */
 export type SweepsQuery = {
   sweepAlls: Array<{
     id: string;
@@ -898,6 +940,7 @@ export type SweepsQuery = {
     cover: {
       /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
       url: string;
+      mimeType: string;
       /** Alternative text, in the first of the requested locales that has one. */
       alt: string | null;
       width: number | null;
@@ -905,6 +948,12 @@ export type SweepsQuery = {
       /** A tiny blurred preview as a data URL, to show while the image loads. */
       lqip: string | null;
       dominantColor: string | null;
+      focalPoint: {
+        x: number;
+        y: number;
+      } | null;
+      /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+      srcSet: string | null;
     } | null;
   }>;
 };
@@ -913,9 +962,9 @@ export type SweepsQueryVariables = {
   locales?: Locale[] | null;
 };
 
-export const SweepsDocument = new TypedDocumentString<SweepsQuery, SweepsQueryVariables>("query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}\n\nfragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const SweepsDocument = new TypedDocumentString<SweepsQuery, SweepsQueryVariables>("query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}\n\nfragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
-/** The result of query Sweep (src/lib/queries.ts:107:31). */
+/** The result of query Sweep (src/lib/queries.ts:110:31). */
 export type SweepQuery = {
   sweepAll: {
     id: string;
@@ -1014,6 +1063,7 @@ export type SweepQuery = {
     cover: {
       /** The file: a stable URL, or for private assets a signed URL that expires. With `transform`, an image resized and converted by imgproxy (when configured). */
       url: string;
+      mimeType: string;
       /** Alternative text, in the first of the requested locales that has one. */
       alt: string | null;
       width: number | null;
@@ -1021,6 +1071,12 @@ export type SweepQuery = {
       /** A tiny blurred preview as a data URL, to show while the image loads. */
       lqip: string | null;
       dominantColor: string | null;
+      focalPoint: {
+        x: number;
+        y: number;
+      } | null;
+      /** Resized candidates for an `img` `srcset` (`<url> 480w, …`), `transform` applied at each of `widths` (default 480 to 1920, never wider than the image); null when images aren't resized (no imgproxy) or the file isn't a resizable image. */
+      srcSet: string | null;
     } | null;
   } | null;
 };
@@ -1030,7 +1086,7 @@ export type SweepQueryVariables = {
   locales?: Locale[] | null;
 };
 
-export const SweepDocument = new TypedDocumentString<SweepQuery, SweepQueryVariables>("query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const SweepDocument = new TypedDocumentString<SweepQuery, SweepQueryVariables>("query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }\n  }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
 export type PostWhereInput = {
   id?: string | null;
@@ -1687,13 +1743,13 @@ export const CallToActionFieldsFragmentDocument = new TypedDocumentString<CallTo
 
 export const BlocksFragmentDocument = new TypedDocumentString<BlocksFragment, Record<string, never>>("fragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}\n\nfragment CallToActionFields on CallToAction {\n  label url style\n}");
 
-export const ImageFragmentDocument = new TypedDocumentString<ImageFragment, Record<string, never>>("fragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const ImageFragmentDocument = new TypedDocumentString<ImageFragment, Record<string, never>>("fragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
-export const PostSummaryFragmentDocument = new TypedDocumentString<PostSummaryFragment, Record<string, never>>("fragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const PostSummaryFragmentDocument = new TypedDocumentString<PostSummaryFragment, Record<string, never>>("fragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
 export const EventSummaryFragmentDocument = new TypedDocumentString<EventSummaryFragment, Record<string, never>>("fragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}");
 
-export const SweepSummaryFragmentDocument = new TypedDocumentString<SweepSummaryFragment, Record<string, never>>("fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}\n\nfragment Image on Asset {\n  alt width height lqip dominantColor\n}");
+export const SweepSummaryFragmentDocument = new TypedDocumentString<SweepSummaryFragment, Record<string, never>>("fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}\n\nfragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}");
 
 /**
  * A GraphQL document, typed by its text when `tessera typegen` has seen it: write queries as
@@ -1701,18 +1757,18 @@ export const SweepSummaryFragmentDocument = new TypedDocumentString<SweepSummary
  */
 export function graphql(source: "fragment CallToActionFields on CallToAction {\n  label url style\n}"): typeof CallToActionFieldsFragmentDocument;
 export function graphql(source: "fragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}"): typeof BlocksFragmentDocument;
-export function graphql(source: "fragment Image on Asset {\n  alt width height lqip dominantColor\n}"): typeof ImageFragmentDocument;
-export function graphql(source: "fragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}"): typeof PostSummaryFragmentDocument;
+export function graphql(source: "fragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}"): typeof ImageFragmentDocument;
+export function graphql(source: "fragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}"): typeof PostSummaryFragmentDocument;
 export function graphql(source: "query Layout($locales: [Locale!]) {\n  siteSettings(locales: $locales) {\n    siteName tagline primaryColor { css } socialLinks\n    footerCta { ...CallToActionFields }\n  }\n  pages(where: { showInNavigation: true }, orderBy: navigationOrder_ASC, locales: $locales) {\n    title slug\n  }\n}"): typeof LayoutDocument;
 export function graphql(source: "query Home($locales: [Locale!]) {\n  page(where: { slug: \"home\" }, locales: $locales) {\n    id title ...Blocks\n    featured {\n      __typename\n      ... on Post { title slug excerpt }\n      ... on Author { name slug }\n    }\n  }\n  posts(first: 3, orderBy: publishedOn_DESC, locales: $locales) { ...PostSummary }\n}"): typeof HomeDocument;
 export function graphql(source: "query Blog($where: PostWhereInput, $locales: [Locale!]) {\n  posts(where: $where, orderBy: publishedOn_DESC, first: 50, locales: $locales) { ...PostSummary }\n}"): typeof BlogDocument;
-export function graphql(source: "query Post($slug: String!, $locales: [Locale!]) {\n  post(where: { slug: $slug }, locales: $locales) {\n    id title excerpt publishedOn readingMinutes rating category difficulty\n    body {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on Callout { id title body } }\n    }\n    platforms tags localizations\n    seo { metaTitle metaDescription }\n    author { name bio website avatarColor { css } }\n    relatedPosts { title slug }\n    coverImage { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}"): typeof PostDocument;
+export function graphql(source: "query Post($slug: String!, $locales: [Locale!]) {\n  post(where: { slug: $slug }, locales: $locales) {\n    id title excerpt publishedOn readingMinutes rating category difficulty\n    body {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on Callout { id title body } }\n    }\n    platforms tags localizations\n    seo { metaTitle metaDescription }\n    author { name bio website avatarColor { css } }\n    relatedPosts { title slug }\n    coverImage { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }\n  }\n}"): typeof PostDocument;
 export function graphql(source: "fragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}"): typeof EventSummaryFragmentDocument;
 export function graphql(source: "query Events($now: DateTime!, $locales: [Locale!]) {\n  upcoming: events(where: { startsAt_gte: $now }, orderBy: startsAt_ASC, locales: $locales) {\n    ...EventSummary\n  }\n  past: events(where: { startsAt_lt: $now }, orderBy: startsAt_DESC, locales: $locales) {\n    ...EventSummary\n  }\n}"): typeof EventsDocument;
 export function graphql(source: "query Page($slug: String!, $locales: [Locale!]) {\n  page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }\n}"): typeof PageDocument;
-export function graphql(source: "fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}"): typeof SweepSummaryFragmentDocument;
+export function graphql(source: "fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}"): typeof SweepSummaryFragmentDocument;
 export function graphql(source: "query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}"): typeof SweepsDocument;
-export function graphql(source: "query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}"): typeof SweepDocument;
+export function graphql(source: "query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }\n  }\n}"): typeof SweepDocument;
 export function graphql(source: string): TypedDocumentString<unknown, { [variable: string]: unknown }>;
 export function graphql(source: string): unknown {
   return documents[source] ?? new TypedDocumentString(source);
@@ -1721,16 +1777,16 @@ export function graphql(source: string): unknown {
 const documents: { [source: string]: TypedDocumentString<unknown, never> } = {
   "fragment CallToActionFields on CallToAction {\n  label url style\n}": CallToActionFieldsFragmentDocument,
   "fragment Blocks on Page {\n  blocks {\n    __typename\n    ... on Hero { heading subheading backgroundColor { css } cta { ...CallToActionFields } }\n    ... on Quote { text attribution }\n    ... on Gallery { imageUrls caption }\n    ... on CallToAction { ...CallToActionFields }\n  }\n}": BlocksFragmentDocument,
-  "fragment Image on Asset {\n  alt width height lqip dominantColor\n}": ImageFragmentDocument,
-  "fragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}": PostSummaryFragmentDocument,
+  "fragment Image on Asset {\n  url mimeType alt width height lqip dominantColor focalPoint { x y }\n}": ImageFragmentDocument,
+  "fragment PostSummary on Post {\n  id title slug excerpt publishedOn category readingMinutes tags author { name }\n  coverImage { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}": PostSummaryFragmentDocument,
   "query Layout($locales: [Locale!]) {\n  siteSettings(locales: $locales) {\n    siteName tagline primaryColor { css } socialLinks\n    footerCta { ...CallToActionFields }\n  }\n  pages(where: { showInNavigation: true }, orderBy: navigationOrder_ASC, locales: $locales) {\n    title slug\n  }\n}": LayoutDocument,
   "query Home($locales: [Locale!]) {\n  page(where: { slug: \"home\" }, locales: $locales) {\n    id title ...Blocks\n    featured {\n      __typename\n      ... on Post { title slug excerpt }\n      ... on Author { name slug }\n    }\n  }\n  posts(first: 3, orderBy: publishedOn_DESC, locales: $locales) { ...PostSummary }\n}": HomeDocument,
   "query Blog($where: PostWhereInput, $locales: [Locale!]) {\n  posts(where: $where, orderBy: publishedOn_DESC, first: 50, locales: $locales) { ...PostSummary }\n}": BlogDocument,
-  "query Post($slug: String!, $locales: [Locale!]) {\n  post(where: { slug: $slug }, locales: $locales) {\n    id title excerpt publishedOn readingMinutes rating category difficulty\n    body {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on Callout { id title body } }\n    }\n    platforms tags localizations\n    seo { metaTitle metaDescription }\n    author { name bio website avatarColor { css } }\n    relatedPosts { title slug }\n    coverImage { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}": PostDocument,
+  "query Post($slug: String!, $locales: [Locale!]) {\n  post(where: { slug: $slug }, locales: $locales) {\n    id title excerpt publishedOn readingMinutes rating category difficulty\n    body {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on Callout { id title body } }\n    }\n    platforms tags localizations\n    seo { metaTitle metaDescription }\n    author { name bio website avatarColor { css } }\n    relatedPosts { title slug }\n    coverImage { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }\n  }\n}": PostDocument,
   "fragment EventSummary on Event {\n  name slug startsAt endsAt online ticketPrice capacity registrationUrl\n  venue { latitude longitude } speakers { name }\n}": EventSummaryFragmentDocument,
   "query Events($now: DateTime!, $locales: [Locale!]) {\n  upcoming: events(where: { startsAt_gte: $now }, orderBy: startsAt_ASC, locales: $locales) {\n    ...EventSummary\n  }\n  past: events(where: { startsAt_lt: $now }, orderBy: startsAt_DESC, locales: $locales) {\n    ...EventSummary\n  }\n}": EventsDocument,
   "query Page($slug: String!, $locales: [Locale!]) {\n  page(where: { slug: $slug }, locales: $locales) { id title ...Blocks }\n}": PageDocument,
-  "fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }\n}": SweepSummaryFragmentDocument,
+  "fragment SweepSummary on SweepAll {\n  id title slug summary level featured startsAt\n  accent { css }\n  cover { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }\n}": SweepSummaryFragmentDocument,
   "query Sweeps($locales: [Locale!]) {\n  sweepAlls(orderBy: updatedAt_DESC, first: 50, locales: $locales) { ...SweepSummary }\n}": SweepsDocument,
-  "query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }\n  }\n}": SweepDocument,
+  "query Sweep($slug: String!, $locales: [Locale!]) {\n  sweepAll(where: { slug: $slug }, locales: $locales) {\n    id title summary notes slug localizations\n    content {\n      json references { id name bio }\n      assets { id url mimeType fileName alt width height srcSet }\n      components { __typename ... on SweepBlock { id heading body } }\n    }\n    count price featured eventDay startsAt\n    accent { hex css }\n    place { latitude longitude }\n    contact website meta snippet level levels\n    author { name bio website avatarColor { css } }\n    related { title slug }\n    sweepAllsRelatedFrom { title slug }\n    block { heading body }\n    blocks {\n      __typename\n      ... on SweepBlock { heading body }\n      ... on Callout { title body }\n    }\n    cover { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }\n  }\n}": SweepDocument,
 };

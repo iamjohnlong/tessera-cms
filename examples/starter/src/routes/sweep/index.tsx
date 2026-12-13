@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
-import { CoverImage } from "~/components/CoverImage";
+import { Image } from "~/components/Image";
 import { SWEEPS } from "~/lib/queries";
 import { createLive, enumLabel, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
 
@@ -32,7 +32,13 @@ function SweepIndexPage() {
           {(sweep) => (
             <article class="overflow-hidden rounded-xl border border-slate-200">
               <Show when={sweep.cover}>
-                {(image) => <CoverImage image={image()} class="aspect-[40/21]" />}
+                {(image) => (
+                  <Image
+                    image={image()}
+                    sizes="(min-width: 64rem) 21rem, (min-width: 40rem) 50vw, 100vw"
+                    class="aspect-[40/21] w-full object-cover"
+                  />
+                )}
               </Show>
               <div class="p-5">
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">

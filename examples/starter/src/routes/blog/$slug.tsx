@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
 import { RichText } from "@tessera-cms/client/solid";
 import { clean } from "@tessera-cms/visual-editing/stega";
 import { For, Show } from "solid-js";
-import { CoverImage } from "~/components/CoverImage";
+import { AssetFigure, Image } from "~/components/Image";
 import { POST } from "~/lib/queries";
 import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
 import { useSourceAttributes } from "~/lib/visualEditing";
@@ -80,10 +80,11 @@ function PostPage() {
           <h1 class="mt-3 text-4xl font-bold tracking-tight">{post().title}</h1>
           <Show when={post().coverImage}>
             {(image) => (
-              <CoverImage
+              <Image
                 image={image()}
                 eager
-                class="mt-6 aspect-[40/21] rounded-xl"
+                sizes="(min-width: 48rem) 45rem, 100vw"
+                class="mt-6 aspect-[40/21] w-full rounded-xl object-cover"
                 attrs={source({ field: "coverImage" })}
               />
             )}
@@ -102,6 +103,7 @@ function PostPage() {
             class="prose-body mt-8"
             content={post().body}
             renderers={{
+              asset: AssetFigure,
               entry: (props) => (
                 <aside class="my-6 rounded-xl border border-slate-200 p-4">
                   <strong>{props.entry.name}</strong>

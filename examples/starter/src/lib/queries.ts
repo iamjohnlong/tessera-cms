@@ -23,14 +23,17 @@ export const BLOCKS = graphql(`fragment Blocks on Page {
 /** One block of a page's block list. */
 export type Block = NonNullable<BlocksFragment["blocks"]>[number];
 
-/** An image asset, its URL already resized and converted (when the deployment runs imgproxy). */
+/**
+ * An image asset for the `Image` component: its stable URL (resized by Vercel Image Optimization
+ * on Vercel), what it needs to reserve its space and show a preview, and its focal point.
+ */
 export const IMAGE = graphql(`fragment Image on Asset {
-  alt width height lqip dominantColor
+  url mimeType alt width height lqip dominantColor focalPoint { x y }
 }`);
 
 export const POST_SUMMARY = graphql(`fragment PostSummary on Post {
   id title slug excerpt publishedOn category readingMinutes tags author { name }
-  coverImage { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }
+  coverImage { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }
 }`);
 
 export const LAYOUT = graphql(`query Layout($locales: [Locale!]) {
@@ -71,7 +74,7 @@ export const POST = graphql(`query Post($slug: String!, $locales: [Locale!]) {
     seo { metaTitle metaDescription }
     author { name bio website avatarColor { css } }
     relatedPosts { title slug }
-    coverImage { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }
+    coverImage { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }
   }
 }`);
 
@@ -97,7 +100,7 @@ export const PAGE = graphql(`query Page($slug: String!, $locales: [Locale!]) {
 export const SWEEP_SUMMARY = graphql(`fragment SweepSummary on SweepAll {
   id title slug summary level featured startsAt
   accent { css }
-  cover { url(transform: { width: 640, height: 336, format: WEBP }) ...Image }
+  cover { ...Image srcSet(widths: [320, 640, 960], transform: { width: 640, height: 336, format: WEBP }) }
 }`);
 
 export const SWEEPS = graphql(`query Sweeps($locales: [Locale!]) {
@@ -125,6 +128,6 @@ export const SWEEP = graphql(`query Sweep($slug: String!, $locales: [Locale!]) {
       ... on SweepBlock { heading body }
       ... on Callout { title body }
     }
-    cover { url(transform: { width: 1200, height: 630, format: WEBP }) ...Image }
+    cover { ...Image srcSet(transform: { width: 1200, height: 630, format: WEBP }) }
   }
 }`);

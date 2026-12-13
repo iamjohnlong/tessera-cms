@@ -171,6 +171,9 @@ catalog:
   # Nuxt 4.7 wants vue ^3.5.46, so the 3.6 release candidates don't apply.
   vue: 3.5.47
   vue-tsc: 3.4.1
+  # The TanStack Start starter's Vercel build (docs/STARTERS.md#deploy-to-vercel): Nitro's Vite
+  # plugin with its `vercel` preset, the hosting path TanStack Start documents
+  nitro: 3.0.261211-rc
 
 # Peer dependency ranges of the published npm packages (core, client, cli). Apps bring their own
 # Convex, and a range lets it dedupe instead of pulling a second copy. Floor = the catalog pin

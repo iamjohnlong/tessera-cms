@@ -52,4 +52,12 @@ or `.env.local`, and build the CLI first. A query typegen hasn't seen yet return
 | `src/lib/tessera.ts`        | The client, locale fallbacks, and `createLive` (loader data that follows a subscription) |
 | `src/lib/queries.ts`        | The GraphQL queries and fragments, typed by `src/lib/tessera.gen.ts` (`pnpm typegen`)    |
 | `src/components/Blocks.tsx` | Renders a page's modular blocks (Hero, Quote, Gallery, CallToAction)                     |
+| `src/components/Image.tsx`  | Every image: Vercel Image Optimization on Vercel, else imgproxy's `srcSet` or the file   |
 | `src/routes/`               | `/`, `/blog`, `/blog/$slug`, `/events`, `/$slug`                                         |
+
+## Deploy
+
+`pnpm build` and `pnpm start` run it on Node (`docker/serve.mjs`). For Vercel, set the project's
+Root Directory to `examples/starter` (`vercel.json` has the commands): with `VERCEL` set, the
+build uses Nitro's `vercel` preset and turns on Vercel Image Optimization for the deployment's
+asset hosts. Settings and variables: [Deploy to Vercel](../../docs/STARTERS.md#deploy-to-vercel).

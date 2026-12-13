@@ -16,7 +16,7 @@ Every starter has the same pages: a home page built from page blocks, a blog lis
 | Rich text                | `RichText` from `@tessera-cms/client/solid`         | `RichText` from `@tessera-cms/client/react`                         | `richTextTree` + `RichText.astro`      | `richTextTree` + `RichText.svelte`         | `RichText` from `@tessera-cms/client/vue`                  |
 | Preview mode             | `?preview={token}`                                  | Draft mode: `/api/draft?token={token}&to=…`                         | Cookie: `/preview?token={token}&to=…`  | Cookie: `/preview?token={token}&to=…`      | Cookie: `/preview?token={token}&to=…`                      |
 | Typecheck                | `tsc` (TypeScript 7)                                | `next typegen && tsc`                                               | `astro check`                          | `svelte-check`                             | `nuxt typecheck` (`vue-tsc`)                               |
-| Production server        | Node (`docker/serve.mjs`)                           | `next start`                                                        | Node adapter                           | `adapter-node`                             | Nitro (Node)                                               |
+| Production server        | Node (`docker/serve.mjs`), or Vercel                | `next start`                                                        | Node adapter                           | `adapter-node`                             | Nitro (Node)                                               |
 
 ## Running one
 
@@ -54,6 +54,56 @@ Then, in its `package.json`:
 Then `pnpm install` (or `bun install`).
 
 The CLI has no `init` command yet.
+
+## Deploy to Vercel
+
+The TanStack Start starter builds for Vercel with [Nitro](https://nitro.build)'s Vite plugin and its `vercel` preset, the way TanStack Start documents Vercel hosting. The preset is on only when `VERCEL` is set, which Vercel does in its builds: `pnpm dev`, `pnpm build` and `pnpm start` (`docker/serve.mjs`) are unchanged. To try the Vercel build locally, without a Vercel project:
+
+```sh
+VERCEL=1 pnpm --filter @tessera-cms/example-starter build   # writes examples/starter/.vercel/output
+```
+
+### Project settings
+
+Import the repository as a new Vercel project and set **Root Directory** to `examples/starter`. `examples/starter/vercel.json` sets the rest, so leave the framework preset and the commands at their defaults:
+
+- **Framework preset:** none (`"framework": null`). The build writes the [Build Output API](https://vercel.com/docs/build-output-api) layout itself: `.vercel/output/static` for the client files, one function (`__server.func`) that renders every page, and `config.json` with the routes and the image settings.
+- **Install command:** `pnpm install --frozen-lockfile --filter @tessera-cms/example-starter...`, run at the workspace root (`cd ../..`), so only the starter and the workspace packages it uses are installed. It runs pnpm 12.27.0 through `npx`, the version the root `package.json` pins in `packageManager`: change both together.
+- **Build command:** `pnpm --filter @tessera-cms/example-starter build`, also from the workspace root.
+- **Node.js:** the function's runtime follows the Node version of the build (22, 24 or 26).
+
+### Environment variables
+
+Set these for Production and Preview. `VITE_` variables are written into the build, so changing one takes a redeploy.
+
+| Variable             | Value                                                                                                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_TESSERA_URL`   | The Convex deployment URL, `https://<deployment>.convex.cloud`.                                                                                                                                                 |
+| `VITE_TESSERA_TOKEN` | An API token that reads **published** content only (Studio → **Settings → API tokens**). It ships to the browser for live updates.                                                                              |
+| `TESSERA_URL`        | The HTTP actions URL, `https://<deployment>.convex.site`, where asset URLs point. Optional on Convex Cloud, where it's derived from `VITE_TESSERA_URL`; set it for a custom domain or a self-hosted deployment. |
+
+Preview mode needs nothing more. The Studio adds a short-lived preview token to the preview URL (`?preview={token}`), the site uses it instead of `VITE_TESSERA_TOKEN` for that visit, and its reads return drafts. Preview tokens expire on their own (two hours for the editor's preview sheet, up to a week for shared links), so nothing secret is stored on Vercel.
+
+### Images
+
+Every image the starter renders (post and showcase covers, and images embedded in rich text) goes through one `Image` component (`src/components/Image.tsx`). On Vercel it uses [Vercel Image Optimization](https://vercel.com/docs/image-optimization): `src` and `srcset` point at `/_vercel/image?url=…&w=…&q=75`, at the configured widths up to the original's, with `sizes`, the image's `width` and `height` (so nothing moves when it loads), lazy loading below the fold, its blurred preview and dominant color as a placeholder, and its focal point as `object-position`. SVGs and other files that aren't JPEG, PNG, WebP, AVIF or GIF keep their own URL. Off Vercel the component uses the asset's `srcSet` when the deployment resizes images with imgproxy ([image transforms](./CONTENT-API.md)), else the original file.
+
+`vite.config.ts` writes the matching `images` settings into `.vercel/output/config.json`:
+
+- `sizes`: 320, 480, 640, 768, 1024, 1280, 1536 and 1920 pixels. `/_vercel/image` refuses any other width.
+- `qualities`: 75 only.
+- `formats`: AVIF, then WebP, by what the browser accepts.
+- `minimumCacheTTL`: 31 days.
+- `localPatterns`: none, since the site has no images of its own to optimize.
+- `remotePatterns`: the Tessera deployment's two hosts, read from the variables above when building. `<deployment>.convex.site` under `/assets/` holds an asset's stable URL and the signed URLs of private assets, and `<deployment>.convex.cloud` under `/api/storage/` is where those redirect to the file. No other host can use the optimizer. Files kept in R2 redirect to the bucket's host instead: add it to `remotePatterns` in `vite.config.ts`.
+
+Vercel bills image optimization by transformations (each new combination of source image, width, quality and format) and by optimized-image cache reads and writes, with an allowance included in each plan. A fixed list of sizes and one quality keep the number of combinations small, and the 31-day cache means a transformation runs again only when it expires. The files themselves are still served from Convex, once per transformation. See [Vercel's limits and pricing](https://vercel.com/docs/image-optimization/limits-and-pricing).
+
+### After the first deploy
+
+- Add the blog's domain (for example `blog.example.com`) under the Vercel project's **Domains**.
+- In the Studio, open **Settings → Previews** and point each model's preview URL at it, e.g. `https://blog.example.com/blog/{slug}?locale={locale}&preview={token}` for Post, `https://blog.example.com/{slug}?locale={locale}&preview={token}` for Page and `https://blog.example.com/sweep/{slug}?locale={locale}&preview={token}` for the field showcase. The demo seed points them at `http://localhost:3001` (or `STARTER_URL`).
+- The site updates on publish without a webhook: pages follow a live subscription.
 
 ## What they share
 
