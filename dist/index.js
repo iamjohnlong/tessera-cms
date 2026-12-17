@@ -255,11 +255,57 @@ function cacheTagsOf(response) {
   return list.map((tag) => tag.trim()).filter(Boolean);
 }
 var MAX_GET_URL_LENGTH = 6e3;
+function hasMutation(document) {
+  const nameAt = /[_A-Za-z][_0-9A-Za-z]*/y;
+  let depth = 0;
+  let definitionStart = true;
+  let index = 0;
+  while (index < document.length) {
+    const char = document.charAt(index);
+    if (char === "#") {
+      const end = document.indexOf("\n", index);
+      index = end === -1 ? document.length : end + 1;
+    } else if (document.startsWith('"""', index)) {
+      index += 3;
+      while (index < document.length && !document.startsWith('"""', index)) {
+        index += document.startsWith('\\"""', index) ? 4 : 1;
+      }
+      index += 3;
+    } else if (char === '"') {
+      index += 1;
+      while (index < document.length && document[index] !== '"' && document[index] !== "\n") {
+        index += document[index] === "\\" ? 2 : 1;
+      }
+      index += 1;
+    } else if (char === "{" || char === "(" || char === "[") {
+      depth += 1;
+      definitionStart = false;
+      index += 1;
+    } else if (char === "}" || char === ")" || char === "]") {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0 && char === "}") definitionStart = true;
+      index += 1;
+    } else {
+      nameAt.lastIndex = index;
+      const name = nameAt.exec(document)?.[0];
+      if (!name) {
+        index += 1;
+        continue;
+      }
+      if (depth === 0 && definitionStart) {
+        if (name === "mutation") return true;
+        definitionStart = false;
+      }
+      index += name.length;
+    }
+  }
+  return false;
+}
 function createHttpClient(options) {
   const send = options.fetch ?? fetch;
   const query = async (document, variables, requestOptions) => {
-    const url = new URL("/graphql", options.url);
     const text = String(document);
+    const url = new URL("/graphql", options.url);
     url.searchParams.set("query", text);
     if (variables) url.searchParams.set("variables", JSON.stringify(variables));
     const fetchOptions = { ...options.fetchOptions, ...requestOptions?.fetchOptions };
@@ -270,7 +316,7 @@ function createHttpClient(options) {
       if (options.environment) headers.set("X-Tessera-Environment", options.environment);
     }
     if (options.stega) headers.set("X-Tessera-Stega", "1");
-    const get = url.href.length <= MAX_GET_URL_LENGTH;
+    const get = url.href.length <= MAX_GET_URL_LENGTH && !hasMutation(text);
     if (!get) headers.set("Content-Type", "application/json");
     const response = await send(get ? url : new URL("/graphql", options.url), {
       ...fetchOptions,

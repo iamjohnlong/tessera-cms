@@ -32,6 +32,23 @@ const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) 
 subscription.unsubscribe();
 ```
 
+## Writing content
+
+`createHttpClient` sends mutations: pass a mutation document to `request` and it goes as a `POST` (queries go as cacheable `GET`s). The token needs the write permissions for what the mutation does, and draft read. The live client (`createClient`) only reads.
+
+```ts
+import { createHttpClient } from "@tessera-cms/client";
+
+const tessera = createHttpClient({ url: "https://happy-otter-123.convex.site", token });
+
+await tessera.request(
+  "mutation ($title: String!) { createPost(data: { title: $title }) { id } }",
+  { title: "Hello" },
+);
+```
+
+Scripts that manage content can also use the `content` namespace of [`@tessera-cms/management`](../management/README.md#content), over REST.
+
 ## Documentation
 
 https://github.com/iamjohnlong/tessera-cms/tree/main/docs
