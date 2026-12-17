@@ -673,6 +673,8 @@ export async function updateDraft(
 /**
  * Copies the DRAFT (all its locales, or `locales`) to `toStage` (PUBLISHED by default) and
  * records a version. Every check runs before anything is written; returns the new revision.
+ * When the stage already holds exactly the draft's shared and selected locales' content, nothing
+ * is written (no version, audit row or event) and the entry's current revision is returned.
  */
 export async function publishEntry(
   ctx: MutationCtx,
@@ -742,6 +744,16 @@ export async function publishEntry(
   const shared = { ...unique, locale: NEUTRAL_LOCALE, data: neutral.data };
   issues.add(uniqueIssues(await uniqueConflicts(ctx, shared)));
   issues.failIfAny();
+
+  const stageDocs = await ctx.db
+    .query("entryDocuments")
+    .withIndex("by_entry_stage_locale", (q) => q.eq("entryId", entry._id).eq("stage", toStage))
+    .collect();
+  const unchanged = [neutral, ...selected].every((doc) => {
+    const current = stageDocs.find((candidate) => candidate.locale === doc.locale);
+    return current !== undefined && isDeepEqual(current.data, doc.data);
+  });
+  if (unchanged) return entry.revision;
 
   const now = Date.now();
   const revision = entry.revision + 1;

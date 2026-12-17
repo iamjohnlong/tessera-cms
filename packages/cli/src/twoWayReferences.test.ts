@@ -1,13 +1,20 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyOps, EMPTY_SNAPSHOT, referencePairs } from "@tessera-cms/core";
+import {
+  applyOps,
+  ConfigError,
+  EMPTY_SNAPSHOT,
+  planSchema,
+  referencePairs,
+  resolveConfig,
+  type SchemaConfig,
+} from "@tessera-cms/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot, field } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
-import { ConfigError, resolveConfig, type SchemaConfig, type TesseraConfig } from "./config";
+import type { TesseraConfig } from "./config";
 import { loadConfig } from "./load";
-import { planSchema } from "./plan";
 import { generateTypes } from "./typegen";
 import { DEFAULT_SCALARS } from "./typegenOperations";
 

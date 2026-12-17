@@ -126,7 +126,7 @@ List fields are lists. Fields are nullable, since drafts may lack required value
 
 **Deprecated fields** ([SCHEMA.md](./SCHEMA.md#deprecation)) carry `@deprecated(reason: "…")` in the schema, so GraphiQL, codegen and typegen flag them; they keep returning their values. The REST OpenAPI document marks them `deprecated: true`.
 
-**Versions.** Every publish records a version of the entry, numbered across stages (`revision`). For API tokens (not [public reads](#public-access-without-a-token)), entries have:
+**Versions.** Every publish that changes the stage records a version of the entry, numbered across stages (`revision`); publishing content the stage already holds records none. For API tokens (not [public reads](#public-access-without-a-token)), entries have:
 
 - `history(stage, first, skip): [EntryVersion!]!`: the published versions, newest first, in the stages the token can read: `{ revision stage locales createdAt }`, where `locales` are the locales that publish copied. `first` defaults to 25, at most 100.
 - `version(revision: Int!): EntryVersionData`: one version with `data` (its values by field apiId, as JSON; references and assets as ids) in the entry's `locales` chain with fallbacks, like the entry itself. A locale the revision didn't publish keeps its earlier published text. `null` when there's no such revision, or the token can't read its stage or [versions](./PERMISSIONS.md).
@@ -344,15 +344,15 @@ The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_U
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /posts`                                                       | lists entries: `where` (JSON with the GraphQL where keys), `orderBy`, `first`, `last`, `skip`, `after`, `before`, `count`      |
 | `GET /posts/{id}`                                                  | reads one entry                                                                                                                |
-| `POST /posts`                                                      | creates a draft from the body's fields (201)                                                                                   |
+| `POST /posts`                                                      | creates a draft from the body, which is the fields (201)                                                                       |
 | `PATCH /posts/{id}`                                                | changes the draft; fields left out keep their value                                                                            |
 | `DELETE /posts/{id}`                                               | moves the entry to the trash (204); restorable for 30 days ([trash](./CONTENT-LIFECYCLE.md#trash))                             |
-| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }` (any stage but `DRAFT`)                                |
+| `POST /posts/{id}/publish`                                         | publishes; the optional body is `{ "locales": […], "to": "PUBLISHED" }` (any stage but `DRAFT`); answers `unchanged`           |
 | `POST /posts/{id}/unpublish`                                       | unpublishes; `{ "locales": […], "from": "PUBLISHED" }`                                                                         |
 | `POST /posts/{id}/transition`                                      | moves to a workflow step: `{ "step": "IN_REVIEW", "comment"?, "locale"? or "locales"? }` ([workflows](./WORKFLOWS.md#locales)) |
 | `GET /posts/{id}/versions`                                         | the entry's published versions, newest first (`first`, `skip`); tokens only                                                    |
 | `GET /posts/{id}/versions/{revision}`                              | one version: `{ revision, stage, locale, locales, createdAt, fields }` in the `locale` chain                                   |
-| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates or changes it                                                                          |
+| `GET`, `PUT`, `DELETE /siteSettings`, `POST /siteSettings/publish` | the same for a singleton; `PUT` creates it, or changes it like `PATCH`                                                         |
 | `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                                                          |
 | `GET /search?q=…`                                                  | searches the environment's [external search engine](./SEARCH.md#search-proxy), when one is set up                              |
 
@@ -373,6 +373,29 @@ Reads take `stage`, `locale` (a comma-separated fallback chain; without it the `
     "fields": { "title": "Hello", "slug": "hello", "author": "j98…" }
   }
 }
+```
+
+The body of `POST`, `PATCH` and `PUT` is the fields themselves, keyed by apiId, not wrapped in `"fields"`. References and assets are ids:
+
+```bash
+curl -X PATCH "$CONVEX_SITE_URL/rest/v1/posts/j97…?locale=en" \
+  -H "Authorization: Bearer $TESSERA_TOKEN" -H "Content-Type: application/json" \
+  -d '{ "title": "Hello", "author": "j98…" }'
+```
+
+`PATCH /posts/{id}` and a singleton's `PUT` change only the fields sent; fields left out keep their values. A component field that is sent replaces all its items. Items sent without an `id` are new items with new `cmp_…` ids, so sending items without ids drops the old ones, their identity, and any translations attached to them. To change items in place, read the draft, change the values, and send the items back with their `id`s:
+
+```ts
+// With @tessera-cms/management's content namespace (a plain fetch works the same way).
+const draft = await tessera.content.get("siteSettings", { stage: "DRAFT", locale: "en" });
+const roles = draft.fields.roles.map((role) => ({ ...role, title: role.title.trim() })); // ids kept
+await tessera.content.upsert("siteSettings", { roles }, { locale: "en" }); // same ids: same items
+```
+
+Publishing answers the entry in the target stage and `"unchanged"`: `true` when the stage already held exactly the draft's content (its shared fields and each published locale), in which case nothing is written, no version or revision is made and no `entry.publish` webhook fires. A changed draft, a locale not yet in the stage, or a first publish answers `false`.
+
+```json
+{ "data": { "id": "j97…", "stage": "PUBLISHED", "fields": { … } }, "unchanged": true }
 ```
 
 Lists add `"meta": { "first": 25, "skip": 0, "pageInfo": { "hasNextPage", "hasPreviousPage", "startCursor", "endCursor" } }` (`last` instead of `first` when paging backwards). Page on with `after=<endCursor>` (or `last` and `before=<startCursor>`): the cursors work as in [GraphQL](#pagination-and-connections). `count=true` adds `meta.count` and `meta.countCapped`. Errors are `{ "error": { "code", "message", "details" } }` with the status of their code: 400 `BAD_REQUEST` and `QUERY_TOO_BROAD`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 409 `UNIQUE_VIOLATION` and `SINGLETON_EXISTS`, 422 `VALIDATION_FAILED`, 423 `CONTENT_FROZEN`.
@@ -538,7 +561,7 @@ Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors`
 
 ### HTTP client
 
-`createHttpClient` sends queries to the GraphQL endpoint with `fetch`, as cacheable `GET` requests. Use it where pages render on a server: it opens no WebSocket, a framework's `fetch` options pass through, and each read comes with its [surrogate keys](./CACHING.md#surrogate-keys).
+`createHttpClient` sends queries to the GraphQL endpoint with `fetch`, as cacheable `GET` requests, and [mutations](#mutations) as `POST` requests. Use it where pages render on a server: it opens no WebSocket, a framework's `fetch` options pass through, and each read comes with its [surrogate keys](./CACHING.md#surrogate-keys). It is also the client that writes: the live client runs Convex queries, which answer a mutation with `BAD_REQUEST`.
 
 ```ts
 import { createHttpClient } from "@tessera-cms/client";

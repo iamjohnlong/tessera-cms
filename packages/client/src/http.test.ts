@@ -112,6 +112,55 @@ describe("createHttpClient", () => {
     expect(calls[0]?.init.method).toBe("POST");
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ query, variables: { a: 1 } });
   });
+
+  it("sends a mutation as a POST with a JSON body and the token", async () => {
+    const { calls, fetcher } = recorder(() => new Response('{"data":{"createPost":{"id":"e1"}}}'));
+    const client = createHttpClient({
+      url: "https://x.convex.site",
+      token: "tsr_secret",
+      fetch: fetcher,
+    });
+    const mutation = "mutation ($title: String!) { createPost(data: { title: $title }) { id } }";
+    expect(await client.request(mutation, { title: "Hi" })).toEqual({ createPost: { id: "e1" } });
+    const [call] = calls;
+    expect(call?.init.method).toBe("POST");
+    expect(call?.url.search).toBe("");
+    expect(JSON.parse(String(call?.init.body))).toEqual({
+      query: mutation,
+      variables: { title: "Hi" },
+    });
+    const headers = new Headers(call?.init.headers);
+    expect(headers.get("Authorization")).toBe("Bearer tsr_secret");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("tells mutations from queries that only mention the word", async () => {
+    const { calls, fetcher } = recorder(() => new Response('{"data":{}}'));
+    const client = createHttpClient({ url: "https://x.convex.site", fetch: fetcher });
+    const queries = [
+      "{ posts { id } }",
+      "query Posts { posts { id } }",
+      "query { mutation: posts { id } }",
+      "{ mutation { id } }",
+      'query Q($mutation: String = "mutation") { posts(where: { title: $mutation }) { id } }',
+      "fragment mutation on Post { id }\nquery { posts { ...mutation } }",
+      "fragment F on mutation { id } { posts { ...F } }",
+      "# mutation\n{ posts { id } }",
+      '{ posts(where: { title: "} mutation {" }) { id } }',
+      '{ posts(where: { title: """\n} mutation \\""" {\n""" }) { id } }',
+    ];
+    for (const query of queries) await client.request(query);
+    expect(calls.map((call) => call.init.method)).toEqual(queries.map(() => "GET"));
+
+    calls.length = 0;
+    const mutations = [
+      "# Creates a post\nmutation { createPost(data: {}) { id } }",
+      'query A { posts { id } }\nmutation B { deletePost(where: { id: "e1" }) { id } }',
+      "fragment F on Post { id }\nmutation{ createPost(data: {}) { ...F } }",
+    ];
+    for (const mutation of mutations) await client.request(mutation);
+    expect(calls.map((call) => call.init.method)).toEqual(mutations.map(() => "POST"));
+  });
 });
 
 describe("cacheTagsOf", () => {

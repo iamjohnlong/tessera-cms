@@ -1,6 +1,6 @@
 # Management API
 
-The Management API changes a project's structure rather than its content: the schema and its changesets, locales, stages, custom roles, webhooks, workflows, preview URLs, API tokens, environments and aliases, and releases. It comes as REST (`/management/v1/*`) and GraphQL (`/management/graphql`), and both run the same functions, so they check the same permissions and answer the same error codes. The CLI (`tessera pull/plan/apply`, `tessera env`, …) and the [`@tessera-cms/management`](../packages/management/README.md) SDK use it.
+The Management API changes a project's structure rather than its content: the schema and its changesets, locales, stages, custom roles, webhooks, workflows, preview URLs, API tokens, environments and aliases, and releases. It comes as REST (`/management/v1/*`) and GraphQL (`/management/graphql`), and both run the same functions, so they check the same permissions and answer the same error codes. The CLI (`tessera pull/plan/apply`, `tessera env`, …) and the [`@tessera-cms/management`](../packages/management/README.md) SDK use it. The SDK also writes content, through the [REST Content API](./CONTENT-API.md#rest-api).
 
 ## Tokens and permissions
 
@@ -188,3 +188,5 @@ const { token, apiToken } = await tessera.tokens.create({
 });
 await tessera.tokens.revoke(apiToken.id);
 ```
+
+`schema.plan(config)` and `schema.applyConfig(config, { title?, confirmDestructive? })` take the models, enumerations and taxonomies of a [`tessera.config.ts`](./SCHEMA-AS-CODE.md) (named by apiId, defaults filled in) and diff them against the live schema the way `tessera plan` does. Unlike `tessera apply`, they never delete what the config leaves out: a script declares only what it adds or changes. `applyConfig` sends nothing when there is nothing to change.

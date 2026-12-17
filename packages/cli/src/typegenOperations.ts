@@ -95,12 +95,15 @@ const ROOT_SUFFIX = { query: "Query", mutation: "Mutation", subscription: "Subsc
  * per fragment; per operation `<Name>Query` (or Mutation, Subscription), its `…Variables` and a
  * typed `<Name>Document`; the enums and input types they use; and `graphql()`, typed by the text
  * of every `graphql(`…`)` call. Throws a TypegenError listing every problem with its location.
+ * `filled` names, by type, the fields that are non-null though the schema makes them nullable
+ * (required fields of published entries, typegenContent.ts `filledFields`).
  */
 export function addOperationTypes(
   schema: GraphQLSchema,
   sources: readonly DocumentSource[],
   out: Declarations,
   scalars: Readonly<Record<string, string>>,
+  filled?: ReadonlyMap<string, ReadonlySet<string>>,
 ): { operations: number; fragments: number } {
   const problems: string[] = [];
   const parsed: { source: DocumentSource; document: DocumentNode }[] = [];
@@ -218,6 +221,7 @@ export function addOperationTypes(
           subSets,
           `${indent}  `,
           /RichText$/.test(type.name) && name === "json",
+          filled?.get(type.name)?.has(name) ?? false,
         );
       }
       // FS-08: a deprecated field's reason becomes `@deprecated`, so IDEs strike it through.
@@ -255,8 +259,10 @@ export function addOperationTypes(
     sets: readonly SelectionSetNode[],
     indent: string,
     richTextJson: boolean,
+    /** The value is never null, whatever the schema says. */
+    nonNull = false,
   ): string => {
-    const nullable = !isNonNullType(type);
+    const nullable = !nonNull && !isNonNullType(type);
     const inner = isNonNullType(type) ? type.ofType : type;
     let value: string;
     if (isListType(inner)) value = listOf(outputType(inner.ofType, sets, indent, richTextJson));

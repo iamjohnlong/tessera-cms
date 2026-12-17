@@ -36,6 +36,12 @@ Bun:
 bun add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#client-v0.1.0 convex
 ```
 
+npm:
+
+```sh
+npm i git+ssh://git@github.com/iamjohnlong/tessera-cms.git#client-v0.1.0 convex
+```
+
 Several at once work the same way, one URL per package:
 
 ```sh
@@ -49,6 +55,7 @@ If the repository is public, the shorter form works too, and needs no SSH key:
 ```sh
 pnpm add github:iamjohnlong/tessera-cms#client-v0.1.0
 bun add github:iamjohnlong/tessera-cms#client-v0.1.0
+npm i github:iamjohnlong/tessera-cms#client-v0.1.0
 ```
 
 Your `package.json` keeps the URL, and the lockfile records the commit the tag pointed to:
@@ -63,6 +70,8 @@ Your `package.json` keeps the URL, and the lockfile records the commit the tag p
 ```
 
 Nothing runs on install: the built copies have no install scripts and no dev dependencies.
+
+The packages need Node.js 22.12 or later, odd versions included. Running Tessera itself from a checkout is narrower (22.12+, 24 or 26), because Convex's local backend deploys Node actions only on those major versions.
 
 pnpm 11 and later refuse to finish an install while a dependency's build script hasn't been approved or denied. `convex` and the CLI depend on esbuild, which has one. Approve it once with `pnpm approve-builds`, or list it in `pnpm-workspace.yaml`:
 
@@ -107,6 +116,10 @@ A public repository needs nothing. For a private one, the CI runner needs read a
   ```sh
   git config --global url."https://x-access-token:${TESSERA_TOKEN}@github.com/iamjohnlong/tessera-cms".insteadOf "ssh://git@github.com/iamjohnlong/tessera-cms"
   ```
+
+## A token for scripts
+
+`@tessera-cms/management` and the CLI start from an API token, and only a signed-in member can create the first one, in the Studio under **Settings → API tokens**. [The first token](../packages/management/README.md#the-first-token) in the SDK's README lists the form's choices a script needs. Keep the secret in an environment variable or your CI's secrets, never in the repository.
 
 ## How releases happen
 

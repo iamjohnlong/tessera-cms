@@ -595,14 +595,15 @@ export const write = internalMutation({
       const locale = params.locale ?? environment.defaultLocale;
       const singleton = model.kind === "singleton";
       const target = { environment, userId };
-      // The entry a write returns, read fresh from `stage`.
-      const result = async (status: number, entryId: string, stage: string) => {
+      // The entry a write returns, read fresh from `stage`, with `extra` fields beside `data`.
+      const result = async (status: number, entryId: string, stage: string, extra = {}) => {
         const scope = await scopeOf(ctx, caller, stage, localeChain(environment, locale));
         const view = await findEntries(scope, model, whereKeys(model, snapshot), {
           where: { id: entryId },
           first: 1,
         });
-        return ok(status, { data: view[0] ? await entryJson(scope, view[0], {}) : null });
+        const data = view[0] ? await entryJson(scope, view[0], {}) : null;
+        return ok(status, { data, ...extra });
       };
       const existing = async (stage: string) => {
         const scope = await scopeOf(ctx, caller, stage, localeChain(environment, locale));
@@ -622,8 +623,9 @@ export const write = internalMutation({
           const to = typeof options.to === "string" ? options.to : PUBLISHED;
           assertCan(caller, "content:publish", to);
           const entry = await existing(DRAFT);
-          await publishEntry(ctx, { ...target, entry, locales, toStage: to });
-          return await result(200, entry._id, to);
+          // Content the stage already holds makes no new revision (lib/entryWrites.ts).
+          const revision = await publishEntry(ctx, { ...target, entry, locales, toStage: to });
+          return await result(200, entry._id, to, { unchanged: revision === entry.revision });
         }
         const from = typeof options.from === "string" ? options.from : PUBLISHED;
         assertCan(caller, "content:publish", DRAFT);

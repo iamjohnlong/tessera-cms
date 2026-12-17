@@ -148,6 +148,11 @@ describe("trash", () => {
     expect((await owner.query(api.trash.list, { environmentId })).items).toEqual([]);
     // Versions stayed, and publishing goes on from the old revision.
     expect(await owner.query(api.entries.versions, { entryId: ada })).toHaveLength(2);
+    await owner.mutation(api.entries.update, {
+      entryId: ada,
+      locale: "en",
+      data: { name: "Ada L" },
+    });
     expect(await owner.mutation(api.entries.publish, { entryId: ada })).toEqual({ revision: 2 });
   });
 

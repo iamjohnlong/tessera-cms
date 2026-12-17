@@ -4,7 +4,15 @@ import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { describeOp, SchemaError, type SchemaSnapshot } from "@tessera-cms/core";
+import {
+  ConfigError,
+  describeOp,
+  migrationValuesOf,
+  planSchema,
+  resolveConfig,
+  SchemaError,
+  type SchemaSnapshot,
+} from "@tessera-cms/core";
 import {
   ApiError,
   applyPlan,
@@ -17,12 +25,11 @@ import {
   type SettingsSection,
 } from "@tessera-cms/management";
 import { printConfig } from "./codegen";
-import { ConfigError, migrationValuesOf, resolveConfig, type TesseraConfig } from "./config";
+import type { TesseraConfig } from "./config";
 import { ENV_USAGE, runEnv, runQueries } from "./environments";
 import { LISTEN_USAGE, runListen } from "./listen";
 import { loadConfig, loadMigration } from "./load";
 import { httpMigrationApi, runMigration } from "./migrate";
-import { planSchema } from "./plan";
 import { keptConfig } from "./pullKeep";
 import { runLint, runSchema, SCHEMA_USAGE } from "./schemaTools";
 import { planSettings, settingsToConfig, validatorIdsOf, withValidatorIds } from "./settings";

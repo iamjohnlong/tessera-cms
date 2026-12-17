@@ -3,27 +3,30 @@ import { existsSync, watch } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { EMPTY_SNAPSHOT, type SchemaSnapshot } from "@tessera-cms/core";
+import { EMPTY_SNAPSHOT, resolveConfig, type SchemaSnapshot } from "@tessera-cms/core";
 import { fetchSchema, fetchSdl, type Remote } from "@tessera-cms/management";
 import { buildSchema, type GraphQLSchema } from "graphql";
-import { resolveConfig, type TesseraConfig } from "./config";
+import type { TesseraConfig } from "./config";
 import { loadConfig } from "./load";
-import { addContentTypes } from "./typegenContent";
+import { addContentTypes, filledFields, type TypegenStage } from "./typegenContent";
 import { extractDocuments, findFiles, globRegex } from "./typegenDocuments";
 import { Declarations, TypegenError } from "./typegenEmit";
 import { addOperationTypes, DEFAULT_SCALARS, type DocumentSource } from "./typegenOperations";
 
 export const TYPEGEN_USAGE = `TypeScript types (docs/TYPEGEN.md):
   tessera typegen [--out <file>] [--documents <glob>]... [--schema <file.graphql>]
-                  [--check] [--watch]
+                  [--stage DRAFT|PUBLISHED] [--check] [--watch]
       Writes TypeScript types of the environment's content (every model, component and
       enumeration, as the REST API returns them) and of the GraphQL operations in the documents
       (.graphql files, and graphql(\`…\`) calls and gql\`…\` templates in code), checked against
       the environment's GraphQL schema: result and variables types, a typed <Name>Document per
       operation, and graphql(), which types each call by its text. Reads the environment with
       --url and --token (any token that reads content); without them, content types come from
-      the config's models and operations need --schema (an SDL file). Defaults come from the
-      config's \`typegen\` section; documents and --out are relative to the config file.
+      the config's models and operations need --schema (an SDL file). --stage PUBLISHED, for
+      sites that read with a PUBLISHED-only token, makes required fields non-null (except
+      localized, conditional and single reference, asset and taxonomy fields); it needs the
+      models. Defaults come from the config's \`typegen\` section; documents and --out are
+      relative to the config file.
       --check writes nothing and exits with 1 when the file is out of date (for CI). --watch
       writes it again when a document, the config or the schema file changes, and when the
       environment's schema does (checked every 5 seconds).`;
@@ -32,8 +35,12 @@ export const TYPEGEN_USAGE = `TypeScript types (docs/TYPEGEN.md):
 export interface TypegenInputs {
   /** Where the schema came from, for the file's header: `demo/main`, a config or SDL file. */
   from: string;
-  /** The schema as models: content types are written when it's set. */
+  /** The schema as models: content types are written when it's set, unless `content` is false. */
   snapshot?: SchemaSnapshot | undefined;
+  /** False: `snapshot` only says which fields `stage` makes non-null. True by default. */
+  content?: boolean | undefined;
+  /** `PUBLISHED`: required fields are non-null (typegenContent.ts `filledWhenPublished`). */
+  stage?: TypegenStage | undefined;
   /** The GraphQL schema as SDL: operations need it. */
   sdl?: string | undefined;
   documents: readonly DocumentSource[];
@@ -44,8 +51,9 @@ export interface TypegenInputs {
 export function generateTypes(inputs: TypegenInputs): { code: string; summary: string } {
   const out = new Declarations();
   const parts: string[] = [];
-  if (inputs.snapshot) {
-    addContentTypes(inputs.snapshot, out, inputs.scalars);
+  const published = inputs.stage === "PUBLISHED";
+  if (inputs.snapshot && inputs.content !== false) {
+    addContentTypes(inputs.snapshot, out, inputs.scalars, inputs.stage);
     parts.push(
       `${inputs.snapshot.models.length} models and components`,
       `${inputs.snapshot.enumerations.length} enumerations`,
@@ -57,6 +65,12 @@ export function generateTypes(inputs: TypegenInputs): { code: string; summary: s
         "Typing GraphQL operations needs the GraphQL schema: give --url and --token (or TESSERA_URL and TESSERA_TOKEN), or an SDL file with --schema.",
       );
     }
+    // The SDL makes every field nullable; which ones are required is in the models.
+    if (published && !inputs.snapshot) {
+      throw new TypegenError(
+        "--stage PUBLISHED needs the models to know which fields are required: give --url and --token (or TESSERA_URL and TESSERA_TOKEN), or models in the config.",
+      );
+    }
     let schema: GraphQLSchema;
     try {
       schema = buildSchema(inputs.sdl);
@@ -65,7 +79,13 @@ export function generateTypes(inputs: TypegenInputs): { code: string; summary: s
         `The GraphQL schema doesn't parse: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    const counts = addOperationTypes(schema, inputs.documents, out, inputs.scalars);
+    const counts = addOperationTypes(
+      schema,
+      inputs.documents,
+      out,
+      inputs.scalars,
+      published && inputs.snapshot ? filledFields(inputs.snapshot) : undefined,
+    );
     parts.push(`${counts.operations} operations`, `${counts.fragments} fragments`);
   }
   if (out.blocks.length === 0) {
@@ -73,7 +93,7 @@ export function generateTypes(inputs: TypegenInputs): { code: string; summary: s
       "Nothing to generate: no models in the schema read and no GraphQL documents found.",
     );
   }
-  const code = `// Generated by \`tessera typegen\` from ${inputs.from}. Don't edit it: run \`tessera typegen\` again.
+  const code = `// Generated by \`tessera typegen\` from ${inputs.from}${published ? " for PUBLISHED reads" : ""}. Don't edit it: run \`tessera typegen\` again.
 /* eslint-disable */
 
 ${out.blocks.join("\n\n")}
@@ -89,6 +109,7 @@ interface TypegenSettings {
   schemaFile: string | undefined;
   scalars: Record<string, string>;
   content: boolean;
+  stage: TypegenStage;
 }
 
 /** `tessera typegen`. */
@@ -102,6 +123,7 @@ export async function runTypegen(argv: string[]): Promise<number> {
       out: { type: "string" },
       documents: { type: "string", multiple: true },
       schema: { type: "string" },
+      stage: { type: "string" },
       check: { type: "boolean", default: false },
       watch: { type: "boolean", default: false },
     },
@@ -126,6 +148,10 @@ export async function runTypegen(argv: string[]): Promise<number> {
       : settings.schema
         ? resolve(base, settings.schema)
         : undefined;
+    const stage = values.stage ?? settings.stage ?? "DRAFT";
+    if (stage !== "DRAFT" && stage !== "PUBLISHED") {
+      throw new TypegenError(`The stage is DRAFT or PUBLISHED, not "${stage}".`);
+    }
     return {
       config,
       out: values.out ? resolve(values.out) : resolve(base, settings.out ?? "tessera.gen.ts"),
@@ -133,11 +159,14 @@ export async function runTypegen(argv: string[]): Promise<number> {
       schemaFile,
       scalars: { ...DEFAULT_SCALARS, ...settings.scalars },
       content: settings.content ?? true,
+      stage,
     };
   };
 
   /** The schema: the environment's with a token, else the config's models and an SDL file. */
   const schemaOf = async (settings: TypegenSettings) => {
+    // Content types need the models, and so does a PUBLISHED stage's operations.
+    const needsModels = settings.content || settings.stage === "PUBLISHED";
     const sdlFile = settings.schemaFile
       ? await readFile(settings.schemaFile, "utf8").catch(() => {
           throw new TypegenError(`Can't read the schema file ${shown(settings.schemaFile ?? "")}`);
@@ -148,7 +177,7 @@ export async function runTypegen(argv: string[]): Promise<number> {
       return {
         from: `${live.project ?? "project"}/${live.environment}`,
         schemaVersion: live.schemaVersion,
-        snapshot: settings.content ? live.snapshot : undefined,
+        snapshot: needsModels ? live.snapshot : undefined,
         sdl,
       };
     }
@@ -162,7 +191,7 @@ export async function runTypegen(argv: string[]): Promise<number> {
       schemaVersion: undefined,
       // Ids don't show in the types, so the config resolves on its own.
       snapshot:
-        models && settings.content
+        models && needsModels
           ? resolveConfig({ models, enumerations, taxonomies }, EMPTY_SNAPSHOT)
           : undefined,
       sdl: sdlFile,
@@ -198,6 +227,8 @@ export async function runTypegen(argv: string[]): Promise<number> {
     const { code, summary } = generateTypes({
       from: schema.from,
       snapshot: schema.snapshot,
+      content: settings.content,
+      stage: settings.stage,
       sdl: schema.sdl,
       documents: await documentsOf(settings),
       scalars: settings.scalars,

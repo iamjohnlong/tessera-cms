@@ -144,6 +144,47 @@ describe("REST Content API", () => {
     expect(read.body.data).toMatchObject({ stage: "PUBLISHED", fields: { siteName: "Tessera 2" } });
   });
 
+  it("publishes content the stage already holds without a new revision", async () => {
+    const t = newBackend();
+    const { request, owner, environmentId } = await setupRest(t);
+    await owner.mutation(api.environments.updateLocales, {
+      environmentId,
+      defaultLocale: "en",
+      locales: [
+        { code: "en", displayName: "English", fallbacks: [] },
+        { code: "de", displayName: "German", fallbacks: ["en"] },
+      ],
+    });
+    const id = (await request("POST", "posts", { title: "Hello" })).body.data.id;
+    await request("PATCH", `posts/${id}?locale=de`, { title: "Hallo" });
+    const revisions = async () =>
+      (await owner.query(api.entries.versions, { entryId: id }))
+        .map((version) => `${version.revision} ${version.locale}`)
+        .sort();
+
+    const first = await request("POST", `posts/${id}/publish`);
+    expect(first.body).toMatchObject({ data: { stage: "PUBLISHED" }, unchanged: false });
+    expect(await revisions()).toEqual(["1 *", "1 de", "1 en"]);
+
+    const again = await request("POST", `posts/${id}/publish`);
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ data: { fields: { title: "Hello" } }, unchanged: true });
+    expect(await revisions()).toEqual(["1 *", "1 de", "1 en"]);
+
+    // Only German changed: publishing English alone changes nothing; German makes revision 2.
+    await request("PATCH", `posts/${id}?locale=de`, { title: "Hallo Welt" });
+    const english = await request("POST", `posts/${id}/publish`, { locales: ["en"] });
+    expect(english.body.unchanged).toBe(true);
+    const german = await request("POST", `posts/${id}/publish`, { locales: ["de"] });
+    expect(german.body.unchanged).toBe(false);
+    expect(await revisions()).toEqual(["1 *", "1 de", "1 en", "2 *", "2 de"]);
+
+    await request("PATCH", `posts/${id}`, { rating: 5 });
+    const changed = await request("POST", `posts/${id}/publish`);
+    expect(changed.body).toMatchObject({ data: { fields: { rating: 5 } }, unchanged: false });
+    expect(await revisions()).toHaveLength(8);
+  });
+
   it("answers errors with a code and the matching status", async () => {
     const t = newBackend();
     const { request } = await setupRest(t);

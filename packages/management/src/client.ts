@@ -1,4 +1,5 @@
-import type { SchemaOp } from "@tessera-cms/core";
+import type { SchemaConfig, SchemaOp } from "@tessera-cms/core";
+import { type ContentApi, createContentApi } from "./content";
 import {
   type CloneRequest,
   cloneEnvironment,
@@ -15,11 +16,13 @@ import { listReleases, listSchedules, runRelease } from "./releases";
 import {
   applyChangeset,
   applyPlan,
+  applySchemaConfig,
   type ChangesetStatus,
   discardChangeset,
   fetchSchema,
   fetchSdl,
   listChangesets,
+  planSchemaConfig,
   proposeChangeset,
 } from "./schema";
 import {
@@ -49,7 +52,13 @@ import {
  * Refused calls throw an ApiError with the API's error code.
  */
 export class ManagementClient {
-  constructor(readonly remote: Remote) {}
+  /** Entries over the REST Content API: get, list, create, update, upsert, publish, unpublish, delete. */
+  readonly content: ContentApi;
+
+  constructor(readonly remote: Remote) {
+    // Built here: field initializers run before parameter properties are assigned.
+    this.content = createContentApi(remote);
+  }
 
   /** The calling token, its project and environment. */
   viewer() {
@@ -69,6 +78,16 @@ export class ManagementClient {
       title: string;
       confirmDestructive: boolean;
     }) => applyPlan(this.remote, plan),
+    /**
+     * The ops that make the live schema match `config` (`defineModel` & co., by apiId); keeps
+     * what the config leaves out. See planSchemaConfig.
+     */
+    plan: (config: SchemaConfig) => planSchemaConfig(this.remote, config),
+    /** Plans `config` and applies it; sends nothing when there's nothing to change. */
+    applyConfig: (
+      config: SchemaConfig,
+      options?: { title?: string; confirmDestructive?: boolean },
+    ) => applySchemaConfig(this.remote, config, options),
     /** The Content API's SDL, as the token sees it. */
     contentSdl: () => fetchSdl(this.remote),
     /** The Management API's SDL. */

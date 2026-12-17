@@ -1,5 +1,6 @@
 import {
   type FieldDef,
+  isInverseField,
   type ModelDef,
   type SchemaSnapshot,
   variantFields,
@@ -153,12 +154,58 @@ export type TermRef<D extends PopulateDepth> = D extends 0 ? string : RestTerm;`
 
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
-/** Adds the content types of `snapshot` to `out`; `scalars` maps Date, DateTime and Json. */
+/**
+ * The stage the generated types read: `DRAFT` (any field may be empty) or `PUBLISHED`, where
+ * the fields `filledWhenPublished` picks are non-null.
+ */
+export type TypegenStage = "DRAFT" | "PUBLISHED";
+
+/** Field types whose single value can read as null though it's stored: the target may be gone. */
+const MAY_DANGLE: Partial<Record<FieldDef["type"], true>> = {
+  reference: true,
+  asset: true,
+  taxonomy: true,
+};
+
+/**
+ * Whether a read of a published entry always has a value in `field`: publishing checked that
+ * it's set, and nothing empties it in a read. Not when it's localized (a locale chain without a
+ * published locale reads null), shown only under a condition (`showWhen`: hidden fields aren't
+ * required), an inverse, remote or external reference field, or a single reference, asset or
+ * taxonomy term (its target can be unpublished, deleted or unreadable; lists drop those items).
+ */
+export function filledWhenPublished(field: FieldDef): boolean {
+  return (
+    field.required &&
+    !field.localized &&
+    field.config?.showWhen === undefined &&
+    !isInverseField(field) &&
+    field.type !== "remote" &&
+    field.type !== "externalReference" &&
+    (field.list || !MAY_DANGLE[field.type])
+  );
+}
+
+/** The fields `filledWhenPublished` picks, by model (and component) apiId. */
+export const filledFields = (snapshot: SchemaSnapshot): Map<string, Set<string>> =>
+  new Map(
+    snapshot.models.map((model) => [
+      model.apiId,
+      new Set(model.fields.filter(filledWhenPublished).map((field) => field.apiId)),
+    ]),
+  );
+
+/**
+ * Adds the content types of `snapshot` to `out`; `scalars` maps Date, DateTime and Json. For
+ * `PUBLISHED`, the fields `filledWhenPublished` picks aren't nullable.
+ */
 export function addContentTypes(
   snapshot: SchemaSnapshot,
   out: Declarations,
   scalars: Readonly<Record<string, string>>,
+  stage: TypegenStage = "DRAFT",
 ): void {
+  const published = stage === "PUBLISHED";
   const models = new Map(snapshot.models.map((model) => [model.id, model]));
   const enumerations = new Map(snapshot.enumerations.map((e) => [e.id, e]));
 
@@ -268,7 +315,8 @@ export function addContentTypes(
           .join("\n\n");
         const item = itemType(field);
         const type = field.list ? `${item.includes(" ") ? `(${item})` : item}[]` : item;
-        return `${tsDoc(notes, "  ")}  ${field.apiId}: ${type} | null;`;
+        const nullable = !(published && filledWhenPublished(field));
+        return `${tsDoc(notes, "  ")}  ${field.apiId}: ${type}${nullable ? " | null" : ""};`;
       })
       .join("\n");
 
@@ -318,11 +366,16 @@ export function addContentTypes(
     const varying = variantFields(model);
     if (varying.length > 0) {
       const keys = varying.map((field) => literal(field.apiId)).join(" | ");
+      const fields = `${fieldsName}${args(model)}`;
+      // A variant sets some of the fields; the others read as null, required or not.
+      const variantValues = published
+        ? `{ [K in ${keys}]: ${fields}[K] | null }`
+        : `Pick<${fields}, ${keys}>`;
       extra.push(
         "  /** The variant a read for `segments` shows; null when none matched. */",
         "  variant?: RestVariant | null;",
         "  /** The entry's variants, with `variants`. */",
-        `  variants?: (RestVariant & { fields: Pick<${fieldsName}${args(model)}, ${keys}> })[];`,
+        `  variants?: (RestVariant & { fields: ${variantValues} })[];`,
       );
     }
     const collection = lowerFirst(model.kind === "singleton" ? model.apiId : model.pluralApiId);

@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  ConfigError,
   type ContentRule,
   type FieldAccess,
   type FieldDef,
   isDeepEqual,
   type ModelDef,
+  type ModelInput,
   newId,
   PERMISSIONS,
   type SchemaSnapshot,
@@ -23,19 +25,17 @@ import type {
   SettingsChange,
   SettingsSection,
 } from "@tessera-cms/management";
-import {
-  ConfigError,
-  type ContentRuleInput,
-  type LocalesInput,
-  type ModelInput,
-  type PreviewUrlInput,
-  type RoleInput,
-  type SettingsConfig,
-  type StageInput,
-  type TesseraConfig,
-  type ValidatorInput,
-  type WebhookInput,
-  type WorkflowInput,
+import type {
+  ContentRuleInput,
+  LocalesInput,
+  PreviewUrlInput,
+  RoleInput,
+  SettingsConfig,
+  StageInput,
+  TesseraConfig,
+  ValidatorInput,
+  WebhookInput,
+  WorkflowInput,
 } from "./config";
 
 /**

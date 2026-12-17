@@ -106,7 +106,7 @@ In the release's stage, its publish items read from the draft (the locales it pu
 
 ## Version history
 
-Every publish records a version of the entry: what it copied to the stage, per locale, numbered across stages (revision 1, 2, …). The editor's history lists them for comparing and restoring, and the Content API reads them: `history` and `version(revision:)` in GraphQL, `/<collection>/<id>/versions` in REST (see [CONTENT-API.md](./CONTENT-API.md#queries)).
+Every publish records a version of the entry: what it copied to the stage, per locale, numbered across stages (revision 1, 2, …). A publish whose content the stage already holds (the shared fields and every published locale equal to the draft's) records nothing: no version, audit row or `entry.publish` webhook, and the revision stays. It still needs the same permissions and passes the same checks. The editor's history lists them for comparing and restoring, and the Content API reads them: `history` and `version(revision:)` in GraphQL, `/<collection>/<id>/versions` in REST (see [CONTENT-API.md](./CONTENT-API.md#queries)).
 
 **Settings → Stages → Version history** sets how long an environment keeps them. By default it keeps them forever; with **Delete old versions** on, versions older than the given number of days (1 to 36,500) are deleted hourly, and right away when the setting is saved. Only past versions go: live content in every stage stays as it is, and a deleted version can't be restored or compared. A version that published only some locales reads the others from earlier versions, so once those are gone it reads only what it published itself. Changing the setting needs `settings:write` and is recorded in the audit log (`versions.retention`).
 

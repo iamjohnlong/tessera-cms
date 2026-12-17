@@ -1,4 +1,11 @@
-import type { SchemaOp, SchemaSnapshot } from "@tessera-cms/core";
+import {
+  migrationValuesOf,
+  planSchema,
+  resolveConfig,
+  type SchemaConfig,
+  type SchemaOp,
+  type SchemaSnapshot,
+} from "@tessera-cms/core";
 import { call, fetchText, post, type Remote } from "./http";
 
 export interface RemoteSchema {
@@ -24,6 +31,57 @@ export const applyPlan = (
     method: "POST",
     body: JSON.stringify(plan),
   });
+
+export interface SchemaPlan {
+  /** The schema version the plan was made against; `apply` is refused once it moves on. */
+  baseSchemaVersion: number;
+  ops: SchemaOp[];
+  /** The ops that delete or move content; applying them needs `confirmDestructive`. */
+  destructive: SchemaOp[];
+}
+
+/**
+ * The ops that make the live schema match `config` (the `{ models, enumerations?, taxonomies? }`
+ * of `defineConfig`, named by apiId), matched to the live schema by id, else apiId, as
+ * `tessera plan` does. Unlike `tessera.config.ts`, the config needn't be the whole schema: models,
+ * fields, groups, enumerations, values and taxonomies it leaves out are kept, and its fields may
+ * name live ones by apiId. A declared element is described in full: what it leaves unset takes
+ * the defaults. Fields' `migrationValue`s ride on the ops that make them required. Throws a
+ * ConfigError for a name it can't resolve, and a SchemaError when the result is invalid, before
+ * anything is sent. Any valid token may plan.
+ */
+export async function planSchemaConfig(remote: Remote, config: SchemaConfig): Promise<SchemaPlan> {
+  const live = await fetchSchema(remote);
+  const desired = resolveConfig(config, live.snapshot, { keepUndeclared: true });
+  const { ops, destructive } = planSchema(
+    live.snapshot,
+    desired,
+    migrationValuesOf(config, desired),
+  );
+  return { baseSchemaVersion: live.schemaVersion, ops, destructive };
+}
+
+/**
+ * Plans `config` (see planSchemaConfig) and applies the ops as a changeset made in code. With
+ * nothing to change it sends nothing and answers `changesetId: null`. Needs schema:write.
+ */
+export async function applySchemaConfig(
+  remote: Remote,
+  config: SchemaConfig,
+  options: { title?: string; confirmDestructive?: boolean } = {},
+): Promise<{ changesetId: string | null; schemaVersion: number; ops: SchemaOp[] }> {
+  const plan = await planSchemaConfig(remote, config);
+  if (plan.ops.length === 0) {
+    return { changesetId: null, schemaVersion: plan.baseSchemaVersion, ops: [] };
+  }
+  const applied = await applyPlan(remote, {
+    baseSchemaVersion: plan.baseSchemaVersion,
+    ops: plan.ops,
+    title: options.title ?? `Schema from code: ${plan.ops.length} change(s)`,
+    confirmDestructive: options.confirmDestructive ?? false,
+  });
+  return { ...applied, ops: plan.ops };
+}
 
 /** The Content API's GraphQL schema as SDL, as the token sees it. Needs content:read. */
 export const fetchSdl = (remote: Remote) => fetchText(remote, "/graphql/schema.graphql");

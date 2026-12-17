@@ -5,12 +5,12 @@ import {
   EMPTY_SNAPSHOT,
   lintSchema,
   lintSummary,
+  resolveConfig,
   type SchemaImportResolution,
   type SchemaLintFinding,
   type SchemaSnapshot,
 } from "@tessera-cms/core";
 import { call, fetchSchema, type Remote } from "@tessera-cms/management";
-import { resolveConfig } from "./config";
 import { loadConfig } from "./load";
 import { remoteOf } from "./transfer";
 
