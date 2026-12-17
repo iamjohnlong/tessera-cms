@@ -73,17 +73,17 @@ try {
 }
 ```
 
-| Namespace                    | Methods                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------- |
-| `viewer()`                   | The token, its project and environment                                  |
-| `schema`                     | `get`, `plan`, `applyConfig`, `apply`, `diff`, `proposeDiff`, `contentSdl`, `managementSdl` |
-| `changesets`                 | `list`, `propose`, `apply`, `discard`                                   |
-| `settings`                   | `get` (with a hash per section), `apply` (changes against those hashes) |
-| `tokens`                     | `list`, `create`, `revoke`, `setIpAllowlist`                            |
-| `environments`               | `list`, `clone`, `cloneStatus`, `promote`, `rollback`                   |
-| `releases`                   | `list`, `schedules`, `run`                                              |
+| Namespace                    | Methods                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `viewer()`                   | The token, its project and environment                                                            |
+| `schema`                     | `get`, `plan`, `applyConfig`, `apply`, `diff`, `proposeDiff`, `contentSdl`, `managementSdl`       |
+| `changesets`                 | `list`, `propose`, `apply`, `discard`                                                             |
+| `settings`                   | `get` (with a hash per section), `apply` (changes against those hashes)                           |
+| `tokens`                     | `list`, `create`, `revoke`, `setIpAllowlist`                                                      |
+| `environments`               | `list`, `clone`, `cloneStatus`, `promote`, `rollback`                                             |
+| `releases`                   | `list`, `schedules`, `run`                                                                        |
 | `content`                    | `get`, `list`, `create`, `update`, `upsert`, `publish`, `unpublish`, `delete` ([below](#content)) |
-| `graphql(query, variables?)` | Any operation on the GraphQL Management API; returns `data`             |
+| `graphql(query, variables?)` | Any operation on the GraphQL Management API; returns `data`                                       |
 
 Every method is also exported as a function taking the remote first (`fetchSchema(remote)`, `planSchemaConfig(remote, config)`, `createToken(remote, token)`, `call(remote, path, init)` for any other management path). Pass `fetch` in the remote to use your own (a proxy, a test double).
 
@@ -131,16 +131,16 @@ The package exports the helpers and the schema's types: `defineModel`, `defineFi
 
 `content` reads and writes entries over the [REST Content API](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/CONTENT-API.md#rest-api), with the same `ApiError`s as the rest of the client. A collection is its REST path segment (`posts`); a singleton is named by its own segment (`resume`) and takes no id. Write bodies are the fields themselves. Pass a generated type to type `fields`: `content.get<ResumeFields>("resume")`.
 
-| Method                                            | Does                                                                         | Needs                                |
-| ------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ |
-| `get(collection, id?, options?)`                  | One entry, or the singleton; `null` when there's none                        | `content:read`                       |
-| `list(collection, options?)`                      | A page: `where`, `orderBy`, `first`, `last`, `skip`, `after`, `before`, …    | `content:read`                       |
-| `create(collection, fields, { locale? })`         | Creates a draft                                                              | `content:create`                     |
-| `update(collection, id, fields, { locale? })`     | Changes the draft; fields left out keep their values                         | `content:update`                     |
-| `upsert(collection, fields, { locale? })`         | Creates or changes a singleton's draft; fields left out keep their values    | `content:create` / `content:update`  |
-| `publish(collection, id?, { to?, locales? })`     | Publishes the draft; `unchanged: true` when the stage already held it        | `content:publish`                    |
-| `unpublish(collection, id?, { from?, locales? })` | Takes the entry out of a stage                                               | `content:publish`                    |
-| `delete(collection, id?)`                         | Moves the entry to the trash                                                 | `content:delete`                     |
+| Method                                            | Does                                                                      | Needs                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------- |
+| `get(collection, id?, options?)`                  | One entry, or the singleton; `null` when there's none                     | `content:read`                      |
+| `list(collection, options?)`                      | A page: `where`, `orderBy`, `first`, `last`, `skip`, `after`, `before`, … | `content:read`                      |
+| `create(collection, fields, { locale? })`         | Creates a draft                                                           | `content:create`                    |
+| `update(collection, id, fields, { locale? })`     | Changes the draft; fields left out keep their values                      | `content:update`                    |
+| `upsert(collection, fields, { locale? })`         | Creates or changes a singleton's draft; fields left out keep their values | `content:create` / `content:update` |
+| `publish(collection, id?, { to?, locales? })`     | Publishes the draft; `unchanged: true` when the stage already held it     | `content:publish`                   |
+| `unpublish(collection, id?, { from?, locales? })` | Takes the entry out of a stage                                            | `content:publish`                   |
+| `delete(collection, id?)`                         | Moves the entry to the trash                                              | `content:delete`                    |
 
 Writes answer the entry read back from its draft, so a token that writes content also reads `DRAFT`. Publishing content the stage already holds makes no new revision or webhook, so a sync can publish on every run.
 
@@ -169,15 +169,15 @@ A refused call throws an `ApiError` with the HTTP `status`, the API's `code` (`U
 
 These refusals carry `details`, in this shape; the rest have none:
 
-| Code                    | From                                                  | `details`                                                                                                     |
-| ----------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `STALE_CHANGESET`       | `schema.apply`, `schema.applyConfig`, `changesets.apply` | `{ baseSchemaVersion, schemaVersion }`: the version the plan was made against, and the current one         |
-| `STALE_CHANGESET`       | `settings.apply`                                      | `{ sections }`: the settings sections that changed since their hashes were read                               |
-| `CONFIRMATION_REQUIRED` | `schema.apply`, `schema.applyConfig`                  | `{ ops }`: the ops that delete or move content (`changesets.apply` sends none)                                |
-| `CONFIRMATION_REQUIRED` | `settings.apply`, removing a stage                    | `{ entries }`: how many entries are still in the stage                                                        |
-| `INVALID_SCHEMA`        | `schema.apply`, `schema.applyConfig`, `changesets.propose`, `changesets.apply` | an array of `{ opIndex, path, message }`; `opIndex` is the op to blame, or -1 when no single op is |
-| `VALIDATION_FAILED`     | `settings.apply`                                      | `{ field }`, the input that's wrong (a stage's `color`, a webhook's `url`, …), or `{ errors: [{ path, code, message }] }` for workflows and custom validators |
-| `CONFLICT`              | `settings.apply`, creating a stage or role that exists | `{ field }`: `apiId` for a stage, `name` for a role                                                         |
+| Code                    | From                                                                           | `details`                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STALE_CHANGESET`       | `schema.apply`, `schema.applyConfig`, `changesets.apply`                       | `{ baseSchemaVersion, schemaVersion }`: the version the plan was made against, and the current one                                                            |
+| `STALE_CHANGESET`       | `settings.apply`                                                               | `{ sections }`: the settings sections that changed since their hashes were read                                                                               |
+| `CONFIRMATION_REQUIRED` | `schema.apply`, `schema.applyConfig`                                           | `{ ops }`: the ops that delete or move content (`changesets.apply` sends none)                                                                                |
+| `CONFIRMATION_REQUIRED` | `settings.apply`, removing a stage                                             | `{ entries }`: how many entries are still in the stage                                                                                                        |
+| `INVALID_SCHEMA`        | `schema.apply`, `schema.applyConfig`, `changesets.propose`, `changesets.apply` | an array of `{ opIndex, path, message }`; `opIndex` is the op to blame, or -1 when no single op is                                                            |
+| `VALIDATION_FAILED`     | `settings.apply`                                                               | `{ field }`, the input that's wrong (a stage's `color`, a webhook's `url`, …), or `{ errors: [{ path, code, message }] }` for workflows and custom validators |
+| `CONFLICT`              | `settings.apply`, creating a stage or role that exists                         | `{ field }`: `apiId` for a stage, `name` for a role                                                                                                           |
 
 ## Documentation
 
