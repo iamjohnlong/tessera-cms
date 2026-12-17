@@ -464,6 +464,12 @@ const TOOLS: Record<string, { label: string; icon: IconName }> = {
     },
     icon: "gitBranch",
   },
+  readEntries: {
+    get label() {
+      return t("copilot.readEntries");
+    },
+    icon: "fileText",
+  },
 };
 
 const record = (value: unknown): Record<string, unknown> =>

@@ -5,16 +5,21 @@ import {
   addMember,
   type Backend,
   changeSchema,
+  field,
   newBackend,
   postModel,
   type SessionClient,
   setupProject,
+  signUp,
 } from "../test/setup";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type * as AiModule from "./lib/ai";
 
-/** AI-01: the Copilot's explainChangeset, generateSampleEntries and inferSchemaFromSample. */
+/**
+ * AI-01: the Copilot's explainChangeset, generateSampleEntries, inferSchemaFromSample and
+ * readEntries.
+ */
 
 let model = mockModel({ contentSteps: [[{ type: "text", text: "unused" }]] });
 
@@ -163,6 +168,149 @@ describe("Copilot tools", () => {
     ]);
     expect(refused.generateSampleEntries).toEqual({
       error: "The person you work for can't create entries.",
+    });
+  });
+
+  it("reads a singleton without semantic search, rich text as Markdown", async () => {
+    const t = newBackend();
+    const { owner, environmentId } = await setupProject(t);
+    await changeSchema(owner, environmentId, [
+      {
+        op: "createModel",
+        model: {
+          id: "mdl_role",
+          apiId: "Role",
+          pluralApiId: "Roles",
+          displayName: "Role",
+          kind: "component",
+          fields: [
+            field({ id: "fld_company", apiId: "company", type: "string" }),
+            field({ id: "fld_summary", apiId: "summary", type: "richText" }),
+          ],
+        },
+      },
+      {
+        op: "createModel",
+        model: {
+          id: "mdl_resume",
+          apiId: "Resume",
+          pluralApiId: "Resumes",
+          displayName: "Résumé",
+          kind: "singleton",
+          titleFieldId: "fld_name",
+          fields: [
+            field({ id: "fld_name", apiId: "name", type: "string" }),
+            field({ id: "fld_about", apiId: "about", type: "richText" }),
+            field({
+              id: "fld_roles",
+              apiId: "roles",
+              type: "component",
+              list: true,
+              config: { allowedComponentIds: ["mdl_role"] },
+            }),
+          ],
+        },
+      },
+    ]);
+    const paragraph = (text: string, marks?: { type: string }[]) => ({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text, ...(marks ? { marks } : {}) }] },
+      ],
+    });
+    await owner.mutation(api.entries.create, {
+      environmentId,
+      modelApiId: "Resume",
+      data: {
+        name: "Ada",
+        about: paragraph("Engineer", [{ type: "bold" }]),
+        roles: [{ component: "Role", data: { company: "Acme", summary: paragraph("Built it") } }],
+      },
+    });
+
+    const outputs = await turn(t, owner, environmentId, "Write a post from my résumé", [
+      [call("r1", "readEntries", { model: "Resume" })],
+    ]);
+    expect(outputs.readEntries).toEqual({
+      more: false,
+      entries: [
+        expect.objectContaining({
+          model: "Resume",
+          title: "Ada",
+          stage: "DRAFT",
+          published: false,
+          fields: {
+            name: "Ada",
+            about: "**Engineer**",
+            roles: [
+              {
+                id: expect.any(String),
+                component: "Role",
+                data: { company: "Acme", summary: "Built it" },
+              },
+            ],
+          },
+        }),
+      ],
+    });
+  });
+
+  it("reads entries as the person may: pages, filters, hidden fields and refusals", async () => {
+    const t = newBackend();
+    const { owner, environmentId, projectId } = await setup(t);
+    for (const [title, rating] of [
+      ["One", 1],
+      ["Two", 2],
+      ["Three", 3],
+    ] as const) {
+      await owner.mutation(api.entries.create, {
+        environmentId,
+        modelApiId: "Post",
+        data: { title, body: `About ${title}`, rating },
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+
+    const pages = await turn(t, owner, environmentId, "Latest posts?", [
+      [call("p1", "readEntries", { model: "Post", first: 2 })],
+    ]);
+    expect(pages.readEntries).toMatchObject({
+      entries: [{ title: "Three" }, { title: "Two" }],
+      more: true,
+    });
+
+    const filtered = await turn(t, owner, environmentId, "Find One", [
+      [call("p2", "readEntries", { model: "Post", where: { title_contains_i: "one" } })],
+    ]);
+    expect(filtered.readEntries).toMatchObject({ entries: [{ title: "One" }], more: false });
+
+    const wrong = await turn(t, owner, environmentId, "Read pages", [
+      [call("p3", "readEntries", { model: "Page" })],
+    ]);
+    expect(wrong.readEntries).toEqual({
+      error: `There's no model "Page"; getSchema lists the models' apiIds.`,
+    });
+
+    // A role that hides the body: the Copilot reads what the person reads, without it.
+    const roleId = await owner.mutation(api.roles.create, {
+      projectId,
+      name: "No bodies",
+      permissions: ["content:read"],
+      fieldAccess: [{ modelId: postModel.id, fieldId: "fld_body", access: "hidden" }],
+    });
+    const reader = await signUp(t, "reader");
+    await reader.mutation(api.instance.ensureMember, {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("projectMembers", { projectId, userId: reader.userId, roleId });
+    });
+    const limited = await turn(t, reader, environmentId, "Latest post?", [
+      [call("p4", "readEntries", { model: "Post", first: 1 })],
+    ]);
+    expect(limited.readEntries).toMatchObject({
+      entries: [{ fields: { title: "Three", rating: 3 } }],
+    });
+    expect(limited.readEntries).not.toMatchObject({
+      entries: [{ fields: { body: expect.anything() } }],
     });
   });
 });

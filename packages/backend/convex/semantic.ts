@@ -911,7 +911,7 @@ export const copilotReader = internalQuery({
     const { status } = await statusOf(ctx, environmentId);
     if (!status.enabled) {
       return {
-        error: `Semantic search isn't available: ${status.reason ?? "it's off in this environment (Settings → Search)"}. Tell the person; don't guess at the content.`,
+        error: `Semantic search isn't available: ${status.reason ?? "it's off in this environment (Settings → Search)"}. Read the likely models with readEntries instead; don't guess at the content.`,
       };
     }
     return {
