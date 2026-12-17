@@ -3685,7 +3685,7 @@ function humanizeApiId(apiId) {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-// src/config.ts
+// ../core/src/schemaConfig.ts
 function resolveCondition(input, fieldId, path) {
   const [match, rules] = "all" in input ? ["all", input.all] : "any" in input ? ["any", input.any] : ["all", [input]];
   return {
@@ -3697,7 +3697,6 @@ function resolveCondition(input, fieldId, path) {
     }))
   };
 }
-var defineConfig = (config) => config;
 var defineModel = (model) => model;
 var defineField = (field) => field;
 var defineGroup = (group) => group;
@@ -3721,7 +3720,19 @@ function assertUnique(items, path) {
 function idFor(input, current, prefix) {
   return input.id ?? current.find((item) => item.apiId === input.apiId)?.id ?? newId(prefix);
 }
-function resolveConfig(config, current) {
+function withKept(declared, live) {
+  const result = [...declared];
+  const ids = new Set(declared.map((item) => item.id));
+  live.forEach((item, index) => {
+    if (ids.has(item.id)) return;
+    const previous = live[index - 1]?.id;
+    result.splice(result.findIndex((candidate) => candidate.id === previous) + 1, 0, item);
+  });
+  return result;
+}
+function resolveConfig(config, current, options = {}) {
+  const keep = options.keepUndeclared === true;
+  const where = keep ? "the config or the schema" : "the config";
   assertUnique(config.models, "models");
   assertUnique(config.enumerations ?? [], "enumerations");
   assertUnique(config.taxonomies ?? [], "taxonomies");
@@ -3735,53 +3746,57 @@ function resolveConfig(config, current) {
       `${enumeration.apiId}.values`
     );
   }
-  const enumerations = (config.enumerations ?? []).map((input) => {
+  const declaredEnumerations = (config.enumerations ?? []).map((input) => {
     const id = idFor(input, current.enumerations, "enm");
     const live = current.enumerations.find((enumeration) => enumeration.id === id)?.values ?? [];
+    const values = input.values.map((value) => {
+      const valueInput = typeof value === "string" ? { apiId: value } : value;
+      return {
+        id: idFor(valueInput, live, "val"),
+        apiId: valueInput.apiId,
+        displayName: valueInput.displayName ?? valueInput.apiId
+      };
+    });
     return {
       id,
       apiId: input.apiId,
       displayName: input.displayName ?? humanizeApiId(input.apiId),
-      values: input.values.map((value) => {
-        const valueInput = typeof value === "string" ? { apiId: value } : value;
-        return {
-          id: idFor(valueInput, live, "val"),
-          apiId: valueInput.apiId,
-          displayName: valueInput.displayName ?? valueInput.apiId
-        };
-      })
+      values: keep ? withKept(values, live) : values
     };
   });
+  const enumerations = keep ? withKept(declaredEnumerations, current.enumerations) : declaredEnumerations;
   const withIds = config.models.map((input) => ({
     input,
     id: idFor(input, current.models, "mdl")
   }));
+  const keptModels = keep ? current.models.filter((model) => !withIds.some((candidate) => candidate.id === model.id)) : [];
   const modelId = (apiId, path) => {
-    const model = withIds.find((candidate) => candidate.input.apiId === apiId);
-    if (!model) throw new ConfigError(path, `no model "${apiId}" in the config`);
-    return model.id;
+    const id = withIds.find((candidate) => candidate.input.apiId === apiId)?.id ?? keptModels.find((model) => model.apiId === apiId)?.id;
+    if (!id) throw new ConfigError(path, `no model "${apiId}" in ${where}`);
+    return id;
   };
   const enumerationId = (apiId, path) => {
     const enumeration = enumerations.find((candidate) => candidate.apiId === apiId);
-    if (!enumeration) throw new ConfigError(path, `no enumeration "${apiId}" in the config`);
+    if (!enumeration) throw new ConfigError(path, `no enumeration "${apiId}" in ${where}`);
     return enumeration.id;
   };
-  const taxonomies = (config.taxonomies ?? []).map((input) => ({
+  const declaredTaxonomies = (config.taxonomies ?? []).map((input) => ({
     id: idFor(input, current.taxonomies ?? [], "tax"),
     apiId: input.apiId,
     displayName: input.displayName ?? humanizeApiId(input.apiId),
     ...input.description !== void 0 ? { description: input.description } : {}
   }));
+  const taxonomies = keep ? withKept(declaredTaxonomies, current.taxonomies ?? []) : declaredTaxonomies;
   const taxonomyId = (apiId, path) => {
     const taxonomy = taxonomies.find((candidate) => candidate.apiId === apiId);
-    if (!taxonomy) throw new ConfigError(path, `no taxonomy "${apiId}" in the config`);
+    if (!taxonomy) throw new ConfigError(path, `no taxonomy "${apiId}" in ${where}`);
     return taxonomy.id;
   };
-  const models = withIds.map(({ input, id }) => {
+  const declaredModels = withIds.map(({ input, id }) => {
     const liveModel = current.models.find((model) => model.id === id);
     const live = liveModel?.fields ?? [];
     const inputs = input.fields.map((field) => ({ field, id: idFor(field, live, "fld") }));
-    const groups = (input.groups ?? []).map((group) => ({
+    const declaredGroups = (input.groups ?? []).map((group) => ({
       id: idFor(group, liveModel?.groups ?? [], "grp"),
       apiId: group.apiId,
       displayName: group.displayName ?? humanizeApiId(group.apiId),
@@ -3789,17 +3804,19 @@ function resolveConfig(config, current) {
       ...group.description !== void 0 ? { description: group.description } : {},
       ...group.collapsed !== void 0 ? { collapsed: group.collapsed } : {}
     }));
+    const groups = keep ? withKept(declaredGroups, liveModel?.groups ?? []) : declaredGroups;
+    const keptFields = keep ? live.filter((field) => !inputs.some((candidate) => candidate.id === field.id)) : [];
     const fieldId = (apiId, path) => {
-      const found = inputs.find((candidate) => candidate.field.apiId === apiId);
-      if (!found) throw new ConfigError(path, `no field "${apiId}" in ${input.apiId}`);
-      return found.id;
+      const id2 = inputs.find((candidate) => candidate.field.apiId === apiId)?.id ?? keptFields.find((field) => field.apiId === apiId)?.id;
+      if (!id2) throw new ConfigError(path, `no field "${apiId}" in ${input.apiId}`);
+      return id2;
     };
     const groupId = (apiId, path) => {
       const found = groups.find((group) => group.apiId === apiId);
       if (!found) throw new ConfigError(path, `no group "${apiId}" in ${input.apiId}`);
       return found.id;
     };
-    const fields = inputs.map(({ field, id: fieldIdOf }) => {
+    const declaredFields = inputs.map(({ field, id: fieldIdOf }) => {
       const path = `${input.apiId}.${field.apiId}`;
       const config2 = {
         ...field.models ? { allowedModelIds: field.models.map((m) => modelId(m, path)) } : {},
@@ -3850,6 +3867,7 @@ function resolveConfig(config, current) {
         ...field.variant ? { variant: true } : {}
       };
     });
+    const fields = keep ? withKept(declaredFields, live) : declaredFields;
     return {
       id,
       apiId: input.apiId,
@@ -3864,6 +3882,7 @@ function resolveConfig(config, current) {
       ...groups.length > 0 ? { groups } : {}
     };
   });
+  const models = keep ? withKept(declaredModels, current.models) : declaredModels;
   const snapshot = { models, enumerations, ...taxonomies.length > 0 ? { taxonomies } : {} };
   for (const input of config.models) {
     const model = models.find((candidate) => candidate.apiId === input.apiId);
@@ -3957,7 +3976,6 @@ export {
   toModelApiId,
   pluralize,
   humanizeApiId,
-  defineConfig,
   defineModel,
   defineField,
   defineGroup,

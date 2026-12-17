@@ -45,7 +45,7 @@ import {
   toStored,
   validateEntryData,
   variantFields
-} from "./chunk-DB4EWTQA.js";
+} from "./chunk-EN6NFIWM.js";
 
 // src/bin.ts
 import { createHash as createHash3 } from "node:crypto";
@@ -1104,6 +1104,23 @@ function lintSummary(findings) {
   const summary = { error: 0, warning: 0, info: 0 };
   for (const finding of findings) summary[finding.severity] += 1;
   return summary;
+}
+
+// ../core/src/schemaPlan.ts
+function planSchema(current, desired, migrationValues = {}) {
+  const ops = diffSchemas(current, desired).map((op) => {
+    if (op.op === "addField" && op.field.required) {
+      const value = migrationValues[op.field.id];
+      return value === void 0 ? op : { ...op, migrationValue: value };
+    }
+    if (op.op === "updateField" && op.patch.required === true) {
+      const value = migrationValues[op.fieldId];
+      return value === void 0 ? op : { ...op, migrationValue: value };
+    }
+    return op;
+  });
+  applyOps(current, ops);
+  return { ops, destructive: ops.filter((op) => isDestructiveOp(op, current)) };
 }
 
 // ../core/src/translationFiles.ts
@@ -9328,23 +9345,6 @@ async function runMigration(api, migration, options) {
   return { status: "applied", counts };
 }
 
-// src/plan.ts
-function planSchema(current, desired, migrationValues = {}) {
-  const ops = diffSchemas(current, desired).map((op) => {
-    if (op.op === "addField" && op.field.required) {
-      const value = migrationValues[op.field.id];
-      return value === void 0 ? op : { ...op, migrationValue: value };
-    }
-    if (op.op === "updateField" && op.patch.required === true) {
-      const value = migrationValues[op.fieldId];
-      return value === void 0 ? op : { ...op, migrationValue: value };
-    }
-    return op;
-  });
-  applyOps(current, ops);
-  return { ops, destructive: ops.filter((op) => isDestructiveOp(op, current)) };
-}
-
 // src/pullKeep.ts
 async function keptConfig(path, source, managed) {
   const { default: ts } = await import("typescript");
@@ -10512,7 +10512,22 @@ export type AssetRef<D extends PopulateDepth> = D extends 0 ? string : RestAsset
 /** A taxonomy field's value: the term's id, or with \`populate\` the term. */
 export type TermRef<D extends PopulateDepth> = D extends 0 ? string : RestTerm;`;
 var lowerFirst = (name) => name.charAt(0).toLowerCase() + name.slice(1);
-function addContentTypes(snapshot, out, scalars) {
+var MAY_DANGLE = {
+  reference: true,
+  asset: true,
+  taxonomy: true
+};
+function filledWhenPublished(field) {
+  return field.required && !field.localized && field.config?.showWhen === void 0 && !isInverseField(field) && field.type !== "remote" && field.type !== "externalReference" && (field.list || !MAY_DANGLE[field.type]);
+}
+var filledFields = (snapshot) => new Map(
+  snapshot.models.map((model) => [
+    model.apiId,
+    new Set(model.fields.filter(filledWhenPublished).map((field) => field.apiId))
+  ])
+);
+function addContentTypes(snapshot, out, scalars, stage = "DRAFT") {
+  const published = stage === "PUBLISHED";
   const models = new Map(snapshot.models.map((model) => [model.id, model]));
   const enumerations = new Map(snapshot.enumerations.map((e) => [e.id, e]));
   const depthAware = /* @__PURE__ */ new Map();
@@ -10601,7 +10616,8 @@ function addContentTypes(snapshot, out, scalars) {
     ].filter(Boolean).join("\n\n");
     const item = itemType(field);
     const type = field.list ? `${item.includes(" ") ? `(${item})` : item}[]` : item;
-    return `${tsDoc(notes, "  ")}  ${field.apiId}: ${type} | null;`;
+    const nullable = !(published && filledWhenPublished(field));
+    return `${tsDoc(notes, "  ")}  ${field.apiId}: ${type}${nullable ? " | null" : ""};`;
   }).join("\n");
   out.section("Content types (REST API, webhooks, exports)");
   out.add("PopulateDepth", HELPERS, "the content helper types");
@@ -10649,11 +10665,13 @@ ${fieldLines(model.fields)}
     const varying = variantFields(model);
     if (varying.length > 0) {
       const keys = varying.map((field) => literal(field.apiId)).join(" | ");
+      const fields = `${fieldsName}${args(model)}`;
+      const variantValues = published ? `{ [K in ${keys}]: ${fields}[K] | null }` : `Pick<${fields}, ${keys}>`;
       extra.push(
         "  /** The variant a read for `segments` shows; null when none matched. */",
         "  variant?: RestVariant | null;",
         "  /** The entry's variants, with `variants`. */",
-        `  variants?: (RestVariant & { fields: Pick<${fieldsName}${args(model)}, ${keys}> })[];`
+        `  variants?: (RestVariant & { fields: ${variantValues} })[];`
       );
     }
     const collection = lowerFirst(model.kind === "singleton" ? model.apiId : model.pluralApiId);
@@ -10839,7 +10857,7 @@ function located(error) {
   return `${first2}: ${error.message}${others.length > 0 ? ` (also ${others.join(", ")})` : ""}`;
 }
 var ROOT_SUFFIX = { query: "Query", mutation: "Mutation", subscription: "Subscription" };
-function addOperationTypes(schema, sources, out, scalars) {
+function addOperationTypes(schema, sources, out, scalars, filled) {
   const problems = [];
   const parsed = [];
   for (const source of sources) {
@@ -10939,7 +10957,8 @@ ${problems.map((problem) => `  ${problem}`).join("\n")}`
           field.type,
           subSets,
           `${indent}  `,
-          /RichText$/.test(type.name) && name === "json"
+          /RichText$/.test(type.name) && name === "json",
+          filled?.get(type.name)?.has(name) ?? false
         );
       }
       const doc = [
@@ -10963,8 +10982,8 @@ ${indent}}`;
     return members.join(" | ") || "never";
   };
   const listOf = (item) => /^[\w.]+$/.test(item) ? `${item}[]` : `Array<${item}>`;
-  const outputType = (type, sets, indent, richTextJson) => {
-    const nullable = !isNonNullType(type);
+  const outputType = (type, sets, indent, richTextJson, nonNull = false) => {
+    const nullable = !nonNull && !isNonNullType(type);
     const inner = isNonNullType(type) ? type.ofType : type;
     let value;
     if (isListType(inner)) value = listOf(outputType(inner.ofType, sets, indent, richTextJson));
@@ -11136,23 +11155,27 @@ export class TypedDocumentString<TResult, TVariables> extends String {
 // src/typegen.ts
 var TYPEGEN_USAGE = `TypeScript types (docs/TYPEGEN.md):
   tessera typegen [--out <file>] [--documents <glob>]... [--schema <file.graphql>]
-                  [--check] [--watch]
+                  [--stage DRAFT|PUBLISHED] [--check] [--watch]
       Writes TypeScript types of the environment's content (every model, component and
       enumeration, as the REST API returns them) and of the GraphQL operations in the documents
       (.graphql files, and graphql(\`\u2026\`) calls and gql\`\u2026\` templates in code), checked against
       the environment's GraphQL schema: result and variables types, a typed <Name>Document per
       operation, and graphql(), which types each call by its text. Reads the environment with
       --url and --token (any token that reads content); without them, content types come from
-      the config's models and operations need --schema (an SDL file). Defaults come from the
-      config's \`typegen\` section; documents and --out are relative to the config file.
+      the config's models and operations need --schema (an SDL file). --stage PUBLISHED, for
+      sites that read with a PUBLISHED-only token, makes required fields non-null (except
+      localized, conditional and single reference, asset and taxonomy fields); it needs the
+      models. Defaults come from the config's \`typegen\` section; documents and --out are
+      relative to the config file.
       --check writes nothing and exits with 1 when the file is out of date (for CI). --watch
       writes it again when a document, the config or the schema file changes, and when the
       environment's schema does (checked every 5 seconds).`;
 function generateTypes(inputs) {
   const out = new Declarations();
   const parts = [];
-  if (inputs.snapshot) {
-    addContentTypes(inputs.snapshot, out, inputs.scalars);
+  const published = inputs.stage === "PUBLISHED";
+  if (inputs.snapshot && inputs.content !== false) {
+    addContentTypes(inputs.snapshot, out, inputs.scalars, inputs.stage);
     parts.push(
       `${inputs.snapshot.models.length} models and components`,
       `${inputs.snapshot.enumerations.length} enumerations`
@@ -11164,6 +11187,11 @@ function generateTypes(inputs) {
         "Typing GraphQL operations needs the GraphQL schema: give --url and --token (or TESSERA_URL and TESSERA_TOKEN), or an SDL file with --schema."
       );
     }
+    if (published && !inputs.snapshot) {
+      throw new TypegenError(
+        "--stage PUBLISHED needs the models to know which fields are required: give --url and --token (or TESSERA_URL and TESSERA_TOKEN), or models in the config."
+      );
+    }
     let schema;
     try {
       schema = buildSchema(inputs.sdl);
@@ -11172,7 +11200,13 @@ function generateTypes(inputs) {
         `The GraphQL schema doesn't parse: ${error instanceof Error ? error.message : String(error)}`
       );
     }
-    const counts = addOperationTypes(schema, inputs.documents, out, inputs.scalars);
+    const counts = addOperationTypes(
+      schema,
+      inputs.documents,
+      out,
+      inputs.scalars,
+      published && inputs.snapshot ? filledFields(inputs.snapshot) : void 0
+    );
     parts.push(`${counts.operations} operations`, `${counts.fragments} fragments`);
   }
   if (out.blocks.length === 0) {
@@ -11180,7 +11214,7 @@ function generateTypes(inputs) {
       "Nothing to generate: no models in the schema read and no GraphQL documents found."
     );
   }
-  const code = `// Generated by \`tessera typegen\` from ${inputs.from}. Don't edit it: run \`tessera typegen\` again.
+  const code = `// Generated by \`tessera typegen\` from ${inputs.from}${published ? " for PUBLISHED reads" : ""}. Don't edit it: run \`tessera typegen\` again.
 /* eslint-disable */
 
 ${out.blocks.join("\n\n")}
@@ -11197,6 +11231,7 @@ async function runTypegen(argv) {
       out: { type: "string" },
       documents: { type: "string", multiple: true },
       schema: { type: "string" },
+      stage: { type: "string" },
       check: { type: "boolean", default: false },
       watch: { type: "boolean", default: false }
     }
@@ -11214,16 +11249,22 @@ async function runTypegen(argv) {
     const config = existsSync2(configPath) ? await loadConfig(configPath) : {};
     const settings2 = config.typegen ?? {};
     const schemaFile = values.schema ? resolve2(values.schema) : settings2.schema ? resolve2(base, settings2.schema) : void 0;
+    const stage = values.stage ?? settings2.stage ?? "DRAFT";
+    if (stage !== "DRAFT" && stage !== "PUBLISHED") {
+      throw new TypegenError(`The stage is DRAFT or PUBLISHED, not "${stage}".`);
+    }
     return {
       config,
       out: values.out ? resolve2(values.out) : resolve2(base, settings2.out ?? "tessera.gen.ts"),
       documents: values.documents ?? settings2.documents ?? [],
       schemaFile,
       scalars: { ...DEFAULT_SCALARS, ...settings2.scalars },
-      content: settings2.content ?? true
+      content: settings2.content ?? true,
+      stage
     };
   };
   const schemaOf = async (settings2) => {
+    const needsModels = settings2.content || settings2.stage === "PUBLISHED";
     const sdlFile = settings2.schemaFile ? await readFile5(settings2.schemaFile, "utf8").catch(() => {
       throw new TypegenError(`Can't read the schema file ${shown(settings2.schemaFile ?? "")}`);
     }) : void 0;
@@ -11232,7 +11273,7 @@ async function runTypegen(argv) {
       return {
         from: `${live.project ?? "project"}/${live.environment}`,
         schemaVersion: live.schemaVersion,
-        snapshot: settings2.content ? live.snapshot : void 0,
+        snapshot: needsModels ? live.snapshot : void 0,
         sdl
       };
     }
@@ -11245,7 +11286,7 @@ async function runTypegen(argv) {
       from: from.join(" and ") || "nothing",
       schemaVersion: void 0,
       // Ids don't show in the types, so the config resolves on its own.
-      snapshot: models && settings2.content ? resolveConfig({ models, enumerations, taxonomies }, EMPTY_SNAPSHOT) : void 0,
+      snapshot: models && needsModels ? resolveConfig({ models, enumerations, taxonomies }, EMPTY_SNAPSHOT) : void 0,
       sdl: sdlFile
     };
   };
@@ -11274,6 +11315,8 @@ async function runTypegen(argv) {
     const { code, summary } = generateTypes({
       from: schema.from,
       snapshot: schema.snapshot,
+      content: settings.content,
+      stage: settings.stage,
       sdl: schema.sdl,
       documents: await documentsOf(settings),
       scalars: settings.scalars

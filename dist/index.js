@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import {
   ConfigError,
-  defineConfig,
   defineEnumeration,
   defineField,
   defineGroup,
@@ -9,7 +8,10 @@ import {
   defineTaxonomy,
   migrationValuesOf,
   resolveConfig
-} from "./chunk-DB4EWTQA.js";
+} from "./chunk-EN6NFIWM.js";
+
+// src/config.ts
+var defineConfig = (config) => config;
 
 // src/migrationSdk.ts
 var defineMigration = (migration) => migration;
