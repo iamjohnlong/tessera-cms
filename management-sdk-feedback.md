@@ -20,11 +20,13 @@ Roughly by impact.
   - Options: a `content` namespace on `ManagementClient` (or a separate `ContentClient`) with `get`, `list`, `create`, `update`, `upsert` (singletons), `publish`, `unpublish`, `delete` over the REST API, returning typed `ApiError`s like the rest of the SDK; and/or make `HttpClient` send `mutation` documents as `POST`. At minimum, say in both READMEs which package writes content.
 
 - [x] **2. Schema ops are hand-built, and the SDK doesn't export their types.** `schema.apply` takes `SchemaOp[]`, but the package's entry doesn't export `SchemaOp` (nor the model and field shapes inside it), so the script reads them off the method:
+
   ```ts
   type SchemaOp = Parameters<ManagementClient["schema"]["apply"]>[0]["ops"][number];
   type ModelDef = Extract<SchemaOp, { op: "createModel" }>["model"];
   type FieldDef = ModelDef["fields"][number];
   ```
+
   There's no `newId` either, so the script copies the `${prefix}_` + 12 × `[a-z0-9]` format from `packages/core/src/ids.ts`. Every field has to spell out `id`, `list`, `required`, `unique`, `localized`, `filterable`, `searchable` and `visibility`; components are wired up by model id (`allowedComponentIds`); and "add only what's missing" is a hand-written loop over `snapshot.models`. The CLI already has the good version of this: `tessera.config.ts`-style models (apiIds, defaults filled in) and `planSchema(current, desired)` in `packages/cli/src/plan.ts`.
   - Export `SchemaOp`, `SchemaSnapshot`, the model/field types and `newId` from `@tessera-cms/management`.
   - Better: expose the config-to-plan path from the SDK, e.g. `tessera.schema.plan(models)` → `{ ops, destructive }` and `tessera.schema.applyConfig(models, { confirmDestructive })`, taking the same model shape `defineConfig` does. Then a script needs neither ids nor flags, and it shares the CLI's matching by id/apiId.
@@ -38,7 +40,7 @@ Roughly by impact.
 - [x] **5. Writing the same content again isn't a no-op.** Two things showed up on the second run, before the script learned to compare first:
   - `POST /rest/v1/resume/publish` with unchanged content made a new published revision (revision 2, identical to revision 1).
   - `PUT` with component items that carry no `id` gives every item a new `cmp_…` id, so items lose their identity (and any translations attached to it) on every sync.
-  The script now `GET`s the draft, strips `id`s, compares with sorted keys, and skips the write when nothing changed. Suggestions: let publish skip (or report `unchanged: true`) when the draft equals the latest published version; and either match id-less component items to existing ones by position, or say plainly in the REST docs that writing without ids replaces the items, and show the read-modify-write pattern.
+    The script now `GET`s the draft, strips `id`s, compares with sorted keys, and skips the write when nothing changed. Suggestions: let publish skip (or report `unchanged: true`) when the draft equals the latest published version; and either match id-less component items to existing ones by position, or say plainly in the REST docs that writing without ids replaces the items, and show the read-modify-write pattern.
 
 - [x] **6. Node engines skip 23.** `management`, `client` (and likely the other packages) declare `"node": "^22.12.0 || ^24.0.0 || >=26.0.0"`, so `npm install` on Node 23.6 prints `EBADENGINE`. Everything worked on 23.6, including running the script as TypeScript (`node scripts/tessera-resume.ts` with type stripping). Consider `>=22.12.0`, or say why odd versions are excluded.
 

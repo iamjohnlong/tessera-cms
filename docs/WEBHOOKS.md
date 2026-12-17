@@ -8,7 +8,7 @@ Webhooks send an HTTP `POST` to your service when content changes, for example t
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `entry.create`        | An entry is created                                                                                                                                                |
 | `entry.update`        | An entry's draft is saved                                                                                                                                          |
-| `entry.publish`       | An entry (or some of its locales) is published to a stage; not sent when the stage already held exactly that content                                              |
+| `entry.publish`       | An entry (or some of its locales) is published to a stage; not sent when the stage already held exactly that content                                               |
 | `entry.unpublish`     | An entry (or some of its locales) is removed from a stage                                                                                                          |
 | `entry.delete`        | An entry is deleted                                                                                                                                                |
 | `variant.publish`     | An entry's [variant](./VARIANTS.md) (or some of its locales) is published to a stage; the payload has the `entry` and `variant: { id, name, segments }`            |

@@ -41,10 +41,9 @@ import { createHttpClient } from "@tessera-cms/client";
 
 const tessera = createHttpClient({ url: "https://happy-otter-123.convex.site", token });
 
-await tessera.request(
-  "mutation ($title: String!) { createPost(data: { title: $title }) { id } }",
-  { title: "Hello" },
-);
+await tessera.request("mutation ($title: String!) { createPost(data: { title: $title }) { id } }", {
+  title: "Hello",
+});
 ```
 
 Scripts that manage content can also use the `content` namespace of [`@tessera-cms/management`](../management/README.md#content), over REST.
