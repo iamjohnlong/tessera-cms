@@ -1,0 +1,29 @@
+# The oracles (`*.oracle.test.ts`) every night with 50 times their usual number of generated
+# histories. CI runs them on every push at the usual budget; this searches further. A failure
+# prints an `ORACLE_SEED` line and the command that replays the failing history locally.
+name: Oracles (nightly)
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  oracles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Every oracle lives in @tessera-cms/core; a package that adds one gets its own line here.
+      - run: pnpm --filter @tessera-cms/core exec vitest run .oracle.test --testTimeout=600000
+        env:
+          ORACLE_RUNS_MULTIPLIER: "50"
