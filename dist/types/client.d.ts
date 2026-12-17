@@ -1,4 +1,5 @@
-import type { SchemaOp } from "./_internal/core/index.js";
+import type { SchemaConfig, SchemaOp } from "./_internal/core/index.js";
+import { type ContentApi } from "./content.js";
 import { type CloneRequest } from "./environments.js";
 import type { Remote } from "./http.js";
 import { type ChangesetStatus } from "./schema.js";
@@ -17,6 +18,8 @@ import { type NewToken } from "./tokens.js";
  */
 export declare class ManagementClient {
     readonly remote: Remote;
+    /** Entries over the REST Content API: get, list, create, update, upsert, publish, unpublish, delete. */
+    readonly content: ContentApi;
     constructor(remote: Remote);
     /** The calling token, its project and environment. */
     viewer(): Promise<import("./tokens.js").Viewer>;
@@ -32,6 +35,20 @@ export declare class ManagementClient {
         }) => Promise<{
             changesetId: string;
             schemaVersion: number;
+        }>;
+        /**
+         * The ops that make the live schema match `config` (`defineModel` & co., by apiId); keeps
+         * what the config leaves out. See planSchemaConfig.
+         */
+        plan: (config: SchemaConfig) => Promise<import("./schema.js").SchemaPlan>;
+        /** Plans `config` and applies it; sends nothing when there's nothing to change. */
+        applyConfig: (config: SchemaConfig, options?: {
+            title?: string;
+            confirmDestructive?: boolean;
+        }) => Promise<{
+            changesetId: string | null;
+            schemaVersion: number;
+            ops: SchemaOp[];
         }>;
         /** The Content API's SDL, as the token sees it. */
         contentSdl: () => Promise<string>;
