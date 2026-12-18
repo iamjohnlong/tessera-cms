@@ -1,11 +1,11 @@
 {
-  "name": "@tessera-cms/app-sdk",
+  "name": "@zelto/app-sdk",
   "version": "0.1.0",
-  "description": "Build Tessera Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
+  "description": "Build Zelto Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/app-sdk"
   },
   "type": "module",

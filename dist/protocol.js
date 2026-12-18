@@ -14,7 +14,7 @@ import {
   parseHostMessage,
   parseParams,
   randomId
-} from "./chunk-7J7OHP2S.js";
+} from "./chunk-TMMWMPGK.js";
 import "./chunk-LVEB367P.js";
 export {
   APP_SOURCE,

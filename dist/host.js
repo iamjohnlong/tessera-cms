@@ -3,7 +3,7 @@ import {
   hostEnvelope,
   parseAppMessage,
   parseParams
-} from "./chunk-7J7OHP2S.js";
+} from "./chunk-TMMWMPGK.js";
 import "./chunk-LVEB367P.js";
 
 // src/host.ts

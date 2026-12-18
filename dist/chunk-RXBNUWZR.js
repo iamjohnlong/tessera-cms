@@ -3,7 +3,7 @@ import {
   parseEvent,
   parseHostMessage,
   randomId
-} from "./chunk-7J7OHP2S.js";
+} from "./chunk-TMMWMPGK.js";
 
 // src/client.ts
 var AppRequestError = class extends Error {

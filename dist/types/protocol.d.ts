@@ -1,7 +1,7 @@
 import { type AppLocationType, type AppScope } from "./manifest.js";
 export declare const PROTOCOL_VERSION = 1;
-export declare const APP_SOURCE = "tessera-app";
-export declare const HOST_SOURCE = "tessera-host";
+export declare const APP_SOURCE = "zelto-app";
+export declare const HOST_SOURCE = "zelto-host";
 export type JsonValue = string | number | boolean | null | JsonValue[] | {
     [key: string]: JsonValue;
 };

@@ -9,8 +9,8 @@ import {
 
 // src/protocol.ts
 var PROTOCOL_VERSION = 1;
-var APP_SOURCE = "tessera-app";
-var HOST_SOURCE = "tessera-host";
+var APP_SOURCE = "zelto-app";
+var HOST_SOURCE = "zelto-host";
 var ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 var API_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 var LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;

@@ -3,7 +3,7 @@ import {
   connect,
   createAppClient,
   parentTransport
-} from "./chunk-MTPNJG3O.js";
+} from "./chunk-RXBNUWZR.js";
 import {
   APP_SOURCE,
   HOST_SOURCE,
@@ -20,7 +20,7 @@ import {
   parseHostMessage,
   parseParams,
   randomId
-} from "./chunk-7J7OHP2S.js";
+} from "./chunk-TMMWMPGK.js";
 import {
   APP_CONFIG_TYPES,
   APP_LOCATION_INFO,
