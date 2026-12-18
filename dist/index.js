@@ -33,7 +33,7 @@ var WEBHOOK_EVENTS = [
   "task.create",
   "task.complete"
 ];
-var SIGNATURE_HEADER = "Tessera-Signature";
+var SIGNATURE_HEADER = "Zelto-Signature";
 var hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 async function hmacHex(secret, message) {
   const encoder = new TextEncoder();
@@ -80,12 +80,12 @@ import { makeFunctionReference } from "convex/server";
 var live = makeFunctionReference("graphql:live");
 var feed = makeFunctionReference("changes:feed");
 var countLive = makeFunctionReference("usage:countLive");
-var TesseraError = class extends Error {
+var ZeltoError = class extends Error {
   errors;
   data;
   constructor(errors, data) {
     super(errors.map((error) => error.message).join("\n") || "The request failed");
-    this.name = "TesseraError";
+    this.name = "ZeltoError";
     this.errors = errors;
     this.data = data;
   }
@@ -96,9 +96,9 @@ var TesseraError = class extends Error {
 };
 function parseResponse(body) {
   const result = JSON.parse(body);
-  if (result.errors && result.errors.length > 0) throw new TesseraError(result.errors, result.data);
+  if (result.errors && result.errors.length > 0) throw new ZeltoError(result.errors, result.data);
   if (result.data === void 0 || result.data === null) {
-    throw new TesseraError([{ message: "The response has no data" }], null);
+    throw new ZeltoError([{ message: "The response has no data" }], null);
   }
   return result.data;
 }
@@ -127,7 +127,7 @@ async function* iterateChanges(fetchPage, options = {}) {
 function parseChangePage(body) {
   const result = JSON.parse(body);
   if (result.error) {
-    throw new TesseraError(
+    throw new ZeltoError(
       [{ message: result.error.message, extensions: { code: result.error.code } }],
       null
     );
@@ -162,11 +162,11 @@ function createClient(options) {
           try {
             onData(parseResponse(body));
           } catch (error) {
-            if (error instanceof TesseraError) onError?.(error);
+            if (error instanceof ZeltoError) onError?.(error);
             else throw error;
           }
         },
-        (error) => onError?.(new TesseraError([{ message: error.message }], null))
+        (error) => onError?.(new ZeltoError([{ message: error.message }], null))
       );
       return { unsubscribe };
     },
@@ -219,7 +219,7 @@ function createRestClient(options) {
     const body = await response.json().catch(() => ({}));
     if (response.ok) return body;
     if (response.status === 404 && body.error?.code === "NOT_FOUND") return null;
-    throw new TesseraError(
+    throw new ZeltoError(
       [
         {
           message: body.error?.message ?? `The request failed (${response.status})`,
@@ -238,7 +238,7 @@ function createRestClient(options) {
         encodeURIComponent(collection),
         listOptions
       );
-      if (!body) throw new TesseraError([{ message: `No collection "${collection}"` }], null);
+      if (!body) throw new ZeltoError([{ message: `No collection "${collection}"` }], null);
       return body;
     },
     get: async (collection, id, readOptions = {}) => {
@@ -312,10 +312,10 @@ function createHttpClient(options) {
     const headers = new Headers(fetchOptions.headers);
     if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
     else if (options.project) {
-      headers.set("X-Tessera-Project", options.project);
-      if (options.environment) headers.set("X-Tessera-Environment", options.environment);
+      headers.set("X-Zelto-Project", options.project);
+      if (options.environment) headers.set("X-Zelto-Environment", options.environment);
     }
-    if (options.stega) headers.set("X-Tessera-Stega", "1");
+    if (options.stega) headers.set("X-Zelto-Stega", "1");
     const get = url.href.length <= MAX_GET_URL_LENGTH && !hasMutation(text);
     if (!get) headers.set("Content-Type", "application/json");
     const response = await send(get ? url : new URL("/graphql", options.url), {
@@ -328,8 +328,8 @@ function createHttpClient(options) {
     try {
       data = parseResponse(body);
     } catch (error) {
-      if (error instanceof TesseraError) throw error;
-      throw new TesseraError(
+      if (error instanceof ZeltoError) throw error;
+      throw new ZeltoError(
         [
           {
             message: `The request failed (${response.status})`,
@@ -381,8 +381,8 @@ function richTextTree(content) {
 }
 export {
   SIGNATURE_HEADER,
-  TesseraError,
   WEBHOOK_EVENTS,
+  ZeltoError,
   assetEmbedHtml,
   cacheTagsOf,
   componentEmbedHtml,

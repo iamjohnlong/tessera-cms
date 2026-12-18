@@ -8,14 +8,14 @@ export interface GraphQLErrorShape {
     };
 }
 /** A request the API answered with errors. `data` holds whatever part of it did resolve. */
-export declare class TesseraError extends Error {
+export declare class ZeltoError extends Error {
     readonly errors: GraphQLErrorShape[];
     readonly data: unknown;
     constructor(errors: GraphQLErrorShape[], data: unknown);
     /** The first error's `extensions.code`, e.g. UNAUTHENTICATED or QUERY_TOO_BROAD. */
     get code(): string | undefined;
 }
-/** Turns a response body into data, or a TesseraError when it carries errors. */
+/** Turns a response body into data, or a ZeltoError when it carries errors. */
 export declare function parseResponse<TData>(body: string): TData;
 /** One change of the environment's content; see docs/CONTENT-API.md#change-feed. */
 export interface ContentChange {
@@ -57,16 +57,16 @@ export interface ChangesOptions {
  * uses the deployment's `changes:feed` query). Ends once caught up, unless `follow` is set.
  */
 export declare function iterateChanges(fetchPage: (since: string | undefined, limit: number | undefined) => Promise<ChangePage>, options?: ChangesOptions): AsyncGenerator<ContentChange, void, undefined>;
-/** Turns a `changes:feed` body into a page, or a TesseraError (e.g. CURSOR_EXPIRED). */
+/** Turns a `changes:feed` body into a page, or a ZeltoError (e.g. CURSOR_EXPIRED). */
 export declare function parseChangePage(body: string): ChangePage;
-export interface TesseraClientOptions {
+export interface ZeltoClientOptions {
     /** The deployment URL, e.g. `https://happy-otter-123.convex.cloud`. */
     url: string;
     /** An API token (Settings → API tokens in the Studio). */
     token: string;
     /**
      * Visual editing (docs/VISUAL-EDITING.md): text fields of draft reads carry stega, so
-     * `@tessera-cms/visual-editing` can link them to the Studio. Set it for preview tokens only;
+     * `@zelto/visual-editing` can link them to the Studio. Set it for preview tokens only;
      * published reads are never encoded.
      */
     stega?: boolean;
@@ -77,7 +77,7 @@ export interface Subscription {
 }
 /**
  * A GraphQL document that carries its types, like the `graphql(…)` and `<Name>Document` exports
- * `tessera typegen` writes (docs/TYPEGEN.md): `__apiType` holds the result and variables types
+ * `zelto typegen` writes (docs/TYPEGEN.md): `__apiType` holds the result and variables types
  * (graphql-codegen's DocumentTypeDecoration, so its documents work too) and `toString()` the text.
  */
 export interface TypedDocument<TResult = unknown, TVariables = Variables> {
@@ -90,18 +90,18 @@ export type ResultOf<TDocument> = TDocument extends TypedDocument<infer TResult,
 export type VariablesOf<TDocument> = TDocument extends TypedDocument<unknown, infer TVariables> ? TVariables : never;
 /** Variables can be left out when the operation has no required ones. */
 export type VariablesArgument<TVariables> = Record<never, never> extends TVariables ? [variables?: TVariables] : [variables: TVariables];
-export interface TesseraClient {
-    /** Runs one query and resolves to its `data`; rejects with a TesseraError on errors. */
+export interface ZeltoClient {
+    /** Runs one query and resolves to its `data`; rejects with a ZeltoError on errors. */
     request<TData = unknown>(query: string, variables?: Variables): Promise<TData>;
-    /** Runs a typed document (`tessera typegen`): its result and variables types are checked. */
+    /** Runs a typed document (`zelto typegen`): its result and variables types are checked. */
     request<TResult, TVariables>(document: TypedDocument<TResult, TVariables>, ...variables: VariablesArgument<NoInfer<TVariables>>): Promise<TResult>;
     /**
      * Runs a query and calls `onData` with its result now and again whenever the content it reads
      * changes, over a WebSocket. Works in the browser and in long-running servers.
      */
-    subscribe<TData = unknown>(query: string, variables: Variables | undefined, onData: (data: TData) => void, onError?: (error: TesseraError) => void): Subscription;
-    /** Subscribes to a typed document (`tessera typegen`); `onData` gets its result type. */
-    subscribe<TResult, TVariables>(document: TypedDocument<TResult, TVariables>, variables: NoInfer<TVariables> | (Record<never, never> extends TVariables ? undefined : never), onData: (data: TResult) => void, onError?: (error: TesseraError) => void): Subscription;
+    subscribe<TData = unknown>(query: string, variables: Variables | undefined, onData: (data: TData) => void, onError?: (error: ZeltoError) => void): Subscription;
+    /** Subscribes to a typed document (`zelto typegen`); `onData` gets its result type. */
+    subscribe<TResult, TVariables>(document: TypedDocument<TResult, TVariables>, variables: NoInfer<TVariables> | (Record<never, never> extends TVariables ? undefined : never), onData: (data: TResult) => void, onError?: (error: ZeltoError) => void): Subscription;
     /**
      * The change feed (created, updated, published, unpublished, deleted entries and assets) in
      * commit order, as an async iterator: `for await (const change of client.changes({ since }))`.
@@ -111,13 +111,13 @@ export interface TesseraClient {
     /** Closes the WebSocket, if `subscribe` opened one. */
     close(): Promise<void>;
 }
-export declare function createClient(options: TesseraClientOptions): TesseraClient;
+export declare function createClient(options: ZeltoClientOptions): ZeltoClient;
 /**
  * Calls `onChange` whenever a query's result changes after its first answer: the signal for a
  * server-rendered page to fetch itself again (`router.refresh()`, `invalidateAll()`,
  * `refreshNuxtData()`, a reload). Browser only: it opens the client's WebSocket.
  */
-export declare function onContentChange(client: Pick<TesseraClient, "subscribe">, query: string | TypedDocument<unknown, never>, variables: Variables | undefined, onChange: () => void): Subscription;
+export declare function onContentChange(client: Pick<ZeltoClient, "subscribe">, query: string | TypedDocument<unknown, never>, variables: Variables | undefined, onChange: () => void): Subscription;
 /** How many levels of references and assets a REST read expands: 0 leaves them as ids. */
 export type PopulateDepth = 0 | 1 | 2;
 /** An entry as the REST API returns it, when its collection's type isn't known. */
@@ -135,7 +135,7 @@ export interface RestEntryJson {
 }
 /**
  * The REST API's collections and their entry types at populate depth 0, 1 and 2: the
- * `RestCollections` type `tessera typegen` writes.
+ * `RestCollections` type `zelto typegen` writes.
  */
 export type RestSchema = {
     [collection: string]: readonly [unknown, unknown, unknown];
@@ -187,5 +187,5 @@ export interface RestClient<S extends RestSchema = UntypedRestSchema> {
     /** One entry by id, or a singleton (without `id`); null when it isn't in the stage. */
     get<C extends keyof S & string, D extends PopulateDepth = 0>(collection: C, id?: string, options?: RestReadOptions<D>): Promise<S[C][D] | null>;
 }
-/** A REST client (docs/CONTENT-API.md#rest-api); errors reject as a TesseraError. */
+/** A REST client (docs/CONTENT-API.md#rest-api); errors reject as a ZeltoError. */
 export declare function createRestClient<S extends RestSchema = UntypedRestSchema>(options: RestClientOptions): RestClient<S>;

@@ -45,7 +45,7 @@ export interface HttpResult<TData> {
 }
 export interface HttpClient {
     /**
-     * Runs one query or mutation and resolves to its `data`; rejects with a TesseraError on
+     * Runs one query or mutation and resolves to its `data`; rejects with a ZeltoError on
      * errors. A document with a mutation operation is sent as a POST.
      */
     request<TResult, TVariables>(document: TypedDocument<TResult, TVariables>, ...variables: VariablesArgument<NoInfer<TVariables>>): Promise<TResult>;

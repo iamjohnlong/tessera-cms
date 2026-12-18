@@ -8,7 +8,7 @@
  * <RichText class="prose" :content="post.body" :renderers="{ components: { Callout } }" />
  * ```
  *
- * Vue 3.3+ is an optional peer dependency of `@tessera-cms/client`; it renders on the server and in
+ * Vue 3.3+ is an optional peer dependency of `@zelto/client`; it renders on the server and in
  * the browser.
  */
 import { type VNodeChild } from "vue";

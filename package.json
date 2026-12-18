@@ -1,11 +1,11 @@
 {
-  "name": "@tessera-cms/client",
+  "name": "@zelto/client",
   "version": "0.1.0",
-  "description": "Typed GraphQL client for the Tessera Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
+  "description": "Typed GraphQL client for the Zelto Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/client"
   },
   "type": "module",

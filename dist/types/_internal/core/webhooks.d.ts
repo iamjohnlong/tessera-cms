@@ -1,7 +1,7 @@
 /**
- * Webhooks: the events Tessera sends, and how their requests are signed. A request carries
- * `Tessera-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the secret>`,
- * so receivers can check it came from Tessera and is recent. `verifyWebhook` does that check.
+ * Webhooks: the events Zelto sends, and how their requests are signed. A request carries
+ * `Zelto-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the secret>`,
+ * so receivers can check it came from Zelto and is recent. `verifyWebhook` does that check.
  */
 export declare const WEBHOOK_EVENTS: readonly ["entry.create", "entry.update", "entry.publish", "entry.unpublish", "entry.delete", "entry.transition", 
 /** An entry's variant was published to, or removed from, a stage, or deleted (PERS-01). */
@@ -13,8 +13,8 @@ export declare const WEBHOOK_EVENTS: readonly ["entry.create", "entry.update", "
 /** A task was created, or marked done (COL-04, docs/COLLABORATION.md). */
 "task.create", "task.complete"];
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
-export declare const SIGNATURE_HEADER = "Tessera-Signature";
-/** The `Tessera-Signature` header value for `body` sent at `timestamp` (Unix seconds). */
+export declare const SIGNATURE_HEADER = "Zelto-Signature";
+/** The `Zelto-Signature` header value for `body` sent at `timestamp` (Unix seconds). */
 export declare function signWebhook(secret: string, timestamp: number, body: string): Promise<string>;
 /** Request headers as a fetch `Headers` or a Node-style record (any case, maybe repeated). */
 export type WebhookHeaders = {
@@ -24,7 +24,7 @@ export type WebhookHeaders = {
  * Whether a webhook request is genuine: its signature matches the raw `body` and the secret,
  * and it was signed within `toleranceSeconds` (5 minutes by default) of now, so old requests
  * can't be replayed. Pass the body exactly as received, before parsing it, and either the
- * `Tessera-Signature` header's value (`signature`) or all the request's `headers`.
+ * `Zelto-Signature` header's value (`signature`) or all the request's `headers`.
  */
 export declare function verifyWebhook(options: {
     secret: string;

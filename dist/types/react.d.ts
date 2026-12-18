@@ -13,7 +13,7 @@
  * />
  * ```
  *
- * React is an optional peer dependency of `@tessera-cms/client`.
+ * React is an optional peer dependency of `@zelto/client`.
  */
 import { type ReactNode } from "react";
 import { type RichTextAssetData, type RichTextComponentData, type RichTextContent, type RichTextRenderers } from "./richTextRender.js";
