@@ -725,6 +725,9 @@ importers:
       graphql-language-service:
         specifier: 'catalog:'
         version: 6.0.1(graphql@17.1.0)
+      marked:
+        specifier: 'catalog:'
+        version: 18.4.0
       prosemirror-collab:
         specifier: 'catalog:'
         version: 1.3.1

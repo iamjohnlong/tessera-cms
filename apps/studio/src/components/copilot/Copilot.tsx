@@ -34,6 +34,7 @@ import { api } from "~/lib/convex";
 import { type AppError, toAppError } from "~/lib/errors";
 import { PAGE_TOOLS, runPageTool, setPageAgentAsk } from "~/lib/pageAgent";
 import { useWorkspace } from "~/lib/workspace";
+import { Markdown } from "./Markdown";
 import { SampleEntries } from "./SampleEntries";
 
 type CopilotState = NonNullable<FunctionReturnType<typeof api.copilot.state>>;
@@ -490,15 +491,16 @@ function PartView(props: { part: Part; user: boolean }) {
     <Switch>
       <Match when={textOf(props.part)}>
         {(text) => (
-          <p
-            class={`text-sm leading-relaxed break-words whitespace-pre-wrap ${
-              props.user
-                ? "max-w-full rounded-2xl rounded-ee-md bg-brand-soft px-3.5 py-2 text-ink"
-                : "max-w-full text-ink"
-            }`}
+          <Show
+            when={!props.user}
+            fallback={
+              <p class="max-w-full rounded-2xl rounded-ee-md bg-brand-soft px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
+                {text()}
+              </p>
+            }
           >
-            {text()}
-          </p>
+            <Markdown source={text()} />
+          </Show>
         )}
       </Match>
       <Match when={toolOf(props.part, "proposeChangeset")}>

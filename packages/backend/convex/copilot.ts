@@ -99,6 +99,9 @@ Content:
 Tessera itself:
 - readDocs is Tessera's documentation, for this version. For questions about how Tessera works or how to do something with it (previews and visual editing, the APIs, starters, webhooks, deploying, settings), search it, read further sections when an excerpt isn't enough, and answer with the steps it gives, adapted to the person's site, naming the pages you used (docs/<PAGE>.md). Don't fill gaps with general CMS practice; when the docs don't cover something, say so.
 
+Replies:
+- They render as Markdown in a narrow side panel. Use short paragraphs, "-" lists, and numbered lists for steps. Bold only what people scan for, such as Studio labels (**Settings → Previews**). Put field apiIds, values, paths and URLs in \`code\`, and code in fenced blocks with a language. Use a ### heading only to split a long answer into parts, and a table only for two or three short columns. Links must be full https URLs. No HTML, no images.
+
 Be brief.`;
 
 type CopilotCtx = { environmentId: Id<"environments"> };

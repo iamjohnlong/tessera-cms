@@ -54,6 +54,7 @@
     "convex": "catalog:",
     "graphql": "catalog:",
     "graphql-language-service": "catalog:",
+    "marked": "catalog:",
     "prosemirror-collab": "catalog:",
     "solid-js": "catalog:",
     "zod": "catalog:"
