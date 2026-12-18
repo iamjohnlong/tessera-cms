@@ -1,3 +1,4 @@
+import type { AnthropicProviderOptions } from "@ai-sdk/anthropic";
 import {
   Agent,
   createThread,
@@ -604,7 +605,10 @@ export const respond = internalAction({
       ).generateText(
         { ...ctx, environmentId: row.environmentId },
         { threadId: row.threadId, userId: row.userId },
-        { promptMessageId: row.promptMessageId },
+        {
+          promptMessageId: row.promptMessageId,
+          providerOptions: { anthropic: KEEP_THREADS_REPLAYABLE },
+        },
       );
       const answered = new Set(result.toolResults.map((toolResult) => toolResult.toolCallId));
       const waiting = result.toolCalls.some(
@@ -624,6 +628,15 @@ export const respond = internalAction({
     return null;
   },
 });
+
+/**
+ * Claude binds each thinking block to the system prompt and tools it was made with. Those change
+ * between turns (the page's tools, the brand kit, a new deployment), and replaying an older turn's
+ * block then fails the whole conversation. `drop_block` lets Claude drop just those blocks.
+ */
+const KEEP_THREADS_REPLAYABLE = {
+  thinking: { blockBinding: { prefixMismatchBehavior: "drop_block" } },
+} satisfies AnthropicProviderOptions;
 
 /** What went wrong in a turn, in words: a ConvexError's message, not its JSON. */
 function messageOf(error: unknown): string {
