@@ -25,6 +25,7 @@ import {
 } from "~/components/auth/providers";
 import { SsoSignIn } from "~/components/auth/SsoSignIn";
 import { BrandLogo } from "~/components/branding/BrandLogo";
+import { TesseraMark } from "~/components/branding/TesseraMark";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { DEFAULT_PRODUCT_NAME, productName, studioTheme } from "~/lib/branding";
@@ -523,7 +524,7 @@ function BrandPanel() {
       />
       <span class="relative flex items-center gap-3">
         <BrandLogo class="size-9">
-          <TesseraMark class="size-9" />
+          <TesseraMark class="size-9" onDark />
         </BrandLogo>
         <span class="flex flex-col leading-tight">
           <span class="font-semibold tracking-tight">{productName()}</span>
@@ -565,22 +566,5 @@ function BrandPanel() {
         {t("signIn.mitLicensedBuiltOnConvex")}
       </p>
     </aside>
-  );
-}
-
-/** Tessera's mark: four mosaic tiles on the brand gradient. */
-function TesseraMark(props: { class: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      class={`flex shrink-0 items-center justify-center rounded-[25%] bg-linear-to-br from-indigo-400 to-violet-600 shadow-sm ring-1 ring-white/20 ring-inset ${props.class}`}
-    >
-      <svg viewBox="0 0 32 32" aria-hidden="true" class="size-full">
-        <rect x="7" y="7" width="8" height="8" rx="2" fill="white" />
-        <rect x="17" y="7" width="8" height="8" rx="2" fill="white" fill-opacity="0.55" />
-        <rect x="7" y="17" width="8" height="8" rx="2" fill="white" fill-opacity="0.55" />
-        <rect x="17" y="17" width="8" height="8" rx="2" fill="white" fill-opacity="0.85" />
-      </svg>
-    </span>
   );
 }

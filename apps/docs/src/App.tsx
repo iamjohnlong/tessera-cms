@@ -163,9 +163,16 @@ export function App(props: { initialHtml: string }) {
             </svg>
           </button>
           <a href={BASE} class="flex items-center gap-2 font-semibold tracking-tight">
-            <span class="grid size-7 place-items-center rounded-md bg-brand text-sm text-white dark:text-[#0b0b14]">
-              T
-            </span>
+            <svg viewBox="0 0 487 510.3" class="size-7 shrink-0" aria-hidden="true">
+              <path
+                class="fill-[#0f172a] dark:fill-[#f8fafc]"
+                d="M243.5 0 358.2 66.2 228 141.4 228 510.3 113 443.9 113 211.9 0 277.1 0 140.6Z"
+              />
+              <path
+                fill="#14b8a6"
+                d="M389.2 84.1 487 140.6 487 277.1 374 211.9 374 443.9 259 510.3 259 159.3Z"
+              />
+            </svg>
             Tessera <span class="font-normal text-muted">Docs</span>
           </a>
 

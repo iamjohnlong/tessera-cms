@@ -16,9 +16,10 @@ import {
 } from "solid-js";
 import { z } from "zod";
 import { BrandLogo } from "~/components/branding/BrandLogo";
+import { TesseraMark } from "~/components/branding/TesseraMark";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
-import { productName } from "~/lib/branding";
+import { DEFAULT_PRODUCT_NAME, productName } from "~/lib/branding";
 import { api, type Id } from "~/lib/convex";
 import { toAppError } from "~/lib/errors";
 
@@ -111,9 +112,16 @@ function ConsentPage() {
       <div class="flex w-full max-w-md flex-col gap-6">
         <div class="flex items-center justify-center gap-2.5">
           <BrandLogo class="size-8">
-            <span class="flex size-8 items-center justify-center rounded-lg bg-brand text-white">
-              <Icon name="layers" class="size-4" />
-            </span>
+            <Show
+              when={productName() === DEFAULT_PRODUCT_NAME}
+              fallback={
+                <span class="flex size-8 items-center justify-center rounded-lg bg-brand text-white">
+                  <Icon name="layers" class="size-4" />
+                </span>
+              }
+            >
+              <TesseraMark class="size-8" />
+            </Show>
           </BrandLogo>
           <span class="text-[0.9375rem] font-semibold tracking-tight">
             {t("oauthAuthorize.studio", { productName: productName() })}

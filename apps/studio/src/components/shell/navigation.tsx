@@ -14,12 +14,13 @@ import {
 import { For, Loading, Show } from "solid-js";
 import { AppsNavGroup } from "~/components/apps/AppLocations";
 import { BrandLogo } from "~/components/branding/BrandLogo";
+import { TesseraMark } from "~/components/branding/TesseraMark";
 import {
   ENVIRONMENT_ITEM_PREFIX,
   EnvironmentMenuGroup,
 } from "~/components/environments/EnvironmentMenuGroup";
 import { t } from "~/i18n";
-import { productName } from "~/lib/branding";
+import { DEFAULT_PRODUCT_NAME, productName } from "~/lib/branding";
 import { api } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";
 import { Monogram } from "./AppShell";
@@ -42,7 +43,12 @@ export function BrandHeader() {
   return (
     <div class={`${sidebarItemClass("lg")} hover:bg-transparent`}>
       <BrandLogo class="size-8">
-        <Monogram text={productName()} />
+        <Show
+          when={productName() === DEFAULT_PRODUCT_NAME}
+          fallback={<Monogram text={productName()} />}
+        >
+          <TesseraMark class="size-8" />
+        </Show>
       </BrandLogo>
       <span class="flex min-w-0 flex-col leading-tight">
         <span class="truncate font-semibold">{productName()}</span>

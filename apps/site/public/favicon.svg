@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <title>Tessera</title>
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#818cf8" />
-      <stop offset="1" stop-color="#7c3aed" />
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="8" fill="url(#g)" />
-  <rect x="7" y="7" width="8" height="8" rx="2" fill="#fff" />
-  <rect x="17" y="7" width="8" height="8" rx="2" fill="#fff" fill-opacity="0.55" />
-  <rect x="7" y="17" width="8" height="8" rx="2" fill="#fff" fill-opacity="0.55" />
-  <rect x="17" y="17" width="8" height="8" rx="2" fill="#fff" fill-opacity="0.85" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12.5 -0.8499999999999943 512 512"><title>Tessera</title><style>.n{fill:#0f172a}@media (prefers-color-scheme:dark){.n{fill:#f8fafc}}</style><path class="n" d="M243.5 0 358.2 66.2 228 141.4 228 510.3 113 443.9 113 211.9 0 277.1 0 140.6Z"/><path fill="#14b8a6" d="M389.2 84.1 487 140.6 487 277.1 374 211.9 374 443.9 259 510.3 259 159.3Z"/></svg>
