@@ -45,7 +45,7 @@ export interface Entry<T = Record<string, unknown>> {
 export interface ReadOptions {
     /** The stage to read; the token's first stage by default. */
     stage?: string;
-    /** The locale, or a fallback chain; without it the `Tessera-Locales` header's, then the default. */
+    /** The locale, or a fallback chain; without it the `Zelto-Locales` header's, then the default. */
     locale?: string | readonly string[];
     /** The field apiIds to answer; all of them by default. */
     select?: readonly string[];

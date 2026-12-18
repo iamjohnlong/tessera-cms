@@ -108,7 +108,7 @@ type WebhookFields = Omit<RemoteWebhook, "id" | "secretSha256"> & {
     secret?: string;
 };
 type WorkflowFields = Omit<RemoteWorkflow, "id">;
-/** One change `tessera apply` sends; the server runs them in order, all or nothing. */
+/** One change `zelto apply` sends; the server runs them in order, all or nothing. */
 export type SettingsChange = {
     section: "locales";
     action: "set";

@@ -2,7 +2,7 @@
 export interface Remote {
     /** The deployment's HTTP actions URL, e.g. `https://happy-otter-123.convex.site`. */
     url: string;
-    /** An API token (`tsr_…`); its permissions decide what each call may do. */
+    /** An API token (`zlt_…`); its permissions decide what each call may do. */
     token: string;
     /** The `fetch` to use; the global one by default (Node 18+, browsers, Deno, Bun, workers). */
     fetch?: typeof fetch;
@@ -20,7 +20,7 @@ export interface RetryOptions {
 }
 /**
  * Sends one request as the token. A 429 is retried after the wait its `Retry-After` asks for,
- * whatever the method: Tessera answers 429 only from its rate limiters, which run before the
+ * whatever the method: Zelto answers 429 only from its rate limiters, which run before the
  * route does anything (lib/rateLimits.ts), so a refused POST changed nothing and is safe to send
  * again. Bodies are strings here, so they can be sent again.
  */

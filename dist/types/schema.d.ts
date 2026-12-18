@@ -32,7 +32,7 @@ export interface SchemaPlan {
 /**
  * The ops that make the live schema match `config` (the `{ models, enumerations?, taxonomies? }`
  * of `defineConfig`, named by apiId), matched to the live schema by id, else apiId, as
- * `tessera plan` does. Unlike `tessera.config.ts`, the config needn't be the whole schema: models,
+ * `zelto plan` does. Unlike `zelto.config.ts`, the config needn't be the whole schema: models,
  * fields, groups, enumerations, values and taxonomies it leaves out are kept, and its fields may
  * name live ones by apiId. A declared element is described in full: what it leaves unset takes
  * the defaults. Fields' `migrationValue`s ride on the ops that make them required. Throws a

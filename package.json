@@ -1,11 +1,11 @@
 {
-  "name": "@tessera-cms/management",
+  "name": "@zelto/management",
   "version": "0.1.0",
-  "description": "Typed client for the Tessera Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
+  "description": "Typed client for the Zelto Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/management"
   },
   "type": "module",

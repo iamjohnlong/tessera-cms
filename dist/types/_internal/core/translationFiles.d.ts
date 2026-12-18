@@ -8,8 +8,8 @@ import { type InlineCode, type InlineToken } from "./translationInline.js";
  */
 export declare const TRANSLATION_FORMATS: readonly ["xliff2", "xliff12", "csv"];
 export type TranslationFormat = (typeof TRANSLATION_FORMATS)[number];
-/** The namespace of Tessera's own attributes in XLIFF files. */
-export declare const TESSERA_XLIFF_NS = "urn:tessera:translation:1";
+/** The namespace of Zelto's own attributes in XLIFF files. */
+export declare const ZELTO_XLIFF_NS = "urn:zelto:translation:1";
 /** One unit to write. */
 export interface TranslationFileUnit {
     entryId: string;

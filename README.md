@@ -1,18 +1,18 @@
-# @tessera-cms/management
+# @zelto/management
 
-A typed client for [Tessera](https://github.com/iamjohnlong/tessera-cms)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. It also writes content entries, over the [REST Content API](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/CONTENT-API.md#rest-api), in its `content` namespace; [`@tessera-cms/client`](../client/README.md) reads content. It has no runtime dependencies and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `tessera` CLI is built on it.
+A typed client for [Zelto](https://github.com/iamjohnlong/zelto)'s Management API: the schema and its changesets, settings (locales, stages, custom roles, webhooks, workflows, preview URLs), API tokens and their IP allowlists, environments and aliases, and releases. It also writes content entries, over the [REST Content API](https://github.com/iamjohnlong/zelto/blob/main/docs/CONTENT-API.md#rest-api), in its `content` namespace; [`@zelto/client`](../client/README.md) reads content. It has no runtime dependencies and only needs `fetch`, so it runs in Node 22+, Deno, Bun, browsers and workers, from scripts and CI. The `zelto` CLI is built on it.
 
 ## Install
 
-Install from Tessera's GitHub repository at a version tag, with `convex` beside it:
+Install from Zelto's GitHub repository at a version tag, with `convex` beside it:
 
 ```sh
-pnpm add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#management-v0.1.0 convex
-bun add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#management-v0.1.0 convex
-npm i git+ssh://git@github.com/iamjohnlong/tessera-cms.git#management-v0.1.0 convex
+pnpm add git+ssh://git@github.com/iamjohnlong/zelto.git#management-v0.1.0 convex
+bun add git+ssh://git@github.com/iamjohnlong/zelto.git#management-v0.1.0 convex
+npm i git+ssh://git@github.com/iamjohnlong/zelto.git#management-v0.1.0 convex
 ```
 
-If the repository is public, `pnpm add github:iamjohnlong/tessera-cms#management-v0.1.0` (or `npm i -D github:iamjohnlong/tessera-cms#management-v0.1.0`) works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md).
+If the repository is public, `pnpm add github:iamjohnlong/zelto#management-v0.1.0` (or `npm i -D github:iamjohnlong/zelto#management-v0.1.0`) works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/zelto/blob/main/docs/INSTALLING.md).
 
 `convex` is a peer dependency (`^1.51.1`), so the package shares your app's copy.
 
@@ -24,27 +24,27 @@ The client starts from an API token, and the first one comes from the Studio: op
 - **Can read**: **Published content**, or **Published and draft content (preview)** to read drafts too.
 - **Can write**: for content, **Create entries**, **Change drafts**, **Delete entries** and **Publish**; **Change the schema (for the CLI)** for `schema.apply` and `schema.applyConfig`; **Change settings (for the CLI)** for `settings.apply` and for `tokens.create`, to mint narrower tokens from this one.
 
-Every token can also read content (`content:read`). Copy the token when it's shown: it isn't shown again. Each call's permission is listed in the [Management API docs](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/MANAGEMENT-API.md#tokens-and-permissions).
+Every token can also read content (`content:read`). Copy the token when it's shown: it isn't shown again. Each call's permission is listed in the [Management API docs](https://github.com/iamjohnlong/zelto/blob/main/docs/MANAGEMENT-API.md#tokens-and-permissions).
 
 ## Usage
 
-Point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for a local Tessera started with `pnpm dev`):
+Point the client at your deployment's HTTP actions URL (`https://<deployment>.convex.site`, or `http://127.0.0.1:3211` for a local Zelto started with `pnpm dev`):
 
 ```ts
-import { ApiError, ManagementClient } from "@tessera-cms/management";
+import { ApiError, ManagementClient } from "@zelto/management";
 
-const tessera = new ManagementClient({
-  url: process.env.TESSERA_URL!,
-  token: process.env.TESSERA_TOKEN!,
+const zelto = new ManagementClient({
+  url: process.env.ZELTO_URL!,
+  token: process.env.ZELTO_TOKEN!,
 });
 
 // The schema, at its version.
-const { schemaVersion, snapshot } = await tessera.schema.get();
+const { schemaVersion, snapshot } = await zelto.schema.get();
 console.log(snapshot.models.map((model) => model.apiId));
 
 // A narrower token for one step, usable only from the CI runner's network. It expires in 15
 // minutes in case the script dies before `finally`.
-const { token, apiToken } = await tessera.tokens.create({
+const { token, apiToken } = await zelto.tokens.create({
   name: "Preview #42",
   permissions: ["content:read"],
   stages: ["DRAFT", "PUBLISHED"],
@@ -54,12 +54,12 @@ const { token, apiToken } = await tessera.tokens.create({
 try {
   // … use `token` …
 } finally {
-  await tessera.tokens.revoke(apiToken.id);
+  await zelto.tokens.revoke(apiToken.id);
 }
 
 // Schema changes go through changesets.
 try {
-  await tessera.schema.apply({
+  await zelto.schema.apply({
     baseSchemaVersion: schemaVersion,
     ops,
     title: "Add rating",
@@ -89,10 +89,10 @@ Every method is also exported as a function taking the remote first (`fetchSchem
 
 ## Schema as code
 
-`schema.plan` and `schema.applyConfig` take models as `tessera.config.ts` declares them ([schema as code](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/SCHEMA-AS-CODE.md)): named by apiId, with flags off, visibility `readWrite`, display names and plural apiIds filled in. They read the live schema, match the config to it by id, else apiId, and diff the two the way `tessera plan` does:
+`schema.plan` and `schema.applyConfig` take models as `zelto.config.ts` declares them ([schema as code](https://github.com/iamjohnlong/zelto/blob/main/docs/SCHEMA-AS-CODE.md)): named by apiId, with flags off, visibility `readWrite`, display names and plural apiIds filled in. They read the live schema, match the config to it by id, else apiId, and diff the two the way `zelto plan` does:
 
 ```ts
-import { defineModel, ManagementClient } from "@tessera-cms/management";
+import { defineModel, ManagementClient } from "@zelto/management";
 
 const models = [
   defineModel({
@@ -113,15 +113,15 @@ const models = [
   }),
 ];
 
-const { ops, destructive } = await tessera.schema.plan({ models });
-const { changesetId, schemaVersion } = await tessera.schema.applyConfig(
+const { ops, destructive } = await zelto.schema.plan({ models });
+const { changesetId, schemaVersion } = await zelto.schema.applyConfig(
   { models },
   { title: "Résumé", confirmDestructive: false },
 );
 // Run again: no ops, nothing sent, and `changesetId` is null.
 ```
 
-The config needn't be the whole schema. Unlike `tessera apply`, these never delete: models, fields, groups, enumerations, enumeration values and taxonomies the config leaves out are kept, and declared fields may name live models and enumerations by apiId. A model the config does declare is described in full, as in `tessera.config.ts`: a display name or flag it leaves out takes the default. To delete, send the ops yourself with `schema.apply`.
+The config needn't be the whole schema. Unlike `zelto apply`, these never delete: models, fields, groups, enumerations, enumeration values and taxonomies the config leaves out are kept, and declared fields may name live models and enumerations by apiId. A model the config does declare is described in full, as in `zelto.config.ts`: a display name or flag it leaves out takes the default. To delete, send the ops yourself with `schema.apply`.
 
 `config` is `{ models, enumerations?, taxonomies? }`. A field's `migrationValue` fills existing entries when the plan makes the field required. A name that doesn't resolve throws a `ConfigError`, and a change the server would refuse throws a `SchemaError`, both before anything is sent. `applyConfig` sends the plan with the schema version it read, so a schema changed in between answers `STALE_CHANGESET`; plans that delete or move content (a changed field type or model kind, toggling `localized`, a list field made single) need `confirmDestructive`.
 
@@ -129,7 +129,7 @@ The package exports the helpers and the schema's types: `defineModel`, `defineFi
 
 ## Content
 
-`content` reads and writes entries over the [REST Content API](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/CONTENT-API.md#rest-api), with the same `ApiError`s as the rest of the client. A collection is its REST path segment (`posts`); a singleton is named by its own segment (`resume`) and takes no id. Write bodies are the fields themselves. Pass a generated type to type `fields`: `content.get<ResumeFields>("resume")`.
+`content` reads and writes entries over the [REST Content API](https://github.com/iamjohnlong/zelto/blob/main/docs/CONTENT-API.md#rest-api), with the same `ApiError`s as the rest of the client. A collection is its REST path segment (`posts`); a singleton is named by its own segment (`resume`) and takes no id. Write bodies are the fields themselves. Pass a generated type to type `fields`: `content.get<ResumeFields>("resume")`.
 
 | Method                                            | Does                                                                      | Needs                               |
 | ------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------- |
@@ -147,21 +147,21 @@ Writes answer the entry read back from its draft, so a token that writes content
 A component field that's sent replaces the stored items, and items sent without an `id` get new ones, losing their identity and any translations attached to them. A sync keeps the ids it read:
 
 ```ts
-const draft = await tessera.content.get<ResumeFields>("resume", { stage: "DRAFT" });
+const draft = await zelto.content.get<ResumeFields>("resume", { stage: "DRAFT" });
 const stored = draft?.fields.roles ?? [];
-await tessera.content.upsert("resume", {
+await zelto.content.upsert("resume", {
   ...resume,
   // The item in the same place keeps its id.
   roles: resume.roles.map((role, index) => ({ ...role, id: stored[index]?.id })),
 });
-const { unchanged } = await tessera.content.publish("resume");
+const { unchanged } = await zelto.content.publish("resume");
 ```
 
 Every method is also a function taking the remote first: `getEntry`, `listEntries`, `createEntry`, `updateEntry`, `upsertSingleton`, `publishEntry`, `unpublishEntry`, `deleteEntry`.
 
 ## Rate limits
 
-A call refused with 429 (the token's Management or Content API rate limit) is retried after the wait its `Retry-After` asks for (seconds or an HTTP date; 1, 2, 4… s without one), up to 3 times and for waits up to 60 s; a longer wait is thrown at once. Every method is retried, POSTs included: Tessera's rate limiters run before the route does anything, so a refused call changed nothing. Tune it with `retry: { retries, maxWaitMs }` in the remote, or turn it off with `retry: false`.
+A call refused with 429 (the token's Management or Content API rate limit) is retried after the wait its `Retry-After` asks for (seconds or an HTTP date; 1, 2, 4… s without one), up to 3 times and for waits up to 60 s; a longer wait is thrown at once. Every method is retried, POSTs included: Zelto's rate limiters run before the route does anything, so a refused call changed nothing. Tune it with `retry: { retries, maxWaitMs }` in the remote, or turn it off with `retry: false`.
 
 ## Errors
 
@@ -181,7 +181,7 @@ These refusals carry `details`, in this shape; the rest have none:
 
 ## Documentation
 
-https://github.com/iamjohnlong/tessera-cms/tree/main/docs
+https://github.com/iamjohnlong/zelto/tree/main/docs
 
 ## License
 
