@@ -1,4 +1,4 @@
-import type { AnthropicProviderOptions } from "@ai-sdk/anthropic";
+import { type AnthropicProviderOptions, anthropicModelCapabilities } from "@ai-sdk/anthropic";
 import {
   Agent,
   createThread,
@@ -35,7 +35,7 @@ import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { permissionsOf, requirePermission } from "./lib/access";
-import { admitAiUse, aiModel, aiUsageHandler } from "./lib/ai";
+import { admitAiUse, aiModel, aiModelNames, aiUsageHandler } from "./lib/ai";
 import { assertWithinBudget } from "./lib/aiBudgets";
 import { proposeChangeset } from "./lib/changesets";
 import {
@@ -607,7 +607,7 @@ export const respond = internalAction({
         { threadId: row.threadId, userId: row.userId },
         {
           promptMessageId: row.promptMessageId,
-          providerOptions: { anthropic: KEEP_THREADS_REPLAYABLE },
+          ...(adaptiveThinking() && { providerOptions: { anthropic: KEEP_THREADS_REPLAYABLE } }),
         },
       );
       const answered = new Set(result.toolResults.map((toolResult) => toolResult.toolCallId));
@@ -632,11 +632,18 @@ export const respond = internalAction({
 /**
  * Claude binds each thinking block to the system prompt and tools it was made with. Those change
  * between turns (the page's tools, the brand kit, a new deployment), and replaying an older turn's
- * block then fails the whole conversation. `drop_block` lets Claude drop just those blocks.
+ * block then fails the whole conversation. `drop_block` lets Claude drop just those blocks. The API
+ * takes it only with the thinking mode stated: `adaptive`, these models' default.
  */
 const KEEP_THREADS_REPLAYABLE = {
-  thinking: { blockBinding: { prefixMismatchBehavior: "drop_block" } },
+  thinking: { type: "adaptive", blockBinding: { prefixMismatchBehavior: "drop_block" } },
 } satisfies AnthropicProviderOptions;
+
+/** Whether the Copilot's model thinks adaptively; other models get no thinking options. */
+function adaptiveThinking(): boolean {
+  const model = anthropicModelCapabilities(aiModelNames().copilot);
+  return model?.endpoints.messages.capabilities.reasoning.adaptive === true;
+}
 
 /** What went wrong in a turn, in words: a ConvexError's message, not its JSON. */
 function messageOf(error: unknown): string {
