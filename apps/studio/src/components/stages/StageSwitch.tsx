@@ -1,4 +1,3 @@
-import { Icon } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -11,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import { Icon } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";

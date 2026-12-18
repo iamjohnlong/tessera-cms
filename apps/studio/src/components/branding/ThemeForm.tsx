@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { accentTheme, HEX_COLOR } from "@tessera-cms/core";
-import { Button, Card, Icon, TextField } from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { accentTheme, HEX_COLOR } from "@zelto/core";
+import { Button, Card, Icon, TextField } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, Loading, onSettled, Show } from "solid-js";
 import {
@@ -25,7 +25,7 @@ type ThemeSettings = FunctionReturnType<typeof api.branding.settings>;
 /** A stored image, or one picked here and uploaded on save. */
 type Image = { storageId: Id<"_storage">; url: string } | { file: File; url: string } | null;
 
-/** Tessera's own accent (packages/ui styles.css), shown when none is set. */
+/** Zelto's own accent (packages/ui styles.css), shown when none is set. */
 const DEFAULT_ACCENT = "#4f46e5";
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml";
 
@@ -167,7 +167,7 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
       title: t("themeForm.resetTheTheme"),
       description: props.projectId
         ? t("themeForm.theProjectGoesBackToThe")
-        : t("themeForm.theStudioGoesBackToTesseras"),
+        : t("themeForm.theStudioGoesBackToZeltos"),
       action: t("themeForm.resetTheme"),
     });
     if (confirmed) await save(true);
@@ -189,7 +189,7 @@ function ThemeEditor(props: { projectId: Id<"projects"> | undefined; initial: Th
         <fieldset disabled={!canEdit()} class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
           <TextField
             label={t("themeForm.productName")}
-            description={t("themeForm.replacesTesseraInTheSidebarOn")}
+            description={t("themeForm.replacesZeltoInTheSidebarOn")}
             placeholder={inherited().productName ?? DEFAULT_PRODUCT_NAME}
             value={name()}
             error={errors().productName}

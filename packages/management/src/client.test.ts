@@ -1,4 +1,4 @@
-import { applyOps, type SchemaOp, type SchemaSnapshot } from "@tessera-cms/core";
+import { applyOps, type SchemaOp, type SchemaSnapshot } from "@zelto/core";
 import { describe, expect, it, vi } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { ManagementClient } from "./client";
@@ -15,10 +15,10 @@ function fakeFetch(status: number, body: unknown) {
 
 describe("ManagementClient", () => {
   it("sends the token and body to the REST path and returns the answer", async () => {
-    const fetch = fakeFetch(200, { token: "tsr_new", apiToken: { id: "t1", name: "Site" } });
+    const fetch = fakeFetch(200, { token: "zlt_new", apiToken: { id: "t1", name: "Site" } });
     const client = new ManagementClient({
       url: "https://demo.convex.site",
-      token: "tsr_ci",
+      token: "zlt_ci",
       fetch,
     });
     const created = await client.tokens.create({
@@ -27,11 +27,11 @@ describe("ManagementClient", () => {
       stages: ["PUBLISHED"],
       ipAllowlist: ["203.0.113.0/24"],
     });
-    expect(created.token).toBe("tsr_new");
+    expect(created.token).toBe("zlt_new");
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(String(url)).toBe("https://demo.convex.site/management/v1/tokens");
     expect(init?.method).toBe("POST");
-    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer tsr_ci");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer zlt_ci");
     expect(JSON.parse(String(init?.body))).toMatchObject({ ipAllowlist: ["203.0.113.0/24"] });
   });
 
@@ -41,7 +41,7 @@ describe("ManagementClient", () => {
     });
     const client = new ManagementClient({
       url: "https://demo.convex.site",
-      token: "tsr_ci",
+      token: "zlt_ci",
       fetch,
     });
     const error = await client.schema.get().catch((caught: unknown) => caught);
@@ -52,7 +52,7 @@ describe("ManagementClient", () => {
   it("throws GraphQL errors, refused requests included, with their code", async () => {
     const refused = new ManagementClient({
       url: "https://demo.convex.site",
-      token: "tsr_bad",
+      token: "zlt_bad",
       fetch: fakeFetch(401, {
         errors: [
           { message: "Invalid or expired API token", extensions: { code: "UNAUTHENTICATED" } },
@@ -65,7 +65,7 @@ describe("ManagementClient", () => {
     });
     const partial = new ManagementClient({
       url: "https://demo.convex.site",
-      token: "tsr_ci",
+      token: "zlt_ci",
       fetch: fakeFetch(200, {
         data: null,
         errors: [
@@ -82,7 +82,7 @@ describe("ManagementClient", () => {
     });
     const ok = new ManagementClient({
       url: "https://demo.convex.site",
-      token: "tsr_ci",
+      token: "zlt_ci",
       fetch: fakeFetch(200, { data: { viewer: { project: "demo" } } }),
     });
     expect(await ok.graphql("{ viewer { project } }")).toEqual({ viewer: { project: "demo" } });
@@ -113,7 +113,7 @@ function fakeDeployment(snapshot: SchemaSnapshot) {
     }
     return Response.json({ error: { code: "NOT_FOUND", message: path } }, { status: 404 });
   });
-  const client = new ManagementClient({ url: "https://demo.convex.site", token: "tsr_ci", fetch });
+  const client = new ManagementClient({ url: "https://demo.convex.site", token: "zlt_ci", fetch });
   return { client, applied, state };
 }
 

@@ -5,18 +5,18 @@ import {
   iterateChanges,
   parseChangePage,
   parseResponse,
-  TesseraError,
+  ZeltoError,
 } from "./client";
 
 describe("parseResponse", () => {
-  it("returns data and throws TesseraError with the error code", () => {
+  it("returns data and throws ZeltoError with the error code", () => {
     expect(parseResponse('{"data":{"posts":[]}}')).toEqual({ posts: [] });
     try {
       parseResponse('{"errors":[{"message":"nope","extensions":{"code":"UNAUTHENTICATED"}}]}');
       expect.unreachable();
     } catch (error) {
-      expect(error).toBeInstanceOf(TesseraError);
-      expect(error instanceof TesseraError && error.code).toBe("UNAUTHENTICATED");
+      expect(error).toBeInstanceOf(ZeltoError);
+      expect(error instanceof ZeltoError && error.code).toBe("UNAUTHENTICATED");
     }
   });
 });
@@ -71,7 +71,7 @@ describe("iterateChanges", () => {
     expect(seen).toEqual(["e.1", "e.2", "e.3", "e.4", "e.5"]);
   });
 
-  it("turns error bodies into TesseraErrors with their code", () => {
+  it("turns error bodies into ZeltoErrors with their code", () => {
     expect(() => parseChangePage('{"error":{"code":"CURSOR_EXPIRED","message":"resync"}}')).toThrow(
       expect.objectContaining({ code: "CURSOR_EXPIRED" }),
     );

@@ -12,7 +12,7 @@ import {
 import { api } from "./_generated/api";
 
 const ISSUER = "https://idp.example.test";
-const CLIENT_ID = "tessera-client";
+const CLIENT_ID = "zelto-client";
 const CLIENT_SECRET = "s3cret-value";
 const STUDIO = "http://localhost:3000";
 
@@ -26,7 +26,7 @@ let receivedVerifier: string | null = null;
 
 beforeEach(async () => {
   vi.stubEnv("SITE_URL", STUDIO);
-  vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+  vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
   idpKey ??= await generateKeyPair("RS256", { extractable: true });
   otherKey ??= await generateKeyPair("RS256", { extractable: true });
   const jwk = { ...(await exportJWK(idpKey.publicKey)), kid: "idp-key", alg: "RS256", use: "sig" };
@@ -182,7 +182,7 @@ describe("SSO sign-in", () => {
     const { authorize } = await callback(t, "jane@example.com");
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
     expect(authorize.searchParams.get("redirect_uri")).toBe(
-      "https://tessera-test.convex.site/sso/oidc/callback",
+      "https://zelto-test.convex.site/sso/oidc/callback",
     );
 
     const first = await signIn(t, "jane@example.com");

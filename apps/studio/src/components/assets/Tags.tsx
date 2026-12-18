@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Badge, Button, CheckboxControl, Icon } from "@tessera-cms/ui";
 import {
   Combobox,
   ComboboxChip,
@@ -18,6 +16,8 @@ import {
 } from "@ui-sdk/solid/combobox";
 import { Input } from "@ui-sdk/solid/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
+import { convexQuery } from "@zelto/convex-solid";
+import { Badge, Button, CheckboxControl, Icon } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

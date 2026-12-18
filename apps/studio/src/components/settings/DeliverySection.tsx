@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
 import {
   Badge,
   Button,
@@ -12,10 +15,7 @@ import {
   SwitchField,
   TextField,
   tableClasses,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
@@ -320,7 +320,7 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
             />
             <NumberField
               label={t("deliverySection.staleOnErrorsSeconds")}
-              description={t("deliverySection.staleIfErrorServedWhenTessera")}
+              description={t("deliverySection.staleIfErrorServedWhenZelto")}
               disabled={disabled()}
               error={fieldErrors()["stale-if-error"]}
               value={draft().staleIfError}
@@ -339,25 +339,23 @@ function DeliveryForm(props: { saved: Saved; canWrite: boolean }) {
 
       <Card
         title={t("deliverySection.purges")}
-        description={t("deliverySection.whereTesseraSendsTheSurrogateKeys")}
+        description={t("deliverySection.whereZeltoSendsTheSurrogateKeys")}
       >
         <div class="flex flex-col gap-6">
           <Show when={!props.saved.canSealSecrets}>
             <p class="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
               <Trans
-                message="deliverySection.setTheTesseraEncryptionKeyDeployment"
+                message="deliverySection.setTheZeltoEncryptionKeyDeployment"
                 tags={{ mono: (children) => <Mono>{children}</Mono> }}
               />
             </p>
           </Show>
           <fieldset class="flex flex-col gap-4">
-            <legend class="mb-3 text-sm font-medium">
-              {t("deliverySection.tesseraEdgeWorker")}
-            </legend>
+            <legend class="mb-3 text-sm font-medium">{t("deliverySection.zeltoEdgeWorker")}</legend>
             <TextField
               label={t("deliverySection.purgeUrl")}
               type="url"
-              placeholder="https://cdn.example.com/__tessera/purge"
+              placeholder="https://cdn.example.com/__zelto/purge"
               description={t("deliverySection.theWorkersPurgeEndpointPackagesEdge")}
               disabled={!props.canWrite}
               error={fieldErrors().edgePurgeUrl}

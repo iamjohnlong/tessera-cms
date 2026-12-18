@@ -1,22 +1,22 @@
 {
-  "name": "@tessera-cms/core",
+  "name": "@zelto/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Tessera's schema model and changeset engine, entry validation, rich text and webhook helpers. Internal: the backend and Studio use it from source, and the installable packages bundle it.",
+  "description": "Zelto's schema model and changeset engine, entry validation, rich text and webhook helpers. Internal: the backend and Studio use it from source, and the installable packages bundle it.",
   "keywords": [
-    "tessera",
+    "zelto",
     "cms",
     "headless-cms",
     "schema",
     "convex"
   ],
-  "homepage": "https://github.com/iamjohnlong/tessera-cms/tree/main/packages/core#readme",
+  "homepage": "https://github.com/iamjohnlong/zelto/tree/main/packages/core#readme",
   "bugs": {
-    "url": "https://github.com/iamjohnlong/tessera-cms/issues"
+    "url": "https://github.com/iamjohnlong/zelto/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/core"
   },
   "license": "MIT",

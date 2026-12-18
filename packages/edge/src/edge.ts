@@ -1,14 +1,14 @@
 /**
- * The Tessera edge cache (CDN-02, docs/CACHING.md): a Worker in front of a Tessera deployment's
+ * The Zelto edge cache (CDN-02, docs/CACHING.md): a Worker in front of a Zelto deployment's
  * HTTP actions that keeps Content API reads in the Cache API.
  *
  * - It stores GET responses the origin marks cacheable: `Cache-Control: public` with
- *   `s-maxage`, or, for requests with a token, the `Tessera-Edge-Cache` header (the
+ *   `s-maxage`, or, for requests with a token, the `Zelto-Edge-Cache` header (the
  *   environment opted in to caching token reads). Token reads are keyed by the token's hash.
  * - Fresh for `s-maxage`; then served while it refreshes in the background for
  *   `stale-while-revalidate`; and served when the origin fails (5xx, timeout) for
  *   `stale-if-error` (24 h by default).
- * - `POST /__tessera/purge` with `Authorization: Bearer <PURGE_SECRET>` and `{ "tags": [...] }`
+ * - `POST /__zelto/purge` with `Authorization: Bearer <PURGE_SECRET>` and `{ "tags": [...] }`
  *   purges every response carrying one of the surrogate keys. The Cache API lives in one data
  *   center, so purges are recorded in KV (`PURGE_TAGS`: key → purge time), which replicates
  *   everywhere: a cached copy stored before its key's purge time counts as expired.
@@ -24,8 +24,8 @@ export interface Env {
   PURGE_TAGS?: KVNamespace;
   ORIGIN_TIMEOUT_MS?: string;
   /**
-   * Shared with the deployment's `TESSERA_PROXY_SECRET`: with it, the Worker tells the origin
-   * each client's address (`X-Tessera-Client-IP`), which API tokens' IP allowlists check.
+   * Shared with the deployment's `ZELTO_PROXY_SECRET`: with it, the Worker tells the origin
+   * each client's address (`X-Zelto-Client-IP`), which API tokens' IP allowlists check.
    */
   PROXY_SECRET?: string;
 }
@@ -42,17 +42,17 @@ export interface Deps {
   now: () => number;
 }
 
-export const PURGE_PATH = "/__tessera/purge";
+export const PURGE_PATH = "/__zelto/purge";
 /** Header the origin uses for token reads only this Worker may cache (lib/delivery.ts). */
-const EDGE_CACHE_HEADER = "Tessera-Edge-Cache";
+const EDGE_CACHE_HEADER = "Zelto-Edge-Cache";
 /** Request headers that change the response besides the URL; they're part of the cache key. */
 const KEY_HEADERS = [
-  "X-Tessera-Project",
-  "X-Tessera-Environment",
-  "X-Tessera-Stega",
-  "X-Tessera-Source-Map",
+  "X-Zelto-Project",
+  "X-Zelto-Environment",
+  "X-Zelto-Stega",
+  "X-Zelto-Source-Map",
   // The locale chain of reads without a `locale(s)` argument (L10N-02).
-  "Tessera-Locales",
+  "Zelto-Locales",
 ];
 /** Statuses worth keeping: content, and the redirects of stable asset URLs. */
 const STORABLE = new Set([200, 301, 302, 307, 308]);
@@ -62,9 +62,9 @@ const PURGE_MARK_TTL_S = MAX_LIFETIME_S + 24 * 3600;
 const KV_BATCH = 100;
 
 /** Bookkeeping headers of a stored copy; stripped before a response leaves the Worker. */
-const STORED_AT = "X-Tessera-Stored-At";
-const POLICY = "X-Tessera-Policy";
-const ORIGIN_CACHE_CONTROL = "X-Tessera-Origin-Cache-Control";
+const STORED_AT = "X-Zelto-Stored-At";
+const POLICY = "X-Zelto-Policy";
+const ORIGIN_CACHE_CONTROL = "X-Zelto-Origin-Cache-Control";
 
 interface Policy {
   sMaxAge: number;
@@ -106,7 +106,7 @@ function tagsOf(response: Response): string[] {
 
 /**
  * How long the edge may keep an origin response, or null when it mustn't. A request with a
- * token is stored only when the origin sends `Tessera-Edge-Cache`.
+ * token is stored only when the origin sends `Zelto-Edge-Cache`.
  */
 export function policyOf(response: Response, withToken: boolean): Policy | null {
   if (!STORABLE.has(response.status) || response.headers.has("Set-Cookie")) return null;
@@ -140,7 +140,7 @@ export async function cacheKey(request: Request): Promise<Request> {
   const authorization = request.headers.get("Authorization");
   if (authorization) parts.push(await sha256Hex(authorization));
   if (parts.some(Boolean))
-    url.searchParams.set("__tessera_key", (await sha256Hex(JSON.stringify(parts))).slice(0, 32));
+    url.searchParams.set("__zelto_key", (await sha256Hex(JSON.stringify(parts))).slice(0, 32));
   return new Request(url.toString(), { method: "GET" });
 }
 
@@ -167,7 +167,7 @@ function toClient(response: Response, outcome: string, ageSeconds?: number): Res
     headers.delete(name);
   }
   if (ageSeconds !== undefined) headers.set("Age", String(Math.max(0, Math.floor(ageSeconds))));
-  headers.set("X-Tessera-Cache", outcome);
+  headers.set("X-Zelto-Cache", outcome);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -208,12 +208,12 @@ async function toOrigin(
   headers.set("X-Forwarded-Host", incoming.host);
   // IP allowlists (backend lib/tokenIp.ts): the client's address, vouched for by the shared
   // secret; whatever the client sent under these names is dropped.
-  headers.delete("X-Tessera-Client-IP");
-  headers.delete("X-Tessera-Proxy-Secret");
+  headers.delete("X-Zelto-Client-IP");
+  headers.delete("X-Zelto-Proxy-Secret");
   const clientIp = request.headers.get("CF-Connecting-IP");
   if (env.PROXY_SECRET && clientIp) {
-    headers.set("X-Tessera-Client-IP", clientIp);
-    headers.set("X-Tessera-Proxy-Secret", env.PROXY_SECRET);
+    headers.set("X-Zelto-Client-IP", clientIp);
+    headers.set("X-Zelto-Proxy-Secret", env.PROXY_SECRET);
   }
   // A copy to store needs the whole body; the client's own conditional is answered here.
   if (request.method === "GET") {
@@ -339,7 +339,7 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-/** `POST /__tessera/purge`: marks each tag purged now, everywhere. */
+/** `POST /__zelto/purge`: marks each tag purged now, everywhere. */
 async function purge(request: Request, env: Env, deps: Deps): Promise<Response> {
   if (request.method !== "POST") return json(405, { error: "Use POST" });
   const secret = env.PURGE_SECRET ?? "";

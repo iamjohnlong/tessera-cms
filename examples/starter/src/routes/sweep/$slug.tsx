@@ -1,20 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
-import { RichText } from "@tessera-cms/client/solid";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { RichText } from "@zelto/client/solid";
+import { clean } from "@zelto/visual-editing/stega";
 import { Marked } from "marked";
 import { For, Match, Show, Switch } from "solid-js";
 import { AssetFigure, Image } from "~/components/Image";
 import { SWEEP } from "~/lib/queries";
-import {
-  createLive,
-  enumLabel,
-  formatDate,
-  type Locale,
-  localeChain,
-  tesseraFor,
-} from "~/lib/tessera";
 import { useSourceAttributes } from "~/lib/visualEditing";
+import { createLive, enumLabel, formatDate, type Locale, localeChain, zeltoFor } from "~/lib/zelto";
 
 /**
  * Markdown from the CMS: any project member with edit rights writes it, so raw HTML is shown as
@@ -37,7 +30,7 @@ const markdown = new Marked({
 export const Route = createFileRoute("/sweep/$slug")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: async ({ params, deps }) => {
-    const data = await tesseraFor(deps.preview).request(SWEEP, {
+    const data = await zeltoFor(deps.preview).request(SWEEP, {
       slug: params.slug,
       locales: localeChain(deps.locale),
     });

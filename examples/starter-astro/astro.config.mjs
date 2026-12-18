@@ -10,14 +10,14 @@ export default defineConfig({
   server: { port: 3006 },
   env: {
     schema: {
-      TESSERA_URL: envField.string({ context: "server", access: "secret" }),
-      TESSERA_TOKEN: envField.string({ context: "server", access: "secret" }),
-      PUBLIC_TESSERA_LIVE_URL: envField.string({
+      ZELTO_URL: envField.string({ context: "server", access: "secret" }),
+      ZELTO_TOKEN: envField.string({ context: "server", access: "secret" }),
+      PUBLIC_ZELTO_LIVE_URL: envField.string({
         context: "client",
         access: "public",
         optional: true,
       }),
-      PUBLIC_TESSERA_TOKEN: envField.string({
+      PUBLIC_ZELTO_TOKEN: envField.string({
         context: "client",
         access: "public",
         optional: true,

@@ -1,7 +1,7 @@
-import { PERMISSION_INFO, type Permission } from "@tessera-cms/core";
+import { PERMISSION_INFO, type Permission } from "@zelto/core";
 import { tDynamic } from "~/i18n";
 
-/** A permission's name in the Studio's language (`@tessera-cms/core` holds the English). */
+/** A permission's name in the Studio's language (`@zelto/core` holds the English). */
 export const permissionLabel = (permission: Permission) =>
   tDynamic("permission.label.", permission, PERMISSION_INFO[permission].label);
 

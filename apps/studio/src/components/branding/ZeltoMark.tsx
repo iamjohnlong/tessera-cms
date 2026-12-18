@@ -1,9 +1,9 @@
 /**
- * Tessera's mark (brand/logo.svg): two isometric T's, navy and teal. The navy one turns light in
+ * Zelto's mark (brand/logo.svg): two isometric T's, navy and teal. The navy one turns light in
  * the dark theme so the mark reads on both; `onDark` keeps it light for a surface that is dark in
  * either theme.
  */
-export function TesseraMark(props: { class: string; onDark?: boolean }) {
+export function ZeltoMark(props: { class: string; onDark?: boolean }) {
   return (
     <svg viewBox="0 0 487 510.3" aria-hidden="true" class={`shrink-0 ${props.class}`}>
       <path

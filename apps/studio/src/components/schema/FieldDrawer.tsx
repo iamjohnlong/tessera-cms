@@ -22,7 +22,7 @@ import {
   UNIQUE_CAPABLE_TYPES,
   VARIANT_CAPABLE_TYPES,
   type Validations,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   Button,
   Icon,
@@ -32,8 +32,8 @@ import {
   SwitchField,
   TextAreaField,
   TextField,
-} from "@tessera-cms/ui";
-import { isStegaField } from "@tessera-cms/visual-editing/stega";
+} from "@zelto/ui";
+import { isStegaField } from "@zelto/visual-editing/stega";
 import { createSignal, For, Show } from "solid-js";
 import { FieldAppearance } from "~/components/apps/FieldAppearance";
 import { type RemoteConfigValues, RemoteFieldConfig } from "~/components/remote/RemoteFieldConfig";

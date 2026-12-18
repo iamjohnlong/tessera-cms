@@ -342,7 +342,7 @@ const CREDENTIAL_HEADERS = [
   "authorization",
   "proxy-authorization",
   "cookie",
-  "x-tessera-proxy-secret",
+  "x-zelto-proxy-secret",
 ];
 
 /** The headers editor's JSON as pairs; an `error` when it isn't an object of strings. */
@@ -404,14 +404,14 @@ export function buildRequest(
   if (identity.kind === "token") headers.Authorization = `Bearer ${secret ?? identity.secret}`;
   const content = endpoint === "content" || endpoint === "rest";
   if (identity.kind === "public" && content) {
-    headers["X-Tessera-Project"] = input.project;
-    headers["X-Tessera-Environment"] = input.environment;
+    headers["X-Zelto-Project"] = input.project;
+    headers["X-Zelto-Environment"] = input.environment;
   }
   if (content && context.locales.length > 0) {
-    headers["Tessera-Locales"] = context.locales.join(",");
+    headers["Zelto-Locales"] = context.locales.join(",");
   }
   if (endpoint === "content" && context.stega && identity.kind === "token") {
-    headers["X-Tessera-Stega"] = "1";
+    headers["X-Zelto-Stega"] = "1";
   }
   for (const pair of custom.pairs) headers[pair.name] = pair.value;
 
@@ -496,7 +496,7 @@ export async function send(request: HttpRequest): Promise<HttpAnswer> {
 
 const shellQuote = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 
-/** The request as a cURL command; the token is `$TESSERA_TOKEN`, never the secret. */
+/** The request as a cURL command; the token is `$ZELTO_TOKEN`, never the secret. */
 export function curlOf(request: HttpRequest): string {
   const lines = [
     `curl ${request.method === "GET" ? "" : `-X ${request.method} `}${shellQuote(request.url)}`,
@@ -517,7 +517,7 @@ export function curlOf(request: HttpRequest): string {
 export function fetchCodeOf(request: HttpRequest): string {
   const headers = Object.entries(request.headers).map(([name, value]) =>
     name === "Authorization"
-      ? `    Authorization: \`Bearer \${process.env.TESSERA_TOKEN}\`,`
+      ? `    Authorization: \`Bearer \${process.env.ZELTO_TOKEN}\`,`
       : `    ${JSON.stringify(name)}: ${JSON.stringify(value)},`,
   );
   return [
@@ -530,7 +530,7 @@ export function fetchCodeOf(request: HttpRequest): string {
   ].join("\n");
 }
 
-/** A Content GraphQL request as `@tessera-cms/client` code (docs/CONTENT-API.md). */
+/** A Content GraphQL request as `@zelto/client` code (docs/CONTENT-API.md). */
 export function clientCodeOf(input: RequestInput, convexUrl: string): string {
   const query = applyContext(input.draft.query, input.schema, input.context).trim();
   let variables = "";
@@ -542,15 +542,15 @@ export function clientCodeOf(input: RequestInput, convexUrl: string): string {
     // Left out: the run reports variables that aren't JSON.
   }
   return [
-    'import { createClient } from "@tessera-cms/client";',
+    'import { createClient } from "@zelto/client";',
     "",
-    "const tessera = createClient({",
+    "const zelto = createClient({",
     `  url: ${JSON.stringify(convexUrl)},`,
-    "  token: process.env.TESSERA_TOKEN,",
+    "  token: process.env.ZELTO_TOKEN,",
     ...(input.context.stega ? ["  stega: true,"] : []),
     "});",
     "",
-    "const data = await tessera.request(",
+    "const data = await zelto.request(",
     `  /* GraphQL */ \`\n${query.replace(/`/g, "\\`")}\n\`,`,
     ...(variables && variables !== "{}" ? [`  ${variables.replace(/\n/g, "\n  ")},`] : []),
     ");",
@@ -561,10 +561,10 @@ export function clientCodeOf(input: RequestInput, convexUrl: string): string {
 export function cacheSummary(headers: readonly Pair[]): string {
   const value = (name: string) =>
     headers.find((header) => header.name.toLowerCase() === name)?.value ?? "";
-  const edge = value("x-tessera-cache");
+  const edge = value("x-zelto-cache");
   const control = value("cache-control");
   if (!control) return t("playgroundModel.noCachingHeaders");
-  const sMaxAge = /s-maxage=(\d+)/.exec(`${control}, ${value("tessera-edge-cache")}`)?.[1];
+  const sMaxAge = /s-maxage=(\d+)/.exec(`${control}, ${value("zelto-edge-cache")}`)?.[1];
   const where = control.includes("no-store")
     ? t("playgroundModel.neverStoredByCaches")
     : control.includes("public")
@@ -672,7 +672,7 @@ export interface HistoryItem {
 }
 
 const MAX_HISTORY = 50;
-const historyKey = (projectId: string) => `tessera:playground:${projectId}:history`;
+const historyKey = (projectId: string) => `zelto:playground:${projectId}:history`;
 
 export function readHistory(projectId: string): HistoryItem[] {
   try {

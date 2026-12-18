@@ -1,24 +1,3 @@
-import {
-  type FieldDef,
-  type FilterOp,
-  filterOpsFor,
-  isSortable,
-  type ModelDef,
-  SYSTEM_COLUMNS,
-  type SystemColumn,
-  type TableFilter,
-  type TableSort,
-  TERM_WITHIN_PREFIX,
-} from "@tessera-cms/core";
-import {
-  Button,
-  CheckboxControl,
-  Icon,
-  IconButton,
-  SelectField,
-  SwitchField,
-  TextField,
-} from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import {
   Popover,
@@ -34,6 +13,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import {
+  type FieldDef,
+  type FilterOp,
+  filterOpsFor,
+  isSortable,
+  type ModelDef,
+  SYSTEM_COLUMNS,
+  type SystemColumn,
+  type TableFilter,
+  type TableSort,
+  TERM_WITHIN_PREFIX,
+} from "@zelto/core";
+import {
+  Button,
+  CheckboxControl,
+  Icon,
+  IconButton,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { TermSelectField } from "~/components/taxonomies/TermPicker";

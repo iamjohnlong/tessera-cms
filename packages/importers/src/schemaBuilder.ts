@@ -17,7 +17,7 @@ import {
   toFieldApiId,
   toModelApiId,
   UNIQUE_CAPABLE_TYPES,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 
 /** At most this many filterable fields per model, as the schema allows. */
 const MAX_FILTERABLE = 64;
@@ -53,7 +53,7 @@ export interface BuiltEnumeration {
 
 /**
  * Builds a valid schema from another CMS's model: turns source names into apiIds that match
- * Tessera's rules (pattern, reserved names, uniqueness), gives every element a new stable id and
+ * Zelto's rules (pattern, reserved names, uniqueness), gives every element a new stable id and
  * keeps flags to what each type allows. References to "any model" resolve when it's built.
  */
 export class SchemaBuilder {

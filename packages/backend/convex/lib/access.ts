@@ -1,4 +1,4 @@
-import { PERMISSIONS, type Permission, SYSTEM_ROLES } from "@tessera-cms/core";
+import { PERMISSIONS, type Permission, SYSTEM_ROLES } from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireUserId } from "./auth";

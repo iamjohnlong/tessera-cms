@@ -37,12 +37,15 @@ import {
 
 /**
  * SCIM 2.0 provisioning (docs/SSO.md): tokens for the Organization page, and `handle`, which
- * runs one SCIM request for lib/scimHttp.ts inside one transaction. Users map to Tessera users
+ * runs one SCIM request for lib/scimHttp.ts inside one transaction. Users map to Zelto users
  * (deprovisioning deactivates; the record stays for audit attribution). Groups named
- * `tessera:<projectSlug>:<roleKey>` grant that project role (lib/directory.ts).
+ * `zelto:<projectSlug>:<roleKey>` grant that project role (lib/directory.ts).
  */
 
-export const SCIM_TOKEN_PREFIX = "tscim_";
+export const SCIM_TOKEN_PREFIX = "zscim_";
+/** SCIM tokens issued before the rename to Zelto start with `tscim_`; they keep working. */
+const isScimTokenShaped = (token: string) =>
+  token.startsWith(SCIM_TOKEN_PREFIX) || token.startsWith("tscim_");
 
 const scimBaseUrl = () =>
   `${(process.env.CONVEX_SITE_URL ?? "http://127.0.0.1:3211").replace(/\/+$/, "")}/scim/v2`;
@@ -129,7 +132,7 @@ export async function findScimToken(
   ctx: QueryCtx,
   token: string,
 ): Promise<Doc<"scimTokens"> | null> {
-  if (!token.startsWith(SCIM_TOKEN_PREFIX) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
+  if (!isScimTokenShaped(token) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
   const candidates = await ctx.db
     .query("scimTokens")
     .withIndex("by_prefix", (q) => q.eq("prefix", token.slice(0, TOKEN_LOOKUP_LENGTH)))
@@ -138,7 +141,7 @@ export async function findScimToken(
   return candidates.find((candidate) => candidate.hash === hash) ?? null;
 }
 
-/** The attributes Tessera keeps for a SCIM user. */
+/** The attributes Zelto keeps for a SCIM user. */
 interface UserFields {
   userName: string;
   externalId?: string;
@@ -167,7 +170,7 @@ function emailsOf(value: unknown): UserFields["emails"] {
   });
 }
 
-/** A User resource body (POST and PUT) as the fields Tessera keeps. */
+/** A User resource body (POST and PUT) as the fields Zelto keeps. */
 function userFields(body: unknown): UserFields {
   const record = asRecord(body);
   if (!record) throw new ScimError(400, "Send a User resource", "invalidSyntax");
@@ -778,7 +781,7 @@ async function handleGroups(
         } else {
           const member = memberFromPath(path);
           if (!member || op !== "remove") {
-            throw new ScimError(400, `Tessera can't change "${path}"`, "invalidPath");
+            throw new ScimError(400, `Zelto can't change "${path}"`, "invalidPath");
           }
           members = members.filter((userId) => userId !== member);
         }

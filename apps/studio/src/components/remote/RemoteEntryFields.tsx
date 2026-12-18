@@ -1,12 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
-import {
-  type ExternalReferenceValue,
-  type FieldDef,
-  isExternalReferenceValue,
-} from "@tessera-cms/core";
-import { Badge, Button, EmptyState, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -17,6 +10,9 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { Input } from "@ui-sdk/solid/input";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexAction } from "@zelto/convex-solid";
+import { type ExternalReferenceValue, type FieldDef, isExternalReferenceValue } from "@zelto/core";
+import { Badge, Button, EmptyState, Icon, IconButton, Skeleton } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";

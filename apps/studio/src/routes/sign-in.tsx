@@ -1,20 +1,20 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, useNavigate } from "@tanstack/solid-router";
 import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/solid/segmented-control";
+import {
   convexQuery,
   createPasskey,
   getPasskey,
   passkeysSupported,
   useConvex,
   useConvexAuth,
-} from "@tessera-cms/convex-solid";
-import { signInPanel } from "@tessera-cms/core";
-import { Button, Icon, type IconName, PasswordField, TextField } from "@tessera-cms/ui";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/solid/segmented-control";
+} from "@zelto/convex-solid";
+import { signInPanel } from "@zelto/core";
+import { Button, Icon, type IconName, PasswordField, TextField } from "@zelto/ui";
 import { createEffect, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import {
@@ -25,7 +25,7 @@ import {
 } from "~/components/auth/providers";
 import { SsoSignIn } from "~/components/auth/SsoSignIn";
 import { BrandLogo } from "~/components/branding/BrandLogo";
-import { TesseraMark } from "~/components/branding/TesseraMark";
+import { ZeltoMark } from "~/components/branding/ZeltoMark";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { DEFAULT_PRODUCT_NAME, productName, studioTheme } from "~/lib/branding";
@@ -59,7 +59,7 @@ const credentialsSchema = z.object({
 type Mode = "signIn" | "signUp";
 
 /** Emailed links always land on /sign-in; this keeps where the person was going (invites). */
-const EMAIL_LINK_DESTINATION_KEY = "tessera:auth:emailLinkDestination";
+const EMAIL_LINK_DESTINATION_KEY = "zelto:auth:emailLinkDestination";
 
 /** The invitation secret of an `/invite/<secret>` path, which sign-ups present (docs/AUTH.md). */
 function inviteOf(path: string | null | undefined): string | undefined {
@@ -183,7 +183,7 @@ function SignInPage() {
           <div class="flex flex-col gap-5">
             <span class="flex items-center gap-2.5 lg:hidden">
               <BrandLogo class="size-8">
-                <TesseraMark class="size-8" />
+                <ZeltoMark class="size-8" />
               </BrandLogo>
               <span class="text-[0.9375rem] font-semibold tracking-tight">
                 {t("signIn.studio", { productName: productName() })}
@@ -295,8 +295,8 @@ function SignInPage() {
           </div>
           <p class="text-center text-xs text-muted">
             {productName() === DEFAULT_PRODUCT_NAME
-              ? t("signIn.tesseraIsOpenSourceAndSelf")
-              : t("signIn.poweredByTesseraOpenSourceAnd")}
+              ? t("signIn.zeltoIsOpenSourceAndSelf")
+              : t("signIn.poweredByZeltoOpenSourceAnd")}
           </p>
         </div>
       </div>
@@ -490,7 +490,7 @@ const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
 ];
 
 /**
- * The product side of the page on wide screens: the mark, what Tessera is, and why. Tessera's
+ * The product side of the page on wide screens: the mark, what Zelto is, and why. Zelto's
  * purple by default; a theme's accent (docs/THEMING.md) recolours its glows, and its secondary
  * text is made as strong as that accent needs for 4.5:1 contrast (core `signInPanel`).
  */
@@ -524,7 +524,7 @@ function BrandPanel() {
       />
       <span class="relative flex items-center gap-3">
         <BrandLogo class="size-9">
-          <TesseraMark class="size-9" onDark />
+          <ZeltoMark class="size-9" onDark />
         </BrandLogo>
         <span class="flex flex-col leading-tight">
           <span class="font-semibold tracking-tight">{productName()}</span>

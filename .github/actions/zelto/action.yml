@@ -1,19 +1,19 @@
-name: Tessera
+name: Zelto
 description: >-
-  Schema and settings as code, and content migrations, for a Tessera environment: plan on pull
+  Schema and settings as code, and content migrations, for a Zelto environment: plan on pull
   requests (posted as one PR comment, kept up to date), apply and migrate on merge.
-author: Tessera contributors
+author: Zelto contributors
 
 inputs:
   command:
     description: "plan, apply or migrate."
     required: true
   url:
-    description: The deployment's HTTP actions URL (TESSERA_URL).
+    description: The deployment's HTTP actions URL (ZELTO_URL).
     required: true
   token:
     description: >-
-      An API token for the environment (TESSERA_TOKEN). plan needs settings:read when the config
+      An API token for the environment (ZELTO_TOKEN). plan needs settings:read when the config
       declares settings; apply needs schema:write, settings:write and, for roles, members:manage;
       migrate needs content:read and content:update.
     required: true
@@ -24,15 +24,15 @@ inputs:
   config:
     description: The config file, relative to working-directory.
     required: false
-    default: tessera.config.ts
+    default: zelto.config.ts
   migrations:
     description: "migrate: the migration files or folder, relative to working-directory."
     required: false
     default: migrations
   cli:
-    description: How to run the Tessera CLI in working-directory.
+    description: How to run the Zelto CLI in working-directory.
     required: false
-    default: npx --no-install tessera
+    default: npx --no-install zelto
   comment:
     description: "plan on a pull request: post the plan as a PR comment (true or false)."
     required: false
@@ -54,36 +54,36 @@ runs:
   using: composite
   steps:
     - id: run
-      name: tessera ${{ inputs.command }}
+      name: zelto ${{ inputs.command }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        TESSERA_URL: ${{ inputs.url }}
-        TESSERA_TOKEN: ${{ inputs.token }}
-        TESSERA_COMMAND: ${{ inputs.command }}
-        TESSERA_CLI: ${{ inputs.cli }}
-        TESSERA_CONFIG: ${{ inputs.config }}
-        TESSERA_MIGRATIONS: ${{ inputs.migrations }}
+        ZELTO_URL: ${{ inputs.url }}
+        ZELTO_TOKEN: ${{ inputs.token }}
+        ZELTO_COMMAND: ${{ inputs.command }}
+        ZELTO_CLI: ${{ inputs.cli }}
+        ZELTO_CONFIG: ${{ inputs.config }}
+        ZELTO_MIGRATIONS: ${{ inputs.migrations }}
       run: |
         set -uo pipefail
-        output="$RUNNER_TEMP/tessera-$TESSERA_COMMAND.txt"
-        case "$TESSERA_COMMAND" in
-          plan) args=(plan --config "$TESSERA_CONFIG") ;;
+        output="$RUNNER_TEMP/zelto-$ZELTO_COMMAND.txt"
+        case "$ZELTO_COMMAND" in
+          plan) args=(plan --config "$ZELTO_CONFIG") ;;
           # Nobody can type a confirmation in CI: merging the reviewed plan is the confirmation.
-          apply) args=(apply --config "$TESSERA_CONFIG" --yes) ;;
+          apply) args=(apply --config "$ZELTO_CONFIG" --yes) ;;
           migrate)
-            if [ ! -e "$TESSERA_MIGRATIONS" ]; then
-              echo "No migrations at $TESSERA_MIGRATIONS; nothing to run." | tee "$output"
+            if [ ! -e "$ZELTO_MIGRATIONS" ]; then
+              echo "No migrations at $ZELTO_MIGRATIONS; nothing to run." | tee "$output"
               echo "exit-code=0" >> "$GITHUB_OUTPUT"
               echo "output-file=$output" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            args=(migrate "$TESSERA_MIGRATIONS") ;;
-          *) echo "::error::command must be plan, apply or migrate, not \"$TESSERA_COMMAND\""; exit 2 ;;
+            args=(migrate "$ZELTO_MIGRATIONS") ;;
+          *) echo "::error::command must be plan, apply or migrate, not \"$ZELTO_COMMAND\""; exit 2 ;;
         esac
-        # The CLI command is an input like "npx --no-install tessera": split on spaces on purpose.
+        # The CLI command is an input like "npx --no-install zelto": split on spaces on purpose.
         # shellcheck disable=SC2086
-        $TESSERA_CLI "${args[@]}" 2>&1 | tee "$output"
+        $ZELTO_CLI "${args[@]}" 2>&1 | tee "$output"
         code=${PIPESTATUS[0]}
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "output-file=$output" >> "$GITHUB_OUTPUT"
@@ -118,5 +118,5 @@ runs:
         CODE: ${{ steps.run.outputs.exit-code }}
         COMMAND: ${{ inputs.command }}
       run: |
-        echo "::error::tessera $COMMAND failed (exit code $CODE)"
+        echo "::error::zelto $COMMAND failed (exit code $CODE)"
         exit "$CODE"

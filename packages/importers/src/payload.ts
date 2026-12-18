@@ -4,7 +4,7 @@ import {
   ITEM_ID_PATTERN,
   type ModelDef,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { BundleAsset, BundleEntry, BundleLocale } from "./bundle";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import {

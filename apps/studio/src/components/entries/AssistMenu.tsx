@@ -1,7 +1,7 @@
-import { useConvexAction } from "@tessera-cms/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera-cms/core";
-import { Button, Icon } from "@tessera-cms/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
+import { useConvexAction } from "@zelto/convex-solid";
+import type { FieldDef, ModelDef } from "@zelto/core";
+import { Button, Icon } from "@zelto/ui";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { SuggestionBrandIssues } from "~/components/brand/EntryBrand";
 import { SpinnerIcon } from "~/components/Spinner";

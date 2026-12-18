@@ -5,7 +5,7 @@ import { Live } from "~/components/Live";
 import { PostCard } from "~/components/PostCard";
 import { HOME } from "~/lib/queries";
 import { localeOf } from "~/lib/site";
-import { localeChain, previewToken, read } from "~/lib/tessera";
+import { localeChain, previewToken, read } from "~/lib/zelto";
 
 export default async function HomePage(props: PageProps<"/[locale]">) {
   const locale = localeOf((await props.params).locale);

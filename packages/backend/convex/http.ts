@@ -1,4 +1,4 @@
-import { schemaOpV } from "@tessera-cms/core";
+import { schemaOpV } from "@zelto/core";
 import { httpRouter } from "convex/server";
 import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";
@@ -36,10 +36,10 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Authorization, Content-Type, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map, Tessera-Locales",
+    "Authorization, Content-Type, X-Zelto-Project, X-Zelto-Environment, X-Zelto-Stega, X-Zelto-Source-Map, Zelto-Locales",
   // Also what the Studio's playground shows of a response's caching (docs/CACHING.md).
   "Access-Control-Expose-Headers":
-    "Retry-After, ETag, Surrogate-Key, Cache-Tag, Tessera-Edge-Cache, X-Tessera-Cache, Age, Vary",
+    "Retry-After, ETag, Surrogate-Key, Cache-Tag, Zelto-Edge-Cache, X-Zelto-Cache, Age, Vary",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -70,13 +70,13 @@ function rateLimited(retryAfterMs: number, body: (message: string) => unknown) {
 
 /**
  * The project (and environment) a request without a token reads: `?project=<slug>` and
- * `&environment=<apiId>`, or the `X-Tessera-Project` / `X-Tessera-Environment` headers.
+ * `&environment=<apiId>`, or the `X-Zelto-Project` / `X-Zelto-Environment` headers.
  */
 function publicTarget(request: Request): PublicTarget | undefined {
   const params = new URL(request.url).searchParams;
-  const project = params.get("project") ?? request.headers.get("X-Tessera-Project");
+  const project = params.get("project") ?? request.headers.get("X-Zelto-Project");
   if (!project) return undefined;
-  const environment = params.get("environment") ?? request.headers.get("X-Tessera-Environment");
+  const environment = params.get("environment") ?? request.headers.get("X-Zelto-Environment");
   return environment ? { project, environment } : { project };
 }
 
@@ -226,8 +226,8 @@ const handleGraphql = async (ctx: ActionCtx, request: Request): Promise<Response
     const result = await ctx.runMutation(internal.graphql.executeMutation, { token, ...args });
     return await deliveryResponse(request, result, CORS_HEADERS);
   }
-  // `tessera-locales` (L10N-02): the locale chain of reads that don't pass `locales`.
-  const locales = request.headers.get("Tessera-Locales") ?? undefined;
+  // `zelto-locales` (L10N-02): the locale chain of reads that don't pass `locales`.
+  const locales = request.headers.get("Zelto-Locales") ?? undefined;
   // Remote fields (docs/REMOTE-CONTENT.md): the query runs again with the remote data it asked
   // for, fetched here (lib/remoteResolve.ts).
   if (target) {
@@ -407,8 +407,8 @@ const handleRest = async (ctx: ActionCtx, request: Request): Promise<Response> =
     ...(pathAction !== undefined ? { action: pathAction } : {}),
     ...(pathRevision !== undefined ? { revision: pathRevision } : {}),
   };
-  // `tessera-locales` (L10N-02): the locale chain of reads without a `locale` parameter.
-  const locales = request.headers.get("Tessera-Locales") ?? undefined;
+  // `zelto-locales` (L10N-02): the locale chain of reads without a `locale` parameter.
+  const locales = request.headers.get("Zelto-Locales") ?? undefined;
   // `project` and `environment` name a public reader's target; they aren't read options.
   const {
     project: _project,
@@ -522,7 +522,7 @@ http.route({
   }),
 });
 
-/** Schema health and schema import for the CLI (`tessera lint`, `tessera schema import`). */
+/** Schema health and schema import for the CLI (`zelto lint`, `zelto schema import`). */
 http.route({
   path: "/management/v1/schema/lint",
   method: "GET",
@@ -724,7 +724,7 @@ for (const [path, kind] of [
 }
 
 /**
- * Management API for persisted queries (`tessera queries push`): list them, or register
+ * Management API for persisted queries (`zelto queries push`): list them, or register
  * `{ queries: [{ query, name?, hash? }], prune? }`. See `convex/persistedQueries.ts`.
  */
 http.route({
@@ -751,10 +751,10 @@ http.route({
   }),
 });
 
-/** Management API for `tessera export` and `tessera import`; see `lib/transferHttp.ts`. */
+/** Management API for `zelto export` and `zelto import`; see `lib/transferHttp.ts`. */
 registerTransferRoutes(http);
 
-/** Management API for config as code and `tessera migrate`; see `lib/configHttp.ts`. */
+/** Management API for config as code and `zelto migrate`; see `lib/configHttp.ts`. */
 registerConfigRoutes(http);
 
 /** Management API for environments, aliases and schema diffs; see `lib/environmentsHttp.ts`. */
@@ -773,7 +773,7 @@ registerOAuthRoutes(http);
 /** `GET /health` for uptime checks; see docs/OBSERVABILITY.md. */
 registerHealthRoutes(http);
 
-/** `tessera listen` sessions: `POST /management/v1/webhooks/listen`; see docs/WEBHOOKS.md. */
+/** `zelto listen` sessions: `POST /management/v1/webhooks/listen`; see docs/WEBHOOKS.md. */
 registerWebhookListenerRoutes(http);
 
 /** The management API's tokens and changesets, and the GraphQL Management API; see docs/MANAGEMENT-API.md. */
@@ -782,7 +782,7 @@ registerManagementRoutes(http);
 /** Unsubscribe and address confirmation links in emails; see docs/NOTIFICATIONS.md. */
 registerEmailRoutes(http);
 
-/** Translation files for `tessera translations`; see docs/TRANSLATION-FILES.md. */
+/** Translation files for `zelto translations`; see docs/TRANSLATION-FILES.md. */
 registerTranslationRoutes(http);
 
 export default http;

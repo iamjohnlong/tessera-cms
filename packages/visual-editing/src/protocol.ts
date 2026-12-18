@@ -12,8 +12,8 @@
  */
 
 export const PROTOCOL_VERSION = 1;
-export const PREVIEW_SOURCE = "tessera-preview";
-export const STUDIO_SOURCE = "tessera-studio";
+export const PREVIEW_SOURCE = "zelto-preview";
+export const STUDIO_SOURCE = "zelto-studio";
 
 /** A field of an entry, as the bridge names it. */
 export interface FieldTarget {

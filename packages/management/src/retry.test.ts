@@ -18,7 +18,7 @@ function clientWith(replies: Response[], retry?: RetryOptions | false) {
   });
   const client = new ManagementClient({
     url: "https://demo.convex.site",
-    token: "tsr_ci",
+    token: "zlt_ci",
     fetch,
     ...(retry === undefined ? {} : { retry }),
   });
@@ -34,7 +34,7 @@ afterEach(() => {
 
 describe("retrying rate-limited calls", () => {
   it("waits Retry-After seconds, then sends the same request again", async () => {
-    const { client, fetch } = clientWith([limited("2"), ok({ token: "tsr_new", apiToken: {} })]);
+    const { client, fetch } = clientWith([limited("2"), ok({ token: "zlt_new", apiToken: {} })]);
     const created = client.tokens.create({
       name: "Site",
       permissions: ["content:read"],
@@ -43,7 +43,7 @@ describe("retrying rate-limited calls", () => {
     await vi.advanceTimersByTimeAsync(1999);
     expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect((await created).token).toBe("tsr_new");
+    expect((await created).token).toBe("zlt_new");
     expect(fetch).toHaveBeenCalledTimes(2);
     // A POST too: the limiter refuses before the route runs, so nothing was created.
     const [first, second] = fetch.mock.calls;

@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Button, Icon, SelectField, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -11,6 +9,8 @@ import {
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Button, Icon, SelectField, Skeleton } from "@zelto/ui";
 import { createSignal, Loading, onCleanup, Show } from "solid-js";
 import { AiLimitNotice } from "~/components/usage/AiLimitNotice";
 import { t } from "~/i18n";

@@ -140,7 +140,7 @@ describe("MCP OAuth", () => {
     );
     const forged = await t.fetch("/mcp", {
       method: "POST",
-      headers: { Authorization: "Bearer tsr_not-a-real-token-at-all-xxxxxxxxxxxxxxxx" },
+      headers: { Authorization: "Bearer zlt_not-a-real-token-at-all-xxxxxxxxxxxxxxxx" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(forged.status).toBe(401);

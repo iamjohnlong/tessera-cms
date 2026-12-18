@@ -1,8 +1,6 @@
 import { Portal } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Button, Icon, IconButton, type IconName, Kbd } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -13,6 +11,8 @@ import {
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Button, Icon, IconButton, type IconName, Kbd } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import {
   createEffect,

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/solid-router";
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import { Button, Icon } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
+import { Button, Icon } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

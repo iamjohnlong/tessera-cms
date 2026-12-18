@@ -1,4 +1,4 @@
-import type { ContentRule, FieldAccess } from "@tessera-cms/core";
+import type { ContentRule, FieldAccess } from "@zelto/core";
 import { call, type Remote } from "./http";
 
 /** Settings sections config as code manages, in the order changes are applied. */
@@ -110,7 +110,7 @@ type RoleFields = Omit<RemoteRole, "contentRules" | "fieldAccess"> & {
 type WebhookFields = Omit<RemoteWebhook, "id" | "secretSha256"> & { secret?: string };
 type WorkflowFields = Omit<RemoteWorkflow, "id">;
 
-/** One change `tessera apply` sends; the server runs them in order, all or nothing. */
+/** One change `zelto apply` sends; the server runs them in order, all or nothing. */
 export type SettingsChange =
   | { section: "locales"; action: "set"; defaultLocale: string; locales: RemoteLocale[] }
   | ({ section: "stages"; action: "create" | "update" } & Omit<RemoteStage, "system">)

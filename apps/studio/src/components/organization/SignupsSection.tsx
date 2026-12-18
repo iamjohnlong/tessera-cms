@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Card, Skeleton } from "@tessera-cms/ui";
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/solid/radio";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Card, Skeleton } from "@zelto/ui";
 import { createSignal, For, Loading } from "solid-js";
 import { SettingsSection } from "~/components/settings/parts";
 import { t } from "~/i18n";

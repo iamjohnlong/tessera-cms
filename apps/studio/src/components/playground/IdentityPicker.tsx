@@ -1,5 +1,12 @@
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import { PERMISSION_INFO, type Permission } from "@tessera-cms/core";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/solid/segmented-control";
+import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
+import { PERMISSION_INFO, type Permission } from "@zelto/core";
 import {
   Badge,
   Button,
@@ -8,14 +15,7 @@ import {
   PasswordField,
   relativeTime,
   SelectField,
-} from "@tessera-cms/ui";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/solid/segmented-control";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";
@@ -100,7 +100,7 @@ interface TokenViewer {
   };
 }
 
-const secretsKey = (projectId: string) => `tessera:playground:${projectId}:tokens`;
+const secretsKey = (projectId: string) => `zelto:playground:${projectId}:tokens`;
 
 /** Secrets of temporary tokens created in this tab, by token id; gone when the tab closes. */
 function knownSecrets(projectId: string): Record<string, string> {

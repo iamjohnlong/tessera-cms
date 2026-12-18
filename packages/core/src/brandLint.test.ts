@@ -65,16 +65,14 @@ describe("structured checks", () => {
   });
 
   it("wants headings in sentence case, keeping proper nouns and acronyms", () => {
-    const brand = kit({ ...checks({ sentenceCaseHeadings: true }), properNouns: ["Tessera"] });
+    const brand = kit({ ...checks({ sentenceCaseHeadings: true }), properNouns: ["Zelto"] });
     const linter = createBrandLinter(brand, "en");
-    expect(
-      linter.text("Getting Started With Tessera and the API", { heading: true }),
-    ).toMatchObject([
+    expect(linter.text("Getting Started With Zelto and the API", { heading: true })).toMatchObject([
       {
         rule: "headingCase",
         from: 0,
-        to: 40,
-        suggestion: "Getting started with Tessera and the API",
+        to: 38,
+        suggestion: "Getting started with Zelto and the API",
       },
     ]);
     expect(linter.text("Release notes: What changed", { heading: true })).toEqual([]);

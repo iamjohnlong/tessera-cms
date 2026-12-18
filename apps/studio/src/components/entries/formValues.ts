@@ -5,7 +5,7 @@ import {
   type ModelDef,
   newId,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";
 

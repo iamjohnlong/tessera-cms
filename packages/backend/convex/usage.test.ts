@@ -225,7 +225,7 @@ describe("usage dashboard", () => {
     await graphql();
     await graphql();
     await owner.mutation(api.usage.countLive, { token });
-    await owner.mutation(api.usage.countLive, { token: "tsr_not-a-real-token-at-all" });
+    await owner.mutation(api.usage.countLive, { token: "zlt_not-a-real-token-at-all" });
     await suggest();
     const usage = await owner.query(api.usage.overview, { projectId, days: 7 });
     expect(usage.days).toHaveLength(7);

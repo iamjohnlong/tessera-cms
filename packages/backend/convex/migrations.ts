@@ -15,7 +15,7 @@ import {
 import { migrationCountsV } from "./lib/migrationsSchema";
 
 /**
- * The management API's migration endpoints, for `tessera migrate` (lib/configHttp.ts): the
+ * The management API's migration endpoints, for `zelto migrate` (lib/configHttp.ts): the
  * migrations recorded in the token's environment, starting, checkpointing and finishing a run,
  * reading a model's entries a page at a time and writing a batch of changes. Reading needs
  * content:read; running a migration content:update (plus content:create to create entries and

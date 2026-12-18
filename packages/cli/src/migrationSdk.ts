@@ -1,5 +1,5 @@
 /**
- * Content migrations (`tessera migrate <file>`): a TypeScript module that default-exports
+ * Content migrations (`zelto migrate <file>`): a TypeScript module that default-exports
  * `defineMigration(...)`. Either a transform over one model's entries:
  *
  * ```ts

@@ -7,8 +7,8 @@ import { migrationCountsV } from "./migrationsSchema";
 import { bodyOf, handler, type Run } from "./transferHttp";
 
 /**
- * The management API's config-as-code and migration endpoints, for `tessera pull/plan/apply`
- * (settings) and `tessera migrate`. Like every management call they take an API token as
+ * The management API's config-as-code and migration endpoints, for `zelto pull/plan/apply`
+ * (settings) and `zelto migrate`. Like every management call they take an API token as
  * `Authorization: Bearer <token>` and answer errors as `{ error: { code, message, details? } }`.
  */
 export function registerConfigRoutes(http: HttpRouter): void {

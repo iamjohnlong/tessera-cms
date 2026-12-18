@@ -5,7 +5,7 @@ import type { SsoIdentity, tokenAuthMethodV } from "./ssoSchema";
 /**
  * The OpenID Connect relying party behind enterprise SSO (docs/SSO.md): discovery, the
  * authorization code exchange with PKCE, and id_token validation against the issuer's JWKS.
- * Convex Auth 2.1.0 has no public generic OIDC method, so Tessera speaks the protocol itself
+ * Convex Auth 2.1.0 has no public generic OIDC method, so Zelto speaks the protocol itself
  * and hands the verified identity to Convex Auth's session core (lib/sso.ts).
  */
 

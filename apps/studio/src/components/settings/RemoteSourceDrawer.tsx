@@ -1,6 +1,17 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
-import type { RemoteRequest } from "@tessera-cms/core";
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+} from "@ui-sdk/solid/drawer";
+import { Input } from "@ui-sdk/solid/input";
+import { PasswordInput, PasswordInputControl } from "@ui-sdk/solid/password-input";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexAction, useConvexMutation } from "@zelto/convex-solid";
+import type { RemoteRequest } from "@zelto/core";
 import {
   Badge,
   Button,
@@ -13,18 +24,7 @@ import {
   SelectField,
   SwitchField,
   TextField,
-} from "@tessera-cms/ui";
-import {
-  Drawer,
-  DrawerBackdrop,
-  DrawerClose,
-  DrawerContent,
-  DrawerTitle,
-} from "@ui-sdk/solid/drawer";
-import { Input } from "@ui-sdk/solid/input";
-import { PasswordInput, PasswordInputControl } from "@ui-sdk/solid/password-input";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show, snapshot } from "solid-js";
 import {
@@ -481,7 +481,7 @@ function SecretsGroup(props: { details: Details }) {
     >
       <Show when={!props.details.canSealSecrets}>
         <p class="m-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          {t("remoteSourceDrawer.setTesseraEncryptionKeyOnThe")}
+          {t("remoteSourceDrawer.setZeltoEncryptionKeyOnThe")}
         </p>
       </Show>
       <Show when={props.details.secrets.length > 0}>

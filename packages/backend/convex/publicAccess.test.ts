@@ -95,7 +95,7 @@ describe("public Content API access", () => {
     ).toBe(200);
     const byHeader = await t.fetch("/graphql", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Tessera-Project": "demo" },
+      headers: { "Content-Type": "application/json", "X-Zelto-Project": "demo" },
       body: JSON.stringify({ query: "{ posts { title } }" }),
     });
     expect(byHeader.status).toBe(200);

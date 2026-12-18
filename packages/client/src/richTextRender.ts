@@ -3,7 +3,7 @@ import {
   componentItemOf,
   isSafeLinkHref,
   type RichTextNode,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 
 /**
  * The framework-neutral half of the React and Solid `RichText` components (docs/RICH-TEXT.md):

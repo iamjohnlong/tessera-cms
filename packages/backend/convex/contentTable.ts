@@ -5,7 +5,7 @@ import {
   tableFilterV,
   tableSortV,
   viewConfigProblems,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";

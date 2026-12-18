@@ -1,6 +1,6 @@
 # Notifications and email
 
-Tessera notifies people in the Studio's bell (live) and, when the deployment can send email, by email. Invitations to a project can be emailed too.
+Zelto notifies people in the Studio's bell (live) and, when the deployment can send email, by email. Invitations to a project can be emailed too.
 
 ## What people are notified of
 
@@ -25,7 +25,7 @@ Tessera notifies people in the Studio's bell (live) and, when the deployment can
 
 By default every kind is emailed except completed tasks. Turning on the **daily digest** collects the emails into one a day, sent at 08:00 UTC; the bell is unchanged.
 
-Emails go to the verified email address of one of your sign-in methods (OAuth, magic link, SSO). To use another address, add it on the Account page: Tessera emails it a confirmation link, and nothing else goes there until the link's button is pressed (the link works for 3 days).
+Emails go to the verified email address of one of your sign-in methods (OAuth, magic link, SSO). To use another address, add it on the Account page: Zelto emails it a confirmation link, and nothing else goes there until the link's button is pressed (the link works for 3 days).
 
 ## Batching
 
@@ -38,7 +38,7 @@ Every notification email has, in its footer and in the `List-Unsubscribe` header
 - turn that kind's emails off (it stays in the bell);
 - turn all notification emails off, the digest included.
 
-The links are signed with a secret of the install (`TESSERA_EMAIL_SECRET`, or one generated and kept in the database) and don't expire. Opening one shows what it does with a button; only the button (a POST) changes anything, so mail scanners that open links don't unsubscribe anyone. People can turn emails back on in their notification settings.
+The links are signed with a secret of the install (`ZELTO_EMAIL_SECRET`, or one generated and kept in the database) and don't expire. Opening one shows what it does with a button; only the button (a POST) changes anything, so mail scanners that open links don't unsubscribe anyone. People can turn emails back on in their notification settings.
 
 ## Invitations
 
@@ -52,27 +52,27 @@ Email is off until the deployment has a transport and a From address. Set these 
 
 | Variable                                    | Meaning                                                                                                                                                                                                    |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EMAIL_FROM`                                | The From address, e.g. `Tessera <notifications@example.com>`. `AUTH_EMAIL_FROM` is used when it's unset.                                                                                                   |
+| `EMAIL_FROM`                                | The From address, e.g. `Zelto <notifications@example.com>`. `AUTH_EMAIL_FROM` is used when it's unset.                                                                                                     |
 | `RESEND_API_KEY`                            | Sends through [Resend](https://resend.com) (the Convex Resend component: queued, batched and retried). `AUTH_RESEND_KEY`, the magic-link key, is used when it's unset. Verify the From domain with Resend. |
 | `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET` | Instead of Resend: each email is POSTed to this URL, for a relay of your own (SMTP, SES, Postmark…).                                                                                                       |
 | `SITE_URL`                                  | The Studio's URL, which links in emails lead to.                                                                                                                                                           |
-| `TESSERA_EMAIL_SECRET`                      | Optional: 32+ characters to sign unsubscribe and confirmation links. Generated when unset.                                                                                                                 |
+| `ZELTO_EMAIL_SECRET`                        | Optional: 32+ characters to sign unsubscribe and confirmation links. Generated when unset.                                                                                                                 |
 | `RESEND_TEST_MODE`                          | `true` sends only to Resend's test addresses (`delivered@resend.dev`), for trying it out.                                                                                                                  |
 
 Resend wins when both transports are configured.
 
 ### The webhook transport
 
-Tessera has no SMTP client: Convex functions can't open SMTP connections. Self-hosters who'd rather not use Resend run a small relay and point `EMAIL_WEBHOOK_URL` at it. Each email is one request:
+Zelto has no SMTP client: Convex functions can't open SMTP connections. Self-hosters who'd rather not use Resend run a small relay and point `EMAIL_WEBHOOK_URL` at it. Each email is one request:
 
 ```http
 POST <EMAIL_WEBHOOK_URL>
 Content-Type: application/json
-Tessera-Signature: t=1765360800,v1=<hex HMAC-SHA256>
+Zelto-Signature: t=1765360800,v1=<hex HMAC-SHA256>
 
 {
   "type": "email.send",
-  "from": "Tessera <notifications@example.com>",
+  "from": "Zelto <notifications@example.com>",
   "to": "editor@example.com",
   "subject": "owner mentioned you",
   "html": "<!doctype html>…",
@@ -81,10 +81,10 @@ Tessera-Signature: t=1765360800,v1=<hex HMAC-SHA256>
 }
 ```
 
-With `EMAIL_WEBHOOK_SECRET` set, the request is signed like Tessera's [webhooks](./WEBHOOKS.md); check it with `verifyWebhook` from `@tessera-cms/core`. Answer with any 2xx. Other answers and network errors are retried 4 times, after 30 s, 1, 2 and 4 minutes. A relay to SMTP with Nodemailer:
+With `EMAIL_WEBHOOK_SECRET` set, the request is signed like Zelto's [webhooks](./WEBHOOKS.md); check it with `verifyWebhook` from `@zelto/core`. Answer with any 2xx. Other answers and network errors are retried 4 times, after 30 s, 1, 2 and 4 minutes. A relay to SMTP with Nodemailer:
 
 ```ts
-import { verifyWebhook } from "@tessera-cms/core";
+import { verifyWebhook } from "@zelto/core";
 import { createServer } from "node:http";
 import nodemailer from "nodemailer";
 

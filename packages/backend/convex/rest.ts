@@ -1,4 +1,4 @@
-import type { ModelDef, Permission } from "@tessera-cms/core";
+import type { ModelDef, Permission } from "@zelto/core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -215,7 +215,7 @@ const paramsV = v.record(v.string(), v.string());
 
 /**
  * The read options of a request: stage, locales, select and populate. `headerLocales` is the
- * `tessera-locales` header (L10N-02), read when there's no `locale` parameter.
+ * `zelto-locales` header (L10N-02), read when there's no `locale` parameter.
  */
 function readOptions(caller: Reader, params: Record<string, string>, headerLocales?: string) {
   const { environment, token } = caller;
@@ -365,7 +365,7 @@ export const read = internalQuery({
     params: paramsV,
     ...environmentArg,
     ...audienceArg,
-    /** The `tessera-locales` header (L10N-02). */
+    /** The `zelto-locales` header (L10N-02). */
     locales: v.optional(v.string()),
     ...remoteArgs,
   },

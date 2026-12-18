@@ -1,9 +1,4 @@
-import {
-  type ApiData,
-  isComponentValue,
-  type ModelDef,
-  type SchemaSnapshot,
-} from "@tessera-cms/core";
+import { type ApiData, isComponentValue, type ModelDef, type SchemaSnapshot } from "@zelto/core";
 import { fail } from "./errors";
 
 /**

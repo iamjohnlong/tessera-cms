@@ -7,7 +7,7 @@ import {
 
 /**
  * The GraphQL types of geo queries on location fields (FT-11, lib/geo.ts, docs/GEO.md):
- * Hygraph's `LocationInput` (for `distance(from:)`), and Tessera's distance and area filters and
+ * Hygraph's `LocationInput` (for `distance(from:)`), and Zelto's distance and area filters and
  * distance order, which Hygraph doesn't have.
  */
 

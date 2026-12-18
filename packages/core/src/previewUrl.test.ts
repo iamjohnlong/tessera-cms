@@ -28,8 +28,8 @@ describe("resolvePreviewUrl", () => {
       resolvePreviewUrl("https://example.com/{slug}?q={title}&preview={token}&x={missing}", {
         slug: "hello-world",
         title: "Tom & Jerry/2",
-        token: "tsr_a-b_c",
+        token: "zlt_a-b_c",
       }),
-    ).toBe("https://example.com/hello-world?q=Tom%20%26%20Jerry%2F2&preview=tsr_a-b_c&x=");
+    ).toBe("https://example.com/hello-world?q=Tom%20%26%20Jerry%2F2&preview=zlt_a-b_c&x=");
   });
 });

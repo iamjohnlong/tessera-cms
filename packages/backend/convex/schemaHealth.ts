@@ -1,4 +1,4 @@
-import { lintSchema, type SchemaLintFinding } from "@tessera-cms/core";
+import { lintSchema, type SchemaLintFinding } from "@zelto/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
@@ -13,7 +13,7 @@ import { loadSnapshot } from "./lib/snapshot";
  * Schema health (MOD-17): the environment's schema linted (packages/core/src/schemaLint.ts),
  * with entry counts per model for the rules that depend on size. For the Studio's Schema health
  * panel, the Copilot's `lintSchema` tool and `GET /management/v1/schema/lint` (the CLI's
- * `tessera lint --live`). Fixes are ops the caller proposes as a draft changeset.
+ * `zelto lint --live`). Fixes are ops the caller proposes as a draft changeset.
  */
 
 /** Entries counted per model; enough to tell a large model (LARGE_MODEL_ENTRIES) apart. */

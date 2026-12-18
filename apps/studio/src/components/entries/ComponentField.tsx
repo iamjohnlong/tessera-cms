@@ -1,8 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera-cms/core";
-import { Badge, Button, Icon, IconButton, TextAreaField, TextField } from "@tessera-cms/ui";
 import {
   createDialogController,
   Dialog,
@@ -15,6 +12,9 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import type { FieldDef, ModelDef } from "@zelto/core";
+import { Badge, Button, Icon, IconButton, TextAreaField, TextField } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createMemo, createSignal, For, Loading, Show, useContext } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";

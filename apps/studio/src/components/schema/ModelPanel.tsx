@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/solid-router";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import {
   CODE_LANGUAGE_LABELS,
   type FieldDef,
@@ -8,17 +9,8 @@ import {
   newId,
   pluralize,
   toModelApiId,
-} from "@tessera-cms/core";
-import {
-  Badge,
-  Card,
-  EmptyState,
-  Icon,
-  SelectField,
-  SwitchField,
-  TextField,
-} from "@tessera-cms/ui";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
+} from "@zelto/core";
+import { Badge, Card, EmptyState, Icon, SelectField, SwitchField, TextField } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

@@ -155,7 +155,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error("usage: node scripts/dist-package.mjs <pkg> [--out <dir>]");
     process.exit(1);
   }
-  const out = resolve(values.out ?? mkdtempSync(join(tmpdir(), `tessera-${pkg}-`)));
+  const out = resolve(values.out ?? mkdtempSync(join(tmpdir(), `zelto-${pkg}-`)));
   const manifest = distPackage(pkg, out);
   console.log(`${manifest.name}@${manifest.version} → ${out}`);
 }

@@ -159,7 +159,7 @@ describe("row-level security", () => {
     await t.run(async (ctx) => {
       const wrapped = secured(ctx);
       expect(await wrapped.db.get(projectId)).toBeNull();
-      expect(await authenticateToken(wrapped, "tsr_not-a-real-token-at-all")).toBeNull();
+      expect(await authenticateToken(wrapped, "zlt_not-a-real-token-at-all")).toBeNull();
       expect(await wrapped.db.get(projectId)).toBeNull();
       expect((await authenticateToken(wrapped, token))?.projectId).toBe(projectId);
       expect(await leakyRead(ctx, otherProjectId)).toEqual({
@@ -186,7 +186,7 @@ describe("row-level security", () => {
     await owner.mutation(api.entries.create, { environmentId, modelApiId: "Post", data: {} });
     const feed = JSON.parse(await t.query(api.changes.feed, { token }));
     expect(feed.data.length).toBeGreaterThan(0);
-    expect(JSON.parse(await t.query(api.changes.feed, { token: "tsr_wrong-token-value" }))).toEqual(
+    expect(JSON.parse(await t.query(api.changes.feed, { token: "zlt_wrong-token-value" }))).toEqual(
       { error: { code: "UNAUTHENTICATED", message: "Invalid or expired API token" } },
     );
   });

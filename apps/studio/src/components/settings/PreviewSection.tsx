@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { checkPreviewTemplate, PREVIEW_PLACEHOLDERS } from "@tessera-cms/core";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { checkPreviewTemplate, PREVIEW_PLACEHOLDERS } from "@zelto/core";
 import {
   Card,
   EmptyState,
@@ -11,10 +14,7 @@ import {
   TextAreaField,
   TextField,
   tableClasses,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

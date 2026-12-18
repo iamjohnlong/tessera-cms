@@ -28,7 +28,7 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
 /**
  * Entry points of the GraphQL Content API. They share one executor:
  * - `execute` serves the HTTP endpoint (`/graphql`) for an API token;
- * - `live` is the same request as a Convex query, so `@tessera-cms/client` can subscribe to it and
+ * - `live` is the same request as a Convex query, so `@zelto/client` can subscribe to it and
  *   get a new result whenever the content it read changes;
  * - `executeMutation` serves the same endpoint for a mutation, as a Convex mutation; the
  *   request runs in `mutateAtomically`, so a failed mutation field saves nothing;
@@ -80,7 +80,7 @@ async function run(
     principal?: Principal;
     /** Content source maps the read asked for; token reads only (lib/stega.ts). */
     sourceMaps?: SourceMapRequest;
-    /** The `tessera-locales` request header as sent: comma-separated locale codes. */
+    /** The `zelto-locales` request header as sent: comma-separated locale codes. */
     locales?: string | undefined;
   },
   request: GraphQLRequest,
@@ -128,7 +128,7 @@ async function run(
     }
     variableValues = parsed === null ? undefined : Object.fromEntries(Object.entries(parsed));
   }
-  // `tessera-locales` (L10N-02): the locale chain of fields that don't pass `locales`.
+  // `zelto-locales` (L10N-02): the locale chain of fields that don't pass `locales`.
   const headerLocales =
     access.locales
       ?.split(",")
@@ -208,7 +208,7 @@ async function run(
   const status = result.data === undefined && result.errors ? 400 : 200;
   const body = JSON.stringify(
     sourceMaps?.map
-      ? { ...result, extensions: { ...result.extensions, tesseraSourceMap: sourceMaps.map } }
+      ? { ...result, extensions: { ...result.extensions, zeltoSourceMap: sourceMaps.map } }
       : result,
   );
   // Errors (remote ones included) may be passing: such a response is never stored.
@@ -259,7 +259,7 @@ export const execute = internalQuery({
     ...requestArgs,
     ...remoteArgs,
     ...sourceMapArgs,
-    /** The `tessera-locales` header (L10N-02). */
+    /** The `zelto-locales` header (L10N-02). */
     locales: v.optional(v.string()),
   },
   returns: v.object({
@@ -444,7 +444,7 @@ export const studio = query({
     environmentId: v.id("environments"),
     ...requestArgs,
     ...sourceMapArgs,
-    /** The locale chain of reads that don't pass `locales`, like the `tessera-locales` header. */
+    /** The locale chain of reads that don't pass `locales`, like the `zelto-locales` header. */
     locales: v.optional(v.string()),
   },
   returns: v.string(),

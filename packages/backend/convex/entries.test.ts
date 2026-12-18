@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 import {

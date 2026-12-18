@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import { Skeleton } from "@tessera-cms/ui";
+import { Skeleton } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { dateFormatter, formatDate, t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

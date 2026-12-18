@@ -4,7 +4,7 @@ import {
   type WebhookEvent,
   type WebhookSource,
   WebhookTemplateError,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -88,7 +88,7 @@ function matches(
   source: WebhookSource,
 ): boolean {
   if (!webhook.enabled || !webhook.events.includes(input.event)) return false;
-  // An ended `tessera listen` session waits for its clean-up; it gets nothing more.
+  // An ended `zelto listen` session waits for its clean-up; it gets nothing more.
   if (webhook.listener && webhook.listener.expiresAt <= Date.now()) return false;
   if (webhook.sources && webhook.sources.length > 0 && !webhook.sources.includes(source)) {
     return false;
@@ -141,7 +141,7 @@ export function webhookBody(
 }
 
 /**
- * Queues a delivery of `body` to a webhook and schedules its first attempt. `tessera listen`
+ * Queues a delivery of `body` to a webhook and schedules its first attempt. `zelto listen`
  * sessions fetch theirs (webhookListeners.ts) instead of being sent them.
  */
 export async function queueDelivery(

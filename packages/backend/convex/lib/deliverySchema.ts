@@ -38,9 +38,9 @@ export const deliveryTables = {
     staleWhileRevalidate: v.number(),
     /** Seconds after that it may still serve it when the origin fails. */
     staleIfError: v.number(),
-    /** Token reads may be cached by the Tessera edge Worker, keyed by the token's hash. */
+    /** Token reads may be cached by the Zelto edge Worker, keyed by the token's hash. */
     cacheTokenReads: v.boolean(),
-    /** The edge Worker's purge endpoint, e.g. `https://cdn.example.com/__tessera/purge`. */
+    /** The edge Worker's purge endpoint, e.g. `https://cdn.example.com/__zelto/purge`. */
     edgePurgeUrl: v.optional(v.string()),
     /** Its shared secret, sealed (lib/secrets.ts). */
     edgePurgeSecret: v.optional(v.string()),

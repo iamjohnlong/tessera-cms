@@ -9,11 +9,11 @@ import {
   referencePairs,
   resolveConfig,
   type SchemaConfig,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot, field } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
-import type { TesseraConfig } from "./config";
+import type { ZeltoConfig } from "./config";
 import { loadConfig } from "./load";
 import { generateTypes } from "./typegen";
 import { DEFAULT_SCALARS } from "./typegenOperations";
@@ -23,10 +23,10 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true })));
 });
 
-async function load(source: string): Promise<TesseraConfig & SchemaConfig> {
-  const folder = await mkdtemp(join(tmpdir(), "tessera-cli-"));
+async function load(source: string): Promise<ZeltoConfig & SchemaConfig> {
+  const folder = await mkdtemp(join(tmpdir(), "zelto-cli-"));
   folders.push(folder);
-  const path = join(folder, "tessera.config.ts");
+  const path = join(folder, "zelto.config.ts");
   await writeFile(path, source);
   const config = await loadConfig(path);
   if (!config.models) throw new Error("the config has no models");
@@ -86,7 +86,7 @@ describe("two-way references in schema as code", () => {
 
   it("typegen notes what an inverse field reads", () => {
     const { code } = generateTypes({
-      from: "tessera.config.ts",
+      from: "zelto.config.ts",
       snapshot: paired,
       documents: [],
       scalars: DEFAULT_SCALARS,

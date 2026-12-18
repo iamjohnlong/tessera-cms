@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Card, EmptyState, Icon, RelativeTime } from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Card, EmptyState, Icon, RelativeTime } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import {
   type Confirmation,

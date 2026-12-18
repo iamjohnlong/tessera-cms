@@ -1,4 +1,4 @@
-import { type AppSdk, connect, type JsonValue } from "@tessera-cms/app-sdk";
+import { type AppSdk, connect, type JsonValue } from "@zelto/app-sdk";
 import "./style.css";
 
 /**
@@ -18,7 +18,7 @@ export async function start(): Promise<AppSdk | null> {
     sdk.autoResize();
     return sdk;
   } catch {
-    mount(el("p", { class: "muted" }, "Open this page from the Tessera Studio."));
+    mount(el("p", { class: "muted" }, "Open this page from the Zelto Studio."));
     return null;
   }
 }

@@ -1,7 +1,7 @@
-# Tessera starter (TanStack Start + Solid)
+# Zelto starter (TanStack Start + Solid)
 
 A small site that reads the demo project's content over the GraphQL Content API with
-[`@tessera-cms/client`](../../packages/client): a home page built from page blocks, a blog with
+[`@zelto/client`](../../packages/client): a home page built from page blocks, a blog with
 category filters, post pages with rich text, events, and any other published page by slug. English
 and German, with German falling back to English.
 
@@ -10,10 +10,10 @@ query in the browser: publish in the Studio and the open page updates without a 
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
+1. Seed the demo content: `ZELTO_USERNAME=… ZELTO_PASSWORD=… pnpm --filter @zelto/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill in the deployment URL and the token.
-4. `pnpm dev` from the repository root (or `pnpm --filter @tessera-cms/example-starter dev`), then open
+4. `pnpm dev` from the repository root (or `pnpm --filter @zelto/example-starter dev`), then open
    http://localhost:3001.
 
 The token reaches the browser for live updates, so give it published-only access.
@@ -28,20 +28,20 @@ offers to leave preview mode, and links keep the parameter. Open an entry in the
 
 ## Typed queries
 
-The queries in `src/lib/queries.ts` are written with `graphql()` from `src/lib/tessera.gen.ts`,
-which [`tessera typegen`](../../docs/TYPEGEN.md) generates from the environment's schema (the
-settings are in `tessera.config.ts`). Each query is typed by its text, so loaders and
+The queries in `src/lib/queries.ts` are written with `graphql()` from `src/lib/zelto.gen.ts`,
+which [`zelto typegen`](../../docs/TYPEGEN.md) generates from the environment's schema (the
+settings are in `zelto.config.ts`). Each query is typed by its text, so loaders and
 `createLive` know their data and variables, and components take fragment types
 (`PostSummaryFragment`, `ImageFragment`). The generated file is committed; regenerate it after
 changing a query or the schema:
 
 ```sh
-pnpm --filter @tessera-cms/example-starter typegen        # writes src/lib/tessera.gen.ts
-pnpm --filter @tessera-cms/example-starter typegen:check  # exits with 1 when it's out of date
+pnpm --filter @zelto/example-starter typegen        # writes src/lib/zelto.gen.ts
+pnpm --filter @zelto/example-starter typegen:check  # exits with 1 when it's out of date
 ```
 
-Both read `TESSERA_URL` (the deployment's HTTP actions URL, e.g. `http://127.0.0.1:3211`) and
-`TESSERA_TOKEN` (a token that reads content; the site's own token will do) from the environment
+Both read `ZELTO_URL` (the deployment's HTTP actions URL, e.g. `http://127.0.0.1:3211`) and
+`ZELTO_TOKEN` (a token that reads content; the site's own token will do) from the environment
 or `.env.local`, and build the CLI first. A query typegen hasn't seen yet returns untyped data, so
 `pnpm typecheck` fails until you run it.
 
@@ -49,8 +49,8 @@ or `.env.local`, and build the CLI first. A query typegen hasn't seen yet return
 
 | File                        | What it does                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `src/lib/tessera.ts`        | The client, locale fallbacks, and `createLive` (loader data that follows a subscription) |
-| `src/lib/queries.ts`        | The GraphQL queries and fragments, typed by `src/lib/tessera.gen.ts` (`pnpm typegen`)    |
+| `src/lib/zelto.ts`          | The client, locale fallbacks, and `createLive` (loader data that follows a subscription) |
+| `src/lib/queries.ts`        | The GraphQL queries and fragments, typed by `src/lib/zelto.gen.ts` (`pnpm typegen`)      |
 | `src/components/Blocks.tsx` | Renders a page's modular blocks (Hero, Quote, Gallery, CallToAction)                     |
 | `src/components/Image.tsx`  | Every image: Vercel Image Optimization on Vercel, else imgproxy's `srcSet` or the file   |
 | `src/routes/`               | `/`, `/blog`, `/blog/$slug`, `/events`, `/$slug`                                         |

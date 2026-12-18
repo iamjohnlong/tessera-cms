@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { MultiSelectField, Skeleton } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { MultiSelectField, Skeleton } from "@zelto/ui";
 import { Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

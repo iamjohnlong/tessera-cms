@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Icon, IconButton, SwitchField, TextField } from "@tessera-cms/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Icon, IconButton, SwitchField, TextField } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

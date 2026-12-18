@@ -1,10 +1,10 @@
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
+import { createHttpClient, type TypedDocument, ZeltoError } from "@zelto/client";
 import { cacheLife, cacheTag } from "next/cache";
 import { cookies, draftMode } from "next/headers";
 import { connection } from "next/server";
 import { type Locale, PREVIEW_COOKIE } from "./site";
 
-function env(name: "TESSERA_URL" | "TESSERA_TOKEN"): string {
+function env(name: "ZELTO_URL" | "ZELTO_TOKEN"): string {
   const value = process.env[name];
   if (!value) throw new Error(`Set ${name} in examples/starter-next/.env.local`);
   return value;
@@ -12,14 +12,14 @@ function env(name: "TESSERA_URL" | "TESSERA_TOKEN"): string {
 
 /**
  * A published read, kept in Next's cache under the surrogate keys of the content it read
- * (`entry:<id>`, `m:<modelId>`, docs/CACHING.md). The Tessera webhook names the same keys in
+ * (`entry:<id>`, `m:<modelId>`, docs/CACHING.md). The Zelto webhook names the same keys in
  * `cacheTags`, and `/api/revalidate` drops exactly those. Without the webhook, a copy is
  * refreshed after an hour (`cacheLife`).
  */
 async function cachedRead(query: string, variables: object): Promise<unknown> {
   "use cache";
   cacheLife("hours");
-  const client = createHttpClient({ url: env("TESSERA_URL"), token: env("TESSERA_TOKEN") });
+  const client = createHttpClient({ url: env("ZELTO_URL"), token: env("ZELTO_TOKEN") });
   const result = await client.query(query, { ...variables });
   // `cacheTag` takes 128 tags; the project's, environment's and models' keys come first.
   cacheTag(...result.cacheTags.slice(0, 128));
@@ -41,13 +41,13 @@ export async function read<TResult, TVariables extends object>(
   document: TypedDocument<TResult, TVariables>,
   variables: TVariables,
 ): Promise<TResult> {
-  // Rendered per request, so `next build` doesn't need to reach Tessera. Remove this line to
+  // Rendered per request, so `next build` doesn't need to reach Zelto. Remove this line to
   // prerender pages at build time once it can.
   await connection();
   const preview = await previewToken();
   if (preview) {
     const client = createHttpClient({
-      url: env("TESSERA_URL"),
+      url: env("ZELTO_URL"),
       token: preview,
       stega: true,
       fetchOptions: { cache: "no-store" },
@@ -56,7 +56,7 @@ export async function read<TResult, TVariables extends object>(
       return (await client.query(document, variables)).data;
     } catch (error) {
       // An expired preview link shows the published site.
-      if (!(error instanceof TesseraError) || error.code !== "UNAUTHENTICATED") throw error;
+      if (!(error instanceof ZeltoError) || error.code !== "UNAUTHENTICATED") throw error;
     }
   }
   // The document's types describe what the query returns.

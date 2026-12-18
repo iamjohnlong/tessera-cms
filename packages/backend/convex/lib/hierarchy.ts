@@ -5,7 +5,7 @@ import {
   MAX_INDEXED_STRING_LENGTH,
   type ModelDef,
   pathSegment,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";

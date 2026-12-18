@@ -14,12 +14,12 @@ import { vi } from "vitest";
 
 /**
  * An in-memory S3 bucket for tests of R2 storage (lib/assetStorage.ts): the R2 component's and
- * Tessera's S3 commands go to `S3Client.prototype.send`, and presigned URLs (GET with Range,
+ * Zelto's S3 commands go to `S3Client.prototype.send`, and presigned URLs (GET with Range,
  * PUT of objects and parts) to `fetch`. Both are stubbed; other fetches go through.
  */
 
 export const FAKE_R2_ENV = {
-  R2_BUCKET: "tessera-test",
+  R2_BUCKET: "zelto-test",
   R2_ENDPOINT: "http://127.0.0.1:9000",
   R2_ACCESS_KEY_ID: "test-key",
   R2_SECRET_ACCESS_KEY: "test-secret",

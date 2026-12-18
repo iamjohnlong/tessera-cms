@@ -58,7 +58,7 @@ describe("MCP server", () => {
     });
     expect(init.result).toMatchObject({
       protocolVersion: "2025-06-18",
-      serverInfo: { name: "tessera" },
+      serverInfo: { name: "zelto" },
       capabilities: { tools: {} },
     });
     const notified = await t.fetch("/mcp", {

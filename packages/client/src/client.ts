@@ -1,7 +1,7 @@
 import { ConvexClient, ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 
-/** The `graphql:live` query of a Tessera deployment: one GraphQL request, as JSON text. */
+/** The `graphql:live` query of a Zelto deployment: one GraphQL request, as JSON text. */
 const live = makeFunctionReference<
   "query",
   {
@@ -36,12 +36,12 @@ export interface GraphQLErrorShape {
 }
 
 /** A request the API answered with errors. `data` holds whatever part of it did resolve. */
-export class TesseraError extends Error {
+export class ZeltoError extends Error {
   readonly errors: GraphQLErrorShape[];
   readonly data: unknown;
   constructor(errors: GraphQLErrorShape[], data: unknown) {
     super(errors.map((error) => error.message).join("\n") || "The request failed");
-    this.name = "TesseraError";
+    this.name = "ZeltoError";
     this.errors = errors;
     this.data = data;
   }
@@ -51,12 +51,12 @@ export class TesseraError extends Error {
   }
 }
 
-/** Turns a response body into data, or a TesseraError when it carries errors. */
+/** Turns a response body into data, or a ZeltoError when it carries errors. */
 export function parseResponse<TData>(body: string): TData {
   const result: { data?: TData | null; errors?: GraphQLErrorShape[] } = JSON.parse(body);
-  if (result.errors && result.errors.length > 0) throw new TesseraError(result.errors, result.data);
+  if (result.errors && result.errors.length > 0) throw new ZeltoError(result.errors, result.data);
   if (result.data === undefined || result.data === null) {
-    throw new TesseraError([{ message: "The response has no data" }], null);
+    throw new ZeltoError([{ message: "The response has no data" }], null);
   }
   return result.data;
 }
@@ -130,12 +130,12 @@ export async function* iterateChanges(
   }
 }
 
-/** Turns a `changes:feed` body into a page, or a TesseraError (e.g. CURSOR_EXPIRED). */
+/** Turns a `changes:feed` body into a page, or a ZeltoError (e.g. CURSOR_EXPIRED). */
 export function parseChangePage(body: string): ChangePage {
   const result: Partial<ChangePage> & { error?: { code: string; message: string } } =
     JSON.parse(body);
   if (result.error) {
-    throw new TesseraError(
+    throw new ZeltoError(
       [{ message: result.error.message, extensions: { code: result.error.code } }],
       null,
     );
@@ -143,14 +143,14 @@ export function parseChangePage(body: string): ChangePage {
   return { data: result.data ?? [], cursor: result.cursor ?? "", hasMore: result.hasMore ?? false };
 }
 
-export interface TesseraClientOptions {
+export interface ZeltoClientOptions {
   /** The deployment URL, e.g. `https://happy-otter-123.convex.cloud`. */
   url: string;
   /** An API token (Settings → API tokens in the Studio). */
   token: string;
   /**
    * Visual editing (docs/VISUAL-EDITING.md): text fields of draft reads carry stega, so
-   * `@tessera-cms/visual-editing` can link them to the Studio. Set it for preview tokens only;
+   * `@zelto/visual-editing` can link them to the Studio. Set it for preview tokens only;
    * published reads are never encoded.
    */
   stega?: boolean;
@@ -163,7 +163,7 @@ export interface Subscription {
 
 /**
  * A GraphQL document that carries its types, like the `graphql(…)` and `<Name>Document` exports
- * `tessera typegen` writes (docs/TYPEGEN.md): `__apiType` holds the result and variables types
+ * `zelto typegen` writes (docs/TYPEGEN.md): `__apiType` holds the result and variables types
  * (graphql-codegen's DocumentTypeDecoration, so its documents work too) and `toString()` the text.
  */
 export interface TypedDocument<TResult = unknown, TVariables = Variables> {
@@ -183,10 +183,10 @@ export type VariablesOf<TDocument> =
 export type VariablesArgument<TVariables> =
   Record<never, never> extends TVariables ? [variables?: TVariables] : [variables: TVariables];
 
-export interface TesseraClient {
-  /** Runs one query and resolves to its `data`; rejects with a TesseraError on errors. */
+export interface ZeltoClient {
+  /** Runs one query and resolves to its `data`; rejects with a ZeltoError on errors. */
   request<TData = unknown>(query: string, variables?: Variables): Promise<TData>;
-  /** Runs a typed document (`tessera typegen`): its result and variables types are checked. */
+  /** Runs a typed document (`zelto typegen`): its result and variables types are checked. */
   request<TResult, TVariables>(
     document: TypedDocument<TResult, TVariables>,
     ...variables: VariablesArgument<NoInfer<TVariables>>
@@ -199,15 +199,15 @@ export interface TesseraClient {
     query: string,
     variables: Variables | undefined,
     onData: (data: TData) => void,
-    onError?: (error: TesseraError) => void,
+    onError?: (error: ZeltoError) => void,
   ): Subscription;
-  /** Subscribes to a typed document (`tessera typegen`); `onData` gets its result type. */
+  /** Subscribes to a typed document (`zelto typegen`); `onData` gets its result type. */
   subscribe<TResult, TVariables>(
     document: TypedDocument<TResult, TVariables>,
     // `undefined` only when no variable is required; a union, so generic callers can pass theirs.
     variables: NoInfer<TVariables> | (Record<never, never> extends TVariables ? undefined : never),
     onData: (data: TResult) => void,
-    onError?: (error: TesseraError) => void,
+    onError?: (error: ZeltoError) => void,
   ): Subscription;
   /**
    * The change feed (created, updated, published, unpublished, deleted entries and assets) in
@@ -219,7 +219,7 @@ export interface TesseraClient {
   close(): Promise<void>;
 }
 
-export function createClient(options: TesseraClientOptions): TesseraClient {
+export function createClient(options: ZeltoClientOptions): ZeltoClient {
   const http = new ConvexHttpClient(options.url);
   let socket: ConvexClient | undefined;
   const args = (query: string | TypedDocument<unknown, never>, variables?: unknown) => ({
@@ -247,7 +247,7 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
       query: string | TypedDocument<unknown, never>,
       variables: unknown,
       onData: (data: TData) => void,
-      onError?: (error: TesseraError) => void,
+      onError?: (error: ZeltoError) => void,
     ) => {
       socket ??= new ConvexClient(options.url);
       report(socket);
@@ -258,11 +258,11 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
           try {
             onData(parseResponse<TData>(body));
           } catch (error) {
-            if (error instanceof TesseraError) onError?.(error);
+            if (error instanceof ZeltoError) onError?.(error);
             else throw error;
           }
         },
-        (error) => onError?.(new TesseraError([{ message: error.message }], null)),
+        (error) => onError?.(new ZeltoError([{ message: error.message }], null)),
       );
       return { unsubscribe };
     },
@@ -291,7 +291,7 @@ export function createClient(options: TesseraClientOptions): TesseraClient {
  * `refreshNuxtData()`, a reload). Browser only: it opens the client's WebSocket.
  */
 export function onContentChange(
-  client: Pick<TesseraClient, "subscribe">,
+  client: Pick<ZeltoClient, "subscribe">,
   query: string | TypedDocument<unknown, never>,
   variables: Variables | undefined,
   onChange: () => void,
@@ -323,7 +323,7 @@ export interface RestEntryJson {
 
 /**
  * The REST API's collections and their entry types at populate depth 0, 1 and 2: the
- * `RestCollections` type `tessera typegen` writes.
+ * `RestCollections` type `zelto typegen` writes.
  */
 export type RestSchema = { [collection: string]: readonly [unknown, unknown, unknown] };
 
@@ -380,7 +380,7 @@ export interface RestClient<S extends RestSchema = UntypedRestSchema> {
   ): Promise<S[C][D] | null>;
 }
 
-/** A REST client (docs/CONTENT-API.md#rest-api); errors reject as a TesseraError. */
+/** A REST client (docs/CONTENT-API.md#rest-api); errors reject as a ZeltoError. */
 export function createRestClient<S extends RestSchema = UntypedRestSchema>(
   options: RestClientOptions,
 ): RestClient<S> {
@@ -414,7 +414,7 @@ export function createRestClient<S extends RestSchema = UntypedRestSchema>(
       await response.json().catch(() => ({}));
     if (response.ok) return body;
     if (response.status === 404 && body.error?.code === "NOT_FOUND") return null;
-    throw new TesseraError(
+    throw new ZeltoError(
       [
         {
           message: body.error?.message ?? `The request failed (${response.status})`,
@@ -436,7 +436,7 @@ export function createRestClient<S extends RestSchema = UntypedRestSchema>(
         encodeURIComponent(collection),
         listOptions,
       );
-      if (!body) throw new TesseraError([{ message: `No collection "${collection}"` }], null);
+      if (!body) throw new ZeltoError([{ message: `No collection "${collection}"` }], null);
       return body;
     },
     get: async <C extends keyof S & string, D extends PopulateDepth = 0>(

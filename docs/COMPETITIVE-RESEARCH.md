@@ -71,7 +71,7 @@ GraphQL-native headless CMS with content federation.
 - Code-first TypeScript config that generates the admin UI, REST, GraphQL and the Local API.
 - Field-, row- and operation-level access functions; hooks everywhere.
 - Lexical editor; blocks; join fields; jobs queue; plugins (SEO, forms, redirects, multi-tenant, import/export, MCP).
-- **4.0 beta (Oct 2026):** a TanStack Start adapter, hierarchies, DAM upgrades, MCP on by default. **This makes Payload the closest OSS competitor on the TanStack stack.** Payload's admin is React; Tessera's Studio is Solid with ui-sdk.
+- **4.0 beta (Oct 2026):** a TanStack Start adapter, hierarchies, DAM upgrades, MCP on by default. **This makes Payload the closest OSS competitor on the TanStack stack.** Payload's admin is React; Zelto's Studio is Solid with ui-sdk.
 - Pain points: recurring access-control bypass fixes, Drizzle/Postgres integrity bugs, Next.js coupling.
 
 ## Strapi (MIT core + paid)
@@ -140,7 +140,7 @@ GraphQL-native headless CMS with content federation.
 - Proprietary rich-text and lock-in.
 - Recurring access-control bugs in open-source CMSs.
 
-**Tessera answers with:**
+**Zelto answers with:**
 
 - MIT licence with everything included.
 - Unlimited locales, stages and environments.

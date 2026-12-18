@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Card, RelativeTime, SwitchField } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Card, RelativeTime, SwitchField } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import { t, tDynamic } from "~/i18n";
 import { api } from "~/lib/convex";

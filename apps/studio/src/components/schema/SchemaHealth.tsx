@@ -1,13 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  lintSummary,
-  SCHEMA_LINT_RULES,
-  type SchemaLintFinding,
-  type SchemaLintSeverity,
-} from "@tessera-cms/core";
-import { Badge, Button, EmptyState, Icon, type IconName } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -23,6 +15,14 @@ import {
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  lintSummary,
+  SCHEMA_LINT_RULES,
+  type SchemaLintFinding,
+  type SchemaLintSeverity,
+} from "@zelto/core";
+import { Badge, Button, EmptyState, Icon, type IconName } from "@zelto/ui";
 import { createSignal, For, Loading, Show, snapshot } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

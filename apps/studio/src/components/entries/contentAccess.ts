@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { type FieldAccessLevel, isInverseField, type ModelDef } from "@tessera-cms/core";
+import { convexQuery } from "@zelto/convex-solid";
+import { type FieldAccessLevel, isInverseField, type ModelDef } from "@zelto/core";
 import { type Accessor, createContext, createMemo } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import { useWorkspace } from "~/lib/workspace";

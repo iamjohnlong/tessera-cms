@@ -7,7 +7,7 @@ import {
   mapLocalizedInner,
   mergeLocalized,
   toApi,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { v } from "convex/values";
 import { requirePermission } from "./lib/access";
 import { audit } from "./lib/audit";

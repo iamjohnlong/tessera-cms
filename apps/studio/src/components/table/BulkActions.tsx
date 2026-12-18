@@ -1,14 +1,3 @@
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera-cms/core";
-import {
-  Button,
-  Icon,
-  IconButton,
-  NumberField,
-  SelectField,
-  SwitchField,
-  TextField,
-} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -26,6 +15,17 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/solid/popover";
 import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
+import type { FieldDef, ModelDef } from "@zelto/core";
+import {
+  Button,
+  Icon,
+  IconButton,
+  NumberField,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "@zelto/ui";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, Match, Show, Switch } from "solid-js";
 import { RunAgentButton } from "~/components/agents/RunAgentDialog";

@@ -1,15 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import {
-  COMPONENT_EMBED_TYPES,
-  componentItemOf,
-  type FieldDef,
-  isDeepEqual,
-  isSafeLinkHref,
-  type ModelDef,
-} from "@tessera-cms/core";
-import { Button, Icon, TextField } from "@tessera-cms/ui";
 import { type AnyExtension, Editor, type JSONContent } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
@@ -26,6 +16,16 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
+import { convexQuery } from "@zelto/convex-solid";
+import {
+  COMPONENT_EMBED_TYPES,
+  componentItemOf,
+  type FieldDef,
+  isDeepEqual,
+  isSafeLinkHref,
+  type ModelDef,
+} from "@zelto/core";
+import { Button, Icon, TextField } from "@zelto/ui";
 import {
   createEffect,
   createSignal,

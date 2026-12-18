@@ -19,7 +19,7 @@ import {
   toStored,
   validateEntryData,
   withItemIds,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { recordEdit } from "./activity";

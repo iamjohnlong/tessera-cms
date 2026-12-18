@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Badge, Card, Icon, RelativeTime } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { Badge, Card, Icon, RelativeTime } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

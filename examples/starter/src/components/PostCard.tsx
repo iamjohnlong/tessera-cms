@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
-import type { PostSummaryFragment } from "~/lib/tessera.gen";
 import { useSourceAttributes } from "~/lib/visualEditing";
+import type { PostSummaryFragment } from "~/lib/zelto.gen";
 import { Image } from "./Image";
 
 export function PostCard(props: { post: PostSummaryFragment }) {

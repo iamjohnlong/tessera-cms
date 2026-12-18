@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Avatar, Badge, Card, EmptyState, Icon, RelativeTime, tableClasses } from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Avatar, Badge, Card, EmptyState, Icon, RelativeTime, tableClasses } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import {
   type Confirmation,
@@ -34,7 +34,7 @@ export function InstanceMembersSection() {
     <SettingsSection
       id="members"
       title={t("common.members")}
-      description={t("instanceMembersSection.everyoneWhoHasJoinedThisTessera")}
+      description={t("instanceMembersSection.everyoneWhoHasJoinedThisZelto")}
     >
       <Card flush>
         <Loading fallback={<RowsSkeleton rows={4} />}>

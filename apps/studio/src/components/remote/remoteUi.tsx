@@ -1,7 +1,7 @@
 import { json } from "@codemirror/lang-json";
 import type { JSX } from "@solidjs/web";
-import type { RemoteRequest } from "@tessera-cms/core";
-import { SelectField, TextField } from "@tessera-cms/ui";
+import type { RemoteRequest } from "@zelto/core";
+import { SelectField, TextField } from "@zelto/ui";
 import { graphqlLanguageSupport } from "cm6-graphql";
 import { For, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";

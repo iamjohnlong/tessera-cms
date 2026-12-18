@@ -1,14 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  FREEZE_ACTION_LABELS,
-  FREEZE_ACTIONS,
-  type FreezeAction,
-  freezeActive,
-  freezeBlocks,
-} from "@tessera-cms/core";
-import { Icon, TextAreaField } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -19,6 +10,15 @@ import {
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  FREEZE_ACTION_LABELS,
+  FREEZE_ACTIONS,
+  type FreezeAction,
+  freezeActive,
+  freezeBlocks,
+} from "@zelto/core";
+import { Icon, TextAreaField } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { type Accessor, createEffect, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { locale, t } from "~/i18n";

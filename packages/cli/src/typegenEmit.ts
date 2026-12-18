@@ -1,4 +1,4 @@
-/** What `tessera typegen` stops on: a message to print as is (paths with lines included). */
+/** What `zelto typegen` stops on: a message to print as is (paths with lines included). */
 export class TypegenError extends Error {
   override name = "TypegenError";
 }

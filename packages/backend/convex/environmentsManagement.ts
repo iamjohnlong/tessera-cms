@@ -17,7 +17,7 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
 
 /**
  * The management API's environment endpoints (lib/environmentsHttp.ts; docs/ENVIRONMENTS.md),
- * for `tessera env …`: list, clone, promote and roll back aliases, and diff schemas. A token
+ * for `zelto env …`: list, clone, promote and roll back aliases, and diff schemas. A token
  * acts on its project; environments are named by apiId or alias. Errors are thrown as
  * ConvexErrors and answered with the status their code implies.
  */

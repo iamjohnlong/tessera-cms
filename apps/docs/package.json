@@ -1,5 +1,5 @@
 {
-  "name": "@tessera-cms/docs",
+  "name": "@zelto/docs",
   "version": "0.0.0",
   "private": true,
   "description": "The documentation site: renders docs/*.md to a static site with search and llms.txt.",

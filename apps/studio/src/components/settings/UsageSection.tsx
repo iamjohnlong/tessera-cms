@@ -1,13 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvex } from "@tessera-cms/convex-solid";
-import { Button, Card, Icon, type IconName, Skeleton } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvex } from "@zelto/convex-solid";
+import { Button, Card, Icon, type IconName, Skeleton } from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { BarChart, type ChartSeries, LineChart } from "~/components/usage/Charts";
 import { locale, t } from "~/i18n";
@@ -359,7 +359,7 @@ function UsageCharts(props: { days: number }) {
 
             <Card
               title={t("usageSection.bandwidth")}
-              description={t("usageSection.assetFilesServedThroughTesserasAsset")}
+              description={t("usageSection.assetFilesServedThroughZeltosAsset")}
             >
               <Show
                 when={served() > 0}

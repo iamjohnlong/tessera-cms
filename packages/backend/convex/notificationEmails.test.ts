@@ -57,7 +57,7 @@ afterEach(() => {
 
 /** Email through the webhook transport. */
 function enableWebhookEmail() {
-  vi.stubEnv("EMAIL_FROM", "Tessera <notify@example.com>");
+  vi.stubEnv("EMAIL_FROM", "Zelto <notify@example.com>");
   vi.stubEnv("EMAIL_WEBHOOK_URL", WEBHOOK_URL);
 }
 
@@ -133,7 +133,7 @@ describe("notification emails", () => {
 
   it("send an invitation through Resend", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test");
-    vi.stubEnv("EMAIL_FROM", "Tessera <invites@example.com>");
+    vi.stubEnv("EMAIL_FROM", "Zelto <invites@example.com>");
     const { t, owner, projectId } = await setup();
     const editorRole = (await owner.query(api.roles.list, { projectId })).find(
       (role) => role.key === "editor",
@@ -151,7 +151,7 @@ describe("notification emails", () => {
     const [email] = sent;
     expect(email).toMatchObject({
       to: "new@example.com",
-      subject: "owner invited you to Demo on Tessera",
+      subject: "owner invited you to Demo on Zelto",
     });
     expect(email?.html).toContain(`http://localhost:3000/invite/${secret}`);
     expect(email?.text).toContain("as Editor");
@@ -231,7 +231,7 @@ describe("notification emails", () => {
     await t.mutation(internal.notificationEmails.sendDigests, {});
     await settle(t);
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.subject).toBe("Your Tessera digest: 2 notifications");
+    expect(sent[0]?.subject).toBe("Your Zelto digest: 2 notifications");
     expect(sent[0]?.text).toContain("for the digest");
     expect(sent[0]?.text).toContain("and this");
     // The queue is empty afterwards.
@@ -246,7 +246,7 @@ describe("notification emails", () => {
     await mention(await post("Hello"));
     await settle(t);
     const link = sent[0]?.headers?.[0]?.value.slice(1, -1) ?? "";
-    const path = link.replace("https://tessera-test.convex.site", "");
+    const path = link.replace("https://zelto-test.convex.site", "");
     expect(path).toMatch(/^\/email\/unsubscribe\?token=/);
 
     const page = await t.fetch(path, { method: "GET" });
@@ -280,7 +280,7 @@ describe("notification emails", () => {
     ).toBe("confirmationSent");
     await settle(t);
     expect(sent[0]?.to).toBe("work@example.com");
-    const link = /https:\/\/tessera-test\.convex\.site(\/email\/confirm\?token=[^\s]+)/.exec(
+    const link = /https:\/\/zelto-test\.convex\.site(\/email\/confirm\?token=[^\s]+)/.exec(
       sent[0]?.text ?? "",
     )?.[1];
     expect(link).toBeDefined();

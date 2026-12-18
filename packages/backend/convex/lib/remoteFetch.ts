@@ -4,7 +4,7 @@ import type { ActionCtx } from "../_generated/server";
 /**
  * Outbound requests to addresses someone typed (docs/SECURITY.md, "Outbound requests"): only
  * http(s); no private, loopback, link-local, carrier-grade NAT, unique-local, multicast or NAT64
- * addresses (unless `TESSERA_REMOTE_ALLOW_PRIVATE=1`, for local development); redirects followed
+ * addresses (unless `ZELTO_REMOTE_ALLOW_PRIVATE=1`, for local development); redirects followed
  * by hand and checked the same way; a timeout; and a cap on the response size.
  *
  * Host names are checked against the addresses they resolve to, and the connection goes to the
@@ -23,11 +23,11 @@ export class RemoteFetchError extends Error {
 }
 
 /** Whether private targets are allowed (local development against a mock server). */
-export const allowPrivateTargets = () => process.env.TESSERA_REMOTE_ALLOW_PRIVATE === "1";
+export const allowPrivateTargets = () => process.env.ZELTO_REMOTE_ALLOW_PRIVATE === "1";
 
-/** The largest response read, in bytes: `TESSERA_REMOTE_MAX_BYTES`, 1 MB by default. */
+/** The largest response read, in bytes: `ZELTO_REMOTE_MAX_BYTES`, 1 MB by default. */
 export function maxResponseBytes(): number {
-  const value = Number(process.env.TESSERA_REMOTE_MAX_BYTES ?? "");
+  const value = Number(process.env.ZELTO_REMOTE_MAX_BYTES ?? "");
   return Number.isInteger(value) && value > 0 ? value : 1_000_000;
 }
 
@@ -154,7 +154,7 @@ export function checkRemoteUrl(text: string): URL {
 export const refused = (reason: string) =>
   new RemoteFetchError(
     "REMOTE_URL_REFUSED",
-    `Refused: ${reason}. Set TESSERA_REMOTE_ALLOW_PRIVATE=1 on the deployment for local development`,
+    `Refused: ${reason}. Set ZELTO_REMOTE_ALLOW_PRIVATE=1 on the deployment for local development`,
   );
 
 export interface FetchedResponse {

@@ -1,6 +1,6 @@
 # Translation files, memory and connectors
 
-Tessera exchanges content with translation vendors as XLIFF or CSV files, remembers approved translations, and can translate with DeepL, Google Translate or your own service instead of the AI model. See [LOCALIZATION.md](./LOCALIZATION.md) for locales and translate-from-locale.
+Zelto exchanges content with translation vendors as XLIFF or CSV files, remembers approved translations, and can translate with DeepL, Google Translate or your own service instead of the AI model. See [LOCALIZATION.md](./LOCALIZATION.md) for locales and translate-from-locale.
 
 ## Exporting for translation
 
@@ -89,7 +89,7 @@ Machine connectors translate paragraph by paragraph with formatting as tags (Dee
 
 ### Webhook connectors
 
-Tessera POSTs JSON to the connector's URL, signed like webhooks (`Tessera-Signature: t=…,v1=…`, HMAC-SHA256 of `<t>.<body>` with the connector's secret; verify it with `verifyWebhook` from `@tessera-cms/core`, see [WEBHOOKS.md](./WEBHOOKS.md)):
+Zelto POSTs JSON to the connector's URL, signed like webhooks (`Zelto-Signature: t=…,v1=…`, HMAC-SHA256 of `<t>.<body>` with the connector's secret; verify it with `verifyWebhook` from `@zelto/core`, see [WEBHOOKS.md](./WEBHOOKS.md)):
 
 ```json
 {
@@ -103,20 +103,20 @@ Tessera POSTs JSON to the connector's URL, signed like webhooks (`Tessera-Signat
       "xml": "Read <pc id=\"1\">the docs</pc><ph id=\"2\"></ph>today"
     }
   ],
-  "doNotTranslate": ["Tessera"],
+  "doNotTranslate": ["Zelto"],
   "terms": [{ "term": "Pricing", "translation": "Preise" }]
 }
 ```
 
-Answer with HTTP 200 and `{ "translations": [{ "id": "body#s1", "text": "Lies {1}die Doku{/1}{2/}heute" }] }`, or with `xml` instead of `text`. Leave out segments you can't translate. The request times out after 30 seconds. The URL must be public; for local development set `TESSERA_REMOTE_ALLOW_PRIVATE=1` on the deployment.
+Answer with HTTP 200 and `{ "translations": [{ "id": "body#s1", "text": "Lies {1}die Doku{/1}{2/}heute" }] }`, or with `xml` instead of `text`. Leave out segments you can't translate. The request times out after 30 seconds. The URL must be public; for local development set `ZELTO_REMOTE_ALLOW_PRIVATE=1` on the deployment.
 
 ## CLI
 
 ```sh
-tessera translations export --from en --to de --model Post --format xliff2 --out post-de.xlf
-tessera translations export --from en --to fr --release <releaseId> --only-missing --out fr.csv --format csv
-tessera translations import post-de.xlf --dry-run
-tessera translations import post-de.xlf --apply-outdated --yes
+zelto translations export --from en --to de --model Post --format xliff2 --out post-de.xlf
+zelto translations export --from en --to fr --release <releaseId> --only-missing --out fr.csv --format csv
+zelto translations import post-de.xlf --dry-run
+zelto translations import post-de.xlf --apply-outdated --yes
 ```
 
 Selection: `--model <apiId>` (with `--view <id>`), `--entries <id,…>` or `--release <id>`. `--no-memory` skips pre-filling. Export needs a token with `content:read`, import `content:update`. The management API endpoints are `POST /management/v1/translations/export`, `/preview` and `/import`.

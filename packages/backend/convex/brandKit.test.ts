@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import { type BrandKit, EMPTY_BRAND_KIT } from "@tessera-cms/core";
+import { type BrandKit, EMPTY_BRAND_KIT } from "@zelto/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -190,7 +190,7 @@ describe("publishing", () => {
     return await owner.mutation(api.entries.create, {
       environmentId,
       modelApiId: "Post",
-      data: { title: "We utilize Tessera", body: "Login now!" },
+      data: { title: "We utilize Zelto", body: "Login now!" },
     });
   }
 
@@ -217,7 +217,7 @@ describe("publishing", () => {
     await owner.mutation(api.entries.update, {
       entryId,
       locale: "en",
-      data: { title: "We use Tessera" },
+      data: { title: "We use Zelto" },
     });
     await owner.mutation(api.entries.publish, { entryId });
   });

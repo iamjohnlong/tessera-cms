@@ -1,12 +1,12 @@
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
+import { createHttpClient, type TypedDocument, ZeltoError } from "@zelto/client";
 
 /** The deployment's HTTP actions URL and the site's API token: server only. */
-export function tesseraConfig(): { url: string; token: string } {
+export function zeltoConfig(): { url: string; token: string } {
   const config = useRuntimeConfig();
-  const url = config.tesseraUrl || process.env.TESSERA_URL;
-  const token = config.tesseraToken || process.env.TESSERA_TOKEN;
+  const url = config.zeltoUrl || process.env.ZELTO_URL;
+  const token = config.zeltoToken || process.env.ZELTO_TOKEN;
   if (!url || !token) {
-    throw new Error("Set TESSERA_URL and TESSERA_TOKEN in examples/starter-nuxt/.env.local");
+    throw new Error("Set ZELTO_URL and ZELTO_TOKEN in examples/starter-nuxt/.env.local");
   }
   return { url, token };
 }
@@ -21,14 +21,14 @@ export async function readContent<TResult, TVariables>(
   variables: TVariables,
   preview: string | null,
 ): Promise<TResult> {
-  const { url, token } = tesseraConfig();
+  const { url, token } = zeltoConfig();
   if (preview) {
     try {
       const drafts = createHttpClient({ url, token: preview, stega: true });
       return (await drafts.query(document, variables)).data;
     } catch (error) {
       // An expired preview link shows the published site.
-      if (!(error instanceof TesseraError) || error.code !== "UNAUTHENTICATED") throw error;
+      if (!(error instanceof ZeltoError) || error.code !== "UNAUTHENTICATED") throw error;
     }
   }
   return (await createHttpClient({ url, token }).query(document, variables)).data;

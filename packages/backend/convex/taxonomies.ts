@@ -6,7 +6,7 @@ import {
   newId,
   type SchemaSnapshot,
   TERM_WITHIN_PREFIX,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";

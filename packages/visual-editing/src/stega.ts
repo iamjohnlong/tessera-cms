@@ -1,7 +1,7 @@
 /**
  * Content source maps as stega: a string value carries, in invisible characters appended to it,
  * where it came from. The encoding is `@vercel/stega`'s, and the payload is the one Vercel's
- * Content Link reads, `{ origin, href }`: `href` opens the field in the Tessera Studio, and every
+ * Content Link reads, `{ origin, href }`: `href` opens the field in the Zelto Studio, and every
  * other detail (project, environment, model, entry, field path, locale) is read back from it.
  * See docs/VISUAL-EDITING.md.
  */
@@ -13,8 +13,8 @@ import {
   vercelStegaSplit,
 } from "@vercel/stega";
 
-/** The `origin` of Tessera's payloads, which tells them apart from other tools' stega. */
-export const STEGA_ORIGIN = "tessera";
+/** The `origin` of Zelto's payloads, which tells them apart from other tools' stega. */
+export const STEGA_ORIGIN = "zelto";
 
 /** Where a value on the page comes from. */
 export interface SourceRef {
@@ -108,7 +108,7 @@ export const hasStega = (text: string): boolean => {
   return VERCEL_STEGA_REGEX.test(text);
 };
 
-/** The Tessera sources encoded in `text`, in order; other tools' payloads are skipped. */
+/** The Zelto sources encoded in `text`, in order; other tools' payloads are skipped. */
 export function decodeSources(text: string): SourceRef[] {
   if (!hasStega(text)) return [];
   return vercelStegaDecodeAll<unknown>(text).flatMap((payload) => {

@@ -1,6 +1,6 @@
-import type { ResultOf } from "@tessera-cms/client";
-import { type ComponentProps, type EntryProps, RichText } from "@tessera-cms/client/react";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import type { ResultOf } from "@zelto/client";
+import { type ComponentProps, type EntryProps, RichText } from "@zelto/client/react";
+import { clean } from "@zelto/visual-editing/stega";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,7 +8,7 @@ import { CoverImage } from "~/components/CoverImage";
 import { Live } from "~/components/Live";
 import { POST } from "~/lib/queries";
 import { formatDate, localeOf, sourceAttributes } from "~/lib/site";
-import { localeChain, previewToken, read } from "~/lib/tessera";
+import { localeChain, previewToken, read } from "~/lib/zelto";
 
 type Props = PageProps<"/[locale]/blog/[slug]">;
 

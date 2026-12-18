@@ -1,5 +1,5 @@
-import { diffSchemas, EMPTY_SNAPSHOT } from "@tessera-cms/core";
-import type { BundleEntry, BundleTerm } from "@tessera-cms/importers";
+import { diffSchemas, EMPTY_SNAPSHOT } from "@zelto/core";
+import type { BundleEntry, BundleTerm } from "@zelto/importers";
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";

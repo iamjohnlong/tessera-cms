@@ -1,11 +1,11 @@
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { clean } from "@zelto/visual-editing/stega";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Blocks } from "~/components/Blocks";
 import { Live } from "~/components/Live";
 import { PAGE } from "~/lib/queries";
 import { localeOf } from "~/lib/site";
-import { localeChain, previewToken, read } from "~/lib/tessera";
+import { localeChain, previewToken, read } from "~/lib/zelto";
 
 type Props = PageProps<"/[locale]/[slug]">;
 

@@ -1,4 +1,4 @@
-import { csvCell } from "@tessera-cms/core";
+import { csvCell } from "@zelto/core";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -131,7 +131,7 @@ async function limitOn(
 }
 
 /**
- * Live SDK reads (`@tessera-cms/client` `subscribe` and `request`) run as Convex queries, which
+ * Live SDK reads (`@zelto/client` `subscribe` and `request`) run as Convex queries, which
  * can't write; the SDK reports each one here. An unknown token is ignored.
  */
 export const countLive = mutation({
@@ -155,7 +155,7 @@ export const recordBandwidth = internalMutation({
     exact: v.boolean(),
     /**
      * The client's address: the request is first taken from its asset bucket (per-IP limit,
-     * `TESSERA_RATE_LIMIT_ASSETS`), in this same mutation, so the limit adds no transaction.
+     * `ZELTO_RATE_LIMIT_ASSETS`), in this same mutation, so the limit adds no transaction.
      */
     ip: v.string(),
     perMinute: v.number(),

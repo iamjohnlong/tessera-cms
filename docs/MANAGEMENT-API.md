@@ -1,10 +1,10 @@
 # Management API
 
-The Management API changes a project's structure rather than its content: the schema and its changesets, locales, stages, custom roles, webhooks, workflows, preview URLs, API tokens, environments and aliases, and releases. It comes as REST (`/management/v1/*`) and GraphQL (`/management/graphql`), and both run the same functions, so they check the same permissions and answer the same error codes. The CLI (`tessera pull/plan/apply`, `tessera env`, …) and the [`@tessera-cms/management`](../packages/management/README.md) SDK use it. The SDK also writes content, through the [REST Content API](./CONTENT-API.md#rest-api).
+The Management API changes a project's structure rather than its content: the schema and its changesets, locales, stages, custom roles, webhooks, workflows, preview URLs, API tokens, environments and aliases, and releases. It comes as REST (`/management/v1/*`) and GraphQL (`/management/graphql`), and both run the same functions, so they check the same permissions and answer the same error codes. The CLI (`zelto pull/plan/apply`, `zelto env`, …) and the [`@zelto/management`](../packages/management/README.md) SDK use it. The SDK also writes content, through the [REST Content API](./CONTENT-API.md#rest-api).
 
 ## Tokens and permissions
 
-Every call sends an API token, created under **Settings → API tokens**, as `Authorization: Bearer tsr_…`. A token acts on its own environment (or the one its alias points at) and may do what its permissions allow:
+Every call sends an API token, created under **Settings → API tokens**, as `Authorization: Bearer zlt_…`. A token acts on its own environment (or the one its alias points at) and may do what its permissions allow:
 
 | To                                                                  | The token needs                     |
 | ------------------------------------------------------------------- | ----------------------------------- |
@@ -33,26 +33,26 @@ A token can be limited to IPv4 and IPv6 addresses and CIDR ranges (`203.0.113.0/
 
 Every HTTP entry point that takes a token checks the list before anything else runs: the GraphQL and REST Content APIs (and their schema and `llms.txt` downloads, persisted queries and the change feed), MCP, and the whole Management API. A request from elsewhere is refused with HTTP 403 and code `IP_NOT_ALLOWED`. IPv4 clients that the server sees as IPv4-mapped IPv6 (`::ffff:203.0.113.9`) match IPv4 ranges.
 
-- Live queries (`@tessera-cms/client` `subscribe`) run as Convex queries over a WebSocket, which can't see the client's address, so a restricted token can't subscribe: it gets `IP_NOT_ALLOWED`. Use the HTTP API, or a token without a list, for live reads.
+- Live queries (`@zelto/client` `subscribe`) run as Convex queries over a WebSocket, which can't see the client's address, so a restricted token can't subscribe: it gets `IP_NOT_ALLOWED`. Use the HTTP API, or a token without a list, for live reads.
 - The edge Worker never stores responses to restricted tokens, so a cached copy can't answer another address.
-- A `tessera listen` session is checked when it starts.
+- A `zelto listen` session is checked when it starts.
 
 ### Which address counts
 
 The deployment takes the client's address from, in order:
 
-| Setting (deployment environment variable) | The address                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TESSERA_PROXY_SECRET`                    | `X-Tessera-Client-IP`, but only from a request that also carries `X-Tessera-Proxy-Secret` with this secret. The [edge Worker](./CACHING.md#the-edge-worker) sends both when its `PROXY_SECRET` is the same value. Other requests fall through to the rows below.                                                  |
-| `TESSERA_CLIENT_IP_HEADER`                | That header's value (`CF-Connecting-IP`, `X-Real-IP`, …). Set it only when **every** request reaches the deployment through a proxy that overwrites the header: anyone who can reach the deployment directly can send their own.                                                                                  |
-| `TESSERA_TRUSTED_PROXY_HOPS` = n          | The n-th entry of `X-Forwarded-For` counted from the right: the address the outermost of your n proxies saw. Entries further left are whatever the client sent.                                                                                                                                                   |
-| (none of the above)                       | The address Convex reports for the request. On Convex Cloud that's the client. On a self-hosted backend it's the first `X-Forwarded-For` entry, which a client can forge, or the socket peer when the header is absent: behind a reverse proxy, set `TESSERA_TRUSTED_PROXY_HOPS` (nginx, Caddy, Traefik) instead. |
+| Setting (deployment environment variable) | The address                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZELTO_PROXY_SECRET`                      | `X-Zelto-Client-IP`, but only from a request that also carries `X-Zelto-Proxy-Secret` with this secret. The [edge Worker](./CACHING.md#the-edge-worker) sends both when its `PROXY_SECRET` is the same value. Other requests fall through to the rows below.                                                    |
+| `ZELTO_CLIENT_IP_HEADER`                  | That header's value (`CF-Connecting-IP`, `X-Real-IP`, …). Set it only when **every** request reaches the deployment through a proxy that overwrites the header: anyone who can reach the deployment directly can send their own.                                                                                |
+| `ZELTO_TRUSTED_PROXY_HOPS` = n            | The n-th entry of `X-Forwarded-For` counted from the right: the address the outermost of your n proxies saw. Entries further left are whatever the client sent.                                                                                                                                                 |
+| (none of the above)                       | The address Convex reports for the request. On Convex Cloud that's the client. On a self-hosted backend it's the first `X-Forwarded-For` entry, which a client can forge, or the socket peer when the header is absent: behind a reverse proxy, set `ZELTO_TRUSTED_PROXY_HOPS` (nginx, Caddy, Traefik) instead. |
 
 The same address keys the rate limit of requests without a token ([CONTENT-API.md](./CONTENT-API.md#limits)).
 
 ## Limits and usage
 
-Each token has its own Management API rate limit, separate from its Content API one: `TESSERA_RATE_LIMIT_MANAGEMENT` requests per minute (default `600`; `0` turns it off), a token bucket like the [Content API's](./CONTENT-API.md#limits). Past it, calls answer HTTP 429 `RATE_LIMITED` with `Retry-After`. Every admitted call refreshes the token's **Last used** (at most once a minute) and counts as **Management API** on the [usage dashboard](./USAGE.md). GraphQL requests are limited to `TESSERA_MAX_REQUEST_BYTES` like the Content API's.
+Each token has its own Management API rate limit, separate from its Content API one: `ZELTO_RATE_LIMIT_MANAGEMENT` requests per minute (default `600`; `0` turns it off), a token bucket like the [Content API's](./CONTENT-API.md#limits). Past it, calls answer HTTP 429 `RATE_LIMITED` with `Retry-After`. Every admitted call refreshes the token's **Last used** (at most once a minute) and counts as **Management API** on the [usage dashboard](./USAGE.md). GraphQL requests are limited to `ZELTO_MAX_REQUEST_BYTES` like the Content API's.
 
 The SDK (and so the CLI) waits and retries a 429 by itself; see its [README](../packages/management/README.md#rate-limits).
 
@@ -134,7 +134,7 @@ mutation Setup(: [JSON!]!) {
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `viewer`, `schema`, `changesets(status)`                                         | The token, the schema at its version (`snapshot` as JSON, plus typed `models` and `enumerations`), the latest 50 changesets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `settings`, `tokens`                                                             | Each settings section with its hash; the environment's API tokens (never their secrets)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `environments`, `aliases`, `environmentClone(id)`, `schemaDiff(from, to)`        | As `tessera env` shows them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `environments`, `aliases`, `environmentClone(id)`, `schemaDiff(from, to)`        | As `zelto env` shows them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `releases`, `schedules`                                                          | As in [PUBLISHING.md](./PUBLISHING.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `applySchema(baseSchemaVersion, ops, title, confirmDestructive)`                 | Proposes and applies in one step, refused with `STALE_CHANGESET` when the schema moved past `baseSchemaVersion` and with `CONFIRMATION_REQUIRED` when it deletes or moves content without `confirmDestructive`                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `proposeChangeset`, `applyChangeset(id, confirmDestructive)`, `discardChangeset` | A draft to review in the Studio's **Schema → Proposed changes**, then applied or discarded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -170,23 +170,23 @@ Bodies and answers are JSON; errors are `{ "error": { "code", "message", "detail
 
 ## SDK
 
-[`@tessera-cms/management`](../packages/management/README.md) wraps both APIs with types, for scripts and CI:
+[`@zelto/management`](../packages/management/README.md) wraps both APIs with types, for scripts and CI:
 
 ```ts
-import { ManagementClient } from "@tessera-cms/management";
+import { ManagementClient } from "@zelto/management";
 
-const tessera = new ManagementClient({
-  url: process.env.TESSERA_URL!,
-  token: process.env.TESSERA_TOKEN!,
+const zelto = new ManagementClient({
+  url: process.env.ZELTO_URL!,
+  token: process.env.ZELTO_TOKEN!,
 });
-const { schemaVersion, snapshot } = await tessera.schema.get();
-const { token, apiToken } = await tessera.tokens.create({
+const { schemaVersion, snapshot } = await zelto.schema.get();
+const { token, apiToken } = await zelto.tokens.create({
   name: "Preview deploy",
   permissions: ["content:read"],
   stages: ["DRAFT", "PUBLISHED"],
   ipAllowlist: ["203.0.113.0/24"],
 });
-await tessera.tokens.revoke(apiToken.id);
+await zelto.tokens.revoke(apiToken.id);
 ```
 
-`schema.plan(config)` and `schema.applyConfig(config, { title?, confirmDestructive? })` take the models, enumerations and taxonomies of a [`tessera.config.ts`](./SCHEMA-AS-CODE.md) (named by apiId, defaults filled in) and diff them against the live schema the way `tessera plan` does. Unlike `tessera apply`, they never delete what the config leaves out: a script declares only what it adds or changes. `applyConfig` sends nothing when there is nothing to change.
+`schema.plan(config)` and `schema.applyConfig(config, { title?, confirmDestructive? })` take the models, enumerations and taxonomies of a [`zelto.config.ts`](./SCHEMA-AS-CODE.md) (named by apiId, defaults filled in) and diff them against the live schema the way `zelto plan` does. Unlike `zelto apply`, they never delete what the config leaves out: a script declares only what it adds or changes. `applyConfig` sends nothing when there is nothing to change.

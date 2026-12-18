@@ -1,5 +1,15 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+} from "@ui-sdk/solid/drawer";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, createPaginatedQuery, useConvexMutation } from "@zelto/convex-solid";
 import {
   WEBHOOK_EVENTS,
   WEBHOOK_PRESETS,
@@ -7,7 +17,7 @@ import {
   type WebhookEvent,
   type WebhookPreset,
   type WebhookSource,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   Badge,
   Button,
@@ -23,17 +33,7 @@ import {
   TextField,
   Toolbar,
   tableClasses,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import {
-  Drawer,
-  DrawerBackdrop,
-  DrawerClose,
-  DrawerContent,
-  DrawerTitle,
-} from "@ui-sdk/solid/drawer";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { CodeField } from "~/components/remote/remoteUi";
@@ -264,7 +264,7 @@ export function WebhooksSection() {
                                 <Show when={webhook.listener}>
                                   {(listener) => (
                                     <span
-                                      title={t("webhooksSection.aTesseraListenSessionItEnds", {
+                                      title={t("webhooksSection.aZeltoListenSessionItEnds", {
                                         date: new Date(listener().expiresAt).toLocaleTimeString(
                                           locale(),
                                         ),
@@ -532,7 +532,7 @@ function WebhookDrawer(props: { webhook?: Webhook }) {
         <TextField
           label="URL"
           type="url"
-          placeholder="https://example.com/hooks/tessera"
+          placeholder="https://example.com/hooks/zelto"
           value={form.values().url}
           error={form.errors().url}
           onValueChange={(value) => form.setValue("url", value)}

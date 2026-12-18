@@ -58,7 +58,7 @@ const span = (overrides: Partial<RequestSpan>): RequestSpan => ({
   attributes: { "http.request.method": "POST" },
   ...overrides,
 });
-const resource = { serviceName: "tessera", instance: "https://example.convex.cloud" };
+const resource = { serviceName: "zelto", instance: "https://example.convex.cloud" };
 
 describe("OTLP payloads", () => {
   it("builds an ExportTraceServiceRequest with SERVER spans and nanosecond strings", () => {
@@ -69,7 +69,7 @@ describe("OTLP payloads", () => {
     const [resourceSpans] = payload.resourceSpans;
     expect(resourceSpans?.resource.attributes).toContainEqual({
       key: "service.name",
-      value: { stringValue: "tessera" },
+      value: { stringValue: "zelto" },
     });
     const spans = resourceSpans?.scopeSpans[0]?.spans ?? [];
     expect(spans[0]).toMatchObject({
@@ -100,7 +100,7 @@ describe("OTLP payloads", () => {
     );
     const metrics = payload.resourceMetrics[0]?.scopeMetrics[0]?.metrics ?? [];
     const [requests, duration] = metrics;
-    expect(requests?.name).toBe("tessera.api.requests");
+    expect(requests?.name).toBe("zelto.api.requests");
     expect(requests?.sum).toMatchObject({ aggregationTemporality: 1, isMonotonic: true });
     const graphqlOk = duration?.histogram?.dataPoints.find((point) =>
       point.attributes.some(
@@ -318,8 +318,8 @@ describe("OpenTelemetry export", () => {
 
   it("buffers spans and sends them as OTLP traces and metrics in one flush", async () => {
     vi.useFakeTimers();
-    vi.stubEnv("TESSERA_OTEL_ENDPOINT", "https://otel.example.com/");
-    vi.stubEnv("TESSERA_OTEL_HEADERS", "x-api-key=secret%201");
+    vi.stubEnv("ZELTO_OTEL_ENDPOINT", "https://otel.example.com/");
+    vi.stubEnv("ZELTO_OTEL_HEADERS", "x-api-key=secret%201");
     const posts: { url: string; headers: Record<string, string>; body: unknown }[] = [];
     vi.stubGlobal(
       "fetch",

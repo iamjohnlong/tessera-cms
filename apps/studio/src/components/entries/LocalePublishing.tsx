@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Button, CheckboxControl, Skeleton, StatusBadge } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -9,6 +7,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { convexQuery } from "@zelto/convex-solid";
+import { Button, CheckboxControl, Skeleton, StatusBadge } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createEffect, createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";

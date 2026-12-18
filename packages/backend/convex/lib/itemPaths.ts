@@ -8,7 +8,7 @@ import {
   type ModelDef,
   type SchemaSnapshot,
   type StoredData,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 
 /**
  * Component items addressed by their stable ids (docs/LOCALIZATION.md, "Components"), for code

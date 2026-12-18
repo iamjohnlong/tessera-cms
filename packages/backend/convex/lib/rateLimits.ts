@@ -7,13 +7,13 @@ import type { ApiKind } from "./usageSchema";
 /**
  * Limits of the Content API (GraphQL, REST and MCP), read from the deployment's environment
  * variables on every request so a change applies without a deploy:
- * - `TESSERA_RATE_LIMIT_TOKEN`: requests per minute per API token (default 600);
- * - `TESSERA_RATE_LIMIT_PUBLIC`: requests per minute per client IP without a (valid) token
+ * - `ZELTO_RATE_LIMIT_TOKEN`: requests per minute per API token (default 600);
+ * - `ZELTO_RATE_LIMIT_PUBLIC`: requests per minute per client IP without a (valid) token
  *   (default 120); also each of `/email/*`, `/oauth/token` and `/oauth/revoke` per IP;
- * - `TESSERA_RATE_LIMIT_ASSETS`: asset file requests (`/assets/*`) per minute per IP (default 600);
- * - `TESSERA_MAX_REQUEST_BYTES`: the largest GraphQL request, body or query string (default 100 KB);
- * - `TESSERA_GRAPHQL_MAX_DEPTH`: how deeply a GraphQL query may nest fields (default 10);
- * - `TESSERA_RATE_LIMIT_MANAGEMENT`: Management API requests per minute per API token (default
+ * - `ZELTO_RATE_LIMIT_ASSETS`: asset file requests (`/assets/*`) per minute per IP (default 600);
+ * - `ZELTO_MAX_REQUEST_BYTES`: the largest GraphQL request, body or query string (default 100 KB);
+ * - `ZELTO_GRAPHQL_MAX_DEPTH`: how deeply a GraphQL query may nest fields (default 10);
+ * - `ZELTO_RATE_LIMIT_MANAGEMENT`: Management API requests per minute per API token (default
  *   600), a bucket of its own so CLI runs and content reads don't starve each other.
  * A rate of 0 turns that limit off. Each limit is a token bucket: up to a minute's worth of
  * requests at once, refilled evenly.
@@ -28,8 +28,8 @@ export function envNumber(name: string, fallback: number): number {
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
-export const maxRequestBytes = () => envNumber("TESSERA_MAX_REQUEST_BYTES", 100_000);
-export const maxQueryDepth = () => envNumber("TESSERA_GRAPHQL_MAX_DEPTH", 10);
+export const maxRequestBytes = () => envNumber("ZELTO_MAX_REQUEST_BYTES", 100_000);
+export const maxQueryDepth = () => envNumber("ZELTO_GRAPHQL_MAX_DEPTH", 10);
 
 /** A metered Content API request: its kind and, without a token, the project it reads. */
 export interface MeteredRequest {
@@ -56,7 +56,7 @@ export async function limitContentRequest(
   return await ctx.runMutation(internal.usage.admitRequest, {
     ...(metered ? { kind: metered.kind } : {}),
     bucket: "contentApiToken",
-    perMinute: envNumber("TESSERA_RATE_LIMIT_TOKEN", 600),
+    perMinute: envNumber("ZELTO_RATE_LIMIT_TOKEN", 600),
     publicPerMinute: publicPerMinute(),
     ip: (await clientIp(ctx, request)) ?? "unknown",
     ...(token ? { token } : metered?.project ? { project: metered.project } : {}),
@@ -65,7 +65,7 @@ export async function limitContentRequest(
 }
 
 /** Requests per minute per client IP without a (valid) token. */
-export const publicPerMinute = () => envNumber("TESSERA_RATE_LIMIT_PUBLIC", 120);
+export const publicPerMinute = () => envNumber("ZELTO_RATE_LIMIT_PUBLIC", 120);
 
 /**
  * Takes one request from the client IP's `name` bucket at the public rate (`/email/*`,
@@ -124,7 +124,7 @@ export function managementLimited(
     const limited = await ctx.runMutation(internal.usage.admitRequest, {
       kind: "management",
       bucket: "managementApi",
-      perMinute: envNumber("TESSERA_RATE_LIMIT_MANAGEMENT", 600),
+      perMinute: envNumber("ZELTO_RATE_LIMIT_MANAGEMENT", 600),
       publicPerMinute: publicPerMinute(),
       ip: (await clientIp(ctx, request)) ?? "unknown",
       token,

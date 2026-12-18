@@ -1,4 +1,4 @@
-import { configureUi } from "@tessera-cms/ui";
+import { configureUi } from "@zelto/ui";
 import { createSignal } from "solid-js";
 import { formatMessage, type MessageValue } from "./format";
 import {

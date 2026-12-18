@@ -1,4 +1,4 @@
-import { parseResponse, TesseraError, type TypedDocument, type VariablesArgument } from "./client";
+import { parseResponse, type TypedDocument, type VariablesArgument, ZeltoError } from "./client";
 
 /**
  * The GraphQL Content API over plain HTTP (docs/CONTENT-API.md): one `fetch` per query, sent as
@@ -51,7 +51,7 @@ export interface HttpResult<TData> {
 
 export interface HttpClient {
   /**
-   * Runs one query or mutation and resolves to its `data`; rejects with a TesseraError on
+   * Runs one query or mutation and resolves to its `data`; rejects with a ZeltoError on
    * errors. A document with a mutation operation is sent as a POST.
    */
   request<TResult, TVariables>(
@@ -153,10 +153,10 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     const headers = new Headers(fetchOptions.headers);
     if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
     else if (options.project) {
-      headers.set("X-Tessera-Project", options.project);
-      if (options.environment) headers.set("X-Tessera-Environment", options.environment);
+      headers.set("X-Zelto-Project", options.project);
+      if (options.environment) headers.set("X-Zelto-Environment", options.environment);
     }
-    if (options.stega) headers.set("X-Tessera-Stega", "1");
+    if (options.stega) headers.set("X-Zelto-Stega", "1");
     // The API refuses mutations sent as GET; a POST is never cached either.
     const get = url.href.length <= MAX_GET_URL_LENGTH && !hasMutation(text);
     if (!get) headers.set("Content-Type", "application/json");
@@ -172,9 +172,9 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     try {
       data = parseResponse<TData>(body);
     } catch (error) {
-      if (error instanceof TesseraError) throw error;
+      if (error instanceof ZeltoError) throw error;
       // Not a GraphQL body: a proxy's error page, or the wrong URL.
-      throw new TesseraError(
+      throw new ZeltoError(
         [
           {
             message: `The request failed (${response.status})`,

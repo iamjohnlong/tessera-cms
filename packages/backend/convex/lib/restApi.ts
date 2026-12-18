@@ -8,7 +8,7 @@ import {
   type ModelDef,
   type SchemaSnapshot,
   variantFields,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc } from "../_generated/dataModel";
 import { folderPath } from "./assetLibrary";
 import { assetFileUrl, SIGNED_ASSET_PATH } from "./assetUrls";
@@ -615,10 +615,10 @@ export function openApiDocument(
     }),
     param(
       "locale",
-      "Locales to read, in fallback order, comma-separated. Defaults to the `Tessera-Locales` header's, then the default locale and its fallbacks.",
+      "Locales to read, in fallback order, comma-separated. Defaults to the `Zelto-Locales` header's, then the default locale and its fallbacks.",
     ),
     {
-      name: "Tessera-Locales",
+      name: "Zelto-Locales",
       in: "header",
       description: "Locales to read, in fallback order, comma-separated, when there's no `locale`.",
       schema: { type: "string" },
@@ -1196,7 +1196,7 @@ export function openApiDocument(
   return {
     openapi: "3.1.0",
     info: {
-      title: `Tessera Content API (${environment.displayName})`,
+      title: `Zelto Content API (${environment.displayName})`,
       version: String(environment.schemaVersion),
       description: publicModels
         ? `The public entries of this environment, readable without a token: send ?project=<slug>&environment=${environment.apiId} with each request. Send an API token as \`Authorization: Bearer <token>\` for everything else.`

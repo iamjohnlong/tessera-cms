@@ -1,17 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import type { ModelDef } from "@tessera-cms/core";
-import {
-  Avatar,
-  Badge,
-  Card,
-  IconButton,
-  RelativeTime,
-  Skeleton,
-  StatusBadge,
-} from "@tessera-cms/ui";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery } from "@zelto/convex-solid";
+import type { ModelDef } from "@zelto/core";
+import { Avatar, Badge, Card, IconButton, RelativeTime, Skeleton, StatusBadge } from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { EntrySuggestionsCard } from "~/components/agents/EntrySuggestionsCard";
 import { EntryAppPanels } from "~/components/apps/EntryApps";

@@ -1,12 +1,12 @@
 ---
-import { richTextTree } from "@tessera-cms/client";
+import { richTextTree } from "@zelto/client";
 import CoverImage from "~/components/CoverImage.astro";
 import Live from "~/components/Live.astro";
 import RichText from "~/components/RichText.astro";
 import Layout from "~/layouts/Layout.astro";
 import { POST } from "~/lib/queries";
 import { formatDate, localeOf, sourceAttributes } from "~/lib/site";
-import { localeChain, read } from "~/lib/tessera";
+import { localeChain, read } from "~/lib/zelto";
 
 const locale = localeOf(Astro.params.locale ?? "");
 if (!locale) return new Response(null, { status: 404 });

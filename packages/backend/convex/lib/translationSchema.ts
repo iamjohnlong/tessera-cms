@@ -70,8 +70,8 @@ export const translationTables = {
     .index("by_project", ["projectId", "updatedAt"]),
 
   /**
-   * Webhook translation connectors of a project: Tessera POSTs segments to `url`, signed with
-   * `secret` (`Tessera-Signature`, as webhooks are), and reads the translations from the
+   * Webhook translation connectors of a project: Zelto POSTs segments to `url`, signed with
+   * `secret` (`Zelto-Signature`, as webhooks are), and reads the translations from the
    * response. DeepL and Google are built in and configured by deployment variables.
    */
   translationConnectors: defineTable({

@@ -1,9 +1,9 @@
-import { type SchemaSnapshot, schemaSnapshotV } from "@tessera-cms/core";
+import { type SchemaSnapshot, schemaSnapshotV } from "@zelto/core";
 import { validate } from "convex-helpers/validators";
 import { isRecord } from "./guards";
 
 /**
- * The Tessera export bundle, format version 4: a directory or .zip holding
+ * The Zelto export bundle, format version 4: a directory or .zip holding
  *
  * - `manifest.json`: the format and its version, where the content came from, and counts;
  * - `schema.json`: the schema snapshot, with stable model, field and enumeration ids;
@@ -21,7 +21,7 @@ import { isRecord } from "./guards";
  * components (`localizedDocuments.ts`). Older bundles read as having none of them.
  */
 
-export const BUNDLE_FORMAT = "tessera-bundle";
+export const BUNDLE_FORMAT = "zelto-bundle";
 export const BUNDLE_VERSION = 4;
 
 /** The locale of an entry's locale-neutral document, holding its non-localized fields. */
@@ -33,7 +33,7 @@ export interface BundleManifest {
   /** ISO date-time of the export. */
   createdAt: string;
   source: {
-    /** `tessera`, or the importer that made the bundle: `contentful`, `wordpress`, … */
+    /** `zelto`, or the importer that made the bundle: `contentful`, `wordpress`, … */
     kind: string;
     /**
      * Names the source across imports; with an entry's id it is the key an import remembers
@@ -259,11 +259,11 @@ function parseJsonl(files: Record<string, Uint8Array>, path: string): unknown[] 
 export function readBundle(files: Record<string, Uint8Array>): Bundle {
   const manifest = parseJson(files, "manifest.json");
   if (!isRecord(manifest) || manifest.format !== BUNDLE_FORMAT) {
-    throw new BundleError("manifest.json isn't a Tessera bundle manifest");
+    throw new BundleError("manifest.json isn't a Zelto bundle manifest");
   }
   if (typeof manifest.version !== "number" || manifest.version > BUNDLE_VERSION) {
     throw new BundleError(
-      `The bundle is format version ${String(manifest.version)}; this version of Tessera reads up to ${BUNDLE_VERSION}`,
+      `The bundle is format version ${String(manifest.version)}; this version of Zelto reads up to ${BUNDLE_VERSION}`,
     );
   }
   if (!isRecord(manifest.source) || typeof manifest.source.id !== "string") {
@@ -271,7 +271,7 @@ export function readBundle(files: Record<string, Uint8Array>): Bundle {
   }
   const schema = parseJson(files, "schema.json");
   if (!validate(schemaSnapshotV, schema)) {
-    throw new BundleError("schema.json isn't a Tessera schema snapshot");
+    throw new BundleError("schema.json isn't a Zelto schema snapshot");
   }
   const environment = parseJson(files, "environment.json");
   if (

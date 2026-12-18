@@ -141,7 +141,7 @@ export const settings = query({
         keySet: Boolean(process.env.ANTHROPIC_API_KEY),
         model: models.copilot,
         fastModel: models.assist,
-        embeddings: process.env.TESSERA_EMBEDDINGS_PROVIDER || null,
+        embeddings: process.env.ZELTO_EMBEDDINGS_PROVIDER || null,
       },
       retentionDays: retentionDays(),
     };
@@ -194,9 +194,9 @@ export const saveBudget = mutation({
   },
 });
 
-/** How long raw AI usage events are kept: TESSERA_AI_USAGE_RETENTION_DAYS (default 90). */
+/** How long raw AI usage events are kept: ZELTO_AI_USAGE_RETENTION_DAYS (default 90). */
 function retentionDays(): number {
-  const raw = process.env.TESSERA_AI_USAGE_RETENTION_DAYS;
+  const raw = process.env.ZELTO_AI_USAGE_RETENTION_DAYS;
   const value = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
   return Number.isInteger(value) && value > 0 ? value : 90;
 }

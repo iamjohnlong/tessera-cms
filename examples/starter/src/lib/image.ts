@@ -1,7 +1,7 @@
 /**
  * Image URLs for the `Image` component. On Vercel (docs/STARTERS.md#deploy-to-vercel) raster
  * images go through Vercel Image Optimization (`/_vercel/image`), at the widths the build
- * configures; elsewhere they use Tessera's imgproxy candidates (the asset's `srcSet`) when the
+ * configures; elsewhere they use Zelto's imgproxy candidates (the asset's `srcSet`) when the
  * deployment resizes images, else the original file. `vite.config.ts` writes the same sizes,
  * formats and cache lifetime into the Build Output API config.
  */
@@ -31,7 +31,7 @@ export interface ImageSource {
   mimeType?: string | null;
   /** The original's width in pixels: no candidate is wider. */
   width?: number | null;
-  /** Tessera's resized candidates (`<url> 480w, …`), when the deployment runs imgproxy. */
+  /** Zelto's resized candidates (`<url> 480w, …`), when the deployment runs imgproxy. */
   srcSet?: string | null;
 }
 
@@ -71,7 +71,7 @@ function allowedHost(url: string, hosts: readonly string[]): boolean {
 /**
  * The URLs for an image. With `vercel`, a raster image from an allowed host gets a `srcset` of
  * optimizer URLs at the configured sizes up to the original's width (the smallest size when the
- * original is narrower), and the widest as `src`. Otherwise: Tessera's `srcSet` when it has one,
+ * original is narrower), and the widest as `src`. Otherwise: Zelto's `srcSet` when it has one,
  * and the original as `src`.
  */
 export function imageUrls(image: ImageSource, vercel: VercelImages | null): ImageUrls {

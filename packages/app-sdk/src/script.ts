@@ -1,4 +1,4 @@
-// The script-tag build: `<script src=".../tessera-app-sdk.js">` exposes `TesseraApp.connect()`.
+// The script-tag build: `<script src=".../zelto-app-sdk.js">` exposes `ZeltoApp.connect()`.
 import { connect } from "./client";
 
-Object.assign(globalThis, { TesseraApp: { connect } });
+Object.assign(globalThis, { ZeltoApp: { connect } });

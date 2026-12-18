@@ -62,18 +62,18 @@ export const Embed = Node.create<EmbedOptions>({
   },
 
   parseHTML() {
-    return [{ tag: "div[data-tessera-embed]" }];
+    return [{ tag: "div[data-zelto-embed]" }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes({ "data-tessera-embed": "" }, HTMLAttributes)];
+    return ["div", mergeAttributes({ "data-zelto-embed": "" }, HTMLAttributes)];
   },
 
   addNodeView() {
     return ({ node, editor, getPos }) => {
       const entryId = String(node.attrs.entryId ?? "");
       const dom = document.createElement("div");
-      dom.setAttribute("data-tessera-embed", "");
+      dom.setAttribute("data-zelto-embed", "");
       dom.contentEditable = "false";
       dom.className =
         "my-3 flex items-center gap-3 rounded-lg border border-line bg-surface py-2 pe-2 ps-2.5 text-sm shadow-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-600";

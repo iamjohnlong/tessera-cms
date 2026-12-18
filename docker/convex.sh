@@ -20,13 +20,13 @@ fi
 backup() {
   dir=${BACKUP_DIR:-/backups}
   keep=${BACKUP_KEEP:-7}
-  name="tessera-$(date -u +%Y%m%dT%H%M%SZ).zip"
+  name="zelto-$(date -u +%Y%m%dT%H%M%SZ).zip"
   # Export to a temporary name so a failed run never looks like a finished backup.
   "$convex" export --include-file-storage --path "$dir/.partial-$name"
   mv "$dir/.partial-$name" "$dir/$name"
   echo "Backup written: $dir/$name"
   # Keep the newest $keep backups (names sort by time).
-  ls -1 "$dir" | grep -E '^tessera-.*\.zip$' | sort -r | tail -n +"$((keep + 1))" | while read -r old; do
+  ls -1 "$dir" | grep -E '^zelto-.*\.zip$' | sort -r | tail -n +"$((keep + 1))" | while read -r old; do
     rm -f "$dir/$old"
     echo "Backup pruned: $dir/$old"
   done

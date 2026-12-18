@@ -5,8 +5,8 @@ import { Live } from "~/components/Live";
 import { PostCard } from "~/components/PostCard";
 import { BLOG } from "~/lib/queries";
 import { localeOf } from "~/lib/site";
-import { localeChain, previewToken, read } from "~/lib/tessera";
-import type { Category } from "~/lib/tessera.gen";
+import { localeChain, previewToken, read } from "~/lib/zelto";
+import type { Category } from "~/lib/zelto.gen";
 
 export const metadata: Metadata = { title: "Blog" };
 

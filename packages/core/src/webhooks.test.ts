@@ -20,10 +20,10 @@ describe("webhook signatures", () => {
 
   it("read the signature from fetch or Node-style headers", async () => {
     const signature = await signWebhook(secret, timestamp, body);
-    const fetchHeaders = new Headers({ "tessera-signature": signature });
+    const fetchHeaders = new Headers({ "zelto-signature": signature });
     expect(await verifyWebhook({ secret, headers: fetchHeaders, body, now })).toBe(true);
     expect(
-      await verifyWebhook({ secret, headers: { "Tessera-Signature": [signature] }, body, now }),
+      await verifyWebhook({ secret, headers: { "Zelto-Signature": [signature] }, body, now }),
     ).toBe(true);
     expect(await verifyWebhook({ secret, headers: {}, body, now })).toBe(false);
     // Signed six minutes ago: outside the default window, inside a wider one.

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
+import { convexQuery } from "@zelto/convex-solid";
 import {
   Avatar,
   Button,
@@ -12,7 +12,7 @@ import {
   RelativeTime,
   TableSkeleton,
   tableClasses,
-} from "@tessera-cms/ui";
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { RunAgentDialog } from "~/components/agents/RunAgentDialog";
 import { formatTokens, RunStatusBadge, TRIGGER_LABELS } from "~/components/agents/shared";

@@ -1,4 +1,4 @@
-# Tessera starter (Next.js)
+# Zelto starter (Next.js)
 
 The demo site on the Next.js App Router: a home page built from page blocks, a blog with a
 category filter, post pages with rich text, events, and any other published page by slug, in
@@ -6,45 +6,45 @@ English and German (`/en/…`, `/de/…`; German falls back to English). It show
 as the [TanStack Start starter](../starter); [docs/STARTERS.md](../../docs/STARTERS.md) compares
 the five.
 
-- **Server Components** read content with `createHttpClient` from `@tessera-cms/client`: GraphQL over
-  HTTP, typed by `tessera typegen`.
+- **Server Components** read content with `createHttpClient` from `@zelto/client`: GraphQL over
+  HTTP, typed by `zelto typegen`.
 - **Cached by tag.** Reads run in a `"use cache"` function and are tagged with the surrogate keys
-  Tessera returns for them (`entry:<id>`, `m:<modelId>`; [docs/CACHING.md](../../docs/CACHING.md)).
-- **Revalidated by webhook.** A Tessera webhook calls `/api/revalidate`, which checks the
+  Zelto returns for them (`entry:<id>`, `m:<modelId>`; [docs/CACHING.md](../../docs/CACHING.md)).
+- **Revalidated by webhook.** A Zelto webhook calls `/api/revalidate`, which checks the
   signature with `verifyWebhook` and drops the keys the event lists in `cacheTags`: only pages
   that read the changed content render again.
-- **Live.** A small client component follows each page's query over Tessera's WebSocket and
+- **Live.** A small client component follows each page's query over Zelto's WebSocket and
   refreshes the route when its result changes.
-- **Preview** uses Next's draft mode, with click-to-edit from `@tessera-cms/visual-editing`.
+- **Preview** uses Next's draft mode, with click-to-edit from `@zelto/visual-editing`.
 
 ## Run it
 
-1. Seed the demo content: `TESSERA_USERNAME=… TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo`.
+1. Seed the demo content: `ZELTO_USERNAME=… ZELTO_PASSWORD=… pnpm --filter @zelto/backend seed:demo`.
 2. In the Studio, open **Settings → API tokens** and create a token that reads published content.
 3. Copy `.env.example` to `.env.local` and fill it in.
-4. `pnpm --filter @tessera-cms/example-starter-next start:dev`, then open http://localhost:3005.
+4. `pnpm --filter @zelto/example-starter-next start:dev`, then open http://localhost:3005.
    The root `pnpm dev` doesn't start the framework starters.
 
-`pnpm --filter @tessera-cms/example-starter-next build` and `start` run the production build.
+`pnpm --filter @zelto/example-starter-next build` and `start` run the production build.
 
-| Variable                       | What it is                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| `TESSERA_URL`                  | The deployment's HTTP actions URL (`https://<deployment>.convex.site`)                      |
-| `TESSERA_TOKEN`                | An API token that reads published content; it stays on the server                           |
-| `NEXT_PUBLIC_TESSERA_LIVE_URL` | Optional, for live updates: the Convex deployment URL (`https://<deployment>.convex.cloud`) |
-| `NEXT_PUBLIC_TESSERA_TOKEN`    | Optional, for live updates: a published-only token; it ships to the browser                 |
-| `TESSERA_WEBHOOK_SECRET`       | The signing secret of the revalidation webhook                                              |
+| Variable                     | What it is                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `ZELTO_URL`                  | The deployment's HTTP actions URL (`https://<deployment>.convex.site`)                      |
+| `ZELTO_TOKEN`                | An API token that reads published content; it stays on the server                           |
+| `NEXT_PUBLIC_ZELTO_LIVE_URL` | Optional, for live updates: the Convex deployment URL (`https://<deployment>.convex.cloud`) |
+| `NEXT_PUBLIC_ZELTO_TOKEN`    | Optional, for live updates: a published-only token; it ships to the browser                 |
+| `ZELTO_WEBHOOK_SECRET`       | The signing secret of the revalidation webhook                                              |
 
 ## Revalidation
 
 In the Studio, add a webhook under **Settings → Webhooks**: URL `https://<your site>/api/revalidate`,
 events **entry.publish**, **entry.unpublish**, **entry.delete** and the **asset** events. Copy its
-signing secret to `TESSERA_WEBHOOK_SECRET`. Locally, `tessera listen --forward http://localhost:3005/api/revalidate`
+signing secret to `ZELTO_WEBHOOK_SECRET`. Locally, `zelto listen --forward http://localhost:3005/api/revalidate`
 does the same without a public URL ([docs/WEBHOOKS.md](../../docs/WEBHOOKS.md#local-development)).
 
 Without the webhook a cached read is refreshed after an hour (`cacheLife("hours")` in
-`src/lib/tessera.ts`). Pages render per request (`connection()` in `read`), so `next build` doesn't
-need to reach Tessera; remove that line to prerender them at build time.
+`src/lib/zelto.ts`). Pages render per request (`connection()` in `read`), so `next build` doesn't
+need to reach Zelto; remove that line to prerender them at build time.
 
 ## Preview mode
 
@@ -62,16 +62,16 @@ a reload. **Exit preview** (`/api/draft/disable`) returns to the published site.
 
 ## Typed queries
 
-`src/lib/queries.ts` is written with `graphql()` from `src/lib/tessera.gen.ts`, which
-[`tessera typegen`](../../docs/TYPEGEN.md) generates from the environment's schema. The file is
+`src/lib/queries.ts` is written with `graphql()` from `src/lib/zelto.gen.ts`, which
+[`zelto typegen`](../../docs/TYPEGEN.md) generates from the environment's schema. The file is
 committed; regenerate it after changing a query or the schema:
 
 ```sh
-pnpm --filter @tessera-cms/example-starter-next typegen        # writes src/lib/tessera.gen.ts
-pnpm --filter @tessera-cms/example-starter-next typegen:check  # exits with 1 when it's out of date
+pnpm --filter @zelto/example-starter-next typegen        # writes src/lib/zelto.gen.ts
+pnpm --filter @zelto/example-starter-next typegen:check  # exits with 1 when it's out of date
 ```
 
-Both read `TESSERA_URL` and `TESSERA_TOKEN` from the environment or `.env.local`.
+Both read `ZELTO_URL` and `ZELTO_TOKEN` from the environment or `.env.local`.
 
 ## Deploying
 
@@ -84,8 +84,8 @@ instance, Next needs a shared cache handler for tags to reach every instance
 
 | File                               | What it does                                                         |
 | ---------------------------------- | -------------------------------------------------------------------- |
-| `src/lib/tessera.ts`               | `read`: cached published reads tagged with their keys, preview reads |
-| `src/lib/queries.ts`               | The GraphQL queries and fragments, typed by `tessera.gen.ts`         |
+| `src/lib/zelto.ts`                 | `read`: cached published reads tagged with their keys, preview reads |
+| `src/lib/queries.ts`               | The GraphQL queries and fragments, typed by `zelto.gen.ts`           |
 | `src/app/[locale]/`                | `/`, `/blog`, `/blog/[slug]`, `/events`, `/[slug]`                   |
 | `src/app/api/revalidate/route.ts`  | The webhook receiver                                                 |
 | `src/app/api/draft/`               | Entering and leaving preview mode                                    |

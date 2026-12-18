@@ -1,5 +1,5 @@
-import { IconButton } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { IconButton } from "@zelto/ui";
 import { createMemo, For } from "solid-js";
 import { t } from "~/i18n";
 import { type Align, type Block, type Inline, parseMarkdown } from "~/lib/markdown";

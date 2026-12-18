@@ -6,13 +6,13 @@
  */
 ---
 
-<tessera-overlay hidden></tessera-overlay>
+<zelto-overlay hidden></zelto-overlay>
 
 <script>
-  import { enableVisualEditing } from "@tessera-cms/visual-editing";
+  import { enableVisualEditing } from "@zelto/visual-editing";
 
   customElements.define(
-    "tessera-overlay",
+    "zelto-overlay",
     class extends HTMLElement {
       overlay: { disable(): void } | undefined;
       connectedCallback() {

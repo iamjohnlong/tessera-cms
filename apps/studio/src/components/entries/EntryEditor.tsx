@@ -1,17 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  type FieldDef,
-  hasLocalizedInner,
-  innerValueKey,
-  isDeepEqual,
-  localizedInnerValues,
-  type ModelDef,
-  mapLocalizedInner,
-  validateEntryData,
-} from "@tessera-cms/core";
-import { Badge, Button, Icon, IconButton, Skeleton, StatusBadge } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -39,6 +27,18 @@ import {
 } from "@ui-sdk/solid/select";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  type FieldDef,
+  hasLocalizedInner,
+  innerValueKey,
+  isDeepEqual,
+  localizedInnerValues,
+  type ModelDef,
+  mapLocalizedInner,
+  validateEntryData,
+} from "@zelto/core";
+import { Badge, Button, Icon, IconButton, Skeleton, StatusBadge } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import {
   createEffect,
@@ -250,7 +250,7 @@ const SAVE_STATE_LABELS = {
  */
 function AutosaveHint() {
   const me = useQuery(() => convexQuery(api.instance.me, {}));
-  const storageKey = () => `tessera:autosaveHintDismissed:${me.data.userId}`;
+  const storageKey = () => `zelto:autosaveHintDismissed:${me.data.userId}`;
   const [dismissed, setDismissed] = createSignal(false);
   return (
     <Show when={!dismissed() && localStorage.getItem(storageKey()) === null}>

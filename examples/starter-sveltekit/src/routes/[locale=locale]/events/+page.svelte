@@ -1,7 +1,7 @@
 <script lang="ts">
 import Live from "#lib/components/Live.svelte";
 import { formatDate } from "#lib/site.ts";
-import type { EventSummaryFragment } from "#lib/tessera.gen.ts";
+import type { EventSummaryFragment } from "#lib/zelto.gen.ts";
 
 let { data } = $props();
 const price = (amount: number | null) =>

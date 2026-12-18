@@ -1,10 +1,10 @@
 # Observability
 
-Tessera reports what it does in three ways: structured logs, optional OpenTelemetry traces and metrics, and health checks (OPS-04).
+Zelto reports what it does in three ways: structured logs, optional OpenTelemetry traces and metrics, and health checks (OPS-04).
 
 ## Structured logs
 
-Tessera writes one JSON object per line to the Convex console at the points that matter:
+Zelto writes one JSON object per line to the Convex console at the points that matter:
 
 | Event                                                   | When                                                       | Fields                                                                                                                                                    |
 | ------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,27 +14,27 @@ Tessera writes one JSON object per line to the Convex console at the points that
 | `agent.run`                                             | an AI agent run finishes                                   | `run`, `preset`, `environment`, `outcome`, `processed`, `suggestions`, `entryErrors`, `error`                                                             |
 | `search.sync_failed`, `semantic.sync_failed`            | an external search or semantic index sync fails            | `environment`, `attempt`/`failures`, `error`                                                                                                              |
 | `export.done`, `export.failed`, `export.cursor_expired` | warehouse export runs ([DATA-EXPORT.md](./DATA-EXPORT.md)) | `kind`, `environment`, `rows`, `files`, `error`                                                                                                           |
-| `otel.export_failed`, `health.failed`                   | Tessera's own telemetry or health endpoint fails           | `error`                                                                                                                                                   |
+| `otel.export_failed`, `health.failed`                   | Zelto's own telemetry or health endpoint fails             | `error`                                                                                                                                                   |
 
 Every line has `ts` (ISO 8601), `level` (`info`, `warn`, `error`) and `event`. Failures log at `error`, retries at `warn`. Content and secrets are never logged.
 
 ### Sending logs somewhere
 
-- **Convex Cloud:** add a log stream under the deployment's Settings → Integrations: Axiom, Datadog, PostHog or a webhook (HMAC-signed). Log streams need the Convex **Pro** plan. Tessera's lines arrive as `console` events with the JSON in the message, so filter on `event` and parse the message as JSON in your log tool.
+- **Convex Cloud:** add a log stream under the deployment's Settings → Integrations: Axiom, Datadog, PostHog or a webhook (HMAC-signed). Log streams need the Convex **Pro** plan. Zelto's lines arrive as `console` events with the JSON in the message, so filter on `event` and parse the message as JSON in your log tool.
 - **Self-hosted Convex:** the open-source backend supports the cloud's _free-tier_ features only, and log streams are a Pro feature, so they aren't available there. Read logs with `npx convex logs` (pipe it into your log shipper, e.g. Vector or Fluent Bit reading stdin) or from the backend container's stdout, and use OpenTelemetry below for request traces and metrics.
 
 ## OpenTelemetry
 
 Set these deployment variables to send request spans and metrics over OTLP/HTTP (JSON):
 
-| Variable                    | Meaning                                                                                                                                             |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TESSERA_OTEL_ENDPOINT`     | The collector's base URL, e.g. `https://otlp.example.com`; Tessera posts to `/v1/traces` and `/v1/metrics`.                                         |
-| `TESSERA_OTEL_HEADERS`      | Optional headers, `key=value` pairs separated by commas, values percent-encoded (`Authorization=Bearer%20abc`), as in `OTEL_EXPORTER_OTLP_HEADERS`. |
-| `TESSERA_OTEL_SERVICE_NAME` | `service.name`; `tessera` by default.                                                                                                               |
+| Variable                  | Meaning                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZELTO_OTEL_ENDPOINT`     | The collector's base URL, e.g. `https://otlp.example.com`; Zelto posts to `/v1/traces` and `/v1/metrics`.                                           |
+| `ZELTO_OTEL_HEADERS`      | Optional headers, `key=value` pairs separated by commas, values percent-encoded (`Authorization=Bearer%20abc`), as in `OTEL_EXPORTER_OTLP_HEADERS`. |
+| `ZELTO_OTEL_SERVICE_NAME` | `service.name`; `zelto` by default.                                                                                                                 |
 
 - **Spans:** one SERVER span per Content API request (GraphQL, REST, MCP), with method, path, status, token prefix and cache outcome. A W3C `traceparent` header on the request makes it a child of the caller's trace. 5xx answers are error spans.
-- **Metrics:** `tessera.api.requests` (counter) and `tessera.api.duration` (histogram, ms), by API kind and status class, with delta temporality.
+- **Metrics:** `zelto.api.requests` (counter) and `zelto.api.duration` (histogram, ms), by API kind and status class, with delta temporality.
 - **How it's sent:** without an SDK, so the Convex bundle stays small. Each request buffers its span in a table; a scheduled job sends the buffer every ~10 seconds in batches of 400. If the collector fails, it retries every minute, and spans older than an hour are dropped and counted on the Health page.
 - Works the same on Convex Cloud and self-hosted, with any OTLP/HTTP collector (OpenTelemetry Collector, Grafana Alloy, Honeycomb, Datadog Agent, Axiom).
 

@@ -7,7 +7,7 @@ import {
   planSchema,
   resolveConfig,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blogSnapshot, field, postModel } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
@@ -21,9 +21,9 @@ afterEach(async () => {
 });
 
 async function writeConfig(source: string): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "tessera-schema-"));
+  const folder = await mkdtemp(join(tmpdir(), "zelto-schema-"));
   folders.push(folder);
-  const path = join(folder, "tessera.config.ts");
+  const path = join(folder, "zelto.config.ts");
   await writeFile(path, source);
   return path;
 }
@@ -85,7 +85,7 @@ describe("conditional fields as code", () => {
   });
 });
 
-describe("tessera lint", () => {
+describe("zelto lint", () => {
   it("lints the config file and fails on errors", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const clean = await writeConfig(printConfig(blogSnapshot));

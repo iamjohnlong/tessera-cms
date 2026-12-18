@@ -2,18 +2,6 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { EditorView } from "@codemirror/view";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  RelativeTime,
-  SwitchField,
-  TextField,
-  tableClasses,
-} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Drawer,
@@ -25,6 +13,18 @@ import {
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  RelativeTime,
+  SwitchField,
+  TextField,
+  tableClasses,
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";

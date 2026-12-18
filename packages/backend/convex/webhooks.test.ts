@@ -1,4 +1,4 @@
-import { verifyWebhook } from "@tessera-cms/core";
+import { verifyWebhook } from "@zelto/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   changeSchema,
@@ -51,7 +51,7 @@ async function setup() {
     owner.mutation(api.webhooks.create, {
       environmentId,
       name: "Site rebuild",
-      url: "https://hooks.example.com/tessera",
+      url: "https://hooks.example.com/zelto",
       enabled: true,
       events: ["entry.publish"],
       modelIds: [],
@@ -86,11 +86,11 @@ describe("webhooks", () => {
     expect(
       await verifyWebhook({
         secret,
-        signature: request?.headers.get("Tessera-Signature"),
+        signature: request?.headers.get("Zelto-Signature"),
         body: request?.body ?? "",
       }),
     ).toBe(true);
-    expect(request?.headers.get("Tessera-Event")).toBe("entry.publish");
+    expect(request?.headers.get("Zelto-Event")).toBe("entry.publish");
     expect(JSON.parse(request?.body ?? "{}")).toMatchObject({
       type: "entry.publish",
       environment: "main",
@@ -129,7 +129,7 @@ describe("webhooks", () => {
     ]) {
       expect(await errorCode(addWebhook({ url }))).toBe("VALIDATION_FAILED");
     }
-    vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+    vi.stubEnv("ZELTO_REMOTE_ALLOW_PRIVATE", "1");
     await addWebhook({ url: "http://10.0.0.5/hook", events: ["entry.delete"] });
     vi.unstubAllEnvs();
     await addWebhook({ events: ["entry.create", "entry.publish"], stages: ["PUBLISHED"] });

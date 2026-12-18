@@ -3,14 +3,14 @@ import { foldAll, unfoldAll } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, EmptyState, Icon, IconButton, type IconName, Kbd } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, EmptyState, Icon, IconButton, type IconName, Kbd } from "@zelto/ui";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
 import { SpinnerIcon } from "~/components/Spinner";
@@ -247,8 +247,8 @@ const NOTABLE_HEADERS = [
   "etag",
   "surrogate-key",
   "cache-tag",
-  "tessera-edge-cache",
-  "x-tessera-cache",
+  "zelto-edge-cache",
+  "x-zelto-cache",
   "age",
   "vary",
   "retry-after",

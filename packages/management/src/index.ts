@@ -41,7 +41,7 @@ export {
   type TaxonomyPatch,
   type Validations,
   type Visibility,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 export * from "./client";
 export * from "./content";
 export * from "./environments";

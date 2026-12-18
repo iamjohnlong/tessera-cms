@@ -1,5 +1,5 @@
-import { TESSERA_TOKEN, TESSERA_URL } from "astro:env/server";
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
+import { ZELTO_TOKEN, ZELTO_URL } from "astro:env/server";
+import { createHttpClient, type TypedDocument, ZeltoError } from "@zelto/client";
 import type { Locale } from "./site";
 
 /**
@@ -14,14 +14,14 @@ export async function read<TResult, TVariables>(
 ): Promise<TResult> {
   if (preview) {
     try {
-      const drafts = createHttpClient({ url: TESSERA_URL, token: preview, stega: true });
+      const drafts = createHttpClient({ url: ZELTO_URL, token: preview, stega: true });
       return (await drafts.query(document, variables)).data;
     } catch (error) {
       // An expired preview link shows the published site.
-      if (!(error instanceof TesseraError) || error.code !== "UNAUTHENTICATED") throw error;
+      if (!(error instanceof ZeltoError) || error.code !== "UNAUTHENTICATED") throw error;
     }
   }
-  const published = createHttpClient({ url: TESSERA_URL, token: TESSERA_TOKEN });
+  const published = createHttpClient({ url: ZELTO_URL, token: ZELTO_TOKEN });
   return (await published.query(document, variables)).data;
 }
 

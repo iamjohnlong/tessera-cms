@@ -1,4 +1,4 @@
-import { MAX_INVERSE_EDIT_ENTRIES, pairOfInverse } from "@tessera-cms/core";
+import { MAX_INVERSE_EDIT_ENTRIES, pairOfInverse } from "@zelto/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

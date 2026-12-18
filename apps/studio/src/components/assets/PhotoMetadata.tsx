@@ -1,4 +1,4 @@
-import { Icon } from "@tessera-cms/ui";
+import { Icon } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { locale, t } from "~/i18n";
 import type { AssetView } from "./AssetThumb";

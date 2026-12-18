@@ -75,7 +75,7 @@ describe("passkeys", () => {
       password: TEST_PASSWORD,
     });
     if (!started.success) throw new Error(JSON.stringify(started.userError));
-    expect(started.options.rp).toEqual({ id: "localhost", name: "Tessera" });
+    expect(started.options.rp).toEqual({ id: "localhost", name: "Zelto" });
     expect(started.options.user.name).toBe("owner");
     expect(started.options.challenge).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(started.options.authenticatorSelection.userVerification).toBe("required");
@@ -106,7 +106,7 @@ describe("OAuth", () => {
   test("GitHub sign-in redirects to GitHub with the client id and the component callback", async () => {
     vi.stubEnv("CLIENT_ID", "gh-client");
     // convex-test doesn't apply the component's httpPrefix to its CONVEX_SITE_URL as Convex does.
-    vi.stubEnv("CONVEX_SITE_URL", "https://tessera-test.convex.site/oauth/github");
+    vi.stubEnv("CONVEX_SITE_URL", "https://zelto-test.convex.site/oauth/github");
     const t = backend();
     const { redirect, state } = await t.mutation(api.auth.startSignInWithGithub, {
       redirectTo: "http://localhost:3000/sign-in",
@@ -117,7 +117,7 @@ describe("OAuth", () => {
     expect(url.searchParams.get("state")).toBe(state);
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("redirect_uri")).toBe(
-      "https://tessera-test.convex.site/oauth/github/callback",
+      "https://zelto-test.convex.site/oauth/github/callback",
     );
   });
 

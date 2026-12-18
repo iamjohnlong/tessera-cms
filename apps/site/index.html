@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tessera: the open-source headless CMS, with nothing held back</title>
+    <title>Zelto: the open-source headless CMS, with nothing held back</title>
     <meta
       name="description"
-      content="Tessera is an MIT-licensed, GraphQL-native headless CMS on Convex. Model content visually, in code or with an AI copilot, edit together in real time, and self-host every feature for free."
+      content="Zelto is an MIT-licensed, GraphQL-native headless CMS on Convex. Model content visually, in code or with an AI copilot, edit together in real time, and self-host every feature for free."
     />
     <link rel="canonical" href="{{SITE_URL}}/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="{{SITE_URL}}/" />
-    <meta property="og:title" content="Tessera: the open-source headless CMS, with nothing held back" />
+    <meta property="og:title" content="Zelto: the open-source headless CMS, with nothing held back" />
     <meta
       property="og:description"
       content="GraphQL-native, real-time, AI-assisted and MIT-licensed. Every feature, self-hosted, for free."
@@ -23,7 +23,7 @@
     <meta name="theme-color" content="#4f46e5" />
     <script>
       try {
-        const theme = localStorage.getItem("tessera:theme") || "system";
+        const theme = localStorage.getItem("zelto:theme") || "system";
         const dark =
           theme === "dark" ||
           (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -45,7 +45,7 @@
         <a href="/" class="flex items-center gap-2.5 font-semibold tracking-tight">
           <img src="/logo.svg" alt="" class="size-7 dark:hidden" />
           <img src="/logo-dark.svg" alt="" class="hidden size-7 dark:block" />
-          Tessera
+          Zelto
         </a>
         <ul class="ml-4 hidden items-center gap-1 text-sm text-muted md:flex">
           <li><a href="#features" class="rounded-md px-3 py-2 transition-colors hover:text-ink">Features</a></li>
@@ -117,7 +117,7 @@
             <span class="bg-linear-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">nothing held back</span>
           </h1>
           <p class="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-muted">
-            Tessera is a GraphQL-native content platform built on Convex. Model content visually, in code or by asking the
+            Zelto is a GraphQL-native content platform built on Convex. Model content visually, in code or by asking the
             Copilot, edit together in real time, and ship through GraphQL, REST or live subscriptions. Every feature is
             free, open source and yours to host.
           </p>
@@ -136,10 +136,10 @@
             </a>
           </div>
           <div class="mx-auto mt-8 flex max-w-3xl items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pr-2.5 pl-4 text-left shadow-sm">
-            <span class="code min-w-0 flex-1 whitespace-pre-wrap"><span class="c">$</span> git clone {{REPO_URL}} &amp;&amp; cd tessera &amp;&amp; ./docker/setup.sh</span>
+            <span class="code min-w-0 flex-1 whitespace-pre-wrap"><span class="c">$</span> git clone {{REPO_URL}} &amp;&amp; cd zelto &amp;&amp; ./docker/setup.sh</span>
             <button
               type="button"
-              data-copy="git clone {{REPO_URL}} && cd tessera && ./docker/setup.sh"
+              data-copy="git clone {{REPO_URL}} && cd zelto && ./docker/setup.sh"
               class="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800"
             >
               <span data-copy-label>Copy</span>
@@ -149,8 +149,8 @@
 
         <div class="relative mx-auto max-w-6xl px-5 pb-24 sm:px-8">
           <figure class="overflow-hidden rounded-2xl border border-line bg-canvas p-1.5 shadow-2xl shadow-indigo-950/10 ring-1 ring-black/5 dark:shadow-black/50 dark:ring-white/5">
-            <img src="/screens/editor-light.webp" width="1440" height="900" alt="The Tessera Studio's entry editor: fields for a blog post with a rich text body, a details card showing status and locales, and comments." class="shot-light w-full rounded-xl" fetchpriority="high" />
-            <img src="/screens/editor-dark.webp" width="1440" height="900" alt="The Tessera Studio's entry editor in dark mode." class="shot-dark w-full rounded-xl" fetchpriority="high" />
+            <img src="/screens/editor-light.webp" width="1440" height="900" alt="The Zelto Studio's entry editor: fields for a blog post with a rich text body, a details card showing status and locales, and comments." class="shot-light w-full rounded-xl" fetchpriority="high" />
+            <img src="/screens/editor-dark.webp" width="1440" height="900" alt="The Zelto Studio's entry editor in dark mode." class="shot-dark w-full rounded-xl" fetchpriority="high" />
           </figure>
           <p class="mt-6 text-center text-sm text-muted">
             Built on <span class="font-medium text-ink">Convex</span> · <span class="font-medium text-ink">TanStack Start</span> ·
@@ -169,7 +169,7 @@
               The features other CMSs sell as enterprise add-ons, in the free core
             </h2>
             <p class="mt-4 text-lg text-muted">
-              No seat counts, no locale fees, no feature gates. If Tessera can do it, your install can do it.
+              No seat counts, no locale fees, no feature gates. If Zelto can do it, your install can do it.
             </p>
           </div>
           <ul class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -181,7 +181,7 @@
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></svg></span>
               <h3 class="mt-5 font-semibold">Schema as code, with migrations</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted">Keep <code class="font-mono text-[0.8125rem]">tessera.config.ts</code> in git. <code class="font-mono text-[0.8125rem]">pull</code>, <code class="font-mono text-[0.8125rem]">plan</code>, <code class="font-mono text-[0.8125rem]">apply</code>: stale plans are refused, deletes need confirmation, renames keep content. Content migration scripts have a dry run.</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">Keep <code class="font-mono text-[0.8125rem]">zelto.config.ts</code> in git. <code class="font-mono text-[0.8125rem]">pull</code>, <code class="font-mono text-[0.8125rem]">plan</code>, <code class="font-mono text-[0.8125rem]">apply</code>: stale plans are refused, deletes need confirmation, renames keep content. Content migration scripts have a dry run.</p>
             </li>
             <li class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
               <span class="flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" /></svg></span>
@@ -312,9 +312,9 @@
                 <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
                   <div class="flex items-center gap-2 border-b border-zinc-800 px-4 py-3 text-xs text-zinc-400">
                     <span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span>
-                    <span class="ml-2 font-mono">tessera.config.ts</span>
+                    <span class="ml-2 font-mono">zelto.config.ts</span>
                   </div>
-<pre class="code overflow-x-auto p-5"><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@tessera-cms/cli"</span>;
+<pre class="code overflow-x-auto p-5"><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@zelto/cli"</span>;
 
 <span class="k">export default</span> <span class="f">defineConfig</span>({
   <span class="p">enumerations</span>: [{ <span class="p">apiId</span>: <span class="s">"Category"</span>, <span class="p">values</span>: [<span class="s">"News"</span>, <span class="s">"Guides"</span>] }],
@@ -334,12 +334,12 @@
                 </div>
                 <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
                   <div class="flex items-center gap-2 border-b border-zinc-800 px-4 py-3 text-xs text-zinc-400"><span class="font-mono">Terminal</span></div>
-<pre class="code overflow-x-auto p-5"><span class="c">$</span> npx tessera plan
+<pre class="code overflow-x-auto p-5"><span class="c">$</span> npx zelto plan
 Changes to blog/main (schema version 41):
   <span class="s">+ field Post.category (enum)</span>
   <span class="f">~ field Post.title: localized false → true</span>
 
-<span class="c">$</span> npx tessera apply
+<span class="c">$</span> npx zelto apply
 Applied: blog/main is at schema version 42.</pre>
                 </div>
               </div>
@@ -361,7 +361,7 @@ Applied: blog/main is at schema version 42.</pre>
             <p class="text-sm font-semibold text-brand">Delivery</p>
             <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">APIs that update themselves</h2>
             <p class="mt-4 text-lg text-muted">
-              Tessera runs on Convex, a reactive database. Subscribe to any query and your site receives the new result
+              Zelto runs on Convex, a reactive database. Subscribe to any query and your site receives the new result
               the moment an editor publishes: no polling, no cache to purge, no webhook relay.
             </p>
             <ul class="mt-8 space-y-3 text-sm">
@@ -377,15 +377,15 @@ Applied: blog/main is at schema version 42.</pre>
               <span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span><span class="size-2.5 rounded-full bg-zinc-700"></span>
               <span class="ml-2 font-mono">posts.ts</span>
             </div>
-<pre class="code overflow-x-auto p-5"><span class="k">import</span> { createClient } <span class="k">from</span> <span class="s">"@tessera-cms/client"</span>;
+<pre class="code overflow-x-auto p-5"><span class="k">import</span> { createClient } <span class="k">from</span> <span class="s">"@zelto/client"</span>;
 
-<span class="k">const</span> tessera = <span class="f">createClient</span>({
-  <span class="p">url</span>: process.env.<span class="p">TESSERA_URL</span>,
-  <span class="p">token</span>: process.env.<span class="p">TESSERA_TOKEN</span>,
+<span class="k">const</span> zelto = <span class="f">createClient</span>({
+  <span class="p">url</span>: process.env.<span class="p">ZELTO_URL</span>,
+  <span class="p">token</span>: process.env.<span class="p">ZELTO_TOKEN</span>,
 });
 
 <span class="c">// Runs now, and again whenever a post is published.</span>
-tessera.<span class="f">subscribe</span>(
+zelto.<span class="f">subscribe</span>(
   <span class="s">`{ posts(first: 5, orderBy: publishedOn_DESC) {
       title slug excerpt
   } }`</span>,
@@ -443,17 +443,17 @@ tessera.<span class="f">subscribe</span>(
         <div class="mx-auto max-w-5xl px-5 sm:px-8">
           <div class="mx-auto max-w-2xl text-center">
             <p class="text-sm font-semibold text-brand">Compare</p>
-            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Tessera and Hygraph, side by side</h2>
-            <p class="mt-4 text-lg text-muted">Hygraph's limits depend on the plan you pay for. Tessera has one plan, and it has everything.</p>
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Zelto and Hygraph, side by side</h2>
+            <p class="mt-4 text-lg text-muted">Hygraph's limits depend on the plan you pay for. Zelto has one plan, and it has everything.</p>
           </div>
           <div class="mt-12 overflow-x-auto rounded-2xl border border-line bg-surface shadow-xs">
             <table class="w-full min-w-[40rem] text-left text-sm">
-              <caption class="sr-only">Tessera compared with Hygraph</caption>
+              <caption class="sr-only">Zelto compared with Hygraph</caption>
               <thead class="border-b border-line bg-canvas/60 text-xs text-muted">
                 <tr>
                   <th scope="col" class="px-5 py-3 font-medium"></th>
                   <th scope="col" class="px-5 py-3 font-semibold text-ink">
-                    <span class="flex items-center gap-2"><img src="/logo.svg" alt="" class="size-4 dark:hidden" /><img src="/logo-dark.svg" alt="" class="hidden size-4 dark:block" />Tessera</span>
+                    <span class="flex items-center gap-2"><img src="/logo.svg" alt="" class="size-4 dark:hidden" /><img src="/logo-dark.svg" alt="" class="hidden size-4 dark:block" />Zelto</span>
                   </th>
                   <th scope="col" class="px-5 py-3 font-medium">Hygraph <span class="font-normal">(Hobby / Growth / Enterprise)</span></th>
                 </tr>
@@ -487,7 +487,7 @@ tessera.<span class="f">subscribe</span>(
               <p class="text-sm font-semibold text-brand">Migration</p>
               <h2 class="mt-2 text-3xl font-semibold tracking-tight text-balance">Bring your content with you</h2>
               <p class="mt-4 text-muted">
-                Importers turn another CMS's export into a Tessera bundle: the schema as a plan you review, then entries,
+                Importers turn another CMS's export into a Zelto bundle: the schema as a plan you review, then entries,
                 references and assets. Runs resume where they stopped, so a big import is safe to restart.
               </p>
               <ul class="mt-6 flex flex-wrap gap-2 text-sm">
@@ -500,7 +500,7 @@ tessera.<span class="f">subscribe</span>(
               </ul>
             </div>
             <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
-<pre class="code overflow-x-auto p-5 text-[0.75rem]"><span class="c">$</span> npx tessera import \
+<pre class="code overflow-x-auto p-5 text-[0.75rem]"><span class="c">$</span> npx zelto import \
     --from contentful ./export.json \
     --project blog --dry-run
 Converted the contentful export: 6 models, 1204 entries, 388 assets.
@@ -551,7 +551,7 @@ Every entry is valid. Nothing was changed (dry run).</pre>
           <p class="text-sm font-semibold text-brand">Pricing</p>
           <h2 class="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">Free. All of it.</h2>
           <p class="mx-auto mt-5 max-w-xl text-lg text-muted">
-            Tessera is MIT-licensed. There is no paid tier, no seat limit and no locale fee. You pay only for the
+            Zelto is MIT-licensed. There is no paid tier, no seat limit and no locale fee. You pay only for the
             servers you run it on, and AI features use your own Anthropic key.
           </p>
           <ul class="mx-auto mt-10 grid max-w-2xl gap-x-8 gap-y-3 text-left text-sm sm:grid-cols-2">
@@ -571,12 +571,12 @@ Every entry is valid. Nothing was changed (dry run).</pre>
           <h2 class="text-center text-3xl font-semibold tracking-tight">Questions</h2>
           <div class="mt-10 divide-y divide-line rounded-2xl border border-line bg-surface">
             <details class="group px-6 py-5">
-              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Is Tessera ready for production?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
-              <p class="mt-3 text-sm leading-relaxed text-muted">Tessera is young. It covers modeling, editing, collaboration, localization, scheduling, releases and workflows, the content APIs, permissions and SSO, AI and self-hosting. What isn't built yet is listed under <a href="#roadmap" class="font-medium text-brand">On the roadmap</a>. Try it on a real project, and keep backups, which are one command.</p>
+              <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Is Zelto ready for production?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Zelto is young. It covers modeling, editing, collaboration, localization, scheduling, releases and workflows, the content APIs, permissions and SSO, AI and self-hosting. What isn't built yet is listed under <a href="#roadmap" class="font-medium text-brand">On the roadmap</a>. Try it on a real project, and keep backups, which are one command.</p>
             </details>
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">What is Convex, and do I need an account?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
-              <p class="mt-3 text-sm leading-relaxed text-muted">Convex is an open-source reactive database with server functions; it is what makes every Tessera API live. You don't need an account: the Docker setup runs the open-source Convex backend on your own machine. Convex Cloud is an option if you'd rather not run servers.</p>
+              <p class="mt-3 text-sm leading-relaxed text-muted">Convex is an open-source reactive database with server functions; it is what makes every Zelto API live. You don't need an account: the Docker setup runs the open-source Convex backend on your own machine. Convex Cloud is an option if you'd rather not run servers.</p>
             </details>
             <details class="group px-6 py-5">
               <summary class="flex cursor-pointer items-center justify-between gap-4 font-medium">Does the AI change my content on its own?<span aria-hidden="true" class="faq-chevron text-xl leading-none text-muted transition-transform">+</span></summary>
@@ -613,7 +613,7 @@ Every entry is valid. Nothing was changed (dry run).</pre>
         <div class="flex items-center gap-2.5">
           <img src="/logo.svg" alt="" class="size-6 dark:hidden" />
           <img src="/logo-dark.svg" alt="" class="hidden size-6 dark:block" />
-          <span><span class="font-medium text-ink">Tessera</span> · MIT License</span>
+          <span><span class="font-medium text-ink">Zelto</span> · MIT License</span>
         </div>
         <nav aria-label="Footer">
           <ul class="flex flex-wrap gap-x-6 gap-y-2">

@@ -1,4 +1,4 @@
-import { type ModelDef, type SchemaSnapshot, splitLocalized } from "@tessera-cms/core";
+import { type ModelDef, type SchemaSnapshot, splitLocalized } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -20,7 +20,7 @@ let failWith: number | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubEnv("TESSERA_ENCRYPTION_KEY", "k".repeat(40));
+  vi.stubEnv("ZELTO_ENCRYPTION_KEY", "k".repeat(40));
   objects = new Map();
   failWith = undefined;
   vi.stubGlobal(
@@ -79,7 +79,7 @@ async function setup() {
     endpoint: "https://s3.example.com",
     region: "auto",
     bucket: "exports",
-    prefix: "/tessera/",
+    prefix: "/zelto/",
     pathStyle: true,
     accessKeyId: "AKIDTEST",
     secretAccessKey: "secret-key-for-tests",
@@ -101,7 +101,7 @@ describe("warehouse export", () => {
 
     const keys = [...objects.keys()];
     const folder = keys.find((key) => key.endsWith("/schema.json"))?.replace(/\/schema\.json$/, "");
-    expect(folder).toMatch(/^tessera\/demo\/main\/snapshots\/\d{4}-\d{2}-\d{2}T[\d-]+Z$/);
+    expect(folder).toMatch(/^zelto\/demo\/main\/snapshots\/\d{4}-\d{2}-\d{2}T[\d-]+Z$/);
     const schema = JSON.parse(objects.get(`${folder}/schema.json`) ?? "{}");
     expect(schema.tables.map((table: { name: string }) => table.name)).toEqual(["Post", "Asset"]);
 
@@ -123,7 +123,7 @@ describe("warehouse export", () => {
 
     const manifest = JSON.parse(objects.get(`${folder}/manifest.json`) ?? "{}");
     expect(manifest).toMatchObject({ project: "demo", environment: "main", rows: 1 });
-    expect(JSON.parse(objects.get("tessera/demo/main/latest.json") ?? "{}").snapshot).toBe(folder);
+    expect(JSON.parse(objects.get("zelto/demo/main/latest.json") ?? "{}").snapshot).toBe(folder);
 
     // Changes since the snapshot: an edit published, then an unpublish.
     await owner.mutation(api.entries.update, {
@@ -137,7 +137,7 @@ describe("warehouse export", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const [changeKey] = [...objects.keys()];
     expect(changeKey).toMatch(
-      /^tessera\/demo\/main\/changes\/\d{4}-\d{2}-\d{2}\/\d{12}-\d{12}\.jsonl$/,
+      /^zelto\/demo\/main\/changes\/\d{4}-\d{2}-\d{2}\/\d{12}-\d{12}\.jsonl$/,
     );
     const changes = lines(objects.get(changeKey ?? ""));
     expect(changes).toEqual([
@@ -165,7 +165,7 @@ describe("warehouse export", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(objects.size).toBe(0);
     const status = await owner.query(api.warehouseExports.get, { projectId });
-    expect(status?.settings).toMatchObject({ prefix: "tessera", hasSecret: true });
+    expect(status?.settings).toMatchObject({ prefix: "zelto", hasSecret: true });
     expect(status?.settings).not.toHaveProperty("secretAccessKey");
     expect(status?.runs.map((run) => [run.kind, run.status])).toEqual([
       ["incremental", "done"],
@@ -208,7 +208,7 @@ describe("warehouse export", () => {
       expect(refused?.runs[0]).toMatchObject({ status: "failed" });
       expect(refused?.runs[0]?.error).toContain("10.0.0.5");
 
-      vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+      vi.stubEnv("ZELTO_REMOTE_ALLOW_PRIVATE", "1");
       await owner.mutation(api.warehouseExports.runNow, { projectId, kind: "snapshot" });
       await t.finishAllScheduledFunctions(vi.runAllTimers);
       expect(objects.size).toBeGreaterThan(0);
@@ -245,7 +245,7 @@ describe("warehouse export", () => {
     ).toBe("VALIDATION_FAILED");
     expect(
       await errorCode(
-        owner.mutation(api.warehouseExports.save, { ...base, prefix: "tessera/../other-bucket" }),
+        owner.mutation(api.warehouseExports.save, { ...base, prefix: "zelto/../other-bucket" }),
       ),
     ).toBe("VALIDATION_FAILED");
     const editor = await addMember(t, projectId, "editor", "editor");

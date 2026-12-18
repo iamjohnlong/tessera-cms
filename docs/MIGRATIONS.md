@@ -1,12 +1,12 @@
 # Content migrations and CI
 
-`tessera migrate` runs TypeScript scripts that change content in batches: backfill a new field, reshape values after a schema change, create entries. Every change goes through the same write path as an edit in the Studio (validation, content permissions, freezes, workflows, webhooks), as the API token. The [GitHub Action](#github-action) plans config changes on pull requests and applies them, with the migrations, on merge.
+`zelto migrate` runs TypeScript scripts that change content in batches: backfill a new field, reshape values after a schema change, create entries. Every change goes through the same write path as an edit in the Studio (validation, content permissions, freezes, workflows, webhooks), as the API token. The [GitHub Action](#github-action) plans config changes on pull requests and applies them, with the migrations, on merge.
 
 ## A migration
 
 ```ts
 // migrations/2026-12-add-reading-time.ts
-import { defineMigration } from "@tessera-cms/cli";
+import { defineMigration } from "@zelto/cli";
 
 export default defineMigration({
   name: "2026-12-add-reading-time", // default: the file name
@@ -29,7 +29,7 @@ export default defineMigration({
 For more than one model, or to create entries, export `run` instead and use the helpers:
 
 ```ts
-import { defineMigration } from "@tessera-cms/cli";
+import { defineMigration } from "@zelto/cli";
 
 export default defineMigration({
   name: "2026-12-default-author",
@@ -51,9 +51,9 @@ export default defineMigration({
 ## Running
 
 ```sh
-tessera migrate migrations/2026-12-add-reading-time.ts --dry-run
-tessera migrate migrations/            # every .ts/.js file, in name order
-tessera migrate --status               # what ran in this environment
+zelto migrate migrations/2026-12-add-reading-time.ts --dry-run
+zelto migrate migrations/            # every .ts/.js file, in name order
+zelto migrate --status               # what ran in this environment
 ```
 
 - **Dry run.** `--dry-run` reads the same entries and prints, per entry, each field that would change (`+` set, `~` changed, `-` cleared) and the entries `createEntry` would make. It writes nothing and records nothing.
@@ -64,18 +64,18 @@ tessera migrate --status               # what ran in this environment
 
 ## GitHub Action
 
-`.github/actions/tessera` is a composite action that runs the CLI:
+`.github/actions/zelto` is a composite action that runs the CLI:
 
-| Input               | Default                    |                                                                                                   |
-| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `command`           |                            | `plan`, `apply` (runs `apply --yes`) or `migrate`.                                                |
-| `url`, `token`      |                            | The deployment's HTTP actions URL and an API token; keep both in secrets.                         |
-| `working-directory` | `.`                        | Where the config and migrations are.                                                              |
-| `config`            | `tessera.config.ts`        |                                                                                                   |
-| `migrations`        | `migrations`               | Files or a folder for `migrate`; nothing to run when it doesn't exist.                            |
-| `cli`               | `npx --no-install tessera` | How to run the CLI (add `@tessera-cms/cli` as a dev dependency).                                  |
-| `comment`           | `true`                     | `plan` on a pull request posts the plan as a comment, and updates that one comment on every push. |
+| Input               | Default                  |                                                                                                   |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `command`           |                          | `plan`, `apply` (runs `apply --yes`) or `migrate`.                                                |
+| `url`, `token`      |                          | The deployment's HTTP actions URL and an API token; keep both in secrets.                         |
+| `working-directory` | `.`                      | Where the config and migrations are.                                                              |
+| `config`            | `zelto.config.ts`        |                                                                                                   |
+| `migrations`        | `migrations`             | Files or a folder for `migrate`; nothing to run when it doesn't exist.                            |
+| `cli`               | `npx --no-install zelto` | How to run the CLI (add `@zelto/cli` as a dev dependency).                                        |
+| `comment`           | `true`                   | `plan` on a pull request posts the plan as a comment, and updates that one comment on every push. |
 
-[examples/tessera-github-workflow.yml](./examples/tessera-github-workflow.yml) is a complete workflow: plan on pull requests that touch the config or the migrations, apply and migrate on pushes to `main`. Merging is the confirmation, so `apply` runs with `--yes`; a GitHub environment with required reviewers can gate production. Give the plan job `pull-requests: write` for the comment.
+[examples/zelto-github-workflow.yml](./examples/zelto-github-workflow.yml) is a complete workflow: plan on pull requests that touch the config or the migrations, apply and migrate on pushes to `main`. Merging is the confirmation, so `apply` runs with `--yes`; a GitHub environment with required reviewers can gate production. Give the plan job `pull-requests: write` for the comment.
 
-Environments and aliases (`tessera env list|clone|promote|rollback|diff`) and persisted queries (`tessera queries push`) are CLI commands too; `tessera --help` lists them. A workflow that promotes or rolls back an alias, or clones an environment other than its token's, needs a token with `settings:write` and `environments:manage` ([environment scope](./MANAGEMENT-API.md#tokens-and-permissions)); keep that token in its own secret, used only by the job that promotes.
+Environments and aliases (`zelto env list|clone|promote|rollback|diff`) and persisted queries (`zelto queries push`) are CLI commands too; `zelto --help` lists them. A workflow that promotes or rolls back an alias, or clones an environment other than its token's, needs a token with `settings:write` and `environments:manage` ([environment scope](./MANAGEMENT-API.md#tokens-and-permissions)); keep that token in its own secret, used only by the job that promotes.

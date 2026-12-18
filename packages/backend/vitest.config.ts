@@ -26,8 +26,8 @@ export default defineConfig({
     },
     // Convex Auth uses the deployment URL as the issuer of the tokens it signs.
     env: {
-      CONVEX_CLOUD_URL: "https://tessera-test.convex.cloud",
-      CONVEX_SITE_URL: "https://tessera-test.convex.site",
+      CONVEX_CLOUD_URL: "https://zelto-test.convex.cloud",
+      CONVEX_SITE_URL: "https://zelto-test.convex.site",
     },
   },
 });

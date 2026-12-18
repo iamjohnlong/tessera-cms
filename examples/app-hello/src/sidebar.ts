@@ -1,6 +1,6 @@
 // Sidebar location: words, characters and reading time of the entry being edited, and how a
 // search result for it could look. Live as the entry changes.
-import type { JsonObject } from "@tessera-cms/app-sdk";
+import type { JsonObject } from "@zelto/app-sdk";
 import { el, mount, start, textOf, words } from "./common";
 
 const sdk = await start();

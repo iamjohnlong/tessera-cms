@@ -1,8 +1,8 @@
 {
-  "name": "@tessera-cms/importers",
+  "name": "@zelto/importers",
   "version": "0.0.0",
   "private": true,
-  "description": "Tessera export bundles, and importers that turn other CMSs' exports into bundles.",
+  "description": "Zelto export bundles, and importers that turn other CMSs' exports into bundles.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tessera-cms/core": "workspace:*",
+    "@zelto/core": "workspace:*",
     "convex": "catalog:",
     "convex-helpers": "catalog:",
     "fflate": "catalog:",

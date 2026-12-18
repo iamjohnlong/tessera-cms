@@ -38,7 +38,7 @@ describe("AI Assist", () => {
       content: [
         {
           type: "text",
-          text: JSON.stringify({ value: "Launching Tessera:\nthe open headless CMS" }),
+          text: JSON.stringify({ value: "Launching Zelto:\nthe open headless CMS" }),
         },
       ],
     });
@@ -47,16 +47,16 @@ describe("AI Assist", () => {
       modelApiId: "Post",
       fieldApiId: "title",
       action: "improve",
-      value: "Tessera is here",
-      context: { Body: "Tessera is an open-source headless CMS." },
+      value: "Zelto is here",
+      context: { Body: "Zelto is an open-source headless CMS." },
     });
-    expect(suggestion).toBe("Launching Tessera:");
+    expect(suggestion).toBe("Launching Zelto:");
     // The model saw the field, the action and the entry.
     // The mock records what it was asked; its declared type doesn't say so.
     const prompt = JSON.stringify("doGenerateCalls" in model ? model.doGenerateCalls : null);
     expect(prompt).toContain("Stay under 20 characters");
     expect(prompt).toContain("Rewrite the current value");
-    expect(prompt).toContain("Tessera is an open-source headless CMS.");
+    expect(prompt).toContain("Zelto is an open-source headless CMS.");
   });
 
   it("asks for a shorter value than the current one when shortening", async () => {

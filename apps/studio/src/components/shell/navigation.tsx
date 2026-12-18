@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link, useMatches, useNavigate } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Icon, SidebarGroup, SidebarItem, Skeleton, sidebarItemClass } from "@tessera-cms/ui";
 import {
   Menu,
   MenuContent,
@@ -11,10 +9,12 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
+import { convexQuery } from "@zelto/convex-solid";
+import { Icon, SidebarGroup, SidebarItem, Skeleton, sidebarItemClass } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import { AppsNavGroup } from "~/components/apps/AppLocations";
 import { BrandLogo } from "~/components/branding/BrandLogo";
-import { TesseraMark } from "~/components/branding/TesseraMark";
+import { ZeltoMark } from "~/components/branding/ZeltoMark";
 import {
   ENVIRONMENT_ITEM_PREFIX,
   EnvironmentMenuGroup,
@@ -47,7 +47,7 @@ export function BrandHeader() {
           when={productName() === DEFAULT_PRODUCT_NAME}
           fallback={<Monogram text={productName()} />}
         >
-          <TesseraMark class="size-8" />
+          <ZeltoMark class="size-8" />
         </Show>
       </BrandLogo>
       <span class="flex min-w-0 flex-col leading-tight">

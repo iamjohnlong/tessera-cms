@@ -1,12 +1,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError } from "@tessera-cms/core";
-import type { RemoteSettings } from "@tessera-cms/management";
+import { ConfigError } from "@zelto/core";
+import type { RemoteSettings } from "@zelto/management";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
-import type { TesseraConfig } from "./config";
+import type { ZeltoConfig } from "./config";
 import { loadConfig } from "./load";
 import {
   planSettings,
@@ -21,10 +21,10 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true })));
 });
 
-async function load(source: string): Promise<TesseraConfig> {
-  const folder = await mkdtemp(join(tmpdir(), "tessera-settings-"));
+async function load(source: string): Promise<ZeltoConfig> {
+  const folder = await mkdtemp(join(tmpdir(), "zelto-settings-"));
   folders.push(folder);
-  const path = join(folder, "tessera.config.ts");
+  const path = join(folder, "zelto.config.ts");
   await writeFile(path, source);
   return await loadConfig(path);
 }
@@ -134,7 +134,7 @@ const live: RemoteSettings = {
   tokens: [{ id: "tok_ci", name: "CI" }],
 };
 
-const plan = (config: TesseraConfig, requireSecrets = false, env = {}) =>
+const plan = (config: ZeltoConfig, requireSecrets = false, env = {}) =>
   planSettings({ config, remote: live, snapshot: blogSnapshot, env, requireSecrets });
 
 describe("settings as code", () => {
@@ -225,7 +225,7 @@ describe("settings as code", () => {
   it("reads webhook secrets from env vars and never writes them into the config", async () => {
     const source = printConfig(blogSnapshot, settingsToConfig(live, blogSnapshot));
     expect(source).not.toContain("secret");
-    const config: TesseraConfig = {
+    const config: ZeltoConfig = {
       webhooks: [
         {
           id: "wh_1",

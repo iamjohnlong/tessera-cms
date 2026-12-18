@@ -1,14 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  describeValue,
-  diffEntryData,
-  type FieldChange,
-  type FieldDef,
-  type ModelDef,
-  type TextSegment,
-} from "@tessera-cms/core";
-import { Badge, Button, Icon, relativeTime, SelectField, Skeleton } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -27,6 +17,16 @@ import {
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  describeValue,
+  diffEntryData,
+  type FieldChange,
+  type FieldDef,
+  type ModelDef,
+  type TextSegment,
+} from "@zelto/core";
+import { Badge, Button, Icon, relativeTime, SelectField, Skeleton } from "@zelto/ui";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch, untrack } from "solid-js";
 import { t } from "~/i18n";

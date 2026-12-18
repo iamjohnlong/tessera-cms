@@ -11,19 +11,19 @@ import {
 } from "./src/lib/image";
 
 /**
- * Where Vercel Image Optimization may fetch images from: the Tessera deployment's hosts only. An
+ * Where Vercel Image Optimization may fetch images from: the Zelto deployment's hosts only. An
  * asset's `url` is on the HTTP actions host (`<deployment>.convex.site/assets/…`, also signed
  * URLs of private assets) and redirects to the file in Convex storage
- * (`<deployment>.convex.cloud/api/storage/…`). The HTTP actions URL is `TESSERA_URL` when set,
+ * (`<deployment>.convex.cloud/api/storage/…`). The HTTP actions URL is `ZELTO_URL` when set,
  * else derived from the Convex Cloud URL. Patterns are regular expressions (Build Output API).
  */
 function remotePatterns(env: Record<string, string>) {
-  if (!env.VITE_TESSERA_URL) {
-    throw new Error("Set VITE_TESSERA_URL to build for Vercel (docs/STARTERS.md#deploy-to-vercel)");
+  if (!env.VITE_ZELTO_URL) {
+    throw new Error("Set VITE_ZELTO_URL to build for Vercel (docs/STARTERS.md#deploy-to-vercel)");
   }
-  const cloud = new URL(env.VITE_TESSERA_URL);
+  const cloud = new URL(env.VITE_ZELTO_URL);
   const site = new URL(
-    env.TESSERA_URL ?? env.VITE_TESSERA_URL.replace(/\.convex\.cloud\b/, ".convex.site"),
+    env.ZELTO_URL ?? env.VITE_ZELTO_URL.replace(/\.convex\.cloud\b/, ".convex.site"),
   );
   return [
     { url: site, pathname: "^/assets/.*$" },
@@ -65,7 +65,7 @@ export default defineConfig(({ mode }) => {
     resolve: { tsconfigPaths: true },
     // The workspace packages ship TypeScript source: compile them during server rendering
     // instead of letting Node load them as external modules.
-    ssr: { noExternal: [/^@tessera-cms\//] },
+    ssr: { noExternal: [/^@zelto\//] },
     // Read by the `Image` component: empty off Vercel, so images keep their own URLs.
     define: {
       "import.meta.env.VERCEL_IMAGE_HOSTS": JSON.stringify(

@@ -6,7 +6,7 @@ import {
   memoryForm,
   segmentValue,
   toPlaceholders,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 

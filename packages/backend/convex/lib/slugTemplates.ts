@@ -7,7 +7,7 @@ import {
   type SchemaSnapshot,
   type SlugTemplatePiece,
   slugTemplatePieces,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { describeEntry, localeChain } from "./entryView";

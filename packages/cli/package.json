@@ -1,9 +1,9 @@
 {
-  "name": "@tessera-cms/cli",
+  "name": "@zelto/cli",
   "version": "0.1.0",
-  "description": "Tessera's CLI: schema and settings as code, content migrations, environments, import and export, TypeScript types.",
+  "description": "Zelto's CLI: schema and settings as code, content migrations, environments, import and export, TypeScript types.",
   "keywords": [
-    "tessera",
+    "zelto",
     "cms",
     "headless-cms",
     "cli",
@@ -11,13 +11,13 @@
     "migrations",
     "typegen"
   ],
-  "homepage": "https://github.com/iamjohnlong/tessera-cms/tree/main/packages/cli#readme",
+  "homepage": "https://github.com/iamjohnlong/zelto/tree/main/packages/cli#readme",
   "bugs": {
-    "url": "https://github.com/iamjohnlong/tessera-cms/issues"
+    "url": "https://github.com/iamjohnlong/zelto/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/cli"
   },
   "license": "MIT",
@@ -27,7 +27,7 @@
     "node": ">=22.12.0"
   },
   "bin": {
-    "tessera": "./dist/tessera.js"
+    "zelto": "./dist/zelto.js"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -57,9 +57,9 @@
     "convex": "catalog:peers"
   },
   "devDependencies": {
-    "@tessera-cms/core": "workspace:*",
-    "@tessera-cms/management": "workspace:*",
-    "@tessera-cms/importers": "workspace:*",
+    "@zelto/core": "workspace:*",
+    "@zelto/management": "workspace:*",
+    "@zelto/importers": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "convex": "catalog:",

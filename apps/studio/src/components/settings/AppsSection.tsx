@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/solid-query";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
 import {
   APP_LOCATION_INFO,
   APP_SCOPE_INFO,
   type AppConfigField,
   type AppManifest,
-} from "@tessera-cms/app-sdk/manifest";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+} from "@zelto/app-sdk/manifest";
+import { convexQuery, useConvexAction, useConvexMutation } from "@zelto/convex-solid";
 import {
   Badge,
   Button,
@@ -21,10 +24,7 @@ import {
   TextAreaField,
   TextField,
   tableClasses,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { t } from "~/i18n";

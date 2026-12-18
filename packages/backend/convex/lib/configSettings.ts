@@ -5,7 +5,7 @@ import {
   fieldAccessV,
   PERMISSIONS,
   type Permission,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -25,9 +25,9 @@ import { projectRoles } from "./roles";
 import { type WorkflowStep, workflowStepV } from "./workflowsSchema";
 
 /**
- * Config as code beyond the schema (ENV-05): an environment's settings as `tessera pull` reads
+ * Config as code beyond the schema (ENV-05): an environment's settings as `zelto pull` reads
  * them, a hash per section so a plan can't be applied over changes it didn't see, and the
- * changes `tessera apply` sends. Every change runs the same checks and audit as the Studio's
+ * changes `zelto apply` sends. Every change runs the same checks and audit as the Studio's
  * mutations (they share the functions), as the API token.
  */
 
@@ -106,7 +106,7 @@ export async function readSettings(
 ): Promise<Settings> {
   const [roles, webhooks, workflows, previewUrls, validators] = await Promise.all([
     projectRoles(ctx, environment.projectId),
-    // `tessera listen` sessions are temporary, not configuration.
+    // `zelto listen` sessions are temporary, not configuration.
     ctx.db
       .query("webhooks")
       .withIndex("by_env", (q) => q.eq("environmentId", environment._id))
@@ -238,7 +238,7 @@ const validatorFieldsV = {
   runOn: validatorRunOnV,
 };
 
-/** One change `tessera apply` makes, run in the order sent. */
+/** One change `zelto apply` makes, run in the order sent. */
 export const settingsChangeV = v.union(
   v.object({
     section: v.literal("locales"),

@@ -1,4 +1,4 @@
-import { clean, decodeSources, hasStega, type SourceRef } from "@tessera-cms/visual-editing/stega";
+import { clean, decodeSources, hasStega, type SourceRef } from "@zelto/visual-editing/stega";
 import { describe, expect, it } from "vitest";
 import {
   type Backend,
@@ -85,7 +85,7 @@ async function setup(t: Backend) {
 }
 
 const QUERY = `{ posts { title body slug publishedOn rating blocks { id heading tagline link } } }`;
-const STEGA = { "X-Tessera-Stega": "1" };
+const STEGA = { "X-Zelto-Stega": "1" };
 
 describe("content source maps", () => {
   it("encodes the text fields of draft reads with preview tokens, and nothing else", async () => {
@@ -144,7 +144,7 @@ describe("content source maps", () => {
     for (const stage of ["PUBLISHED", "DRAFT"]) {
       const open = await graphql(`{ posts(stage: ${stage}) { title body } }`, {
         path: "/graphql?project=demo",
-        headers: { ...STEGA, "X-Tessera-Source-Map": "1" },
+        headers: { ...STEGA, "X-Zelto-Source-Map": "1" },
       });
       expect(open.status).toBe(200);
       expect(open.body.data.posts[0].title).toBe("Hello");
@@ -161,7 +161,7 @@ describe("content source maps", () => {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${previewToken}` },
       body: JSON.stringify({
         query: "{ posts { title } }",
-        extensions: { tessera: { stega: true } },
+        extensions: { zelto: { stega: true } },
       }),
     });
     expect(decodeSources((await viaBody.json()).data.posts[0].title)).toHaveLength(1);
@@ -177,9 +177,9 @@ describe("content source maps", () => {
     const { graphql, previewToken, entryId } = await setup(t);
     const { body } = await graphql(QUERY, {
       token: previewToken,
-      headers: { "X-Tessera-Source-Map": "1" },
+      headers: { "X-Zelto-Source-Map": "1" },
     });
-    const map = body.extensions.tesseraSourceMap;
+    const map = body.extensions.zeltoSourceMap;
     expect(map["posts.0.slug"]).toMatchObject({
       entry: entryId,
       model: "Post",

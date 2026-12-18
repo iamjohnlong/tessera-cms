@@ -1,5 +1,5 @@
-import type { ModelDef, SchemaOp, SchemaSnapshot } from "@tessera-cms/core";
-import { ASSET_KINDS, DRAFT_STAGE, pairsOfOwner, schemaOpV } from "@tessera-cms/core";
+import type { ModelDef, SchemaOp, SchemaSnapshot } from "@zelto/core";
+import { ASSET_KINDS, DRAFT_STAGE, pairsOfOwner, schemaOpV } from "@zelto/core";
 import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
@@ -15,7 +15,7 @@ import { collectionOf } from "./restApi";
  */
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "tessera", version: "0.1.0" };
+const SERVER_INFO = { name: "zelto", version: "0.1.0" };
 
 interface Message {
   jsonrpc?: unknown;
@@ -462,7 +462,7 @@ const TOOLS: Tool[] = [
   {
     name: "propose_schema_change",
     description:
-      "Proposes schema ops (createModel, addField, updateField, createTaxonomy, …, as Tessera's changeset ops, using ids from get_schema and new ids like fld_xxxxxxxxxxxx or tax_xxxxxxxxxxxx) as a draft changeset. A taxonomy field needs `config.taxonomyId` and `filterable: true`; a model's `hierarchical: true` gives its entries parents. A person reviews and applies it in the Studio; nothing changes until then.",
+      "Proposes schema ops (createModel, addField, updateField, createTaxonomy, …, as Zelto's changeset ops, using ids from get_schema and new ids like fld_xxxxxxxxxxxx or tax_xxxxxxxxxxxx) as a draft changeset. A taxonomy field needs `config.taxonomyId` and `filterable: true`; a model's `hierarchical: true` gives its entries parents. A person reviews and applies it in the Studio; nothing changes until then.",
     permission: "schema:write",
     inputSchema: {
       type: "object",
@@ -474,7 +474,7 @@ const TOOLS: Tool[] = [
     },
     run: async (session, args) => {
       if (!validate(v.array(schemaOpV), args.ops)) {
-        throw new ToolError("`ops` must be Tessera schema ops; get_schema shows the ids to use.");
+        throw new ToolError("`ops` must be Zelto schema ops; get_schema shows the ids to use.");
       }
       const ops: SchemaOp[] = args.ops;
       return session.ctx.runMutation(internal.management.proposeSchema, {
@@ -757,7 +757,7 @@ async function handle(
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Tessera CMS content for one environment. Call get_schema first; entries are named by model apiId. Writes go to drafts; publishing and schema changes follow the token's permissions, and schema changes are proposals a person applies.",
+          "Zelto CMS content for one environment. Call get_schema first; entries are named by model apiId. Writes go to drafts; publishing and schema changes follow the token's permissions, and schema changes are proposals a person applies.",
       });
     }
     case "ping":

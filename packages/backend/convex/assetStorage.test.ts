@@ -1,4 +1,4 @@
-import { readExif, stripGps } from "@tessera-cms/core";
+import { readExif, stripGps } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAKE_R2_ENV, fakeS3 } from "../test/fakeS3";
 import { errorCode, newBackend, setupProject } from "../test/setup";
@@ -54,7 +54,7 @@ const sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
 
 async function setup(storage: "r2" | "convex" = "r2") {
   vi.useFakeTimers();
-  if (storage === "r2") vi.stubEnv("TESSERA_ASSET_STORAGE", "r2");
+  if (storage === "r2") vi.stubEnv("ZELTO_ASSET_STORAGE", "r2");
   const t = newBackend();
   const project = await setupProject(t);
   return { t, ...project };
@@ -62,8 +62,8 @@ async function setup(storage: "r2" | "convex" = "r2") {
 
 describe("uploads to R2", () => {
   it("uploads a large file in parts, resumes after an interruption and hashes it itself", async () => {
-    vi.stubEnv("TESSERA_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
-    vi.stubEnv("TESSERA_MULTIPART_PART_BYTES", String(5 * MiB));
+    vi.stubEnv("ZELTO_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
+    vi.stubEnv("ZELTO_MULTIPART_PART_BYTES", String(5 * MiB));
     const { t, owner, environmentId } = await setup();
     const bytes = fileOf(12 * MiB);
     const started = await owner.action(api.assetUploads.start, {
@@ -110,7 +110,7 @@ describe("uploads to R2", () => {
   }, 30_000);
 
   it("refuses part numbers outside the upload", async () => {
-    vi.stubEnv("TESSERA_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
+    vi.stubEnv("ZELTO_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
     const { owner, environmentId } = await setup();
     const started = await owner.action(api.assetUploads.start, {
       environmentId,
@@ -184,8 +184,8 @@ describe("uploads to R2", () => {
     expect(s3.objects.get(committedKey)?.bytes.length).toBe(100);
     expect(row?.size).toBe(100);
 
-    vi.stubEnv("TESSERA_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
-    vi.stubEnv("TESSERA_MULTIPART_PART_BYTES", String(5 * MiB));
+    vi.stubEnv("ZELTO_MULTIPART_THRESHOLD_BYTES", String(8 * MiB));
+    vi.stubEnv("ZELTO_MULTIPART_PART_BYTES", String(5 * MiB));
     const big = await owner.action(api.assetUploads.start, {
       environmentId,
       fileName: "big.bin",
@@ -237,9 +237,7 @@ describe("uploads to R2", () => {
     const { assetId } = await owner.action(api.assetUploads.finish, { uploadId: started.uploadId });
     const first = await owner.query(api.assets.get, { assetId });
     const url = new URL(first?.url ?? "");
-    expect(url.origin + url.pathname).toMatch(
-      /^http:\/\/127\.0\.0\.1:9000\/tessera-test\/assets\//,
-    );
+    expect(url.origin + url.pathname).toMatch(/^http:\/\/127\.0\.0\.1:9000\/zelto-test\/assets\//);
     expect(url.searchParams.get("X-Amz-Signature")).toBeTruthy();
     vi.advanceTimersByTime(1000);
     expect((await owner.query(api.assets.get, { assetId }))?.url).toBe(first?.url);
@@ -562,7 +560,7 @@ describe("transform source cap", () => {
     vi.stubEnv("IMGPROXY_URL", "https://img.example.com");
     vi.stubEnv("IMGPROXY_KEY", "00");
     vi.stubEnv("IMGPROXY_SALT", "00");
-    vi.stubEnv("TESSERA_TRANSFORM_MAX_MEGAPIXELS", "20");
+    vi.stubEnv("ZELTO_TRANSFORM_MAX_MEGAPIXELS", "20");
     const storageId = await t.run((ctx) =>
       ctx.storage.store(new Blob([fileOf(100)], { type: "image/png" })),
     );
@@ -605,7 +603,7 @@ describe("transform source cap", () => {
       kind: "file",
       note: "The image is 48 megapixels; transforms take originals up to 20",
     });
-    vi.stubEnv("TESSERA_TRANSFORM_OVERSIZE", "refuse");
+    vi.stubEnv("ZELTO_TRANSFORM_OVERSIZE", "refuse");
     expect(await signedFor()).toEqual({
       kind: "refused",
       message: "The image is 48 megapixels; transforms take originals up to 20",

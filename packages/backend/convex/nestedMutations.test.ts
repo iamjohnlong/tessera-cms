@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Backend, changeSchema, field, newBackend, setupProject } from "../test/setup";
 import { api } from "./_generated/api";

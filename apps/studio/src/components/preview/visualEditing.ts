@@ -1,4 +1,5 @@
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera-cms/core";
+import { toast } from "@ui-sdk/solid/toast";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "@zelto/core";
 import {
   type BlockOp,
   type BlockType,
@@ -8,8 +9,7 @@ import {
   parsePreviewMessage,
   type StudioMessage,
   studioEnvelope,
-} from "@tessera-cms/visual-editing/protocol";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/visual-editing/protocol";
 import { type Accessor, createSignal } from "solid-js";
 import {
   blockValuesOf,
@@ -22,7 +22,7 @@ import { t } from "~/i18n";
 
 /**
  * Visual editing (docs/VISUAL-EDITING.md), the Studio's side: the preview frame runs the overlay
- * of `@tessera-cms/visual-editing`, which talks to the bridge here. A click in the preview focuses
+ * of `@zelto/visual-editing`, which talks to the bridge here. A click in the preview focuses
  * the field in the editor; a field focused in the editor is highlighted in the preview; block
  * controls in the preview change the entry's block lists through the form (autosave saves).
  */

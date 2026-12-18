@@ -1,5 +1,3 @@
-import { useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Button, Icon } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -19,6 +17,8 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { useConvexAction, useConvexMutation } from "@zelto/convex-solid";
+import { Button, Icon } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { t } from "~/i18n";

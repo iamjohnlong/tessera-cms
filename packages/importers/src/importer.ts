@@ -4,7 +4,7 @@ import {
   EMPTY_SNAPSHOT,
   type FieldDef,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   type Bundle,
   type BundleAsset,

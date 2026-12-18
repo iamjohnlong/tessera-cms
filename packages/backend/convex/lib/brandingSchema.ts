@@ -9,7 +9,7 @@ export const brandingTables = {
    */
   branding: defineTable({
     projectId: v.optional(v.id("projects")),
-    /** Replaces "Tessera" in the sidebar, the sign-in page and page titles. */
+    /** Replaces "Zelto" in the sidebar, the sign-in page and page titles. */
     productName: v.optional(v.string()),
     /** `#rrggbb`; the light and dark accent tokens are derived from it (core studioTheme.ts). */
     accentColor: v.optional(v.string()),

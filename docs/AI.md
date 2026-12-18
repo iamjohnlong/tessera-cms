@@ -1,12 +1,12 @@
 # AI
 
-Tessera's AI features run on your own Anthropic key. From the repository root, run `pnpm ai:key` and paste the key when asked (it isn't shown or saved in your shell history). Or set it on the Convex deployment yourself:
+Zelto's AI features run on your own Anthropic key. From the repository root, run `pnpm ai:key` and paste the key when asked (it isn't shown or saved in your shell history). Or set it on the Convex deployment yourself:
 
 ```sh
 npx convex env set ANTHROPIC_API_KEY sk-ant-…
 # Optional: other models than the defaults (claude-sonnet-5-5 and claude-haiku-5-5)
-npx convex env set TESSERA_AI_MODEL claude-opus-5-5
-npx convex env set TESSERA_AI_FAST_MODEL claude-sonnet-5-5
+npx convex env set ZELTO_AI_MODEL claude-opus-5-5
+npx convex env set ZELTO_AI_FAST_MODEL claude-sonnet-5-5
 ```
 
 Without a key, the Studio says AI isn't set up wherever you try it.
@@ -19,9 +19,9 @@ Every AI call is metered per project. Budgets, per-person allowances and rate li
 
 - **Schema.** Ask for models, fields or enumerations. The Copilot reads the schema and proposes a changeset. It never applies one: proposals wait under **Schema → Proposed changes** for someone who can change the schema, and the Copilot can only propose what the person asking could change.
 - **From a sample.** Paste a JSON or CSV sample (a header row, then rows) into your message. The Copilot infers the models and field types from it (numbers, yes/no, dates, emails, URLs, nested objects as components, a JSON object of lists as one model per list), then tidies the result, for example display names, the title field, required and slug fields, and references, before it proposes it.
-- **From a URL or another CMS.** Give it a URL and it models what's there: a JSON feed or API response as a sample, a web page from its structured data (or from its headings and text when it has none). Paste an export from Contentful, Sanity, WordPress, Strapi, Payload or Hygraph (or give its URL) and it proposes the models it maps to. It only proposes the schema; content is imported with `tessera import` (see [IMPORT-EXPORT.md](./IMPORT-EXPORT.md)).
+- **From a URL or another CMS.** Give it a URL and it models what's there: a JSON feed or API response as a sample, a web page from its structured data (or from its headings and text when it has none). Paste an export from Contentful, Sanity, WordPress, Strapi, Payload or Hygraph (or give its URL) and it proposes the models it maps to. It only proposes the schema; content is imported with `zelto import` (see [IMPORT-EXPORT.md](./IMPORT-EXPORT.md)).
 - **Explaining a proposal.** Ask what a proposed change does. The Copilot explains the latest draft changeset, or the one you name: each change in words, which changes delete or move content and how many entries they touch, and whether it can still be applied to the schema as it is now.
-- **Questions about Tessera.** Ask how to do something ("how do I add previews to my blog?"). The Copilot searches Tessera's documentation, the README and `docs/` as your deployment ships them, and answers from it, naming the pages it used.
+- **Questions about Zelto.** Ask how to do something ("how do I add previews to my blog?"). The Copilot searches Zelto's documentation, the README and `docs/` as your deployment ships them, and answers from it, naming the pages it used.
 - **Reading content.** Ask about an entry, a singleton or a model's entries ("write a post from my résumé", "what are my latest posts about?"). The Copilot reads them directly, as you can read them: drafts by default, with content permissions applied, so entries and fields your role can't see stay out. This needs no embedding provider; [semantic search](./SEMANTIC-SEARCH.md) adds finding content by meaning.
 - **Sample entries.** Ask for sample content to try a model with. The Copilot writes up to 10 entries per request and saves them as drafts in your name, with the same validation as the editor. An entry that fails validation isn't saved, and the Copilot sees why. Its answer lists the drafts with links and has a **Discard samples** button, which moves them to the trash. Nothing is published.
 - **The page.** The Copilot can read and work the open page through ui-sdk's agent bridge (`snapshot`, `act`, `query`), for example to fill an entry's fields. Changes go through the same fields and checks as yours. Before it presses a button, or touches something marked for people (deleting an entry or a model), the Studio asks you. It never sees its own panel.

@@ -1,6 +1,6 @@
 # Schema and settings as code
 
-`@tessera-cms/cli` keeps an environment's schema, and its settings (locales, stages, custom roles, webhooks, workflows and preview URLs), in `tessera.config.ts`, next to your code. The Studio and the config produce the same changes, so you can switch between them: pull what the Studio changed, edit, plan, apply.
+`@zelto/cli` keeps an environment's schema, and its settings (locales, stages, custom roles, webhooks, workflows and preview URLs), in `zelto.config.ts`, next to your code. The Studio and the config produce the same changes, so you can switch between them: pull what the Studio changed, edit, plan, apply.
 
 ## Setup
 
@@ -8,28 +8,28 @@
 2. Point the CLI at the deployment's HTTP actions URL (the same one the Content API uses) and the token:
 
 ```sh
-export TESSERA_URL=https://your-deployment.convex.site
-export TESSERA_TOKEN=tsr_…
+export ZELTO_URL=https://your-deployment.convex.site
+export ZELTO_TOKEN=zlt_…
 ```
 
-`--url` and `--token` override the variables; `--config <path>` picks another file than `tessera.config.ts`.
+`--url` and `--token` override the variables; `--config <path>` picks another file than `zelto.config.ts`.
 
 ## Commands
 
-| Command         | Does                                                                                                                                                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `tessera pull`  | Writes the environment's schema and settings to the config file (settings only when the token can read them). Refuses to overwrite an existing file without `--force`; with it, replaces those sections and keeps the rest of the file as written (`typegen`, `prune`, settings the token can't read, other code). |
-| `tessera plan`  | Lists what `apply` would change, schema first, then settings: `+` adds, `~` changes, `-` deletes. Says so when nothing would.                                                                                                                                                                                      |
-| `tessera apply` | Makes the environment match the config. Changes that delete or move content need confirmation: type the environment's name, or pass `--yes` (needed where nobody can type, like CI).                                                                                                                               |
+| Command       | Does                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `zelto pull`  | Writes the environment's schema and settings to the config file (settings only when the token can read them). Refuses to overwrite an existing file without `--force`; with it, replaces those sections and keeps the rest of the file as written (`typegen`, `prune`, settings the token can't read, other code). |
+| `zelto plan`  | Lists what `apply` would change, schema first, then settings: `+` adds, `~` changes, `-` deletes. Says so when nothing would.                                                                                                                                                                                      |
+| `zelto apply` | Makes the environment match the config. Changes that delete or move content need confirmation: type the environment's name, or pass `--yes` (needed where nobody can type, like CI).                                                                                                                               |
 
 `apply` sends each plan with what it was made against: the schema version, and a hash of every settings section it changes. If someone changed them in the meantime, it's refused and you plan again. Schema changes are recorded as a changeset from code; settings changes run through the same checks as the Studio's, all or nothing, and every change is in the audit log as made by the token.
 
-`tessera typegen` writes TypeScript types of the content and of your GraphQL queries, from the environment or from the config's models; see [TYPEGEN.md](./TYPEGEN.md). Its settings live in the config's `typegen` section.
+`zelto typegen` writes TypeScript types of the content and of your GraphQL queries, from the environment or from the config's models; see [TYPEGEN.md](./TYPEGEN.md). Its settings live in the config's `typegen` section.
 
 ## The config
 
 ```ts
-import { defineConfig } from "@tessera-cms/cli";
+import { defineConfig } from "@zelto/cli";
 
 export default defineConfig({
   enumerations: [{ apiId: "Category", values: ["News", "Guides"] }],
@@ -61,7 +61,7 @@ export default defineConfig({
 [Taxonomies](./TAXONOMIES.md) are declared with `defineTaxonomy` (or a plain object in `taxonomies`), and a `type: "taxonomy"` field names its taxonomy by apiId. A model with `hierarchical: true` gives its entries a parent and an order among siblings.
 
 ```ts
-import { defineConfig, defineTaxonomy } from "@tessera-cms/cli";
+import { defineConfig, defineTaxonomy } from "@zelto/cli";
 
 export default defineConfig({
   taxonomies: [defineTaxonomy({ apiId: "Topics", description: "What a page is about" })],
@@ -88,7 +88,7 @@ export default defineConfig({
 | `rootTerm: "trm_…"`                                   | taxonomy fields | only this term and the ones below it: the term's id, from the Studio (terms are data)                             |
 | `hierarchical: true`                                  | models          | entries get a parent; turning it off is destructive (every entry goes back to the top level)                      |
 
-**Terms aren't in the config.** Terms are data: they change often, a taxonomy can hold thousands, and entries point at them by id, so they're edited in the Studio without a changeset (see [Taxonomies](./TAXONOMIES.md)). `pull` writes the taxonomies without their terms, and `plan`/`apply` only touch terms when a taxonomy is deleted (its terms go with it). To move terms between projects, use `tessera export` and `tessera import`, which carry them ([bundle format](./IMPORT-EXPORT.md)); a [clone](./ENVIRONMENTS.md) copies them too. Likewise, which entry sits under which is content, not config.
+**Terms aren't in the config.** Terms are data: they change often, a taxonomy can hold thousands, and entries point at them by id, so they're edited in the Studio without a changeset (see [Taxonomies](./TAXONOMIES.md)). `pull` writes the taxonomies without their terms, and `plan`/`apply` only touch terms when a taxonomy is deleted (its terms go with it). To move terms between projects, use `zelto export` and `zelto import`, which carry them ([bundle format](./IMPORT-EXPORT.md)); a [clone](./ENVIRONMENTS.md) copies them too. Likewise, which entry sits under which is content, not config.
 
 ## Translatable components
 
@@ -116,7 +116,7 @@ models: [
 ],
 ```
 
-`pull` writes both flags. Changing either in the config moves content, so `plan` lists it as destructive and `apply` asks first; the table under [Changing `localized` later](./LOCALIZATION.md#translating-components) says what happens to entries. `tessera lint` notes a localized component field whose component has localized fields (they have no effect there) and one whose components hold no text to translate.
+`pull` writes both flags. Changing either in the config moves content, so `plan` lists it as destructive and `apply` asks first; the table under [Changing `localized` later](./LOCALIZATION.md#translating-components) says what happens to entries. `zelto lint` notes a localized component field whose component has localized fields (they have no effect there) and one whose components hold no text to translate.
 
 ## Remote data and external references
 
@@ -149,7 +149,7 @@ A remote field can't be `required`, `unique`, `filterable`, `searchable` or `loc
 Groups arrange a model's (or component's) fields in the Studio's entry editor. They are layout only: the GraphQL, REST and live APIs don't see them, and adding, changing or removing a group never touches content.
 
 ```ts
-import { defineConfig, defineField, defineGroup, defineModel } from "@tessera-cms/cli";
+import { defineConfig, defineField, defineGroup, defineModel } from "@zelto/cli";
 
 export default defineConfig({
   models: [
@@ -209,17 +209,17 @@ defineModel({
 
 ## Linting and importing
 
-| Command                 | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tessera lint`          | Lints the schema the config describes (see [SCHEMA.md](./SCHEMA.md#schema-health) for the rules): one line per finding with a hint. With `--live`, or without a config file, it lints the environment's schema with its entry counts (`GET /management/v1/schema/lint`). Exits with 1 when there are errors, so CI can stop on them.                                                                                                                                                               |
-| `tessera schema import` | Copies models, components, enumerations and taxonomies into the token's environment as a draft changeset: `--template blog --items Post,Author`, or `--from demo/main --from-token tsr_… --items Post` to copy from another environment (the CLI reads it with that token). `--rename Author=Writer` and `--merge Seo` resolve taken names; `--dry-run` only prints the plan. Review and apply the result in the Studio under **Schema → Proposed changes** (`POST /management/v1/schema/import`). |
+| Command               | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zelto lint`          | Lints the schema the config describes (see [SCHEMA.md](./SCHEMA.md#schema-health) for the rules): one line per finding with a hint. With `--live`, or without a config file, it lints the environment's schema with its entry counts (`GET /management/v1/schema/lint`). Exits with 1 when there are errors, so CI can stop on them.                                                                                                                                                               |
+| `zelto schema import` | Copies models, components, enumerations and taxonomies into the token's environment as a draft changeset: `--template blog --items Post,Author`, or `--from demo/main --from-token zlt_… --items Post` to copy from another environment (the CLI reads it with that token). `--rename Author=Writer` and `--merge Seo` resolve taken names; `--dry-run` only prints the plan. Review and apply the result in the Studio under **Schema → Proposed changes** (`POST /management/v1/schema/import`). |
 
 ## Settings
 
 Every section is optional. A section you leave out isn't managed by code: `apply` never touches it. A section you declare adds and changes what it lists, and keeps what it doesn't, unless `prune` names it.
 
 ```ts
-import { defineConfig } from "@tessera-cms/cli";
+import { defineConfig } from "@zelto/cli";
 
 export default defineConfig({
   locales: {

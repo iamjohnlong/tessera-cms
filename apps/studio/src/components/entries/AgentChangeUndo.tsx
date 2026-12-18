@@ -1,6 +1,6 @@
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button } from "@zelto/ui";
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

@@ -4,7 +4,7 @@ import {
   type RichTextNode,
   richTextToMarkdown,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { permissionsOf } from "./access";

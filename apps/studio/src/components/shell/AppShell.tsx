@@ -1,7 +1,16 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexAuth } from "@tessera-cms/convex-solid";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import { convexQuery, useConvexAuth } from "@zelto/convex-solid";
 import {
   Avatar,
   Icon,
@@ -14,16 +23,7 @@ import {
   SidebarTrigger,
   Skeleton,
   sidebarItemClass,
-} from "@tessera-cms/ui";
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "@ui-sdk/solid/menu";
+} from "@zelto/ui";
 import { createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

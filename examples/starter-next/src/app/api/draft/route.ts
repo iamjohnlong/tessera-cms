@@ -1,16 +1,16 @@
-import { createHttpClient } from "@tessera-cms/client";
+import { createHttpClient } from "@zelto/client";
 import { cookies, draftMode } from "next/headers";
 import { localPath, PREVIEW_COOKIE } from "~/lib/site";
 
 /**
  * Starts a preview: `/api/draft?token={token}&to=/{locale}/blog/{slug}` is the preview URL
- * template of the Studio. It checks the token against Tessera, turns Next's draft mode on and
- * keeps the token in an httpOnly cookie for the visit's reads (lib/tessera.ts).
+ * template of the Studio. It checks the token against Zelto, turns Next's draft mode on and
+ * keeps the token in an httpOnly cookie for the visit's reads (lib/zelto.ts).
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const token = searchParams.get("token");
-  const url = process.env.TESSERA_URL;
+  const url = process.env.ZELTO_URL;
   if (!token || !url) return new Response("A preview link needs a token", { status: 400 });
   try {
     await createHttpClient({ url, token, fetchOptions: { cache: "no-store" } }).request(

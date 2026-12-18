@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { Link } from "@tanstack/solid-router";
-import { Icon, type IconName } from "@tessera-cms/ui";
+import { Icon, type IconName } from "@zelto/ui";
 import { Show } from "solid-js";
 import { t } from "~/i18n";
 

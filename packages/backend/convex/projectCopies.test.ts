@@ -56,7 +56,7 @@ async function demo() {
       projectId,
       environmentId,
       name: "Site",
-      prefix: "tsr_abcdefgh",
+      prefix: "zlt_abcdefgh",
       hash: "0".repeat(64),
       permissions: ["content:read"],
       stages: ["PUBLISHED"],

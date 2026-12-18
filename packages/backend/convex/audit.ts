@@ -1,4 +1,4 @@
-import { csvCell } from "@tessera-cms/core";
+import { csvCell } from "@zelto/core";
 import { type PaginationResult, paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { api } from "./_generated/api";

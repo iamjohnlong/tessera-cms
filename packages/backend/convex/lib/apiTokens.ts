@@ -2,8 +2,14 @@ import type { Doc } from "../_generated/dataModel";
 import type { DatabaseReader, QueryCtx } from "../_generated/server";
 import { rlsOf } from "./rls";
 
-/** Tokens look like `tsr_` + 43 base64url characters (256 random bits). */
-export const TOKEN_PREFIX = "tsr_";
+/** Tokens look like `zlt_` + 43 base64url characters (256 random bits). */
+export const TOKEN_PREFIX = "zlt_";
+/** The prefix of tokens issued before the rename to Zelto; they keep working until revoked. */
+const EARLIER_TOKEN_PREFIX = "tsr_";
+
+/** Whether `token` has the shape of an API token, new or issued before the rename. */
+export const isTokenShaped = (token: string) =>
+  token.startsWith(TOKEN_PREFIX) || token.startsWith(EARLIER_TOKEN_PREFIX);
 /** The first characters of a token, stored in clear to find its row and shown in the Studio. */
 export const TOKEN_LOOKUP_LENGTH = 12;
 
@@ -53,7 +59,7 @@ export async function findToken(
   token: string,
   audience: TokenAudience = "api",
 ): Promise<Doc<"apiTokens"> | null> {
-  if (!token.startsWith(TOKEN_PREFIX) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
+  if (!isTokenShaped(token) || token.length <= TOKEN_LOOKUP_LENGTH) return null;
   const candidates = await db
     .query("apiTokens")
     .withIndex("by_prefix", (q) => q.eq("prefix", token.slice(0, TOKEN_LOOKUP_LENGTH)))

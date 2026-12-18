@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Outlet } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
+import { convexQuery } from "@zelto/convex-solid";
 import { Loading, Show } from "solid-js";
 import { z } from "zod";
 import { AppOverlays } from "~/components/apps/AppOverlays";

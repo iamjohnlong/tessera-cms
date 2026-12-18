@@ -1,12 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/solid-router";
-import type { ModelKind } from "@tessera-cms/core";
-import { Card, EmptyState, Icon, type IconName, Page } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
+import type { ModelKind } from "@zelto/core";
+import { Card, EmptyState, Icon, type IconName, Page } from "@zelto/ui";
 import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { EnumerationDetail, EnumerationDrawer } from "~/components/schema/EnumerationPanel";

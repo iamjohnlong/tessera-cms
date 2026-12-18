@@ -1,4 +1,4 @@
-import type { ModelDef, SchemaSnapshot } from "@tessera-cms/core";
+import type { ModelDef, SchemaSnapshot } from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { allowedLocales, type ContentGuard, contentGuard } from "./contentRules";

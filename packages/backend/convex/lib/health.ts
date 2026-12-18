@@ -346,7 +346,7 @@ export function healthChecks(facts: HealthFacts): HealthCheck[] {
     label: "OpenTelemetry export",
     status: !telemetry.configured ? "off" : telemetryFailing ? "error" : "ok",
     summary: !telemetry.configured
-      ? "TESSERA_OTEL_ENDPOINT isn't set"
+      ? "ZELTO_OTEL_ENDPOINT isn't set"
       : telemetryFailing
         ? "Sending spans fails"
         : telemetry.lastExportAt === undefined

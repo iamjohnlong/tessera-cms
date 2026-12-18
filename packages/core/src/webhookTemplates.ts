@@ -362,7 +362,7 @@ export const WEBHOOK_PRESETS: Record<
   deployHook: {
     label: "Vercel / Netlify deploy hook",
     description: "Triggers a site rebuild. Paste the deploy (build) hook URL; the body is ignored.",
-    template: pretty({ trigger: "tessera", event: "{{ type }}", entry: "{{ entry.id }}" }),
+    template: pretty({ trigger: "zelto", event: "{{ type }}", entry: "{{ entry.id }}" }),
     events: ["entry.publish", "entry.unpublish", "entry.delete"],
     includePayload: false,
   },

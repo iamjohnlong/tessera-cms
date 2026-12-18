@@ -6,13 +6,7 @@
   "commit": false,
   "ignore": [],
   "fixed": [
-    [
-      "@tessera-cms/client",
-      "@tessera-cms/management",
-      "@tessera-cms/cli",
-      "@tessera-cms/app-sdk",
-      "@tessera-cms/visual-editing"
-    ]
+    ["@zelto/client", "@zelto/management", "@zelto/cli", "@zelto/app-sdk", "@zelto/visual-editing"]
   ],
   "linked": [],
   "updateInternalDependencies": "patch",

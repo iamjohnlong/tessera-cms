@@ -1,6 +1,6 @@
 import type { Block } from "~/lib/queries";
 import { sourceAttributes } from "~/lib/site";
-import type { CallToActionFieldsFragment } from "~/lib/tessera.gen";
+import type { CallToActionFieldsFragment } from "~/lib/zelto.gen";
 
 const CTA_CLASSES: Record<string, string> = {
   Primary: "bg-indigo-600 text-white hover:bg-indigo-500",
@@ -21,7 +21,7 @@ export function CtaLink(props: { cta: CallToActionFieldsFragment }) {
 
 /**
  * A page's modular content: one section per block, by component type. In preview mode each
- * block is marked (`data-tessera-block`), so the visual editing overlay can add, move and remove
+ * block is marked (`data-zelto-block`), so the visual editing overlay can add, move and remove
  * blocks from the page.
  */
 export function Blocks(props: {

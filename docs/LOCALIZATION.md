@@ -133,7 +133,7 @@ Leaving a translated field out (or sending `null`) leaves the locale without a v
 
 **Filtering.** Component filters (`blocks_some: { text_contains: "…" }`) and `_search` match what a reader of the requested locales sees: a localized inner value is compared as read through the fallback chain. With `locales: [de, en]`, an item without its own German text matches on its English text; with `locales: [de]` it has no text to match.
 
-**Moving content.** Bundles (`tessera export`/`import`, format version 4) keep the shared items in the shared document and each locale's translations in its own, by item id; the importers map other CMSs' translated blocks onto the two patterns (see [IMPORT-EXPORT.md](./IMPORT-EXPORT.md#translated-components)). Warehouse rows hold each locale's own view of the blocks, with ids ([DATA-EXPORT.md](./DATA-EXPORT.md)).
+**Moving content.** Bundles (`zelto export`/`import`, format version 4) keep the shared items in the shared document and each locale's translations in its own, by item id; the importers map other CMSs' translated blocks onto the two patterns (see [IMPORT-EXPORT.md](./IMPORT-EXPORT.md#translated-components)). Warehouse rows hold each locale's own view of the blocks, with ids ([DATA-EXPORT.md](./DATA-EXPORT.md)).
 
 ### Changing `localized` later
 
@@ -152,7 +152,7 @@ Toggling `localized` on a component field or on a field inside a component moves
 
 ## AI translation
 
-With an Anthropic key set up (see [AI](AI.md)), Tessera translates localized text fields (string, text, Markdown and rich text) from the default locale:
+With an Anthropic key set up (see [AI](AI.md)), Zelto translates localized text fields (string, text, Markdown and rich text) from the default locale:
 
 - **✦ AI → Translate from English** on a field, or **⋯ → Translate entry** for all of them.
 - A review dialog shows each field's source next to the suggestion. **Accept** or **Reject** each one, then **Apply**; accepted translations go into the form and autosave saves them. Nothing changes until you apply.

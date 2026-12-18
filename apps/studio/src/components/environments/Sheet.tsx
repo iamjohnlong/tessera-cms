@@ -1,5 +1,4 @@
 import { type JSX, Portal } from "@solidjs/web";
-import { Button } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -8,6 +7,7 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from "@ui-sdk/solid/drawer";
+import { Button } from "@zelto/ui";
 import { Show } from "solid-js";
 import { t } from "~/i18n";
 

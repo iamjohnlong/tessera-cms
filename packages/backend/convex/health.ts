@@ -94,7 +94,7 @@ export const details = query({
       schedules: [],
       agents: [],
       exports: [],
-      telemetry: { configured: Boolean(process.env.TESSERA_OTEL_ENDPOINT), dropped: 0 },
+      telemetry: { configured: Boolean(process.env.ZELTO_OTEL_ENDPOINT), dropped: 0 },
     };
     const beat = await ctx.db
       .query("cronHeartbeats")

@@ -2,7 +2,7 @@
  * OpenTelemetry export without an SDK (OPS-04, docs/OBSERVABILITY.md): the Content API's request
  * spans and metrics as OTLP/HTTP JSON (opentelemetry-proto 1.x), built by hand so the Convex
  * bundle stays small. convex/telemetry.ts buffers spans and sends these payloads in batches to
- * `TESSERA_OTEL_ENDPOINT` + `/v1/traces` and `/v1/metrics`.
+ * `ZELTO_OTEL_ENDPOINT` + `/v1/traces` and `/v1/metrics`.
  */
 
 export type SpanAttributes = Record<string, string | number | boolean>;
@@ -39,7 +39,7 @@ const SPAN_KIND_SERVER = 2;
 const STATUS_UNSET = 0;
 const STATUS_ERROR = 2;
 const TEMPORALITY_DELTA = 1;
-const SCOPE = { name: "tessera", version: "1" };
+const SCOPE = { name: "zelto", version: "1" };
 
 const keyValues = (attributes: SpanAttributes) =>
   Object.entries(attributes).map(([key, value]) => ({
@@ -63,7 +63,7 @@ function resourceOf(resource: OtelResource) {
       "service.name": resource.serviceName,
       ...(resource.serviceVersion ? { "service.version": resource.serviceVersion } : {}),
       ...(resource.instance ? { "service.instance.id": resource.instance } : {}),
-      "telemetry.sdk.name": "tessera",
+      "telemetry.sdk.name": "zelto",
       "telemetry.sdk.language": "javascript",
     }),
   };
@@ -87,7 +87,7 @@ export function tracePayload(spans: readonly RequestSpan[], resource: OtelResour
               startTimeUnixNano: nanos(span.startMs),
               endTimeUnixNano: nanos(span.startMs + span.durationMs),
               attributes: keyValues({
-                "tessera.api.kind": span.kind,
+                "zelto.api.kind": span.kind,
                 "http.response.status_code": span.status,
                 ...span.attributes,
               }),
@@ -108,7 +108,7 @@ export const statusClass = (status: number) => `${Math.floor(status / 100)}xx`;
 
 /**
  * An `ExportMetricsServiceRequest` over the spans (delta temporality, window `fromMs`–`toMs`):
- * `tessera.api.requests` (a counter) and `tessera.api.duration` (a histogram in ms), by API kind
+ * `zelto.api.requests` (a counter) and `zelto.api.duration` (a histogram in ms), by API kind
  * and status class.
  */
 export function metricsPayload(
@@ -131,7 +131,7 @@ export function metricsPayload(
   const timeUnixNano = nanos(window.toMs);
   const points = [...groups.values()].map((group) => ({
     attributes: keyValues({
-      "tessera.api.kind": group.kind,
+      "zelto.api.kind": group.kind,
       "http.response.status_class": group.status,
     }),
     startTimeUnixNano,
@@ -147,7 +147,7 @@ export function metricsPayload(
             scope: SCOPE,
             metrics: [
               {
-                name: "tessera.api.requests",
+                name: "zelto.api.requests",
                 description: "Content API requests",
                 unit: "{request}",
                 sum: {
@@ -160,7 +160,7 @@ export function metricsPayload(
                 },
               },
               {
-                name: "tessera.api.duration",
+                name: "zelto.api.duration",
                 description: "Content API request duration",
                 unit: "ms",
                 histogram: {

@@ -6,25 +6,25 @@ Semantic search finds entries by meaning, not just by the words they share (AI-0
 
 Anthropic has no embeddings API, so semantic search uses a provider of its own, set by env vars on the Convex deployment:
 
-| Variable                        | What it does                                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `TESSERA_EMBEDDINGS_PROVIDER`   | `openai` or `voyage`. Unset: semantic search is off everywhere.                                    |
-| `OPENAI_API_KEY`                | The OpenAI key (provider `openai`).                                                                |
-| `VOYAGE_API_KEY`                | The Voyage AI key (provider `voyage`).                                                             |
-| `TESSERA_EMBEDDINGS_MODEL`      | The model; `text-embedding-3-small` (OpenAI) or `voyage-3.5` (Voyage) by default.                  |
-| `TESSERA_EMBEDDINGS_DIMENSIONS` | The vector size: 1024 by default; one of 128, 256, 512, 768, 1024, 1408, 1536, 2048, 3072, 4096.   |
-| `TESSERA_EMBEDDINGS_BASE_URL`   | Provider `openai` only: any OpenAI-compatible server, such as a self-hosted Ollama (key optional). |
+| Variable                      | What it does                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ZELTO_EMBEDDINGS_PROVIDER`   | `openai` or `voyage`. Unset: semantic search is off everywhere.                                    |
+| `OPENAI_API_KEY`              | The OpenAI key (provider `openai`).                                                                |
+| `VOYAGE_API_KEY`              | The Voyage AI key (provider `voyage`).                                                             |
+| `ZELTO_EMBEDDINGS_MODEL`      | The model; `text-embedding-3-small` (OpenAI) or `voyage-3.5` (Voyage) by default.                  |
+| `ZELTO_EMBEDDINGS_DIMENSIONS` | The vector size: 1024 by default; one of 128, 256, 512, 768, 1024, 1408, 1536, 2048, 3072, 4096.   |
+| `ZELTO_EMBEDDINGS_BASE_URL`   | Provider `openai` only: any OpenAI-compatible server, such as a self-hosted Ollama (key optional). |
 
 ```bash
-npx convex env set TESSERA_EMBEDDINGS_PROVIDER openai
+npx convex env set ZELTO_EMBEDDINGS_PROVIDER openai
 npx convex env set OPENAI_API_KEY sk-…
 ```
 
 Then open **Settings → Search**, turn on **Index content for semantic search**, and pick the models to index (every model with searchable fields by default). Turning it on indexes the existing entries in the background; the card shows the progress.
 
-A model other than OpenAI's `text-embedding-3` family answers in its own vector size: set `TESSERA_EMBEDDINGS_DIMENSIONS` to it. Changing the provider or model re-embeds everything on the next **Reindex**.
+A model other than OpenAI's `text-embedding-3` family answers in its own vector size: set `ZELTO_EMBEDDINGS_DIMENSIONS` to it. Changing the provider or model re-embeds everything on the next **Reindex**.
 
-**Trying it without a key.** `node scripts/dev/mock-embeddings.mjs` serves an OpenAI-compatible embeddings API on `http://127.0.0.1:4546/v1` whose vectors are hashed bags of words: texts that share words come out close, which is enough to try every feature locally. Point a local deployment at it with `TESSERA_EMBEDDINGS_PROVIDER=openai`, any `OPENAI_API_KEY` and `TESSERA_EMBEDDINGS_BASE_URL=http://127.0.0.1:4546/v1`, and remove those variables afterwards. The embedding calls don't go through the remote-source private-address guard, so nothing else needs to be allowed.
+**Trying it without a key.** `node scripts/dev/mock-embeddings.mjs` serves an OpenAI-compatible embeddings API on `http://127.0.0.1:4546/v1` whose vectors are hashed bags of words: texts that share words come out close, which is enough to try every feature locally. Point a local deployment at it with `ZELTO_EMBEDDINGS_PROVIDER=openai`, any `OPENAI_API_KEY` and `ZELTO_EMBEDDINGS_BASE_URL=http://127.0.0.1:4546/v1`, and remove those variables afterwards. The embedding calls don't go through the remote-source private-address guard, so nothing else needs to be allowed.
 
 ## What's indexed
 
@@ -61,7 +61,7 @@ Vectors live in the [Convex RAG component](https://www.convex.dev/components/rag
 ```
 
 ```bash
-curl -G "$CONVEX_SITE_URL/rest/v1/posts" -H "Authorization: Bearer $TESSERA_TOKEN" \
+curl -G "$CONVEX_SITE_URL/rest/v1/posts" -H "Authorization: Bearer $ZELTO_TOKEN" \
   --data-urlencode 'where={"_similar":{"id":"<entry id>","limit":10}}'
 ```
 
@@ -72,7 +72,7 @@ curl -G "$CONVEX_SITE_URL/rest/v1/posts" -H "Authorization: Bearer $TESSERA_TOKE
 - `_similar` belongs at the top level of a filter, not inside `AND`, `OR` or `NOT`.
 - `related(first: 5, models: ["Post"])` on entries of searchable models: the closest entries of any (or the named) indexed models, at most 20.
 
-**HTTP only.** Vector search runs in Convex actions, so the `/graphql` and `/rest/v1` endpoints run it first and then the query with the ranked ids, the way [remote fields](./REMOTE-CONTENT.md) resolve. Live queries (`@tessera-cms/client` subscriptions), mutations and the Studio's playground answer `SEMANTIC_SEARCH_UNAVAILABLE`.
+**HTTP only.** Vector search runs in Convex actions, so the `/graphql` and `/rest/v1` endpoints run it first and then the query with the ranked ids, the way [remote fields](./REMOTE-CONTENT.md) resolve. Live queries (`@zelto/client` subscriptions), mutations and the Studio's playground answer `SEMANTIC_SEARCH_UNAVAILABLE`.
 
 **Errors.** `SEMANTIC_SEARCH_DISABLED` (REST 409) when no provider is set up, it's off in the environment, or the model isn't indexed; `SEMANTIC_SEARCH_FAILED` (REST 502) when the provider fails.
 

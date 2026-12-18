@@ -7,12 +7,12 @@ import type {
   Permission,
   TaxonomyInput,
   WebhookEvent,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 
 /**
- * Config as code: `tessera.config.ts` exports `defineConfig({ models, …, typegen })`. The schema
+ * Config as code: `zelto.config.ts` exports `defineConfig({ models, …, typegen })`. The schema
  * half (models, enumerations, taxonomies, `resolveConfig`) lives in core and is re-exported here,
- * so config files keep importing it from `@tessera-cms/cli`.
+ * so config files keep importing it from `@zelto/cli`.
  */
 export {
   type ConditionInput,
@@ -32,7 +32,7 @@ export {
   resolveConfig,
   type SchemaConfig,
   type TaxonomyInput,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 
 /** A locale; `displayName` defaults to the code, `fallbacks` to none. */
 export interface LocaleInput {
@@ -177,7 +177,7 @@ export type PrunableSection =
   | "validators";
 
 /**
- * `tessera typegen` (docs/TYPEGEN.md). Paths and globs are relative to the config file; flags
+ * `zelto typegen` (docs/TYPEGEN.md). Paths and globs are relative to the config file; flags
  * override them.
  */
 export interface TypegenInput {
@@ -186,7 +186,7 @@ export interface TypegenInput {
    * `gql`…`` templates, like `["src/**\/*.{ts,tsx}"]`. A glob starting with `!` excludes.
    */
   documents?: string[];
-  /** The file to write; `tessera.gen.ts` by default. */
+  /** The file to write; `zelto.gen.ts` by default. */
   out?: string;
   /**
    * TypeScript types of GraphQL scalars, by name: `{ Json: "JsonValue" }`. Date and DateTime
@@ -212,7 +212,7 @@ export interface TypegenInput {
  * `apply` leaves it alone. A declared section adds and changes what it lists but keeps what it
  * doesn't, unless `prune` names the section.
  */
-export interface TesseraConfig {
+export interface ZeltoConfig {
   models?: ModelInput[];
   enumerations?: EnumerationInput[];
   taxonomies?: TaxonomyInput[];
@@ -225,14 +225,14 @@ export interface TesseraConfig {
   validators?: ValidatorInput[];
   /** Delete live items these sections don't declare. */
   prune?: Partial<Record<PrunableSection, boolean>>;
-  /** `tessera typegen`'s settings; not part of the environment. */
+  /** `zelto typegen`'s settings; not part of the environment. */
   typegen?: TypegenInput;
 }
 
 /** The settings sections of a config, as `pull` writes them. */
 export type SettingsConfig = Omit<
-  TesseraConfig,
+  ZeltoConfig,
   "models" | "enumerations" | "taxonomies" | "prune" | "typegen"
 >;
 
-export const defineConfig = (config: TesseraConfig): TesseraConfig => config;
+export const defineConfig = (config: ZeltoConfig): ZeltoConfig => config;

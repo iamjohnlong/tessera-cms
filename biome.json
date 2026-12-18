@@ -10,10 +10,10 @@
       "**",
       "!**/_generated",
       "!**/routeTree.gen.ts",
-      "!**/tessera.gen.ts",
+      "!**/zelto.gen.ts",
       "!**/docs.gen.ts",
       "!**/.turbo",
-      "!TESSERA_PLAN.md",
+      "!ZELTO_PLAN.md",
       "!.agents",
       "!.claude",
       "!.changeset/*.md"

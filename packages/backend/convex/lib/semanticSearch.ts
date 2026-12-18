@@ -68,7 +68,7 @@ export async function embedTexts(
     if (embedding.length !== config.dimension) {
       throw new ConvexError({
         code: "SEMANTIC_SEARCH_FAILED",
-        message: `${config.modelId} returned ${embedding.length} dimensions, not ${config.dimension}: set TESSERA_EMBEDDINGS_DIMENSIONS to its size`,
+        message: `${config.modelId} returned ${embedding.length} dimensions, not ${config.dimension}: set ZELTO_EMBEDDINGS_DIMENSIONS to its size`,
       });
     }
   }

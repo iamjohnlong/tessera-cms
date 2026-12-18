@@ -1,16 +1,16 @@
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
-import { RichText } from "@tessera-cms/client/solid";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { RichText } from "@zelto/client/solid";
+import { clean } from "@zelto/visual-editing/stega";
 import { For, Show } from "solid-js";
 import { AssetFigure, Image } from "~/components/Image";
 import { POST } from "~/lib/queries";
-import { createLive, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
 import { useSourceAttributes } from "~/lib/visualEditing";
+import { createLive, formatDate, localeChain, zeltoFor } from "~/lib/zelto";
 
 export const Route = createFileRoute("/blog/$slug")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: async ({ params, deps }) => {
-    const data = await tesseraFor(deps.preview).request(POST, {
+    const data = await zeltoFor(deps.preview).request(POST, {
       slug: params.slug,
       locales: localeChain(deps.locale),
     });

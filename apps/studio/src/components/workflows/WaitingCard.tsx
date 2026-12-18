@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Card, EmptyState, RelativeTime } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { Card, EmptyState, RelativeTime } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

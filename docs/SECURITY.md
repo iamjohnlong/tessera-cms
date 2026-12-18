@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security problems privately through GitHub's private vulnerability reporting: https://github.com/iamjohnlong/tessera-cms/security/advisories/new. Don't open a public issue for them. Include what you found, how to reproduce it and which version or commit you used.
+Please report security problems privately through GitHub's private vulnerability reporting: https://github.com/iamjohnlong/zelto/security/advisories/new. Don't open a public issue for them. Include what you found, how to reproduce it and which version or commit you used.
 
 ## How access is decided
 
@@ -22,13 +22,13 @@ Requests to an address someone typed in the project (remote sources, webhooks, t
 - **DNS pinning.** Each request resolves the host name, refuses it when any answer is private, and connects to the checked address (Host and SNI stay the name), so a name can't be rebound to a private address between the check and the connection.
 - **Redirects** are followed by hand, at most 3, and every hop is checked again.
 - **Size caps and timeouts.** Bodies past the caller's limit fail with `REMOTE_TOO_LARGE` (or are truncated where the caller asks for it); every request has a timeout.
-- **Escape hatch.** `TESSERA_REMOTE_ALLOW_PRIVATE=1` on the deployment turns the private-address rule off, for local development against mock servers. Never set it in production.
+- **Escape hatch.** `ZELTO_REMOTE_ALLOW_PRIVATE=1` on the deployment turns the private-address rule off, for local development against mock servers. Never set it in production.
 - **Warehouse exports** send through their own signed S3 client; the endpoint is checked when saved, and its resolved addresses are checked with the same rules (`outbound.vet`) right before every object is written.
 
 Raw `fetch` calls left, and why:
 
 - **Fixed provider APIs:** DeepL, Google Translate, Cloudflare. The host is in the code, not typed by a user.
-- **Operator-set URLs:** `EMAIL_WEBHOOK_URL` and `TESSERA_OTEL_ENDPOINT` are deployment environment variables, which only the operator can set.
+- **Operator-set URLs:** `EMAIL_WEBHOOK_URL` and `ZELTO_OTEL_ENDPOINT` are deployment environment variables, which only the operator can set.
 - **SSO identity providers** (`lib/oidc.ts`, `sso.ts`): set by the instance owner, and often on an intranet, which the private-address rule would block.
 - **Storage** (`lib/assetStorage.ts`, `lib/sigv4.ts`, `lib/s3Multipart.ts`): R2/S3 for assets is configured by the operator; large signed binary bodies don't go through the guard.
 
@@ -57,7 +57,7 @@ Every public query and mutation is built with `query`/`mutation` from `convex/li
 - Inserting, patching, replacing or deleting a row the caller can't reach throws.
 - A table without a rule is unreachable.
 
-The caller reaches a project when they are a member of it, when they are an instance owner or admin, or when the function verified an API token of that project (`authenticateToken` in `lib/apiTokens.ts`). The live client, the change feed and `tessera listen` use tokens this way.
+The caller reaches a project when they are a member of it, when they are an instance owner or admin, or when the function verified an API token of that project (`authenticateToken` in `lib/apiTokens.ts`). The live client, the change feed and `zelto listen` use tokens this way.
 
 `ctx.rls` (`lib/rls.ts`) remembers who the caller is and the answer for each project during the call. A page of rows therefore costs one membership lookup per project, not one per row. On a 25-entry list it adds one read for an instance owner and two for a project member, and the signed-in user is resolved once per call instead of once per check. Access the caller had stays for the rest of the call: someone who leaves a project can still write the audit entry that records it. Access the call gains, by joining, being promoted or verifying a token, takes effect at once.
 
@@ -110,11 +110,11 @@ An API token publishes, unpublishes and schedules only in the stages it lists (D
 
 ## Rate limiting
 
-The token is checked before the limiter is charged. A known token is limited by its id (`TESSERA_RATE_LIMIT_TOKEN`, `TESSERA_RATE_LIMIT_MANAGEMENT`). An unknown or invalid bearer string is charged to the client IP's bucket (`bad-token:<ip>`, at `TESSERA_RATE_LIMIT_PUBLIC`), so made-up tokens can't open new buckets. Requests without a token are limited per IP too. These routes have per-IP limits as well:
+The token is checked before the limiter is charged. A known token is limited by its id (`ZELTO_RATE_LIMIT_TOKEN`, `ZELTO_RATE_LIMIT_MANAGEMENT`). An unknown or invalid bearer string is charged to the client IP's bucket (`bad-token:<ip>`, at `ZELTO_RATE_LIMIT_PUBLIC`), so made-up tokens can't open new buckets. Requests without a token are limited per IP too. These routes have per-IP limits as well:
 
 - `/email/unsubscribe`, `/email/confirm`, `/oauth/token` and `/oauth/revoke`: each at the public rate;
 - `/oauth/register`: 10 a minute;
-- `/assets/*`, signed links included: `TESSERA_RATE_LIMIT_ASSETS`, default 600 a minute.
+- `/assets/*`, signed links included: `ZELTO_RATE_LIMIT_ASSETS`, default 600 a minute.
 
 On the asset routes, the limit and the bandwidth metering share one mutation per request, so the limit adds no transaction. Bucket keys are token ids and client IPs, so the limiter's table stays bounded. A daily cron also clears rows created more than a day ago.
 
@@ -129,11 +129,11 @@ Uploaders choose the MIME type, so asset URLs never let a file act as a page:
 
 SVGs still show in the Studio, because images inside `<img>` don't run scripts.
 
-Image transforms of private assets go through signed URLs: the signature covers the asset, the transform and the expiry, so a link can't be changed to another size or asset. Only images go to the image server, and only within the transform size limits, checked again when the link is used (the file may have been replaced since). An image whose dimensions couldn't be read from its file counts as over the megapixel limit. The image server only ever fetches originals from addresses Tessera builds; a request can't name a source.
+Image transforms of private assets go through signed URLs: the signature covers the asset, the transform and the expiry, so a link can't be changed to another size or asset. Only images go to the image server, and only within the transform size limits, checked again when the link is used (the file may have been replaced since). An image whose dimensions couldn't be read from its file counts as over the megapixel limit. The image server only ever fetches originals from addresses Zelto builds; a request can't name a source.
 
 ## CSV exports
 
-Every CSV writer uses `csvCell` from `@tessera-cms/core`: translations, the audit logs and usage. A cell starting with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so spreadsheets show it as text instead of running it as a formula. Translation CSV imports remove exactly that prefix, so files round-trip unchanged.
+Every CSV writer uses `csvCell` from `@zelto/core`: translations, the audit logs and usage. A cell starting with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so spreadsheets show it as text instead of running it as a formula. Translation CSV imports remove exactly that prefix, so files round-trip unchanged.
 
 ## Presigned uploads
 

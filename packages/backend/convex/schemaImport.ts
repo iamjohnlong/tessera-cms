@@ -6,7 +6,7 @@ import {
   schemaImportResolutionV,
   schemaSnapshotV,
   templateSchema,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import type { Id } from "./_generated/dataModel";
@@ -110,7 +110,7 @@ const importTitle = (plan: SchemaImportPlan, sourceName: string) => {
  * `POST /management/v1/schema/import`: body `{ template?: string, snapshot?: SchemaSnapshot,
  * items: string[], resolutions?: Record<apiId, resolution>, title?: string, dryRun?: boolean }`.
  * The source is a starter template, or a schema the caller read with another token (the CLI's
- * `tessera schema import --from`). Answers the plan and, unless `dryRun`, the draft changeset.
+ * `zelto schema import --from`). Answers the plan and, unless `dryRun`, the draft changeset.
  */
 export const managementImport = internalMutation({
   args: { token: v.string(), body: v.string() },

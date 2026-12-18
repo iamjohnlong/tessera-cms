@@ -20,7 +20,7 @@ import {
   rulesAllow,
   type SchemaSnapshot,
   toApi,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getInstanceRole } from "./access";
@@ -32,7 +32,7 @@ import { TOKEN_ACTOR } from "./webhooks";
 
 /**
  * Content permissions (SEC-03) and field access (SEC-04); the rule model is in
- * `@tessera-cms/core` contentRules.ts and docs/PERMISSIONS.md.
+ * `@zelto/core` contentRules.ts and docs/PERMISSIONS.md.
  *
  * A principal (a member, or an API token) gets a ContentGuard per request: its custom role's
  * rules and field access compiled against the environment's schema, cached on the function's
@@ -40,7 +40,7 @@ import { TOKEN_ACTOR } from "./webhooks";
  * lib/entryWrites.ts; reads apply `guard.view` to every entry they return.
  */
 
-export type { ContentAction } from "@tessera-cms/core";
+export type { ContentAction } from "@zelto/core";
 
 export type Principal =
   | { kind: "user"; userId: string }

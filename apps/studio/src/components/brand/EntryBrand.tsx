@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexAction } from "@zelto/convex-solid";
 import {
   applyEntryBrandFix,
   type BrandFix,
@@ -17,9 +18,8 @@ import {
   type ModelDef,
   plainBrandText,
   resolveBrandKit,
-} from "@tessera-cms/core";
-import { Badge, Button, Card, Icon } from "@tessera-cms/ui";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/core";
+import { Badge, Button, Card, Icon } from "@zelto/ui";
 import {
   type Accessor,
   createContext,

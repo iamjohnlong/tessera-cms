@@ -1,4 +1,4 @@
-import { accentCss } from "@tessera-cms/core";
+import { accentCss } from "@zelto/core";
 import { createSignal } from "solid-js";
 
 /**
@@ -15,11 +15,11 @@ export interface StudioTheme {
   faviconUrl: string | null;
 }
 
-export const DEFAULT_PRODUCT_NAME = "Tessera";
-const DEFAULT_TITLE = "Tessera Studio";
+export const DEFAULT_PRODUCT_NAME = "Zelto";
+const DEFAULT_TITLE = "Zelto Studio";
 const DEFAULT_FAVICON = "/favicon.ico";
-const BRAND_KEY = "tessera:brand";
-const STYLE_ID = "tessera-brand";
+const BRAND_KEY = "zelto:brand";
+const STYLE_ID = "zelto-brand";
 
 export const DEFAULT_THEME: StudioTheme = {
   productName: null,

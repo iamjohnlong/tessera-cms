@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Tessera doesn't work as documented.
+description: Something in Zelto doesn't work as documented.
 labels: [bug]
 body:
   - type: markdown
@@ -44,11 +44,11 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: The package version (for example `@tessera-cms/cli` 0.1.0) or the repository commit.
+      description: The package version (for example `@zelto/cli` 0.1.0) or the repository commit.
   - type: dropdown
     id: deployment
     attributes:
-      label: Where Tessera runs
+      label: Where Zelto runs
       options:
         - Local development (pnpm dev)
         - Self-hosted (Docker Compose)

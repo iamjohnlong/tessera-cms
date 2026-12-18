@@ -30,6 +30,7 @@ import {
   fetchClientMetadata,
   isMcpResource,
   isMetadataClientId,
+  isRefreshShaped,
   mcpResource,
   OAUTH_SCOPES,
   parseClientMetadata,
@@ -308,7 +309,7 @@ export const approve = mutation({
     if (!levelsFor(permissions).includes(args.scope)) {
       fail("FORBIDDEN", `Your role doesn't allow "${OAUTH_SCOPES[args.scope]?.label}"`);
     }
-    const code = generateSecret("tsc_");
+    const code = generateSecret("zltc_");
     await ctx.db.insert("oauthCodes", {
       projectId: environment.projectId,
       environmentId: environment._id,
@@ -501,7 +502,7 @@ const RETIRED_REFRESH_KEPT = 5;
  * one the grant already rotated away from.
  */
 async function grantOfRefresh(ctx: QueryCtx, secret: string) {
-  if (!secret.startsWith(REFRESH_PREFIX)) return null;
+  if (!isRefreshShaped(secret)) return null;
   const candidates = await ctx.db
     .query("apiTokens")
     .withIndex("by_oauth_refresh", (q) =>
@@ -582,7 +583,7 @@ export const revoke = internalMutation({
   args: { token: v.string(), clientId: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const row = args.token.startsWith(REFRESH_PREFIX)
+    const row = isRefreshShaped(args.token)
       ? ((await grantOfRefresh(ctx, args.token))?.token ?? null)
       : await findToken(ctx.db, args.token, "mcp");
     if (!row?.oauth) return null;

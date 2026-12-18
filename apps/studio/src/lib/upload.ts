@@ -1,5 +1,5 @@
-import { useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
-import { stripGps } from "@tessera-cms/core";
+import { useConvexAction, useConvexMutation } from "@zelto/convex-solid";
+import { stripGps } from "@zelto/core";
 import { api, type Id } from "./convex";
 
 /** Width of the blurred preview stored with an image. */
@@ -193,7 +193,7 @@ const PARALLEL_PARTS = 4;
 /** Tries per part before the upload stops (it can be resumed). */
 const PART_TRIES = 3;
 /** Unfinished multipart uploads by file, so choosing the same file again continues them. */
-const RESUME_KEY = "tessera:uploads";
+const RESUME_KEY = "zelto:uploads";
 
 const savedUploads = (): Record<string, Id<"assetUploads">> => {
   try {

@@ -1,4 +1,4 @@
-import { schemaSnapshotV } from "@tessera-cms/core";
+import { schemaSnapshotV } from "@zelto/core";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
@@ -29,7 +29,7 @@ import { bundleEntryV, bundleTermV } from "./lib/transferSchema";
 import { TOKEN_ACTOR } from "./lib/webhooks";
 
 /**
- * Export and import of whole environments as Tessera bundles; see `lib/transfer.ts`. Members
+ * Export and import of whole environments as Zelto bundles; see `lib/transfer.ts`. Members
  * export from the Studio with the public queries; the CLI exports and imports with an API token
  * through the management API (`lib/transferHttp.ts`), which calls the internal functions.
  */

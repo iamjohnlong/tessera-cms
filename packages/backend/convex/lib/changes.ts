@@ -4,7 +4,7 @@ import {
   mergeLocalized,
   type SchemaSnapshot,
   toApi,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { ChangeAction } from "./apiExtrasSchema";
@@ -34,9 +34,9 @@ export const DEFAULT_CHANGES_RETENTION_DAYS = 30;
 export const DEFAULT_CHANGES_PAGE = 100;
 export const MAX_CHANGES_PAGE = 500;
 
-/** How long changes are kept: `TESSERA_CHANGES_RETENTION_DAYS`, else 30 days. */
+/** How long changes are kept: `ZELTO_CHANGES_RETENTION_DAYS`, else 30 days. */
 export function changesRetentionMs(): number {
-  const days = Number(process.env.TESSERA_CHANGES_RETENTION_DAYS);
+  const days = Number(process.env.ZELTO_CHANGES_RETENTION_DAYS);
   return (Number.isFinite(days) && days > 0 ? days : DEFAULT_CHANGES_RETENTION_DAYS) * DAY_MS;
 }
 

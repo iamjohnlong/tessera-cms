@@ -1,4 +1,4 @@
-import { isDeepEqual, type ModelDef, mergeLocalized, toApi } from "@tessera-cms/core";
+import { isDeepEqual, type ModelDef, mergeLocalized, toApi } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -10,7 +10,7 @@ import { getModelByApiId, loadSnapshot } from "./snapshot";
 import { describeError } from "./transfer";
 
 /**
- * Content migrations (ENV-06): the pages of entries `tessera migrate` transforms, and its writes.
+ * Content migrations (ENV-06): the pages of entries `zelto migrate` transforms, and its writes.
  * Writes go through the shared write path (lib/entryWrites.ts) as the token, so they're
  * validated, permission-checked and announced to webhooks like any other edit.
  */

@@ -1,18 +1,10 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { STAGE_API_ID_PATTERN } from "@tessera-cms/core";
-import {
-  Badge,
-  Card,
-  FormDrawer,
-  Icon,
-  IconButton,
-  TextField,
-  tableClasses,
-} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { STAGE_API_ID_PATTERN } from "@zelto/core";
+import { Badge, Card, FormDrawer, Icon, IconButton, TextField, tableClasses } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { StageDot } from "~/components/stages/stageParts";

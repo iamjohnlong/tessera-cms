@@ -4,7 +4,7 @@ import { internal } from "../_generated/api";
 import { bodyOf, handler } from "./transferHttp";
 
 /**
- * `POST /management/v1/webhooks/listen`: starts a `tessera listen` session (convex/
+ * `POST /management/v1/webhooks/listen`: starts a `zelto listen` session (convex/
  * webhookListeners.ts) and answers where to subscribe for its deliveries and how to sign them.
  */
 export function registerWebhookListenerRoutes(http: HttpRouter): void {

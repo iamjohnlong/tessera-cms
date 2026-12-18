@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The page frame: header and footer from Site settings and the pages marked for navigation. */
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { clean } from "@zelto/visual-editing/stega";
 import { LOCALES } from "#shared/site";
 
 const route = useRoute();
@@ -9,7 +9,7 @@ const preview = usePreview();
 const { data: layout } = await useContent("layout", () => ({ locales: localeChain(locale.value) }));
 const settings = computed(() => layout.value?.siteSettings);
 // Preview reads carry stega; the document title gets the plain text.
-const siteName = computed(() => clean(settings.value?.siteName) ?? "Tessera starter");
+const siteName = computed(() => clean(settings.value?.siteName) ?? "Zelto starter");
 useHead({
   htmlAttrs: { lang: locale },
   bodyAttrs: { class: "min-h-screen bg-white font-sans text-slate-900 antialiased" },
@@ -29,7 +29,7 @@ const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
       role="status"
       class="flex items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900"
     >
-      <TesseraOverlay />
+      <ZeltoOverlay />
       <span>Preview: showing drafts, updated as they're saved. Hover text to edit it.</span>
       <!-- A server route: a plain link, so the router doesn't handle it. -->
       <a :href="`/preview/exit?to=${route.path}`" class="font-medium underline">Exit preview</a>
@@ -38,7 +38,7 @@ const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
       <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
         <NuxtLink :to="`/${locale}`" class="flex flex-col">
           <span class="text-lg font-bold" :style="{ color: settings?.primaryColor?.css }">
-            {{ settings?.siteName ?? "Tessera" }}
+            {{ settings?.siteName ?? "Zelto" }}
           </span>
           <span v-if="settings?.tagline" class="text-xs text-slate-500">{{ settings.tagline }}</span>
         </NuxtLink>
@@ -78,7 +78,7 @@ const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
         class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500"
       >
         <span>
-          Content from Tessera, live: publish in the Studio and this page updates by itself.
+          Content from Zelto, live: publish in the Studio and this page updates by itself.
         </span>
         <div class="flex items-center gap-4">
           <a

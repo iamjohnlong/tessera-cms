@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onContentChange, TesseraError } from "./client";
+import { onContentChange, ZeltoError } from "./client";
 import { cacheTagsOf, createHttpClient } from "./http";
 
 /** A `fetch` that answers every request with `response` and keeps what it was asked. */
@@ -26,7 +26,7 @@ describe("createHttpClient", () => {
     );
     const client = createHttpClient({
       url: "https://x.convex.site",
-      token: "tsr_secret",
+      token: "zlt_secret",
       fetch: fetcher,
       fetchOptions: { next: { revalidate: 60 }, headers: { "X-Trace": "1" } },
     });
@@ -51,9 +51,9 @@ describe("createHttpClient", () => {
       cache: "force-cache",
     });
     const headers = new Headers(call?.init.headers);
-    expect(headers.get("Authorization")).toBe("Bearer tsr_secret");
+    expect(headers.get("Authorization")).toBe("Bearer zlt_secret");
     expect(headers.get("X-Trace")).toBe("1");
-    expect(headers.get("X-Tessera-Stega")).toBeNull();
+    expect(headers.get("X-Zelto-Stega")).toBeNull();
   });
 
   it("reads publicly by project, asks for stega, and reports private reads as such", async () => {
@@ -75,9 +75,9 @@ describe("createHttpClient", () => {
     expect(result.maxAge).toBeNull();
     expect(result.cacheTags).toEqual(["m:mdl_post"]);
     const headers = new Headers(calls[0]?.init.headers);
-    expect(headers.get("X-Tessera-Project")).toBe("demo");
-    expect(headers.get("X-Tessera-Environment")).toBe("main");
-    expect(headers.get("X-Tessera-Stega")).toBe("1");
+    expect(headers.get("X-Zelto-Project")).toBe("demo");
+    expect(headers.get("X-Zelto-Environment")).toBe("main");
+    expect(headers.get("X-Zelto-Stega")).toBe("1");
     expect(headers.get("Authorization")).toBeNull();
   });
 
@@ -99,8 +99,8 @@ describe("createHttpClient", () => {
       fetch: recorder(() => new Response("<html>Bad gateway</html>", { status: 502 })).fetcher,
     });
     const error = await broken.request("{ posts { id } }").catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(TesseraError);
-    expect(error instanceof TesseraError && error.code).toBe("HTTP_ERROR");
+    expect(error).toBeInstanceOf(ZeltoError);
+    expect(error instanceof ZeltoError && error.code).toBe("HTTP_ERROR");
   });
 
   it("sends a query too long for a URL as a POST", async () => {
@@ -117,7 +117,7 @@ describe("createHttpClient", () => {
     const { calls, fetcher } = recorder(() => new Response('{"data":{"createPost":{"id":"e1"}}}'));
     const client = createHttpClient({
       url: "https://x.convex.site",
-      token: "tsr_secret",
+      token: "zlt_secret",
       fetch: fetcher,
     });
     const mutation = "mutation ($title: String!) { createPost(data: { title: $title }) { id } }";
@@ -130,7 +130,7 @@ describe("createHttpClient", () => {
       variables: { title: "Hi" },
     });
     const headers = new Headers(call?.init.headers);
-    expect(headers.get("Authorization")).toBe("Bearer tsr_secret");
+    expect(headers.get("Authorization")).toBe("Bearer zlt_secret");
     expect(headers.get("Content-Type")).toBe("application/json");
   });
 

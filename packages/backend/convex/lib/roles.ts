@@ -1,4 +1,4 @@
-import { OWNER_ROLE, type Permission } from "@tessera-cms/core";
+import { OWNER_ROLE, type Permission } from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { requireAll, rolePermissions } from "./access";

@@ -8,7 +8,7 @@ import {
   mergeLocalized,
   type SchemaSnapshot,
   toApi,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { ConvexError } from "convex/values";
 import {
   GraphQLBoolean,

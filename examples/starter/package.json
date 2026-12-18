@@ -1,24 +1,24 @@
 {
-  "name": "@tessera-cms/example-starter",
+  "name": "@zelto/example-starter",
   "version": "0.0.0",
   "private": true,
-  "description": "A TanStack Start (Solid) site that reads the Tessera demo content over GraphQL, live.",
+  "description": "A TanStack Start (Solid) site that reads the Zelto demo content over GraphQL, live.",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
     "start": "PORT=${PORT:-3001} node ../../docker/serve.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "typegen": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
-    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check",
+    "typegen": "pnpm --filter @zelto/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/zelto.js typegen",
+    "typegen:check": "pnpm --filter @zelto/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/zelto.js typegen --check",
     "test": "vitest run"
   },
   "dependencies": {
     "@solidjs/web": "catalog:",
     "@tanstack/solid-router": "catalog:",
     "@tanstack/solid-start": "catalog:",
-    "@tessera-cms/client": "workspace:*",
-    "@tessera-cms/visual-editing": "workspace:*",
+    "@zelto/client": "workspace:*",
+    "@zelto/visual-editing": "workspace:*",
     "marked": "catalog:",
     "solid-js": "catalog:",
     "zod": "catalog:"
@@ -26,7 +26,7 @@
   "devDependencies": {
     "@solidjs/vite-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@tessera-cms/cli": "workspace:*",
+    "@zelto/cli": "workspace:*",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "nitro": "catalog:",

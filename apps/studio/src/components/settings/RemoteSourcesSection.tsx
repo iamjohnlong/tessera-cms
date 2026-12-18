@@ -1,16 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  PasswordField,
-  RelativeTime,
-  TextField,
-  tableClasses,
-} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Dialog,
@@ -22,6 +10,18 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PasswordField,
+  RelativeTime,
+  TextField,
+  tableClasses,
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { issuesOf } from "~/components/remote/remoteUi";

@@ -1,4 +1,4 @@
-import type { ImageFragment } from "~/lib/tessera.gen";
+import type { ImageFragment } from "~/lib/zelto.gen";
 
 /**
  * An asset image at a fixed aspect ratio, cropped to fill it. Its blurred preview and dominant
@@ -12,7 +12,7 @@ export function CoverImage(props: {
 }) {
   const { image } = props;
   return (
-    // biome-ignore lint/performance/noImgElement: Tessera already resized and converted the file
+    // biome-ignore lint/performance/noImgElement: Zelto already resized and converted the file
     <img
       {...props.attrs}
       src={image.url}

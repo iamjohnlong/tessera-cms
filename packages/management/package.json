@@ -1,22 +1,22 @@
 {
-  "name": "@tessera-cms/management",
+  "name": "@zelto/management",
   "version": "0.1.0",
-  "description": "Typed client for the Tessera Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
+  "description": "Typed client for the Zelto Management API: schema and changesets, settings, API tokens, environments and releases, from scripts and CI.",
   "keywords": [
-    "tessera",
+    "zelto",
     "cms",
     "headless-cms",
     "management-api",
     "schema",
     "ci"
   ],
-  "homepage": "https://github.com/iamjohnlong/tessera-cms/tree/main/packages/management#readme",
+  "homepage": "https://github.com/iamjohnlong/zelto/tree/main/packages/management#readme",
   "bugs": {
-    "url": "https://github.com/iamjohnlong/tessera-cms/issues"
+    "url": "https://github.com/iamjohnlong/zelto/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/management"
   },
   "license": "MIT",
@@ -48,7 +48,7 @@
     "convex": "catalog:peers"
   },
   "devDependencies": {
-    "@tessera-cms/core": "workspace:*",
+    "@zelto/core": "workspace:*",
     "@typescript/native": "catalog:",
     "convex": "catalog:",
     "vitest": "catalog:"

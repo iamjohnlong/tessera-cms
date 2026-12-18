@@ -1,4 +1,4 @@
-import { type FieldDef, type ModelDef, pairOfInverse, type ReferencePair } from "@tessera-cms/core";
+import { type FieldDef, type ModelDef, pairOfInverse, type ReferencePair } from "@zelto/core";
 import { loadView, type QueryScope, type Where } from "./contentQuery";
 import { inverseOwners } from "./inverseRefs";
 

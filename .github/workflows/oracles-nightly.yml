@@ -23,7 +23,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Every oracle lives in @tessera-cms/core; a package that adds one gets its own line here.
-      - run: pnpm --filter @tessera-cms/core exec vitest run .oracle.test --testTimeout=600000
+      # Every oracle lives in @zelto/core; a package that adds one gets its own line here.
+      - run: pnpm --filter @zelto/core exec vitest run .oracle.test --testTimeout=600000
         env:
           ORACLE_RUNS_MULTIPLIER: "50"

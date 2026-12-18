@@ -167,7 +167,7 @@ describe("GraphQL Content API", () => {
   it("rejects unknown and revoked tokens", async () => {
     const t = newBackend();
     const { owner, request, tokenId } = await setupApi(t);
-    const unknown = await request("{ posts { title } }", undefined, "tsr_notarealtoken");
+    const unknown = await request("{ posts { title } }", undefined, "zlt_notarealtoken");
     expect(unknown.status).toBe(401);
 
     expect((await request("{ posts { title } }")).status).toBe(200);
@@ -199,7 +199,7 @@ describe("GraphQL Content API", () => {
       "FORBIDDEN",
     );
     const unknown = JSON.parse(
-      await t.query(api.graphql.live, { token: "tsr_unknown_token", query: "{ posts { title } }" }),
+      await t.query(api.graphql.live, { token: "zlt_unknown_token", query: "{ posts { title } }" }),
     );
     expect(unknown.errors[0].extensions.code).toBe("UNAUTHENTICATED");
   });

@@ -6,7 +6,7 @@ import { errorMessage, logEvent } from "./lib/log";
 import { metricsPayload, parseOtlpHeaders, tracePayload } from "./lib/otlp";
 
 /**
- * OpenTelemetry export (OPS-04, docs/OBSERVABILITY.md). When `TESSERA_OTEL_ENDPOINT` is set, each
+ * OpenTelemetry export (OPS-04, docs/OBSERVABILITY.md). When `ZELTO_OTEL_ENDPOINT` is set, each
  * Content API request (lib/httpObservability.ts) adds a span to `telemetrySpans`, and the first
  * one schedules `flush`, which sends the buffer as OTLP/HTTP JSON traces and metrics in batches,
  * then deletes what was sent. Spans that can't be sent for an hour are dropped.
@@ -111,7 +111,7 @@ export const finish = internalMutation({
     const exporter = await ctx.db.query("telemetryExporter").first();
     if (!exporter) return null;
     const left = await ctx.db.query("telemetrySpans").first();
-    if (left && process.env.TESSERA_OTEL_ENDPOINT) {
+    if (left && process.env.ZELTO_OTEL_ENDPOINT) {
       await ctx.scheduler.runAfter(
         retry ? RETRY_DELAY_MS : FLUSH_DELAY_MS,
         internal.telemetry.flush,
@@ -138,17 +138,17 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   }
 }
 
-/** Sends buffered spans to `TESSERA_OTEL_ENDPOINT` (`/v1/traces` and `/v1/metrics`). */
+/** Sends buffered spans to `ZELTO_OTEL_ENDPOINT` (`/v1/traces` and `/v1/metrics`). */
 export const flush = internalAction({
   args: {},
   returns: v.null(),
   handler: async (ctx): Promise<null> => {
-    const endpoint = process.env.TESSERA_OTEL_ENDPOINT?.replace(/\/+$/, "");
+    const endpoint = process.env.ZELTO_OTEL_ENDPOINT?.replace(/\/+$/, "");
     let retry = false;
     if (endpoint) {
-      const headers = parseOtlpHeaders(process.env.TESSERA_OTEL_HEADERS);
+      const headers = parseOtlpHeaders(process.env.ZELTO_OTEL_HEADERS);
       const resource = {
-        serviceName: process.env.TESSERA_OTEL_SERVICE_NAME || "tessera",
+        serviceName: process.env.ZELTO_OTEL_SERVICE_NAME || "zelto",
         instance: process.env.CONVEX_CLOUD_URL,
       };
       for (let batch = 0; batch < MAX_BATCHES; batch++) {

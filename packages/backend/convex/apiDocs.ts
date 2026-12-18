@@ -1,4 +1,4 @@
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera-cms/core";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "@zelto/core";
 import { v } from "convex/values";
 import { type GraphQLSchema, isObjectType, printSchema } from "graphql";
 import type { Doc } from "./_generated/dataModel";
@@ -190,7 +190,7 @@ function llmsText(reader: Reader, project: Doc<"projects"> | null, baseUrl: stri
   const lines: string[] = [
     `# ${project?.name ?? slug}: ${environment.displayName} content API`,
     "",
-    `> Content of the Tessera project "${slug}", environment "${environment.apiId}", served over GraphQL and REST. This guide lists the models ${publicModels ? "anyone" : "your token"} can read, with their fields and example requests.`,
+    `> Content of the Zelto project "${slug}", environment "${environment.apiId}", served over GraphQL and REST. This guide lists the models ${publicModels ? "anyone" : "your token"} can read, with their fields and example requests.`,
     "",
     "## Access",
     "",

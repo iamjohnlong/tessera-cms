@@ -16,7 +16,7 @@ The same page sets **variants per entry**: 30 by default, from 1 to 100. Lowerin
 
 ## Schema
 
-Variants are switched on per model and per field, through changesets like every schema edit (schema builder, `tessera.config.ts`, the Model Copilot):
+Variants are switched on per model and per field, through changesets like every schema edit (schema builder, `zelto.config.ts`, the Model Copilot):
 
 | Setting          | Where | Rules                                                                                                                                                                                                         |
 | ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Variants are switched on per model and per field, through changesets like every 
 
 References, components, assets, taxonomy terms and remote fields can't vary: the API tracks them in reverse lookups ("where used", reference filters) that follow the entry, not its variants. Rich text can vary; entries it embeds must exist and be allowed, as in the entry, but they don't count in "where used".
 
-In the Studio, the model's settings have a **Variants** switch, and a variant-capable field gets a **Variant field** switch. In `tessera.config.ts`:
+In the Studio, the model's settings have a **Variants** switch, and a variant-capable field gets a **Variant field** switch. In `zelto.config.ts`:
 
 ```ts
 defineModel({
@@ -126,7 +126,7 @@ Every variant change is a change of its entry in the [change feed](./CONTENT-API
 
 ### Clones and bundles
 
-[Environment clones](./ENVIRONMENTS.md) and project copies carry the segments, the variant limit and, with content, every entry's variants with their documents in every stage (and their versions with **Version history**); segments are matched by apiId. [Export bundles](./IMPORT-EXPORT.md) (version 3) hold the segments in `environment.json` and each entry's `variants`; `tessera import` adds the missing segments first, then recreates the variants through the same checks as the Studio, publishing them where they were published.
+[Environment clones](./ENVIRONMENTS.md) and project copies carry the segments, the variant limit and, with content, every entry's variants with their documents in every stage (and their versions with **Version history**); segments are matched by apiId. [Export bundles](./IMPORT-EXPORT.md) (version 3) hold the segments in `environment.json` and each entry's `variants`; `zelto import` adds the missing segments first, then recreates the variants through the same checks as the Studio, publishing them where they were published.
 
 ## Not covered yet
 

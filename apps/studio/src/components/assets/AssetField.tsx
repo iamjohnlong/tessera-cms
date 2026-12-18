@@ -1,15 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import {
-  type AssetKind,
-  type AssetRules,
-  assetRuleProblem,
-  describeAssetRules,
-  type FieldDef,
-  mimeAllowed,
-} from "@tessera-cms/core";
-import { Button, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -18,6 +8,16 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import { convexQuery } from "@zelto/convex-solid";
+import {
+  type AssetKind,
+  type AssetRules,
+  assetRuleProblem,
+  describeAssetRules,
+  type FieldDef,
+  mimeAllowed,
+} from "@zelto/core";
+import { Button, Icon, IconButton, Skeleton } from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { FieldFooter, FieldHeading, FieldName } from "~/components/entries/FieldInput";
 import { t } from "~/i18n";

@@ -17,8 +17,8 @@ import {
 export const TRANSLATION_FORMATS = ["xliff2", "xliff12", "csv"] as const;
 export type TranslationFormat = (typeof TRANSLATION_FORMATS)[number];
 
-/** The namespace of Tessera's own attributes in XLIFF files. */
-export const TESSERA_XLIFF_NS = "urn:tessera:translation:1";
+/** The namespace of Zelto's own attributes in XLIFF files. */
+export const ZELTO_XLIFF_NS = "urn:zelto:translation:1";
 
 /** One unit to write. */
 export interface TranslationFileUnit {
@@ -386,7 +386,7 @@ function byEntry(units: readonly TranslationFileUnit[]): [string, TranslationFil
 export function writeXliff2(file: TranslationFile): string {
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" xmlns:tsr="${TESSERA_XLIFF_NS}" version="2.0" srcLang="${escapeAttr(file.sourceLocale)}" trgLang="${escapeAttr(file.targetLocale)}">`,
+    `<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" xmlns:tsr="${ZELTO_XLIFF_NS}" version="2.0" srcLang="${escapeAttr(file.sourceLocale)}" trgLang="${escapeAttr(file.targetLocale)}">`,
   ];
   for (const [entryId, units] of byEntry(file.units)) {
     const title = file.titles?.[entryId];
@@ -441,7 +441,7 @@ export function writeXliff2(file: TranslationFile): string {
 export function writeXliff12(file: TranslationFile): string {
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:tsr="${TESSERA_XLIFF_NS}" version="1.2">`,
+    `<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:tsr="${ZELTO_XLIFF_NS}" version="1.2">`,
   ];
   for (const [entryId, units] of byEntry(file.units)) {
     const title = file.titles?.[entryId];

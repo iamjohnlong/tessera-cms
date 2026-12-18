@@ -5,7 +5,7 @@ import {
   type SchemaSnapshot,
   toApi,
   toStored,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";

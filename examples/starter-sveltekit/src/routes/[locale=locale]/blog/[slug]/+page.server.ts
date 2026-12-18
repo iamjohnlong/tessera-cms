@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { POST } from "#lib/queries.ts";
-import { localeChain, read } from "#lib/tessera.server.ts";
+import { localeChain, read } from "#lib/zelto.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {

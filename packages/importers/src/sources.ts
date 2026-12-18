@@ -8,7 +8,7 @@ import { sanitySchema } from "./sanity";
 import { strapiSchema } from "./strapi";
 import { wordpressSchema } from "./wordpress";
 
-/** The systems Tessera imports from, and what each one's export is. */
+/** The systems Zelto imports from, and what each one's export is. */
 export const IMPORT_SOURCES = {
   contentful: "the JSON of `contentful space export`",
   sanity: "a dataset export's data.ndjson",

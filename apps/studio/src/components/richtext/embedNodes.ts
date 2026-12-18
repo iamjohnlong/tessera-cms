@@ -1,7 +1,7 @@
-import { newId } from "@tessera-cms/core";
 import { type Editor, Extension, mergeAttributes, Node } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { newId } from "@zelto/core";
 import { t } from "~/i18n";
 import { SVG_ATTRIBUTES } from "./extensions";
 
@@ -146,11 +146,11 @@ export const AssetEmbed = Node.create<AssetEmbedOptions>({
   },
 
   parseHTML() {
-    return [{ tag: "figure[data-tessera-asset]" }];
+    return [{ tag: "figure[data-zelto-asset]" }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["figure", mergeAttributes({ "data-tessera-asset": "" }, HTMLAttributes)];
+    return ["figure", mergeAttributes({ "data-zelto-asset": "" }, HTMLAttributes)];
   },
 
   addNodeView() {
@@ -171,7 +171,7 @@ export const AssetEmbed = Node.create<AssetEmbedOptions>({
           if (typeof pos === "number") this.options.edit(pos);
         },
       });
-      view.dom.setAttribute("data-tessera-asset", "");
+      view.dom.setAttribute("data-zelto-asset", "");
       view.title.textContent = t("common.loading");
       const caption = typeof node.attrs.caption === "string" ? node.attrs.caption : "";
       const alt = typeof node.attrs.alt === "string" ? node.attrs.alt : "";

@@ -14,9 +14,9 @@ afterEach(async () => {
 
 /** Loads `source` as a config file, the way the CLI does. */
 async function load(source: string) {
-  const folder = await mkdtemp(join(tmpdir(), "tessera-pull-"));
+  const folder = await mkdtemp(join(tmpdir(), "zelto-pull-"));
   folders.push(folder);
-  const path = join(folder, "tessera.config.ts");
+  const path = join(folder, "zelto.config.ts");
   await writeFile(path, source);
   return await loadConfig(path);
 }
@@ -24,8 +24,8 @@ async function load(source: string) {
 const SCHEMA = ["models", "enumerations", "taxonomies"];
 const SETTINGS = ["locales", "stages", "roles", "webhooks", "workflows", "previewUrls"];
 
-const EXISTING = `// Schema and settings as code: \`tessera plan\` shows what \`tessera apply\` would change.
-import { defineConfig, defineModel } from "@tessera-cms/cli";
+const EXISTING = `// Schema and settings as code: \`zelto plan\` shows what \`zelto apply\` would change.
+import { defineConfig, defineModel } from "@zelto/cli";
 
 /** Shared with the site's build. */
 const scalars = { Json: "unknown" };
@@ -44,7 +44,7 @@ export default defineConfig({
 
 describe("pull --force", () => {
   it("rewrites the schema and settings and keeps every other section as written", async () => {
-    const kept = await keptConfig("tessera.config.ts", EXISTING, new Set([...SCHEMA, ...SETTINGS]));
+    const kept = await keptConfig("zelto.config.ts", EXISTING, new Set([...SCHEMA, ...SETTINGS]));
     const written = printConfig(blogSnapshot, {}, kept);
     expect(written).toContain(
       '  // Types for the site.\n  typegen: {\n    documents: ["src/**/*.ts"],\n    scalars,\n  },',
@@ -52,7 +52,7 @@ describe("pull --force", () => {
     expect(written).toContain(
       '/** Shared with the site\'s build. */\nconst scalars = { Json: "unknown" };',
     );
-    expect(written).toContain('import { defineModel } from "@tessera-cms/cli";');
+    expect(written).toContain('import { defineModel } from "@zelto/cli";');
     expect(written).not.toContain('"Old"');
     expect(written).not.toContain("locales:");
     const config = await load(written);
@@ -65,13 +65,13 @@ describe("pull --force", () => {
     const again = printConfig(
       blogSnapshot,
       {},
-      await keptConfig("tessera.config.ts", written, new Set([...SCHEMA, ...SETTINGS])),
+      await keptConfig("zelto.config.ts", written, new Set([...SCHEMA, ...SETTINGS])),
     );
     expect(again).toBe(written);
   });
 
   it("keeps settings sections it didn't read (a token without settings:read)", async () => {
-    const kept = await keptConfig("tessera.config.ts", EXISTING, new Set(SCHEMA));
+    const kept = await keptConfig("zelto.config.ts", EXISTING, new Set(SCHEMA));
     const config = await load(printConfig(blogSnapshot, {}, kept));
     expect(config.locales).toEqual({ defaultLocale: "en", locales: [{ code: "en" }] });
     expect(config.typegen?.documents).toEqual(["src/**/*.ts"]);
@@ -79,13 +79,13 @@ describe("pull --force", () => {
 
   it("finds a config exported through a variable, and refuses a file it can't read", async () => {
     const kept = await keptConfig(
-      "tessera.config.ts",
-      `import { defineConfig } from "@tessera-cms/cli";\nconst config = defineConfig({ models: [], typegen: { out: "types.ts" } });\nexport default config;\n`,
+      "zelto.config.ts",
+      `import { defineConfig } from "@zelto/cli";\nconst config = defineConfig({ models: [], typegen: { out: "types.ts" } });\nexport default config;\n`,
       new Set(SCHEMA),
     );
     expect(kept).toEqual({ statements: [], properties: ['typegen: { out: "types.ts" }'] });
     await expect(
-      keptConfig("tessera.config.ts", "export default makeConfig();\n", new Set(SCHEMA)),
+      keptConfig("zelto.config.ts", "export default makeConfig();\n", new Set(SCHEMA)),
     ).rejects.toThrow(/doesn't `export default defineConfig/);
   });
 });

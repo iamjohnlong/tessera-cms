@@ -1,4 +1,4 @@
-import { type ModelDef, parseRichText, richTextComponents } from "@tessera-cms/core";
+import { type ModelDef, parseRichText, richTextComponents } from "@zelto/core";
 import { describe, expect, it } from "vitest";
 import { changeSchema, errorCode, field, newBackend, setupProject } from "../test/setup";
 import { api } from "./_generated/api";

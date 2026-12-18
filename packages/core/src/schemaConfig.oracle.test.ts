@@ -22,7 +22,7 @@
  * model and no enumeration, and exactly the declared fields whose type changes (a type change
  * is delete + add, `ops.ts`). `ResolveOptions.keepUndeclared`: "Keep what the config leaves
  * out: live models, fields, groups, enumerations, their values and taxonomies stay as they
- * are"; packages/management/README.md: "Unlike `tessera apply`, these never delete". When it
+ * are"; packages/management/README.md: "Unlike `zelto apply`, these never delete". When it
  * breaks, a script that declares one model deletes the rest of the schema and its content.
  *
  * Declares what it says: every declared model, field, enumeration and value is in the
@@ -48,7 +48,7 @@
  * values, validations and descriptions aren't generated; model kinds never change; display
  * names and plural apiIds are always given, so their defaults aren't judged. The order of
  * kept elements is judged among themselves, and of declared ones among themselves, not where
- * a kept element lands between declared ones. Without `keepUndeclared` (`tessera apply`) the
+ * a kept element lands between declared ones. Without `keepUndeclared` (`zelto apply`) the
  * config is the whole schema; that path isn't judged here.
  */
 import { differs, type Observation, oracleProperty, pass, violation } from "@tanstack/oracles";
@@ -855,7 +855,7 @@ oracleProperty({
   law: {
     statement:
       "For every live schema and every config valid against it, resolveConfig with keepUndeclared keeps every live model, field, enumeration and enumeration value the config doesn't declare, under its id, equal to its live self and in its live order among the kept elements; and planSchema's plan deletes no model, no enumeration, and exactly the declared fields whose type the config changes.",
-    authority: `packages/core/src/schemaConfig.ts, ResolveOptions.keepUndeclared: "Keep what the config leaves out: live models, fields, groups, enumerations, their values and taxonomies stay as they are"; packages/management/README.md: "Unlike \`tessera apply\`, these never delete"; packages/core/src/ops.ts: a type change is delete + add. ${AUTHORITY_ADOPTED}`,
+    authority: `packages/core/src/schemaConfig.ts, ResolveOptions.keepUndeclared: "Keep what the config leaves out: live models, fields, groups, enumerations, their values and taxonomies stay as they are"; packages/management/README.md: "Unlike \`zelto apply\`, these never delete"; packages/core/src/ops.ts: a type change is delete + add. ${AUTHORITY_ADOPTED}`,
     limits:
       "Three model slots of three fields and two enumerations of up to three values; groups and taxonomies aren't generated. Where a kept element lands between declared ones isn't judged.",
   },

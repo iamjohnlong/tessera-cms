@@ -1,6 +1,6 @@
-# Tessera Feature Catalog
+# Zelto Feature Catalog
 
-Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on Convex. This catalog is the product scope. It covers full parity with Hygraph and the best features found across the headless CMS market (research date 2026-12-05). Unlike competitors, **every feature is free and self-hostable, with no plan gating.**
+Zelto is an open-source (MIT) headless, GraphQL-native, federated CMS built on Convex. This catalog is the product scope. It covers full parity with Hygraph and the best features found across the headless CMS market (research date 2026-12-05). Unlike competitors, **every feature is free and self-hostable, with no plan gating.**
 
 **Legend**
 
@@ -99,7 +99,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 ## 6. Localization
 
 - **L10N-01 (P0):** unlimited locales (Hygraph caps at 2–80 and charges $150/month per extra locale). Field-level localization. Origin: H, N.
-- **L10N-02 (P0):** an ordered fallback chain per locale. The API takes `locales: [de, en]` arguments and a `tessera-locales` header. Origin: H, C.
+- **L10N-02 (P0):** an ordered fallback chain per locale. The API takes `locales: [de, en]` arguments and a `zelto-locales` header. Origin: H, C.
 - **L10N-03 (P1):** locale-based publishing: publish or schedule chosen locales only. Origin: H, SB.
 - **L10N-04 (P1):** copy a value from the default locale to all locales. Side-by-side locale editing. Origin: H.
 - **L10N-05 (P1):** AI translation with project glossaries and brand voice, reviewed per field. Origin: H, S, CS.
@@ -177,10 +177,10 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - Parameters: `where` (JSON), `select`, `populate` (depth-limited), `locale`, `stage`, cursor pagination.
   - An OpenAPI 3.1 spec is generated per environment.
   - Origin: PL, ST, D, N.
-- **API-06 (P1):** live content SDK `@tessera-cms/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
+- **API-06 (P1):** live content SDK `@zelto/client`: subscribe to any query over the Convex WebSocket and get instant updates on publish, with no polling or webhooks. Origin: S (Live Content API), N (built on reactive queries).
 - **API-07 (P2):** Sync/CDC feed: `GET /rest/v1/changes?since=<cursor>` (and GraphQL `changes`), in commit order, for static builds, search indexers and data warehouses. Origin: C (Sync API).
 - **API-08 (P1):** Management API: GraphQL and REST over changesets, plus an SDK, covering schema, locales, stages, roles, webhooks and tokens. Origin: H.
-- **API-09 (P1):** TypeScript typegen (`tessera typegen`) from the schema and from GraphQL operations. Origin: S, PR, PL.
+- **API-09 (P1):** TypeScript typegen (`zelto typegen`) from the schema and from GraphQL operations. Origin: S, PR, PL.
 - **API-10 (P2):** persisted/trusted queries (hash → query) for smaller GET URLs and lockdown mode. Origin: N.
 - **API-11 (P1):** query complexity limits derived from Convex transaction limits, with clear error codes and request-size limits. Origin: H.
 - **API-12 (P2):** `llms.txt` and an OpenAPI/GraphQL SDL download endpoint for agents. Origin: C, DA.
@@ -200,7 +200,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
   - Remote fields templated with `{{doc.field}}`.
   - Origin: H.
 - **FED-02 (P2):** top-level remote fields and a commerce preset (Shopify, commercetools, Stripe). Origin: H.
-- **FED-03 (P2):** caching of remote responses (Tessera's own cache table) with TTL, stale-if-error and per-source rate limits. Origin: N.
+- **FED-03 (P2):** caching of remote responses (Zelto's own cache table) with TTL, stale-if-error and per-source rate limits. Origin: N.
 - **FED-04 (P3):** remote references with a picker UI, browsing external records inside the editor. Origin: C.
 - **FED-05 (P3):** cross-project references and shared content libraries. Origin: S (cross-dataset), SB.
 
@@ -227,7 +227,7 @@ Tessera is an open-source (MIT) headless, GraphQL-native, federated CMS built on
 - **PRV-03 (P1):** side-by-side live preview with device sizes. Draft edits stream into the preview instantly over Convex subscriptions. Origin: H, DA, N.
 - **PRV-04 (P2):** click-to-edit visual editing:
   - Stega-encoded content source maps, compatible with Vercel Content Link.
-  - An overlay script `@tessera-cms/visual-editing` and a postMessage bridge.
+  - An overlay script `@zelto/visual-editing` and a postMessage bridge.
   - Bidirectional navigation: clicking in the preview focuses the field; focusing a field scrolls the preview.
   - Origin: S, DA, H.
 - **PRV-05 (P2):** in-preview block operations: add, reorder or remove components on the page. Origin: SB, C (Studio).
@@ -257,7 +257,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 - **AI-06 (P2):** semantic search and RAG over content via the Convex RAG component, exposed as the `_similar` API filter and a "related content" field helper. Origin: SB (Strata), S (Context).
 - **AI-07 (P3):** Agent Builder: custom agents defined in natural language with tool allowlists, scheduled or event-triggered. Origin: CS, SB, K.
 - **AI-08 (P2):** AI usage budgets and rate limits per project, user and agent; usage dashboard. Origin: H, SB.
-- **AI-09 (P3):** Agent Skills package (`tessera skills`) for coding agents (Claude Code, Cursor, Codex) to scaffold frontends against a project. Origin: PR, PL, E.
+- **AI-09 (P3):** Agent Skills package (`zelto skills`) for coding agents (Claude Code, Cursor, Codex) to scaffold frontends against a project. Origin: PR, PL, E.
 - **AI-10 (P1):** Studio agent bridge. Every Studio control is a ui-sdk component, so an agent can work with the open screen through `@ui-sdk/solid/agent` (`snapshot`, `act`, `query`). The Copilot can read and fill entry forms and schema dialogs, and browser agents can do the same via WebMCP.
   - Changes arrive with `source: "agent"` and go through ui-sdk permission prompts.
   - They can be undone from the change history.
@@ -278,7 +278,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
   - sidebar panel, full page, dashboard widget;
   - entry action, bulk action.
     Apps also have install/config flows and scoped app tokens. Origin: H, C.
-- **EXT-02 (P2):** App SDK (`@tessera-cms/app-sdk`). The core is framework-agnostic: apps run in sandboxed iframes and talk to the Studio over postMessage, so the Studio being Solid doesn't constrain app authors. Bindings for React and Solid:
+- **EXT-02 (P2):** App SDK (`@zelto/app-sdk`). The core is framework-agnostic: apps run in sandboxed iframes and talk to the Studio over postMessage, so the Studio being Solid doesn't constrain app authors. Bindings for React and Solid:
   - form and field state subscriptions;
   - dialogs, toasts, asset picker, entry picker.
     Origin: H.
@@ -302,7 +302,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
 - **ENV-01 (P2):** environments: clone schema and content from any environment (a background job copies in batches) and get a per-environment endpoint. Origin: H, C, DA. See [ENVIRONMENTS.md](./ENVIRONMENTS.md).
 - **ENV-02 (P2):** promotion via **atomic alias swap**: the `master`/`production` alias points to an environment id, and switching it rolls back instantly. Origin: C, DA, N (better than Hygraph's rename).
 - **ENV-03 (P2):** schema diff between environments, output as a changeset. Origin: DA (auto-generated migrations), N.
-- **ENV-04 (P1):** schema-as-code: `tessera.config.ts` with `defineModel`/`defineField`. CLI commands:
+- **ENV-04 (P1):** schema-as-code: `zelto.config.ts` with `defineModel`/`defineField`. CLI commands:
   - `pull` writes the TS config from the project, giving two-way sync with the UI.
   - `plan` shows the diff as ops.
   - `apply` refuses stale plans and asks for confirmation before destructive ops.
@@ -310,7 +310,7 @@ All AI features use the user's own provider key via the Convex Agent component. 
     Origin: H (CLI beta), PL, S.
 - **ENV-05 (P2):** code-as-config beyond schema: locales, stages, roles, webhooks, workflows and preview URLs. Hygraph's CLI covers only schema. Origin: N.
 - **ENV-06 (P2):** content migration scripts: a TypeScript SDK for transforming content in batches, with dry run. Origin: C, DA.
-- **ENV-07 (P2):** GitHub Action for `tessera plan` on PRs and `apply` on merge. Origin: N.
+- **ENV-07 (P2):** GitHub Action for `zelto plan` on PRs and `apply` on merge. Origin: N.
 - **ENV-08 (P1):** import/export of a whole project or environment (JSONL + assets), plus importers from Contentful, Sanity, Hygraph, Strapi, Payload and WordPress (WXR). Origin: ST, E, N.
 
 ## 19. Personalization & experimentation
@@ -337,14 +337,14 @@ All AI features use the user's own provider key via the Convex Agent component. 
 ## 22. Developer experience
 
 - **DX-01 (P1):** framework starters: TanStack Start (first), Next.js, Astro, SvelteKit, Nuxt. Origin: H, PR.
-- **DX-02 (P1):** `@tessera-cms/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
+- **DX-02 (P1):** `@zelto/client` SDK: typed GraphQL client, live subscriptions, rich-text renderers (React, Solid, HTML, Markdown). Origin: H, S.
 - **DX-03 (P1):** API playground in the Studio (GraphiQL-style, built on the Studio's own editor), with a token picker and saved queries. Origin: H.
-- **DX-04 (P2):** webhook signature verify helper and local webhook tunnel (`tessera listen`). Origin: H, N.
+- **DX-04 (P2):** webhook signature verify helper and local webhook tunnel (`zelto listen`). Origin: H, N.
 - **DX-05 (P1):** documentation site, `llms.txt`, examples. Origin: C.
 
-## 23. Limits: Tessera vs Hygraph
+## 23. Limits: Zelto vs Hygraph
 
-| Limit                                                         | Hygraph (Hobby / Growth / Enterprise) | Tessera                                                                   |
+| Limit                                                         | Hygraph (Hobby / Growth / Enterprise) | Zelto                                                                     |
 | ------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
 | Locales                                                       | 2 / 3 / 80, $150/month each extra     | Unlimited                                                                 |
 | Models / components                                           | 20 / 40 / 500; 10 / 20 / 150          | Unlimited                                                                 |

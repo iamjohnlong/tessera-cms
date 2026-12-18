@@ -1,4 +1,4 @@
-import { type SchemaSnapshot, toApi } from "@tessera-cms/core";
+import { type SchemaSnapshot, toApi } from "@zelto/core";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { mergeLocales, NEUTRAL_LOCALE } from "./entryStore";

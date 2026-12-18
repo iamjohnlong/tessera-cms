@@ -1,9 +1,9 @@
 {
-  "name": "@tessera-cms/client",
+  "name": "@zelto/client",
   "version": "0.1.0",
-  "description": "Typed GraphQL client for the Tessera Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
+  "description": "Typed GraphQL client for the Zelto Content API (HTTP and live), with rich text rendering (HTML, Markdown, React, Solid and Vue).",
   "keywords": [
-    "tessera",
+    "zelto",
     "cms",
     "headless-cms",
     "graphql",
@@ -11,13 +11,13 @@
     "rich-text",
     "convex"
   ],
-  "homepage": "https://github.com/iamjohnlong/tessera-cms/tree/main/packages/client#readme",
+  "homepage": "https://github.com/iamjohnlong/zelto/tree/main/packages/client#readme",
   "bugs": {
-    "url": "https://github.com/iamjohnlong/tessera-cms/issues"
+    "url": "https://github.com/iamjohnlong/zelto/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/client"
   },
   "license": "MIT",
@@ -82,7 +82,7 @@
     }
   },
   "devDependencies": {
-    "@tessera-cms/core": "workspace:*",
+    "@zelto/core": "workspace:*",
     "@solidjs/web": "catalog:",
     "convex": "catalog:",
     "@types/react": "catalog:",

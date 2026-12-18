@@ -80,7 +80,7 @@ describe("guarded fetch", () => {
     expect(fetched).not.toHaveBeenCalled();
 
     // The escape hatch, for local development only.
-    vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+    vi.stubEnv("ZELTO_REMOTE_ALLOW_PRIVATE", "1");
     expect((await get("http://127.0.0.1.nip.io/")).text).toBe("secret");
   });
 
@@ -136,7 +136,7 @@ describe("guarded fetch", () => {
   });
 
   it("guards every caller that fetches an address someone typed", async () => {
-    vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+    vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
     resolveAs({ "127.0.0.1.nip.io": ["127.0.0.1"] });
     const fetched = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetched);

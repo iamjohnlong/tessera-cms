@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Icon, type IconName } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { Icon, type IconName } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { type Accessor, Show } from "solid-js";
 import { api } from "~/lib/convex";

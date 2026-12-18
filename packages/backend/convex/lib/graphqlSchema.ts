@@ -22,7 +22,7 @@ import {
   richTextToPlainText,
   type SchemaSnapshot,
   variantFields,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   type DocumentNode,
   GraphQLBoolean,
@@ -166,7 +166,7 @@ export interface GraphQLContext {
   /** Content source maps a preview read asked for (lib/stega.ts, docs/VISUAL-EDITING.md). */
   sourceMaps?: SourceMaps;
   /**
-   * The `tessera-locales` request header's locales (L10N-02): the chain read when a field
+   * The `zelto-locales` request header's locales (L10N-02): the chain read when a field
    * doesn't pass `locales`.
    */
   locales?: readonly string[];
@@ -1114,7 +1114,7 @@ export function buildContentSchema(
       });
     }
     context.delivery?.read(stage, Boolean(args.release));
-    // `locales`, else the `tessera-locales` header's, else the default locale and its fallbacks.
+    // `locales`, else the `zelto-locales` header's, else the default locale and its fallbacks.
     const chain =
       args.locales && args.locales.length > 0
         ? args.locales

@@ -1,4 +1,4 @@
-import { applyOps, type ModelDef, type SchemaSnapshot } from "@tessera-cms/core";
+import { applyOps, type ModelDef, type SchemaSnapshot } from "@zelto/core";
 import { describe, expect, it } from "vitest";
 import {
   type Bundle,
@@ -40,7 +40,7 @@ describe("bundles", () => {
     expect(read.assets).toEqual(bundle.assets);
     expect(read.files).toEqual({ [`assets/${sha}`]: bytes });
     expect(read.manifest).toMatchObject({
-      format: "tessera-bundle",
+      format: "zelto-bundle",
       version: 4,
       counts: { models: 2, enumerations: 1, entries: 3, assets: 1 },
     });
@@ -59,7 +59,7 @@ describe("bundles", () => {
     };
     expect(() => readBundle(newer)).toThrow(BundleError);
     expect(() => readBundle({ ...files, "schema.json": new TextEncoder().encode("{}") })).toThrow(
-      "schema.json isn't a Tessera schema snapshot",
+      "schema.json isn't a Zelto schema snapshot",
     );
   });
 

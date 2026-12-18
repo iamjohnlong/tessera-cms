@@ -1,9 +1,9 @@
 import { build } from "esbuild";
-import type { TesseraConfig } from "./config";
+import type { ZeltoConfig } from "./config";
 import type { Migration } from "./migrationSdk";
 
 /**
- * The module that `@tessera-cms/cli` resolves to while loading a config or a migration: the define
+ * The module that `@zelto/cli` resolves to while loading a config or a migration: the define
  * functions are identities, so a file loads without the package being resolvable from its folder.
  */
 const DSL_MODULE = `
@@ -27,13 +27,13 @@ async function importDefault(path: string): Promise<unknown> {
     logLevel: "silent",
     plugins: [
       {
-        name: "tessera-dsl",
+        name: "zelto-dsl",
         setup(plugin) {
-          plugin.onResolve({ filter: /^@tessera-cms\/cli$/ }, () => ({
+          plugin.onResolve({ filter: /^@zelto\/cli$/ }, () => ({
             path: "dsl",
-            namespace: "tessera",
+            namespace: "zelto",
           }));
-          plugin.onLoad({ filter: /.*/, namespace: "tessera" }, () => ({
+          plugin.onLoad({ filter: /.*/, namespace: "zelto" }, () => ({
             contents: DSL_MODULE,
             loader: "js",
           }));
@@ -49,8 +49,8 @@ async function importDefault(path: string): Promise<unknown> {
   return module.default;
 }
 
-/** Loads `tessera.config.ts` (or .js). */
-export async function loadConfig(path: string): Promise<TesseraConfig> {
+/** Loads `zelto.config.ts` (or .js). */
+export async function loadConfig(path: string): Promise<ZeltoConfig> {
   const config = await importDefault(path);
   if (
     typeof config !== "object" ||
@@ -62,7 +62,7 @@ export async function loadConfig(path: string): Promise<TesseraConfig> {
   if ("taxonomies" in config && !Array.isArray(config.taxonomies)) {
     throw new Error(`${path}: \`taxonomies\` must be a list of defineTaxonomy({ apiId, ... })`);
   }
-  return config as TesseraConfig;
+  return config as ZeltoConfig;
 }
 
 /** Loads a migration file. */

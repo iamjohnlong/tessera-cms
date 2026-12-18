@@ -1,6 +1,4 @@
 import { useNavigate } from "@tanstack/solid-router";
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import { Card, TextField } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -11,6 +9,8 @@ import {
   AlertDialogTrigger,
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
+import { Card, TextField } from "@zelto/ui";
 import { createSignal, Show } from "solid-js";
 import { AliasesCard } from "~/components/environments/AliasesCard";
 import { EnvironmentsCard } from "~/components/environments/EnvironmentsCard";

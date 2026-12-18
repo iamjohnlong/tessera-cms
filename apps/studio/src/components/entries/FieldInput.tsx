@@ -1,6 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { type FieldDef, jsonSchemaIssues, slugTemplateToApiIds } from "@tessera-cms/core";
-import { Icon } from "@tessera-cms/ui";
 import { DateInput } from "@ui-sdk/solid/date-input";
 import {
   DatePicker,
@@ -26,6 +24,8 @@ import {
 } from "@ui-sdk/solid/select";
 import { SwitchThumb, Switch as Toggle } from "@ui-sdk/solid/switch";
 import { Textarea } from "@ui-sdk/solid/textarea";
+import { type FieldDef, jsonSchemaIssues, slugTemplateToApiIds } from "@zelto/core";
+import { Icon } from "@zelto/ui";
 import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { AppFieldInput, useFieldApp } from "~/components/apps/EntryApps";
 import { AssetField } from "~/components/assets/AssetField";

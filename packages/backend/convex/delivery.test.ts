@@ -22,7 +22,7 @@ const POSTS = "{ posts { id title } }";
 
 async function setup() {
   vi.useFakeTimers();
-  vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+  vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
   const t = newBackend();
   const project = await setupProject(t);
   const { owner, environmentId } = project;
@@ -154,7 +154,7 @@ describe("Content API cache headers", () => {
     expect(draft.headers.get("Cache-Control")).toBe(noStore);
     const restDraft = await t.fetch("/rest/v1/posts?stage=DRAFT", { headers: auth });
     expect(restDraft.headers.get("Cache-Control")).toBe(noStore);
-    const stega = await graphqlGet(t, POSTS, { "X-Tessera-Stega": "1" });
+    const stega = await graphqlGet(t, POSTS, { "X-Zelto-Stega": "1" });
     expect(stega.headers.get("Cache-Control")).toBe(noStore);
     const feed = await graphqlGet(t, "{ changes { cursor } }", auth);
     expect(feed.headers.get("Cache-Control")).toBe(noStore);
@@ -183,7 +183,7 @@ describe("Content API cache headers", () => {
 
     const before = await read(reader);
     expect(before.headers.get("Cache-Control")).toBe("private, max-age=0");
-    expect(before.headers.get("Tessera-Edge-Cache")).toBeNull();
+    expect(before.headers.get("Zelto-Edge-Cache")).toBeNull();
     expect(before.headers.get("ETag")).not.toBeNull();
     // Private, but it lists its keys for the reader's own cache (never the token's key, and
     // not as `Cache-Tag`, which is for CDNs).
@@ -194,12 +194,12 @@ describe("Content API cache headers", () => {
     await settings({ cacheTokenReads: true });
     const opted = await read(reader);
     expect(opted.headers.get("Cache-Control")).toBe("private, max-age=0");
-    expect(opted.headers.get("Tessera-Edge-Cache")).toBe(
+    expect(opted.headers.get("Zelto-Edge-Cache")).toBe(
       "s-maxage=120, stale-while-revalidate=600, stale-if-error=86400",
     );
     expect(keys(opted).some((key) => key.startsWith("t:"))).toBe(true);
     const writes = await read(writer);
-    expect(writes.headers.get("Tessera-Edge-Cache")).toBeNull();
+    expect(writes.headers.get("Zelto-Edge-Cache")).toBeNull();
 
     await settings({ enabled: false });
     const off = await graphqlGet(t, POSTS);
@@ -238,13 +238,13 @@ describe("CDN purges", () => {
     const { owner, publish, settings, run, environmentId } = await setup();
     const received = edge(() => 200);
     await settings({
-      edgePurgeUrl: "https://cdn.example.com/__tessera/purge",
+      edgePurgeUrl: "https://cdn.example.com/__zelto/purge",
       edgePurgeSecret: "s3cret",
     });
     const entryId = await publish("Hello", "hello");
     await run();
     expect(received).toHaveLength(1);
-    expect(received[0]?.url).toBe("https://cdn.example.com/__tessera/purge");
+    expect(received[0]?.url).toBe("https://cdn.example.com/__zelto/purge");
     expect(received[0]?.headers.get("Authorization")).toBe("Bearer s3cret");
     expect(received[0]?.tags.sort()).toEqual([`entry:${entryId}`, "m:mdl_post"].sort());
 
@@ -271,7 +271,7 @@ describe("CDN purges", () => {
     const { publish, settings, run, owner, environmentId } = await setup();
     const flaky = edge((count) => (count < 3 ? 503 : 200));
     await settings({
-      edgePurgeUrl: "https://cdn.example.com/__tessera/purge",
+      edgePurgeUrl: "https://cdn.example.com/__zelto/purge",
       edgePurgeSecret: "s",
     });
     await publish("Hello", "hello");
@@ -299,7 +299,7 @@ describe("CDN purges", () => {
 
     const received = edge(() => 200);
     await settings({
-      edgePurgeUrl: "https://cdn.example.com/__tessera/purge",
+      edgePurgeUrl: "https://cdn.example.com/__zelto/purge",
       edgePurgeSecret: "s",
     });
     const read = await owner.query(api.delivery.get, { environmentId });

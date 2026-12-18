@@ -3,7 +3,7 @@ import Live from "~/components/Live.astro";
 import Layout from "~/layouts/Layout.astro";
 import { EVENTS } from "~/lib/queries";
 import { formatDate, localeOf } from "~/lib/site";
-import { localeChain, read } from "~/lib/tessera";
+import { localeChain, read } from "~/lib/zelto";
 
 const locale = localeOf(Astro.params.locale ?? "");
 if (!locale) return new Response(null, { status: 404 });

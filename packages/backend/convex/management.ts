@@ -5,7 +5,7 @@ import {
   type SchemaOp,
   schemaOpV,
   schemaSnapshotV,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";

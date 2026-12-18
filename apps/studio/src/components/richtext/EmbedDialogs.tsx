@@ -1,5 +1,3 @@
-import type { FieldDef } from "@tessera-cms/core";
-import { Button, TextField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -9,6 +7,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
+import type { FieldDef } from "@zelto/core";
+import { Button, TextField } from "@zelto/ui";
 import { createSignal, Show } from "solid-js";
 import { BlockLocaleContext, PerLocaleBlocks } from "~/components/entries/blockLocales";
 import { ComponentField } from "~/components/entries/ComponentField";

@@ -41,7 +41,7 @@ Each rule has:
 - **Models, Locales, Stages, Environments:** each empty means "every". Stages apply to Read, Read versions, Publish and Unpublish (the stage read, published to or unpublished from); the other actions act on drafts, so stages don't limit them.
 - **Conditions** (_Only when_): tests on the entry's own fields, all of which must hold. A rule with conditions names exactly one model. Operators: **is**, **is not** and **is one of**; on list and reference fields, _is_ and _is one of_ match when any item does (Hygraph's `_some`), and _is not_ when none does. Fields that can be tested: text-like (string, slug, email, URL), numbers, booleans, dates, enumerations (by value apiId) and references (by entry id).
 
-**Conditions on localized fields are evaluated in the locale being acted on**, with that locale's fallbacks for reads. Editing the German version of a post judges the German values; publishing several locales checks each one. Hygraph can't filter permissions on localized fields; Tessera can.
+**Conditions on localized fields are evaluated in the locale being acted on**, with that locale's fallbacks for reads. Editing the German version of a post judges the German values; publishing several locales checks each one. Hygraph can't filter permissions on localized fields; Zelto can.
 
 How each action is judged:
 

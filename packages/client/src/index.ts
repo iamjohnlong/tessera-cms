@@ -17,7 +17,7 @@ export {
   verifyWebhook,
   WEBHOOK_EVENTS,
   type WebhookEvent,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 export * from "./client";
 export * from "./http";
 export * from "./richTextTree";

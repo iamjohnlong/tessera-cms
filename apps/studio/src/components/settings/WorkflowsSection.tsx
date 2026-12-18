@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { newId, STAGE_API_ID_PATTERN } from "@tessera-cms/core";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { newId, STAGE_API_ID_PATTERN } from "@zelto/core";
 import {
   Badge,
   Card,
@@ -11,10 +14,7 @@ import {
   SelectField,
   SwitchField,
   TextField,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon, MenuSeparator } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { StageDot } from "~/components/stages/stageParts";
 import { StepPill, type Workflow, type WorkflowStep } from "~/components/workflows/workflowParts";

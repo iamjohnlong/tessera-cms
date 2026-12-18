@@ -1,4 +1,4 @@
-import { HEX_COLOR, PRODUCT_NAME_MAX_LENGTH } from "@tessera-cms/core";
+import { HEX_COLOR, PRODUCT_NAME_MAX_LENGTH } from "@zelto/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -12,7 +12,7 @@ import { mutation, query } from "./lib/functions";
  * Studio theming (EXT-07, docs/THEMING.md): the install's product name, logo, favicon and
  * accent colour, set by instance owners and admins on the Organization page, and a project's,
  * set in its settings, which win inside the project. Unset values fall back to the install's,
- * then to Tessera's defaults. The install's theme is public: the sign-in page shows it.
+ * then to Zelto's defaults. The install's theme is public: the sign-in page shows it.
  */
 
 const MAX_IMAGE_BYTES = 1024 * 1024;

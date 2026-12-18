@@ -10,11 +10,11 @@ import {
   resolveConfig,
   type SchemaConfig,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
-import type { TesseraConfig } from "./config";
+import type { ZeltoConfig } from "./config";
 import { loadConfig } from "./load";
 
 const folders: string[] = [];
@@ -23,13 +23,13 @@ afterEach(async () => {
 });
 
 /** A config that describes a schema. */
-type SchemaFile = TesseraConfig & SchemaConfig;
+type SchemaFile = ZeltoConfig & SchemaConfig;
 
 /** Writes `source` as a config file in a fresh folder and loads it the way the CLI does. */
-async function loadAny(source: string): Promise<TesseraConfig> {
-  const folder = await mkdtemp(join(tmpdir(), "tessera-cli-"));
+async function loadAny(source: string): Promise<ZeltoConfig> {
+  const folder = await mkdtemp(join(tmpdir(), "zelto-cli-"));
   folders.push(folder);
-  const path = join(folder, "tessera.config.ts");
+  const path = join(folder, "zelto.config.ts");
   await writeFile(path, source);
   return await loadConfig(path);
 }
@@ -42,7 +42,7 @@ async function load(source: string): Promise<SchemaFile> {
 }
 
 /** The config with every id removed, as someone might write it by hand. */
-function withoutIds<T extends TesseraConfig>(config: T): T {
+function withoutIds<T extends ZeltoConfig>(config: T): T {
   return JSON.parse(JSON.stringify(config, (key, value) => (key === "id" ? undefined : value)));
 }
 
@@ -128,7 +128,7 @@ describe("schema as code", () => {
 
   it("pulls, plans and applies field groups named by apiId", async () => {
     const grouped = await load(`
-      import { defineConfig, defineField, defineGroup, defineModel } from "@tessera-cms/cli";
+      import { defineConfig, defineField, defineGroup, defineModel } from "@zelto/cli";
       export default defineConfig({
         models: [
           defineModel({
@@ -230,7 +230,7 @@ describe("schema as code", () => {
 
     // Written by hand, without ids: matched by apiId; changes plan as updates.
     const handWritten = await load(`
-      import { defineConfig, defineTaxonomy } from "@tessera-cms/cli";
+      import { defineConfig, defineTaxonomy } from "@zelto/cli";
       export default defineConfig({
         taxonomies: [defineTaxonomy({ apiId: "Topics", description: "What it's about" })],
         models: [{

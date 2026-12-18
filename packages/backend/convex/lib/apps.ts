@@ -1,5 +1,5 @@
-import { APP_SCOPE_INFO, type AppScope } from "@tessera-cms/app-sdk/manifest";
-import type { Permission } from "@tessera-cms/core";
+import { APP_SCOPE_INFO, type AppScope } from "@zelto/app-sdk/manifest";
+import type { Permission } from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { generateSecret, hashToken, TOKEN_LOOKUP_LENGTH, TOKEN_PREFIX } from "./apiTokens";

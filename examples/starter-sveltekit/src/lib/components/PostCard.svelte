@@ -1,6 +1,6 @@
 <script lang="ts">
 import { type Locale, sourceAttributes } from "#lib/site.ts";
-import type { PostSummaryFragment } from "#lib/tessera.gen.ts";
+import type { PostSummaryFragment } from "#lib/zelto.gen.ts";
 import { page } from "$app/state";
 import CoverImage from "./CoverImage.svelte";
 

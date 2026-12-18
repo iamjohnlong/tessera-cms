@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
 import {
   Badge,
   Button,
@@ -13,10 +16,7 @@ import {
   SwitchField,
   TextField,
   tableClasses,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, Errored, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
@@ -207,7 +207,7 @@ function ExternalSearch(props: {
   const onRemove = async () => {
     const confirmed = await confirm({
       title: t("externalSearchCard.disconnectTheSearchEngine"),
-      description: t("externalSearchCard.tesseraStopsSyncingAndForgetsThe"),
+      description: t("externalSearchCard.zeltoStopsSyncingAndForgetsThe"),
       action: t("externalSearchCard.disconnect"),
     });
     if (!confirmed) return;
@@ -499,7 +499,7 @@ function SettingsForm(props: {
           <Show when={!props.saved.canSealSecrets}>
             <p class="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
               <Trans
-                message="externalSearchCard.setTheTesseraEncryptionKeyDeployment"
+                message="externalSearchCard.setTheZeltoEncryptionKeyDeployment"
                 tags={{ mono: (children) => <Mono>{children}</Mono> }}
               />
             </p>

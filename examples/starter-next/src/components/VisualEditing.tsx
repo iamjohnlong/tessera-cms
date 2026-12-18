@@ -1,6 +1,6 @@
 "use client";
 
-import { enableVisualEditing } from "@tessera-cms/visual-editing";
+import { enableVisualEditing } from "@zelto/visual-editing";
 import { useEffect } from "react";
 
 /**

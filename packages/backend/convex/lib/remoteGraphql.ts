@@ -4,7 +4,7 @@ import {
   isExternalReferenceValue,
   RESERVED_MODEL_API_IDS,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   GraphQLBoolean,
   GraphQLEnumType,

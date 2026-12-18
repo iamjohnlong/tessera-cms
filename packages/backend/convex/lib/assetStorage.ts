@@ -7,7 +7,7 @@ import {
   MULTIPART_PART_BYTES,
   MULTIPART_THRESHOLD_BYTES,
   multipartPartSize,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -29,7 +29,7 @@ import {
  * any S3-compatible) bucket through the R2 component. Every asset file operation goes through
  * here: upload, reading, URLs, replacing, deleting, moving between storages.
  *
- * - The deployment picks where new files go: `TESSERA_ASSET_STORAGE=r2` with the R2 component's
+ * - The deployment picks where new files go: `ZELTO_ASSET_STORAGE=r2` with the R2 component's
  *   `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`; Convex storage
  *   otherwise. Each file keeps a reference to where it is (`storageId` or `objectKey`), so both
  *   kinds are served side by side and `assetMigration` moves them.
@@ -77,7 +77,7 @@ export function r2(): R2 {
 const MiB = 1024 * 1024;
 /** Largest file kept in Convex storage. */
 export const CONVEX_MAX_ASSET_BYTES = 100 * MiB;
-/** Largest file kept in R2 unless `TESSERA_ASSET_MAX_BYTES` says otherwise. */
+/** Largest file kept in R2 unless `ZELTO_ASSET_MAX_BYTES` says otherwise. */
 const R2_DEFAULT_MAX_BYTES = 5 * 1024 * MiB;
 /** Presigned URLs are signed as of the start of a window this long (seconds). */
 const SIGNING_WINDOW_SECONDS = 600;
@@ -98,27 +98,27 @@ export function r2Configured(): boolean {
 
 /** Where new files go: R2 when chosen and configured, Convex storage otherwise. */
 export function defaultBackend(): StorageBackend {
-  return process.env.TESSERA_ASSET_STORAGE === "r2" && r2Configured() ? "r2" : "convex";
+  return process.env.ZELTO_ASSET_STORAGE === "r2" && r2Configured() ? "r2" : "convex";
 }
 
 /** Largest file a storage takes. */
 export function maxAssetBytes(backend: StorageBackend): number {
   if (backend === "convex") return CONVEX_MAX_ASSET_BYTES;
-  const configured = Number(process.env.TESSERA_ASSET_MAX_BYTES);
+  const configured = Number(process.env.ZELTO_ASSET_MAX_BYTES);
   return Number.isInteger(configured) && configured > 0 ? configured : R2_DEFAULT_MAX_BYTES;
 }
 
 /** Files larger than this upload to R2 in parts. */
 export function multipartThreshold(): number {
-  const configured = Number(process.env.TESSERA_MULTIPART_THRESHOLD_BYTES);
+  const configured = Number(process.env.ZELTO_MULTIPART_THRESHOLD_BYTES);
   return Number.isInteger(configured) && configured >= MULTIPART_MIN_PART_BYTES
     ? configured
     : MULTIPART_THRESHOLD_BYTES;
 }
 
-/** The part size of a multipart upload of `size` bytes (`TESSERA_MULTIPART_PART_BYTES`, ≥ 5 MiB). */
+/** The part size of a multipart upload of `size` bytes (`ZELTO_MULTIPART_PART_BYTES`, ≥ 5 MiB). */
 export function partSizeFor(size: number): number {
-  const configured = Number(process.env.TESSERA_MULTIPART_PART_BYTES);
+  const configured = Number(process.env.ZELTO_MULTIPART_PART_BYTES);
   return multipartPartSize(
     size,
     Number.isInteger(configured) && configured >= MULTIPART_MIN_PART_BYTES

@@ -75,7 +75,7 @@ The [Content API reference](./CONTENT-API.md) lists the taxonomy and hierarchy f
 
 ## Schema as code
 
-`tessera pull` writes taxonomies (`defineTaxonomy`), taxonomy fields (`taxonomy`, `leafOnly`, `rootTerm`) and `hierarchical: true`, and `plan`/`apply` diff them like the rest of the schema; see [Schema as code](./SCHEMA-AS-CODE.md#taxonomies-and-hierarchies). Terms are left out of the config on purpose: they're data, edited in the Studio. Which entry sits under which is content too.
+`zelto pull` writes taxonomies (`defineTaxonomy`), taxonomy fields (`taxonomy`, `leafOnly`, `rootTerm`) and `hierarchical: true`, and `plan`/`apply` diff them like the rest of the schema; see [Schema as code](./SCHEMA-AS-CODE.md#taxonomies-and-hierarchies). Terms are left out of the config on purpose: they're data, edited in the Studio. Which entry sits under which is content too.
 
 ## Moving taxonomies and hierarchies around
 

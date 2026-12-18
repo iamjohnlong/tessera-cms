@@ -1,4 +1,4 @@
-import { type ModelDef, type SchemaSnapshot, searchableLocations } from "@tessera-cms/core";
+import { type ModelDef, type SchemaSnapshot, searchableLocations } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -26,7 +26,7 @@ import { RemoteDataError } from "./remoteContent";
  */
 
 /** The `sourceId` that marks a remote call as a semantic lookup. */
-export const SIMILAR_SOURCE = "tessera:similar";
+export const SIMILAR_SOURCE = "zelto:similar";
 /** How many of the most similar entries a lookup considers by default, and at most. */
 export const DEFAULT_SIMILAR_LIMIT = 50;
 export const MAX_SIMILAR_LIMIT = 200;

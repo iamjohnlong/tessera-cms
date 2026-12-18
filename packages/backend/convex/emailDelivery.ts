@@ -1,4 +1,4 @@
-import { SIGNATURE_HEADER, signWebhook } from "@tessera-cms/core";
+import { SIGNATURE_HEADER, signWebhook } from "@zelto/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
@@ -9,8 +9,8 @@ const MAX_ATTEMPTS = 5;
 
 /**
  * The webhook email transport (lib/email.ts): POSTs the email as JSON to `EMAIL_WEBHOOK_URL`,
- * signed with `EMAIL_WEBHOOK_SECRET` like Tessera's webhooks (`Tessera-Signature`, verified with
- * `verifyWebhook` from @tessera-cms/core), so a relay of your own can hand it to SMTP or any
+ * signed with `EMAIL_WEBHOOK_SECRET` like Zelto's webhooks (`Zelto-Signature`, verified with
+ * `verifyWebhook` from @zelto/core), so a relay of your own can hand it to SMTP or any
  * provider. Retries with backoff until it gets a 2xx.
  */
 export const postWebhook = internalAction({

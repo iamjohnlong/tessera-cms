@@ -11,7 +11,7 @@
  * in as a member who may change the schema. Safe to re-run: existing models, fields, entries
  * (matched by apiId and slug) and preview URLs are kept, and nothing is deleted.
  *
- *   TESSERA_USERNAME=owner TESSERA_PASSWORD=… pnpm --filter @tessera-cms/backend seed:demo [slug]
+ *   ZELTO_USERNAME=owner ZELTO_PASSWORD=… pnpm --filter @zelto/backend seed:demo [slug]
  */
 
 import { crc32, deflateSync } from "node:zlib";
@@ -22,17 +22,17 @@ import type {
   ModelDef,
   SchemaOp,
   SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 import type { Id } from "../convex/_generated/dataModel.js";
 
 const url = process.env.VITE_CONVEX_URL ?? process.env.CONVEX_URL;
-const username = process.env.TESSERA_USERNAME;
-const password = process.env.TESSERA_PASSWORD;
+const username = process.env.ZELTO_USERNAME;
+const password = process.env.ZELTO_PASSWORD;
 const projectSlug = process.argv[2] ?? "demo";
 if (!url || !username || !password) {
-  throw new Error("Set VITE_CONVEX_URL, TESSERA_USERNAME and TESSERA_PASSWORD");
+  throw new Error("Set VITE_CONVEX_URL, ZELTO_USERNAME and ZELTO_PASSWORD");
 }
 
 const client = new ConvexHttpClient(url);
@@ -619,13 +619,13 @@ const seoOf = (metaTitle: string, metaDescription: string) =>
 const launch = await entry(
   "Post",
   {
-    title: "Tessera 1.0 is here",
-    slug: "tessera-1-0-is-here",
+    title: "Zelto 1.0 is here",
+    slug: "zelto-1-0-is-here",
     category: "Releases",
     excerpt: "Schema changesets, live content and a GraphQL API — all open source.",
     body: doc(
       ["What's new"],
-      "Tessera models content as data, so schema changes apply in seconds without a deploy.",
+      "Zelto models content as data, so schema changes apply in seconds without a deploy.",
       "Every change is a changeset you can review before it reaches your content.",
     ),
     readingMinutes: 4,
@@ -635,15 +635,15 @@ const launch = await entry(
     difficulty: "Beginner",
     platforms: ["Web", "Desktop"],
     tags: ["release", "open-source"],
-    seo: seoOf("Tessera 1.0 is here", "Everything in the first release of Tessera."),
+    seo: seoOf("Zelto 1.0 is here", "Everything in the first release of Zelto."),
     metadata: { campaign: "launch", priority: 1, channels: ["blog", "newsletter"] },
     author: ada,
   },
   {
     de: {
-      title: "Tessera 1.0 ist da",
+      title: "Zelto 1.0 ist da",
       excerpt: "Schema-Changesets, Live-Inhalte und eine GraphQL-API — alles Open Source.",
-      body: doc(["Was ist neu"], "Tessera speichert Modelle als Daten, Änderungen gelten sofort."),
+      body: doc(["Was ist neu"], "Zelto speichert Modelle als Daten, Änderungen gelten sofort."),
     },
     publish: true,
   },
@@ -668,7 +668,7 @@ const filtering = await entry(
     difficulty: "Intermediate",
     platforms: ["Web"],
     tags: ["graphql", "api", "how-to"],
-    seo: seoOf("Filtering content with GraphQL", "Where, orderBy and locales in Tessera."),
+    seo: seoOf("Filtering content with GraphQL", "Where, orderBy and locales in Zelto."),
     author: grace,
     relatedPosts: [launch],
   },
@@ -783,7 +783,7 @@ const home = await entry(
       "The best way to predict the future is to invent it.",
     ),
     seo: component("Seo", {
-      metaTitle: "Tessera — headless CMS",
+      metaTitle: "Zelto — headless CMS",
       metaDescription: "Open-source, MIT licensed.",
       noIndex: false,
     }),
@@ -856,7 +856,7 @@ await entry(
 await entry(
   "Event",
   {
-    name: "Tessera launch livestream",
+    name: "Zelto launch livestream",
     slug: "launch-livestream",
     startsAt: "2026-12-15T17:00:00.000Z",
     endsAt: "2026-12-15T18:30:00.000Z",
@@ -867,7 +867,7 @@ await entry(
     speakers: [ada, grace],
     platforms: ["Web"],
   },
-  { de: { name: "Tessera Launch-Livestream" }, publish: true },
+  { de: { name: "Zelto Launch-Livestream" }, publish: true },
 );
 await entry(
   "Event",
@@ -904,16 +904,16 @@ await entry(
 await entry(
   "SiteSettings",
   {
-    siteName: "Tessera Demo",
+    siteName: "Zelto Demo",
     tagline: "Every field type, in one place",
     primaryColor: "#4f46e5",
     logoUrl: "https://images.example.com/logo.svg",
     contactEmail: "hello@example.com",
-    socialLinks: ["https://github.com/example/tessera", "https://mastodon.social/@tessera"],
+    socialLinks: ["https://github.com/example/zelto", "https://mastodon.social/@zelto"],
     office: { lat: 48.8566, lng: 2.3522 },
     footerCta: component("CallToAction", {
       label: "Star us on GitHub",
-      url: "https://github.com/example/tessera",
+      url: "https://github.com/example/zelto",
       style: "Link",
     }),
     maintenanceMode: false,
@@ -962,7 +962,7 @@ const hex = (color: Rgb) => `#${color.map((c) => c.toString(16).padStart(2, "0")
 
 /** Post covers. The post whose draft is meant to be ahead of what's published isn't republished. */
 const covers: [slug: string, from: Rgb, to: Rgb][] = [
-  ["tessera-1-0-is-here", [79, 70, 229], [236, 72, 153]],
+  ["zelto-1-0-is-here", [79, 70, 229], [236, 72, 153]],
   ["filtering-content-with-graphql", [14, 165, 233], [16, 185, 129]],
   ["designing-a-multi-brand-schema", [245, 158, 11], [239, 68, 68]],
   ["roadmap-after-1-0", [100, 116, 139], [30, 41, 59]],
@@ -1093,16 +1093,16 @@ const sweepBlocks = (calloutTitle: string) => [
     "Published content is served over GraphQL, REST and the live SDK.",
   ),
 ];
-const embeddedCover = await coverOf("tessera-1-0-is-here");
+const embeddedCover = await coverOf("zelto-1-0-is-here");
 const sweepCover = await coverOf("designing-a-multi-brand-schema");
 const sweepAlphaId = await entry(
   "SweepAll",
   {
     title: "Sweep Alpha",
     summary:
-      "A showcase entry that fills every field type Tessera supports, from rich text to two-way references.",
+      "A showcase entry that fills every field type Zelto supports, from rich text to two-way references.",
     notes:
-      "## Editor notes\n\n- Covers **every** field type\n- Published in English and German\n\nSee the [Tessera docs](https://docs.tessera.example.com) for details.",
+      "## Editor notes\n\n- Covers **every** field type\n- Published in English and German\n\nSee the [Zelto docs](https://docs.zelto.example.com) for details.",
     slug: "sweep-alpha",
     content: {
       type: "doc",
@@ -1111,14 +1111,14 @@ const sweepAlphaId = await entry(
         paragraphOf(
           textOf("This entry exercises "),
           textOf("every field type", [{ type: "bold" }]),
-          textOf(" in Tessera, with "),
+          textOf(" in Zelto, with "),
           textOf("localized", [{ type: "italic" }]),
           textOf(" values in English and German. Read the "),
           textOf("getting started guide", [
             {
               type: "link",
               attrs: {
-                href: "https://docs.tessera.example.com",
+                href: "https://docs.zelto.example.com",
                 target: "_blank",
                 rel: "noopener noreferrer nofollow",
                 class: null,
@@ -1178,8 +1178,8 @@ const sweepAlphaId = await entry(
     startsAt: "2027-01-17T02:30:00.000Z",
     accent: "#3b82f6",
     place: { lat: 52.520008, lng: 13.404954 },
-    contact: "editors@tessera.example.com",
-    website: "https://tessera.example.com",
+    contact: "editors@zelto.example.com",
+    website: "https://zelto.example.com",
     meta: { audience: "editors", level: 3, tags: ["showcase", "sweep"] },
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the code field holds TypeScript source
     snippet: "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}",
@@ -1199,7 +1199,7 @@ const sweepAlphaId = await entry(
     de: {
       title: "Sweep Alpha – alle Feldtypen",
       summary:
-        "Ein Beispieleintrag, der jeden Feldtyp von Tessera ausfüllt, vom Rich Text bis zu wechselseitigen Referenzen.",
+        "Ein Beispieleintrag, der jeden Feldtyp von Zelto ausfüllt, vom Rich Text bis zu wechselseitigen Referenzen.",
       price: 44.5,
       blocks: sweepBlocks("Achtung"),
     },

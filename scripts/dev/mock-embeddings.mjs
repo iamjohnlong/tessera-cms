@@ -10,10 +10,10 @@
  * Route: POST /v1/embeddings with `{ input: string | string[], dimensions? }`, any bearer key.
  *
  * Point the deployment at it while you use it, and remove the variables afterwards:
- *   npx convex env set TESSERA_EMBEDDINGS_PROVIDER openai
+ *   npx convex env set ZELTO_EMBEDDINGS_PROVIDER openai
  *   npx convex env set OPENAI_API_KEY mock
- *   npx convex env set TESSERA_EMBEDDINGS_BASE_URL http://127.0.0.1:4546/v1
- * Vectors have DIMENSIONS (default 1024) entries, which must match TESSERA_EMBEDDINGS_DIMENSIONS.
+ *   npx convex env set ZELTO_EMBEDDINGS_BASE_URL http://127.0.0.1:4546/v1
+ * Vectors have DIMENSIONS (default 1024) entries, which must match ZELTO_EMBEDDINGS_DIMENSIONS.
  */
 import { createServer } from "node:http";
 

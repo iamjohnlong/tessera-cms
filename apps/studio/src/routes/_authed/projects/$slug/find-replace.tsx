@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { useConvex, useConvexMutation } from "@tessera-cms/convex-solid";
-import { canFindIn, type FindQuery, MATCH_CONTEXT, type ModelDef } from "@tessera-cms/core";
+import { toast } from "@ui-sdk/solid/toast";
+import { useConvex, useConvexMutation } from "@zelto/convex-solid";
+import { canFindIn, type FindQuery, MATCH_CONTEXT, type ModelDef } from "@zelto/core";
 import {
   Badge,
   Button,
@@ -13,8 +14,7 @@ import {
   PageHeader,
   SwitchField,
   TextField,
-} from "@tessera-cms/ui";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { formatFreezeTime } from "~/components/freeze/Freeze";

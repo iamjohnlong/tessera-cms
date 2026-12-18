@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
-import { Button, Icon, type IconName, Kbd } from "@tessera-cms/ui";
 import {
   Command,
   CommandEmpty,
@@ -20,6 +18,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@ui-sdk/solid/dialog";
+import { convexQuery, useConvexAction } from "@zelto/convex-solid";
+import { Button, Icon, type IconName, Kbd } from "@zelto/ui";
 import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

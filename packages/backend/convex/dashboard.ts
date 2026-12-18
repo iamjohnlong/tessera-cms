@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { getInstanceRole, requirePermission } from "./lib/access";

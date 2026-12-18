@@ -1,20 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  ListSkeleton,
-  Page,
-  PageHeader,
-  PageHeaderSkeleton,
-  RelativeTime,
-  Skeleton,
-  tableClasses,
-} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -33,6 +18,21 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  PageHeaderSkeleton,
+  RelativeTime,
+  Skeleton,
+  tableClasses,
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { EntryPicker } from "~/components/entries/EntryPicker";

@@ -34,7 +34,7 @@ export function SidebarProvider(props: { children: JSX.Element; storageKey?: str
   const [collapsed, setCollapsed] = createSignal(false);
   const [mobile, setMobile] = createSignal(false);
   const [mobileOpen, setMobileOpen] = createSignal(false);
-  const storageKey = () => props.storageKey ?? "tessera:sidebar";
+  const storageKey = () => props.storageKey ?? "zelto:sidebar";
 
   const toggle = () => {
     if (mobile()) {

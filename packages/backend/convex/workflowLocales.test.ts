@@ -1,4 +1,4 @@
-import { newId } from "@tessera-cms/core";
+import { newId } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -378,7 +378,7 @@ describe("per-locale moves through the content APIs", () => {
     await owner.mutation(api.webhooks.create, {
       environmentId,
       name: "Hook",
-      url: "https://hooks.example.com/tessera",
+      url: "https://hooks.example.com/zelto",
       enabled: true,
       events: ["entry.transition", "entry.publish"],
       modelIds: [],

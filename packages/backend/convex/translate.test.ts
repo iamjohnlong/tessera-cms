@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import { EMPTY_BRAND_KIT } from "@tessera-cms/core";
+import { EMPTY_BRAND_KIT } from "@zelto/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -30,7 +30,7 @@ const body = {
     {
       type: "paragraph",
       content: [
-        { type: "text", text: "Tessera is a " },
+        { type: "text", text: "Zelto is a " },
         { type: "text", text: "headless CMS", marks: [{ type: "bold" }] },
         { type: "text", text: " for teams." },
       ],
@@ -81,7 +81,7 @@ async function setup() {
         { term: "headless CMS", translations: { de: "Headless-CMS" } },
         { term: "Unused term", translations: { de: "Nie" } },
       ],
-      doNotTranslate: ["Tessera"],
+      doNotTranslate: ["Zelto"],
     },
   });
   // The voice comes from the brand kit, with German's override.
@@ -105,7 +105,7 @@ async function setup() {
   const entryId = await owner.mutation(api.entries.create, {
     environmentId,
     modelApiId: "Post",
-    data: { title: "Meet Tessera", content: body },
+    data: { title: "Meet Zelto", content: body },
   });
   return { t, ...project, entryId };
 }
@@ -114,8 +114,8 @@ describe("AI translation", () => {
   it("follows the glossary and voice, and keeps rich text's structure", async () => {
     const { owner, entryId } = await setup();
     answer([
-      { id: "title", text: "Lerne Tessera kennen" },
-      { id: "content.0.0", text: "Tessera ist ein" },
+      { id: "title", text: "Lerne Zelto kennen" },
+      { id: "content.0.0", text: "Zelto ist ein" },
       { id: "content.0.1", text: "Headless-CMS" },
       { id: "content.0.2", text: "für Teams." },
       { id: "content.1.0", text: "Schnell" },
@@ -130,7 +130,7 @@ describe("AI translation", () => {
     const asked = prompt();
     expect(asked).toContain("from English into German");
     expect(asked).toContain('\\"headless CMS\\" → \\"Headless-CMS\\"');
-    expect(asked).toContain("Tessera");
+    expect(asked).toContain("Zelto");
     expect(asked).toContain("Friendly and direct.\\nUse the informal du.");
     expect(asked).toContain('\\"Kunde\\": write \\"Mitglied\\" instead');
     expect(asked).toContain("The article.");
@@ -139,7 +139,7 @@ describe("AI translation", () => {
     expect(asked).not.toContain("pnpm dev");
 
     expect(result).toEqual([
-      { apiId: "title", source: "Meet Tessera", suggestion: "Lerne Tessera kennen" },
+      { apiId: "title", source: "Meet Zelto", suggestion: "Lerne Zelto kennen" },
       {
         apiId: "content",
         source: body,
@@ -150,7 +150,7 @@ describe("AI translation", () => {
               type: "paragraph",
               content: [
                 // The source's spaces between the pieces stay.
-                { type: "text", text: "Tessera ist ein " },
+                { type: "text", text: "Zelto ist ein " },
                 { type: "text", text: "Headless-CMS", marks: [{ type: "bold" }] },
                 { type: "text", text: " für Teams." },
               ],
@@ -173,7 +173,7 @@ describe("AI translation", () => {
 
   it("suggests nothing for a field the model left out", async () => {
     const { owner, entryId } = await setup();
-    answer([{ id: "title", text: "Lerne Tessera kennen" }]);
+    answer([{ id: "title", text: "Lerne Zelto kennen" }]);
     const result = await owner.action(api.translate.fields, {
       entryId,
       sourceLocale: "en",
@@ -212,7 +212,7 @@ describe("glossary", () => {
     ) =>
       client.mutation(api.localization.saveGlossary, {
         environmentId,
-        glossary: { terms, doNotTranslate: ["Tessera", "tessera", " "] },
+        glossary: { terms, doNotTranslate: ["Zelto", "zelto", " "] },
       });
     expect(await errorCode(save(editor, []))).toBe("FORBIDDEN");
     expect(
@@ -231,7 +231,7 @@ describe("glossary", () => {
     // Editors read it: translation uses it on their behalf.
     expect(await editor.query(api.localization.glossary, { environmentId })).toEqual({
       terms: [{ term: "Entry", translations: { de: "Eintrag" } }],
-      doNotTranslate: ["Tessera"],
+      doNotTranslate: ["Zelto"],
     });
   });
 });
@@ -251,7 +251,7 @@ describe("locale status", () => {
     await owner.mutation(api.entries.update, {
       entryId,
       locale: "de",
-      data: { title: "Lerne Tessera kennen" },
+      data: { title: "Lerne Zelto kennen" },
     });
     await owner.mutation(api.entries.publish, { entryId, locales: ["en"] });
     expect(await status()).toEqual({ en: "published", de: "draft" });
@@ -307,13 +307,13 @@ describe("copy to locales", () => {
     ]);
     expect(await read("de")).toMatchObject({ title: "Eigener Titel", content: body });
     // French has no fallbacks: these are its own values now.
-    expect(await read("fr")).toMatchObject({ title: "Meet Tessera", content: body });
+    expect(await read("fr")).toMatchObject({ title: "Meet Zelto", content: body });
   });
 
   it("overwrites existing values when asked", async () => {
     const { owner, entryId, read, copy } = await withFrench();
     await copy("overwrite", ["title"]);
-    expect((await read("de"))?.title).toBe("Meet Tessera");
+    expect((await read("de"))?.title).toBe("Meet Zelto");
     const status = await owner.query(api.localization.localeStatus, { entryId });
     expect(status.find((row) => row.locale === "fr")?.translated).toEqual(["title"]);
   });

@@ -137,11 +137,11 @@ describe("REST Content API", () => {
     const t = newBackend();
     const { request } = await setupRest(t);
     expect((await request("GET", "siteSettings")).status).toBe(404);
-    expect((await request("PUT", "siteSettings", { siteName: "Tessera" })).status).toBe(201);
-    expect((await request("PUT", "siteSettings", { siteName: "Tessera 2" })).status).toBe(200);
+    expect((await request("PUT", "siteSettings", { siteName: "Zelto" })).status).toBe(201);
+    expect((await request("PUT", "siteSettings", { siteName: "Zelto 2" })).status).toBe(200);
     await request("POST", "siteSettings/publish");
     const read = await request("GET", "siteSettings");
-    expect(read.body.data).toMatchObject({ stage: "PUBLISHED", fields: { siteName: "Tessera 2" } });
+    expect(read.body.data).toMatchObject({ stage: "PUBLISHED", fields: { siteName: "Zelto 2" } });
   });
 
   it("publishes content the stage already holds without a new revision", async () => {

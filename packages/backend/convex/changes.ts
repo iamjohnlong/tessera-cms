@@ -9,7 +9,7 @@ import { query } from "./lib/functions";
 
 /**
  * The change feed's entry points (lib/changes.ts): `read` serves `GET /rest/v1/changes`, and
- * `feed` is the same read as a Convex query for `@tessera-cms/client`'s `changes()`. Both answer
+ * `feed` is the same read as a Convex query for `@zelto/client`'s `changes()`. Both answer
  * `{ data, cursor, hasMore }`, or `{ error: { code, message } }` with the HTTP status.
  */
 
@@ -90,7 +90,7 @@ export const feed = query({
 const PURGE_BATCH = 1000;
 
 /**
- * Deletes changes older than the retention period (`TESSERA_CHANGES_RETENTION_DAYS`), oldest
+ * Deletes changes older than the retention period (`ZELTO_CHANGES_RETENTION_DAYS`), oldest
  * first per environment, so what's left is always an unbroken run of numbers.
  */
 export const purgeExpired = internalMutation({

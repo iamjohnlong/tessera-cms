@@ -12,7 +12,7 @@ import {
   type SchemaSnapshot,
   WEBHOOK_EVENTS,
   type WebhookEvent,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type {
   RemoteLocale,
   RemoteRole,
@@ -24,7 +24,7 @@ import type {
   RemoteWorkflowStep,
   SettingsChange,
   SettingsSection,
-} from "@tessera-cms/management";
+} from "@zelto/management";
 import type {
   ContentRuleInput,
   LocalesInput,
@@ -32,10 +32,10 @@ import type {
   RoleInput,
   SettingsConfig,
   StageInput,
-  TesseraConfig,
   ValidatorInput,
   WebhookInput,
   WorkflowInput,
+  ZeltoConfig,
 } from "./config";
 
 /**
@@ -58,7 +58,7 @@ export interface SettingsPlan {
 }
 
 export interface PlanSettingsOptions {
-  config: TesseraConfig;
+  config: ZeltoConfig;
   remote: RemoteSettings;
   /** The schema once the config's schema changes are applied: names resolve against it. */
   snapshot: SchemaSnapshot;

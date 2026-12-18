@@ -1,6 +1,6 @@
 # Deploying to Convex Cloud
 
-Tessera's backend runs on a [Convex Cloud](https://www.convex.dev) deployment, and the Studio is a static site that any static host can serve. One command deploys both:
+Zelto's backend runs on a [Convex Cloud](https://www.convex.dev) deployment, and the Studio is a static site that any static host can serve. One command deploys both:
 
 ```sh
 export CONVEX_DEPLOY_KEY='prod:…'          # production deploy key, see below
@@ -19,10 +19,10 @@ To run everything on your own server instead, see [Self-hosting](SELF-HOSTING.md
     ```sh
     cd packages/backend
     pnpm exec convex login                                      # once per machine
-    pnpm exec convex dev --configure new --project tessera --once   # or: --configure existing --project <name>
+    pnpm exec convex dev --configure new --project zelto --once   # or: --configure existing --project <name>
     ```
 
-    Linking writes the project's development deployment into `packages/backend/.env.local`, so `pnpm dev` then runs against that cloud deployment instead of a local backend. To keep a local backend for development, deploy from a second checkout (`git worktree add ../tessera-deploy main`). With a login, `convex env` commands for production take `--prod`.
+    Linking writes the project's development deployment into `packages/backend/.env.local`, so `pnpm dev` then runs against that cloud deployment instead of a local backend. To keep a local backend for development, deploy from a second checkout (`git worktree add ../zelto-deploy main`). With a login, `convex env` commands for production take `--prod`.
 - An account with the host, and its CLI logged in or a token in the environment:
 
 | Host                 | Token variable                                      | Or log in with                                         | Optional                                                                                                              |
@@ -39,13 +39,13 @@ The provider CLIs are pinned and run through `pnpm dlx`; nothing is installed in
 pnpm deploy:cloud --host vercel|netlify|cloudflare [--project <name>] [--dry-run]
 ```
 
-| Option             | Meaning                                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `--host`           | `vercel`, `netlify` or `cloudflare`                                                                                                  |
-| `--project <name>` | Vercel project, Netlify site or Cloudflare Worker name. Default `tessera-studio` (Netlify: required unless `NETLIFY_SITE_ID` is set) |
-| `--scope <team>`   | Vercel team slug (`vercel teams ls`), needed when your login can see more than one team                                              |
-| `--dry-run`        | Print the commands and the missing prerequisites without running anything                                                            |
-| `--build-only`     | Deploy the backend and build the Studio, without uploading it. Used by hosted Git builds (below)                                     |
+| Option             | Meaning                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--host`           | `vercel`, `netlify` or `cloudflare`                                                                                                |
+| `--project <name>` | Vercel project, Netlify site or Cloudflare Worker name. Default `zelto-studio` (Netlify: required unless `NETLIFY_SITE_ID` is set) |
+| `--scope <team>`   | Vercel team slug (`vercel teams ls`), needed when your login can see more than one team                                            |
+| `--dry-run`        | Print the commands and the missing prerequisites without running anything                                                          |
+| `--build-only`     | Deploy the backend and build the Studio, without uploading it. Used by hosted Git builds (below)                                   |
 
 It first checks `CONVEX_DEPLOY_KEY` and the host login and stops with a list of what is missing, before anything is deployed. Then:
 
@@ -62,7 +62,7 @@ It first checks `CONVEX_DEPLOY_KEY` and the host login and stops with a list of 
    | Host       | Command                                                                                                                                                                                                                                                        |
    | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
    | Vercel     | Copies the build into `apps/studio/dist/vercel/.vercel/output` ([Build Output API](https://vercel.com/docs/build-output-api/v3), with the SPA rewrite in its `config.json`), then `vercel deploy --prebuilt --prod --yes --project <name> --create-if-missing` |
-   | Netlify    | `netlify deploy --filter @tessera-cms/studio --prod --no-build --dir <repo>/apps/studio/dist/client --json --site <id>` (or `--site-name <name>`), from the repository root so `netlify.toml` applies                                                          |
+   | Netlify    | `netlify deploy --filter @zelto/studio --prod --no-build --dir <repo>/apps/studio/dist/client --json --site <id>` (or `--site-name <name>`), from the repository root so `netlify.toml` applies                                                                |
    | Cloudflare | `wrangler deploy --config wrangler.toml` (`--name <name>` with `--project`): a Worker with [static assets](https://developers.cloudflare.com/workers/static-assets/) only, no script                                                                           |
 
 3. **The Studio URL and the next steps**, printed at the end:
@@ -103,7 +103,7 @@ Each host serves a file when the path is one and the shell otherwise, so deep li
 
 Files take precedence over the rewrite on all three, and all three revalidate the shell on every load, so a new deploy reaches open browsers on their next navigation.
 
-Why static rather than the server build that [Docker](SELF-HOSTING.md#how-the-studio-is-served) uses: the server build's only job is to send that same shell. Running it in Vercel Functions, Netlify Functions or a Worker script would add cold starts, a server runtime and per-host adapter code for no difference in what the browser gets, while a static site works on any host and any CDN. The normal `pnpm --filter @tessera-cms/studio build` (without `STUDIO_STATIC`) is unchanged and is still what the Docker image runs with `docker/serve.mjs`.
+Why static rather than the server build that [Docker](SELF-HOSTING.md#how-the-studio-is-served) uses: the server build's only job is to send that same shell. Running it in Vercel Functions, Netlify Functions or a Worker script would add cold starts, a server runtime and per-host adapter code for no difference in what the browser gets, while a static site works on any host and any CDN. The normal `pnpm --filter @zelto/studio build` (without `STUDIO_STATIC`) is unchanged and is still what the Docker image runs with `docker/serve.mjs`.
 
 Every URL gets a 200 response with the shell, so a URL that matches no Studio route shows the Studio's "Page not found" page (the catch-all route `apps/studio/src/routes/$.tsx`) rather than an HTTP 404.
 
@@ -124,7 +124,7 @@ Instead of running the command, you can connect the repository to the host and l
 Replace `<owner>/<repo>` with your fork:
 
 ```markdown
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2F<owner>%2F<repo>&project-name=tessera-studio&env=CONVEX_DEPLOY_KEY&envDescription=Production%20deploy%20key%20of%20your%20Convex%20project&envLink=https%3A%2F%2Fdocs.convex.dev%2Fproduction%2Fhosting%2Fvercel)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2F<owner>%2F<repo>&project-name=zelto-studio&env=CONVEX_DEPLOY_KEY&envDescription=Production%20deploy%20key%20of%20your%20Convex%20project&envLink=https%3A%2F%2Fdocs.convex.dev%2Fproduction%2Fhosting%2Fvercel)
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/<owner>/<repo>)
 ```

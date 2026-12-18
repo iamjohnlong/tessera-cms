@@ -1,19 +1,19 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { TRANSLATION_FORMATS, type TranslationFormat } from "@tessera-cms/core";
-import { call, type Remote } from "@tessera-cms/management";
+import { TRANSLATION_FORMATS, type TranslationFormat } from "@zelto/core";
+import { call, type Remote } from "@zelto/management";
 import { remoteOf } from "./transfer";
 
 export const TRANSLATIONS_USAGE = `Translations (docs/TRANSLATION-FILES.md):
-  tessera translations export --from <locale> --to <locale> --out <file>
+  zelto translations export --from <locale> --to <locale> --out <file>
       [--format xliff2|xliff12|csv] [--model <apiId> [--view <id>] | --entries <id,…> |
       --release <id>] [--only-missing] [--no-memory]
       Writes the entries' texts in the source locale as a translation file: localized fields,
       localized texts inside components and rich text with its formatting as inline codes.
       Exact translation memory matches are filled in unless --no-memory. The token needs
       content:read.
-  tessera translations import <file> [--dry-run] [--apply-outdated] [--yes]
+  zelto translations import <file> [--dry-run] [--apply-outdated] [--yes]
       Checks the file and writes its translations into the target locale's drafts; texts
       whose source changed since the export are skipped unless --apply-outdated. The token
       needs content:update.`;
@@ -168,13 +168,13 @@ async function importCommand(argv: string[]): Promise<number> {
   return result.units.some((unit) => unit.written === false) ? 1 : 0;
 }
 
-/** `tessera translations export|import …`. */
+/** `zelto translations export|import …`. */
 export async function runTranslations(argv: string[]): Promise<number> {
   const [action, ...rest] = argv;
   if (action === "export") return await exportCommand(rest);
   if (action === "import") return await importCommand(rest);
   console.error(
-    `Use "tessera translations export" or "tessera translations import".\n\n${TRANSLATIONS_USAGE}`,
+    `Use "zelto translations export" or "zelto translations import".\n\n${TRANSLATIONS_USAGE}`,
   );
   return 1;
 }

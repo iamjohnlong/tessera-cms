@@ -1,4 +1,3 @@
-import { Icon, type IconName, Toolbar } from "@tessera-cms/ui";
 import {
   Select,
   SelectContent,
@@ -7,6 +6,7 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
+import { Icon, type IconName, Toolbar } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 import type { Endpoint, Identity, PlaygroundContext, ReadContext } from "./model";

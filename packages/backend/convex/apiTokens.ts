@@ -1,4 +1,4 @@
-import { ipAllowed } from "@tessera-cms/core";
+import { ipAllowed } from "@zelto/core";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { requirePermission } from "./lib/access";

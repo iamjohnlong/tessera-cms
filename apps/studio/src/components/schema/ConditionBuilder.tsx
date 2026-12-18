@@ -1,12 +1,3 @@
-import {
-  COMPARABLE_CONDITION_TYPES,
-  type FieldCondition,
-  type FieldConditionOp,
-  type FieldConditionRule,
-  type FieldDef,
-  type ModelDef,
-} from "@tessera-cms/core";
-import { Button, IconButton, SwitchField } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   Select,
@@ -15,6 +6,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import {
+  COMPARABLE_CONDITION_TYPES,
+  type FieldCondition,
+  type FieldConditionOp,
+  type FieldConditionRule,
+  type FieldDef,
+  type ModelDef,
+} from "@zelto/core";
+import { Button, IconButton, SwitchField } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { useWorkspace } from "~/lib/workspace";

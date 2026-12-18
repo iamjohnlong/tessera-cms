@@ -1,4 +1,4 @@
-# Tessera Architecture
+# Zelto Architecture
 
 ## System overview
 
@@ -23,7 +23,7 @@ apps/studio/            TanStack Start editor app (Solid 2, Router, Query, Form,
 packages/core/          Pure TS: schema validators (convex/values), changeset ops, applyOps, diffSchemas, entry validation, indexing
 packages/backend/       Convex functions and schema (convex/)
 packages/convex-solid/  Convex ↔ TanStack Solid Query adapter, paginated queries, Convex Auth for Solid
-packages/ui/            Tessera component kit: styled wrappers over ui-sdk (@ui-sdk/solid) behaviors
+packages/ui/            Zelto component kit: styled wrappers over ui-sdk (@ui-sdk/solid) behaviors
 docs/                   Product and architecture docs
 ```
 Planned packages:
@@ -59,7 +59,7 @@ stateDiagram-v2
   applied --> [*]
 ```
 
-- The UI builder, the CLI (`tessera.config.ts` → `diffSchemas`) and the Model Copilot agent all produce `SchemaOp[]`. `applyOps` in `@tessera-cms/core` is the single source of schema invariants.
+- The UI builder, the CLI (`zelto.config.ts` → `diffSchemas`) and the Model Copilot agent all produce `SchemaOp[]`. `applyOps` in `@zelto/core` is the single source of schema invariants.
 - Destructive ops (delete model/field/enumeration or enum value, toggling `localized`, list→single) need `confirmDestructive`. Their data clean-up runs as self-rescheduling batched internal mutations of 200 documents each (`maintenance.ts`).
 
 ## Query engine (P1/P2)
@@ -109,12 +109,12 @@ stateDiagram-v2
 ## Assets
 
 - Originals are stored in R2 through the R2 component, which provides signed, expiring URLs for private and draft assets. Convex file storage is allowed for small self-hosted installs.
-- Metadata (dimensions, a low-quality placeholder, EXIF, sha256) is computed at upload; a small EXIF reader in `@tessera-cms/core` removes photo locations, in the Studio first and again on the server for every file however it arrived.
+- Metadata (dimensions, a low-quality placeholder, EXIF, sha256) is computed at upload; a small EXIF reader in `@zelto/core` removes photo locations, in the Studio first and again on the server for every file however it arrived.
 - Transforms are served by imgproxy or Cloudflare Images behind signed URLs.
 
 ## Collaboration
 
-- Presence uses Tessera's own presence table with a purge cron.
+- Presence uses Zelto's own presence table with a purge cron.
 - Rich-text co-editing uses the ProseMirror Sync component (OT, Tiptap). Snapshots are copied into `entryDocuments` on save and publish.
 - Structured fields use per-field patch mutations with optimistic updates. OCC serializability resolves races.
 
@@ -130,7 +130,7 @@ stateDiagram-v2
 - Users authenticate with Convex Auth. `lib/auth.ts#requireUserId` is the only reader of identity.
 - Authorization: `lib/access.ts#requirePermission(ctx, projectId, permission)` runs in every public function.
   - Instance roles: owner, admin, member.
-  - Project roles: 6 system roles plus custom roles holding permission strings (`@tessera-cms/core` `PERMISSIONS`). Every role reads content.
+  - Project roles: 6 system roles plus custom roles holding permission strings (`@zelto/core` `PERMISSIONS`). Every role reads content.
   - Members join through invitation links: single-use, valid 7 days, stored hashed. There's no mail provider; the Studio offers the link and a `mailto:` draft.
   - Nobody grants, changes or removes a role holding permissions they lack, and a project always keeps a member with the owner role.
   - Content conditions and field-level rules (SEC-03, SEC-04): `lib/contentRules.ts`.
@@ -143,7 +143,7 @@ stateDiagram-v2
 
 ## Convex limits → product limits
 
-| Convex limit                                       | Tessera consequence                                                                  |
+| Convex limit                                       | Zelto consequence                                                                    |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | 1 MiB document                                     | ≤ ~900 KB per entry per locale; `DOCUMENT_TOO_LARGE`                                 |
 | 32 indexes/table, deploy-time only                 | Generic `fieldIndex` table; ≤64 filterable fields per model                          |

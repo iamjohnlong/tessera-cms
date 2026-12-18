@@ -1,16 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  Button,
-  Card,
-  EmptyState,
-  FormDrawer,
-  Icon,
-  RelativeTime,
-  Skeleton,
-  TextField,
-  tableClasses,
-} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Dialog,
@@ -22,6 +10,18 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  Button,
+  Card,
+  EmptyState,
+  FormDrawer,
+  Icon,
+  RelativeTime,
+  Skeleton,
+  TextField,
+  tableClasses,
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import {
   type Confirmation,
@@ -124,7 +124,7 @@ function Scim() {
         <div class="flex flex-col gap-3 text-[0.8125rem] leading-5 text-muted">
           <p>
             <Trans
-              message="scimSection.nameAGroupTesseraProjectSlug"
+              message="scimSection.nameAGroupZeltoProjectSlug"
               tags={{
                 code: (children) => (
                   <code class="rounded bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink">

@@ -1,4 +1,4 @@
-import { brandKitV, schemaSnapshotV } from "@tessera-cms/core";
+import { brandKitV, schemaSnapshotV } from "@zelto/core";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { bundleEntryV, bundleTermV } from "./transferSchema";

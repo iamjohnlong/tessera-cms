@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
+import { convexQuery } from "@zelto/convex-solid";
 import {
   type FieldDef,
   hasLocalizedInner,
@@ -7,7 +7,7 @@ import {
   type ModelDef,
   mapLocalizedInner,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { createContext, createEffect, createSignal } from "solid-js";
 import { api, type Id } from "~/lib/convex";
 import type { BlockValue } from "./formValues";

@@ -8,7 +8,7 @@ import {
   signImgproxyPath,
   type TransformSourceLimits,
   transformSourceProblem,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fileRefOf, fileUrl, r2 } from "./assetStorage";
@@ -26,7 +26,7 @@ import { fileRefOf, fileUrl, r2 } from "./assetStorage";
 /** The path segment of every signed (expiring) asset URL, and of no public one. */
 export const SIGNED_ASSET_PATH = "/assets/signed/";
 
-/** Default lifetime of a signed URL; `TESSERA_ASSET_URL_TTL_SECONDS` changes it (60 to 7 days). */
+/** Default lifetime of a signed URL; `ZELTO_ASSET_URL_TTL_SECONDS` changes it (60 to 7 days). */
 export const DEFAULT_SIGNED_URL_TTL_SECONDS = 15 * 60;
 
 /** What imgproxy fetches a private original through: a signed URL this short-lived. */
@@ -34,7 +34,7 @@ const SOURCE_URL_TTL_SECONDS = 120;
 
 /** How long signed asset URLs stay valid, in seconds. */
 export function signedUrlTtlSeconds(): number {
-  const configured = Number(process.env.TESSERA_ASSET_URL_TTL_SECONDS);
+  const configured = Number(process.env.ZELTO_ASSET_URL_TTL_SECONDS);
   return Number.isInteger(configured) && configured >= 60 && configured <= 7 * 24 * 3600
     ? configured
     : DEFAULT_SIGNED_URL_TTL_SECONDS;
@@ -66,22 +66,22 @@ const limitOf = (name: string, fallback: number) => {
 };
 
 /**
- * The largest originals image transforms take (AST-03): `TESSERA_TRANSFORM_MAX_MEGAPIXELS`
- * (default 50) and `TESSERA_TRANSFORM_MAX_BYTES` (default 50 MB); 0 turns a limit off.
+ * The largest originals image transforms take (AST-03): `ZELTO_TRANSFORM_MAX_MEGAPIXELS`
+ * (default 50) and `ZELTO_TRANSFORM_MAX_BYTES` (default 50 MB); 0 turns a limit off.
  */
 export function transformSourceLimits(): TransformSourceLimits {
   return {
-    maxMegapixels: limitOf("TESSERA_TRANSFORM_MAX_MEGAPIXELS", 50),
-    maxBytes: limitOf("TESSERA_TRANSFORM_MAX_BYTES", 50 * 1024 * 1024),
+    maxMegapixels: limitOf("ZELTO_TRANSFORM_MAX_MEGAPIXELS", 50),
+    maxBytes: limitOf("ZELTO_TRANSFORM_MAX_BYTES", 50 * 1024 * 1024),
   };
 }
 
 /**
  * What a transform of an original over the limits gives: the original as it is (`original`,
- * the default) or an error (`refuse`), from `TESSERA_TRANSFORM_OVERSIZE`.
+ * the default) or an error (`refuse`), from `ZELTO_TRANSFORM_OVERSIZE`.
  */
 export const oversizeTransforms = (): "original" | "refuse" =>
-  process.env.TESSERA_TRANSFORM_OVERSIZE === "refuse" ? "refuse" : "original";
+  process.env.ZELTO_TRANSFORM_OVERSIZE === "refuse" ? "refuse" : "original";
 
 /** Whether imgproxy can transform the file: raster images (SVGs scale on their own). */
 const transformable = (asset: Pick<Doc<"assets">, "kind" | "mimeType">) =>
@@ -112,16 +112,16 @@ const base64Url = (bytes: Uint8Array) =>
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 
-/** The secret signing private URLs: `TESSERA_ASSET_URL_SECRET`, or the generated key row. */
+/** The secret signing private URLs: `ZELTO_ASSET_URL_SECRET`, or the generated key row. */
 async function signingSecret(ctx: QueryCtx): Promise<string | null> {
-  const configured = process.env.TESSERA_ASSET_URL_SECRET ?? "";
+  const configured = process.env.ZELTO_ASSET_URL_SECRET ?? "";
   if (configured.length >= 32) return configured;
   return (await ctx.db.query("assetUrlKeys").first())?.secret ?? null;
 }
 
 /** Makes sure a signing key exists before an asset becomes private. */
 export async function ensureSigningKey(ctx: MutationCtx): Promise<void> {
-  if ((process.env.TESSERA_ASSET_URL_SECRET ?? "").length >= 32) return;
+  if ((process.env.ZELTO_ASSET_URL_SECRET ?? "").length >= 32) return;
   if (await ctx.db.query("assetUrlKeys").first()) return;
   await ctx.db.insert("assetUrlKeys", {
     secret: base64Url(crypto.getRandomValues(new Uint8Array(32))),
@@ -148,7 +148,7 @@ function sameText(a: string, b: string): boolean {
 }
 
 const signedMessage = (assetId: string, expires: number, transform: string) =>
-  `tessera-asset\n${assetId}\n${expires}\n${transform}`;
+  `zelto-asset\n${assetId}\n${expires}\n${transform}`;
 
 /** A transform as the compact `t` parameter of signed URLs: base64url JSON of its set keys. */
 function encodeTransform(transform: ImageTransform): string {

@@ -1,27 +1,27 @@
 {
-  "name": "@tessera-cms/example-starter-next",
+  "name": "@zelto/example-starter-next",
   "version": "0.0.0",
   "private": true,
-  "description": "A Next.js (App Router) site that reads the Tessera demo content, cached by tag and revalidated by webhook.",
+  "description": "A Next.js (App Router) site that reads the Zelto demo content, cached by tag and revalidated by webhook.",
   "type": "module",
   "scripts": {
     "start:dev": "next dev --port 3005",
     "build": "next build",
     "start": "next start --port 3005",
     "typecheck": "next typegen && tsc -p tsconfig.json",
-    "typegen": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
-    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+    "typegen": "pnpm --filter @zelto/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/zelto.js typegen",
+    "typegen:check": "pnpm --filter @zelto/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/zelto.js typegen --check"
   },
   "dependencies": {
-    "@tessera-cms/client": "workspace:*",
-    "@tessera-cms/visual-editing": "workspace:*",
+    "@zelto/client": "workspace:*",
+    "@zelto/visual-editing": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",
-    "@tessera-cms/cli": "workspace:*",
+    "@zelto/cli": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

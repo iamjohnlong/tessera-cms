@@ -9,7 +9,7 @@ It has three parts:
 1. **Content source maps.** A preview read can ask the Content API to mark where each value
    comes from. Text values carry the marker as invisible characters (stega). Other values are
    listed in a separate source map.
-2. **The overlay**, `@tessera-cms/visual-editing`. It's a small browser library with no framework
+2. **The overlay**, `@zelto/visual-editing`. It's a small browser library with no framework
    dependency. It finds marked content on the page, outlines it on hover, and talks to the Studio.
 3. **The Studio bridge.** The entry editor's Preview sheet runs the preview in a frame and
    answers the overlay.
@@ -18,12 +18,12 @@ It has three parts:
 
 ### Asking for them
 
-| API                          | Stega in text values                                                                   | Plain source map                                                                                                                                             |
-| ---------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| GraphQL over HTTP            | `X-Tessera-Stega: 1` header, or `extensions: { tessera: { stega: true } }` in the body | `X-Tessera-Source-Map: 1`, or `extensions.tessera.sourceMap: true`. Returned in `extensions.tesseraSourceMap`, keyed by response path (`posts.0.coverImage`) |
-| `@tessera-cms/client` (live) | `createClient({ url, token, stega: true })`                                            | —                                                                                                                                                            |
-| `graphql:live` Convex query  | `stega: true` argument                                                                 | `sourceMap: true` argument                                                                                                                                   |
-| REST                         | `?stega=1`                                                                             | `?sourceMap=1`. Returned as `sourceMap`, keyed by JSON path (`data[0].fields.coverImage`)                                                                    |
+| API                         | Stega in text values                                                               | Plain source map                                                                                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GraphQL over HTTP           | `X-Zelto-Stega: 1` header, or `extensions: { zelto: { stega: true } }` in the body | `X-Zelto-Source-Map: 1`, or `extensions.zelto.sourceMap: true`. Returned in `extensions.zeltoSourceMap`, keyed by response path (`posts.0.coverImage`) |
+| `@zelto/client` (live)      | `createClient({ url, token, stega: true })`                                        | —                                                                                                                                                      |
+| `graphql:live` Convex query | `stega: true` argument                                                             | `sourceMap: true` argument                                                                                                                             |
+| REST                        | `?stega=1`                                                                         | `?sourceMap=1`. Returned as `sourceMap`, keyed by JSON path (`data[0].fields.coverImage`)                                                              |
 
 Each source map entry is `{ entry, model, path, locale, type, href }`.
 
@@ -46,12 +46,12 @@ Source-mapped responses are never stored by caches: they're sent with `Cache-Con
 ### The format (Vercel Content Link compatible)
 
 Values are encoded with [`@vercel/stega`](https://www.npmjs.com/package/@vercel/stega)
-(MPL-2.0, used unmodified as a dependency, so it fits Tessera's MIT licence). Each payload is
+(MPL-2.0, used unmodified as a dependency, so it fits Zelto's MIT licence). Each payload is
 Vercel's own `{ origin, href }`:
 
 ```json
 {
-  "origin": "tessera",
+  "origin": "zelto",
   "href": "https://studio.example.com/projects/demo/content/Post/<entryId>?env=main&locale=en&focus=blocks%5B2%5D.heading"
 }
 ```
@@ -73,7 +73,7 @@ Stega characters are invisible, but they are still part of the string. Strip the
 is compared, used as a key or URL, or put in `<title>` or meta tags:
 
 ```ts
-import { clean, split } from "@tessera-cms/visual-editing/stega";
+import { clean, split } from "@zelto/visual-editing/stega";
 clean(post.title); // also works on whole objects and arrays
 split(post.title); // { cleaned, encoded }
 ```
@@ -82,34 +82,34 @@ The overlay also strips them from text copied off the page.
 
 ## Setting up a frontend
 
-1. In preview mode only, ask for stega in reads. With `@tessera-cms/client`, create the preview
+1. In preview mode only, ask for stega in reads. With `@zelto/client`, create the preview
    client with `stega: true`. Keep the published client as it is.
 2. In preview mode only, start the overlay in the browser:
 
    ```ts
-   import { enableVisualEditing } from "@tessera-cms/visual-editing";
+   import { enableVisualEditing } from "@zelto/visual-editing";
    const overlay = enableVisualEditing(); // overlay.disable() when leaving preview mode
    ```
 
-   Without a bundler, serve `dist/tessera-visual-editing.js` from your site
+   Without a bundler, serve `dist/zelto-visual-editing.js` from your site
    ([script files](./INSTALLING.md#script-files)) and load it with a script tag. It starts by
-   itself, and `window.TesseraVisualEditing` holds the API:
+   itself, and `window.ZeltoVisualEditing` holds the API:
 
    ```html
-   <script src="/tessera-visual-editing.js" data-studio-origin="https://studio.example.com"></script>
+   <script src="/zelto-visual-editing.js" data-studio-origin="https://studio.example.com"></script>
    ```
 
 3. Mark what stega can't carry, again in preview mode only:
 
-   | Attribute                                                      | Where it goes                                                                                                                                      |
-   | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `data-tessera-entry="<id>"` and `data-tessera-model="<Model>"` | The element holding an entry's content, or any ancestor of it                                                                                      |
-   | `data-tessera-field="coverImage"`                              | Images and other values that aren't text                                                                                                           |
-   | `data-tessera-block="blocks[2]"`                               | Each block of a block list, so the preview can show block controls                                                                                 |
-   | `data-tessera-block-type="Hero"`                               | Beside `data-tessera-block`: the block's component apiId. The toolbar shows its name, and the Studio checks it before moving or removing the block |
-   | `data-tessera-locale="de"`                                     | Optional. Defaults to the locale the text was read in, or the page's `lang`                                                                        |
+   | Attribute                                                  | Where it goes                                                                                                                                    |
+   | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `data-zelto-entry="<id>"` and `data-zelto-model="<Model>"` | The element holding an entry's content, or any ancestor of it                                                                                    |
+   | `data-zelto-field="coverImage"`                            | Images and other values that aren't text                                                                                                         |
+   | `data-zelto-block="blocks[2]"`                             | Each block of a block list, so the preview can show block controls                                                                               |
+   | `data-zelto-block-type="Hero"`                             | Beside `data-zelto-block`: the block's component apiId. The toolbar shows its name, and the Studio checks it before moving or removing the block |
+   | `data-zelto-locale="de"`                                   | Optional. Defaults to the locale the text was read in, or the page's `lang`                                                                      |
 
-The starter (`examples/starter`) does all three: `src/lib/tessera.ts`, the overlay in
+The starter (`examples/starter`) does all three: `src/lib/zelto.ts`, the overlay in
 `src/routes/__root.tsx`, and `src/lib/visualEditing.ts` (the `useSourceAttributes` helper used by
 `Blocks`, `PostCard` and the post page). Its published site has no stega and no attributes.
 
@@ -138,13 +138,13 @@ Open an entry and press **Preview**. Once the overlay in the frame has connected
   change never acts on old positions. The Studio also refuses a move or removal when the form
   holds a different block type at that position than the preview showed.
 - Outside the Studio (a shared preview link, or the preview opened in its own tab), the hover
-  label links to the field instead: **Edit in Tessera ↗**.
+  label links to the field instead: **Edit in Zelto ↗**.
 
 ## The bridge protocol
 
 The overlay and the Studio talk with `postMessage`. Every message is a plain object of the form
-`{ source, version: 1, type, … }`, where `source` is `tessera-preview` or `tessera-studio`.
-Both sides validate every message with the parsers in `@tessera-cms/visual-editing/protocol` and
+`{ source, version: 1, type, … }`, where `source` is `zelto-preview` or `zelto-studio`.
+Both sides validate every message with the parsers in `@zelto/visual-editing/protocol` and
 drop anything else.
 
 | Direction        | Message     | Contents                                                                                                                   |

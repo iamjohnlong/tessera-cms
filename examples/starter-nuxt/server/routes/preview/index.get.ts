@@ -1,9 +1,9 @@
-import { createHttpClient } from "@tessera-cms/client";
+import { createHttpClient } from "@zelto/client";
 import { localPath, PREVIEW_COOKIE } from "#shared/site";
 
 /**
  * Starts a preview: `/preview?token={token}&to=/{locale}/blog/{slug}` is the preview URL
- * template of the Studio. It checks the token against Tessera and keeps it in an httpOnly
+ * template of the Studio. It checks the token against Zelto and keeps it in an httpOnly
  * cookie for the visit's reads.
  */
 export default defineEventHandler(async (event) => {
@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const token = typeof query.token === "string" ? query.token : "";
   if (!token) throw createError({ statusCode: 400, statusMessage: "A preview link needs a token" });
   try {
-    await createHttpClient({ url: tesseraConfig().url, token }).request("{ __typename }");
+    await createHttpClient({ url: zeltoConfig().url, token }).request("{ __typename }");
   } catch {
     throw createError({
       statusCode: 401,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { RichText } from "@tessera-cms/client/vue";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { RichText } from "@zelto/client/vue";
+import { clean } from "@zelto/visual-editing/stega";
 import { formatDate } from "#shared/site";
 import RichTextCallout from "~/components/RichTextCallout.vue";
 import RichTextEntry from "~/components/RichTextEntry.vue";

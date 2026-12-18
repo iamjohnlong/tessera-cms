@@ -1,7 +1,7 @@
 /**
  * SCIM 2.0 protocol pieces (RFC 7643 schema, RFC 7644 protocol) that don't touch the database:
  * errors, filters, PATCH operations and the discovery documents. convex/scim.ts runs the
- * requests; lib/scimHttp.ts routes them. See docs/SSO.md for what Tessera supports.
+ * requests; lib/scimHttp.ts routes them. See docs/SSO.md for what Zelto supports.
  */
 
 export const USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User";
@@ -51,7 +51,7 @@ export interface EqualityFilter {
 }
 
 /**
- * Parses a SCIM filter. Tessera supports a single equality test (`userName eq "jane@x.com"`,
+ * Parses a SCIM filter. Zelto supports a single equality test (`userName eq "jane@x.com"`,
  * `externalId eq "…"`, `emails.value eq "…"`, `displayName eq "…"`), which is what Okta, Entra
  * ID and OneLogin send; anything else is `invalidFilter`. Attribute names are case-insensitive.
  */
@@ -165,7 +165,7 @@ const TOP_LEVEL_USER = [
 
 /**
  * The canonical spelling of a User attribute path (`emails[type eq "work"].value` → emails), or
- * null for attributes Tessera doesn't keep (the enterprise extension, phone numbers…), which
+ * null for attributes Zelto doesn't keep (the enterprise extension, phone numbers…), which
  * PATCH ignores as IdPs expect.
  */
 export function userPath(path: string): string | null {
@@ -237,7 +237,7 @@ export function schemas(baseUrl: string) {
       schemas: ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
       id: USER_SCHEMA,
       name: "User",
-      description: "A Tessera user",
+      description: "A Zelto user",
       attributes: [
         attribute("userName", "string", { required: true, uniqueness: "server" }),
         attribute("name", "complex", {
@@ -265,7 +265,7 @@ export function schemas(baseUrl: string) {
       schemas: ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
       id: GROUP_SCHEMA,
       name: "Group",
-      description: "A group; tessera:<projectSlug>:<roleKey> grants that project role",
+      description: "A group; zelto:<projectSlug>:<roleKey> grants that project role",
       attributes: [
         attribute("displayName", "string", { required: true, uniqueness: "server" }),
         attribute("members", "complex", {

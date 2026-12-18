@@ -50,7 +50,7 @@ const passkey = setupUsernamePasskey(auth, {
   usernameComponent: components.authUsername,
   rpId: SITE_URL.hostname,
   origin: SITE_URL.origin,
-  rpName: "Tessera",
+  rpName: "Zelto",
 }).attachUserCallbacks(callbacks);
 export const {
   startSignInWithUsernamePasskey,
@@ -100,7 +100,7 @@ const emailLink = setupEmailMagicLink(auth, {
     kind: "resend",
     sendEmail: components.resend.lib.sendEmail,
     apiKey: process.env.AUTH_RESEND_KEY ?? "",
-    from: process.env.AUTH_EMAIL_FROM ?? "Tessera <auth@localhost>",
+    from: process.env.AUTH_EMAIL_FROM ?? "Zelto <auth@localhost>",
   },
   url: new URL("/sign-in", SITE_URL).toString(),
 }).attachUserCallbacks(callbacks);
@@ -373,7 +373,7 @@ export const startAddPasskeyWithPassword = mutation({
     return {
       success: true as const,
       options: {
-        rp: { id: SITE_URL.hostname, name: "Tessera" },
+        rp: { id: SITE_URL.hostname, name: "Zelto" },
         user: { id: base64url(userHandle), name: username, displayName: username },
         challenge: base64url(challenge),
         pubKeyCredParams: [

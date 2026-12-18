@@ -1,8 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Card, EmptyState, Icon, ListSkeleton, RelativeTime } from "@tessera-cms/ui";
 import {
   Menu,
   MenuContent,
@@ -12,6 +10,8 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Card, EmptyState, Icon, ListSkeleton, RelativeTime } from "@zelto/ui";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Card, Icon, Skeleton } from "@tessera-cms/ui";
 import {
   Menu,
   MenuCheckboxItem,
@@ -12,6 +10,8 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Card, Icon, Skeleton } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

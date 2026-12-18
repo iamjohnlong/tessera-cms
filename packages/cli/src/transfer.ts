@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { describeOp, validateEntryData } from "@tessera-cms/core";
+import { describeOp, validateEntryData } from "@zelto/core";
 import {
   addAssetFile,
   type Bundle,
@@ -23,8 +23,8 @@ import {
   NEUTRAL_LOCALE,
   orderTerms,
   withBundleItemIds,
-} from "@tessera-cms/importers";
-import { applyPlan, fetchSchema, type Remote } from "@tessera-cms/management";
+} from "@zelto/importers";
+import { applyPlan, fetchSchema, type Remote } from "@zelto/management";
 import { readBundlePath, untarGz, writeBundlePath } from "./bundleIo";
 import {
   exportAssets,
@@ -40,15 +40,15 @@ import {
 } from "./transferApi";
 
 export const TRANSFER_USAGE = `Export and import:
-  tessera export --out <bundle.zip|dir> [--no-assets]
+  zelto export --out <bundle.zip|dir> [--no-assets]
       Writes the token's environment (schema, locales, taxonomy terms, entries in the token's
       stages with their place in hierarchies, assets) as a bundle. The token needs content:read.
-  tessera import <bundle.zip|dir> [--project <slug>] [--env <apiId>] [--dry-run] [--yes]
+  zelto import <bundle.zip|dir> [--project <slug>] [--env <apiId>] [--dry-run] [--yes]
       Adds the bundle's models, fields and taxonomies to the token's environment, then its
       assets, taxonomy terms (matched by apiId) and entries. Importing the same bundle again
       resumes: what was imported is skipped. The token needs schema:write and every content
       permission.
-  tessera import --from <source> [<file>] [options]
+  zelto import --from <source> [<file>] [options]
       Converts another CMS's export and imports it; with --out, only writes the bundle.
       Sources: ${Object.entries(IMPORT_SOURCES)
         .filter(([source]) => source !== "json")
@@ -70,13 +70,13 @@ Import options:
 
 const encoder = new TextEncoder();
 
-/** The deployment and token: `--url`/`--token`, else $TESSERA_URL/$TESSERA_TOKEN. */
+/** The deployment and token: `--url`/`--token`, else $ZELTO_URL/$ZELTO_TOKEN. */
 export function remoteOf(values: { url?: string | undefined; token?: string | undefined }): Remote {
-  const url = values.url ?? process.env.TESSERA_URL;
-  const token = values.token ?? process.env.TESSERA_TOKEN;
+  const url = values.url ?? process.env.ZELTO_URL;
+  const token = values.token ?? process.env.ZELTO_TOKEN;
   if (!url || !token) {
     throw new Error(
-      "Set the deployment URL and a token: --url and --token, or TESSERA_URL and TESSERA_TOKEN.",
+      "Set the deployment URL and a token: --url and --token, or ZELTO_URL and ZELTO_TOKEN.",
     );
   }
   return { url, token };
@@ -139,8 +139,8 @@ export async function runExport(argv: string[]): Promise<number> {
   const bundle: Bundle = {
     manifest: makeManifest(
       {
-        kind: "tessera",
-        id: `tessera:${where}`,
+        kind: "zelto",
+        id: `zelto:${where}`,
         ...(header.project ? { project: header.project } : {}),
         environment: header.environment,
         schemaVersion: header.schemaVersion,
@@ -170,7 +170,7 @@ async function convert(
 ): Promise<ImportResult> {
   const text = async () => {
     if (!file)
-      throw new Error(`Give the ${source} export's file: tessera import --from ${source} <file>`);
+      throw new Error(`Give the ${source} export's file: zelto import --from ${source} <file>`);
     return await readFile(file, "utf8");
   };
   const sourceUrl = typeof values["source-url"] === "string" ? values["source-url"] : undefined;

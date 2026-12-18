@@ -37,7 +37,7 @@ describe("accent theme", () => {
     const css = accentCss("#e11d48");
     expect(css).toMatch(/^:root\{--ui-primary:#[0-9a-f]{6};/);
     expect(css).toContain('[data-theme="dark"]{--ui-primary:');
-    expect(css).toContain("--tessera-brand-soft:");
+    expect(css).toContain("--zelto-brand-soft:");
   });
 });
 

@@ -1,6 +1,6 @@
-# TypeScript types (`tessera typegen`)
+# TypeScript types (`zelto typegen`)
 
-`tessera typegen` writes one TypeScript file with the types of your content and of your GraphQL queries, generated from the environment's schema (API-09):
+`zelto typegen` writes one TypeScript file with the types of your content and of your GraphQL queries, generated from the environment's schema (API-09):
 
 - **Content types**: every model, component and enumeration, in the shape the [REST API](./CONTENT-API.md#rest-api) returns.
 - **Operation types**: for each GraphQL query, mutation and fragment in your code, its result and variables types, checked against the environment's GraphQL schema. Queries that don't fit the schema stop the command, with the file and line.
@@ -12,32 +12,32 @@ Run it again after changing a query or the schema, or keep `--watch` running. `-
 Point the CLI at the deployment's HTTP actions URL and any API token that reads content, as for [schema as code](./SCHEMA-AS-CODE.md#setup):
 
 ```sh
-export TESSERA_URL=https://your-deployment.convex.site
-export TESSERA_TOKEN=tsr_…
+export ZELTO_URL=https://your-deployment.convex.site
+export ZELTO_TOKEN=zlt_…
 ```
 
-Then say where your queries are, in the `typegen` section of `tessera.config.ts` (a config with only this section is fine; `plan` and `apply` ignore it, and `pull --force` keeps it):
+Then say where your queries are, in the `typegen` section of `zelto.config.ts` (a config with only this section is fine; `plan` and `apply` ignore it, and `pull --force` keeps it):
 
 ```ts
-import { defineConfig } from "@tessera-cms/cli";
+import { defineConfig } from "@zelto/cli";
 
 export default defineConfig({
   typegen: {
     documents: ["src/**/*.{ts,tsx}", "!src/legacy/**"],
-    out: "src/lib/tessera.gen.ts",
+    out: "src/lib/zelto.gen.ts",
   },
 });
 ```
 
 ```sh
-tessera typegen
-# Wrote src/lib/tessera.gen.ts from demo/main: 10 models and components, 4 enumerations, 6 operations, 5 fragments.
+zelto typegen
+# Wrote src/lib/zelto.gen.ts from demo/main: 10 models and components, 4 enumerations, 6 operations, 5 fragments.
 ```
 
 | Option                         | Config key          | Does                                                                                                                                              |
 | ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--documents <glob>` (repeat)  | `typegen.documents` | Where the GraphQL operations are. A glob starting with `!` excludes. Hidden folders, `node_modules`, `dist` and `.output` are never searched.     |
-| `--out <file>`                 | `typegen.out`       | The file to write; `tessera.gen.ts` by default.                                                                                                   |
+| `--out <file>`                 | `typegen.out`       | The file to write; `zelto.gen.ts` by default.                                                                                                     |
 | (none)                         | `typegen.scalars`   | TypeScript types of GraphQL scalars, by name (below).                                                                                             |
 | `--schema <file.graphql>`      | `typegen.schema`    | Check operations against this SDL file instead of the environment's schema.                                                                       |
 | (none)                         | `typegen.content`   | `false` leaves the content types out.                                                                                                             |
@@ -48,15 +48,15 @@ tessera typegen
 
 Paths in the config are relative to the config file. The generated file starts with a comment naming its source and shouldn't be edited.
 
-**Where the schema comes from.** With a URL and token, both outputs come from the token's environment: content types from its models (`GET /management/v1/schema`) and operations from its GraphQL schema (`GET /graphql/schema.graphql`, so fields the token's role hides aren't there). Without them, content types come from the models in `tessera.config.ts`, and operations need an SDL file (`--schema`), for example one saved from `/graphql/schema.graphql`; that's how to generate or `--check` without a server.
+**Where the schema comes from.** With a URL and token, both outputs come from the token's environment: content types from its models (`GET /management/v1/schema`) and operations from its GraphQL schema (`GET /graphql/schema.graphql`, so fields the token's role hides aren't there). Without them, content types come from the models in `zelto.config.ts`, and operations need an SDL file (`--schema`), for example one saved from `/graphql/schema.graphql`; that's how to generate or `--check` without a server.
 
 ## Typed queries
 
 Write each query with `graphql()` from the generated file. Typegen finds the calls, checks them, and adds an overload for each one's exact text, so the call returns a document typed with its result and variables:
 
 ```ts
-import { createClient } from "@tessera-cms/client";
-import { graphql } from "./lib/tessera.gen";
+import { createClient } from "@zelto/client";
+import { graphql } from "./lib/zelto.gen";
 
 const POST = graphql(`query Post($slug: String!, $locales: [Locale!]) {
   post(where: { slug: $slug }, locales: $locales) { id title ...Byline }
@@ -64,11 +64,11 @@ const POST = graphql(`query Post($slug: String!, $locales: [Locale!]) {
 
 const BYLINE = graphql(`fragment Byline on Post { author { name } publishedAt }`);
 
-const tessera = createClient({ url, token });
-const { post } = await tessera.request(POST, { slug: "hello", locales: ["de", "en"] });
+const zelto = createClient({ url, token });
+const { post } = await zelto.request(POST, { slug: "hello", locales: ["de", "en"] });
 //      ^? { id: string; title: string | null; author: { name: string | null } | null; publishedAt: string | null } | null
 
-tessera.subscribe(POST, { slug: "hello" }, (data) => render(data.post));
+zelto.subscribe(POST, { slug: "hello" }, (data) => render(data.post));
 ```
 
 - `request` and `subscribe` take the document and infer the data; leaving out a required variable, or passing one of the wrong type, is a type error. Strings keep working as before (`request<MyType>("{ … }")`).
@@ -77,7 +77,7 @@ tessera.subscribe(POST, { slug: "hello" }, (data) => render(data.post));
 - **Unions** (`... on Hero`) become a union of one object type per possible type, discriminated by `__typename` when you select it. **Aliases** name the property. Fields under `@include` or `@skip` are optional.
 - **Nullability** follows the schema. Entry fields are nullable, since drafts may lack required values, so handle `null` even for required fields. List fields are nullable lists of non-null items. A site that reads only published content can type required fields non-null with [`stage: "PUBLISHED"`](#published-reads).
 - A query typegen hasn't seen yet, for example one you just edited, returns an untyped document (`unknown` data) until you run typegen again.
-- The documents are `TypedDocumentString` objects: strings that carry `__apiType`, like graphql-codegen's, so other GraphQL clients (urql, graphql-request) accept them too. `ResultOf<typeof POST>` and `VariablesOf<typeof POST>` from `@tessera-cms/client` name their types.
+- The documents are `TypedDocumentString` objects: strings that carry `__apiType`, like graphql-codegen's, so other GraphQL clients (urql, graphql-request) accept them too. `ResultOf<typeof POST>` and `VariablesOf<typeof POST>` from `@zelto/client` name their types.
 
 Each operation needs a name, and names must be unique, as must fragment names: typegen names the types after them.
 
@@ -108,8 +108,8 @@ typegen: {
 For each model the file has an entry type as the REST API returns it, with its fields under `fields`:
 
 ```ts
-import { createRestClient } from "@tessera-cms/client";
-import type { Post, RestCollections } from "./lib/tessera.gen";
+import { createRestClient } from "@zelto/client";
+import type { Post, RestCollections } from "./lib/zelto.gen";
 
 const rest = createRestClient<RestCollections>({
   url: "https://your-deployment.convex.site",
@@ -138,7 +138,7 @@ typegen: {
 },
 ```
 
-or `tessera typegen --stage PUBLISHED`. The file's header then says `for PUBLISHED reads`. Required fields become non-null in the content types and in the operation results (`title: string`, `skills: string[]`, `roles: Role[]`), inside components too. These stay nullable, because a published read can still return `null` for them:
+or `zelto typegen --stage PUBLISHED`. The file's header then says `for PUBLISHED reads`. Required fields become non-null in the content types and in the operation results (`title: string`, `skills: string[]`, `roles: Role[]`), inside components too. These stay nullable, because a published read can still return `null` for them:
 
 | Field                                                      | Why it can read as `null`                                                                                                |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -149,7 +149,7 @@ or `tessera typegen --stage PUBLISHED`. The file's header then says `for PUBLISH
 | Inverse, remote and external reference fields              | They store nothing; the value comes from other entries or the remote source.                                             |
 | A variant's values (`variants[].fields`, `…Variant` types) | A variant sets only some fields.                                                                                         |
 
-Operation types need the models for this, since the GraphQL schema makes every field nullable: generate with a token, or keep the models in `tessera.config.ts`. Root fields (`post(…)`) stay nullable: the entry may not exist.
+Operation types need the models for this, since the GraphQL schema makes every field nullable: generate with a token, or keep the models in `zelto.config.ts`. Root fields (`post(…)`) stay nullable: the entry may not exist.
 
 The types hold only for reads of published content:
 
@@ -162,9 +162,9 @@ The types hold only for reads of published content:
 Commit the generated file and check it in CI, with a read-only token:
 
 ```sh
-TESSERA_URL=… TESSERA_TOKEN=… tessera typegen --check
+ZELTO_URL=… ZELTO_TOKEN=… zelto typegen --check
 ```
 
-It exits with 1 when the queries or the schema changed since the file was generated. Without a token in CI, keep the schema in the repository (`typegen.schema`, refreshed from `/graphql/schema.graphql`) and the models in `tessera.config.ts`.
+It exits with 1 when the queries or the schema changed since the file was generated. Without a token in CI, keep the schema in the repository (`typegen.schema`, refreshed from `/graphql/schema.graphql`) and the models in `zelto.config.ts`.
 
-[`examples/starter`](../examples/starter) uses typegen for all its queries: `pnpm --filter @tessera-cms/example-starter typegen`.
+[`examples/starter`](../examples/starter) uses typegen for all its queries: `pnpm --filter @zelto/example-starter typegen`.

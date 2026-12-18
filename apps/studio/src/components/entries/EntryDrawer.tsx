@@ -1,6 +1,6 @@
-import type { ModelDef } from "@tessera-cms/core";
-import { IconButton } from "@tessera-cms/ui";
 import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle } from "@ui-sdk/solid/drawer";
+import type { ModelDef } from "@zelto/core";
+import { IconButton } from "@zelto/ui";
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";
 import type { Id } from "~/lib/convex";

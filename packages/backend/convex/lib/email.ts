@@ -1,5 +1,5 @@
 import { Resend } from "@convex-dev/resend";
-import { accentTheme } from "@tessera-cms/core";
+import { accentTheme } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { components, internal } from "../_generated/api";
@@ -15,7 +15,7 @@ import { notificationKindV } from "./emailSchema";
  * - **Resend** (`RESEND_API_KEY`, or the magic-link `AUTH_RESEND_KEY`), through the Convex
  *   Resend component: durable, batched, retried.
  * - **Webhook** (`EMAIL_WEBHOOK_URL`, optional `EMAIL_WEBHOOK_SECRET`): each email is POSTed as
- *   JSON to a relay you run (an SMTP bridge, Postmark, SES...), signed like Tessera's webhooks.
+ *   JSON to a relay you run (an SMTP bridge, Postmark, SES...), signed like Zelto's webhooks.
  *
  * Both need the From address (`EMAIL_FROM`, or `AUTH_EMAIL_FROM`). Without a transport, email
  * is off: nothing is queued, invitations are shared as links, and the Studio says so.
@@ -99,7 +99,7 @@ export async function emailBrand(
   const logo = project?.logoStorageId ?? instance?.logoStorageId;
   const accent = accentTheme(project?.accentColor ?? instance?.accentColor ?? DEFAULT_ACCENT);
   return {
-    productName: project?.productName ?? instance?.productName ?? "Tessera",
+    productName: project?.productName ?? instance?.productName ?? "Zelto",
     accent: { light: accent.light.primary, dark: accent.dark.primary },
     logoUrl: logo ? await ctx.storage.getUrl(logo) : null,
   };
@@ -134,9 +134,9 @@ const base64url = (bytes: Uint8Array) =>
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 
-/** The link-signing secret: `TESSERA_EMAIL_SECRET`, or one made and kept on first use. */
+/** The link-signing secret: `ZELTO_EMAIL_SECRET`, or one made and kept on first use. */
 async function signingSecret(ctx: MutationCtx): Promise<string> {
-  const configured = process.env.TESSERA_EMAIL_SECRET ?? "";
+  const configured = process.env.ZELTO_EMAIL_SECRET ?? "";
   if (configured.length >= 32) return configured;
   const row = await ctx.db.query("emailSigningKeys").first();
   if (row) return row.secret;
@@ -153,6 +153,8 @@ async function hmac(secret: string, message: string): Promise<string> {
     false,
     ["sign"],
   );
+  // The `tessera-email` label predates the rename to Zelto. Changing it would invalidate every
+  // sign-in and invitation link already sent.
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,

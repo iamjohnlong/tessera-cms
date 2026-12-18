@@ -18,7 +18,7 @@ import {
   TERM_WITHIN_PREFIX,
   toApi,
   toStored,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { ContentGuard } from "./contentRules";

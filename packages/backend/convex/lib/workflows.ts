@@ -1,4 +1,4 @@
-import { isDeepEqual } from "@tessera-cms/core";
+import { isDeepEqual } from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { rolePermissions } from "./access";

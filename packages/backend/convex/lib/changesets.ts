@@ -6,7 +6,7 @@ import {
   type SchemaOp,
   type SchemaSnapshot,
   variantFields,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";

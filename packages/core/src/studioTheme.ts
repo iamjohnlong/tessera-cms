@@ -136,7 +136,7 @@ export function accentTheme(hex: string): AccentTheme {
 export function accentCss(hex: string): string {
   const { light, dark } = accentTheme(hex);
   const tokens = (tokens: AccentTokens, ring: number, soft: string) =>
-    `--ui-primary:${tokens.primary};--ui-primary-foreground:${tokens.primaryForeground};--ui-ring:color-mix(in oklab,${tokens.primary} ${ring}%,transparent);--ui-ring-border:${tokens.primary};--tessera-brand-soft:${soft}`;
+    `--ui-primary:${tokens.primary};--ui-primary-foreground:${tokens.primaryForeground};--ui-ring:color-mix(in oklab,${tokens.primary} ${ring}%,transparent);--ui-ring-border:${tokens.primary};--zelto-brand-soft:${soft}`;
   return `:root{${tokens(light, 28, `color-mix(in oklab,${light.primary} 9%,#ffffff)`)}}[data-theme="dark"]{${tokens(dark, 35, `color-mix(in oklab,${dark.primary} 12%,transparent)`)}}`;
 }
 

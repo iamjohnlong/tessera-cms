@@ -107,8 +107,8 @@ A signed URL looks like this:
 ```
 
 - The signature is HMAC-SHA256 over the asset id, the expiry and the transform. A changed id, expiry or transform fails with `403`.
-- The key is the deployment variable `TESSERA_ASSET_URL_SECRET` (at least 32 characters). Without it, a random key is generated and stored the first time an asset is made private.
-- URLs stay valid for 15 minutes, rounded up to the minute. `TESSERA_ASSET_URL_TTL_SECONDS` changes this, from 60 seconds to 7 days.
+- The key is the deployment variable `ZELTO_ASSET_URL_SECRET` (at least 32 characters). Without it, a random key is generated and stored the first time an asset is made private.
+- URLs stay valid for 15 minutes, rounded up to the minute. `ZELTO_ASSET_URL_TTL_SECONDS` changes this, from 60 seconds to 7 days.
 - The route streams the file with `Cache-Control: private, no-store`. Convex storage has no expiring URLs, so a private file is never redirected to its permanent storage URL.
 - The stable URL of a private asset answers `404`.
 - In the Studio, **Copy signed link** creates a fresh link and tells you when it stops working. `assets.createSignedUrl` does the same for any member.
@@ -117,14 +117,14 @@ A signed URL looks like this:
 
 **Caches.** Every signed URL contains `/assets/signed/`, and no public URL does. The content API uses `containsSignedAssetUrl` (lib/assetUrls.ts) to send responses that embed one as private instead of publicly cacheable.
 
-The management export (`tessera export`) hands out the same URLs: stable ones, and signed ones for private assets. It never uses raw storage URLs.
+The management export (`zelto export`) hands out the same URLs: stable ones, and signed ones for private assets. It never uses raw storage URLs.
 
 ## Storage: Convex or R2 (AST-01)
 
 Asset files live in Convex file storage, or in a Cloudflare R2 bucket (or any S3-compatible bucket: AWS S3, MinIO, RustFS, Backblaze B2). The deployment chooses with environment variables (setup: [SELF-HOSTING.md](./SELF-HOSTING.md#asset-storage-r2)). Each file remembers where it is, so both kinds are served side by side. Settings → Assets shows where files go and the limits.
 
 - **Uploads.** With R2, the Studio sends files straight to the bucket through presigned URLs; the deployment never carries the bytes. Files over the multipart threshold (64 MB by default) go in parts (16 MB by default), four at a time. If an upload is interrupted, choosing the same file again continues with the parts the bucket is missing. When the last part is in, the server lists the parts itself, checks the size, and computes the file's SHA-256 by reading it from the bucket (the uploader's word isn't taken). Unfinished uploads are removed after a day.
-- **Limits.** Convex storage takes files up to 100 MB. R2 takes up to 5 GB (`TESSERA_ASSET_MAX_BYTES`). Imports from a URL are held in memory, so they stay at 100 MB.
+- **Limits.** Convex storage takes files up to 100 MB. R2 takes up to 5 GB (`ZELTO_ASSET_MAX_BYTES`). Imports from a URL are held in memory, so they stay at 100 MB.
 - **Serving.** A public asset's stable URL redirects to the bucket: to `R2_PUBLIC_URL` (a custom domain on the bucket, cached by Cloudflare) when set, else to a presigned URL that lives an hour. Presigned URLs are signed as of the start of a 10-minute window, so the Studio doesn't reload images on every change. A signed (private) URL redirects to a presigned URL that lives at most five minutes, instead of streaming the file through the deployment.
 - **Replacing, deleting, clones.** Files are never changed in place: a replacement, a copy without a location or a moved file is a new object. Cloned environments and projects point at the same objects; an object is deleted with the last asset using it.
 - **Imports and other paths.** Bundle imports and the `assets.generateUploadUrl` + `assets.create` path upload to Convex storage; on an R2 deployment the file then moves to R2 in the background.
@@ -150,18 +150,18 @@ Images get their EXIF read on upload: camera, lens, exposure (shutter, aperture,
 
 **Locations are removed by default.** Unless the project turns on Settings → Assets → Keep the location of photos, the place a photo was taken is removed from the file itself: the EXIF GPS directory is emptied and XMP GPS values are blanked, with the rest of the file untouched (same length, same image). The Studio removes it before uploading; the server checks every image file however it arrived (APIs, imports, MCP) and writes a copy without the location when one is still there. The asset then shows "Location: removed on upload". Until that check has run, an image isn't served anywhere: the asset sheet and the APIs give no URL (`url` is null, GraphQL's `url` errors), and its stable and signed URLs answer `404` with `Retry-After: 2`. It usually takes a second or two. If the check fails (the file can't be read, or its location can't be removed), the image stays unserved and the asset sheet shows why; replacing the file starts a new check. Other files, and images of projects that keep locations, are served at once. If a location can't be removed (metadata beyond the first 16 MB), the asset says so.
 
-JPEG, PNG, WebP, HEIC/AVIF and TIFF are read. The parser is Tessera's own (`@tessera-cms/core` `readExif`, `stripGps`), so nothing extra runs on the server.
+JPEG, PNG, WebP, HEIC/AVIF and TIFF are read. The parser is Zelto's own (`@zelto/core` `readExif`, `stripGps`), so nothing extra runs on the server.
 
-**Previews: LQIP, not blurhash.** Each image keeps a tiny blurred WebP (`lqip`, under 4 KB) and its dominant color, made in the Studio. A blurhash would need a decoder in every frontend to show what a data URL already shows in an `<img>`, so Tessera keeps the LQIP.
+**Previews: LQIP, not blurhash.** Each image keeps a tiny blurred WebP (`lqip`, under 4 KB) and its dominant color, made in the Studio. A blurhash would need a decoder in every frontend to show what a data URL already shows in an `<img>`, so Zelto keeps the LQIP.
 
 ## Image transform limits (AST-03)
 
-Decoding a huge original costs the image server memory and time for every size asked of it, so transforms take originals up to a size: 50 megapixels and 50 MB by default (`TESSERA_TRANSFORM_MAX_MEGAPIXELS`, `TESSERA_TRANSFORM_MAX_BYTES`; 0 turns one off). An image whose width and height couldn't be read from its file counts as over the megapixel limit (unless it's 0), since its byte size says nothing about how many pixels it decodes to. For a larger original:
+Decoding a huge original costs the image server memory and time for every size asked of it, so transforms take originals up to a size: 50 megapixels and 50 MB by default (`ZELTO_TRANSFORM_MAX_MEGAPIXELS`, `ZELTO_TRANSFORM_MAX_BYTES`; 0 turns one off). An image whose width and height couldn't be read from its file counts as over the megapixel limit (unless it's 0), since its byte size says nothing about how many pixels it decodes to. For a larger original:
 
-- by default (`TESSERA_TRANSFORM_OVERSIZE=original`), `url(transform: …)` gives the original as it is; signed transform URLs serve the original with an `X-Tessera-Transform: original; …` header saying why;
-- with `TESSERA_TRANSFORM_OVERSIZE=refuse`, GraphQL fails with `TRANSFORM_SOURCE_TOO_LARGE` and signed transform URLs answer `422`.
+- by default (`ZELTO_TRANSFORM_OVERSIZE=original`), `url(transform: …)` gives the original as it is; signed transform URLs serve the original with an `X-Zelto-Transform: original; …` header saying why;
+- with `ZELTO_TRANSFORM_OVERSIZE=refuse`, GraphQL fails with `TRANSFORM_SOURCE_TOO_LARGE` and signed transform URLs answer `422`.
 
-The asset sheet notes when an image is over the limits. For R2 files, imgproxy fetches originals from `R2_PUBLIC_URL`, or the bucket itself with `IMGPROXY_USE_S3=true` (set on Tessera and imgproxy, which needs its own S3 settings), or else through the stable URL.
+The asset sheet notes when an image is over the limits. For R2 files, imgproxy fetches originals from `R2_PUBLIC_URL`, or the bucket itself with `IMGPROXY_USE_S3=true` (set on Zelto and imgproxy, which needs its own S3 settings), or else through the stable URL.
 
 ## AI features (AST-06)
 

@@ -203,7 +203,7 @@ export const save = mutation({
     if (secret && !canSealSecrets()) {
       field(
         "secretAccessKey",
-        "Set the TESSERA_ENCRYPTION_KEY deployment variable (32+ random characters) to store keys",
+        "Set the ZELTO_ENCRYPTION_KEY deployment variable (32+ random characters) to store keys",
       );
     }
     const settings = {
@@ -639,7 +639,7 @@ async function targetOf(config: Doc<"warehouseExports">): Promise<S3Target> {
     secretAccessKey = await openSecret(config.secretAccessKey, purposeOf(config.projectId));
   } catch {
     throw new Error(
-      "The secret access key can't be read (was TESSERA_ENCRYPTION_KEY changed?): enter it again",
+      "The secret access key can't be read (was ZELTO_ENCRYPTION_KEY changed?): enter it again",
     );
   }
   return {
@@ -725,7 +725,7 @@ export const runStep = internalAction({
             });
           } else {
             const manifest = {
-              format: "tessera-warehouse-export/1",
+              format: "zelto-warehouse-export/1",
               project: projectSlug,
               environment: environment.apiId,
               stages: config.stages,
@@ -825,7 +825,7 @@ export const testContext = internalQuery({
   },
 });
 
-/** Writes `_tessera/connection-test.json` under the prefix, to check the bucket and keys. */
+/** Writes `_zelto/connection-test.json` under the prefix, to check the bucket and keys. */
 export const testConnection = action({
   args: { projectId: v.id("projects") },
   returns: v.object({ ok: v.boolean(), message: v.string() }),
@@ -833,7 +833,7 @@ export const testConnection = action({
     const { config, slug } = await ctx.runQuery(internal.warehouseExports.testContext, {
       projectId,
     });
-    const key = exportKey(config.prefix, slug, "_tessera", "connection-test.json");
+    const key = exportKey(config.prefix, slug, "_zelto", "connection-test.json");
     try {
       await putObject(
         await targetOf(config),

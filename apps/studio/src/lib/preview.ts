@@ -1,4 +1,4 @@
-import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { useConvexMutation } from "@zelto/convex-solid";
 import { type Accessor, createEffect, createSignal } from "solid-js";
 import { z } from "zod";
 import { api, type Id } from "./convex";
@@ -30,7 +30,7 @@ export function createPreviewToken(
   const [session, setSession] = createSignal<PreviewSession>();
 
   createEffect(environmentId, (id) => {
-    const key = `tessera:preview:${id}`;
+    const key = `zelto:preview:${id}`;
     let timer = 0;
     let stopped = false;
 

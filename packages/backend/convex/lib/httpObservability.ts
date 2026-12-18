@@ -8,7 +8,7 @@ import { parseTraceparent, randomHex } from "./otlp";
  * Request logging and tracing of the HTTP APIs (OPS-04, docs/OBSERVABILITY.md). `instrumented`
  * wraps a route handler: every request writes one `api.request` log line (kind, method, path,
  * status, duration, the token's prefix, the public project, cache outcome), and with
- * `TESSERA_OTEL_ENDPOINT` set also buffers a span for convex/telemetry.ts to export. Neither
+ * `ZELTO_OTEL_ENDPOINT` set also buffers a span for convex/telemetry.ts to export. Neither
  * ever changes the response or fails the request.
  */
 
@@ -39,8 +39,8 @@ export function instrumented(kind: string, handler: Handler): Handler {
       const url = new URL(request.url);
       const token = tokenPrefix(request);
       const project =
-        url.searchParams.get("project") ?? request.headers.get("X-Tessera-Project") ?? undefined;
-      const cache = response?.headers.get("Tessera-Edge-Cache") ?? undefined;
+        url.searchParams.get("project") ?? request.headers.get("X-Zelto-Project") ?? undefined;
+      const cache = response?.headers.get("Zelto-Edge-Cache") ?? undefined;
       const level: LogLevel = status >= 500 ? "error" : status === 429 ? "warn" : "info";
       logEvent(level, "api.request", {
         kind,
@@ -53,7 +53,7 @@ export function instrumented(kind: string, handler: Handler): Handler {
         cache,
         error: failure === undefined ? undefined : errorMessage(failure),
       });
-      if (process.env.TESSERA_OTEL_ENDPOINT) {
+      if (process.env.ZELTO_OTEL_ENDPOINT) {
         const parent = parseTraceparent(request.headers.get("traceparent"));
         try {
           await ctx.runMutation(internal.telemetry.record, {
@@ -69,9 +69,9 @@ export function instrumented(kind: string, handler: Handler): Handler {
               attributes: {
                 "http.request.method": request.method,
                 "url.path": url.pathname,
-                ...(token ? { "tessera.token.prefix": token } : {}),
-                ...(project ? { "tessera.project": project } : {}),
-                ...(cache ? { "tessera.cache": cache } : {}),
+                ...(token ? { "zelto.token.prefix": token } : {}),
+                ...(project ? { "zelto.project": project } : {}),
+                ...(cache ? { "zelto.cache": cache } : {}),
               },
             },
           });

@@ -123,7 +123,7 @@ describe("GraphQL Management API", () => {
     expect(missing.status).toBe(401);
     const invalid = await gql(
       t,
-      "tsr_notarealtokenatall0000000000000000000000000",
+      "zlt_notarealtokenatall0000000000000000000000000",
       "{ viewer { project } }",
     );
     expect(invalid.status).toBe(401);
@@ -426,17 +426,17 @@ describe("IP allowlists", () => {
       });
     // Not configured: headers the client sends don't count.
     expect((await call({ "CF-Connecting-IP": "203.0.113.5" })).status).toBe(403);
-    vi.stubEnv("TESSERA_CLIENT_IP_HEADER", "CF-Connecting-IP");
+    vi.stubEnv("ZELTO_CLIENT_IP_HEADER", "CF-Connecting-IP");
     expect((await call({ "CF-Connecting-IP": "203.0.113.5" })).status).toBe(200);
-    vi.stubEnv("TESSERA_CLIENT_IP_HEADER", "");
-    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("ZELTO_CLIENT_IP_HEADER", "");
+    vi.stubEnv("ZELTO_TRUSTED_PROXY_HOPS", "1");
     expect((await call({ "X-Forwarded-For": "203.0.113.5, 192.0.2.9" })).status).toBe(403);
     expect((await call({ "X-Forwarded-For": "192.0.2.9, 203.0.113.5" })).status).toBe(200);
     // The edge Worker vouches for the address with the shared secret.
-    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "");
-    vi.stubEnv("TESSERA_PROXY_SECRET", "s3cret");
+    vi.stubEnv("ZELTO_TRUSTED_PROXY_HOPS", "");
+    vi.stubEnv("ZELTO_PROXY_SECRET", "s3cret");
     const edge = (secret: string) =>
-      call({ "X-Tessera-Client-IP": "203.0.113.5", "X-Tessera-Proxy-Secret": secret });
+      call({ "X-Zelto-Client-IP": "203.0.113.5", "X-Zelto-Proxy-Secret": secret });
     expect((await edge("guess")).status).toBe(403);
     expect((await edge("s3cret")).status).toBe(200);
   });
@@ -498,7 +498,7 @@ describe("IP allowlists", () => {
 
 describe("Management API limits and bookkeeping", () => {
   it("rate limits per token in its own bucket", async () => {
-    vi.stubEnv("TESSERA_RATE_LIMIT_MANAGEMENT", "2");
+    vi.stubEnv("ZELTO_RATE_LIMIT_MANAGEMENT", "2");
     const t = newBackend();
     const { token } = await setup(t, ["content:read", "settings:read"]);
     expect((await rest(t, token, "GET", "viewer")).status).toBe(200);

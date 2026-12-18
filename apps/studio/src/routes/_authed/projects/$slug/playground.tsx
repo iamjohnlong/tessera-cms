@@ -3,8 +3,6 @@ import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Icon, IconButton, PageHeader, Skeleton } from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/solid/resizable";
 import {
@@ -20,6 +18,8 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Icon, IconButton, PageHeader, Skeleton } from "@zelto/ui";
 import { graphql, graphqlLanguageSupport, updateSchema } from "cm6-graphql";
 import {
   buildClientSchema,
@@ -171,7 +171,7 @@ function createFetched<T>(key: () => string | null, load: () => Promise<T>) {
 /** The playground while its context and saved queries load: header, toolbar and the panels. */
 function PlaygroundSkeleton() {
   const libraryOpen =
-    (localStorage.getItem("tessera:playground:library") ?? String(window.innerWidth >= 1280)) ===
+    (localStorage.getItem("zelto:playground:library") ?? String(window.innerWidth >= 1280)) ===
     "true";
   const panel = (extra: string) => (
     <div class={`${PANEL_CLASS} ${extra}`}>
@@ -224,7 +224,7 @@ function PlaygroundPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const projectId = () => workspace().project._id;
-  const storageKey = (part: string) => `tessera:playground:${projectId()}:${part}`;
+  const storageKey = (part: string) => `zelto:playground:${projectId()}:${part}`;
 
   const endpoint = (): Endpoint => search().endpoint ?? "content";
 
@@ -260,7 +260,7 @@ function PlaygroundPage() {
       content: {
         // The query the playground kept per environment before it kept drafts per project.
         query:
-          localStorage.getItem(`tessera:playground:${workspace().environment._id}:query`) ??
+          localStorage.getItem(`zelto:playground:${workspace().environment._id}:query`) ??
           example(),
         variables: "",
         headers: "",
@@ -300,7 +300,7 @@ function PlaygroundPage() {
   const [editorTab, setEditorTab] = createSignal<"variables" | "headers">("variables");
   const [queryView, setQueryView] = createSignal<EditorView>();
   const [libraryOpen, setLibraryOpen] = createSignal(
-    (localStorage.getItem("tessera:playground:library") ?? String(window.innerWidth >= 1280)) ===
+    (localStorage.getItem("zelto:playground:library") ?? String(window.innerWidth >= 1280)) ===
       "true",
   );
   // The link names the open saved query only while its own endpoint is shown.
@@ -595,14 +595,14 @@ function PlaygroundPage() {
 
   const copy = (text: string, what: string) => {
     void navigator.clipboard.writeText(text);
-    toast(what, { description: t("playground.theTokenIsTesseraTokenNever") });
+    toast(what, { description: t("playground.theTokenIsZeltoTokenNever") });
   };
   /** The request as HTTP for copies: a member's session becomes a token placeholder. */
   const copyable = () => {
     const who = identity();
     const built = buildRequest(
       requestInput(who.kind === "session" ? { kind: "token", secret: "", label: "" } : who),
-      "$TESSERA_TOKEN",
+      "$ZELTO_TOKEN",
     );
     if ("error" in built) {
       toast(t("playground.theRequestIsntValid"), { description: built.error });
@@ -672,14 +672,14 @@ function PlaygroundPage() {
                     onSelect={() =>
                       copy(
                         clientCodeOf(requestInput(), CONVEX_URL ?? ""),
-                        "@tessera-cms/client code copied",
+                        "@zelto/client code copied",
                       )
                     }
                   >
                     <MenuItemIcon>
                       <Icon name="box" class="size-4" />
                     </MenuItemIcon>
-                    @tessera-cms/client
+                    @zelto/client
                   </MenuItem>
                 </Show>
               </MenuContent>
@@ -799,7 +799,7 @@ function PlaygroundPage() {
           onClick={() => {
             const next = !libraryOpen();
             setLibraryOpen(next);
-            localStorage.setItem("tessera:playground:library", String(next));
+            localStorage.setItem("zelto:playground:library", String(next));
           }}
         />
         <SegmentedControl<"content" | "management">
@@ -931,7 +931,7 @@ function PlaygroundPage() {
               >
                 <Resizable
                   orientation="vertical"
-                  autoSaveId="tessera-playground-request"
+                  autoSaveId="zelto-playground-request"
                   class="min-h-0 flex-1 rounded-none border-0"
                 >
                   <ResizablePanel

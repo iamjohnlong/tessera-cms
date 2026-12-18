@@ -1,10 +1,10 @@
 import { syncExtension } from "@convex-dev/prosemirror-sync/tiptap/core";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvex, useConvexMutation } from "@tessera-cms/convex-solid";
-import type { FieldDef } from "@tessera-cms/core";
 import { type AnyExtension, type Editor, Extension, type JSONContent } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { convexQuery, useConvex, useConvexMutation } from "@zelto/convex-solid";
+import type { FieldDef } from "@zelto/core";
 import { getVersion, sendableSteps } from "prosemirror-collab";
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import type { CoEditing } from "~/components/entries/liveEditing";
@@ -30,11 +30,11 @@ interface RemoteCursor {
   to: number;
 }
 
-const cursorsKey = new PluginKey<DecorationSet>("tesseraRemoteCursors");
+const cursorsKey = new PluginKey<DecorationSet>("zeltoRemoteCursors");
 
 /** Others' carets and selections, coloured and named; set with a `cursorsKey` meta. */
 const RemoteCursors = Extension.create({
-  name: "tesseraRemoteCursors",
+  name: "zeltoRemoteCursors",
   addProseMirrorPlugins() {
     return [
       new Plugin<DecorationSet>({
@@ -199,7 +199,7 @@ export function RichTextSync(props: {
           );
         };
         const caret = Extension.create({
-          name: "tesseraCaret",
+          name: "zeltoCaret",
           onFocus() {
             share(this.editor);
             window.clearInterval(heartbeat);

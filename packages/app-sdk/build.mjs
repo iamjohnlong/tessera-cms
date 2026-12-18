@@ -1,5 +1,5 @@
 // Builds the package for npm (ES modules and types) and for a script tag (one file exposing
-// `TesseraApp`).
+// `ZeltoApp`).
 import { build } from "esbuild";
 import { buildPackage } from "../../scripts/build-package.mjs";
 
@@ -14,10 +14,10 @@ await buildPackage({
   ],
 });
 
-// <script src=".../tessera-app-sdk.js"></script> then `await TesseraApp.connect()`
+// <script src=".../zelto-app-sdk.js"></script> then `await ZeltoApp.connect()`
 await build({
   entryPoints: ["src/script.ts"],
-  outfile: "dist/tessera-app-sdk.js",
+  outfile: "dist/zelto-app-sdk.js",
   bundle: true,
   format: "iife",
   platform: "browser",

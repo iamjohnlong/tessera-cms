@@ -2,18 +2,18 @@ import {
   createClient,
   onContentChange,
   type ResultOf,
-  type TesseraClient,
   type VariablesOf,
-} from "@tessera-cms/client";
+  type ZeltoClient,
+} from "@zelto/client";
 import { QUERIES, type QueryName } from "#shared/queries";
 
 /** One WebSocket per token for the whole page. */
-const clients = new Map<string, TesseraClient>();
+const clients = new Map<string, ZeltoClient>();
 
 /**
  * One of the site's queries (`shared/queries.ts`), typed by its name: loaded through the
  * site's content endpoint while rendering on the server and on navigation, then kept current.
- * In the browser it follows the same query over Tessera's WebSocket and loads it again when its
+ * In the browser it follows the same query over Zelto's WebSocket and loads it again when its
  * result changes: published content, or drafts as they're saved in preview mode.
  */
 export function useContent<TName extends QueryName>(
@@ -33,11 +33,11 @@ export function useContent<TName extends QueryName>(
   const preview = usePreview();
   if (import.meta.client) {
     watchEffect((onCleanup) => {
-      const token = preview.value ?? config.tesseraToken;
-      if (!config.tesseraLiveUrl || !token) return;
+      const token = preview.value ?? config.zeltoToken;
+      if (!config.zeltoLiveUrl || !token) return;
       let client = clients.get(token);
       if (!client) {
-        client = createClient({ url: config.tesseraLiveUrl, token });
+        client = createClient({ url: config.zeltoLiveUrl, token });
         clients.set(token, client);
       }
       const subscription = onContentChange(

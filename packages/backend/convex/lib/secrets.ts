@@ -2,11 +2,11 @@ import { fail } from "./errors";
 
 /**
  * Secrets the Studio stores (the SSO client secret) are sealed with AES-256-GCM under a key
- * derived from the deployment variable `TESSERA_ENCRYPTION_KEY`, so a database export or the
+ * derived from the deployment variable `ZELTO_ENCRYPTION_KEY`, so a database export or the
  * dashboard's data browser never shows them. Each purpose derives its own key. Sealed values
  * look like `v1.<iv>.<ciphertext>` (base64url).
  */
-const KEY_VARIABLE = "TESSERA_ENCRYPTION_KEY";
+const KEY_VARIABLE = "ZELTO_ENCRYPTION_KEY";
 const encoder = new TextEncoder();
 
 /** Whether secrets can be sealed: the key variable is set and long enough. */
@@ -22,6 +22,8 @@ async function sealingKey(purpose: string): Promise<CryptoKey> {
       `Set the ${KEY_VARIABLE} deployment variable (at least 32 random characters) before storing secrets`,
     );
   }
+  // The `tessera:` label predates the rename to Zelto. It's part of every derived key, so
+  // changing it would make every secret already sealed impossible to open.
   const material = await crypto.subtle.digest(
     "SHA-256",
     encoder.encode(`tessera:${purpose}:${secret}`),

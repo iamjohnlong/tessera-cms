@@ -23,8 +23,8 @@ export interface Finding {
 
 /** Names and formats that read the same in every language. */
 export const SAME_IN_EVERY_LANGUAGE: Record<string, true> = {
-  Tessera: true,
-  "Tessera Studio": true,
+  Zelto: true,
+  "Zelto Studio": true,
   Convex: true,
   GitHub: true,
   Google: true,

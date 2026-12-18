@@ -1,5 +1,5 @@
-import type { ModelDef } from "@tessera-cms/core";
-import { renderJsonTemplate, renderTemplate } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
+import { renderJsonTemplate, renderTemplate } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -152,7 +152,7 @@ async function setupRemote(t: Backend) {
 }
 
 beforeEach(() => {
-  vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+  vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -216,9 +216,9 @@ describe("remote source settings", () => {
     }
     expect(blockedHostReason("api.stripe.com")).toBeUndefined();
     expect(blockedHostReason("8.8.8.8")).toBeUndefined();
-    expect(() => checkRemoteUrl("http://127.0.0.1:4000/x")).toThrow(/TESSERA_REMOTE_ALLOW_PRIVATE/);
+    expect(() => checkRemoteUrl("http://127.0.0.1:4000/x")).toThrow(/ZELTO_REMOTE_ALLOW_PRIVATE/);
     expect(() => checkRemoteUrl("file:///etc/passwd")).toThrow(/http or https/);
-    vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+    vi.stubEnv("ZELTO_REMOTE_ALLOW_PRIVATE", "1");
     expect(checkRemoteUrl("http://127.0.0.1:4000/x").hostname).toBe("127.0.0.1");
     vi.unstubAllEnvs();
 

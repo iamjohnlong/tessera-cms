@@ -31,9 +31,9 @@ export function nextMonthStart(time: number): number {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
 }
 
-/** Requests per person per minute when the project doesn't set it: TESSERA_AI_RATE_LIMIT_USER. */
+/** Requests per person per minute when the project doesn't set it: ZELTO_AI_RATE_LIMIT_USER. */
 export function defaultUserPerMinute(): number {
-  const raw = process.env.TESSERA_AI_RATE_LIMIT_USER;
+  const raw = process.env.ZELTO_AI_RATE_LIMIT_USER;
   const value = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
   return Number.isInteger(value) && value >= 0 ? value : 20;
 }

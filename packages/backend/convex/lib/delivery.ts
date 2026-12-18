@@ -1,4 +1,4 @@
-import type { SchemaSnapshot } from "@tessera-cms/core";
+import type { SchemaSnapshot } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -114,7 +114,7 @@ export class DeliveryTrace {
 
 export const cachePlanV = v.object({
   /**
-   * `public`: shared caches may store it. `token`: only the Tessera edge Worker may, keyed by
+   * `public`: shared caches may store it. `token`: only the Zelto edge Worker may, keyed by
    * the token's hash. `private`: browsers may revalidate it, nothing shared stores it.
    * `no-store`: nothing stores it.
    */
@@ -208,12 +208,12 @@ export async function planCache(
   return { mode, sMaxAge, staleWhileRevalidate, staleIfError, tags };
 }
 
-/** Request headers that change a read's response besides the URL (`Tessera-Locales`: L10N-02). */
+/** Request headers that change a read's response besides the URL (`Zelto-Locales`: L10N-02). */
 const VARY =
-  "Authorization, X-Tessera-Project, X-Tessera-Environment, X-Tessera-Stega, X-Tessera-Source-Map, Tessera-Locales";
+  "Authorization, X-Zelto-Project, X-Zelto-Environment, X-Zelto-Stega, X-Zelto-Source-Map, Zelto-Locales";
 
 /** The header the edge Worker reads to cache a token read; shared caches never see it as theirs. */
-export const EDGE_CACHE_HEADER = "Tessera-Edge-Cache";
+export const EDGE_CACHE_HEADER = "Zelto-Edge-Cache";
 
 /** The caching headers of a response under `plan`. */
 export function cacheHeaders(plan: CachePlan): Record<string, string> {
@@ -268,8 +268,8 @@ export function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
 function wantsAnnotations(request: Request): boolean {
   const params = new URL(request.url).searchParams;
   return (
-    request.headers.has("X-Tessera-Stega") ||
-    request.headers.has("X-Tessera-Source-Map") ||
+    request.headers.has("X-Zelto-Stega") ||
+    request.headers.has("X-Zelto-Source-Map") ||
     params.has("stega") ||
     params.has("sourceMap")
   );

@@ -1,6 +1,6 @@
 <script lang="ts">
 import "../../app.css";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { clean } from "@zelto/visual-editing/stega";
 import CtaLink from "#lib/components/CtaLink.svelte";
 import Live from "#lib/components/Live.svelte";
 import VisualEditing from "#lib/components/VisualEditing.svelte";
@@ -10,7 +10,7 @@ import { page } from "$app/state";
 let { data, children } = $props();
 const settings = $derived(data.layout.siteSettings);
 // Preview reads carry stega; the document title gets the plain text.
-const siteName = $derived(clean(settings?.siteName) ?? "Tessera starter");
+const siteName = $derived(clean(settings?.siteName) ?? "Zelto starter");
 // The same page in the other language.
 const rest = $derived(page.url.pathname.split("/").slice(2).join("/"));
 const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
@@ -44,7 +44,7 @@ const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
   <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
     <a href="/{data.locale}" class="flex flex-col">
       <span class="text-lg font-bold" style:color={settings?.primaryColor?.css}>
-        {settings?.siteName ?? "Tessera"}
+        {settings?.siteName ?? "Zelto"}
       </span>
       {#if settings?.tagline}<span class="text-xs text-slate-500">{settings.tagline}</span>{/if}
     </a>
@@ -81,7 +81,7 @@ const NAV_CLASS = "text-sm text-slate-600 hover:text-slate-900";
   <div
     class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500"
   >
-    <span>Content from Tessera, live: publish in the Studio and this page updates by itself.</span>
+    <span>Content from Zelto, live: publish in the Studio and this page updates by itself.</span>
     <div class="flex items-center gap-4">
       {#each settings?.socialLinks ?? [] as href (href)}
         <a {href} class="hover:text-slate-900">{new URL(href).hostname}</a>

@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import type { Permission } from "@tessera-cms/core";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import { convexQuery } from "@zelto/convex-solid";
+import type { Permission } from "@zelto/core";
 import {
   Avatar,
   Button,
@@ -14,15 +22,7 @@ import {
   RelativeTime,
   Skeleton,
   StatusBadge,
-} from "@tessera-cms/ui";
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuTrigger,
-} from "@ui-sdk/solid/menu";
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show } from "solid-js";
 import { DashboardApps } from "~/components/apps/AppLocations";

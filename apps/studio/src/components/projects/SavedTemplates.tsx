@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Icon, IconButton, SwitchField } from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Icon, IconButton, SwitchField } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import { type Confirmation, ConfirmDialog } from "~/components/settings/parts";
 import { t } from "~/i18n";

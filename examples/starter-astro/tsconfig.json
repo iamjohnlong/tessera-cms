@@ -6,6 +6,6 @@
       "~/*": ["./src/*"]
     }
   },
-  "include": [".astro/types.d.ts", "src", "astro.config.mjs", "tessera.config.ts"],
+  "include": [".astro/types.d.ts", "src", "astro.config.mjs", "zelto.config.ts"],
   "exclude": ["dist"]
 }

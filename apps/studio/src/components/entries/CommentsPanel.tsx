@@ -1,7 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera-cms/core";
-import { Avatar, Badge, Button, Icon, IconButton, RelativeTime, Skeleton } from "@tessera-cms/ui";
 import {
   Select,
   SelectContent,
@@ -10,6 +7,9 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import type { FieldDef, ModelDef } from "@zelto/core";
+import { Avatar, Badge, Button, Icon, IconButton, RelativeTime, Skeleton } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { TaskSheet } from "~/components/collaboration/tasks";

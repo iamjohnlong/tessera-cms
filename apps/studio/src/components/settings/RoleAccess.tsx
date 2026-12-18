@@ -1,26 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  CONDITION_FIELD_TYPES,
-  CONTENT_ACTION_INFO,
-  CONTENT_ACTIONS,
-  type ConditionOp,
-  type ContentAction,
-  type ContentRule,
-  type FieldAccess,
-  type FieldAccessLevel,
-  type FieldDef,
-  STAGED_ACTIONS,
-} from "@tessera-cms/core";
-import {
-  Button,
-  Icon,
-  IconButton,
-  MultiSelectField,
-  NumberField,
-  SelectField,
-  TextField,
-} from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -36,6 +14,28 @@ import {
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  CONDITION_FIELD_TYPES,
+  CONTENT_ACTION_INFO,
+  CONTENT_ACTIONS,
+  type ConditionOp,
+  type ContentAction,
+  type ContentRule,
+  type FieldAccess,
+  type FieldAccessLevel,
+  type FieldDef,
+  STAGED_ACTIONS,
+} from "@zelto/core";
+import {
+  Button,
+  Icon,
+  IconButton,
+  MultiSelectField,
+  NumberField,
+  SelectField,
+  TextField,
+} from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

@@ -1,27 +1,27 @@
 {
-  "name": "@tessera-cms/example-starter-astro",
+  "name": "@zelto/example-starter-astro",
   "version": "0.0.0",
   "private": true,
-  "description": "An Astro site that reads the Tessera demo content, rendered on demand.",
+  "description": "An Astro site that reads the Zelto demo content, rendered on demand.",
   "type": "module",
   "scripts": {
     "start:dev": "astro dev --port 3006",
     "build": "astro build",
     "start": "HOST=127.0.0.1 PORT=3006 node dist/server/entry.mjs",
     "typecheck": "astro check",
-    "typegen": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen",
-    "typegen:check": "pnpm --filter @tessera-cms/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/tessera.js typegen --check"
+    "typegen": "pnpm --filter @zelto/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/zelto.js typegen",
+    "typegen:check": "pnpm --filter @zelto/cli build && node --env-file-if-exists=.env.local ../../packages/cli/dist/zelto.js typegen --check"
   },
   "dependencies": {
     "@astrojs/node": "catalog:",
-    "@tessera-cms/client": "workspace:*",
-    "@tessera-cms/visual-editing": "workspace:*",
+    "@zelto/client": "workspace:*",
+    "@zelto/visual-editing": "workspace:*",
     "astro": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@tessera-cms/cli": "workspace:*",
+    "@zelto/cli": "workspace:*",
     "@types/node": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

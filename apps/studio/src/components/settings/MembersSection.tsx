@@ -1,18 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  FormDrawer,
-  Icon,
-  RelativeTime,
-  SelectField,
-  SwitchField,
-  TextField,
-  tableClasses,
-} from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import {
   Dialog,
@@ -31,6 +17,20 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  FormDrawer,
+  Icon,
+  RelativeTime,
+  SelectField,
+  SwitchField,
+  TextField,
+  tableClasses,
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { Spinner } from "~/components/Spinner";
 import { t } from "~/i18n";
@@ -501,7 +501,7 @@ function InviteDrawer(props: { onCreated: (link: InviteLink) => void }) {
 function InviteLinkDialog(props: { link: InviteLink | null; onClose: () => void }) {
   const workspace = useWorkspace();
   const mailto = (link: InviteLink) => {
-    const subject = t("membersSection.joinOnTessera", { name: workspace().project.name });
+    const subject = t("membersSection.joinOnZelto", { name: workspace().project.name });
     const body = t("membersSection.youreInvitedToAsOpenThis", {
       name: workspace().project.name,
       roleName: roleText(link.roleName),

@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
-import type { FieldDef, FieldGroupDef, ModelDef } from "@tessera-cms/core";
-import { Badge, Icon } from "@tessera-cms/ui";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/solid/collapsible";
+import type { FieldDef, FieldGroupDef, ModelDef } from "@zelto/core";
+import { Badge, Icon } from "@zelto/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import { t } from "~/i18n";
 import type { FormErrors } from "~/lib/form";

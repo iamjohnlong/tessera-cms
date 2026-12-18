@@ -1,17 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link, useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { newId, type TaxonomyDef, toFieldApiId, toModelApiId } from "@tessera-cms/core";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  IconButton,
-  Skeleton,
-  TextField,
-} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -34,6 +22,9 @@ import {
 import { Input } from "@ui-sdk/solid/input";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { newId, type TaxonomyDef, toFieldApiId, toModelApiId } from "@zelto/core";
+import { Badge, Button, Card, EmptyState, Icon, IconButton, Skeleton, TextField } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { KIND_META } from "~/components/schema/labels";
 import { IssueList, useSchemaEdit } from "~/components/schema/schemaEdit";

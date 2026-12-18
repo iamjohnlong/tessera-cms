@@ -6,7 +6,7 @@ import {
   WEBHOOK_EVENTS,
   WEBHOOK_PRESETS,
   WEBHOOK_SOURCES,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -88,7 +88,7 @@ const webhookV = v.object({
   preset: v.union(v.string(), v.null()),
   /** Header names only: values are sealed and never read back. */
   headers: v.array(v.object({ name: v.string() })),
-  /** Set for `tessera listen` sessions, which the CLI forwards (webhookListeners.ts). */
+  /** Set for `zelto listen` sessions, which the CLI forwards (webhookListeners.ts). */
   listener: v.union(v.object({ expiresAt: v.number() }), v.null()),
   secret: v.string(),
   lastDelivery: v.union(
@@ -105,7 +105,7 @@ const webhookV = v.object({
 const HEADER_PURPOSE = "webhook-header";
 const MAX_HEADERS = 10;
 const MAX_HEADER_VALUE = 2048;
-/** Headers Tessera sets itself; custom headers can't replace them. */
+/** Headers Zelto sets itself; custom headers can't replace them. */
 const RESERVED_HEADERS = [
   "content-type",
   "content-length",
@@ -166,7 +166,7 @@ async function checkSettings(
     template?: string | null;
     preset?: string | null;
   },
-  /** A `tessera listen` webhook: the CLI forwards its deliveries, so a local URL is fine. */
+  /** A `zelto listen` webhook: the CLI forwards its deliveries, so a local URL is fine. */
   forwardsLocally = false,
 ) {
   const name = args.name.trim();
@@ -242,8 +242,8 @@ async function sealHeaders(
     if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(name)) {
       fail("VALIDATION_FAILED", `"${name}" isn't a header name`, { field: "headers" });
     }
-    if (RESERVED_HEADERS.includes(lower) || lower.startsWith("tessera-")) {
-      fail("VALIDATION_FAILED", `Tessera sets ${name} itself`, { field: "headers" });
+    if (RESERVED_HEADERS.includes(lower) || lower.startsWith("zelto-")) {
+      fail("VALIDATION_FAILED", `Zelto sets ${name} itself`, { field: "headers" });
     }
     if (sealed.some((other) => other.name.toLowerCase() === lower)) {
       fail("VALIDATION_FAILED", `${name} is there twice`, { field: "headers" });
@@ -264,7 +264,7 @@ async function sealHeaders(
     if (!canSealSecrets()) {
       fail(
         "VALIDATION_FAILED",
-        "Header values are stored encrypted: set the TESSERA_ENCRYPTION_KEY deployment variable first",
+        "Header values are stored encrypted: set the ZELTO_ENCRYPTION_KEY deployment variable first",
         { field: "headers" },
       );
     }
@@ -717,7 +717,7 @@ export const forSending = internalQuery({
   handler: async (ctx, { deliveryId }) => {
     const delivery = await ctx.db.get(deliveryId);
     const webhook = delivery ? await ctx.db.get(delivery.webhookId) : null;
-    // `tessera listen` sessions forward their deliveries themselves.
+    // `zelto listen` sessions forward their deliveries themselves.
     if (!delivery || !webhook || webhook.listener) return null;
     return {
       body: delivery.body,
@@ -797,7 +797,7 @@ export const deliver = internalAction({
         ),
       ).catch(() => {
         throw new Error(
-          "a custom header couldn't be decrypted; TESSERA_ENCRYPTION_KEY changed, enter its value again",
+          "a custom header couldn't be decrypted; ZELTO_ENCRYPTION_KEY changed, enter its value again",
         );
       });
       // Through the SSRF guard (lib/remoteFetch.ts): redirects aren't followed, the answer
@@ -810,9 +810,9 @@ export const deliver = internalAction({
           headers: {
             ...Object.fromEntries(custom),
             "Content-Type": "application/json",
-            "User-Agent": "Tessera-Webhooks/1",
-            "Tessera-Event": delivery.event,
-            "Tessera-Delivery": deliveryId,
+            "User-Agent": "Zelto-Webhooks/1",
+            "Zelto-Event": delivery.event,
+            "Zelto-Delivery": deliveryId,
             [SIGNATURE_HEADER]: await signWebhook(delivery.secret, timestamp, delivery.body),
           },
           body: delivery.body,

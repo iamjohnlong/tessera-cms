@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
 import type { FunctionArgs } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -382,7 +382,7 @@ describe("search adapters", () => {
     expect(result.hits[0]).not.toHaveProperty("text");
   });
 
-  it("refuses private engine addresses unless TESSERA_REMOTE_ALLOW_PRIVATE is set", async () => {
+  it("refuses private engine addresses unless ZELTO_REMOTE_ALLOW_PRIVATE is set", async () => {
     stubFetch(() => ({ body: { taskUid: 1 } }));
     const local = searchEngine("meilisearch", {
       url: "http://localhost:7700",
@@ -390,7 +390,7 @@ describe("search adapters", () => {
       outbound: directOutbound,
     });
     await expect(local.index("posts").clear()).rejects.toThrow("local name");
-    vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+    vi.stubEnv("ZELTO_REMOTE_ALLOW_PRIVATE", "1");
     stubFetch((request) =>
       request.url.pathname.startsWith("/tasks/")
         ? { body: { status: "succeeded" } }
@@ -512,7 +512,7 @@ describe("search document mapping", () => {
   });
 
   it("names indexes from the pattern", () => {
-    expect(checkIndexPattern("tessera_{project}_{locale}")).toBeNull();
+    expect(checkIndexPattern("zelto_{project}_{locale}")).toBeNull();
     expect(checkIndexPattern("x_{tenant}")).toContain("{tenant}");
     expect(checkIndexPattern("a b")).toContain("letters");
     expect(
@@ -562,13 +562,13 @@ function fakeMeilisearch(options: { failNext?: () => boolean } = {}) {
   return { indexes, received };
 }
 
-const INDEX = "tessera_demo_main_en";
+const INDEX = "zelto_demo_main_en";
 
 type SyncSettings = Omit<FunctionArgs<typeof api.externalSearch.update>, "environmentId">;
 
 async function setupSync() {
   vi.useFakeTimers();
-  vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+  vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
   const t = newBackend();
   const project = await setupProject(t);
   const { owner, environmentId } = project;
@@ -596,7 +596,7 @@ async function setupSync() {
       url: "https://search.example.com",
       appId: null,
       apiKey: "admin-key",
-      indexPattern: "tessera_{project}_{environment}_{locale}",
+      indexPattern: "zelto_{project}_{environment}_{locale}",
       stages: ["PUBLISHED"],
       locales: ["en"],
       models: [{ modelId: postModel.id, fieldIds: ["fld_title", "fld_slug", "fld_body"] }],
@@ -742,7 +742,7 @@ describe("search sync", () => {
         configure({ models: [{ modelId: postModel.id, fieldIds: ["fld_title", "fld_nope"] }] }),
       ),
     ).toBe("VALIDATION_FAILED");
-    vi.stubEnv("TESSERA_REMOTE_ALLOW_PRIVATE", "1");
+    vi.stubEnv("ZELTO_REMOTE_ALLOW_PRIVATE", "1");
     fakeMeilisearch();
     await configure({ url: "http://localhost:7700" });
 

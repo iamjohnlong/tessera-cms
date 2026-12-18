@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category } from "#shared/tessera.gen";
+import type { Category } from "#shared/zelto.gen";
 
 const CATEGORIES = ["News", "Guides", "Releases"] as const satisfies readonly Category[];
 

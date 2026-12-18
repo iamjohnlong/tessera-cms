@@ -1,4 +1,4 @@
-import { focalPointV, MULTIPART_MAX_PARTS, multipartPartCount } from "@tessera-cms/core";
+import { focalPointV, MULTIPART_MAX_PARTS, multipartPartCount } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";

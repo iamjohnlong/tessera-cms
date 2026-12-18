@@ -1,4 +1,4 @@
-import { ITEM_ID_PATTERN } from "@tessera-cms/core";
+import { ITEM_ID_PATTERN } from "@zelto/core";
 import type { BundleAsset, BundleEntry } from "./bundle";
 import { isRecord, stringOf } from "./guards";
 import {
@@ -17,7 +17,7 @@ import { coerceScalar, jsonValue, Warnings } from "./values";
 /**
  * Sanity: a dataset export (`sanity dataset export`), as its `data.ndjson` and, from the
  * tarball, the asset files. The schema is inferred from the documents: every `_type` becomes a
- * model, named object types components, references, slugs, images and geopoints their Tessera
+ * model, named object types components, references, slugs, images and geopoints their Zelto
  * kinds, and Portable Text rich text. `drafts.<id>` documents are the drafts of `<id>`.
  * Internationalized arrays (`sanity-plugin-internationalized-array`: `[{ _key: "de", value }]`)
  * become localized fields wherever they are: inside an object or array item they're localized

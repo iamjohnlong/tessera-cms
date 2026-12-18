@@ -1,15 +1,15 @@
 import { createFileRoute, notFound } from "@tanstack/solid-router";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { clean } from "@zelto/visual-editing/stega";
 import { Show } from "solid-js";
 import { Blocks } from "~/components/Blocks";
 import { PAGE } from "~/lib/queries";
-import { createLive, localeChain, tesseraFor } from "~/lib/tessera";
+import { createLive, localeChain, zeltoFor } from "~/lib/zelto";
 
 /** Any published Page by slug, rendered from its blocks. */
 export const Route = createFileRoute("/$slug")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: async ({ params, deps }) => {
-    const data = await tesseraFor(deps.preview).request(PAGE, {
+    const data = await zeltoFor(deps.preview).request(PAGE, {
       slug: params.slug,
       locales: localeChain(deps.locale),
     });

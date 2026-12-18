@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { EVENTS } from "~/lib/queries";
-import { createLive, formatDate, type Locale, localeChain, tesseraFor } from "~/lib/tessera";
-import type { EventSummaryFragment } from "~/lib/tessera.gen";
+import { createLive, formatDate, type Locale, localeChain, zeltoFor } from "~/lib/zelto";
+import type { EventSummaryFragment } from "~/lib/zelto.gen";
 
 /** "Now", rounded to the hour so the live query's variables stay stable while the page is open. */
 const currentHour = () => {
@@ -14,7 +14,7 @@ const currentHour = () => {
 export const Route = createFileRoute("/events")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request(EVENTS, {
+    zeltoFor(deps.preview).request(EVENTS, {
       now: currentHour(),
       locales: localeChain(deps.locale),
     }),

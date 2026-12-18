@@ -55,7 +55,7 @@ export interface DocumentSource {
   kind: "call" | "file" | "tag";
 }
 
-/** TypeScript types of the built-in and Tessera scalars; `typegen.scalars` overrides them. */
+/** TypeScript types of the built-in and Zelto scalars; `typegen.scalars` overrides them. */
 export const DEFAULT_SCALARS: Readonly<Record<string, string>> = {
   ID: "string",
   String: "string",
@@ -427,7 +427,7 @@ export function addOperationTypes(
   const entries = [...calls].map(([text, name]) => `  ${literal(text)}: ${name},\n`).join("");
   // Typed overloads come first: the catch-all only matches text typegen hasn't seen.
   out.blocks.push(`/**
- * A GraphQL document, typed by its text when \`tessera typegen\` has seen it: write queries as
+ * A GraphQL document, typed by its text when \`zelto typegen\` has seen it: write queries as
  * \`graphql(\\\`query Posts { … }\\\`)\` and run typegen again after changing one.
  */
 ${overloads}export function graphql(source: string): TypedDocumentString<unknown, { [variable: string]: unknown }>;
@@ -442,7 +442,7 @@ const documents: { [source: string]: TypedDocumentString<unknown, never> } = {${
 /** The document class operations are typed with; it comes before the documents in the file. */
 export const TYPED_DOCUMENT_CLASS = `/**
  * A GraphQL document carrying its result and variables types (\`__apiType\`, as graphql-codegen's
- * TypedDocumentString). It's a String, so any GraphQL client can send it; \`@tessera-cms/client\`
+ * TypedDocumentString). It's a String, so any GraphQL client can send it; \`@zelto/client\`
  * infers \`request\`'s and \`subscribe\`'s data and variables from it.
  */
 export class TypedDocumentString<TResult, TVariables> extends String {

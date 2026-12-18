@@ -6,7 +6,7 @@ import {
   TranslationFileError,
   tokensToMachineXml,
   toPlaceholders,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { type Outbound, safeFetch } from "./remoteFetch";
 
 /**
@@ -307,7 +307,7 @@ export function googleConnector(apiKey: string): TranslationConnector {
 
 /**
  * A webhook connector: POSTs `{ type: "translation.request", sourceLocale, targetLocale,
- * segments: [{ id, text, xml }], doNotTranslate, terms }` signed with `Tessera-Signature`, and
+ * segments: [{ id, text, xml }], doNotTranslate, terms }` signed with `Zelto-Signature`, and
  * reads `{ translations: [{ id, text }] }` (or `xml`) back. `text` uses `{1}…{/1}` and `{2/}`
  * placeholders for the codes; `xml` uses `<pc id>` and `<ph id/>`.
  */
@@ -341,7 +341,7 @@ export function webhookConnector(
         const answer: unknown = await postJson(
           connector.url,
           {
-            headers: { "Tessera-Signature": await signWebhook(connector.secret, timestamp, body) },
+            headers: { "Zelto-Signature": await signWebhook(connector.secret, timestamp, body) },
             body,
           },
           connector.name,

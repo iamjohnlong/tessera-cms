@@ -105,9 +105,9 @@ describe("SigV4", () => {
     expect(
       objectUrl(
         { ...target, endpoint: "https://s3.eu-west-1.amazonaws.com", pathStyle: false },
-        "tessera/demo/main/manifest.json",
+        "zelto/demo/main/manifest.json",
       ),
-    ).toBe("https://exports.s3.eu-west-1.amazonaws.com/tessera/demo/main/manifest.json");
+    ).toBe("https://exports.s3.eu-west-1.amazonaws.com/zelto/demo/main/manifest.json");
     // URLs resolve dot segments: `../other` would reach (and be signed for) another bucket.
     const pathStyle = { ...target, endpoint: "http://localhost:9000", pathStyle: true };
     expect(() => objectUrl(pathStyle, "../other-bucket/x.json")).toThrow(/"\.\."/);

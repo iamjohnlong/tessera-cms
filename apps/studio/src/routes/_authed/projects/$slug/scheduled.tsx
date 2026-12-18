@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/solid/segmented-control";
+import { convexQuery } from "@zelto/convex-solid";
 import {
   Button,
   Card,
@@ -10,12 +15,7 @@ import {
   ListSkeleton,
   Page,
   PageHeader,
-} from "@tessera-cms/ui";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/solid/segmented-control";
+} from "@zelto/ui";
 import { For, Loading } from "solid-js";
 import { z } from "zod";
 import { AgendaList } from "~/components/publishing/Agenda";

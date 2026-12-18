@@ -9,7 +9,7 @@ import {
   richTextToPlainText,
   type SchemaSnapshot,
   searchableLocations,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { itemsOf } from "./itemPaths";
 import type {
   AttributeType,
@@ -219,7 +219,7 @@ export function indexLanguage(pattern: string, locale: string): string | null {
 export const searchDocumentId = (entryId: string, stage: string, locale: string) =>
   `${entryId}_${stage}_${locale}`;
 
-const TOKEN_MARK = "tessera-preview-token";
+const TOKEN_MARK = "zelto-preview-token";
 
 /**
  * The public URL of an entry from a preview URL template: filled in like a preview, with the

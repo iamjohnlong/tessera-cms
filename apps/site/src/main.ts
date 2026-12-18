@@ -5,7 +5,7 @@ import "./styles.css";
  * commands, the "three ways to model" tabs, and the mobile menu.
  */
 
-const THEME_KEY = "tessera:theme";
+const THEME_KEY = "zelto:theme";
 
 const themeButton = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
 themeButton?.addEventListener("click", () => {

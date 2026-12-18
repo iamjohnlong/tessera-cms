@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from "@tanstack/solid-router";
-import { Card, EmptyState, Icon, IconButton, type IconName } from "@tessera-cms/ui";
+import { Card, EmptyState, Icon, IconButton, type IconName } from "@zelto/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

@@ -1,5 +1,5 @@
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
-import { renderTemplate, templateVariables } from "@tessera-cms/core";
+import { renderTemplate, templateVariables } from "@zelto/core";
 import { components, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
@@ -131,7 +131,7 @@ async function prepare(ctx: ActionCtx, source: Doc<"remoteSources">): Promise<Pr
     } catch {
       throw new RemoteFetchError(
         "REMOTE_SECRET_UNAVAILABLE",
-        `The secret "${secret.name}" can't be opened: was TESSERA_ENCRYPTION_KEY changed? Set it again`,
+        `The secret "${secret.name}" can't be opened: was ZELTO_ENCRYPTION_KEY changed? Set it again`,
       );
     }
   }

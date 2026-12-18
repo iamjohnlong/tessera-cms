@@ -68,7 +68,7 @@ Turn on **Custom payload template** to send your own JSON instead of the standar
 
 ## Custom headers
 
-**Headers** adds request headers, e.g. `Authorization` for a receiver that wants a token. Values are stored encrypted (the deployment needs `TESSERA_ENCRYPTION_KEY`, see docs/SSO.md) and never shown again; leave a value empty to keep it. Tessera's own headers (`Content-Type`, `User-Agent`, `Tessera-*`, …) can't be replaced.
+**Headers** adds request headers, e.g. `Authorization` for a receiver that wants a token. Values are stored encrypted (the deployment needs `ZELTO_ENCRYPTION_KEY`, see docs/SSO.md) and never shown again; leave a value empty to keep it. Zelto's own headers (`Content-Type`, `User-Agent`, `Zelto-*`, …) can't be replaced.
 
 ## Requests
 
@@ -97,16 +97,16 @@ Each request is JSON:
 
 Headers:
 
-| Header              | Value                                   |
-| ------------------- | --------------------------------------- |
-| `Tessera-Event`     | the event type                          |
-| `Tessera-Delivery`  | the delivery's id                       |
-| `Tessera-Signature` | `t=<Unix seconds>,v1=<hex HMAC-SHA256>` |
-| `User-Agent`        | `Tessera-Webhooks/1`                    |
+| Header            | Value                                   |
+| ----------------- | --------------------------------------- |
+| `Zelto-Event`     | the event type                          |
+| `Zelto-Delivery`  | the delivery's id                       |
+| `Zelto-Signature` | `t=<Unix seconds>,v1=<hex HMAC-SHA256>` |
+| `User-Agent`      | `Zelto-Webhooks/1`                      |
 
 ## Cache tags
 
-Entry, variant and asset events carry `cacheTags`: the same keys Tessera's own CDN purge sends for the change, and the keys cacheable reads list in `Surrogate-Key`. A frontend that keeps reads in its own cache tags each copy with the keys of its response, and drops the keys an event names:
+Entry, variant and asset events carry `cacheTags`: the same keys Zelto's own CDN purge sends for the change, and the keys cacheable reads list in `Surrogate-Key`. A frontend that keeps reads in its own cache tags each copy with the keys of its response, and drops the keys an event names:
 
 | Event                                                                  | `cacheTags`                                                     |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -120,13 +120,13 @@ Entry, variant and asset events carry `cacheTags`: the same keys Tessera's own C
 - **Include entry data** doesn't affect them: they're on every such event, with or without `data`.
 - Payload templates read them as `{{ cacheTags }}` (an array; `{{ cacheTags | join: "," }}` for text), and **Preview** shows them for the sample event.
 
-`createHttpClient` of `@tessera-cms/client` returns a read's keys as `cacheTags` ([Content API](./CONTENT-API.md#http-client)). In Next.js that is all of it; the [Next.js starter](../examples/starter-next) does exactly this:
+`createHttpClient` of `@zelto/client` returns a read's keys as `cacheTags` ([Content API](./CONTENT-API.md#http-client)). In Next.js that is all of it; the [Next.js starter](../examples/starter-next) does exactly this:
 
 ```ts
 // Reading: cache the read under the keys of the content it read.
 async function read(query: string, variables: Record<string, unknown>) {
   "use cache";
-  const { data, cacheTags } = await tessera.query(query, variables);
+  const { data, cacheTags } = await zelto.query(query, variables);
   cacheTag(...cacheTags);
   return data;
 }
@@ -134,7 +134,7 @@ async function read(query: string, variables: Record<string, unknown>) {
 // app/api/revalidate/route.ts: the webhook's receiver.
 export async function POST(request: Request) {
   const body = await request.text();
-  const secret = process.env.TESSERA_WEBHOOK_SECRET ?? "";
+  const secret = process.env.ZELTO_WEBHOOK_SECRET ?? "";
   if (!(await verifyWebhook({ secret, body, headers: request.headers }))) {
     return new Response("Bad signature", { status: 401 });
   }
@@ -145,16 +145,16 @@ export async function POST(request: Request) {
 
 ## Verifying requests
 
-Every webhook has a signing secret (`whsec_…`), shown under **Edit**, where it can also be rotated. The signature is the HMAC-SHA256 of `"<t>.<raw body>"` with the secret. Check it against the body exactly as it arrived, and reject old timestamps so captured requests can't be replayed. `@tessera-cms/client` does both:
+Every webhook has a signing secret (`whsec_…`), shown under **Edit**, where it can also be rotated. The signature is the HMAC-SHA256 of `"<t>.<raw body>"` with the secret. Check it against the body exactly as it arrived, and reject old timestamps so captured requests can't be replayed. `@zelto/client` does both:
 
 ```ts
-import { verifyWebhook } from "@tessera-cms/client";
+import { verifyWebhook } from "@zelto/client";
 
 export async function POST(request: Request) {
   const body = await request.text();
   const genuine = await verifyWebhook({
-    secret: process.env.TESSERA_WEBHOOK_SECRET ?? "",
-    headers: request.headers, // or signature: request.headers.get("Tessera-Signature")
+    secret: process.env.ZELTO_WEBHOOK_SECRET ?? "",
+    headers: request.headers, // or signature: request.headers.get("Zelto-Signature")
     body,
     // toleranceSeconds: 300 (the default)
   });
@@ -173,13 +173,13 @@ A delivery succeeds when the receiver answers with a 2xx status within 10 second
 
 Events are queued in the same transaction as the change, so a webhook fires only for changes that were saved. Deliveries can arrive out of order when retries are involved; compare `createdAt` if order matters.
 
-## Local development: `tessera listen`
+## Local development: `zelto listen`
 
-Receivers on your machine can't be reached from a cloud deployment. `tessera listen` (packages/cli) brings the events to them, with no public tunnel:
+Receivers on your machine can't be reached from a cloud deployment. `zelto listen` (packages/cli) brings the events to them, with no public tunnel:
 
 ```sh
-TESSERA_URL=https://<deployment>.convex.site TESSERA_TOKEN=tsr_… \
-  tessera listen --forward http://localhost:3001/api/webhook [--events entry.publish,entry.unpublish] [--models Post] [--webhook "Rebuild website"]
+ZELTO_URL=https://<deployment>.convex.site ZELTO_TOKEN=zlt_… \
+  zelto listen --forward http://localhost:3001/api/webhook [--events entry.publish,entry.unpublish] [--models Post] [--webhook "Rebuild website"]
 ```
 
 It starts a session (a webhook marked **CLI listener** in the Studio) for the token's environment, prints the session's signing secret, subscribes to its deliveries over the deployment's WebSocket and POSTs each one, signed like a real delivery, to `--forward`. Every forward shows in the session's delivery log, where **Redeliver** sends it again. `--webhook` copies an existing webhook's filters and payload template so you can try them locally. The token needs `settings:write`. The session ends with Ctrl+C, or 90 seconds after the CLI stops (it beats every 30 seconds). If the deployment's own URL isn't reachable from your machine, pass `--convex-url`.

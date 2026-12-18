@@ -1,7 +1,7 @@
 <script lang="ts">
 /**
  * A page's modular content: one section per block, by component type. In preview mode each
- * block is marked (`data-tessera-block`), so the visual editing overlay can add, move and
+ * block is marked (`data-zelto-block`), so the visual editing overlay can add, move and
  * remove blocks from the page.
  */
 

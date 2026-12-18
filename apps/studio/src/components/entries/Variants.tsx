@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { type FieldDef, isDeepEqual, type ModelDef, variantFields } from "@tessera-cms/core";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { type FieldDef, isDeepEqual, type ModelDef, variantFields } from "@zelto/core";
 import {
   Badge,
   Button,
@@ -11,10 +14,7 @@ import {
   MultiSelectField,
   StatusBadge,
   TextField,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { type Confirmation, ConfirmDialog } from "~/components/settings/parts";

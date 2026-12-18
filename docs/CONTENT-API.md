@@ -5,14 +5,14 @@ Every environment serves its content over GraphQL. The schema is generated from 
 ## Endpoint and tokens
 
 - **Endpoint:** `POST {CONVEX_SITE_URL}/graphql` (the Studio shows the full URL under **Settings → API tokens**). `GET` with `query`, `variables` and `operationName` URL parameters works too.
-- **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer tsr_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately. A token can also follow a custom role's [content rules and field access](./PERMISSIONS.md): entries it can't read are left out of results (so a page can come back short), and hidden fields are `null` in GraphQL and absent from REST.
+- **Token:** create one under **Settings → API tokens** and send it as `Authorization: Bearer zlt_…`. A token belongs to one environment, reads the stages it's given, and can create, update, delete or publish content when it has those permissions. The secret is shown once; the Studio keeps only its first characters. Revoking a token takes effect immediately. A token can also follow a custom role's [content rules and field access](./PERMISSIONS.md): entries it can't read are left out of results (so a page can come back short), and hidden fields are `null` in GraphQL and absent from REST.
 - **IP allowlist:** a token can be limited to IPv4/IPv6 addresses and CIDR ranges (**⋯ → Restrict IP addresses…**). Requests from elsewhere answer 403 `IP_NOT_ALLOWED`, and such a token can't run live queries. See [MANAGEMENT-API.md](./MANAGEMENT-API.md#ip-allowlists) for which client address counts behind proxies. Tokens are also created, listed and revoked over the [Management API](./MANAGEMENT-API.md).
 - **Aliases:** a token can follow an environment alias such as `production` instead of one environment; it then reads whatever environment the alias points at, also after a promotion or roll back. See [Environments](./ENVIRONMENTS.md#aliases-and-promotion).
 - **CORS:** any origin may call the API; it never uses cookies.
 
 ```bash
 curl "$CONVEX_SITE_URL/graphql" \
-  -H "Authorization: Bearer $TESSERA_TOKEN" \
+  -H "Authorization: Bearer $ZELTO_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"query":"{ posts(first: 5, orderBy: publishedOn_DESC) { id title slug } }"}'
 ```
@@ -26,7 +26,7 @@ curl "$CONVEX_SITE_URL/graphql?project=demo&environment=main" \
   -H "Content-Type: application/json" \
   -d '{"query":"{ posts(first: 5) { title slug } }"}'
 curl "$CONVEX_SITE_URL/rest/v1/posts?project=demo"
-# or: -H "X-Tessera-Project: demo" -H "X-Tessera-Environment: main"
+# or: -H "X-Zelto-Project: demo" -H "X-Zelto-Environment: main"
 ```
 
 Such a request is read-only. Its GraphQL schema and OpenAPI document contain only the public models: other models, references to them, the asset library queries and mutations aren't there. A stage that isn't public for a model answers `FORBIDDEN`, a model that isn't public is unknown (REST: `NOT_FOUND`), REST `populate` leaves references to non-public entries as ids, and mutations or REST writes answer `UNAUTHENTICATED` (401). With nothing public, every tokenless request answers 401 as before. Changes are recorded in the audit log.
@@ -35,18 +35,18 @@ Such a request is read-only. Its GraphQL schema and OpenAPI document contain onl
 
 Every GraphQL, REST and MCP request counts against a rate limit: its token's, or for public requests its client IP's (`CF-Connecting-IP`, `X-Real-IP`, or the last `X-Forwarded-For` entry, which the proxy in front of the deployment adds). Past the limit the API answers HTTP **429** with a `Retry-After` header (seconds) and the code `RATE_LIMITED`. GraphQL requests also have a size cap (HTTP 413, `REQUEST_TOO_LARGE`) and a nesting cap (HTTP 400, `QUERY_TOO_DEEP`; introspection fields don't count). Each limit is an environment variable of the Convex deployment (`npx convex env set NAME value`), read on every request:
 
-| Variable                    | Default  | Meaning                                                                                                         |
-| --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `TESSERA_RATE_LIMIT_TOKEN`  | `600`    | Requests per minute per API token (a token bucket: up to a minute's worth at once). `0` turns it off.           |
-| `TESSERA_RATE_LIMIT_PUBLIC` | `120`    | Requests per minute per client IP without a token. `0` turns it off.                                            |
-| `TESSERA_MAX_REQUEST_BYTES` | `100000` | The largest GraphQL request: the POST body, or the GET URL. `0` turns it off.                                   |
-| `TESSERA_GRAPHQL_MAX_DEPTH` | `10`     | How deeply a query may nest fields (`posts { author { name } }` is 3), through fragments too. `0` turns it off. |
+| Variable                  | Default  | Meaning                                                                                                         |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `ZELTO_RATE_LIMIT_TOKEN`  | `600`    | Requests per minute per API token (a token bucket: up to a minute's worth at once). `0` turns it off.           |
+| `ZELTO_RATE_LIMIT_PUBLIC` | `120`    | Requests per minute per client IP without a token. `0` turns it off.                                            |
+| `ZELTO_MAX_REQUEST_BYTES` | `100000` | The largest GraphQL request: the POST body, or the GET URL. `0` turns it off.                                   |
+| `ZELTO_GRAPHQL_MAX_DEPTH` | `10`     | How deeply a query may nest fields (`posts { author { name } }` is 3), through fragments too. `0` turns it off. |
 
 Sign-in attempts are limited per user by Convex Auth's password component (5 attempts, then one a minute); the Studio shows `RATE_LIMITED` with the wait.
 
 ## Caching
 
-`GET` reads are cacheable: published, tokenless reads carry `Cache-Control: public, s-maxage=…`, a strong `ETag` (send it back as `If-None-Match` for a `304`), and surrogate keys (`Surrogate-Key`, `Cache-Tag`) that Tessera purges when the content changes. Drafts, previews, mutations and `POST` requests are never cached. See [CACHING.md](./CACHING.md) for the rules, the keys and the optional edge Worker.
+`GET` reads are cacheable: published, tokenless reads carry `Cache-Control: public, s-maxage=…`, a strong `ETag` (send it back as `If-None-Match` for a `304`), and surrogate keys (`Surrogate-Key`, `Cache-Tag`) that Zelto purges when the content changes. Drafts, previews, mutations and `POST` requests are never cached. See [CACHING.md](./CACHING.md) for the rules, the keys and the optional edge Worker.
 
 ## Queries
 
@@ -62,7 +62,7 @@ A singleton `Settings` gets one field, `settings(stage, locales, release)`.
 
 - **`release`** reads the stage as it will be once that release runs (the [release perspective](./PUBLISHING.md#release-perspective)): its publishes read from the draft, its unpublishes are hidden. It needs a token that can read `DRAFT`.
 - **`stage`** defaults to the token's default stage: `DRAFT` for preview tokens, `PUBLISHED` otherwise. The token must be allowed to read the stage. The `Stage` enum lists every stage of the environment, custom stages like `QA` included (see [Stages](./PUBLISHING.md#stages)).
-- **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. Without it, the `Tessera-Locales` request header's chain is read (`Tessera-Locales: de, en`), else the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`); the header takes either form, and an unknown code there answers 400 `BAD_REQUEST`.
+- **`locales`** is the fallback chain, e.g. `locales: [de, en]`; a localized field takes its value from the first locale that has one. Without it, the `Zelto-Locales` request header's chain is read (`Zelto-Locales: de, en`), else the environment's default locale and its fallbacks. Locale codes with `-` are written with `_` (`pt_BR`); the header takes either form, and an unknown code there answers 400 `BAD_REQUEST`.
 - **`first`** defaults to 25 and is capped at 100; `skip + first` can't exceed 1,000. **`last`** takes the last entries instead (not together with `first`), and **`after`** / **`before`** take cursors (see [Pagination](#pagination-and-connections)).
 - **`orderBy`** takes `createdAt`, `updatedAt`, `publishedAt` or any filterable field, with `_ASC` or `_DESC`. The default is `updatedAt_DESC`, or with a [`_search`](#filters) filter the best matches first.
 - **`segments`** (once a model has [variants](./VARIANTS.md)) is the reader's segments by API ID, most specific first: entries with a published variant for one of them show its values. Entries of models with variants also have `variant` (the variant shown) and `variants(segments:)`.
@@ -183,7 +183,7 @@ REST returns the same items as `{ "id", "component", "data" }`, and writes take 
 - **Assets** (Embed assets, with allowed file types and asset rules): `{ "type": "assetEmbed", "attrs": { "assetId", "alt", "caption" } }`; the field's `assets` lists them (`url(transform:)`, `srcSet`). `html` renders a `<figure>` with an `<img>` (alt text, `srcset` when images are resized, size, lazy loading) and the caption; `markdown` an image. Files held back for their location check are left out.
 - **Components** (Embeddable components), a block or inline: `{ "type": "componentEmbed" | "inlineComponentEmbed", "attrs": { "id", "component", "data" } }` with the component's apiId and its fields by apiId; the field's `components` returns them typed, in document order. `html` (and `markdown`) render `<div data-component="Callout" data-id="cmp_…" data-props="{…}"></div>` (`<span>` inline) for a script or framework to hydrate.
 
-Render embeds your way with `richTextToHtml(json, { renderEmbed, assets, renderAsset, renderComponent })` or the React and Solid `RichText` components of `@tessera-cms/client`. REST `populate` expands embeds in place: `attrs.entry`, `attrs.asset`, and components' `data`.
+Render embeds your way with `richTextToHtml(json, { renderEmbed, assets, renderAsset, renderComponent })` or the React and Solid `RichText` components of `@zelto/client`. REST `populate` expands embeds in place: `attrs.entry`, `attrs.asset`, and components' `data`.
 
 ## Assets
 
@@ -227,11 +227,11 @@ Files live in each environment's asset library (**Assets** in the Studio): uploa
 
 `Asset` has `id`, `fileName`, `mimeType`, `kind` (`IMAGE`, `VIDEO`, `AUDIO`, `DOCUMENT`, `OTHER`), `size` (bytes), `width`, `height`, `alt` and `title` (in the first requested locale that has one), `lqip`, `dominantColor`, `focalPoint`, `createdAt`, `folder` (the library folder's path, like `Marketing/Banners`; null in the root), `tags`, `private` and `url`.
 
-**Asset URLs.** `url` is the asset's stable URL, `{CONVEX_SITE_URL}/assets/{id}/{fileName}`: it redirects to the current file, so it keeps working when the file is replaced (cacheable for 5 minutes, `Surrogate-Key: a:{id}`). For a **private** asset (`private: true`), token reads get a signed URL instead, `{CONVEX_SITE_URL}/assets/signed/{id}/{fileName}?exp=…&sig=…`, valid for 15 minutes (`TESSERA_ASSET_URL_TTL_SECONDS`); transforms of private images are signed the same way. Tokenless reads never see private assets: their asset fields are `null`, and REST `populate` gives `null`.
+**Asset URLs.** `url` is the asset's stable URL, `{CONVEX_SITE_URL}/assets/{id}/{fileName}`: it redirects to the current file, so it keeps working when the file is replaced (cacheable for 5 minutes, `Surrogate-Key: a:{id}`). For a **private** asset (`private: true`), token reads get a signed URL instead, `{CONVEX_SITE_URL}/assets/signed/{id}/{fileName}?exp=…&sig=…`, valid for 15 minutes (`ZELTO_ASSET_URL_TTL_SECONDS`); transforms of private images are signed the same way. Tokenless reads never see private assets: their asset fields are `null`, and REST `populate` gives `null`.
 
 **Asset filters.** `assets(where: …)` takes `folder` (a folder path; `""` for files outside folders) and `tags_contains_some` (assets with any of the tags), together with `kind`, `first` and `skip`. REST `populate` adds `folder`, `tags` and `private` to expanded assets.
 
-**Image transforms.** `url(transform: { width, height, fit, format, quality, dpr, blur })` returns a signed [imgproxy](https://imgproxy.net) URL: `fit` is `COVER` (crop to fill, around the focal point; the default), `CONTAIN` or `STRETCH`; `format` is `WEBP`, `AVIF`, `JPG` or `PNG`. Tessera doesn't process images itself. Run imgproxy with a key and salt and set them on the Convex deployment:
+**Image transforms.** `url(transform: { width, height, fit, format, quality, dpr, blur })` returns a signed [imgproxy](https://imgproxy.net) URL: `fit` is `COVER` (crop to fill, around the focal point; the default), `CONTAIN` or `STRETCH`; `format` is `WEBP`, `AVIF`, `JPG` or `PNG`. Zelto doesn't process images itself. Run imgproxy with a key and salt and set them on the Convex deployment:
 
 ```bash
 docker run -p 8080:8080 -e IMGPROXY_KEY=$KEY -e IMGPROXY_SALT=$SALT ghcr.io/imgproxy/imgproxy
@@ -356,7 +356,7 @@ The same content, permissions and validation, as plain JSON over `{CONVEX_SITE_U
 | `GET /openapi.json`                                                | an OpenAPI 3.1 document of the environment, generated from its schema                                                          |
 | `GET /search?q=…`                                                  | searches the environment's [external search engine](./SEARCH.md#search-proxy), when one is set up                              |
 
-Reads take `stage`, `locale` (a comma-separated fallback chain; without it the `Tessera-Locales` header's), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. Once a model has [variants](./VARIANTS.md#rest), reads also take `segments` (the matching variant's values in `fields`, plus `variant`) and `variants` (the entries' variants, `*` for all). An entry looks like this:
+Reads take `stage`, `locale` (a comma-separated fallback chain; without it the `Zelto-Locales` header's), `select` (comma-separated field apiIds) and `populate` (0–2: how many levels of references and assets to expand into entries and asset objects with a `url`; taxonomy term ids become `{ id, apiId, name, path }`). Writes take `locale` for localized fields. Entries of a hierarchical model carry `hierarchy: { parent, ancestors, path }`. Once a model has [variants](./VARIANTS.md#rest), reads also take `segments` (the matching variant's values in `fields`, plus `variant`) and `variants` (the entries' variants, `*` for all). An entry looks like this:
 
 ```json
 {
@@ -379,17 +379,17 @@ The body of `POST`, `PATCH` and `PUT` is the fields themselves, keyed by apiId, 
 
 ```bash
 curl -X PATCH "$CONVEX_SITE_URL/rest/v1/posts/j97…?locale=en" \
-  -H "Authorization: Bearer $TESSERA_TOKEN" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $ZELTO_TOKEN" -H "Content-Type: application/json" \
   -d '{ "title": "Hello", "author": "j98…" }'
 ```
 
 `PATCH /posts/{id}` and a singleton's `PUT` change only the fields sent; fields left out keep their values. A component field that is sent replaces all its items. Items sent without an `id` are new items with new `cmp_…` ids, so sending items without ids drops the old ones, their identity, and any translations attached to them. To change items in place, read the draft, change the values, and send the items back with their `id`s:
 
 ```ts
-// With @tessera-cms/management's content namespace (a plain fetch works the same way).
-const draft = await tessera.content.get("siteSettings", { stage: "DRAFT", locale: "en" });
+// With @zelto/management's content namespace (a plain fetch works the same way).
+const draft = await zelto.content.get("siteSettings", { stage: "DRAFT", locale: "en" });
 const roles = draft.fields.roles.map((role) => ({ ...role, title: role.title.trim() })); // ids kept
-await tessera.content.upsert("siteSettings", { roles }, { locale: "en" }); // same ids: same items
+await zelto.content.upsert("siteSettings", { roles }, { locale: "en" }); // same ids: same items
 ```
 
 Publishing answers the entry in the target stage and `"unchanged"`: `true` when the stage already held exactly the draft's content (its shared fields and each published locale), in which case nothing is written, no version or revision is made and no `entry.publish` webhook fires. A changed draft, a locale not yet in the stage, or a first publish answers `false`.
@@ -402,7 +402,7 @@ Lists add `"meta": { "first": 25, "skip": 0, "pageInfo": { "hasNextPage", "hasPr
 
 ```bash
 curl "$CONVEX_SITE_URL/rest/v1/posts?populate=1&where=%7B%22title_starts_with%22%3A%22H%22%7D" \
-  -H "Authorization: Bearer $TESSERA_TOKEN"
+  -H "Authorization: Bearer $ZELTO_TOKEN"
 ```
 
 ## Two-way references
@@ -470,7 +470,7 @@ A list takes the owning model's `where`, `orderBy`, `first`, `skip`, `after`, `b
   posts(where: { title_contains_i: "launch", tags_contains_some: ["news"], tags_length_lt: 4 }) {
     title
   }
-  seo: pages(where: { seo: { metaTitle_starts_with_i: "tessera", noIndex: false } }) {
+  seo: pages(where: { seo: { metaTitle_starts_with_i: "zelto", noIndex: false } }) {
     title
   }
   heroes: pages(where: { blocks_some: { Hero: { heading_contains_i: "spring" } } }) {
@@ -486,7 +486,7 @@ A list takes the owning model's `where`, `orderBy`, `first`, `skip`, `after`, `b
 ```
 
 ```bash
-curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKEN" \
+curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $ZELTO_TOKEN" \
   --data-urlencode 'where={"_search":"spring","blocks_some":{"Hero":{"heading_contains_i":"sale"}}}'
 ```
 
@@ -541,39 +541,39 @@ curl -G "$CONVEX_SITE_URL/rest/v1/pages" -H "Authorization: Bearer $TESSERA_TOKE
 
 ## JavaScript client and live queries
 
-`@tessera-cms/client` sends the same requests over the deployment's Convex connection, and can keep a query live: the callback runs again whenever the content the query read changes.
+`@zelto/client` sends the same requests over the deployment's Convex connection, and can keep a query live: the callback runs again whenever the content the query read changes.
 
 ```ts
-import { createClient, richTextToHtml } from "@tessera-cms/client";
+import { createClient, richTextToHtml } from "@zelto/client";
 
-const tessera = createClient({ url: "https://happy-otter-123.convex.cloud", token });
+const zelto = createClient({ url: "https://happy-otter-123.convex.cloud", token });
 
-const { posts } = await tessera.request<{ posts: { title: string }[] }>(
+const { posts } = await zelto.request<{ posts: { title: string }[] }>(
   "query ($locales: [Locale!]) { posts(first: 5, locales: $locales) { title } }",
   { locales: ["de", "en"] },
 );
 
-const subscription = tessera.subscribe("{ posts { title } }", undefined, (data) => render(data));
+const subscription = zelto.subscribe("{ posts { title } }", undefined, (data) => render(data));
 subscription.unsubscribe();
 ```
 
-Errors reject (or reach `onError`) as a `TesseraError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@tessera-cms/client/react`, `@tessera-cms/client/solid` and `@tessera-cms/client/vue` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
+Errors reject (or reach `onError`) as a `ZeltoError` with the GraphQL `errors` and a `code`. `richTextToHtml`, `richTextToMarkdown` and `richTextToPlainText` render a rich text field's `json`; the HTML escapes text and keeps only http(s), mailto and relative links. Pass `renderEmbed` to draw embedded entries from `references` (escape what you output with `escapeHtml`), `assets` for embedded assets, and `renderComponent` for embedded components. `@zelto/client/react`, `@zelto/client/solid` and `@zelto/client/vue` export a `RichText` component that takes the field as queried and overrides any node, mark or embed ([Rich text](./RICH-TEXT.md#rendering-on-a-site)).
 
 ### HTTP client
 
 `createHttpClient` sends queries to the GraphQL endpoint with `fetch`, as cacheable `GET` requests, and [mutations](#mutations) as `POST` requests. Use it where pages render on a server: it opens no WebSocket, a framework's `fetch` options pass through, and each read comes with its [surrogate keys](./CACHING.md#surrogate-keys). It is also the client that writes: the live client runs Convex queries, which answer a mutation with `BAD_REQUEST`.
 
 ```ts
-import { createHttpClient } from "@tessera-cms/client";
+import { createHttpClient } from "@zelto/client";
 
-const tessera = createHttpClient({
+const zelto = createHttpClient({
   url: "https://happy-otter-123.convex.site", // the HTTP actions URL
   token, // or { project: "demo" } for public reads
   fetchOptions: { next: { revalidate: 60 } }, // passed to every fetch; any framework's options
 });
 
-const data = await tessera.request(HOME, { locales: ["de", "en"] });
-const { data, cacheTags, maxAge, etag } = await tessera.query(
+const data = await zelto.request(HOME, { locales: ["de", "en"] });
+const { data, cacheTags, maxAge, etag } = await zelto.query(
   HOME,
   { locales: ["en"] },
   {
@@ -589,7 +589,7 @@ const { data, cacheTags, maxAge, etag } = await tessera.query(
 
 The [framework starters](./STARTERS.md) read this way.
 
-**Typed queries.** [`tessera typegen`](./TYPEGEN.md) checks your queries against the schema and generates their types: write them with the generated `graphql()` and `request`/`subscribe` infer the data and check the variables (`await tessera.request(POST, { slug })`). For the REST API, `createRestClient<RestCollections>({ url, token })` reads collections with `list(collection, options)` and `get(collection, id?)`, typed by the generated content types.
+**Typed queries.** [`zelto typegen`](./TYPEGEN.md) checks your queries against the schema and generates their types: write them with the generated `graphql()` and `request`/`subscribe` infer the data and check the variables (`await zelto.request(POST, { slug })`). For the REST API, `createRestClient<RestCollections>({ url, token })` reads collections with `list(collection, options)` and `get(collection, id?)`, typed by the generated content types.
 
 [`examples/starter`](../examples/starter) is a TanStack Start site built this way, with typed queries.
 
@@ -598,9 +598,9 @@ The [framework starters](./STARTERS.md) read this way.
 Every content change of an environment is recorded in order: entries created, their drafts updated, published, unpublished, deleted (moved to the trash), restored and purged, and assets uploaded, changed and deleted. A static build, search indexer or warehouse reads what changed since its last run instead of everything.
 
 ```bash
-curl "$CONVEX_SITE_URL/rest/v1/changes?limit=100" -H "Authorization: Bearer $TESSERA_TOKEN"
+curl "$CONVEX_SITE_URL/rest/v1/changes?limit=100" -H "Authorization: Bearer $ZELTO_TOKEN"
 # then, with the cursor it returned:
-curl "$CONVEX_SITE_URL/rest/v1/changes?since=$CURSOR" -H "Authorization: Bearer $TESSERA_TOKEN"
+curl "$CONVEX_SITE_URL/rest/v1/changes?since=$CURSOR" -H "Authorization: Bearer $ZELTO_TOKEN"
 ```
 
 ```json
@@ -626,16 +626,16 @@ curl "$CONVEX_SITE_URL/rest/v1/changes?since=$CURSOR" -H "Authorization: Bearer 
 - **Paging.** `limit` is 100 by default and at most 500. Pass the response's `cursor` as `since` next time; without `since`, the feed starts at the oldest change kept. `hasMore` says more changes are waiting already. Store the cursor after you've handled a page, and a crash only repeats work.
 - **What a token sees.** Only changes in the stages it reads: a PUBLISHED-only token sees publishes, unpublishes and deletes of published entries, not draft edits. A token following a custom role's [content rules](./PERMISSIONS.md) doesn't see entries the rules hide, judged on the entry's content in that stage (for an unpublish or delete, on what's left: the trashed copy or the draft; for a purge, only rules without conditions). Left-out changes still move the cursor, so a page can come back short, even empty, with `hasMore: true`. Requests without a token can't read the feed.
 - **Ordering.** Changes are numbered per environment in the order their writes committed, with no gaps: every change takes the next number from one counter row in the same transaction as the write. Convex runs writes serializably, so two writes that take a number at once conflict and one of them retries; a reader at number N has therefore seen every change before N. The cost is that content writes in one environment serialize on that row, so an environment's write throughput is bounded by how fast single-row commits go (hundreds per second), however many writers there are.
-- **Retention.** Changes are kept for 30 days (the `TESSERA_CHANGES_RETENTION_DAYS` deployment variable changes it) and purged hourly. A cursor older than that answers `CURSOR_EXPIRED` (HTTP 410): sync everything again, then read on from the cursor of a request without `since`. A cursor is tied to its environment, so after an alias is promoted to another environment an alias-scoped token's old cursor answers `CURSOR_EXPIRED` too.
+- **Retention.** Changes are kept for 30 days (the `ZELTO_CHANGES_RETENTION_DAYS` deployment variable changes it) and purged hourly. A cursor older than that answers `CURSOR_EXPIRED` (HTTP 410): sync everything again, then read on from the cursor of a request without `since`. A cursor is tied to its environment, so after an alias is promoted to another environment an alias-scoped token's old cursor answers `CURSOR_EXPIRED` too.
 - **GraphQL** has the same feed as `changes(since: String, first: Int)`, returning `{ changes { cursor type action id model stages locales at } cursor hasMore }` (tokens and the playground; not public requests). As a live query it updates when changes arrive.
-- **JavaScript:** `@tessera-cms/client` reads it as an async iterator.
+- **JavaScript:** `@zelto/client` reads it as an async iterator.
 
 ```ts
-for await (const change of tessera.changes({ since: savedCursor })) {
+for await (const change of zelto.changes({ since: savedCursor })) {
   await reindex(change);
   savedCursor = change.cursor;
 }
-// Keep listening: tessera.changes({ since, follow: true, pollIntervalMs: 5000, signal })
+// Keep listening: zelto.changes({ since, follow: true, pollIntervalMs: 5000, signal })
 ```
 
 A change to one of an entry's [variants](./VARIANTS.md#caching-and-the-change-feed) is a change of the entry with `variant` set to the variant's id (also in GraphQL's `ContentChange.variant`); other changes don't have the key.
@@ -646,12 +646,12 @@ Schema changes aren't in the feed, and neither is content that a schema change d
 
 Register the queries a frontend sends, and it can send just their id: the SHA-256 of the query's exact text, as 64 lowercase hex characters. URLs stay short and cacheable, and with **lockdown** nothing else runs.
 
-- **Register** them under **Settings → Persisted queries** (_Change settings_), with `tessera queries push ./queries/*.graphql`, or with the management API: `POST /management/v1/persisted-queries` with `{ "queries": [{ "query": "…", "name"?: "…", "hash"?: "…" }], "prune"?: true }` and a token with _Change settings_. A `hash` that doesn't match its query answers `HASH_MISMATCH`; registering a query again only renames it; `prune` deletes the environment's other queries. `GET /management/v1/persisted-queries` lists them.
+- **Register** them under **Settings → Persisted queries** (_Change settings_), with `zelto queries push ./queries/*.graphql`, or with the management API: `POST /management/v1/persisted-queries` with `{ "queries": [{ "query": "…", "name"?: "…", "hash"?: "…" }], "prune"?: true }` and a token with _Change settings_. A `hash` that doesn't match its query answers `HASH_MISMATCH`; registering a query again only renames it; `prune` deletes the environment's other queries. `GET /management/v1/persisted-queries` lists them.
 - **Run** one with `GET /graphql?id=<sha256>&variables=…` (or `id` in a POST body), or Apollo's persisted-query extension: `extensions: { persistedQuery: { version: 1, sha256Hash } }`, as JSON in a GET's `extensions` parameter or in a POST body. An id nobody registered answers `PERSISTED_QUERY_NOT_FOUND` (HTTP 404, message `PersistedQueryNotFound`, which Apollo's link answers by resending the full query). Sent along with a query, the id must be that query's hash, else `PERSISTED_QUERY_HASH_MISMATCH` (400).
 - **Lockdown** (a switch per environment, under Settings → Persisted queries) lets API tokens and public requests run only registered queries, queries and mutations alike: sent by id, or as the exact registered text. Anything else answers `PERSISTED_QUERY_REQUIRED` (HTTP 403). The Studio's playground isn't affected while it runs as you (as a token or as the public it is, like any other client), and neither are the REST API, the MCP server and the change feed. Turning it on or off is recorded in the audit log.
 
 ```bash
-curl "$CONVEX_SITE_URL/graphql?id=42d021f1…397a" -H "Authorization: Bearer $TESSERA_TOKEN"
+curl "$CONVEX_SITE_URL/graphql?id=42d021f1…397a" -H "Authorization: Bearer $ZELTO_TOKEN"
 ```
 
 ## Schema downloads and llms.txt
@@ -663,7 +663,7 @@ For tools and AI agents, each environment describes its own API, as the caller s
 - `GET /llms.txt`: a Markdown guide for language models: how to authenticate, the endpoints, stages and locales, every model with its fields and types, an example GraphQL query and REST call per model, enumerations and error codes.
 
 ```bash
-curl "$CONVEX_SITE_URL/llms.txt" -H "Authorization: Bearer $TESSERA_TOKEN"
+curl "$CONVEX_SITE_URL/llms.txt" -H "Authorization: Bearer $ZELTO_TOKEN"
 curl "$CONVEX_SITE_URL/graphql/schema.graphql?project=demo&environment=main"
 ```
 
@@ -696,9 +696,9 @@ Preview tokens don't appear under API tokens. Expired ones are deleted every hou
 - **API token**: over HTTP, exactly as a client would. Paste a token (it stays in the tab's memory), or create a **temporary token** on the spot: choose a scope (read published content, read every stage, read and write content, or everything you can do, for the Management API) and an expiry from 15 minutes to 24 hours. Creating one takes _Change settings_, like every token, and it never holds more than your own role does. It's an ordinary API token: listed and revocable under Settings → API tokens, recorded in the audit log, and deleted once expired. Existing tokens can't be picked from a list, because their secrets are stored hashed.
 - **Public**: over HTTP without a token, limited to what the environment [makes public](#public-access-without-a-token); the schema and docs shrink to match.
 
-**Read context.** The controls beside the identity set what a Content API read asks for, as the argument or header the API takes: the **environment or alias** (your session reads it directly; public requests send `X-Tessera-Environment`; a token always reads its own), the **stage**, **segments** and **release perspective** (added as `stage`, `segments` and `release` arguments to root fields that don't set them; `stage` and `segments` parameters in the REST console), the **locale chain** (the `Tessera-Locales` header) and **stega** (`X-Tessera-Stega`, GraphQL reads with a token or as you).
+**Read context.** The controls beside the identity set what a Content API read asks for, as the argument or header the API takes: the **environment or alias** (your session reads it directly; public requests send `X-Zelto-Environment`; a token always reads its own), the **stage**, **segments** and **release perspective** (added as `stage`, `segments` and `release` arguments to root fields that don't set them; `stage` and `segments` parameters in the REST console), the **locale chain** (the `Zelto-Locales` header) and **stega** (`X-Zelto-Stega`, GraphQL reads with a token or as you).
 
-**Response.** The body is JSON with folding (collapse all, expand all, copy), with the status, timing and size. HTTP runs also show the response headers, with what the caching headers mean, the surrogate keys, and the edge cache's `X-Tessera-Cache` status when the request went through the [edge Worker](./CACHING.md#the-edge-worker). Queries go as `GET`, so they're cacheable like a frontend's. **Copy as** gives the request as cURL, `fetch` or `@tessera-cms/client` code, with `$TESSERA_TOKEN` in place of the secret.
+**Response.** The body is JSON with folding (collapse all, expand all, copy), with the status, timing and size. HTTP runs also show the response headers, with what the caching headers mean, the surrogate keys, and the edge cache's `X-Zelto-Cache` status when the request went through the [edge Worker](./CACHING.md#the-edge-worker). Queries go as `GET`, so they're cacheable like a frontend's. **Copy as** gives the request as cURL, `fetch` or `@zelto/client` code, with `$ZELTO_TOKEN` in place of the secret.
 
 **Saved queries and history.** The sidebar lists the project's saved queries, with search, folders and tags, and this browser's last 50 runs. A saved query holds the request, its variables, headers and read context, for any of the four endpoints; it never holds who runs it, and a request carrying an `Authorization` header or an API token anywhere is refused. Everyone who can read content keeps personal ones; **shared** ones are listed for the whole project and take _Change settings_ to create, change, share or delete. Each change of the request keeps the earlier one (the newest 20) under **Versions…**, to restore. **Copy link** gives a URL that opens the query: for anyone in the project when it's shared, for you alone otherwise. **Save as persisted query** registers the open query as a [persisted query](#persisted-queries) and copies its id.
 

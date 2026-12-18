@@ -1,23 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  PROJECT_TEMPLATES,
-  planSchemaImport,
-  type SchemaImportItem,
-  type SchemaImportKind,
-  type SchemaImportResolution,
-  type SchemaSnapshot,
-  templateSchema,
-} from "@tessera-cms/core";
-import {
-  Badge,
-  CheckboxControl,
-  Icon,
-  type IconName,
-  SelectField,
-  Skeleton,
-} from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,
@@ -32,6 +14,17 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  PROJECT_TEMPLATES,
+  planSchemaImport,
+  type SchemaImportItem,
+  type SchemaImportKind,
+  type SchemaImportResolution,
+  type SchemaSnapshot,
+  templateSchema,
+} from "@zelto/core";
+import { Badge, CheckboxControl, Icon, type IconName, SelectField, Skeleton } from "@zelto/ui";
 import { createMemo, createSignal, For, Loading, Show, snapshot } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

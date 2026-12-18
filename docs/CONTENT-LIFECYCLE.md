@@ -83,7 +83,7 @@ Right after deleting, a toast offers **Undo**. Later, open **Trash** under _Cont
 
 Content for locales removed since the delete is left out when restoring, and fields deleted from the model meanwhile are dropped. A singleton can't be restored while its model has another entry. An entry whose model was deleted is purged with the model.
 
-Entries stay in the trash for **30 days**, then an hourly job deletes them for good. Self-hosters can change the window with the `TESSERA_TRASH_RETENTION_DAYS` environment variable on the Convex deployment. Restoring and deleting forever need _Delete content_; they're recorded in the audit log as `entry.restore` and `entry.purge`. A restore fires `entry.create` (the draft) and `entry.publish` (each restored stage) webhooks.
+Entries stay in the trash for **30 days**, then an hourly job deletes them for good. Self-hosters can change the window with the `ZELTO_TRASH_RETENTION_DAYS` environment variable on the Convex deployment. Restoring and deleting forever need _Delete content_; they're recorded in the audit log as `entry.restore` and `entry.purge`. A restore fires `entry.create` (the draft) and `entry.publish` (each restored stage) webhooks.
 
 ## Duplicate, copy and templates
 

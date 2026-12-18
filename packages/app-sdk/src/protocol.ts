@@ -14,8 +14,8 @@ import { isMember, isRecord, isText, matches } from "./guards";
 import { APP_LOCATION_TYPES, APP_SCOPES, type AppLocationType, type AppScope } from "./manifest";
 
 export const PROTOCOL_VERSION = 1;
-export const APP_SOURCE = "tessera-app";
-export const HOST_SOURCE = "tessera-host";
+export const APP_SOURCE = "zelto-app";
+export const HOST_SOURCE = "zelto-host";
 
 export type JsonValue =
   | string

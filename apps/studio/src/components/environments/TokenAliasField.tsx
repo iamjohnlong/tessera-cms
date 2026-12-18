@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { SelectField } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { SelectField } from "@zelto/ui";
 import { Loading } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

@@ -1,15 +1,15 @@
-# Tessera
+# Zelto
 
-Tessera is an open-source (MIT) alternative to Hygraph, built on [Convex](https://convex.dev): a headless, GraphQL-first, real-time CMS you can host yourself. Every feature is free and self-hostable; nothing is gated behind a plan. It covers Hygraph's feature set (content modeling, localization, stages, releases, workflows, permissions, federation) and goes past it with schema changesets shared by the visual builder, schema-as-code and an AI Copilot, live content over WebSockets, and unlimited locales, stages and environments.
+Zelto is an open-source (MIT) alternative to Hygraph, built on [Convex](https://convex.dev): a headless, GraphQL-first, real-time CMS you can host yourself. Every feature is free and self-hostable; nothing is gated behind a plan. It covers Hygraph's feature set (content modeling, localization, stages, releases, workflows, permissions, federation) and goes past it with schema changesets shared by the visual builder, schema-as-code and an AI Copilot, live content over WebSockets, and unlimited locales, stages and environments.
 
-- Website: <https://tessera.example.com>
-- Documentation: <https://docs.tessera.example.com> (the same pages as [`docs/`](docs/FEATURES.md), built by `apps/docs`)
-- Repository: <https://github.com/iamjohnlong/tessera-cms>
+- Website: <https://zelto.example.com>
+- Documentation: <https://docs.zelto.example.com> (the same pages as [`docs/`](docs/FEATURES.md), built by `apps/docs`)
+- Repository: <https://github.com/iamjohnlong/zelto>
 
 ## Highlights
 
 - **Everything included, no limits to buy:** unlimited locales, stages, environments, roles, webhooks and version history. SSO, SCIM, the audit log, scheduling, releases, workflows and variants are all in the box.
-- **One schema pipeline:** the visual builder, `tessera.config.ts` and the AI Model Copilot all produce reviewable changesets, with stale-plan protection and explicit confirmation before destructive changes.
+- **One schema pipeline:** the visual builder, `zelto.config.ts` and the AI Model Copilot all produce reviewable changesets, with stale-plan protection and explicit confirmation before destructive changes.
 - **Real-time by default:** live presence, rich-text co-editing, and content that streams to the preview and to your site the moment it changes, over Convex subscriptions.
 - **Every API you expect:** GraphQL (queries and mutations), REST with OpenAPI, a live SDK, a Management API, TypeScript typegen and an MCP server.
 - **AI with your own key:** Model Copilot, AI Assist, content agents with field-level review, and semantic search, all under the same permissions and audit log as people.
@@ -24,7 +24,7 @@ The full list, with a phase for each feature, is the [feature catalog](docs/FEAT
 - Models, singletons, nestable components and block lists, enumerations, one-way and two-way references, taxonomies, hierarchies and conditional fields ([schema](docs/SCHEMA.md), [taxonomies](docs/TAXONOMIES.md)).
 - Stable ids for models, fields and values, so renaming an apiId never touches content. Schema linting and schema import between projects.
 - Rich text on ProseMirror JSON with embeds and tables ([rich text](docs/RICH-TEXT.md)), plus custom server-side validators ([custom validators](docs/CUSTOM-VALIDATORS.md)).
-- The `tessera` CLI: `pull`, `plan` and `apply` a `tessera.config.ts`, two-way with the visual builder ([schema as code](docs/SCHEMA-AS-CODE.md)).
+- The `zelto` CLI: `pull`, `plan` and `apply` a `zelto.config.ts`, two-way with the visual builder ([schema as code](docs/SCHEMA-AS-CODE.md)).
 
 ### Editing and the Studio
 
@@ -61,13 +61,13 @@ The full list, with a phase for each feature, is the [feature catalog](docs/FEAT
 
 - GraphQL Content API generated from the schema, with Hygraph's filters and more (full-text, semantic, rich-text and list filters), mutations, nested relation ops and batches ([Content API](docs/CONTENT-API.md)).
 - REST with a generated OpenAPI document, a change feed for indexers and static builds, persisted queries and `llms.txt`.
-- A live SDK (`@tessera-cms/client`) that subscribes over WebSockets, and a Management API with a typed client ([Management API](docs/MANAGEMENT-API.md)).
+- A live SDK (`@zelto/client`) that subscribes over WebSockets, and a Management API with a typed client ([Management API](docs/MANAGEMENT-API.md)).
 - TypeScript types from the schema and your queries ([typegen](docs/TYPEGEN.md)), an MCP server for agents ([MCP](docs/MCP.md)), and an API playground in the Studio with identities and saved queries.
 
 ### Delivery
 
 - Cacheable GET responses with surrogate keys, per-entry invalidation and an optional Cloudflare edge Worker ([caching](docs/CACHING.md)).
-- Signed webhooks with filters, payload templates, retries, a delivery log, cache tags and `tessera listen` for local development ([webhooks](docs/WEBHOOKS.md)).
+- Signed webhooks with filters, payload templates, retries, a delivery log, cache tags and `zelto listen` for local development ([webhooks](docs/WEBHOOKS.md)).
 - Remote sources (REST and GraphQL), remote fields and external references, cached with stale-if-error ([remote content](docs/REMOTE-CONTENT.md)).
 
 ### Assets
@@ -78,7 +78,7 @@ The full list, with a phase for each feature, is the [feature catalog](docs/FEAT
 ### Preview and visual editing
 
 - Preview URLs per model, expiring preview links and a side-by-side live preview with device sizes.
-- Click-to-edit in your own frontend with `@tessera-cms/visual-editing`: content source maps, an overlay, and block operations in the preview ([visual editing](docs/VISUAL-EDITING.md)).
+- Click-to-edit in your own frontend with `@zelto/visual-editing`: content source maps, an overlay, and block operations in the preview ([visual editing](docs/VISUAL-EDITING.md)).
 
 ### AI
 
@@ -113,7 +113,7 @@ The first `pnpm dev` starts a local Convex backend and writes its URL to `packag
 To fill a fresh install with demo content (every field type, localized entries, the field-type showcase and the starter's preview links), with `pnpm dev` running:
 
 ```sh
-TESSERA_USERNAME=owner TESSERA_PASSWORD='choose-a-password' pnpm --filter @tessera-cms/backend seed:demo
+ZELTO_USERNAME=owner ZELTO_PASSWORD='choose-a-password' pnpm --filter @zelto/backend seed:demo
 ```
 
 It signs up that user if the install has none, creates the `demo` project, and only adds what's missing, so it's safe to run again. Then sign in to the Studio as that user and open the starter at http://localhost:3001.
@@ -125,9 +125,9 @@ Other tasks: `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build`. See [CONT
 <details>
 <summary>Running the apps on their own</summary>
 
-- Docs site: `pnpm --filter @tessera-cms/docs dev`. `pnpm --filter @tessera-cms/docs build` writes a static site to `apps/docs/dist` (each page as its own HTML file, plus `llms.txt`, `llms-full.txt` and every page's Markdown) for any static host; set `DOCS_BASE` to serve it under a path and `DOCS_SITE_URL` for absolute links in `llms.txt`.
-- Studio production build without Docker: `pnpm --filter @tessera-cms/studio build`, then `pnpm --filter @tessera-cms/studio start` (port `PORT`, default 3000).
-- Marketing site: `pnpm --filter @tessera-cms/site dev`. `pnpm --filter @tessera-cms/site build` writes a static page to `apps/site/dist`. Its links come from `SITE_URL` (its own origin, for the canonical URL and social image), `SITE_REPO_URL` and `SITE_DOCS_URL`; the defaults are placeholders.
+- Docs site: `pnpm --filter @zelto/docs dev`. `pnpm --filter @zelto/docs build` writes a static site to `apps/docs/dist` (each page as its own HTML file, plus `llms.txt`, `llms-full.txt` and every page's Markdown) for any static host; set `DOCS_BASE` to serve it under a path and `DOCS_SITE_URL` for absolute links in `llms.txt`.
+- Studio production build without Docker: `pnpm --filter @zelto/studio build`, then `pnpm --filter @zelto/studio start` (port `PORT`, default 3000).
+- Marketing site: `pnpm --filter @zelto/site dev`. `pnpm --filter @zelto/site build` writes a static page to `apps/site/dist`. Its links come from `SITE_URL` (its own origin, for the canonical URL and social image), `SITE_REPO_URL` and `SITE_DOCS_URL`; the defaults are placeholders.
 
 Unfinished Studio features sit behind flags, off by default. Turn one on with its variable in `apps/studio/.env.local` and restart `pnpm dev`:
 
@@ -139,7 +139,7 @@ Unfinished Studio features sit behind flags, off by default. Turn one on with it
 
 ### Self-hosting
 
-Run Tessera on your own server with Docker Compose: the open-source Convex backend (SQLite by default, Postgres optional), its dashboard and the Studio.
+Run Zelto on your own server with Docker Compose: the open-source Convex backend (SQLite by default, Postgres optional), its dashboard and the Studio.
 
 ```sh
 cp docker/env.example .env   # set your URLs and ports
@@ -159,26 +159,26 @@ pnpm deploy:cloud --host vercel     # or netlify, cloudflare; --dry-run prints t
 
 It checks the deploy key and the host login first, then prints the Studio URL and the deployment settings to set next (`SITE_URL`, AI and OAuth keys). Deploy buttons, Git-connected builds and a GitHub Actions workflow are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
-## Using Tessera from your own app
+## Using Zelto from your own app
 
-Tessera's packages install straight from this GitHub repository; there is no package registry. Each package's built copy lives on a `dist/<package>` branch and is tagged `<package>-v<version>`:
+Zelto's packages install straight from this GitHub repository; there is no package registry. Each package's built copy lives on a `dist/<package>` branch and is tagged `<package>-v<version>`:
 
-| Package                       | Tag prefix         | What it is                                                 |
-| ----------------------------- | ------------------ | ---------------------------------------------------------- |
-| `@tessera-cms/client`         | `client-v`         | Content API client, live queries and rich text renderers   |
-| `@tessera-cms/management`     | `management-v`     | Management API client                                      |
-| `@tessera-cms/cli`            | `cli-v`            | The `tessera` command                                      |
-| `@tessera-cms/app-sdk`        | `app-sdk-v`        | SDK for Studio apps                                        |
-| `@tessera-cms/visual-editing` | `visual-editing-v` | Click-to-edit overlay and content source maps for previews |
+| Package                 | Tag prefix         | What it is                                                 |
+| ----------------------- | ------------------ | ---------------------------------------------------------- |
+| `@zelto/client`         | `client-v`         | Content API client, live queries and rich text renderers   |
+| `@zelto/management`     | `management-v`     | Management API client                                      |
+| `@zelto/cli`            | `cli-v`            | The `zelto` command                                        |
+| `@zelto/app-sdk`        | `app-sdk-v`        | SDK for Studio apps                                        |
+| `@zelto/visual-editing` | `visual-editing-v` | Click-to-edit overlay and content source maps for previews |
 
 The current version is 0.1.0. `convex` (`^1.51.1`) is a peer dependency, so install it alongside. While the repository is private, install over SSH (you need access to the repository):
 
 ```sh
-pnpm add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#client-v0.1.0 convex
-bun add git+ssh://git@github.com/iamjohnlong/tessera-cms.git#client-v0.1.0 convex
+pnpm add git+ssh://git@github.com/iamjohnlong/zelto.git#client-v0.1.0 convex
+bun add git+ssh://git@github.com/iamjohnlong/zelto.git#client-v0.1.0 convex
 ```
 
-If the repository is public, the shorthand works too: `pnpm add github:iamjohnlong/tessera-cms#client-v0.1.0`.
+If the repository is public, the shorthand works too: `pnpm add github:iamjohnlong/zelto#client-v0.1.0`.
 
 Versions, upgrades, the other package managers and CI setup are in [docs/INSTALLING.md](docs/INSTALLING.md).
 
@@ -186,13 +186,13 @@ Versions, upgrades, the other package managers and CI setup are in [docs/INSTALL
 
 Five example sites read the demo content, with live preview and click-to-edit ([starters](docs/STARTERS.md)):
 
-| Starter                       | Framework              | Run                                                                      |
-| ----------------------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `examples/starter/`           | TanStack Start (Solid) | started by `pnpm dev` (:3001)                                            |
-| `examples/starter-next/`      | Next.js                | `pnpm --filter @tessera-cms/example-starter-next start:dev` (:3005)      |
-| `examples/starter-astro/`     | Astro                  | `pnpm --filter @tessera-cms/example-starter-astro start:dev` (:3006)     |
-| `examples/starter-sveltekit/` | SvelteKit              | `pnpm --filter @tessera-cms/example-starter-sveltekit start:dev` (:3007) |
-| `examples/starter-nuxt/`      | Nuxt                   | `pnpm --filter @tessera-cms/example-starter-nuxt start:dev` (:3008)      |
+| Starter                       | Framework              | Run                                                                |
+| ----------------------------- | ---------------------- | ------------------------------------------------------------------ |
+| `examples/starter/`           | TanStack Start (Solid) | started by `pnpm dev` (:3001)                                      |
+| `examples/starter-next/`      | Next.js                | `pnpm --filter @zelto/example-starter-next start:dev` (:3005)      |
+| `examples/starter-astro/`     | Astro                  | `pnpm --filter @zelto/example-starter-astro start:dev` (:3006)     |
+| `examples/starter-sveltekit/` | SvelteKit              | `pnpm --filter @zelto/example-starter-sveltekit start:dev` (:3007) |
+| `examples/starter-nuxt/`      | Nuxt                   | `pnpm --filter @zelto/example-starter-nuxt start:dev` (:3008)      |
 
 ## Repository layout
 
@@ -203,10 +203,10 @@ apps/site/                Marketing site: one static page (Vite + Tailwind)
 packages/core/            Pure TypeScript: schema validators, changeset engine, entry validation, indexing (bundled into the packages that use it)
 packages/backend/         Convex schema and functions
 packages/convex-solid/    Convex ↔ TanStack Solid Query bindings and Convex Auth for Solid
-packages/ui/              Tessera component kit on ui-sdk (@ui-sdk/solid)
+packages/ui/              Zelto component kit on ui-sdk (@ui-sdk/solid)
 packages/client/          GraphQL Content API client, live queries, rich text rendering
 packages/management/      Typed Management API client (schema, settings, tokens, environments)
-packages/cli/             The `tessera` CLI: schema as code, migrations, environments, import/export, typegen
+packages/cli/             The `zelto` CLI: schema as code, migrations, environments, import/export, typegen
 packages/importers/       Export bundles and importers from other CMSs (bundled into the CLI)
 packages/app-sdk/         Build Studio apps: the iframe protocol, the SDK, React and Solid bindings
 packages/visual-editing/  Click-to-edit for previews: content source maps, overlay, Studio bridge
@@ -223,7 +223,7 @@ The workspace uses pnpm workspaces with a version catalog (`pnpm-workspace.yaml`
 
 ## Documentation
 
-The full documentation is at <https://docs.tessera.example.com>. Good places to start:
+The full documentation is at <https://docs.zelto.example.com>. Good places to start:
 
 - [Feature catalog](docs/FEATURES.md), [roadmap](docs/ROADMAP.md) and [architecture](docs/ARCHITECTURE.md)
 - [Installing the packages](docs/INSTALLING.md) and [framework starters](docs/STARTERS.md)

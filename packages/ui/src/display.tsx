@@ -14,7 +14,7 @@ import { uiStrings } from "./i18n";
 type BaseButtonProps = Parameters<typeof BaseButton>[0];
 
 /**
- * ui-sdk's Button with Tessera's variants: `solid` (primary), `destructive`, `ghost` (no
+ * ui-sdk's Button with Zelto's variants: `solid` (primary), `destructive`, `ghost` (no
  * border until hovered), or outline; `size="sm"` for dense rows and toolbars.
  *
  * Don't put `aria-label` on a button that also has visible text: ui-sdk squares any labelled

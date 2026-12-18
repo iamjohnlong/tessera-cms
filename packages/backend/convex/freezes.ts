@@ -1,4 +1,4 @@
-import { FREEZE_ACTIONS, freezeActive } from "@tessera-cms/core";
+import { FREEZE_ACTIONS, freezeActive } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

@@ -1,10 +1,5 @@
-import type { ModelDef } from "@tessera-cms/core";
-import {
-  type BundleEntry,
-  type BundleTerm,
-  mergeSchemas,
-  orderTerms,
-} from "@tessera-cms/importers";
+import type { ModelDef } from "@zelto/core";
+import { type BundleEntry, type BundleTerm, mergeSchemas, orderTerms } from "@zelto/importers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Backend,
@@ -210,7 +205,7 @@ describe("taxonomies and hierarchies in bundles", { timeout: 30_000 }, () => {
       ).status,
     ).toBe(200);
 
-    const source = "tessera:demo/main";
+    const source = "zelto:demo/main";
     const imported = await call(writer, "POST", "import/terms", {
       source,
       terms: orderTerms(terms),

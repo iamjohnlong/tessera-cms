@@ -1,4 +1,4 @@
-import type { ContentRule } from "@tessera-cms/core";
+import type { ContentRule } from "@zelto/core";
 import { MockEmbeddingModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -268,7 +268,7 @@ describe("semantic search", () => {
     const rest = await api_.rest("posts", { _similar: "cat" });
     expect(rest.status).toBe(409);
     expect(rest.body.error.code).toBe("SEMANTIC_SEARCH_DISABLED");
-    expect(rest.body.error.message).toContain("TESSERA_EMBEDDINGS_PROVIDER");
+    expect(rest.body.error.message).toContain("ZELTO_EMBEDDINGS_PROVIDER");
     const status = await owner.query(api.semantic.status, { environmentId });
     expect(status).toMatchObject({ configured: false, enabled: false });
     expect(

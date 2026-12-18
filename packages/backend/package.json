@@ -1,5 +1,5 @@
 {
-  "name": "@tessera-cms/backend",
+  "name": "@zelto/backend",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,9 +14,9 @@
   },
   "dependencies": {
     "@convex-dev/auth": "catalog:",
-    "@tessera-cms/core": "workspace:*",
-    "@tessera-cms/importers": "workspace:*",
-    "@tessera-cms/visual-editing": "workspace:*",
+    "@zelto/core": "workspace:*",
+    "@zelto/importers": "workspace:*",
+    "@zelto/visual-editing": "workspace:*",
     "convex": "catalog:",
     "convex-helpers": "catalog:",
     "@convex-dev/agent": "catalog:",
@@ -33,7 +33,7 @@
     "@tiptap/pm": "catalog:",
     "@ai-sdk/openai": "catalog:",
     "voyage-ai-provider": "catalog:",
-    "@tessera-cms/app-sdk": "workspace:*",
+    "@zelto/app-sdk": "workspace:*",
     "@convex-dev/geospatial": "catalog:",
     "quickjs-emscripten-core": "catalog:",
     "@jitl/quickjs-ng-wasmfile-release-sync": "catalog:",

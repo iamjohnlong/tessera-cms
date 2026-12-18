@@ -1,8 +1,8 @@
-import { type BrandIssue, type BrandLinter, blockText, type RichTextNode } from "@tessera-cms/core";
 import { type Editor, Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { type BrandIssue, type BrandLinter, blockText, type RichTextNode } from "@zelto/core";
 
 /**
  * Brand kit lint markers in the rich text editor: each issue the brand linter finds is underlined
@@ -10,7 +10,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
  * sentences and headings), with its message on hover. The marks are
  * decorations, never part of the document. `linter` is read on every change; call
  * `refreshBrandLint` when it changes (another kit or locale). The Brand card selects an issue's
- * text by sending the editor a `tessera:brand-select` event with `{ block, from, to }`.
+ * text by sending the editor a `zelto:brand-select` event with `{ block, from, to }`.
  */
 
 export interface BrandLintOptions {
@@ -19,7 +19,7 @@ export interface BrandLintOptions {
   path: string;
 }
 
-export const BRAND_SELECT_EVENT = "tessera:brand-select";
+export const BRAND_SELECT_EVENT = "zelto:brand-select";
 
 const key = new PluginKey<DecorationSet>("brandLint");
 

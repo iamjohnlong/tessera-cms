@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, createPaginatedQuery, useConvexAction } from "@tessera-cms/convex-solid";
+import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, createPaginatedQuery, useConvexAction } from "@zelto/convex-solid";
 import {
   Avatar,
   Button,
@@ -10,9 +12,7 @@ import {
   RelativeTime,
   Toolbar,
   tableClasses,
-} from "@tessera-cms/ui";
-import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { FilterSelect } from "~/components/settings/AuditSection";

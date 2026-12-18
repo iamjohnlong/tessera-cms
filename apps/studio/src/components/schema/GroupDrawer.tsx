@@ -4,8 +4,8 @@ import {
   type ModelDef,
   newId,
   toFieldApiId,
-} from "@tessera-cms/core";
-import { Icon, SwitchField, TextField } from "@tessera-cms/ui";
+} from "@zelto/core";
+import { Icon, SwitchField, TextField } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { createForm } from "~/lib/form";
@@ -167,7 +167,7 @@ export function GroupDrawer(props: {
           />
           <TextField
             label={t("common.apiId")}
-            description={t("groupDrawer.namesTheGroupInTesseraConfig")}
+            description={t("groupDrawer.namesTheGroupInZeltoConfig")}
             value={form.values().apiId}
             onValueChange={(value) => {
               setApiIdEdited(true);

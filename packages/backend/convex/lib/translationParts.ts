@@ -4,7 +4,7 @@ import {
   isMissingValue,
   type ModelDef,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { itemComponent, itemsOf, withInnerValues } from "./itemPaths";
 
 /**

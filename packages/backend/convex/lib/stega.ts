@@ -1,17 +1,17 @@
-import { type FieldDef, isComponentValue, type SchemaSnapshot } from "@tessera-cms/core";
+import { type FieldDef, isComponentValue, type SchemaSnapshot } from "@zelto/core";
 import {
   encodeSource,
   isStegaField,
   type SourceRef,
   sourceHref,
-} from "@tessera-cms/visual-editing/stega";
+} from "@zelto/visual-editing/stega";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 /**
  * Content source maps for visual editing (docs/VISUAL-EDITING.md). A preview read may ask for
  * them: `stega` hides where each text value comes from inside the value (Vercel's stega
- * encoding, readable by Vercel Content Link and `@tessera-cms/visual-editing`), and `sourceMap`
+ * encoding, readable by Vercel Content Link and `@zelto/visual-editing`), and `sourceMap`
  * returns the other fields' sources beside the data, by response path.
  *
  * They apply only to reads with an API token, and only to stages other than PUBLISHED: a public
@@ -28,8 +28,8 @@ export interface SourceMapRequest {
 const ON: Record<string, true> = { "1": true, true: true };
 
 /**
- * What a GraphQL HTTP request asks for: the `X-Tessera-Stega` and `X-Tessera-Source-Map`
- * headers (`1`), or `extensions.tessera.{stega,sourceMap}` in the body (JSON text in a GET).
+ * What a GraphQL HTTP request asks for: the `X-Zelto-Stega` and `X-Zelto-Source-Map`
+ * headers (`1`), or `extensions.zelto.{stega,sourceMap}` in the body (JSON text in a GET).
  */
 export function sourceMapRequestOf(request: Request, extensions: unknown): SourceMapRequest {
   let parsed = extensions;
@@ -41,7 +41,7 @@ export function sourceMapRequestOf(request: Request, extensions: unknown): Sourc
     }
   }
   const options =
-    typeof parsed === "object" && parsed !== null && "tessera" in parsed ? parsed.tessera : null;
+    typeof parsed === "object" && parsed !== null && "zelto" in parsed ? parsed.zelto : null;
   const flags: Record<string, unknown> =
     typeof options === "object" && options !== null
       ? Object.fromEntries(Object.entries(options))
@@ -49,8 +49,8 @@ export function sourceMapRequestOf(request: Request, extensions: unknown): Sourc
   const asked = (header: string, key: string) =>
     ON[request.headers.get(header)?.trim().toLowerCase() ?? ""] === true || flags[key] === true;
   return {
-    stega: asked("X-Tessera-Stega", "stega"),
-    sourceMap: asked("X-Tessera-Source-Map", "sourceMap"),
+    stega: asked("X-Zelto-Stega", "stega"),
+    sourceMap: asked("X-Zelto-Source-Map", "sourceMap"),
   };
 }
 

@@ -402,7 +402,7 @@ const ar: Messages = {
   "apiTokensSection.canRead": "يمكنه القراءة",
   "apiTokensSection.canWrite": "يمكنه الكتابة",
   "apiTokensSection.contentWritesLetTheTokenRun":
-    "صلاحيات كتابة المحتوى تتيح للرمز تنفيذ التعديلات؛ وصلاحيات المخطط والإعدادات والأدوار تتيح لـ CLI تطبيق tessera.config.ts. اتركه فارغًا لرمز للقراءة فقط.",
+    "صلاحيات كتابة المحتوى تتيح للرمز تنفيذ التعديلات؛ وصلاحيات المخطط والإعدادات والأدوار تتيح لـ CLI تطبيق zelto.config.ts. اتركه فارغًا لرمز للقراءة فقط.",
   "apiTokensSection.copy": "نسخ",
   "apiTokensSection.copyTheGraphqlEndpoint": "نسخ نقطة نهاية GraphQL",
   "apiTokensSection.copyTheMcpServerUrl": "نسخ رابط خادم MCP",
@@ -1689,8 +1689,7 @@ const ar: Messages = {
   "contextBar.defaultStage": "المرحلة الافتراضية",
   "contextBar.environmentOrAlias": "بيئة أو اسم مستعار",
   "contextBar.localeChain": "سلسلة اللغات",
-  "contextBar.localeChainInTheOrderPicked":
-    "سلسلة اللغات بترتيب الاختيار: الترويسة Tessera-Locales",
+  "contextBar.localeChainInTheOrderPicked": "سلسلة اللغات بترتيب الاختيار: الترويسة Zelto-Locales",
   "contextBar.noRelease": "بلا إصدار",
   "contextBar.noSegments": "بلا شرائح",
   "contextBar.readAsIfThisReleaseHad":
@@ -1703,7 +1702,7 @@ const ar: Messages = {
   "contextBar.stega": "Stega",
   "contextBar.stegaAppliesToGraphqlReads": "Stega ينطبق على قراءات GraphQL",
   "contextBar.stegaTextFieldsCarryInvisibleEdit":
-    "Stega: تحمل حقول النص روابط تعديل غير مرئية (X-Tessera-Stega)، للتعديل المرئي",
+    "Stega: تحمل حقول النص روابط تعديل غير مرئية (X-Zelto-Stega)، للتعديل المرئي",
   "copilot.addAnEventModelWithA": "أضف نموذج Event بعنوان وتاريخ ومكان.",
   "copilot.allow": "سماح",
   "copilot.allowThis": "السماح بهذا؟",
@@ -1879,8 +1878,8 @@ const ar: Messages = {
   "dataExportSection.aFullSnapshotOfEachEnvironment": "لقطة كاملة لكل بيئة.",
   "dataExportSection.accessKeyId": "Access key ID",
   "dataExportSection.anExportIsAlreadyRunning": "تصدير قيد التشغيل بالفعل",
-  "dataExportSection.anyS3CompatibleStorageTesseraSigns":
-    "أي تخزين متوافق مع S3. يوقّع Tessera طلباته بنفسه (SigV4)؛ أعطه مفتاحًا لا يكتب إلا في هذه الحاوية وهذه البادئة.",
+  "dataExportSection.anyS3CompatibleStorageZeltoSigns":
+    "أي تخزين متوافق مع S3. يوقّع Zelto طلباته بنفسه (SigV4)؛ أعطه مفتاحًا لا يكتب إلا في هذه الحاوية وهذه البادئة.",
   "dataExportSection.bucket": "الحاوية",
   "dataExportSection.changes": "التغييرات",
   "dataExportSection.connected": "متصل",
@@ -1934,8 +1933,8 @@ const ar: Messages = {
   "dataExportSection.scheduledExportsAreOffStartThe":
     "التصدير المجدول متوقف: ابدأ أول تشغيل، وهو لقطة كاملة، عبر «تصدير التغييرات الآن».",
   "dataExportSection.secretAccessKey": "Secret access key",
-  "dataExportSection.setTheTesseraEncryptionKeyDeployment":
-    "اضبط متغير النشر <mono>TESSERA_ENCRYPTION_KEY</mono> (32 حرفًا عشوائيًا أو أكثر) قبل تخزين المفتاح السري.",
+  "dataExportSection.setTheZeltoEncryptionKeyDeployment":
+    "اضبط متغير النشر <mono>ZELTO_ENCRYPTION_KEY</mono> (32 حرفًا عشوائيًا أو أكثر) قبل تخزين المفتاح السري.",
   "dataExportSection.snapshot": "لقطة {relativeTime}",
   "dataExportSection.snapshot2": "لقطة",
   "dataExportSection.storedSealedNeverShownAgain": "مخزَّن مختومًا؛ لا يُعرض مجددًا.",
@@ -1965,12 +1964,12 @@ const ar: Messages = {
   "deliverySection.deliverySettings": "إعدادات التسليم",
   "deliverySection.dropsEveryCachedReadOfThis": "يزيل كل قراءة مخزَّنة لهذه البيئة من ذاكرات الحافة",
   "deliverySection.edgeCachesDropEverythingTheyHold":
-    "تزيل ذاكرات الحافة كل ما تحفظه لـ {displayName}؛ والقراءات التالية تذهب إلى Tessera.",
+    "تزيل ذاكرات الحافة كل ما تحفظه لـ {displayName}؛ والقراءات التالية تذهب إلى Zelto.",
   "deliverySection.entryPurgedFromTrash": "حُذف الإدخال نهائيًا من سلة المحذوفات",
   "deliverySection.entryRestored": "استُعيد الإدخال",
   "deliverySection.freshForSeconds": "صالح لمدة (ثوانٍ)",
   "deliverySection.howCdnsCachePublishedContentApi":
-    "كيف تخزّن شبكات CDN قراءات Content API المنشورة مؤقتًا، وإلى أين يرسل Tessera طلبات التفريغ عند تغيّر المحتوى. لا تُخزَّن المسودات والمعاينات والتعديلات أبدًا.",
+    "كيف تخزّن شبكات CDN قراءات Content API المنشورة مؤقتًا، وإلى أين يرسل Zelto طلبات التفريغ عند تغيّر المحتوى. لا تُخزَّن المسودات والمعاينات والتعديلات أبدًا.",
   "deliverySection.itsResultShowsInRecentPurges": "تظهر نتيجته في «عمليات التفريغ الأخيرة».",
   "deliverySection.keepIt": "إبقاء",
   "deliverySection.keys": "المفاتيح",
@@ -1990,26 +1989,25 @@ const ar: Messages = {
   "deliverySection.purges": "عمليات التفريغ",
   "deliverySection.queued": "في الانتظار",
   "deliverySection.readsWithAReadOnlyApi":
-    "القراءات برمز API للقراءة فقط يخزّنها Tessera edge Worker وحده، بحسب الرمز، وتُفرَّغ عند إلغائه. تبقى الذاكرات الأخرى تعاملها كخاصة.",
+    "القراءات برمز API للقراءة فقط يخزّنها Zelto edge Worker وحده، بحسب الرمز، وتُفرَّغ عند إلغائه. تبقى الذاكرات الأخرى تعاملها كخاصة.",
   "deliverySection.recentPurges": "عمليات التفريغ الأخيرة",
   "deliverySection.remove": "إزالة {label}",
   "deliverySection.removedWhenYouSave": "يُزال عند الحفظ.",
-  "deliverySection.sMaxageServedFromTheCache": "s-maxage: تُقدَّم من الذاكرة دون سؤال Tessera.",
+  "deliverySection.sMaxageServedFromTheCache": "s-maxage: تُقدَّم من الذاكرة دون سؤال Zelto.",
   "deliverySection.saveDeliverySettings": "حفظ إعدادات التسليم",
   "deliverySection.savedDeliverySettings": "حُفظت إعدادات التسليم",
   "deliverySection.schemaChanged": "تغيّر المخطط",
   "deliverySection.sending": "جارٍ الإرسال",
-  "deliverySection.setTheTesseraEncryptionKeyDeployment":
-    "اضبط متغير النشر <mono>TESSERA_ENCRYPTION_KEY</mono> (32 حرفًا عشوائيًا أو أكثر) قبل تخزين أسرار التفريغ.",
-  "deliverySection.staleIfErrorServedWhenTessera":
-    "stale-if-error: تُقدَّم حين يتعذّر على Tessera الرد.",
+  "deliverySection.setTheZeltoEncryptionKeyDeployment":
+    "اضبط متغير النشر <mono>ZELTO_ENCRYPTION_KEY</mono> (32 حرفًا عشوائيًا أو أكثر) قبل تخزين أسرار التفريغ.",
+  "deliverySection.staleIfErrorServedWhenZelto": "stale-if-error: تُقدَّم حين يتعذّر على Zelto الرد.",
   "deliverySection.staleOnErrorsSeconds": "قديم عند الأخطاء (ثوانٍ)",
   "deliverySection.staleWhileRefreshingSeconds": "قديم أثناء التحديث (ثوانٍ)",
   "deliverySection.staleWhileRevalidateServedWhileA":
     "stale-while-revalidate: تُقدَّم ريثما تُحمَّل نسخة حديثة.",
   "deliverySection.stored": "مخزَّن",
   "deliverySection.storedTypeANewOneTo": "{description} مخزَّن؛ اكتب جديدًا لاستبداله.",
-  "deliverySection.tesseraEdgeWorker": "Tessera edge Worker",
+  "deliverySection.zeltoEdgeWorker": "Zelto edge Worker",
   "deliverySection.testPurge": "تفريغ تجريبي",
   "deliverySection.testPurgeSent": "أُرسل التفريغ التجريبي",
   "deliverySection.text32HexCharacters": "32 حرفًا ست عشريًا",
@@ -2019,8 +2017,8 @@ const ar: Messages = {
   "deliverySection.theZoneServingYourContentApi":
     "المنطقة التي تقدّم Content API لديك، من صفحة Overview.",
   "deliverySection.tokenRestricted": "قُيّد الرمز",
-  "deliverySection.whereTesseraSendsTheSurrogateKeys":
-    "إلى أين يرسل Tessera مفاتيح surrogate للتفريغ عند نشر المحتوى أو إلغاء نشره أو حذفه، أو تغيّر المخطط. اضبط أحدهما أو كليهما.",
+  "deliverySection.whereZeltoSendsTheSurrogateKeys":
+    "إلى أين يرسل Zelto مفاتيح surrogate للتفريغ عند نشر المحتوى أو إلغاء نشره أو حذفه، أو تغيّر المخطط. اضبط أحدهما أو كليهما.",
   "deliverySection.why": "السبب",
   "deliverySection.zoneId": "Zone ID",
   "docsExplorer.aScalarValue": "قيمة مفردة.",
@@ -2392,7 +2390,7 @@ const ar: Messages = {
   "externalSearchCard.connectSearchEngine": "ربط محرّك البحث",
   "externalSearchCard.contentIsCopiedToYourEngine": "يُنسخ المحتوى إلى محرّكك كلما تغيّر.",
   "externalSearchCard.copyContentToMeilisearchTypesenseOr":
-    "انسخ المحتوى إلى Meilisearch أو Typesense أو Algolia لتحمّل الأخطاء الإملائية والتصنيفات وبحث CJK. يبقيه Tessera متزامنًا من موجز التغييرات.",
+    "انسخ المحتوى إلى Meilisearch أو Typesense أو Algolia لتحمّل الأخطاء الإملائية والتصنيفات وبحث CJK. يبقيه Zelto متزامنًا من موجز التغييرات.",
   "externalSearchCard.copyTheSearchProxyUrl": "نسخ رابط وسيط البحث",
   "externalSearchCard.couldntDisconnect": "تعذّر قطع الاتصال",
   "externalSearchCard.couldntLoadTheSearchEngineSettings":
@@ -2418,7 +2416,7 @@ const ar: Messages = {
   "externalSearchCard.leaveOutEntriesTheRoleCant":
     "استثنِ الإدخالات التي لا يقرؤها الدور والحقول المخفية عنه.",
   "externalSearchCard.localEnginesLocalhostPrivateNetworksNeed":
-    "المحرّكات المحلية (localhost والشبكات الخاصة) تحتاج إلى <mono>TESSERA_REMOTE_ALLOW_PRIVATE=1</mono> على النشر.",
+    "المحرّكات المحلية (localhost والشبكات الخاصة) تحتاج إلى <mono>ZELTO_REMOTE_ALLOW_PRIVATE=1</mono> على النشر.",
   "externalSearchCard.modelsAndFields": "النماذج والحقول",
   "externalSearchCard.moreSearchEngineActions": "إجراءات محرّك البحث الأخرى",
   "externalSearchCard.noneEveryField": "لا شيء: كل الحقول",
@@ -2455,8 +2453,8 @@ const ar: Messages = {
   "externalSearchCard.searchableText": "نص قابل للبحث",
   "externalSearchCard.sendOnlyModelsAndStagesThe":
     "أرسل فقط النماذج والمراحل التي يجعلها API العام مقروءة بلا رمز.",
-  "externalSearchCard.setTheTesseraEncryptionKeyDeployment":
-    "اضبط متغير النشر <mono>TESSERA_ENCRYPTION_KEY</mono> (32 حرفًا عشوائيًا أو أكثر) قبل تخزين مفاتيح المحرّك.",
+  "externalSearchCard.setTheZeltoEncryptionKeyDeployment":
+    "اضبط متغير النشر <mono>ZELTO_ENCRYPTION_KEY</mono> (32 حرفًا عشوائيًا أو أكثر) قبل تخزين مفاتيح المحرّك.",
   "externalSearchCard.stopsSyncingAndForgetsTheEngines": "يوقف المزامنة وينسى مفاتيح المحرّك",
   "externalSearchCard.storedTypeANewOneTo": "مخزَّن؛ اكتب جديدًا لاستبداله. يكتب الفهارس ويضبطها.",
   "externalSearchCard.storedTypeANewOneTo2": "مخزَّن؛ اكتب جديدًا لاستبداله. يستخدمه وسيط البحث.",
@@ -2467,11 +2465,11 @@ const ar: Messages = {
   "externalSearchCard.syncing": "جارٍ المزامنة",
   "externalSearchCard.syncingIsPaused": "المزامنة متوقفة مؤقتًا.",
   "externalSearchCard.syncingStartsInAMoment": "تبدأ المزامنة بعد لحظة.",
-  "externalSearchCard.tesseraStopsSyncingAndForgetsThe":
-    "يوقف Tessera المزامنة وينسى المفاتيح. يحتفظ المحرّك بفهارسه ومستنداته؛ احذفها هناك.",
+  "externalSearchCard.zeltoStopsSyncingAndForgetsThe":
+    "يوقف Zelto المزامنة وينسى المفاتيح. يحتفظ المحرّك بفهارسه ومستنداته؛ احذفها هناك.",
   "externalSearchCard.theIndexesAreEmptiedAndFilled": "تُفرَّغ الفهارس وتُملأ من جديد.",
   "externalSearchCard.theSyncRunsOnTheServer":
-    "تعمل المزامنة على الخادم ولا يقيّدها دور أحد: قرّر هنا ما يجوز أن يغادر Tessera.",
+    "تعمل المزامنة على الخادم ولا يقيّدها دور أحد: قرّر هنا ما يجوز أن يغادر Zelto.",
   "externalSearchCard.unknown": "غير معروف",
   "externalSearchCard.whatsSynced": "ما يُزامَن",
   "favoriteButton.couldntStarTheEntry": "تعذّر تمييز الإدخال بنجمة",
@@ -2797,7 +2795,7 @@ const ar: Messages = {
     "الحقول بلا مجموعة تأتي أولًا؛ ومع التبويبات تكون في تبويب «المحتوى» الأول مع الأقسام. داخل المكوّنات تظهر التبويبات كأقسام.",
   "groupDrawer.groupsArrangeFieldsInTheEntry":
     "المجموعات ترتّب الحقول في محرّر الإدخالات كتبويبات أو أقسام. لا تغيّر الـ API.",
-  "groupDrawer.namesTheGroupInTesseraConfig": "يسمّي المجموعة في tessera.config.ts.",
+  "groupDrawer.namesTheGroupInZeltoConfig": "يسمّي المجموعة في zelto.config.ts.",
   "groupDrawer.saveGroup": "حفظ المجموعة",
   "groupDrawer.shownToEditorsUnderTheGroups": "يُعرض للمحرّرين تحت عنوان المجموعة.",
   "groupDrawer.startCollapsed": "البدء مطويًا",
@@ -2819,8 +2817,8 @@ const ar: Messages = {
     "سطر JSON واحد لكل طلب API وتسليم webhook وتفريغ وفشل مهمة: ابثّها عبر Convex log stream (Axiom، Datadog، webhook؛ Convex Pro)، أو اقرأها بـ <mono>npx convex logs</mono> أو من مخرجات الخادم المستضاف ذاتيًا.",
   "healthSection.pointAnUptimeMonitorAtThe":
     "وجّه مراقب التوفر إلى نقطة الصحة؛ لا تحتاج رمزًا ولا تكشف شيئًا عن المشاريع.",
-  "healthSection.setTesseraOtelEndpointOnThe":
-    "اضبط <mono>TESSERA_OTEL_ENDPOINT</mono> على النشر لإرسال spans ومقاييس طلبات OTLP.",
+  "healthSection.setZeltoOtelEndpointOnThe":
+    "اضبط <mono>ZELTO_OTEL_ENDPOINT</mono> على النشر لإرسال spans ومقاييس طلبات OTLP.",
   "healthSection.tracesAndMetrics": "التتبعات والمقاييس",
   "hierarchyParts.addASlugFieldToBuild": "أضف حقل slug لبناء المسارات",
   "hierarchyParts.chooseAParentForThis": "اختر أصلًا لهذا الـ {displayName}",
@@ -2934,8 +2932,8 @@ const ar: Messages = {
   "instanceMembersSection.deactivate2": "تعطيل",
   "instanceMembersSection.deactivate3": "تعطيل {name}",
   "instanceMembersSection.deactivated": "معطَّل",
-  "instanceMembersSection.everyoneWhoHasJoinedThisTessera":
-    "كل من انضم إلى تثبيت Tessera هذا. المعطَّلون لا يسجّلون الدخول ولا أدوار لهم في المشاريع؛ ويبقى سجلهم.",
+  "instanceMembersSection.everyoneWhoHasJoinedThisZelto":
+    "كل من انضم إلى تثبيت Zelto هذا. المعطَّلون لا يسجّلون الدخول ولا أدوار لهم في المشاريع؛ ويبقى سجلهم.",
   "instanceMembersSection.instanceMembers": "أعضاء التثبيت",
   "instanceMembersSection.lastSignIn": "آخر تسجيل دخول",
   "instanceMembersSection.memberDeactivated": "عُطّل العضو",
@@ -3136,7 +3134,7 @@ const ar: Messages = {
   "membersSection.invitePeople": "دعوة أشخاص",
   "membersSection.inviteToTheProject": "دعوة إلى المشروع",
   "membersSection.invitedBy": "دعاه",
-  "membersSection.joinOnTessera": "انضم إلى {name} على Tessera",
+  "membersSection.joinOnZelto": "انضم إلى {name} على Zelto",
   "membersSection.joined": "انضم",
   "membersSection.leave": "مغادرة",
   "membersSection.leaveProject": "مغادرة المشروع",
@@ -3350,7 +3348,7 @@ const ar: Messages = {
   "oauthAuthorize.anAiAppWantsToWork":
     "<badge>{domain}</badge>تطبيق ذكاء اصطناعي يريد العمل على محتواك.",
   "oauthAuthorize.cantConnectThisApp": "تعذّر ربط هذا التطبيق",
-  "oauthAuthorize.connectToTessera": "ربط {clientName} بـ Tessera",
+  "oauthAuthorize.connectToZelto": "ربط {clientName} بـ Zelto",
   "oauthAuthorize.connecting": "جارٍ الربط…",
   "oauthAuthorize.loadingTheRequest": "جارٍ تحميل الطلب…",
   "oauthAuthorize.readTheSchemaEntriesAssetsAnd": "قراءة المخطط والإدخالات والأصول والإصدارات.",
@@ -3369,8 +3367,7 @@ const ar: Messages = {
     "اطلب من مالك هذا التثبيت إن احتجت إلى الدخول الموحّد أو التزويد أو تغييرات الأعضاء.",
   "organization.forInstanceOwnersAndAdmins": "لمالكي التثبيت ومسؤوليه",
   "organization.organization": "المؤسسة",
-  "organization.signInProvisioningAndPeopleFor":
-    "تسجيل الدخول والتزويد والأشخاص لتثبيت Tessera كله.",
+  "organization.signInProvisioningAndPeopleFor": "تسجيل الدخول والتزويد والأشخاص لتثبيت Zelto كله.",
   "pageAgent.aBrowserAgent": "وكيل متصفح",
   "pageAgent.noPageTool": 'لا أداة صفحة باسم "{name}"',
   "pageAgent.theCopilot": "Copilot",
@@ -3434,7 +3431,7 @@ const ar: Messages = {
   "persistedQueriesSection.registerAPersistedQuery": "تسجيل استعلام محفوظ",
   "persistedQueriesSection.registerQuery": "تسجيل الاستعلام",
   "persistedQueriesSection.registerTheGraphqlQueriesYourFrontends":
-    "سجّل استعلامات GraphQL التي ترسلها واجهاتك، ثم استدعِها بمعرّف SHA-256: <code>GET /graphql?id=…</code>، أو عبر persisted query link من Apollo. يسجّل CLI مجلدًا منها بـ <code2>tessera queries push</code2>.",
+    "سجّل استعلامات GraphQL التي ترسلها واجهاتك، ثم استدعِها بمعرّف SHA-256: <code>GET /graphql?id=…</code>، أو عبر persisted query link من Apollo. يسجّل CLI مجلدًا منها بـ <code2>zelto queries push</code2>.",
   "persistedQueriesSection.registerTheQueriesYourSitesSend":
     "سجّل الاستعلامات التي ترسلها مواقعك إلى {displayName}، لتستدعيها بالمعرّف.",
   "persistedQueriesSection.registered": "مسجَّل",
@@ -3502,7 +3499,7 @@ const ar: Messages = {
     "Management API و REST لا يقبلان جلسات Studio. من «التشغيل بصفة» اختر «رمز API» وأنشئ رمزًا مؤقتًا.",
   "playground.theOpenapiDocumentDidntLoadFor": "لم يُحمَّل مستند OpenAPI لهذه الهوية.",
   "playground.theRequestIsntValid": "الطلب غير صالح",
-  "playground.theTokenIsTesseraTokenNever": "الرمز هو $TESSERA_TOKEN، لا السرّ أبدًا.",
+  "playground.theTokenIsZeltoTokenNever": "الرمز هو $ZELTO_TOKEN، لا السرّ أبدًا.",
   "playground.thisApiTakesApiTokens": "هذا الـ API يقبل رموز API",
   "playground.types": "الأنواع",
   "playground.unnamedOperation": "عملية بلا اسم",
@@ -3512,13 +3509,13 @@ const ar: Messages = {
   "playgroundEditors.ifNoneMatch": "If-None-Match",
   "playgroundEditors.localeChainEGDeEn": "سلسلة اللغات، مثل de,en",
   "playgroundEditors.projectSlugWithoutAToken": "slug المشروع، بلا رمز",
-  "playgroundEditors.tesseraLocales": "Tessera-Locales",
+  "playgroundEditors.zeltoLocales": "Zelto-Locales",
   "playgroundEditors.text1AddAContentSourceMap": "1: إضافة content source map",
   "playgroundEditors.text1StegaEncodeTextFields": "1: ترميز حقول النص بـ stega",
-  "playgroundEditors.xTesseraEnvironment": "X-Tessera-Environment",
-  "playgroundEditors.xTesseraProject": "X-Tessera-Project",
-  "playgroundEditors.xTesseraSourceMap": "X-Tessera-Source-Map",
-  "playgroundEditors.xTesseraStega": "X-Tessera-Stega",
+  "playgroundEditors.xZeltoEnvironment": "X-Zelto-Environment",
+  "playgroundEditors.xZeltoProject": "X-Zelto-Project",
+  "playgroundEditors.xZeltoSourceMap": "X-Zelto-Source-Map",
+  "playgroundEditors.xZeltoStega": "X-Zelto-Stega",
   "playgroundModel.apiTokensOfTheEnvironment": "رموز API للبيئة",
   "playgroundModel.applyAChangeset": "تطبيق مجموعة تغييرات: '{' id '}'",
   "playgroundModel.cacheableByCdnsForS": "قابل للتخزين في CDN لمدة {sMaxAge} ث",
@@ -3968,8 +3965,8 @@ const ar: Messages = {
     "تُرسل مع كل طلب. يمكن للقيمة قراءة سرّ: Bearer '{''{'secrets.apiKey'}''}'.",
   "remoteSourceDrawer.setASecretFirst": "اضبط سرًّا أولًا",
   "remoteSourceDrawer.setSecret": "ضبط سرّ",
-  "remoteSourceDrawer.setTesseraEncryptionKeyOnThe":
-    "اضبط TESSERA_ENCRYPTION_KEY على النشر لتخزين الأسرار.",
+  "remoteSourceDrawer.setZeltoEncryptionKeyOnThe":
+    "اضبط ZELTO_ENCRYPTION_KEY على النشر لتخزين الأسرار.",
   "remoteSourceDrawer.sourceId": "معرّف المصدر",
   "remoteSourceDrawer.sourceIdCopied": "نُسخ معرّف المصدر",
   "remoteSourceDrawer.sourceSettings": "إعدادات المصدر",
@@ -4466,8 +4463,8 @@ const ar: Messages = {
     "ترويسة HTTP <code>Authorization: Bearer …</code> برمز SCIM",
   "scimSection.instanceOwner": "مالك التثبيت",
   "scimSection.lastUsed": "آخر استخدام",
-  "scimSection.nameAGroupTesseraProjectSlug":
-    "سمِّ المجموعة <code>tessera:<project slug>:<role key></code>، مثل <code2>tessera:demo:editor</code2>. مفاتيح الأدوار هي <span>owner</span> و <span2>admin</span2> و <span3>developer</span3> و <span4>editor</span4> و <span5>contributor</span5> و <span6>viewer</span6>، أو مفتاح دور مخصص.",
+  "scimSection.nameAGroupZeltoProjectSlug":
+    "سمِّ المجموعة <code>zelto:<project slug>:<role key></code>، مثل <code2>zelto:demo:editor</code2>. مفاتيح الأدوار هي <span>owner</span> و <span2>admin</span2> و <span3>developer</span3> و <span4>editor</span4> و <span5>contributor</span5> و <span6>viewer</span6>، أو مفتاح دور مخصص.",
   "scimSection.noScimTokens": "لا رموز SCIM",
   "scimSection.okta": "Okta",
   "scimSection.pasteItIntoYourIdentityProviders":
@@ -4563,7 +4560,7 @@ const ar: Messages = {
   "semanticSearchCard.semanticSearchIsOff": "البحث الدلالي متوقف",
   "semanticSearchCard.semanticSearchIsOnIndexingEntries": "البحث الدلالي مفعّل: جارٍ فهرسة الإدخالات",
   "semanticSearchCard.setTheProviderAndItsKey":
-    "اضبط المزوّد ومفتاحه على نشر Convex، ثم فعّل البحث الدلالي هنا. يعمل OpenAI و Voyage AI مباشرة؛ وأي خادم متوافق مع OpenAI (مثل Ollama) يعمل عبر <mono>TESSERA_EMBEDDINGS_BASE_URL</mono>.",
+    "اضبط المزوّد ومفتاحه على نشر Convex، ثم فعّل البحث الدلالي هنا. يعمل OpenAI و Voyage AI مباشرة؛ وأي خادم متوافق مع OpenAI (مثل Ollama) يعمل عبر <mono>ZELTO_EMBEDDINGS_BASE_URL</mono>.",
   "semanticSearchCard.stopped": "متوقف",
   "semanticSearchCard.synced": "تزامن {relativeTime}",
   "semanticSearchCard.syncing": "جارٍ المزامنة",
@@ -4613,8 +4610,8 @@ const ar: Messages = {
   "signIn.password": "كلمة المرور",
   "signIn.pickAUsernameAndPasswordTo": "اختر اسم مستخدم وكلمة مرور للانضمام إلى مساحة العمل هذه.",
   "signIn.pickAUsernameAtLeast3": "اختر أولًا اسم مستخدم (3 أحرف على الأقل) لحسابك الجديد.",
-  "signIn.poweredByTesseraOpenSourceAnd":
-    "يعمل بـ Tessera: مفتوح المصدر ومستضاف ذاتيًا. يبقى محتواك على نشرك الخاص.",
+  "signIn.poweredByZeltoOpenSourceAnd":
+    "يعمل بـ Zelto: مفتوح المصدر ومستضاف ذاتيًا. يبقى محتواك على نشرك الخاص.",
   "signIn.schemaChangesAreReviewableChangesetsFrom":
     "تغييرات المخطط مجموعات تغييرات قابلة للمراجعة، من الواجهة أو الكود أو Copilot.",
   "signIn.sending": "جارٍ الإرسال…",
@@ -4625,8 +4622,8 @@ const ar: Messages = {
   "signIn.signingIn": "جارٍ تسجيل الدخول…",
   "signIn.structuredContentComposedPieceByPiece": "محتوى منظَّم، يُركَّب قطعة قطعة.",
   "signIn.studio": "{productName} Studio",
-  "signIn.tesseraIsOpenSourceAndSelf":
-    "Tessera مفتوح المصدر ومستضاف ذاتيًا. يبقى محتواك على نشرك الخاص.",
+  "signIn.zeltoIsOpenSourceAndSelf":
+    "Zelto مفتوح المصدر ومستضاف ذاتيًا. يبقى محتواك على نشرك الخاص.",
   "signIn.theOpenSourceHeadlessCmsOn":
     "نظام إدارة المحتوى headless المفتوح المصدر على Convex: يعتمد GraphQL، لحظي، وتستضيفه بنفسك.",
   "signIn.unlimitedLocalesStagesEnvironmentsAndRoles": "لغات ومراحل وبيئات وأدوار بلا حدود.",
@@ -4685,7 +4682,7 @@ const ar: Messages = {
   "singleSignOnSection.okta": "Okta",
   "singleSignOnSection.openidEmailProfile": "openid email profile",
   "singleSignOnSection.peopleCanNoLongerSignIn":
-    "لن يتمكن الأشخاص من الدخول عبر SSO، وتُنسى الروابط بين حساباتهم في Tessera ومزوّد الهوية. تبقى حساباتهم.",
+    "لن يتمكن الأشخاص من الدخول عبر SSO، وتُنسى الروابط بين حساباتهم في Zelto ومزوّد الهوية. تبقى حساباتهم.",
   "singleSignOnSection.peopleWhoseVerifiedEmailIsIn":
     "من يقع بريدهم الموثَّق في هذه النطاقات يستخدمون هذا الاتصال.",
   "singleSignOnSection.redirectUri": "Redirect URI",
@@ -4704,8 +4701,8 @@ const ar: Messages = {
   "singleSignOnSection.separateSeveralWithCommas": "افصل بينها بفواصل.",
   "singleSignOnSection.setOneUpWithYourIdentity":
     "أعدّ اتصالًا برابط issuer ومعرّف العميل والسرّ من مزوّد الهوية، ونطاقات البريد التي يسجّل دخولها.",
-  "singleSignOnSection.setTheTesseraEncryptionKeyDeployment":
-    "اضبط متغير النشر TESSERA_ENCRYPTION_KEY أولًا (docs/SSO.md).",
+  "singleSignOnSection.setTheZeltoEncryptionKeyDeployment":
+    "اضبط متغير النشر ZELTO_ENCRYPTION_KEY أولًا (docs/SSO.md).",
   "singleSignOnSection.setUpSingleSignOn": "إعداد الدخول الموحّد",
   "singleSignOnSection.setUpSso": "إعداد SSO",
   "singleSignOnSection.showSignInWithSsoOn": "إظهار «تسجيل الدخول عبر SSO» في صفحة الدخول.",
@@ -5012,8 +5009,8 @@ const ar: Messages = {
   "themeForm.productName": "اسم المنتج",
   "themeForm.removeThe": "إزالة {label}",
   "themeForm.replace": "استبدال",
-  "themeForm.replacesTesseraInTheSidebarOn":
-    "يحل محل «Tessera» في الشريط الجانبي وصفحة الدخول وتبويب المتصفح.",
+  "themeForm.replacesZeltoInTheSidebarOn":
+    "يحل محل «Zelto» في الشريط الجانبي وصفحة الدخول وتبويب المتصفح.",
   "themeForm.resetTheTheme": "إعادة ضبط السمة؟",
   "themeForm.resetTheme": "إعادة ضبط السمة",
   "themeForm.resetToDefaults": "إعادة إلى الافتراضي",
@@ -5026,8 +5023,8 @@ const ar: Messages = {
     "اسم المنتج والشعار واللون المميِّز التي يراها الأشخاص في {scope}.",
   "themeForm.theProjectGoesBackToThe":
     "يعود المشروع إلى سمة التثبيت: يُمسح اسمه وشعاره و favicon ولونه المميِّز.",
-  "themeForm.theStudioGoesBackToTesseras":
-    "يعود Studio إلى اسم Tessera وشعاره وألوانه. تحتفظ المشاريع بسماتها.",
+  "themeForm.theStudioGoesBackToZeltos":
+    "يعود Studio إلى اسم Zelto وشعاره وألوانه. تحتفظ المشاريع بسماتها.",
   "themeForm.theWholeInstall": "التثبيت كله",
   "themeForm.themePreview": "معاينة السمة",
   "themeForm.themeResetToTheDefaults": "أُعيدت السمة إلى الافتراضي",
@@ -5050,7 +5047,7 @@ const ar: Messages = {
   "tokenIpAllowlist.restrict": "تقييد {name}",
   "tokenIpAllowlist.tokenUsableFromAnyAddress": "الرمز صالح من أي عنوان",
   "transferSection.aZipOfThisEnvironmentBuilt":
-    "ملف ‎.zip لهذه البيئة، يُبنى في متصفحك. للكبيرة استخدم tessera export.",
+    "ملف ‎.zip لهذه البيئة، يُبنى في متصفحك. للكبيرة استخدم zelto export.",
   "transferSection.checkThenImportTheBundle": "افحص، ثم استورد الحزمة",
   "transferSection.commandCopied": "نُسخ الأمر",
   "transferSection.contentApiTokenThatReadsDrafts": "Content API، رمز يقرأ المسودات",
@@ -5072,7 +5069,7 @@ const ar: Messages = {
     "يعمل الاستيراد من سطر الأوامر برمز API، على دفعات تُستأنف من حيث توقفت عند إعادة التشغيل.",
   "transferSection.includeAssetFiles": "تضمين ملفات الأصول",
   "transferSection.moveSSchemaAndContentBetween":
-    "انقل مخطط {displayName} ومحتواه بين المشاريع، أو اجلبه من نظام آخر، كحزمة Tessera: ملف ‎.zip يضم المخطط واللغات والإدخالات في كل مرحلة وملفات الأصول.",
+    "انقل مخطط {displayName} ومحتواه بين المشاريع، أو اجلبه من نظام آخر، كحزمة Zelto: ملف ‎.zip يضم المخطط واللغات والإدخالات في كل مرحلة وملفات الأصول.",
   "transferSection.payload": "Payload",
   "transferSection.readingAssets": "جارٍ قراءة الأصول… {done}",
   "transferSection.readingEntries": "جارٍ قراءة الإدخالات… {done}",
@@ -5081,9 +5078,9 @@ const ar: Messages = {
   "transferSection.sanity": "Sanity",
   "transferSection.sanityDatasetExport": "sanity dataset export",
   "transferSection.strapi5": "Strapi 5",
-  "transferSection.tesseraImportFrom": "tessera import --from {from} {input}",
-  "transferSection.tesseraImportFromConvertsAnotherSystems":
-    "‏tessera import --from يحوّل تصدير نظام آخر إلى حزمة ويستوردها؛ أضف ‎--out bundle.zip للتحويل فقط. يستطيع Copilot أيضًا اقتراح نماذج من تصدير ملصوق.",
+  "transferSection.zeltoImportFrom": "zelto import --from {from} {input}",
+  "transferSection.zeltoImportFromConvertsAnotherSystems":
+    "‏zelto import --from يحوّل تصدير نظام آخر إلى حزمة ويستوردها؛ أضف ‎--out bundle.zip للتحويل فقط. يستطيع Copilot أيضًا اقتراح نماذج من تصدير ملصوق.",
   "transferSection.toolsExportWxr": "Tools → Export (WXR)",
   "transferSection.withEveryWritePermissionAndChange":
     "بكل صلاحيات الكتابة و«تغيير المخطط»، من <link>رموز API</link>.",
@@ -5210,8 +5207,8 @@ const ar: Messages = {
   "translationsSection.setGoogleTranslateApiKeyOn":
     "اضبط <mono>GOOGLE_TRANSLATE_API_KEY</mono> على النشر",
   "translationsSection.signingSecretCopied": "نُسخ سرّ التوقيع",
-  "translationsSection.tesseraPostsTheSegmentsToTranslate":
-    "يرسل Tessera المقاطع المراد ترجمتها بـ POST، موقّعة بسرّ الموصل، ويقرأ الترجمات من الرد (docs/TRANSLATION-FILES.md).",
+  "translationsSection.zeltoPostsTheSegmentsToTranslate":
+    "يرسل Zelto المقاطع المراد ترجمتها بـ POST، موقّعة بسرّ الموصل، ويقرأ الترجمات من الرد (docs/TRANSLATION-FILES.md).",
   "translationsSection.translateFromLocaleNoLongerOffers":
     "لن تعرضه «الترجمة من لغة» بعد الآن. تبقى الترجمات التي أجراها.",
   "translationsSection.translationMemory": "ذاكرة الترجمة",
@@ -5294,8 +5291,8 @@ const ar: Messages = {
     "تُحتسب طلبات API حين يقبلها محدِّد المعدل؛ وقراءات Live SDK يبلّغ عنها الـ SDK. يُقدَّر النطاق الترددي عبر التحويل إلى تخزين الملفات بحجم الملف. التخزين لقطة يومية. راجع docs/USAGE.md لطريقة قياس كل رقم.",
   "usageSection.apiRequestsPerDay": "طلبات API يوميًا",
   "usageSection.assetBandwidthPerDay": "النطاق الترددي للأصول يوميًا",
-  "usageSection.assetFilesServedThroughTesserasAsset":
-    "ملفات الأصول المقدَّمة عبر روابط أصول Tessera. الملفات المبثوثة بروابط موقّعة تُقاس؛ والتحويلات إلى التخزين تُقدَّر بحجم الملف.",
+  "usageSection.assetFilesServedThroughZeltosAsset":
+    "ملفات الأصول المقدَّمة عبر روابط أصول Zelto. الملفات المبثوثة بروابط موقّعة تُقاس؛ والتحويلات إلى التخزين تُقدَّر بحجم الملف.",
   "usageSection.assetStorage": "تخزين الأصول",
   "usageSection.assetStoragePerDay": "تخزين الأصول يوميًا",
   "usageSection.assetTags": "وسوم الأصول",
@@ -5552,8 +5549,8 @@ const ar: Messages = {
   "waitingCard.moveOnTo": "{modelName} · الانتقال إلى {next}",
   "waitingCard.nothingWaiting": "لا شيء بالانتظار",
   "waitingCard.waitingForYou": "بانتظارك",
-  "webhooksSection.aTesseraListenSessionItEnds":
-    "جلسة `tessera listen`؛ تنتهي {date} ما لم يُبقها CLI حيّة",
+  "webhooksSection.aZeltoListenSessionItEnds":
+    "جلسة `zelto listen`؛ تنتهي {date} ما لم يُبقها CLI حيّة",
   "webhooksSection.actionsForWebhook": "إجراءات الـ webhook {name}",
   "webhooksSection.addHeader": "إضافة ترويسة",
   "webhooksSection.addOneToRebuildYourSite":

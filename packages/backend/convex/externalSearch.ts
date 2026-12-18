@@ -1,4 +1,4 @@
-import type { FieldDef, ModelDef } from "@tessera-cms/core";
+import type { FieldDef, ModelDef } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -60,7 +60,7 @@ import { loadSnapshot } from "./lib/snapshot";
  * feed's retention starts a full reindex. `sweep` (crons.ts) restarts syncs whose run was lost.
  */
 
-const DEFAULT_INDEX_PATTERN = "tessera_{project}_{environment}_{locale}";
+const DEFAULT_INDEX_PATTERN = "zelto_{project}_{environment}_{locale}";
 /** How long a run holds its lease without committing. */
 const LEASE_MS = 5 * 60_000;
 /** A run hands over to a fresh one after this long. */

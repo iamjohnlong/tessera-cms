@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Avatar, Button, Icon, RelativeTime, TextAreaField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -19,6 +17,8 @@ import {
 } from "@ui-sdk/solid/menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Avatar, Button, Icon, RelativeTime, TextAreaField } from "@zelto/ui";
 import { type Accessor, createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

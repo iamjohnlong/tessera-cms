@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import { Card, Icon, Page, PageHeader } from "@tessera-cms/ui";
 import {
   Select,
   SelectContent,
@@ -7,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import { Card, Icon, Page, PageHeader } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { z } from "zod";
 import { ActivityFeed } from "~/components/collaboration/activity";

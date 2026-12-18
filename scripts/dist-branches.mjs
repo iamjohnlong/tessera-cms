@@ -39,9 +39,9 @@ const source = git(["rev-parse", "--short", "HEAD"]);
 
 for (const pkg of DIST_PACKAGES) {
   const branch = `refs/heads/dist/${pkg}`;
-  const fetched = `refs/tessera-dist/${pkg}`;
+  const fetched = `refs/zelto-dist/${pkg}`;
   const parent = remoteHas(branch) ? fetchBranch(branch, fetched) : null;
-  const dir = mkdtempSync(join(tmpdir(), `tessera-dist-${pkg}-`));
+  const dir = mkdtempSync(join(tmpdir(), `zelto-dist-${pkg}-`));
   git(["worktree", "add", "--detach", "--no-checkout", dir, parent ?? "HEAD"]);
   try {
     const manifest = distPackage(pkg, dir);

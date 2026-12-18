@@ -1,10 +1,10 @@
 /**
- * The site's GraphQL queries. `tessera typegen` (`pnpm typegen`) checks them against the
- * environment's schema and writes their types to `tessera.gen.ts`: `graphql()` returns each
+ * The site's GraphQL queries. `zelto typegen` (`pnpm typegen`) checks them against the
+ * environment's schema and writes their types to `zelto.gen.ts`: `graphql()` returns each
  * query typed by its text, so `request` and `subscribe` know their results and variables.
  * Run it again after changing a query or the schema.
  */
-import { type BlocksFragment, graphql } from "./tessera.gen";
+import { type BlocksFragment, graphql } from "./zelto.gen";
 
 export const CALL_TO_ACTION = graphql(`fragment CallToActionFields on CallToAction {
   label url style

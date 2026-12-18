@@ -1,4 +1,4 @@
-import type { AssetKind } from "@tessera-cms/core";
+import type { AssetKind } from "@zelto/core";
 import { type Accessor, createEffect, createSignal, type Setter } from "solid-js";
 import type { Id } from "~/lib/convex";
 
@@ -139,6 +139,6 @@ export function clearFilters(filters: LibraryFilters) {
 }
 
 /** The drag data type for assets dropped on folders. */
-export const ASSET_DRAG_TYPE = "application/x-tessera-assets";
+export const ASSET_DRAG_TYPE = "application/x-zelto-assets";
 /** The drag data type for folders dropped on folders. */
-export const FOLDER_DRAG_TYPE = "application/x-tessera-folder";
+export const FOLDER_DRAG_TYPE = "application/x-zelto-folder";

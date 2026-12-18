@@ -97,7 +97,7 @@ describe("installing apps", () => {
     expect(preview.manifest.baseUrl).toBe("https://apps.example.com/hello/");
 
     const { installationId, token } = await install(owner, projectId, environmentId);
-    expect(token).toMatch(/^tsr_/);
+    expect(token).toMatch(/^zlt_/);
     const [installed] = await owner.query(api.apps.list, { projectId });
     expect(installed).toMatchObject({
       _id: installationId,

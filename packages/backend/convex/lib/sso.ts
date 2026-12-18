@@ -13,11 +13,11 @@ import { emailDomain } from "./oidc";
  * Enterprise SSO as a Convex Auth sign-in method (docs/SSO.md).
  *
  * Convex Auth 2.1.0 ships no public generic OIDC method: `methods/oauth` is internal and its
- * provider catalog is fixed at deploy time, while Tessera's connection is configured in the
+ * provider catalog is fixed at deploy time, while Zelto's connection is configured in the
  * Studio. So the OIDC protocol lives in lib/oidc.ts and the callback route (lib/ssoHttp.ts),
  * and only the last step goes through Convex Auth: the core's method binding (`bindMethod`,
  * the API every built-in method uses) gives `completeSignUp`/`completeSignIn`, which run the
- * app's user callbacks (users.ts) and mint the session. Tessera never signs tokens itself.
+ * app's user callbacks (users.ts) and mint the session. Zelto never signs tokens itself.
  */
 
 export const METHOD_NAME = "sso";
@@ -106,7 +106,7 @@ export function setupSso(core: AuthCore) {
       /**
        * Finishes an SSO sign-in: the Studio presents the one-time code the callback route put
        * in its URL and the state this tab kept since `sso.start`. Links the IdP account to its
-       * Tessera user (by IdP subject, else by verified email, else SCIM's email), or creates
+       * Zelto user (by IdP subject, else by verified email, else SCIM's email), or creates
        * one just in time, then mints the session.
        */
       const completeSignInWithSso = authMutation({
@@ -213,7 +213,7 @@ export async function connectionForDomain(ctx: QueryCtx, domain: string) {
   );
 }
 
-/** The email addresses Tessera knows for a user: their username when it is one, verified emails. */
+/** The email addresses Zelto knows for a user: their username when it is one, verified emails. */
 async function knownEmails(ctx: QueryCtx, userId: string, username: string | null) {
   const emails = new Set<string>();
   if (username && emailDomain(username)) emails.add(username.toLowerCase());

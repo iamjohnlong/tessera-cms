@@ -13,38 +13,38 @@ import {
   type Remote,
   rollbackAlias,
   schemaDiff,
-} from "@tessera-cms/management";
+} from "@zelto/management";
 import { remoteOf } from "./transfer";
 
 /**
- * `tessera env …` (environments and aliases, ENV-01..03) and `tessera queries …` (persisted
+ * `zelto env …` (environments and aliases, ENV-01..03) and `zelto queries …` (persisted
  * queries) over the management API.
  */
 
 export const ENV_USAGE = `Environments:
-  tessera env list
+  zelto env list
       The project's environments and aliases. Needs content:read.
-  tessera env clone <from> <apiId> [--display-name <name>] [--content] [--versions] [--no-wait]
+  zelto env clone <from> <apiId> [--display-name <name>] [--content] [--versions] [--no-wait]
       Copies an environment's schema and settings (with --content its entries and assets, with
       --versions their history) into a new environment, and waits for the copy. Needs
       settings:write; cloning another environment than the token's needs environments:manage.
-  tessera env promote <alias> <environment>
+  zelto env promote <alias> <environment>
       Points an alias (e.g. production) at an environment; creates the alias when it's new.
       Needs settings:write, plus environments:manage unless the alias and the environment are
       both the token's own environment.
-  tessera env rollback <alias>
+  zelto env rollback <alias>
       Points an alias back at the environment it pointed at before. Needs settings:write, plus
       environments:manage (the previous environment is another one).
-  tessera env diff <from> <to> [--changeset]
+  zelto env diff <from> <to> [--changeset]
       What would change in <to>'s schema to match <from>'s; with --changeset, saves that as a
       draft changeset in <to> to review and apply in the Studio (needs schema:write).
 
 Persisted queries:
-  tessera queries push <file.graphql|dir>... [--prune] [--manifest <out.json>]
+  zelto queries push <file.graphql|dir>... [--prune] [--manifest <out.json>]
       Registers each file's query under the SHA-256 of its text, named after the file. --prune
       deletes registered queries that aren't pushed; --manifest writes { name: hash }. Needs
       settings:write.
-  tessera queries list`;
+  zelto queries list`;
 
 const post = <T>(remote: Remote, path: string, body: unknown) =>
   call<T>(remote, `/management/v1/${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -108,7 +108,7 @@ export async function runEnv(argv: string[]): Promise<number> {
     console.log(
       clone.status === "done"
         ? `${started.environment.apiId} is ready.`
-        : `Still copying; check with \`tessera env list\`.`,
+        : `Still copying; check with \`zelto env list\`.`,
     );
     return 0;
   }
@@ -118,7 +118,7 @@ export async function runEnv(argv: string[]): Promise<number> {
         ? await promoteAlias(remote, first, second)
         : await rollbackAlias(remote, first);
     console.log(
-      `${result.alias} → ${result.environment}${result.previousEnvironment ? ` (was ${result.previousEnvironment}; \`tessera env rollback ${result.alias}\` undoes it)` : ""}`,
+      `${result.alias} → ${result.environment}${result.previousEnvironment ? ` (was ${result.previousEnvironment}; \`zelto env rollback ${result.alias}\` undoes it)` : ""}`,
     );
     return 0;
   }

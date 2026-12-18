@@ -1,7 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { applyOps, describeOp, SchemaError, type SchemaSnapshot } from "@tessera-cms/core";
-import { Badge, Button, Icon } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -12,6 +9,9 @@ import {
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { applyOps, describeOp, SchemaError, type SchemaSnapshot } from "@zelto/core";
+import { Badge, Button, Icon } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { For, Loading, Show, snapshot as unwrap } from "solid-js";
 import { t } from "~/i18n";

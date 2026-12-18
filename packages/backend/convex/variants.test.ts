@@ -1,4 +1,4 @@
-import type { ModelDef } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -291,7 +291,7 @@ describe("variants", () => {
 
   it("record a change of the entry and purge its cached reads when a variant is published", async () => {
     vi.useFakeTimers();
-    vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+    vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
     const t = newBackend();
     const { owner, environmentId, segments, offer, variant } = await setup(t);
     const entryId = await offer("spring");
@@ -310,7 +310,7 @@ describe("variants", () => {
       staleWhileRevalidate: 300,
       staleIfError: 86_400,
       cacheTokenReads: false,
-      edgePurgeUrl: "https://cdn.example.com/__tessera/purge",
+      edgePurgeUrl: "https://cdn.example.com/__zelto/purge",
       edgePurgeSecret: "s3cret",
       cloudflareZoneId: null,
     });
@@ -599,7 +599,7 @@ describe("variants outside the entry editor", () => {
       "settings:write",
     ];
     // Without the segments, the variants can't be recreated: the entry is reported.
-    const source = "tessera:test";
+    const source = "zelto:test";
     const importAs = (pass: string) =>
       call(copy._id, all, "POST", "import/entries", { source, pass, entries: page.entries });
     expect((await importAs("create"))[0].status).toBe("created");

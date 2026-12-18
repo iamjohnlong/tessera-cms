@@ -110,33 +110,33 @@ describe("edge cache", () => {
   it("tells the origin the client's address only with the proxy secret", async () => {
     const spoofed = {
       "CF-Connecting-IP": "203.0.113.5",
-      "X-Tessera-Client-IP": "10.0.0.1",
-      "X-Tessera-Proxy-Secret": "guess",
+      "X-Zelto-Client-IP": "10.0.0.1",
+      "X-Zelto-Proxy-Secret": "guess",
     };
     const plain = setup();
     await plain.get("/graphql?query=1", spoofed);
-    expect(plain.requests[0]?.headers.get("X-Tessera-Client-IP")).toBeNull();
-    expect(plain.requests[0]?.headers.get("X-Tessera-Proxy-Secret")).toBeNull();
+    expect(plain.requests[0]?.headers.get("X-Zelto-Client-IP")).toBeNull();
+    expect(plain.requests[0]?.headers.get("X-Zelto-Proxy-Secret")).toBeNull();
     const vouching = setup({ proxySecret: "s3cret" });
     await vouching.get("/graphql?query=1", spoofed);
-    expect(vouching.requests[0]?.headers.get("X-Tessera-Client-IP")).toBe("203.0.113.5");
-    expect(vouching.requests[0]?.headers.get("X-Tessera-Proxy-Secret")).toBe("s3cret");
+    expect(vouching.requests[0]?.headers.get("X-Zelto-Client-IP")).toBe("203.0.113.5");
+    expect(vouching.requests[0]?.headers.get("X-Zelto-Proxy-Secret")).toBe("s3cret");
   });
 
   it("serves a fresh copy from the cache, then a stale one while it refreshes", async () => {
     const edge = setup();
     edge.origin(publicRead("v1"));
     const first = await edge.get("/graphql?query=a");
-    expect(first.headers.get("X-Tessera-Cache")).toBe("MISS");
+    expect(first.headers.get("X-Zelto-Cache")).toBe("MISS");
     expect(await first.text()).toBe("v1");
     expect(edge.requests[0]?.url).toBe(`${ORIGIN}/graphql?query=a`);
 
     edge.advance(10);
     const hit = await edge.get("/graphql?query=a");
-    expect(hit.headers.get("X-Tessera-Cache")).toBe("HIT");
+    expect(hit.headers.get("X-Zelto-Cache")).toBe("HIT");
     expect(hit.headers.get("Age")).toBe("10");
     expect(hit.headers.get("Cache-Control")).toContain("s-maxage=60");
-    expect(hit.headers.get("X-Tessera-Policy")).toBeNull();
+    expect(hit.headers.get("X-Zelto-Policy")).toBeNull();
     expect(await hit.text()).toBe("v1");
     expect(edge.requests).toHaveLength(1);
 
@@ -147,11 +147,11 @@ describe("edge cache", () => {
     edge.advance(60);
     edge.origin(publicRead("v2"));
     const stale = await edge.get("/graphql?query=a");
-    expect(stale.headers.get("X-Tessera-Cache")).toBe("STALE");
+    expect(stale.headers.get("X-Zelto-Cache")).toBe("STALE");
     expect(await stale.text()).toBe("v1");
     expect(edge.requests).toHaveLength(2);
     const renewed = await edge.get("/graphql?query=a");
-    expect(renewed.headers.get("X-Tessera-Cache")).toBe("HIT");
+    expect(renewed.headers.get("X-Zelto-Cache")).toBe("HIT");
     expect(await renewed.text()).toBe("v2");
   });
 
@@ -166,10 +166,10 @@ describe("edge cache", () => {
       return new Response(null, { status: 304, headers: fresh.headers });
     });
     const expired = await edge.get("/rest/v1/posts");
-    expect(expired.headers.get("X-Tessera-Cache")).toBe("EXPIRED");
+    expect(expired.headers.get("X-Zelto-Cache")).toBe("EXPIRED");
     expect(await expired.text()).toBe("v1");
     const hit = await edge.get("/rest/v1/posts");
-    expect(hit.headers.get("X-Tessera-Cache")).toBe("HIT");
+    expect(hit.headers.get("X-Zelto-Cache")).toBe("HIT");
   });
 
   it("serves stale copies when the origin fails, up to stale-if-error", async () => {
@@ -180,13 +180,13 @@ describe("edge cache", () => {
 
     edge.origin(new Response("down", { status: 503 }));
     const onError = await edge.get("/graphql?query=a");
-    expect(onError.headers.get("X-Tessera-Cache")).toBe("STALE-IF-ERROR");
+    expect(onError.headers.get("X-Zelto-Cache")).toBe("STALE-IF-ERROR");
     expect(await onError.text()).toBe("v1");
 
     edge.origin(new Error("The operation timed out"));
     const onTimeout = await edge.get("/graphql?query=a");
     expect(onTimeout.status).toBe(200);
-    expect(onTimeout.headers.get("X-Tessera-Cache")).toBe("STALE-IF-ERROR");
+    expect(onTimeout.headers.get("X-Zelto-Cache")).toBe("STALE-IF-ERROR");
 
     edge.advance(86_400);
     edge.origin(new Response("down", { status: 503 }));
@@ -210,17 +210,17 @@ describe("edge cache", () => {
     edge.advance(1);
     edge.origin(publicRead("list v2", "p:1,e:1,m:post,entry:a,entry:b"));
     const list = await edge.get("/graphql?query=list");
-    expect(list.headers.get("X-Tessera-Cache")).toBe("PURGED");
+    expect(list.headers.get("X-Zelto-Cache")).toBe("PURGED");
     expect(await list.text()).toBe("list v2");
     const other = await edge.get("/graphql?query=other");
-    expect(other.headers.get("X-Tessera-Cache")).toBe("HIT");
+    expect(other.headers.get("X-Zelto-Cache")).toBe("HIT");
 
     // Still a stale-if-error copy: a purged response beats an error page.
     edge.advance(1);
     await edge.purge(["e:1"]);
     edge.advance(1);
     edge.origin(new Response("down", { status: 502 }));
-    expect((await edge.get("/graphql?query=other")).headers.get("X-Tessera-Cache")).toBe(
+    expect((await edge.get("/graphql?query=other")).headers.get("X-Zelto-Cache")).toBe(
       "STALE-IF-ERROR",
     );
   });
@@ -235,27 +235,27 @@ describe("edge cache", () => {
     const token = { Authorization: "Bearer one" };
     edge.origin(publicRead("public"));
     const bypass = await edge.get("/graphql?query=a", token);
-    expect(bypass.headers.get("X-Tessera-Cache")).toBe("BYPASS");
+    expect(bypass.headers.get("X-Zelto-Cache")).toBe("BYPASS");
     expect(edge.cache.entries.size).toBe(0);
 
     edge.origin(
       new Response("mine", {
         headers: {
           "Cache-Control": "private, max-age=0",
-          "Tessera-Edge-Cache": "s-maxage=60, stale-while-revalidate=0, stale-if-error=60",
+          "Zelto-Edge-Cache": "s-maxage=60, stale-while-revalidate=0, stale-if-error=60",
           "Cache-Tag": "t:one,entry:a",
         },
       }),
     );
     await edge.get("/graphql?query=a", token);
     const again = await edge.get("/graphql?query=a", token);
-    expect(again.headers.get("X-Tessera-Cache")).toBe("HIT");
-    expect(again.headers.get("Tessera-Edge-Cache")).toBeNull();
+    expect(again.headers.get("X-Zelto-Cache")).toBe("HIT");
+    expect(again.headers.get("Zelto-Edge-Cache")).toBeNull();
     expect(again.headers.get("Cache-Control")).toBe("private, max-age=0");
     const otherToken = await edge.get("/graphql?query=a", { Authorization: "Bearer two" });
-    expect(otherToken.headers.get("X-Tessera-Cache")).toBe("MISS");
+    expect(otherToken.headers.get("X-Zelto-Cache")).toBe("MISS");
     const anonymous = await edge.get("/graphql?query=a");
-    expect(anonymous.headers.get("X-Tessera-Cache")).not.toBe("HIT");
+    expect(anonymous.headers.get("X-Zelto-Cache")).not.toBe("HIT");
   });
 
   it("never stores private, no-store or errored responses, and passes writes through", async () => {

@@ -3,8 +3,8 @@ import { For } from "solid-js";
 import { z } from "zod";
 import { PostCard } from "~/components/PostCard";
 import { BLOG } from "~/lib/queries";
-import { createLive, type Locale, localeChain, tesseraFor } from "~/lib/tessera";
-import type { Category } from "~/lib/tessera.gen";
+import { createLive, type Locale, localeChain, zeltoFor } from "~/lib/zelto";
+import type { Category } from "~/lib/zelto.gen";
 
 const CATEGORIES = ["News", "Guides", "Releases"] as const satisfies readonly Category[];
 
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/blog/")({
     category: search.category,
   }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request(BLOG, variablesFor(deps.locale, deps.category)),
+    zeltoFor(deps.preview).request(BLOG, variablesFor(deps.locale, deps.category)),
   head: () => ({ meta: [{ title: "Blog" }] }),
   component: BlogPage,
 });

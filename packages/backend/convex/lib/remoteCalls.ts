@@ -1,9 +1,4 @@
-import {
-  pickPath,
-  type RemoteRequest,
-  renderJsonTemplate,
-  renderTemplate,
-} from "@tessera-cms/core";
+import { pickPath, type RemoteRequest, renderJsonTemplate, renderTemplate } from "@zelto/core";
 import { type Infer, v } from "convex/values";
 import type { RemoteSourceKind } from "./remoteSchema";
 

@@ -25,7 +25,7 @@
  * Round trip: for every pair of valid schemas `a` and `b`, `applyOps(a, diffSchemas(a, b))`
  * succeeds and equals `b`, field order included, model and enumeration order aside ("Invariant:
  * `applyOps(a, diffSchemas(a, b))` deep-equals `b` (field order included) for any valid `a`,
- * `b`", TESSERA_PLAN.md, Step 2, `diff.ts`). A field's `initialValue: null` counts as no
+ * `b`", ZELTO_PLAN.md, Step 2, `diff.ts`). A field's `initialValue: null` counts as no
  * initial value. When it breaks, a schema-as-code apply leaves the project different from its
  * config, with no error.
  *
@@ -63,7 +63,7 @@ import type { FieldDef, ModelDef, SchemaSnapshot } from "./schemaTypes";
 
 // ---------------------------------------------------------------------------------------------
 // The grammar: recipes of plain choices. `build` turns one into a valid schema by the schema
-// rules of TESSERA_PLAN.md, Step 2 (`applyOps.ts` invariants), stated here independently.
+// rules of ZELTO_PLAN.md, Step 2 (`applyOps.ts` invariants), stated here independently.
 
 const MODEL_SLOTS = 4;
 const FIELD_SLOTS = 4;
@@ -627,7 +627,7 @@ oracleProperty({
   law: {
     statement:
       "For every pair of valid schemas a and b, applyOps(a, diffSchemas(a, b)) succeeds and equals b, field order included, model and enumeration order aside, with a field's initialValue null counting as no initial value.",
-    authority: `TESSERA_PLAN.md, Step 2, diff.ts: "Invariant: applyOps(a, diffSchemas(a, b)) deep-equals b (field order included) for any valid a, b"; packages/core/src/diff.ts JSDoc: model and enumeration order is not significant. Decision by John Long (GitHub login not given), 2026-12-06: a field's initialValue null means no initial value. ${AUTHORITY_ADOPTED}`,
+    authority: `ZELTO_PLAN.md, Step 2, diff.ts: "Invariant: applyOps(a, diffSchemas(a, b)) deep-equals b (field order included) for any valid a, b"; packages/core/src/diff.ts JSDoc: model and enumeration order is not significant. Decision by John Long (GitHub login not given), 2026-12-06: a field's initialValue null means no initial value. ${AUTHORITY_ADOPTED}`,
     limits:
       "Schemas of at most four models of four fields and two enumerations, with names from a fixed valid set and initial values from a fixed set of JSON values. What a changeset does to existing entries when a model's kind changes is the backend's, and isn't checked.",
   },
@@ -669,7 +669,7 @@ oracleProperty({
   law: {
     statement:
       "For every pair of valid schemas a and b whose diff applies, diffSchemas(applyOps(a, diffSchemas(a, b)), b) is empty; for every valid schema s, diffSchemas(s, s) is empty.",
-    authority: `TESSERA_PLAN.md, ENV-04: the CLI's "plan shows the diff as ops", and Critical files: "The applyOps(a, diffSchemas(a,b)) == b property is what code↔UI sync relies on". ${AUTHORITY_ADOPTED}`,
+    authority: `ZELTO_PLAN.md, ENV-04: the CLI's "plan shows the diff as ops", and Critical files: "The applyOps(a, diffSchemas(a,b)) == b property is what code↔UI sync relies on". ${AUTHORITY_ADOPTED}`,
     limits:
       "Checks that a second plan is empty, not that the first plan is the smallest one; same schema bounds as the round trip.",
   },

@@ -9,7 +9,7 @@ import { type Infer, v } from "convex/values";
 /** The instance role an SSO user gets when they first sign in (the first user is still owner). */
 export const ssoDefaultRoleV = v.union(v.literal("admin"), v.literal("member"));
 
-/** How the token endpoint authenticates Tessera, from the issuer's discovery document. */
+/** How the token endpoint authenticates Zelto, from the issuer's discovery document. */
 export const tokenAuthMethodV = v.union(
   v.literal("client_secret_basic"),
   v.literal("client_secret_post"),
@@ -37,7 +37,7 @@ export const ssoTables = {
     name: v.string(),
     issuer: v.string(),
     clientId: v.string(),
-    /** The client secret, sealed with TESSERA_ENCRYPTION_KEY (lib/secrets.ts); never sent out. */
+    /** The client secret, sealed with ZELTO_ENCRYPTION_KEY (lib/secrets.ts); never sent out. */
     clientSecret: v.optional(v.string()),
     /** From the issuer's discovery document, refreshed on every save. */
     authorizationEndpoint: v.string(),
@@ -94,7 +94,7 @@ export const ssoTables = {
     lastUsedAt: v.optional(v.number()),
   }).index("by_prefix", ["prefix"]),
 
-  /** The SCIM view of a user (RFC 7643 User). The Tessera user (`users`) outlives it. */
+  /** The SCIM view of a user (RFC 7643 User). The Zelto user (`users`) outlives it. */
   scimUsers: defineTable({
     userId: v.string(),
     userName: v.string(),
@@ -117,7 +117,7 @@ export const ssoTables = {
     .index("by_externalId", ["externalId"])
     .index("by_email", ["email"]),
 
-  /** SCIM groups. A `tessera:<projectSlug>:<roleKey>` name grants that project role. */
+  /** SCIM groups. A `zelto:<projectSlug>:<roleKey>` name grants that project role. */
   scimGroups: defineTable({
     displayName: v.string(),
     externalId: v.optional(v.string()),

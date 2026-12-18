@@ -1,4 +1,4 @@
-import type { SchemaConfig, SchemaOp } from "@tessera-cms/core";
+import type { SchemaConfig, SchemaOp } from "@zelto/core";
 import { type ContentApi, createContentApi } from "./content";
 import {
   type CloneRequest,
@@ -44,8 +44,8 @@ import {
  * The Management API as one object, bound to a deployment and a token:
  *
  * ```ts
- * const tessera = new ManagementClient({ url: process.env.TESSERA_URL, token: process.env.TESSERA_TOKEN });
- * const { snapshot } = await tessera.schema.get();
+ * const zelto = new ManagementClient({ url: process.env.ZELTO_URL, token: process.env.ZELTO_TOKEN });
+ * const { snapshot } = await zelto.schema.get();
  * ```
  *
  * Each method is also exported as a function taking the `Remote` first (`fetchSchema(remote)`).

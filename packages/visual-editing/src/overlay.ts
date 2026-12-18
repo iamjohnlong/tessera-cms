@@ -36,22 +36,22 @@ interface Target {
   ref: SourceRef | AttributeRef;
 }
 
-/** A field marked with `data-tessera-*` attributes; the Studio and project come from the page. */
+/** A field marked with `data-zelto-*` attributes; the Studio and project come from the page. */
 type AttributeRef = Omit<SourceRef, "studio" | "project" | "environment"> &
   Partial<Pick<SourceRef, "studio" | "project" | "environment">>;
 
-/** A block of a list, marked `data-tessera-block="<field>[<index>]"`. */
+/** A block of a list, marked `data-zelto-block="<field>[<index>]"`. */
 interface Block {
   el: HTMLElement;
   entry: string | null;
   field: string;
   index: number;
-  /** The block's component apiId, from `data-tessera-block-type`. */
+  /** The block's component apiId, from `data-zelto-block-type`. */
   type: string | null;
 }
 
 const BLOCK_PATTERN = /^([A-Za-z][A-Za-z0-9_]*)\[(\d{1,4})\]$/;
-const HOST_TAG = "tessera-visual-editing";
+const HOST_TAG = "zelto-visual-editing";
 
 const STYLES = `
 :host { all: initial; }
@@ -80,11 +80,11 @@ const closestAttr = (el: Element, name: string) =>
 
 /**
  * Turns on click-to-edit for a preview page: it finds the fields the page shows (stega in text,
- * `data-tessera-*` attributes on anything else) and outlines them on hover with their name.
+ * `data-zelto-*` attributes on anything else) and outlines them on hover with their name.
  * - In the Studio's preview frame, a click focuses the field in the editor (hold Alt/Option to
  *   click through to the page), the editor's focused field is highlighted here, and blocks get
  *   controls to add, move and remove them.
- * - Anywhere else, the label links to the field in the Studio ("Edit in Tessera").
+ * - Anywhere else, the label links to the field in the Studio ("Edit in Zelto").
  * Copied text loses its stega. Call it in the browser only, in preview mode only.
  */
 export function enableVisualEditing(options: VisualEditingOptions = {}): VisualEditing {
@@ -138,12 +138,12 @@ export function enableVisualEditing(options: VisualEditingOptions = {}): VisualE
   // --- Scanning ------------------------------------------------------------------------------
 
   const attributeRef = (el: Element): AttributeRef | null => {
-    const path = el.getAttribute("data-tessera-field");
-    const entry = closestAttr(el, "data-tessera-entry");
-    const model = closestAttr(el, "data-tessera-model");
+    const path = el.getAttribute("data-zelto-field");
+    const entry = closestAttr(el, "data-zelto-entry");
+    const model = closestAttr(el, "data-zelto-model");
     if (!path || !entry || !model) return null;
     const locale =
-      closestAttr(el, "data-tessera-locale") ?? pageRef?.locale ?? document.documentElement.lang;
+      closestAttr(el, "data-zelto-locale") ?? pageRef?.locale ?? document.documentElement.lang;
     return { entry, model, path, locale };
   };
 
@@ -162,7 +162,7 @@ export function enableVisualEditing(options: VisualEditingOptions = {}): VisualE
       targets.set(el, target);
       nextTargets.push(target);
     }
-    for (const el of document.querySelectorAll("[data-tessera-field]")) {
+    for (const el of document.querySelectorAll("[data-zelto-field]")) {
       const ref = attributeRef(el);
       if (!ref || !(el instanceof HTMLElement)) continue;
       const target = { el, ref };
@@ -170,16 +170,16 @@ export function enableVisualEditing(options: VisualEditingOptions = {}): VisualE
       nextTargets.push(target);
     }
     const nextBlocks: Block[] = [];
-    for (const el of document.querySelectorAll("[data-tessera-block]")) {
-      const match = BLOCK_PATTERN.exec(el.getAttribute("data-tessera-block") ?? "");
+    for (const el of document.querySelectorAll("[data-zelto-block]")) {
+      const match = BLOCK_PATTERN.exec(el.getAttribute("data-zelto-block") ?? "");
       if (!match || !(el instanceof HTMLElement)) continue;
       const [, field = "", index = "0"] = match;
       // The entry: named on the block or an ancestor, or read from a field inside the block.
       const entry =
-        closestAttr(el, "data-tessera-entry") ??
+        closestAttr(el, "data-zelto-entry") ??
         nextTargets.find((target) => el.contains(target.el))?.ref.entry ??
         null;
-      const type = el.getAttribute("data-tessera-block-type");
+      const type = el.getAttribute("data-zelto-block-type");
       const block = { el, entry, field, index: Number(index), type };
       blocks.set(el, block);
       nextBlocks.push(block);
@@ -267,7 +267,7 @@ export function enableVisualEditing(options: VisualEditingOptions = {}): VisualE
       link.href = sourceHref(ref);
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Edit in Tessera ↗";
+      link.textContent = "Edit in Zelto ↗";
       label.append(link);
     }
   };
@@ -618,7 +618,7 @@ export function enableVisualEditing(options: VisualEditingOptions = {}): VisualE
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["data-tessera-block", "data-tessera-block-type", "data-tessera-field"],
+    attributeFilter: ["data-zelto-block", "data-zelto-block-type", "data-zelto-field"],
   });
   scan();
 

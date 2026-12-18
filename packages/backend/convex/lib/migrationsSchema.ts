@@ -2,7 +2,7 @@ import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 
 /**
- * Content migrations (ENV-06): `tessera migrate` records each script it runs per environment,
+ * Content migrations (ENV-06): `zelto migrate` records each script it runs per environment,
  * by name and checksum, so running it again skips it; a run's checkpoint lets an interrupted run
  * resume. Kept apart from lib/migrations.ts so the schema doesn't import server code.
  */

@@ -8,7 +8,7 @@ import { ScimError } from "./scim";
 
 /**
  * SCIM 2.0 endpoints under `<CONVEX_SITE_URL>/scim/v2` (docs/SSO.md). Each request needs a SCIM
- * token (`Authorization: Bearer tscim_…`), counts against the per-token rate limit of
+ * token (`Authorization: Bearer zscim_…`), counts against the per-token rate limit of
  * lib/rateLimits.ts, and runs in one transaction (`scim.handle`).
  */
 const PREFIX = "/scim/v2/";

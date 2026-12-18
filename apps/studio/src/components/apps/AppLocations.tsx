@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/solid-router";
-import type { JsonObject } from "@tessera-cms/app-sdk/protocol";
-import type { ModelDef } from "@tessera-cms/core";
-import { Button, Card, Icon, SidebarGroup, SidebarItem } from "@tessera-cms/ui";
+import type { JsonObject } from "@zelto/app-sdk/protocol";
+import type { ModelDef } from "@zelto/core";
+import { Button, Card, Icon, SidebarGroup, SidebarItem } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { FieldCell, type Row } from "~/components/table/cells";
 import { t } from "~/i18n";

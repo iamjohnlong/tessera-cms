@@ -9,7 +9,7 @@ import { bundleSegmentV, importAssetV } from "./transfer";
 import { bundleEntryV, bundleTermV } from "./transferSchema";
 
 /**
- * The management API's export and import endpoints, for `tessera export` and `tessera import`.
+ * The management API's export and import endpoints, for `zelto export` and `zelto import`.
  * Every call sends an API token as `Authorization: Bearer <token>`; errors come back as
  * `{ error: { code, message, details? } }` with the status their code implies.
  */

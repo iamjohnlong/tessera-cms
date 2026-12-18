@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
 import {
   Badge,
   Card,
@@ -14,11 +18,7 @@ import {
   SwitchField,
   TextAreaField,
   TextField,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Loading, Show } from "solid-js";
 import {

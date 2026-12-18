@@ -2,12 +2,12 @@ import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { Image } from "~/components/Image";
 import { SWEEPS } from "~/lib/queries";
-import { createLive, enumLabel, formatDate, localeChain, tesseraFor } from "~/lib/tessera";
+import { createLive, enumLabel, formatDate, localeChain, zeltoFor } from "~/lib/zelto";
 
 export const Route = createFileRoute("/sweep/")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request(SWEEPS, { locales: localeChain(deps.locale) }),
+    zeltoFor(deps.preview).request(SWEEPS, { locales: localeChain(deps.locale) }),
   head: () => ({ meta: [{ title: "Field showcase" }] }),
   component: SweepIndexPage,
 });
@@ -25,7 +25,7 @@ function SweepIndexPage() {
     <section class="mx-auto max-w-5xl px-6 py-12">
       <h1 class="text-3xl font-bold">Field showcase</h1>
       <p class="mt-2 text-slate-600">
-        Every Tessera field type, rendered from the <code>SweepAll</code> model.
+        Every Zelto field type, rendered from the <code>SweepAll</code> model.
       </p>
       <div class="mt-8 grid gap-6 sm:grid-cols-2">
         <For each={sweeps().sweepAlls} fallback={<p class="text-slate-500">No entries yet.</p>}>

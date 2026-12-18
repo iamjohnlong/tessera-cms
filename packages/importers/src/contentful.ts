@@ -1,4 +1,4 @@
-import type { FieldDef, FieldType, ModelDef } from "@tessera-cms/core";
+import type { FieldDef, FieldType, ModelDef } from "@zelto/core";
 import type { BundleAsset, BundleEntry, BundleLocale } from "./bundle";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import {

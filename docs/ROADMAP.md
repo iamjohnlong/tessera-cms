@@ -1,4 +1,4 @@
-# Tessera Roadmap
+# Zelto Roadmap
 
 Feature IDs refer to [FEATURES.md](./FEATURES.md).
 
@@ -6,7 +6,7 @@ Feature IDs refer to [FEATURES.md](./FEATURES.md).
 
 **Includes:**
 
-- Monorepo (pnpm workspaces + catalog, Turborepo): `@tessera-cms/core`, `@tessera-cms/backend`, `@tessera-cms/convex-solid`, `@tessera-cms/ui`, `@tessera-cms/studio`.
+- Monorepo (pnpm workspaces + catalog, Turborepo): `@zelto/core`, `@zelto/backend`, `@zelto/convex-solid`, `@zelto/ui`, `@zelto/studio`.
 - Projects, system roles, environment `main`, locales with fallbacks, DRAFT/PUBLISHED.
 - Changeset engine (propose/apply/discard, stale and destructive protection, batched maintenance).
 - Entries: create, update, get, list (with indexed filter), publish, unpublish, remove, versions, search.
@@ -39,7 +39,7 @@ Everything below is built, including email notifications (COL-05; see [NOTIFICAT
 8. **Schema-as-code and import:** CLI with pull/plan/apply (ENV-04), import/export and importers (ENV-08).
 9. **Ops and DX:**
    - Docker Compose self-host, backups (OPS-01, 02).
-   - `@tessera-cms/client`, a GraphiQL-style playground, starters for TanStack Start, Next.js, Astro, SvelteKit and Nuxt, docs site (DX-01..03, DX-05).
+   - `@zelto/client`, a GraphiQL-style playground, starters for TanStack Start, Next.js, Astro, SvelteKit and Nuxt, docs site (DX-01..03, DX-05).
 
 **Exit criteria:** a TanStack Start starter site reads published content via GraphQL, and the preview updates live while editing in the Studio.
 

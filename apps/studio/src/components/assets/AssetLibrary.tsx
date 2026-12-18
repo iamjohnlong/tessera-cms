@@ -1,18 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { createPaginatedQuery } from "@tessera-cms/convex-solid";
-import type { AssetKind } from "@tessera-cms/core";
-import {
-  Badge,
-  Button,
-  CheckboxControl,
-  EmptyState,
-  Icon,
-  IconButton,
-  RelativeTime,
-  Skeleton,
-  Toolbar,
-  tableClasses,
-} from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import {
   SegmentedControl,
@@ -26,6 +12,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import { createPaginatedQuery } from "@zelto/convex-solid";
+import type { AssetKind } from "@zelto/core";
+import {
+  Badge,
+  Button,
+  CheckboxControl,
+  EmptyState,
+  Icon,
+  IconButton,
+  RelativeTime,
+  Skeleton,
+  Toolbar,
+  tableClasses,
+} from "@zelto/ui";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

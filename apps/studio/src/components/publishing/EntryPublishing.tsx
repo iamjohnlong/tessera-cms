@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Card, Icon } from "@tessera-cms/ui";
 import {
   Menu,
   MenuContent,
@@ -11,6 +9,8 @@ import {
   MenuTrigger,
 } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Card, Icon } from "@zelto/ui";
 import { createSignal, For, Loading, onCleanup, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

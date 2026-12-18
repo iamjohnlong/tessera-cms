@@ -1,8 +1,8 @@
 {
-  "name": "@tessera-cms/app-hello",
+  "name": "@zelto/app-hello",
   "version": "0.0.0",
   "private": true,
-  "description": "A tiny Tessera Studio app: a star-rating field, a word-count sidebar and a text-tools entry action (docs/APPS.md).",
+  "description": "A tiny Zelto Studio app: a star-rating field, a word-count sidebar and a text-tools entry action (docs/APPS.md).",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@tessera-cms/app-sdk": "workspace:*"
+    "@zelto/app-sdk": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

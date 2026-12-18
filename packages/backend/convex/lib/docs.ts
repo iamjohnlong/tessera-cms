@@ -1,7 +1,7 @@
 import { DOCS } from "./docs.gen";
 
 /**
- * Tessera's own documentation for the Copilot's readDocs (convex/copilot.ts): README.md and
+ * Zelto's own documentation for the Copilot's readDocs (convex/copilot.ts): README.md and
  * docs/*.md as bundled by scripts/bundle-docs.mjs. Pages are named by file ("VISUAL-EDITING.md"),
  * sections by the anchor a docs link uses (`#setting-up-a-frontend`).
  */

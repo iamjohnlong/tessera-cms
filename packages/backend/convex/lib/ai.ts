@@ -8,16 +8,16 @@ import { fail } from "./errors";
 
 /**
  * The language models AI features use: the deployment owner's Anthropic key
- * (`ANTHROPIC_API_KEY`), with the model chosen by `TESSERA_AI_MODEL` (the Copilot) and
- * `TESSERA_AI_FAST_MODEL` (AI Assist).
+ * (`ANTHROPIC_API_KEY`), with the model chosen by `ZELTO_AI_MODEL` (the Copilot) and
+ * `ZELTO_AI_FAST_MODEL` (AI Assist).
  */
 const DEFAULTS = { copilot: "claude-sonnet-5-5", assist: "claude-haiku-5-5" } as const;
 
 /** The model ids in use, for Settings → AI. */
 export function aiModelNames(): Record<keyof typeof DEFAULTS, string> {
   return {
-    copilot: process.env.TESSERA_AI_MODEL ?? DEFAULTS.copilot,
-    assist: process.env.TESSERA_AI_FAST_MODEL ?? DEFAULTS.assist,
+    copilot: process.env.ZELTO_AI_MODEL ?? DEFAULTS.copilot,
+    assist: process.env.ZELTO_AI_FAST_MODEL ?? DEFAULTS.assist,
   };
 }
 

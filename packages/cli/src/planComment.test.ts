@@ -9,7 +9,7 @@ const postPlanComment: (args: {
   exitCode: number;
   config: string;
 }) => Promise<{ action: string; id: number }> = createRequire(import.meta.url)(
-  "../../../.github/actions/tessera/plan-comment.cjs",
+  "../../../.github/actions/zelto/plan-comment.cjs",
 );
 
 /** A fake Octokit holding one pull request's comments. */
@@ -55,11 +55,11 @@ describe("the plan comment", () => {
       context,
       output: plan,
       exitCode: 0,
-      config: "./tessera.config.ts",
+      config: "./zelto.config.ts",
     });
     expect(first.action).toBe("created");
     const body = fake.comments.at(-1)?.body ?? "";
-    expect(body.startsWith("<!-- tessera-plan:./tessera.config.ts -->")).toBe(true);
+    expect(body.startsWith("<!-- zelto-plan:./zelto.config.ts -->")).toBe(true);
     expect(body).toContain("Merging applies these changes.");
     expect(body).toContain(
       '```diff\nChanges to demo/main:\nSettings:\n  + stage QA "QA" #2563eb\n```',
@@ -69,9 +69,9 @@ describe("the plan comment", () => {
     const second = await postPlanComment({
       github: fake.github,
       context,
-      output: "demo/main already matches tessera.config.ts.",
+      output: "demo/main already matches zelto.config.ts.",
       exitCode: 0,
-      config: "./tessera.config.ts",
+      config: "./zelto.config.ts",
     });
     expect(second).toEqual({ action: "updated", id: first.id });
     expect(fake.comments).toHaveLength(2);
@@ -83,7 +83,7 @@ describe("the plan comment", () => {
       context,
       output: "STALE_CHANGESET: …",
       exitCode: 1,
-      config: "./other/tessera.config.ts",
+      config: "./other/zelto.config.ts",
     });
     expect(fake.calls).toEqual(["create", `update ${first.id}`, "create"]);
     expect(fake.comments.at(-1)?.body).toContain("**The plan failed** (exit code 1).");
@@ -96,7 +96,7 @@ describe("the plan comment", () => {
         context: { repo: context.repo, payload: {} },
         output: "",
         exitCode: 0,
-        config: "tessera.config.ts",
+        config: "zelto.config.ts",
       }),
     ).rejects.toThrow("Not a pull request event");
   });

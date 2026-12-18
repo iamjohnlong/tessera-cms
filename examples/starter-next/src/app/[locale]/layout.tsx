@@ -1,5 +1,5 @@
 import "../globals.css";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { clean } from "@zelto/visual-editing/stega";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,7 +10,7 @@ import { LocaleSwitch } from "~/components/LocaleSwitch";
 import { VisualEditing } from "~/components/VisualEditing";
 import { LAYOUT } from "~/lib/queries";
 import { LOCALES, type Locale, localeOf } from "~/lib/site";
-import { localeChain, previewToken, read } from "~/lib/tessera";
+import { localeChain, previewToken, read } from "~/lib/zelto";
 
 // The locales are known up front, so `<html lang>` renders into the static shell.
 export const generateStaticParams = () => LOCALES.map((locale) => ({ locale }));
@@ -20,7 +20,7 @@ export async function generateMetadata(props: LayoutProps<"/[locale]">): Promise
   if (!locale) return {};
   const { siteSettings } = await read(LAYOUT, { locales: localeChain(locale) });
   // Preview reads carry stega; the document title gets the plain text.
-  const name = clean(siteSettings?.siteName) ?? "Tessera starter";
+  const name = clean(siteSettings?.siteName) ?? "Zelto starter";
   return { title: { default: name, template: `%s · ${name}` } };
 }
 
@@ -32,7 +32,7 @@ export default async function LocaleLayout(props: LayoutProps<"/[locale]">) {
   return (
     <html lang={locale}>
       <body className="min-h-screen bg-white font-sans text-slate-900 antialiased">
-        {/* Everything that reads content streams in: it's rendered per request (lib/tessera.ts). */}
+        {/* Everything that reads content streams in: it's rendered per request (lib/zelto.ts). */}
         <Suspense>
           <Chrome locale={locale}>{props.children}</Chrome>
         </Suspense>
@@ -71,7 +71,7 @@ async function Chrome(props: { locale: Locale; children: React.ReactNode }) {
               className="text-lg font-bold"
               style={{ color: settings?.primaryColor?.css ?? undefined }}
             >
-              {settings?.siteName ?? "Tessera"}
+              {settings?.siteName ?? "Zelto"}
             </span>
             {settings?.tagline && (
               <span className="text-xs text-slate-500">{settings.tagline}</span>
@@ -99,7 +99,7 @@ async function Chrome(props: { locale: Locale; children: React.ReactNode }) {
       <footer className="mt-24 border-t border-slate-200">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500">
           <span>
-            Content from Tessera, cached by tag: publish in the Studio and this page updates by
+            Content from Zelto, cached by tag: publish in the Studio and this page updates by
             itself.
           </span>
           <div className="flex items-center gap-4">

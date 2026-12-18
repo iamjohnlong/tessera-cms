@@ -1,6 +1,10 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
+import { Input } from "@ui-sdk/solid/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
+import { Textarea } from "@ui-sdk/solid/textarea";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
 import {
   type BannedTerm,
   type BrandChecks,
@@ -10,7 +14,7 @@ import {
   createBrandLinter,
   isDeepEqual,
   type PreferredTerm,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   Button,
   Card,
@@ -23,11 +27,7 @@ import {
   TextAreaField,
   TextField,
   tableClasses,
-} from "@tessera-cms/ui";
-import { Input } from "@ui-sdk/solid/input";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
-import { Textarea } from "@ui-sdk/solid/textarea";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { type Accessor, createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { brandMarkClass } from "~/components/richtext/brandLint";
 import { t } from "~/i18n";
@@ -403,7 +403,7 @@ function BrandKitForm(props: { saved: BrandKit }) {
             <StringList
               label={t("brandKitSection.names")}
               description={t("brandKitSection.productNamesAndProperNounsThat")}
-              placeholder="Tessera"
+              placeholder="Zelto"
               rows={draft().properNouns}
               onChange={(properNouns) => patch({ properNouns })}
               disabled={!canEdit()}

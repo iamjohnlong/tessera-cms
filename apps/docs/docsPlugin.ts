@@ -9,7 +9,7 @@ import { join, posix, relative } from "node:path";
 import { Marked } from "marked";
 import type { Plugin, ViteDevServer } from "vite";
 
-const VIRTUAL_ID = "virtual:tessera-docs";
+const VIRTUAL_ID = "virtual:zelto-docs";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 
 /** The entities marked's text renderer emits, decoded for headings shown as plain text. */
@@ -268,9 +268,9 @@ function loadSources(root: string, base: string, repoUrl: string | undefined): S
 /** llms.txt (https://llmstxt.org): an index of the docs, linking to their Markdown. */
 function llmsTxt(sources: Source[], siteUrl: string): string {
   const lines = [
-    "# Tessera",
+    "# Zelto",
     "",
-    "> Tessera is an open-source (MIT) headless CMS on Convex: GraphQL-first, real-time and self-hostable, with every feature free.",
+    "> Zelto is an open-source (MIT) headless CMS on Convex: GraphQL-first, real-time and self-hostable, with every feature free.",
     "",
   ];
   let group = "";
@@ -290,7 +290,7 @@ function llmsFullTxt(sources: Source[]): string {
   return sources.map((source) => `<!-- ${source.file} -->\n${source.markdown.trim()}\n`).join("\n");
 }
 
-export function tesseraDocs(options: { root: string; repoUrl?: string; siteUrl?: string }): Plugin {
+export function zeltoDocs(options: { root: string; repoUrl?: string; siteUrl?: string }): Plugin {
   let base = "/";
   let sources: Source[] | undefined;
   const load = () => {
@@ -318,7 +318,7 @@ export function tesseraDocs(options: { root: string; repoUrl?: string; siteUrl?:
   }
 
   return {
-    name: "tessera-docs",
+    name: "zelto-docs",
     configResolved(config) {
       base = config.base;
     },
@@ -384,8 +384,8 @@ export function tesseraDocs(options: { root: string; repoUrl?: string; siteUrl?:
       const render = (source: Source | undefined) =>
         template
           .replace(
-            "<title>Tessera Docs</title>",
-            `<title>${(source?.page.slug ? `${source.page.title} · Tessera Docs` : "Tessera Docs").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</title>`,
+            "<title>Zelto Docs</title>",
+            `<title>${(source?.page.slug ? `${source.page.title} · Zelto Docs` : "Zelto Docs").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</title>`,
           )
           .replace(
             "<!--prerender-->",

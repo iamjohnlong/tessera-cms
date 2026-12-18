@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Locale } from "#shared/site";
-import type { PostSummaryFragment } from "#shared/tessera.gen";
+import type { PostSummaryFragment } from "#shared/zelto.gen";
 
 defineProps<{ post: PostSummaryFragment; locale: Locale }>();
 const source = useSource();

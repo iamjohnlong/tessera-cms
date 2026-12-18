@@ -1,15 +1,4 @@
 import { useNavigate } from "@tanstack/solid-router";
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import { slugify } from "@tessera-cms/core";
-import {
-  Button,
-  Card,
-  FormDrawer,
-  Icon,
-  SwitchField,
-  TextAreaField,
-  TextField,
-} from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -20,6 +9,9 @@ import {
   DrawerTrigger,
 } from "@ui-sdk/solid/drawer";
 import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
+import { slugify } from "@zelto/core";
+import { Button, Card, FormDrawer, Icon, SwitchField, TextAreaField, TextField } from "@zelto/ui";
 import { createSignal, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

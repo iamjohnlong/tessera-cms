@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
+import { convexQuery } from "@zelto/convex-solid";
 import type { FunctionReturnType } from "convex/server";
 import type { Accessor } from "solid-js";
 import { api } from "~/lib/convex";

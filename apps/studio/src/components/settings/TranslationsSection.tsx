@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Card, Icon, RelativeTime, TextField } from "@tessera-cms/ui";
 import { createConfirm } from "@ui-sdk/solid/alert-dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Card, Icon, RelativeTime, TextField } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import {
   TranslationExportDialog,
@@ -385,14 +385,14 @@ function ConnectorsCard() {
                   {t("translationsSection.addAWebhookConnector")}
                 </span>
                 <p class="m-0 text-xs text-muted">
-                  {t("translationsSection.tesseraPostsTheSegmentsToTranslate")}
+                  {t("translationsSection.zeltoPostsTheSegmentsToTranslate")}
                 </p>
                 <div class="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
                   <TextField label={t("common.name")} value={name()} onValueChange={setName} />
                   <TextField
                     label="URL"
                     type="url"
-                    placeholder="https://tms.example.com/tessera"
+                    placeholder="https://tms.example.com/zelto"
                     value={url()}
                     onValueChange={setUrl}
                   />

@@ -1,4 +1,4 @@
-import type { ModelDef, SchemaSnapshot } from "@tessera-cms/core";
+import type { ModelDef, SchemaSnapshot } from "@zelto/core";
 import {
   GraphQLError,
   type GraphQLFieldConfig,

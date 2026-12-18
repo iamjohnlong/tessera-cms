@@ -4,7 +4,7 @@ import {
   type ModelDef,
   type SchemaSnapshot,
   variantFields,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { type Declarations, literal, tsDoc } from "./typegenEmit";
 
 /**
@@ -27,7 +27,7 @@ export interface RichTextNode {
 /**
  * A rich text value. Embeds are nodes too (docs/RICH-TEXT.md): \`RichTextEntryEmbed\`,
  * \`RichTextAssetEmbed\` and \`RichTextComponentEmbed\`. Render it with the React or Solid
- * \`RichText\` component of \`@tessera-cms/client\`, or \`richTextToHtml\`.
+ * \`RichText\` component of \`@zelto/client\`, or \`richTextToHtml\`.
  */
 export interface RichTextDocument extends RichTextNode {
   type: "doc";
@@ -404,7 +404,7 @@ export function addContentTypes(
   out.add(
     "RestCollections",
     `${tsDoc(
-      "The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@tessera-cms/client`.",
+      "The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@zelto/client`.",
     )}export type RestCollections = {\n${entryModels
       .map((model) => {
         const collection = lowerFirst(model.kind === "singleton" ? model.apiId : model.pluralApiId);

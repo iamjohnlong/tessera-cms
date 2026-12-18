@@ -9,7 +9,7 @@ import {
   planSchema,
   resolveConfig,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { blogSnapshot, field } from "../../core/src/__fixtures__/blog";
 import { printConfig } from "./codegen";
@@ -20,11 +20,11 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true })));
 });
 
-/** The models of the config `tessera pull` writes for `snapshot`, loaded the way the CLI does. */
+/** The models of the config `zelto pull` writes for `snapshot`, loaded the way the CLI does. */
 async function pulled(snapshot: SchemaSnapshot) {
-  const folder = await mkdtemp(join(tmpdir(), "tessera-cli-"));
+  const folder = await mkdtemp(join(tmpdir(), "zelto-cli-"));
   folders.push(folder);
-  const path = join(folder, "tessera.config.ts");
+  const path = join(folder, "zelto.config.ts");
   await writeFile(path, printConfig(snapshot));
   const { models, enumerations } = await loadConfig(path);
   if (!models) throw new Error("the config has no models");

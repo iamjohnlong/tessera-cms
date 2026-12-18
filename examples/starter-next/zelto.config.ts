@@ -1,9 +1,9 @@
-import { defineConfig } from "@tessera-cms/cli";
+import { defineConfig } from "@zelto/cli";
 
 // Only typegen's settings: the schema lives in the environment (the Studio manages it).
 export default defineConfig({
   typegen: {
-    documents: ["src/**/*.ts"],
-    out: "src/lib/tessera.gen.ts",
+    documents: ["src/**/*.{ts,tsx}"],
+    out: "src/lib/zelto.gen.ts",
   },
 });

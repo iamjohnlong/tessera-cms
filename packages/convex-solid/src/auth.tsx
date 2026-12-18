@@ -73,8 +73,8 @@ const OAUTH_ERROR_PARAM = "convexAuthError";
 /** The query parameter Convex Auth's email links carry. */
 const EMAIL_CODE_PARAM = "code";
 /** The pending OAuth flow lives in the tab that started it; the link's secret in the browser. */
-const OAUTH_FLOW_KEY = "tessera:auth:oauthFlow";
-const EMAIL_SECRET_KEY = "tessera:auth:emailLinkSecret";
+const OAUTH_FLOW_KEY = "zelto:auth:oauthFlow";
+const EMAIL_SECRET_KEY = "zelto:auth:emailLinkSecret";
 
 export interface ConvexAuth {
   /** True until the stored session is loaded and the backend has confirmed or rejected it. */

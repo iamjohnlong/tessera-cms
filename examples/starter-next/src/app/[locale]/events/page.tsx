@@ -4,8 +4,8 @@ import { connection } from "next/server";
 import { Live } from "~/components/Live";
 import { EVENTS } from "~/lib/queries";
 import { formatDate, type Locale, localeOf } from "~/lib/site";
-import { localeChain, previewToken, read } from "~/lib/tessera";
-import type { EventSummaryFragment } from "~/lib/tessera.gen";
+import { localeChain, previewToken, read } from "~/lib/zelto";
+import type { EventSummaryFragment } from "~/lib/zelto.gen";
 
 export const metadata: Metadata = { title: "Events" };
 

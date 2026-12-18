@@ -1,4 +1,4 @@
-import { schemaOpV } from "@tessera-cms/core";
+import { schemaOpV } from "@zelto/core";
 import { v } from "convex/values";
 import { requirePermission } from "./lib/access";
 import { applyChangeset, proposeChangeset } from "./lib/changesets";

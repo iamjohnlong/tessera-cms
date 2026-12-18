@@ -1,15 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  Badge,
-  Button,
-  Icon,
-  RelativeTime,
-  SelectField,
-  Skeleton,
-  TextAreaField,
-  TextField,
-} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -28,6 +17,17 @@ import {
 } from "@ui-sdk/solid/drawer";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexAction, useConvexMutation } from "@zelto/convex-solid";
+import {
+  Badge,
+  Button,
+  Icon,
+  RelativeTime,
+  SelectField,
+  Skeleton,
+  TextAreaField,
+  TextField,
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { SpinnerIcon } from "~/components/Spinner";
 import { useAiErrorToast } from "~/components/usage/AiLimitNotice";

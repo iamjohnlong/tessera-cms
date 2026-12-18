@@ -1,6 +1,6 @@
 # Collaboration
 
-Tessera is built for teams editing together: people see each other on an entry, edit rich text at the same time, discuss content in comments, hand work to each other as tasks, and follow what happened in the activity feed.
+Zelto is built for teams editing together: people see each other on an entry, edit rich text at the same time, discuss content in comments, hand work to each other as tasks, and follow what happened in the activity feed.
 
 ## Real-time co-editing
 

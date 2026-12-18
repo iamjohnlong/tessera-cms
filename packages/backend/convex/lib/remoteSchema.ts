@@ -1,4 +1,4 @@
-import { remoteRequestV } from "@tessera-cms/core";
+import { remoteRequestV } from "@zelto/core";
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 
@@ -94,7 +94,7 @@ export const remoteTables = {
     /** The preset it was created from (`shopify`, `commercetools`, `stripe`), if any. */
     preset: v.optional(v.string()),
     ...remoteSourceSettingsV,
-    /** Secrets sealed with TESSERA_ENCRYPTION_KEY (lib/secrets.ts); never sent to clients. */
+    /** Secrets sealed with ZELTO_ENCRYPTION_KEY (lib/secrets.ts); never sent to clients. */
     secrets: v.array(v.object({ name: v.string(), sealed: v.string(), hint: v.string() })),
     /** The OAuth access token of `auth`, sealed, while it's valid. */
     accessToken: v.optional(v.object({ sealed: v.string(), expiresAt: v.number() })),

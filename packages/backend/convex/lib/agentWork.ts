@@ -14,7 +14,7 @@ import {
   type RichTextNode,
   richTextToPlainText,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { segmentsOf, type TextToTranslate, translatedValue } from "../translate";
 import { agentFields, componentOf, writable } from "./agentPresets";
 import type { AgentPreset, AgentSettings, SuggestionItem } from "./agentsSchema";
@@ -736,7 +736,7 @@ export async function checkLink(ctx: Outbound, url: string): Promise<LinkResult>
       message: error instanceof Error ? error.message : "The address isn't allowed",
     };
   }
-  const headers = { "User-Agent": "Tessera link checker", Accept: "*/*" };
+  const headers = { "User-Agent": "Zelto link checker", Accept: "*/*" };
   try {
     let response = await safeFetch(
       ctx,

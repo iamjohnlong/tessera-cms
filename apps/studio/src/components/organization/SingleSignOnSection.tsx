@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexAction, useConvexMutation } from "@zelto/convex-solid";
 import {
   Badge,
   Button,
@@ -12,10 +15,7 @@ import {
   Skeleton,
   SwitchField,
   TextField,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import {
   type Confirmation,
@@ -452,7 +452,7 @@ function ConnectionDrawer() {
               ? t("singleSignOnSection.aSecretIsStoredLeaveEmpty")
               : settings.data.canSealSecrets
                 ? t("singleSignOnSection.encryptedBeforeItIsStoredNever")
-                : t("singleSignOnSection.setTheTesseraEncryptionKeyDeployment")
+                : t("singleSignOnSection.setTheZeltoEncryptionKeyDeployment")
           }
           autocomplete="new-password"
           value={form.values().clientSecret}

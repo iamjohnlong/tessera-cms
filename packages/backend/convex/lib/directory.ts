@@ -237,8 +237,8 @@ export async function reactivateUser(
   });
 }
 
-/** `tessera:<projectSlug>:<roleKey>`: the group name convention that grants a project role. */
-const GROUP_MAPPING = /^tessera:([a-z0-9](?:[a-z0-9-]*[a-z0-9])?):([A-Za-z0-9_-]+)$/;
+/** `zelto:<projectSlug>:<roleKey>`: the group name convention that grants a project role. */
+const GROUP_MAPPING = /^zelto:([a-z0-9](?:[a-z0-9-]*[a-z0-9])?):([A-Za-z0-9_-]+)$/;
 
 /** The project and role a group name maps to, or null (other groups grant nothing). */
 export function parseGroupMapping(displayName: string) {

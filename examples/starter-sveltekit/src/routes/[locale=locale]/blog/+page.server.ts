@@ -1,6 +1,6 @@
 import { BLOG } from "#lib/queries.ts";
-import type { Category } from "#lib/tessera.gen.ts";
-import { localeChain, read } from "#lib/tessera.server.ts";
+import type { Category } from "#lib/zelto.gen.ts";
+import { localeChain, read } from "#lib/zelto.server.ts";
 import type { PageServerLoad } from "./$types";
 
 const CATEGORIES = ["News", "Guides", "Releases"] as const satisfies readonly Category[];

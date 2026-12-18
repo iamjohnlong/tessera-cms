@@ -1,4 +1,4 @@
-import { newId } from "@tessera-cms/core";
+import { newId } from "@zelto/core";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";

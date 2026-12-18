@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import type { QueryClient } from "@tanstack/solid-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/solid-router";
-import { ToastHost } from "@tessera-cms/ui";
+import { ToastHost } from "@zelto/ui";
 import type { ConvexClient } from "convex/browser";
 import { Show } from "solid-js";
 import { BrandingSync } from "~/components/branding/BrandingSync";
@@ -22,7 +22,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charset: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Tessera Studio" },
+      { title: "Zelto Studio" },
       // The Studio is an app, not content: keep it out of search engines (X-Robots-Tag too).
       // i18n-ignore: a robots directive, not interface text
       { name: "robots", content: "noindex, nofollow" },

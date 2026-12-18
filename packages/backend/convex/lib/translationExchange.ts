@@ -20,7 +20,7 @@ import {
   type TranslationFormat,
   translateValue,
   writeTranslationFile,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -338,7 +338,7 @@ export async function exportTranslations(
     },
   });
   return {
-    filename: `${project?.slug ?? "tessera"}-${environment.apiId}-${sourceLocale}-${targetLocale}.${extension}`,
+    filename: `${project?.slug ?? "zelto"}-${environment.apiId}-${sourceLocale}-${targetLocale}.${extension}`,
     content,
     format: args.format,
     entries: new Set(units.map((unit) => unit.entryId)).size,

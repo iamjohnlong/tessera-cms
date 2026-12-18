@@ -1,4 +1,4 @@
-import { WEBHOOK_EVENTS } from "@tessera-cms/core";
+import { WEBHOOK_EVENTS } from "@zelto/core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -12,7 +12,7 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
 import { createWebhook, removeWebhook } from "./webhooks";
 
 /**
- * `tessera listen` (DX-04): local development without a public tunnel. The CLI starts a session
+ * `zelto listen` (DX-04): local development without a public tunnel. The CLI starts a session
  * with an API token; the session is a webhook whose deliveries aren't sent by the deployment but
  * fetched by the CLI over a Convex subscription (`pending`), forwarded, signed, to a local URL,
  * and reported back (`report`), so they show in the delivery log like any other. The session
@@ -46,7 +46,7 @@ export const start = internalMutation({
     const token = await authenticateToken(ctx, args.token);
     if (!token) fail("UNAUTHENTICATED", "Invalid or expired API token");
     if (!token.permissions.includes("settings:write")) {
-      fail("FORBIDDEN", "tessera listen needs a token with settings:write");
+      fail("FORBIDDEN", "zelto listen needs a token with settings:write");
     }
     const environment = await tokenEnvironment(ctx, token);
     if (!environment) fail("NOT_FOUND", "Environment not found");
@@ -76,7 +76,7 @@ export const start = internalMutation({
       environment,
       `${TOKEN_ACTOR}${token._id}`,
       {
-        name: `tessera listen · ${token.name}`.slice(0, 100),
+        name: `zelto listen · ${token.name}`.slice(0, 100),
         url: args.forward,
         enabled: true,
         events,

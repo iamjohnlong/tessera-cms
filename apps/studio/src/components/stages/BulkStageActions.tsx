@@ -1,5 +1,5 @@
-import { Button, Icon } from "@tessera-cms/ui";
 import { Menu, MenuContent, MenuTrigger } from "@ui-sdk/solid/menu";
+import { Button, Icon } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { StageMenuItems, usePublishableStages } from "./EntryStages";

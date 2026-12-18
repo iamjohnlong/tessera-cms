@@ -3,7 +3,7 @@ import type { Id } from "~/lib/convex";
 /** How many recently opened entries the command menu remembers per environment. */
 const RECENT_LIMIT = 8;
 
-const keyOf = (environmentId: string) => `tessera:recent:${environmentId}`;
+const keyOf = (environmentId: string) => `zelto:recent:${environmentId}`;
 
 /** Entries opened on this device in an environment, most recent first. */
 export function recentEntries(environmentId: string): Id<"entries">[] {

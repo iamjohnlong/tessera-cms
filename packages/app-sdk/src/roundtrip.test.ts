@@ -161,7 +161,7 @@ describe("app ↔ host", () => {
   it("uses the API session token for fetches, only for API paths", async () => {
     const session = vi.fn(() => ({
       url: "https://api.example.com",
-      token: "tsr_secret",
+      token: "zlt_secret",
       expiresAt: Date.now() + 3_600_000,
     }));
     const { appSide } = setup({ "api.session": session });
@@ -174,7 +174,7 @@ describe("app ↔ host", () => {
       expect(session).toHaveBeenCalledTimes(1);
       const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit];
       expect(url.toString()).toBe("https://api.example.com/graphql");
-      expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tsr_secret");
+      expect(new Headers(init.headers).get("Authorization")).toBe("Bearer zlt_secret");
       await expect(sdk.api.fetch("https://evil.example/steal")).rejects.toMatchObject({
         code: "INVALID_REQUEST",
       });

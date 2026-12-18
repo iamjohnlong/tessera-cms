@@ -1,4 +1,4 @@
-import type { FieldDef, ModelDef, Permission, SchemaSnapshot } from "@tessera-cms/core";
+import type { FieldDef, ModelDef, Permission, SchemaSnapshot } from "@zelto/core";
 import { ConvexError } from "convex/values";
 import {
   type GraphQLEnumType,

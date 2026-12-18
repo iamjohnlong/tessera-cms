@@ -38,8 +38,8 @@ jobs:
       - name: Build the Studio, starter, docs, site and CLI
         run: >-
           pnpm turbo run build
-          --filter=@tessera-cms/studio
-          --filter=@tessera-cms/example-starter
-          --filter=@tessera-cms/docs
-          --filter=@tessera-cms/site
-          --filter=@tessera-cms/cli
+          --filter=@zelto/studio
+          --filter=@zelto/example-starter
+          --filter=@zelto/docs
+          --filter=@zelto/site
+          --filter=@zelto/cli

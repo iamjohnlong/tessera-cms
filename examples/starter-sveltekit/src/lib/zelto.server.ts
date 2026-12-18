@@ -1,11 +1,11 @@
-import { createHttpClient, TesseraError, type TypedDocument } from "@tessera-cms/client";
-import { TESSERA_TOKEN, TESSERA_URL } from "$app/env/private";
+import { createHttpClient, type TypedDocument, ZeltoError } from "@zelto/client";
+import { ZELTO_TOKEN, ZELTO_URL } from "$app/env/private";
 import type { Locale } from "./site";
 
 /** The deployment's HTTP actions URL; `/preview` checks tokens against it. */
-export function tesseraUrl(): string {
-  if (!TESSERA_URL) throw new Error("Set TESSERA_URL in examples/starter-sveltekit/.env.local");
-  return TESSERA_URL;
+export function zeltoUrl(): string {
+  if (!ZELTO_URL) throw new Error("Set ZELTO_URL in examples/starter-sveltekit/.env.local");
+  return ZELTO_URL;
 }
 
 /**
@@ -19,7 +19,7 @@ export async function read<TResult, TVariables>(
   document: TypedDocument<TResult, TVariables>,
   variables: TVariables,
 ): Promise<TResult> {
-  const url = tesseraUrl();
+  const url = zeltoUrl();
   const { preview } = event.locals;
   if (preview) {
     try {
@@ -27,11 +27,11 @@ export async function read<TResult, TVariables>(
       return (await drafts.query(document, variables)).data;
     } catch (error) {
       // An expired preview link shows the published site.
-      if (!(error instanceof TesseraError) || error.code !== "UNAUTHENTICATED") throw error;
+      if (!(error instanceof ZeltoError) || error.code !== "UNAUTHENTICATED") throw error;
     }
   }
-  if (!TESSERA_TOKEN) throw new Error("Set TESSERA_TOKEN in examples/starter-sveltekit/.env.local");
-  const published = createHttpClient({ url, token: TESSERA_TOKEN, fetch: event.fetch });
+  if (!ZELTO_TOKEN) throw new Error("Set ZELTO_TOKEN in examples/starter-sveltekit/.env.local");
+  const published = createHttpClient({ url, token: ZELTO_TOKEN, fetch: event.fetch });
   return (await published.query(document, variables)).data;
 }
 

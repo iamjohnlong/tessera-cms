@@ -1,5 +1,5 @@
-import type { ModelDef } from "@tessera-cms/core";
-import { type BundleEntry, mergeSchemas } from "@tessera-cms/importers";
+import type { ModelDef } from "@zelto/core";
+import { type BundleEntry, mergeSchemas } from "@zelto/importers";
 import { describe, expect, it } from "vitest";
 import {
   addMember,
@@ -239,7 +239,7 @@ describe("import", { timeout: 30_000 }, () => {
     });
     if (!copyEnvironment) throw new Error("copy has an environment");
     const call = client(t, await token(owner, copyEnvironment._id, ALL));
-    const source = "tessera:demo/main";
+    const source = "zelto:demo/main";
 
     const live = await call("GET", "schema");
     const { ops, conflicts } = mergeSchemas(live.body.snapshot, exported.header.snapshot);
@@ -406,7 +406,7 @@ describe("import", { timeout: 30_000 }, () => {
       },
     });
     expect((await reader("POST", "import/entries", { source: "x" })).status).toBe(400);
-    expect((await client(t, "tsr_nope")("GET", "export")).status).toBe(401);
+    expect((await client(t, "zlt_nope")("GET", "export")).status).toBe(401);
   });
 });
 
@@ -554,7 +554,7 @@ describe("translated components", { timeout: 30_000 }, () => {
     });
 
     const copy = await copyProject(owner, t, exported.header.snapshot);
-    const [copyId] = await copy.importAll("tessera:demo/main", exported.entries);
+    const [copyId] = await copy.importAll("zelto:demo/main", exported.entries);
     if (!copyId) throw new Error("the entry was imported");
     for (const stage of ["DRAFT", "PUBLISHED"]) {
       for (const locale of ["en", "de"]) {

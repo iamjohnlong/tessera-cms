@@ -2,7 +2,7 @@ import { StreamLanguage, type StreamParser } from "@codemirror/language";
 import { Compartment, type Extension } from "@codemirror/state";
 import { placeholder } from "@codemirror/view";
 import type { JSX } from "@solidjs/web";
-import type { FieldDef } from "@tessera-cms/core";
+import type { FieldDef } from "@zelto/core";
 import { CodeEditor } from "~/components/CodeEditor";
 import { FieldFooter, FieldHeading, FieldName } from "./FieldInput";
 

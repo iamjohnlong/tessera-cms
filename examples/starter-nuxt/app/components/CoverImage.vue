@@ -3,7 +3,7 @@
  * An asset image at a fixed aspect ratio, cropped to fill it. Its blurred preview and dominant
  * color show until the file loads. `attrs` are extra attributes, e.g. its source in preview mode.
  */
-import type { ImageFragment } from "#shared/tessera.gen";
+import type { ImageFragment } from "#shared/zelto.gen";
 
 defineProps<{
   image: ImageFragment & { url: string };

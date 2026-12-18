@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { Badge, Card, Icon, type IconName, RelativeTime } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { Badge, Card, Icon, type IconName, RelativeTime } from "@zelto/ui";
 import { For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
@@ -192,7 +192,7 @@ export function HealthSection() {
           <DetailRow label={t("healthSection.tracesAndMetrics")}>
             <span class="text-[0.8125rem] text-muted">
               <Trans
-                message="healthSection.setTesseraOtelEndpointOnThe"
+                message="healthSection.setZeltoOtelEndpointOnThe"
                 tags={{ mono: (children) => <Mono>{children}</Mono> }}
               />
             </span>

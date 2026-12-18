@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Icon, SelectField, Skeleton } from "@tessera-cms/ui";
 import { Field, FieldLabel } from "@ui-sdk/solid/field";
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/solid/radio";
+import { convexQuery, useConvexAction, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Icon, SelectField, Skeleton } from "@zelto/ui";
 import {
   createEffect,
   createMemo,
@@ -16,7 +16,7 @@ import {
 } from "solid-js";
 import { z } from "zod";
 import { BrandLogo } from "~/components/branding/BrandLogo";
-import { TesseraMark } from "~/components/branding/TesseraMark";
+import { ZeltoMark } from "~/components/branding/ZeltoMark";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
 import { DEFAULT_PRODUCT_NAME, productName } from "~/lib/branding";
@@ -120,7 +120,7 @@ function ConsentPage() {
                 </span>
               }
             >
-              <TesseraMark class="size-8" />
+              <ZeltoMark class="size-8" />
             </Show>
           </BrandLogo>
           <span class="text-[0.9375rem] font-semibold tracking-tight">
@@ -257,7 +257,7 @@ function ConsentForm(props: {
     <div class="flex flex-col gap-6">
       <div class="flex flex-col gap-2">
         <h1 id="consent-title" class="text-xl font-semibold tracking-tight text-balance">
-          {t("oauthAuthorize.connectToTessera", { clientName: props.client.clientName })}
+          {t("oauthAuthorize.connectToZelto", { clientName: props.client.clientName })}
         </h1>
         <p class="flex flex-wrap items-center gap-1.5 text-sm text-muted">
           <Show

@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import { type ApiData, EMPTY_BRAND_KIT, type ModelDef } from "@tessera-cms/core";
+import { type ApiData, EMPTY_BRAND_KIT, type ModelDef } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeSchema, field, newBackend, type SessionClient, setupProject } from "../test/setup";
 import { api } from "./_generated/api";

@@ -1,8 +1,8 @@
-import { findLocation } from "@tessera-cms/app-sdk/manifest";
-import { useConvexMutation } from "@tessera-cms/convex-solid";
-import type { FieldDef, ModelDef } from "@tessera-cms/core";
-import { SelectField } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { findLocation } from "@zelto/app-sdk/manifest";
+import { useConvexMutation } from "@zelto/convex-solid";
+import type { FieldDef, ModelDef } from "@zelto/core";
+import { SelectField } from "@zelto/ui";
 import { createSignal, Show } from "solid-js";
 import { FormSection } from "~/components/schema/schemaUi";
 import { t } from "~/i18n";

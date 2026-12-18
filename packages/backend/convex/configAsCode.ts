@@ -13,7 +13,7 @@ import { tokenEnvironment } from "./lib/environments";
 import { fail } from "./lib/errors";
 
 /**
- * The management API's settings endpoints, for config as code (`tessera pull/plan/apply`):
+ * The management API's settings endpoints, for config as code (`zelto pull/plan/apply`):
  * `GET /management/v1/settings` and `POST /management/v1/settings/apply` (lib/configHttp.ts).
  * Errors are thrown as ConvexErrors; the HTTP layer turns them into `{ error }` responses.
  */

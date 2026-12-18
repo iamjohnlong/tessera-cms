@@ -1,12 +1,12 @@
 # Self-hosting
 
-Tessera runs on your own server with Docker Compose. The stack is three long-running containers:
+Zelto runs on your own server with Docker Compose. The stack is three long-running containers:
 
 | Service     | Image                                      | What it does                                                                       |
 | ----------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `backend`   | `ghcr.io/convex/convex-backend`            | The open-source Convex backend: database, functions, file storage, HTTP APIs       |
 | `dashboard` | `ghcr.io/convex/convex-dashboard`          | Convex's admin dashboard: data browser, logs, env vars (log in with the admin key) |
-| `studio`    | built from this repo (`docker/Dockerfile`) | The Tessera Studio                                                                 |
+| `studio`    | built from this repo (`docker/Dockerfile`) | The Zelto Studio                                                                   |
 
 Optional services sit behind compose profiles: `deploy` (pushes the backend functions), `backup` (scheduled exports, see [Backups and restore](BACKUPS.md)), `postgres`, `proxy` (Caddy with TLS) and `starter` (the example site).
 
@@ -75,19 +75,19 @@ Convex functions read their configuration from the deployment's environment vari
 | Variable                                                                               | Used for                                                                                             |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `ANTHROPIC_API_KEY`                                                                    | Model Copilot and AI Assist ([AI](AI.md)); without it the Studio says AI isn't set up                |
-| `TESSERA_AI_MODEL`, `TESSERA_AI_FAST_MODEL`                                            | Optional model overrides                                                                             |
+| `ZELTO_AI_MODEL`, `ZELTO_AI_FAST_MODEL`                                                | Optional model overrides                                                                             |
 | `IMGPROXY_URL`, `IMGPROXY_KEY`, `IMGPROXY_SALT`, `IMGPROXY_SOURCE_URL`                 | Image transforms ([Content API](CONTENT-API.md)); in compose the source URL is `http://backend:3210` |
 | `SITE_URL`                                                                             | The Studio's public URL: OAuth redirects, magic-link pages, passkeys                                 |
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` (and the Google, Discord and Apple equivalents) | OAuth sign-in                                                                                        |
 | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                   | Magic-link email sign-in                                                                             |
 | `RESEND_API_KEY` or `EMAIL_WEBHOOK_URL` (+ `EMAIL_WEBHOOK_SECRET`), `EMAIL_FROM`       | Notification and invitation emails ([NOTIFICATIONS.md](NOTIFICATIONS.md)); off when unset            |
-| `TESSERA_ENCRYPTION_KEY`                                                               | Seals secrets the Studio stores, like the SSO client secret ([SSO.md](SSO.md#secrets)); keep it      |
+| `ZELTO_ENCRYPTION_KEY`                                                                 | Seals secrets the Studio stores, like the SSO client secret ([SSO.md](SSO.md#secrets)); keep it      |
 
 To set anything else, or to look: `docker compose run --rm deploy env set NAME value`, `docker compose run --rm deploy env list` (any arguments after `deploy` go to the Convex CLI).
 
 ## Sign-in on a self-hosted deployment
 
-Tessera uses Convex Auth 2.x. Username and password sign-in needs **no configuration**: the auth component signs its access tokens with the deployment's own key (`ctx.auth.signJwt`), and `convex/auth.config.ts` accepts them through `convexAuthProvider()`, which derives the issuer (`<CONVEX_CLOUD_ORIGIN>/components/auth`) and the key set (`<CONVEX_CLOUD_ORIGIN>/.well-known/jwks.json`) from the deployment's URL. There is no `JWT_PRIVATE_KEY`, `JWKS` or `CONVEX_SITE_URL` to set, unlike Convex Auth 0.x/1.x, and the Convex CLI's auth setup command (which doesn't support self-hosted deployments) isn't needed.
+Zelto uses Convex Auth 2.x. Username and password sign-in needs **no configuration**: the auth component signs its access tokens with the deployment's own key (`ctx.auth.signJwt`), and `convex/auth.config.ts` accepts them through `convexAuthProvider()`, which derives the issuer (`<CONVEX_CLOUD_ORIGIN>/components/auth`) and the key set (`<CONVEX_CLOUD_ORIGIN>/.well-known/jwks.json`) from the deployment's URL. There is no `JWT_PRIVATE_KEY`, `JWKS` or `CONVEX_SITE_URL` to set, unlike Convex Auth 0.x/1.x, and the Convex CLI's auth setup command (which doesn't support self-hosted deployments) isn't needed.
 
 **The backend must reach its own `CONVEX_CLOUD_ORIGIN`.** To check a token it fetches `<CONVEX_CLOUD_ORIGIN>/.well-known/jwks.json` from inside its container. When it can't, accounts are created but never signed in, and `docker compose logs backend` shows `Could not fetch JWKS from URL …`. Inside the container the backend listens on 3210, so:
 
@@ -99,7 +99,7 @@ Password hashing (Argon2id) runs inside the sign-up and sign-in mutations, which
 
 The other sign-in methods (magic links, GitHub, Google, Discord, Apple, passkeys; see [Sign-in methods](AUTH.md)) are switched on by their variables in the table above; each shows on the sign-in page only when its variables are set. OAuth credentials are bound into the Convex Auth components when the code is pushed, so set them before `deploy` (or deploy again after changing them). Register the callback URL `<CONVEX_SITE_ORIGIN>/oauth/<provider>/callback` with the provider; Apple requires HTTPS. Passkeys need no variables beyond `SITE_URL`.
 
-**Enterprise SSO and SCIM** ([SSO.md](SSO.md)) are configured in the Studio (account menu → Organization), not with variables, except `TESSERA_ENCRYPTION_KEY`. The OIDC redirect URI is `<CONVEX_SITE_ORIGIN>/sso/oidc/callback` and the SCIM base URL `<CONVEX_SITE_ORIGIN>/scim/v2`. For SAML identity providers, the `saml-bridge` profile runs Ory Polis as a SAML-to-OIDC bridge (its variables are in `docker/env.example`): `docker compose --profile saml-bridge up -d`.
+**Enterprise SSO and SCIM** ([SSO.md](SSO.md)) are configured in the Studio (account menu → Organization), not with variables, except `ZELTO_ENCRYPTION_KEY`. The OIDC redirect URI is `<CONVEX_SITE_ORIGIN>/sso/oidc/callback` and the SCIM base URL `<CONVEX_SITE_ORIGIN>/scim/v2`. For SAML identity providers, the `saml-bridge` profile runs Ory Polis as a SAML-to-OIDC bridge (its variables are in `docker/env.example`): `docker compose --profile saml-bridge up -d`.
 
 ## Production: TLS with Caddy
 
@@ -155,14 +155,14 @@ Another proxy (nginx, Traefik, a cloud load balancer) works the same way: three 
 Asset files are kept in Convex file storage unless you choose a bucket. For Cloudflare R2 (or any S3-compatible store), create a bucket and an API token with Object Read & Write on it, then set on the deployment:
 
 ```sh
-npx convex env set R2_BUCKET tessera-assets
+npx convex env set R2_BUCKET zelto-assets
 npx convex env set R2_ENDPOINT https://<account-id>.r2.cloudflarestorage.com
 npx convex env set R2_ACCESS_KEY_ID …
 npx convex env set R2_SECRET_ACCESS_KEY …
-npx convex env set TESSERA_ASSET_STORAGE r2
+npx convex env set ZELTO_ASSET_STORAGE r2
 ```
 
-Optional: `R2_PUBLIC_URL` (a custom domain on the bucket, for cached public files), `TESSERA_ASSET_MAX_BYTES` (default 5 GB), `TESSERA_MULTIPART_THRESHOLD_BYTES` (default 64 MB), `TESSERA_MULTIPART_PART_BYTES` (default 16 MB, at least 5 MB), `R2_FORCE_PATH_STYLE=true` for stores that only take `endpoint/bucket/key` URLs (IP endpoints use it already).
+Optional: `R2_PUBLIC_URL` (a custom domain on the bucket, for cached public files), `ZELTO_ASSET_MAX_BYTES` (default 5 GB), `ZELTO_MULTIPART_THRESHOLD_BYTES` (default 64 MB), `ZELTO_MULTIPART_PART_BYTES` (default 16 MB, at least 5 MB), `R2_FORCE_PATH_STYLE=true` for stores that only take `endpoint/bucket/key` URLs (IP endpoints use it already).
 
 The Studio uploads straight to the bucket, so the bucket needs a CORS rule for the Studio's origin:
 
@@ -181,7 +181,7 @@ The Studio uploads straight to the bucket, so the bucket needs a CORS rule for t
 To try it locally, run an S3-compatible server and point `R2_ENDPOINT` at `http://127.0.0.1:9000` (an IP, so path-style URLs are used). The MinIO images are no longer on Docker Hub; RustFS works the same way:
 
 ```sh
-docker run -d --name tessera-s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=tessera -e RUSTFS_SECRET_KEY=… rustfs/rustfs
+docker run -d --name zelto-s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=zelto -e RUSTFS_SECRET_KEY=… rustfs/rustfs
 ```
 
 Create the bucket and its CORS rule with any S3 client (region `us-east-1` for the bucket). Existing files move with `npx convex run assetMigration:start '{"to":"r2"}'` ([ASSETS.md](./ASSETS.md#moving-files-between-storages)).
@@ -213,7 +213,7 @@ The backend and dashboard images are pinned to a tested Convex release in `compo
 
 ## How the Studio is served
 
-`pnpm --filter @tessera-cms/studio build` produces `dist/client` (static assets) and `dist/server/server.js`, whose default export is TanStack Start's `{ fetch }` request handler (the build has no nitro server preset). `docker/serve.mjs` is a small production server around it, using only Node built-ins: files under `dist/client` are served directly (with year-long caching for Vite's fingerprinted `/assets` and Brotli or gzip compression), and every other request goes to the handler, which renders the document. It honours `PORT` and `HOST` and stops cleanly on `SIGTERM`.
+`pnpm --filter @zelto/studio build` produces `dist/client` (static assets) and `dist/server/server.js`, whose default export is TanStack Start's `{ fetch }` request handler (the build has no nitro server preset). `docker/serve.mjs` is a small production server around it, using only Node built-ins: files under `dist/client` are served directly (with year-long caching for Vite's fingerprinted `/assets` and Brotli or gzip compression), and every other request goes to the handler, which renders the document. It honours `PORT` and `HOST` and stops cleanly on `SIGTERM`.
 
 This was chosen over `vite preview`, which is meant for checking a build locally, needs the full build toolchain at runtime and takes Vite's dev-server code paths, and over adding nitro, which would add another build layer for what is a page shell: the signed-in Studio renders in the browser, so the server's job is mostly static files.
 
@@ -221,8 +221,8 @@ The image (`docker/Dockerfile`, target `app`) installs the workspace with pnpm, 
 
 ```sh
 VITE_CONVEX_URL=https://api.cms.example.com VITE_CONVEX_SITE_URL=https://site.cms.example.com \
-  pnpm --filter @tessera-cms/studio build
-PORT=3000 pnpm --filter @tessera-cms/studio start
+  pnpm --filter @zelto/studio build
+PORT=3000 pnpm --filter @zelto/studio start
 ```
 
 ## The example site

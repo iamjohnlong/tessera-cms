@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexAction } from "@tessera-cms/convex-solid";
-import type { ModelDef, RemoteRequest } from "@tessera-cms/core";
-import { Badge, Button, Icon, SelectField, Skeleton } from "@tessera-cms/ui";
+import { convexQuery, useConvexAction } from "@zelto/convex-solid";
+import type { ModelDef, RemoteRequest } from "@zelto/core";
+import { Badge, Button, Icon, SelectField, Skeleton } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, Loading, Show } from "solid-js";
 import { EntryPicker } from "~/components/entries/EntryPicker";

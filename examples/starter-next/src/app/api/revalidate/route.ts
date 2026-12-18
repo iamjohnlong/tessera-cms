@@ -1,15 +1,15 @@
-import { verifyWebhook } from "@tessera-cms/client";
+import { verifyWebhook } from "@zelto/client";
 import { revalidateTag } from "next/cache";
 
 /**
- * The receiver of a Tessera webhook (Studio → Settings → Webhooks; events: publish, unpublish
+ * The receiver of a Zelto webhook (Studio → Settings → Webhooks; events: publish, unpublish
  * and delete of entries, and asset changes). An event lists the surrogate keys of the cached
- * reads it makes stale (`cacheTags`, docs/WEBHOOKS.md): the same keys `lib/tessera.ts` tagged
+ * reads it makes stale (`cacheTags`, docs/WEBHOOKS.md): the same keys `lib/zelto.ts` tagged
  * its cached copies with, so only pages that read the changed content are rendered again.
  */
 export async function POST(request: Request) {
-  const secret = process.env.TESSERA_WEBHOOK_SECRET;
-  if (!secret) return Response.json({ error: "TESSERA_WEBHOOK_SECRET isn't set" }, { status: 500 });
+  const secret = process.env.ZELTO_WEBHOOK_SECRET;
+  if (!secret) return Response.json({ error: "ZELTO_WEBHOOK_SECRET isn't set" }, { status: 500 });
   // The signature covers the body exactly as it was sent.
   const body = await request.text();
   if (!(await verifyWebhook({ secret, body, headers: request.headers }))) {

@@ -41,7 +41,7 @@ const settingsV = v.object({
   hasEdgePurgeSecret: v.boolean(),
   cloudflareZoneId: v.union(v.string(), v.null()),
   hasCloudflareApiToken: v.boolean(),
-  /** Whether secrets can be stored (TESSERA_ENCRYPTION_KEY is set). */
+  /** Whether secrets can be stored (ZELTO_ENCRYPTION_KEY is set). */
   canSealSecrets: v.boolean(),
   updatedAt: v.union(v.number(), v.null()),
 });

@@ -1,5 +1,5 @@
 import { LAYOUT } from "#lib/queries.ts";
-import { localeChain, read } from "#lib/tessera.server.ts";
+import { localeChain, read } from "#lib/zelto.server.ts";
 import type { LayoutServerLoad } from "./$types";
 
 /** Site settings and navigation, plus what every page needs: the locale and the preview token. */

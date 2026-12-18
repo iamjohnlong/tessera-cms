@@ -1,8 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import type { ModelDef } from "@tessera-cms/core";
-import { Button, Icon, Skeleton, TextAreaField, TextField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -13,6 +10,9 @@ import {
 } from "@ui-sdk/solid/dialog";
 import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import type { ModelDef } from "@zelto/core";
+import { Button, Icon, Skeleton, TextAreaField, TextField } from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

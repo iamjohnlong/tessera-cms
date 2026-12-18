@@ -3,12 +3,11 @@ import { For, Show } from "solid-js";
 import { Blocks } from "~/components/Blocks";
 import { PostCard } from "~/components/PostCard";
 import { HOME } from "~/lib/queries";
-import { createLive, localeChain, tesseraFor } from "~/lib/tessera";
+import { createLive, localeChain, zeltoFor } from "~/lib/zelto";
 
 export const Route = createFileRoute("/")({
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
-  loader: ({ deps }) =>
-    tesseraFor(deps.preview).request(HOME, { locales: localeChain(deps.locale) }),
+  loader: ({ deps }) => zeltoFor(deps.preview).request(HOME, { locales: localeChain(deps.locale) }),
   component: HomePage,
 });
 

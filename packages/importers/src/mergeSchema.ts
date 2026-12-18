@@ -6,7 +6,7 @@ import {
   newId,
   type SchemaOp,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 
 export interface SchemaMerge {
   /** The live schema with everything the incoming one adds. */

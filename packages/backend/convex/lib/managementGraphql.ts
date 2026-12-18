@@ -1,4 +1,4 @@
-import { type SchemaSnapshot, schemaOpV } from "@tessera-cms/core";
+import { type SchemaSnapshot, schemaOpV } from "@zelto/core";
 import { ConvexError, v } from "convex/values";
 import { validate } from "convex-helpers/validators";
 import { buildSchema, GraphQLError, type GraphQLSchema, graphql, printSchema } from "graphql";
@@ -19,7 +19,7 @@ export const MANAGEMENT_SDL = /* GraphQL */ `
 """Any JSON value: schema ops, content rules, schema snapshots."""
 scalar JSON
 
-"""The Tessera Management API. Calls act as the API token, on its environment."""
+"""The Zelto Management API. Calls act as the API token, on its environment."""
 type Query {
   """The calling token, its project and environment."""
   viewer: Viewer!
@@ -156,7 +156,7 @@ type SchemaInfo {
   project: String
   environment: String!
   schemaVersion: Int!
-  """The whole schema as @tessera-cms/core's SchemaSnapshot."""
+  """The whole schema as @zelto/core's SchemaSnapshot."""
   snapshot: JSON!
   models: [Model!]!
   enumerations: [Enumeration!]!
@@ -636,7 +636,7 @@ const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const opsOf = (ops: unknown) => {
   const value = plain(ops);
   if (!validate(v.array(schemaOpV), value)) {
-    throw apiError("BAD_REQUEST", "ops must be schema ops (see @tessera-cms/core SchemaOp)");
+    throw apiError("BAD_REQUEST", "ops must be schema ops (see @zelto/core SchemaOp)");
   }
   return value;
 };

@@ -8,8 +8,8 @@ import {
   pairsOfOwner,
   type SchemaSnapshot,
   toFieldApiId,
-} from "@tessera-cms/core";
-import { Badge, SelectField, SwitchField, TextField } from "@tessera-cms/ui";
+} from "@zelto/core";
+import { Badge, SelectField, SwitchField, TextField } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

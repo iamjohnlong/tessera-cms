@@ -1,6 +1,6 @@
 # Authentication
 
-Tessera signs people in to the Studio with [Convex Auth](https://docs.convex.dev/auth/convex-auth) 2.x (`@convex-dev/auth` 2.1.0). In 2.x every sign-in method is a Convex component; Tessera mounts all of them in `packages/backend/convex/convex.config.ts` and wires them in `convex/auth.ts`.
+Zelto signs people in to the Studio with [Convex Auth](https://docs.convex.dev/auth/convex-auth) 2.x (`@convex-dev/auth` 2.1.0). In 2.x every sign-in method is a Convex component; Zelto mounts all of them in `packages/backend/convex/convex.config.ts` and wires them in `convex/auth.ts`.
 
 | Method                  | Needs                                                                                | Shown on the sign-in page                 |
 | ----------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
@@ -11,7 +11,7 @@ Tessera signs people in to the Studio with [Convex Auth](https://docs.convex.dev
 | Discord                 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET`                                             | when both are set                         |
 | Apple                   | `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY` | when all four are set                     |
 | Email link (magic link) | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | when both are set                         |
-| Enterprise SSO (OIDC)   | a connection on the Organization page; `TESSERA_ENCRYPTION_KEY` for its secret       | "Sign in with SSO", when it is enabled    |
+| Enterprise SSO (OIDC)   | a connection on the Organization page; `ZELTO_ENCRYPTION_KEY` for its secret         | "Sign in with SSO", when it is enabled    |
 
 Enterprise SSO (OIDC, SAML through a bridge) and SCIM provisioning are set up per install on the Organization page; see [SSO.md](./SSO.md).
 
@@ -35,8 +35,8 @@ pnpm exec convex env set AUTH_GITHUB_SECRET <client secret>
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                                               | A Google OAuth client (type "Web application").                                                                                                                                                                         |
 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET`                                             | A Discord application's OAuth2 client id and secret.                                                                                                                                                                    |
 | `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY` | Sign in with Apple: the Services ID, your team id, the key id, and the key's `.p8` contents (PEM, with its line breaks).                                                                                                |
-| `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | A [Resend](https://resend.com) API key and the From address, e.g. `Tessera <auth@example.com>`, on a domain verified with Resend.                                                                                       |
-| `TESSERA_ENCRYPTION_KEY`                                                             | At least 32 random characters. Seals the SSO client secret the Studio stores ([SSO.md](./SSO.md#secrets)); keep it, or re-enter the secret after changing it.                                                           |
+| `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM`                                                 | A [Resend](https://resend.com) API key and the From address, e.g. `Zelto <auth@example.com>`, on a domain verified with Resend.                                                                                         |
+| `ZELTO_ENCRYPTION_KEY`                                                               | At least 32 random characters. Seals the SSO client secret the Studio stores ([SSO.md](./SSO.md#secrets)); keep it, or re-enter the secret after changing it.                                                           |
 
 **Redeploy after changing an OAuth credential.** Each OAuth component declares its credentials as required component variables, and Convex can't bind a required component variable to an optional deployment variable. So that every provider stays optional, `convex.config.ts` reads the credentials when the deployment is pushed and binds their values (an unset one becomes empty). Changing a credential therefore takes effect on the next push: `pnpm exec convex deploy`, or any change while `convex dev` runs. The other variables (`SITE_URL`, the Resend ones, and what `auth.methods` reports) are read at run time.
 
@@ -59,7 +59,7 @@ For local development that is e.g. `http://127.0.0.1:3211/oauth/github/callback`
 2. Homepage URL: your `SITE_URL`. Authorization callback URL: `<CONVEX_SITE_URL>/oauth/github/callback`.
 3. Set `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` (generate a client secret), then redeploy.
 
-Tessera asks for `read:user user:email`, and uses the primary verified email for account linking.
+Zelto asks for `read:user user:email`, and uses the primary verified email for account linking.
 
 ### Google
 
@@ -102,7 +102,7 @@ Passkeys use the same usernames as passwords, so an account with a password can 
 
 ## Accounts, linking and the first user
 
-Every method creates or finds an app user (`users` table). Tessera's user callbacks (`convex/users.ts`) decide when a new identity belongs to an existing user. Convex Auth 2.x doesn't link accounts by itself; each method creates a new user unless the app's `createUser` callback returns an existing one, which is what Tessera does in two cases:
+Every method creates or finds an app user (`users` table). Zelto's user callbacks (`convex/users.ts`) decide when a new identity belongs to an existing user. Convex Auth 2.x doesn't link accounts by itself; each method creates a new user unless the app's `createUser` callback returns an existing one, which is what Zelto does in two cases:
 
 1. **Connect while signed in.** On the Account page, "Connect GitHub" (or another provider) or an email link sent from there links the new identity to the signed-in user. If that provider account or email address already belongs to another user, you are signed in as that user instead; nothing is merged.
 2. **Same verified email.** When an OAuth provider attests a _verified_ email (GitHub's verified primary email, Google/Apple/Discord `email_verified`) that matches the verified email of a user who already signed in with another provider or an email link, the identity is linked to that user. Unverified emails never link. Username + password and passkey sign-ups never link.
@@ -134,10 +134,10 @@ The Account page (account menu → Account, `/account`) shows the username and w
 
 ## Methods not wired
 
-| Method in `@convex-dev/auth` 2.1.0                    | Why not                                                                                                                                                                                                                                                                        |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Email + password (`methods/email-password`)           | Tessera's password method is username-based, and the email path is passwordless (email link). Mounting both would give an account two independent password stores and two recovery stories.                                                                                    |
-| Anonymous, TOTP, generic OAuth/OIDC (`methods/oauth`) | Not exported as public, stable methods in 2.1.0 (the generic OAuth setup is marked internal until its API is stable), so there's no supported way to wire them yet. Enterprise OIDC is Tessera's own relying party on Convex Auth's session core instead ([SSO.md](./SSO.md)). |
+| Method in `@convex-dev/auth` 2.1.0                    | Why not                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email + password (`methods/email-password`)           | Zelto's password method is username-based, and the email path is passwordless (email link). Mounting both would give an account two independent password stores and two recovery stories.                                                                                    |
+| Anonymous, TOTP, generic OAuth/OIDC (`methods/oauth`) | Not exported as public, stable methods in 2.1.0 (the generic OAuth setup is marked internal until its API is stable), so there's no supported way to wire them yet. Enterprise OIDC is Zelto's own relying party on Convex Auth's session core instead ([SSO.md](./SSO.md)). |
 
 ## Self-hosting notes
 

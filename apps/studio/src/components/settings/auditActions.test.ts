@@ -1,4 +1,4 @@
-import { AUDIT_ACTIONS } from "@tessera-cms/backend/convex/lib/auditActions";
+import { AUDIT_ACTIONS } from "@zelto/backend/convex/lib/auditActions";
 import { describe, expect, test, vi } from "vitest";
 import { en } from "~/i18n/locales/en";
 

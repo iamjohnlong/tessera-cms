@@ -1,7 +1,7 @@
 import type { Node, ObjectLiteralExpression, Statement } from "typescript";
 
 /**
- * What `tessera pull --force` keeps of the config file it replaces: the sections it doesn't write
+ * What `zelto pull --force` keeps of the config file it replaces: the sections it doesn't write
  * (like `typegen`, `prune`, or settings the token can't read) and the file's other top-level
  * statements, as their source text.
  */
@@ -86,7 +86,7 @@ export async function keptConfig(
     if (
       ts.isImportDeclaration(statement) &&
       ts.isStringLiteral(statement.moduleSpecifier) &&
-      statement.moduleSpecifier.text === "@tessera-cms/cli"
+      statement.moduleSpecifier.text === "@zelto/cli"
     ) {
       const bindings = statement.importClause?.namedBindings;
       if (!bindings || !ts.isNamedImports(bindings) || statement.importClause?.name) {
@@ -96,7 +96,7 @@ export async function keptConfig(
       if (others.length === 0) return [];
       const kind = statement.importClause.isTypeOnly ? "import type" : "import";
       return [
-        `${kind} { ${others.map((element) => element.getText(file)).join(", ")} } from "@tessera-cms/cli";`,
+        `${kind} { ${others.map((element) => element.getText(file)).join(", ")} } from "@zelto/cli";`,
       ];
     }
     return [textOf(statement)];

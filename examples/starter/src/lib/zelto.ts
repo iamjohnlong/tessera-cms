@@ -1,10 +1,10 @@
-import { createClient, type TesseraClient, type TypedDocument } from "@tessera-cms/client";
+import { createClient, type TypedDocument, type ZeltoClient } from "@zelto/client";
 import { type Accessor, createEffect, createSignal } from "solid-js";
 
-const url = import.meta.env.VITE_TESSERA_URL as string | undefined;
-const token = import.meta.env.VITE_TESSERA_TOKEN as string | undefined;
+const url = import.meta.env.VITE_ZELTO_URL as string | undefined;
+const token = import.meta.env.VITE_ZELTO_TOKEN as string | undefined;
 if (!url || !token) {
-  throw new Error("Set VITE_TESSERA_URL and VITE_TESSERA_TOKEN in examples/starter/.env.local");
+  throw new Error("Set VITE_ZELTO_URL and VITE_ZELTO_TOKEN in examples/starter/.env.local");
 }
 
 /** One client per runtime: route loaders use it on the server and in the browser. */
@@ -12,7 +12,7 @@ const deploymentUrl = url;
 const published = createClient({ url: deploymentUrl, token });
 
 /** Clients for preview tokens, most recently used last; old ones are closed. */
-const previews = new Map<string, TesseraClient>();
+const previews = new Map<string, ZeltoClient>();
 const MAX_PREVIEW_CLIENTS = 20;
 
 /**
@@ -21,7 +21,7 @@ const MAX_PREVIEW_CLIENTS = 20;
  * the same queries show unpublished changes. Preview reads ask for stega, so the visual editing
  * overlay can link text to its field in the Studio; the published client never does.
  */
-export function tesseraFor(preview: string | undefined): TesseraClient {
+export function zeltoFor(preview: string | undefined): ZeltoClient {
   if (!preview) return published;
   let client = previews.get(preview);
   if (client) {
@@ -61,7 +61,7 @@ export function createLive<TResult, TVariables>(
   const keyOf = () => JSON.stringify([preview() ?? null, variables()]);
   createEffect(keyOf, (key) => {
     const [token, vars]: [string | null, TVariables] = JSON.parse(key);
-    const subscription = tesseraFor(token ?? undefined).subscribe(query, vars, (data) =>
+    const subscription = zeltoFor(token ?? undefined).subscribe(query, vars, (data) =>
       setLatest({ key, data }),
     );
     return () => subscription.unsubscribe();

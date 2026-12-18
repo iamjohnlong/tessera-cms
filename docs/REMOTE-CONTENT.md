@@ -1,6 +1,6 @@
 # Remote content
 
-Tessera can read data from other APIs and serve it next to your own content (FED-01..03, FT-18, FT-21). You set up **remote sources** per environment, then use them in three ways:
+Zelto can read data from other APIs and serve it next to your own content (FED-01..03, FT-18, FT-21). You set up **remote sources** per environment, then use them in three ways:
 
 - **Remote fields** (`remote`, **Remote data** in the Studio): a field with no stored value. It's fetched from the source when the entry is read, using values of the entry.
 - **External references** (`externalReference`): a field that stores a record picked from the source, such as a Shopify product, as `{ source, type, id, label? }`. The API returns the stored id and the record fetched by that id.
@@ -17,21 +17,21 @@ Manage sources under **Settings → Remote sources**. Everyone who can read sett
 
 **Save source** saves everything but the secrets and the debug switch, which take effect at once. A source has these settings:
 
-| Setting                   | What it does                                                                                                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kind                      | `rest` or `graphql`.                                                                                                                                                                                                |
-| URL                       | REST: the base URL that request paths are appended to. GraphQL: the endpoint. Only `http` and `https` are allowed.                                                                                                  |
-| Headers                   | Sent with every request. A value can read a secret with `{{secrets.<name>}}`, e.g. `Authorization: Bearer {{secrets.apiKey}}`.                                                                                      |
-| Secrets                   | Write-only values, sealed with AES-256-GCM under `TESSERA_ENCRYPTION_KEY` (the same mechanism as the SSO client secret, see [SSO.md](./SSO.md)). The API only ever returns a secret's name and a hint (`••••1234`). |
-| OAuth client credentials  | Optional `tokenUrl`, `clientId`, the name of the secret that holds the client secret, and `scope`. Tessera fetches a bearer token, keeps it sealed until it expires, and sends it as `Authorization`.               |
-| Type prefix               | Added to the source's types in the Content API (`Shopify` turns `Product` into `ShopifyProduct`), so they can't collide with your models.                                                                           |
-| SDL                       | The source's types, in GraphQL SDL.                                                                                                                                                                                 |
-| Top-level fields          | Query fields that pass through to the source.                                                                                                                                                                       |
-| External types            | For each type you can pick records of: a search request, a lookup request, and paths to the record's id, title and image.                                                                                           |
-| Debug                     | Logs each request and response, with secrets redacted, to the source's **Debug log** tab. The newest 50 are kept.                                                                                                   |
-| Timeout                   | 500 ms to 30 s.                                                                                                                                                                                                     |
-| Cache TTL, stale-if-error | See [Caching and limits](#caching-and-limits).                                                                                                                                                                      |
-| Rate limit                | Requests per minute to this source. 0 turns the limit off.                                                                                                                                                          |
+| Setting                   | What it does                                                                                                                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kind                      | `rest` or `graphql`.                                                                                                                                                                                              |
+| URL                       | REST: the base URL that request paths are appended to. GraphQL: the endpoint. Only `http` and `https` are allowed.                                                                                                |
+| Headers                   | Sent with every request. A value can read a secret with `{{secrets.<name>}}`, e.g. `Authorization: Bearer {{secrets.apiKey}}`.                                                                                    |
+| Secrets                   | Write-only values, sealed with AES-256-GCM under `ZELTO_ENCRYPTION_KEY` (the same mechanism as the SSO client secret, see [SSO.md](./SSO.md)). The API only ever returns a secret's name and a hint (`••••1234`). |
+| OAuth client credentials  | Optional `tokenUrl`, `clientId`, the name of the secret that holds the client secret, and `scope`. Zelto fetches a bearer token, keeps it sealed until it expires, and sends it as `Authorization`.               |
+| Type prefix               | Added to the source's types in the Content API (`Shopify` turns `Product` into `ShopifyProduct`), so they can't collide with your models.                                                                         |
+| SDL                       | The source's types, in GraphQL SDL.                                                                                                                                                                               |
+| Top-level fields          | Query fields that pass through to the source.                                                                                                                                                                     |
+| External types            | For each type you can pick records of: a search request, a lookup request, and paths to the record's id, title and image.                                                                                         |
+| Debug                     | Logs each request and response, with secrets redacted, to the source's **Debug log** tab. The newest 50 are kept.                                                                                                 |
+| Timeout                   | 500 ms to 30 s.                                                                                                                                                                                                   |
+| Cache TTL, stale-if-error | See [Caching and limits](#caching-and-limits).                                                                                                                                                                    |
+| Rate limit                | Requests per minute to this source. 0 turns the limit off.                                                                                                                                                        |
 
 A source can't be deleted while fields still read it (the ⋯ menu's **Delete source** says which ones). Its SDL can't drop a type that a field uses either. Cloning an environment copies its sources with the same ids, so the cloned fields keep working. Export bundles carry the fields but not the sources, because sources hold secrets: create the source in the target environment first, then point the fields at it.
 
@@ -93,7 +93,7 @@ In the entry editor, a remote field is a read-only card with the data fetched fo
 
 ## External references
 
-Choose **External reference**, then the source and a **Record type**: one of the source's external types, so the type needs a search and a lookup request (in the source's **Picker & Query fields** tab). The stored value is checked for its shape only: Tessera doesn't call the source when an entry is saved. Lists of references are allowed.
+Choose **External reference**, then the source and a **Record type**: one of the source's external types, so the type needs a search and a lookup request (in the source's **Picker & Query fields** tab). The stored value is checked for its shape only: Zelto doesn't call the source when an entry is saved. Lists of references are allowed.
 
 In the entry editor, **Choose record** (or **Add record** for a list) opens a picker that searches the source as you type, with each record's title, id and image. A picked record is stored with its title as `label`, and shows that label, its type and its id; the label isn't kept in sync with the source, so **Refresh the label** fetches the record by id and stores its current title. Lists can be reordered and records removed. Content lists show the stored labels.
 
@@ -105,7 +105,7 @@ In the entry editor, **Choose record** (or **Add record** for a list) opens a pi
 
 **Errors.** When a source fails, its field is null, with an error at that path: `REMOTE_HTTP_ERROR`, `REMOTE_TIMEOUT`, `REMOTE_UNREACHABLE`, `REMOTE_INVALID_JSON`, `REMOTE_RATE_LIMITED`, `REMOTE_URL_REFUSED`, `REMOTE_SECRET_MISSING`, `REMOTE_AUTH_FAILED`, `REMOTE_TOO_LARGE`, `REMOTE_SHAPE` (a list where one value was expected, or the reverse), or `REMOTE_SOURCE_MISSING`. The rest of the query is unaffected.
 
-**Live queries and mutations.** Convex subscriptions (`@tessera-cms/client` live queries) and mutation responses don't fetch remote data. Remote fields and `record` there are null with `REMOTE_UNAVAILABLE`; an external reference's stored `id`, `source`, `type` and `label` are still returned. Read remote data from the HTTP endpoints. The same applies to the Studio's GraphQL playground, which runs as a live query.
+**Live queries and mutations.** Convex subscriptions (`@zelto/client` live queries) and mutation responses don't fetch remote data. Remote fields and `record` there are null with `REMOTE_UNAVAILABLE`; an external reference's stored `id`, `source`, `type` and `label` are still returned. Read remote data from the HTTP endpoints. The same applies to the Studio's GraphQL playground, which runs as a live query.
 
 ### How remote fields resolve
 
@@ -125,9 +125,9 @@ Responses are cached per (source, request) in the `remoteCache` table, keyed by 
 - **Stale-if-error** (`staleIfErrorSeconds`, a day by default, at most 7 days): when the source fails, is rate-limited or times out, a cached response this far past its TTL is served instead of an error.
 - **Clear cache** on the source drops its cached responses. An hourly job prunes responses older than the longest stale window.
 - **Rate limit:** a token bucket of `rateLimitPerMinute` per source (the Rate Limiter component). Calls over the limit get a stale response or `REMOTE_RATE_LIMITED`.
-- **Size:** responses over `TESSERA_REMOTE_MAX_BYTES` (1 MB by default) fail with `REMOTE_TOO_LARGE`. Responses over 900 KB aren't cached.
+- **Size:** responses over `ZELTO_REMOTE_MAX_BYTES` (1 MB by default) fail with `REMOTE_TOO_LARGE`. Responses over 900 KB aren't cached.
 
-Tessera uses its own cache table instead of the Action Cache component: stale-if-error and a per-source "Clear cache" need the expiry time and the source on each row, which that component doesn't expose.
+Zelto uses its own cache table instead of the Action Cache component: stale-if-error and a per-source "Clear cache" need the expiry time and the source on each row, which that component doesn't expose.
 
 ## Presets
 
@@ -145,9 +145,9 @@ A second source made from the same preset gets numbered type prefixes and top-le
 
 - Requests go only to `http`/`https` URLs, never with credentials in the URL. Private, loopback and link-local addresses are refused, including `localhost`, `*.local`, `*.internal`, `10/8`, `172.16/12`, `192.168/16`, `127/8`, `169.254/16` (cloud metadata), `fc00::/7` and `fe80::/10`. Redirects are followed by hand, at most 3, and each target is checked the same way.
 - Host names are resolved before each request, and the request is refused when any address they resolve to is private; the connection then goes to the checked address, so a name can't be switched to a private address between the check and the request ([SECURITY.md](./SECURITY.md#outbound-requests)).
-- For local development against a mock server, set `TESSERA_REMOTE_ALLOW_PRIVATE=1` on the deployment (`npx convex env set TESSERA_REMOTE_ALLOW_PRIVATE 1`). Unset it again afterwards (`npx convex env remove TESSERA_REMOTE_ALLOW_PRIVATE`); never set it in production. While it's set, the source's sheet shows **Private addresses allowed**.
+- For local development against a mock server, set `ZELTO_REMOTE_ALLOW_PRIVATE=1` on the deployment (`npx convex env set ZELTO_REMOTE_ALLOW_PRIVATE 1`). Unset it again afterwards (`npx convex env remove ZELTO_REMOTE_ALLOW_PRIVATE`); never set it in production. While it's set, the source's sheet shows **Private addresses allowed**.
 - `scripts/dev/mock-remote.mjs` is such a mock: `node scripts/dev/mock-remote.mjs` serves a small product API on `http://127.0.0.1:4545` (`GET /products?q=`, `GET /products/:id`) that wants the header `x-api-key: dev-key-0123456789`. Point a REST source at it with that header read from a secret, an SDL `Product { id title price currency inStock image tags }`, and an external type `Product` (search `/products?q={{query}}` with result path `items`, lookup `/products/{{id}}`, image path `image`).
-- Secrets need `TESSERA_ENCRYPTION_KEY` (at least 32 random characters); without it the **Secrets** form says so and can't store any. Changing the key makes stored secrets unreadable (`REMOTE_SECRET_UNAVAILABLE`); set them again.
+- Secrets need `ZELTO_ENCRYPTION_KEY` (at least 32 random characters); without it the **Secrets** form says so and can't store any. Changing the key makes stored secrets unreadable (`REMOTE_SECRET_UNAVAILABLE`); set them again.
 - Debug logs redact headers that read secrets, the OAuth token, and any secret value that appears in a URL, body or response.
 
 ## Debugging

@@ -21,7 +21,7 @@ function contentApi(status: number, body?: unknown) {
     async (_url: string | URL | Request, _init?: RequestInit) =>
       new Response(body === undefined ? null : JSON.stringify(body), { status }),
   );
-  const content = createContentApi({ url: "https://demo.convex.site", token: "tsr_ci", fetch });
+  const content = createContentApi({ url: "https://demo.convex.site", token: "zlt_ci", fetch });
   const request = (index = 0) => {
     const [url, init] = fetch.mock.calls[index] ?? [];
     return {
@@ -47,7 +47,7 @@ describe("content API", () => {
     expect(request()).toMatchObject({
       url: "https://demo.convex.site/rest/v1/posts/a%2Fb?stage=PUBLISHED&locale=de%2Cen&select=title%2Cslug&populate=1",
       method: "GET",
-      auth: "Bearer tsr_ci",
+      auth: "Bearer zlt_ci",
     });
   });
 

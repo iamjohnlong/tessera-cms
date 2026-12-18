@@ -1,4 +1,4 @@
-import type { Permission } from "@tessera-cms/core";
+import type { Permission } from "@zelto/core";
 import { type FetchedResponse, type Outbound, RemoteFetchError, safeFetch } from "./remoteFetch";
 
 /**
@@ -26,8 +26,11 @@ export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const CODE_TTL_MS = 5 * 60 * 1000;
 /** Metadata documents are fetched again after this long. */
 export const CLIENT_METADATA_TTL_MS = 60 * 60 * 1000;
-/** Refresh tokens look like `tsrr_` + 43 characters; they don't authenticate API calls. */
-export const REFRESH_PREFIX = "tsrr_";
+/** Refresh tokens look like `zltr_` + 43 characters; they don't authenticate API calls. */
+export const REFRESH_PREFIX = "zltr_";
+/** Whether `secret` looks like a refresh token, new or issued before the rename (`tsrr_`). */
+export const isRefreshShaped = (secret: string) =>
+  secret.startsWith(REFRESH_PREFIX) || secret.startsWith("tsrr_");
 export const REFRESH_LOOKUP_LENGTH = 13;
 
 const CONTENT_WRITE: Permission[] = [
@@ -188,8 +191,8 @@ export const protectedResourceMetadata = () => ({
   authorization_servers: [siteUrl()],
   scopes_supported: [...SCOPE_ORDER],
   bearer_methods_supported: ["header"],
-  resource_name: "Tessera CMS",
-  resource_documentation: "https://github.com/tessera-cms/tessera/blob/main/docs/MCP.md",
+  resource_name: "Zelto CMS",
+  resource_documentation: "https://github.com/zelto/zelto/blob/main/docs/MCP.md",
 });
 
 /** RFC 8414: the authorization server's endpoints and what it supports. */

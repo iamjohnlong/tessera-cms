@@ -7,7 +7,7 @@ import {
   usesCustomValidators,
   type ValidationMode,
   verdictIssues,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { loadValidators } from "./customValidators";

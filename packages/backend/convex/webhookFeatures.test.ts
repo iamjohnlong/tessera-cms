@@ -1,4 +1,4 @@
-import { signWebhook, WEBHOOK_PRESETS } from "@tessera-cms/core";
+import { signWebhook, WEBHOOK_PRESETS } from "@zelto/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type Backend,
@@ -12,7 +12,7 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 /**
- * Webhook sources, payload templates, custom headers, previews and `tessera listen` sessions
+ * Webhook sources, payload templates, custom headers, previews and `zelto listen` sessions
  * (docs/WEBHOOKS.md). Signing, filters by model/stage and retries are in webhooks.test.ts.
  */
 
@@ -42,7 +42,7 @@ function receiver() {
 
 const webhookSettings = {
   name: "Hook",
-  url: "https://hooks.example.com/tessera",
+  url: "https://hooks.example.com/zelto",
   enabled: true,
   events: ["entry.create", "entry.publish"],
   modelIds: [],
@@ -233,8 +233,8 @@ describe("webhook templates", () => {
 });
 
 describe("webhook headers", () => {
-  it("are sealed, sent, kept when edited without a value, and can't replace Tessera's", async () => {
-    vi.stubEnv("TESSERA_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
+  it("are sealed, sent, kept when edited without a value, and can't replace Zelto's", async () => {
+    vi.stubEnv("ZELTO_ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef");
     const { t, owner, environmentId, run } = await setup();
     const received = receiver();
     const webhookId = await owner.mutation(api.webhooks.create, {
@@ -252,7 +252,7 @@ describe("webhook headers", () => {
         owner.mutation(api.webhooks.update, {
           webhookId,
           ...webhookSettings,
-          headers: [{ name: "Tessera-Signature", value: "forged" }],
+          headers: [{ name: "Zelto-Signature", value: "forged" }],
         }),
       ),
     ).toBe("VALIDATION_FAILED");
@@ -273,7 +273,7 @@ describe("webhook headers", () => {
   });
 });
 
-describe("tessera listen", () => {
+describe("zelto listen", () => {
   async function startSession(t: Backend, token: string) {
     const response = await t.fetch("/management/v1/webhooks/listen", {
       method: "POST",

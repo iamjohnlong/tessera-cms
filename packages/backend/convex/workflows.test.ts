@@ -1,4 +1,4 @@
-import { newId } from "@tessera-cms/core";
+import { newId } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addMember,
@@ -210,7 +210,7 @@ describe("review workflows", () => {
     await owner.mutation(api.webhooks.create, {
       environmentId,
       name: "Workflow hook",
-      url: "https://hooks.example.com/tessera",
+      url: "https://hooks.example.com/zelto",
       enabled: true,
       events: ["entry.transition"],
       modelIds: [],

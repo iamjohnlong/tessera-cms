@@ -5,7 +5,7 @@ import { bodyOf, handler, type Run } from "./transferHttp";
 import { translationFormatV, translationSelectionV } from "./translationSchema";
 
 /**
- * The management API's translation file endpoints, for `tessera translations` (L10N-08,
+ * The management API's translation file endpoints, for `zelto translations` (L10N-08,
  * docs/TRANSLATION-FILES.md). Each takes an API token as `Authorization: Bearer <token>`:
  * exporting needs content:read, previewing and importing content:update.
  */

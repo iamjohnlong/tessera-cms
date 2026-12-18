@@ -7,7 +7,7 @@ import {
   parseRichText,
   richTextAssetIds,
   richTextComponents,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { modelFromRow } from "./snapshot";

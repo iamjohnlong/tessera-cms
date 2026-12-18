@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Button, MultiSelectField, SelectField, Skeleton, TextField } from "@tessera-cms/ui";
 import {
   Dialog,
   DialogBackdrop,
@@ -10,6 +8,8 @@ import {
   DialogTitle,
 } from "@ui-sdk/solid/dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Button, MultiSelectField, SelectField, Skeleton, TextField } from "@zelto/ui";
 import { createSignal, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api, type Id } from "~/lib/convex";

@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import { currentLanguage, tDynamic } from "~/i18n";
 import type { FormErrors } from "./form";
 
-/** The structured error every Tessera function throws (`lib/errors.ts` in the backend). */
+/** The structured error every Zelto function throws (`lib/errors.ts` in the backend). */
 export interface AppError {
   code: string;
   message: string;

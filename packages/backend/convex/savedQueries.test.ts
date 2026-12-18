@@ -47,7 +47,7 @@ describe("saved queries", () => {
       request: content("{ posts { id } }", {
         variables: '{"first":5}',
         headers: [
-          { name: "Tessera-Locales", value: "de,en" },
+          { name: "Zelto-Locales", value: "de,en" },
           { name: " ", value: "dropped" },
         ],
         context: { stage: "DRAFT", locales: ["de", "en"], stega: false },
@@ -69,7 +69,7 @@ describe("saved queries", () => {
         endpoint: "content",
         query: "{ posts { id } }",
         variables: '{"first":5}',
-        headers: [{ name: "Tessera-Locales", value: "de,en" }],
+        headers: [{ name: "Zelto-Locales", value: "de,en" }],
         context: { stage: "DRAFT", locales: ["de", "en"] },
       },
     });

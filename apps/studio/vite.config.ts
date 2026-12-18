@@ -15,7 +15,7 @@ const STUDIO_HEADERS = {
   "X-Robots-Tag": "noindex, nofollow",
 };
 const studioHeaders: Plugin = {
-  name: "tessera-studio-headers",
+  name: "zelto-studio-headers",
   configureServer(server) {
     server.middlewares.use((_req, res, next) => {
       for (const [name, value] of Object.entries(STUDIO_HEADERS)) res.setHeader(name, value);

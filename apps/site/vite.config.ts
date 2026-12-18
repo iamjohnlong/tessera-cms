@@ -11,14 +11,11 @@ import { defineConfig, type Plugin } from "vite";
 function links(command: "build" | "serve"): Record<string, string> {
   const env = process.env;
   return {
-    SITE_URL: (env.SITE_URL ?? "https://tessera.example.com").replace(/\/$/, ""),
-    REPO_URL: (env.SITE_REPO_URL ?? "https://github.com/iamjohnlong/tessera-cms").replace(
-      /\/$/,
-      "",
-    ),
+    SITE_URL: (env.SITE_URL ?? "https://zelto.example.com").replace(/\/$/, ""),
+    REPO_URL: (env.SITE_REPO_URL ?? "https://github.com/iamjohnlong/zelto").replace(/\/$/, ""),
     DOCS_URL: (
       env.SITE_DOCS_URL ??
-      (command === "serve" ? "http://localhost:3002" : "https://docs.tessera.example.com")
+      (command === "serve" ? "http://localhost:3002" : "https://docs.zelto.example.com")
     ).replace(/\/$/, ""),
   };
 }
@@ -27,7 +24,7 @@ function links(command: "build" | "serve"): Record<string, string> {
 function siteLinks(command: "build" | "serve"): Plugin {
   const values = links(command);
   return {
-    name: "tessera-site-links",
+    name: "zelto-site-links",
     transformIndexHtml: (html) =>
       html.replace(/\{\{(\w+)\}\}/g, (match, name: string) => values[name] ?? match),
   };

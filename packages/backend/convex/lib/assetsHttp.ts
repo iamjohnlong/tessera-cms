@@ -48,7 +48,7 @@ async function meter(
   const limited = await ctx.runMutation(internal.usage.recordBandwidth, {
     ...file,
     ip: (await clientIp(ctx, request)) ?? "unknown",
-    perMinute: envNumber("TESSERA_RATE_LIMIT_ASSETS", 600),
+    perMinute: envNumber("ZELTO_RATE_LIMIT_ASSETS", 600),
   });
   return limited ? tooMany(limited.retryAfterMs) : null;
 }
@@ -69,12 +69,12 @@ export function registerAssetRoutes(http: HttpRouter) {
           now: Date.now(),
         });
         if (!file) return text(403, "This link has expired or isn't valid");
-        // An original over the transform limits, refused (TESSERA_TRANSFORM_OVERSIZE=refuse).
+        // An original over the transform limits, refused (ZELTO_TRANSFORM_OVERSIZE=refuse).
         if (file.kind === "refused") return text(422, file.message);
         if (file.kind === "withheld") return withheld(file.failed);
         // Says why a transform gives the original (AST-03, docs/ASSETS.md).
         const note: Record<string, string> = file.note
-          ? { "X-Tessera-Transform": `original; ${file.note}` }
+          ? { "X-Zelto-Transform": `original; ${file.note}` }
           : {};
         if (file.kind === "redirect") {
           // R2 files: the bucket serves them; metered at the file's size (0 for imgproxy).

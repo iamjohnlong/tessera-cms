@@ -1,12 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import {
-  diffSchemas,
-  isDestructiveOp,
-  pairsOfOwner,
-  type SchemaOp,
-  type SchemaSnapshot,
-} from "@tessera-cms/core";
-import {
   AlertDialog,
   AlertDialogBackdrop,
   AlertDialogClose,
@@ -16,6 +9,13 @@ import {
   createConfirm,
 } from "@ui-sdk/solid/alert-dialog";
 import { toast } from "@ui-sdk/solid/toast";
+import {
+  diffSchemas,
+  isDestructiveOp,
+  pairsOfOwner,
+  type SchemaOp,
+  type SchemaSnapshot,
+} from "@zelto/core";
 import { createContext, For, Show, snapshot, useContext } from "solid-js";
 import { t } from "~/i18n";
 import { toAppError } from "~/lib/errors";

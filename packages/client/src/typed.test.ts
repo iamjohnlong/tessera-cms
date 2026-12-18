@@ -3,12 +3,12 @@ import {
   createRestClient,
   type RestEntryJson,
   type ResultOf,
-  type TesseraClient,
-  TesseraError,
   type VariablesOf,
+  type ZeltoClient,
+  ZeltoError,
 } from "./client";
 
-/** What `tessera typegen` writes for a document (see packages/cli/src/typegenOperations.ts). */
+/** What `zelto typegen` writes for a document (see packages/cli/src/typegenOperations.ts). */
 class TypedDocumentString<TResult, TVariables> extends String {
   declare readonly __apiType?: (variables: TVariables) => TResult;
 }
@@ -23,7 +23,7 @@ const MenuDocument = new TypedDocumentString<MenuQuery, Record<string, never>>(
 );
 
 /** Checked by the type checker only: these calls never run. */
-function typedCalls(client: TesseraClient) {
+function typedCalls(client: ZeltoClient) {
   expectTypeOf(client.request(PostDocument, { slug: "hello" })).resolves.toEqualTypeOf<PostQuery>();
   expectTypeOf(client.request(MenuDocument)).resolves.toEqualTypeOf<MenuQuery>();
   // @ts-expect-error: the operation's required variable is missing
@@ -74,7 +74,7 @@ describe("createRestClient", () => {
         JSON.stringify({ data: [{ id: "p1", fields: { author: { id: "a1" } } }], meta: {} }),
       );
     });
-    const rest = createRestClient<Collections>({ url: "https://x.convex.site", token: "tsr_x" });
+    const rest = createRestClient<Collections>({ url: "https://x.convex.site", token: "zlt_x" });
     const page = await rest.list("posts", {
       populate: 1,
       locale: ["de", "en"],
@@ -107,7 +107,7 @@ describe("createRestClient", () => {
     const rest = createRestClient({ url: "https://x.convex.site", project: "demo" });
     expect(await rest.get("posts", "missing")).toBeNull();
     const failure = rest.list("posts");
-    await expect(failure).rejects.toBeInstanceOf(TesseraError);
+    await expect(failure).rejects.toBeInstanceOf(ZeltoError);
     await expect(failure).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

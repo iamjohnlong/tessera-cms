@@ -1,4 +1,5 @@
-import { useConvexMutation } from "@tessera-cms/convex-solid";
+import { toast } from "@ui-sdk/solid/toast";
+import { useConvexMutation } from "@zelto/convex-solid";
 import {
   type FieldDef,
   type FieldType,
@@ -7,9 +8,8 @@ import {
   parseRichText,
   richTextToPlainText,
   type SystemColumn,
-} from "@tessera-cms/core";
-import { CheckboxControl, RelativeTime, StatusBadge } from "@tessera-cms/ui";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/core";
+import { CheckboxControl, RelativeTime, StatusBadge } from "@zelto/ui";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { CustomStageBadges } from "~/components/stages/stageParts";
 import { TaxonomyCellText } from "~/components/taxonomies/TaxonomyField";

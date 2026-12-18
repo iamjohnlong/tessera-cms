@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexAction, useConvexMutation } from "@tessera-cms/convex-solid";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexAction, useConvexMutation } from "@zelto/convex-solid";
 import {
   Badge,
   Button,
@@ -13,10 +16,7 @@ import {
   SwitchField,
   TextField,
   tableClasses,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { locale, t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";
@@ -116,7 +116,7 @@ const toDraft = (saved: Saved | null, mainEnvironment: string): Draft => ({
   endpoint: saved?.endpoint ?? "",
   region: saved?.region ?? "us-east-1",
   bucket: saved?.bucket ?? "",
-  prefix: saved?.prefix ?? "tessera",
+  prefix: saved?.prefix ?? "zelto",
   pathStyle: saved?.pathStyle ?? false,
   accessKeyId: saved?.accessKeyId ?? "",
   secretAccessKey: "",
@@ -336,13 +336,13 @@ function ExportForm(props: {
     >
       <Card
         title={t("dataExportSection.bucket")}
-        description={t("dataExportSection.anyS3CompatibleStorageTesseraSigns")}
+        description={t("dataExportSection.anyS3CompatibleStorageZeltoSigns")}
       >
         <div class="flex flex-col gap-5">
           <Show when={!props.canSealSecrets}>
             <p class="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
               <Trans
-                message="dataExportSection.setTheTesseraEncryptionKeyDeployment"
+                message="dataExportSection.setTheZeltoEncryptionKeyDeployment"
                 tags={{ mono: (children) => <Mono>{children}</Mono> }}
               />
             </p>

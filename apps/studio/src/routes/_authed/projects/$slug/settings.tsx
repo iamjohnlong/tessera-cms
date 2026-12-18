@@ -1,13 +1,5 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/solid-router";
-import {
-  Badge,
-  Icon,
-  type IconName,
-  ListSkeleton,
-  Page,
-  PageHeader,
-  Skeleton,
-} from "@tessera-cms/ui";
+import { Badge, Icon, type IconName, ListSkeleton, Page, PageHeader, Skeleton } from "@zelto/ui";
 import { createEffect, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";
 import { AgentsSection } from "~/components/agents/AgentsSection";

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/solid-query";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Card, Icon, SwitchField, TextField } from "@tessera-cms/ui";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/solid/segmented-control";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Card, Icon, SwitchField, TextField } from "@zelto/ui";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";

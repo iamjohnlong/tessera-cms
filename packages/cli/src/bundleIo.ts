@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { type Bundle, bundleFiles, readBundle, unzipFiles, zipFiles } from "@tessera-cms/importers";
+import { type Bundle, bundleFiles, readBundle, unzipFiles, zipFiles } from "@zelto/importers";
 
 /** Reading and writing bundles on disk: a `.zip`, or a directory of the bundle's files. */
 

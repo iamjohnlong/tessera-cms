@@ -51,7 +51,7 @@ const theme = EditorView.theme({
   },
   ".cm-tooltip-autocomplete > ul > li": { padding: "3px 8px" },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
-    backgroundColor: "var(--tessera-brand-soft)",
+    backgroundColor: "var(--zelto-brand-soft)",
     color: "var(--ui-foreground)",
   },
   ".cm-completionDetail": { color: "var(--ui-muted-foreground)" },

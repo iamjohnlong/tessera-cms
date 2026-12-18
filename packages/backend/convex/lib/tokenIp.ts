@@ -1,6 +1,6 @@
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
-import { hashToken, TOKEN_PREFIX } from "./apiTokens";
+import { hashToken, isTokenShaped } from "./apiTokens";
 import { EDGE_CACHE_HEADER } from "./delivery";
 
 /**
@@ -9,13 +9,13 @@ import { EDGE_CACHE_HEADER } from "./delivery";
  * from an address on it, else it is refused with 403 `IP_NOT_ALLOWED` before anything runs.
  *
  * The client's address is, in this order:
- * - `X-Tessera-Client-IP`, when the request also carries `X-Tessera-Proxy-Secret` equal to
- *   `TESSERA_PROXY_SECRET`: the edge Worker (packages/edge, its `PROXY_SECRET`) forwards each
+ * - `X-Zelto-Client-IP`, when the request also carries `X-Zelto-Proxy-Secret` equal to
+ *   `ZELTO_PROXY_SECRET`: the edge Worker (packages/edge, its `PROXY_SECRET`) forwards each
  *   client's address this way, and nobody without the secret can.
- * - `TESSERA_CLIENT_IP_HEADER` set (e.g. `CF-Connecting-IP`, `X-Real-IP`): that header's value.
+ * - `ZELTO_CLIENT_IP_HEADER` set (e.g. `CF-Connecting-IP`, `X-Real-IP`): that header's value.
  *   Only for a deployment every request reaches through a proxy that overwrites the header;
  *   anyone who can reach the deployment directly can send their own.
- * - `TESSERA_TRUSTED_PROXY_HOPS` = n: the n-th `X-Forwarded-For` entry from the right, the one
+ * - `ZELTO_TRUSTED_PROXY_HOPS` = n: the n-th `X-Forwarded-For` entry from the right, the one
  *   the outermost of n trusted proxies appended (earlier entries are the client's to invent).
  * - Otherwise the address Convex reports for the request (`ctx.meta.getRequestMetadata()`): the
  *   client on Convex Cloud; on a self-hosted backend the first `X-Forwarded-For` entry or the
@@ -25,15 +25,15 @@ import { EDGE_CACHE_HEADER } from "./delivery";
 type Handler = (ctx: ActionCtx, request: Request) => Promise<Response>;
 
 export async function clientIp(ctx: ActionCtx, request: Request): Promise<string | null> {
-  const proxySecret = process.env.TESSERA_PROXY_SECRET;
-  const vouched = request.headers.get("X-Tessera-Proxy-Secret");
+  const proxySecret = process.env.ZELTO_PROXY_SECRET;
+  const vouched = request.headers.get("X-Zelto-Proxy-Secret");
   // Compared as hashes, so the time the comparison takes says nothing about the secret.
   if (proxySecret && vouched && (await hashToken(vouched)) === (await hashToken(proxySecret))) {
-    return request.headers.get("X-Tessera-Client-IP")?.trim() || null;
+    return request.headers.get("X-Zelto-Client-IP")?.trim() || null;
   }
-  const header = process.env.TESSERA_CLIENT_IP_HEADER?.trim();
+  const header = process.env.ZELTO_CLIENT_IP_HEADER?.trim();
   if (header) return request.headers.get(header)?.split(",")[0]?.trim() || null;
-  const hops = Number(process.env.TESSERA_TRUSTED_PROXY_HOPS ?? 0);
+  const hops = Number(process.env.ZELTO_TRUSTED_PROXY_HOPS ?? 0);
   if (Number.isInteger(hops) && hops > 0) {
     const chain = (request.headers.get("X-Forwarded-For") ?? "")
       .split(",")
@@ -51,14 +51,14 @@ const restRefusal: ApiRefusal = (code, message) => ({ error: { code, message } }
 
 /**
  * `handler`, run only when the request's API token (if any) may be used from the client's
- * address. Responses to restricted tokens lose `Tessera-Edge-Cache`, so the edge Worker never
+ * address. Responses to restricted tokens lose `Zelto-Edge-Cache`, so the edge Worker never
  * stores them and answers them to other addresses.
  */
 export function tokenIpGuarded(handler: Handler, refusal: ApiRefusal = restRefusal): Handler {
   return async (ctx, request) => {
     const authorization = request.headers.get("Authorization") ?? "";
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-    if (!token.startsWith(TOKEN_PREFIX)) return await handler(ctx, request);
+    if (!isTokenShaped(token)) return await handler(ctx, request);
     const ip = await clientIp(ctx, request);
     const access = await ctx.runQuery(internal.apiTokens.ipAccess, { token, ip });
     if (access === "denied") {

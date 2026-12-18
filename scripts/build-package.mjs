@@ -1,6 +1,6 @@
 // The distributed build of an installable package (run from its folder by its build.mjs): ES
 // modules bundled by esbuild, where every dependency and peer dependency stays an import and dev
-// dependencies (private workspace packages such as @tessera-cms/core) are bundled in; then
+// dependencies (private workspace packages such as @zelto/core) are bundled in; then
 // declarations from `tsconfig.build.json` into dist/types. Declarations of the bundled workspace
 // packages are emitted into dist/types/_internal/<name>, and the .d.ts files import them by
 // relative path, so the installed package doesn't need them. Relative imports get `.js`, so they
@@ -17,7 +17,7 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { build } from "esbuild";
 
-const SCOPE = "@tessera-cms/";
+const SCOPE = "@zelto/";
 
 /**
  * @param {{

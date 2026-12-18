@@ -11,7 +11,7 @@ import {
   modelKindV,
   schemaOpV,
   viewConfigV,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { agentTables } from "./lib/agentsSchema";
@@ -68,7 +68,7 @@ export default defineSchema({
   ...apiExtrasTables,
   /** The API playground's saved queries and temporary tokens (lib/playgroundSchema.ts). */
   ...playgroundTables,
-  /** Content migrations run by `tessera migrate` (lib/migrationsSchema.ts). */
+  /** Content migrations run by `zelto migrate` (lib/migrationsSchema.ts). */
   ...migrationTables,
   /** Taxonomy definitions and their terms (lib/taxonomiesSchema.ts, docs/TAXONOMIES.md). */
   ...taxonomyTables,
@@ -676,7 +676,7 @@ export default defineSchema({
      */
     appInstallationId: v.optional(v.id("appInstallations")),
     /**
-     * SEC-05: the addresses and CIDR ranges (IPv4 and IPv6, normalized by `@tessera-cms/core`
+     * SEC-05: the addresses and CIDR ranges (IPv4 and IPv6, normalized by `@zelto/core`
      * ipAllowlist) the token may be used from; absent or empty: anywhere. Checked by every HTTP
      * entry point that takes a token (lib/tokenIp.ts).
      */
@@ -694,7 +694,7 @@ export default defineSchema({
     .index("by_created_by", ["createdBy"])
     .index("by_oauth_user", ["oauth.userId"]),
 
-  /** Where a frontend shows a model's entries; see `@tessera-cms/core` previewUrl. */
+  /** Where a frontend shows a model's entries; see `@zelto/core` previewUrl. */
   previewUrls: defineTable({
     projectId: v.id("projects"),
     environmentId: v.id("environments"),
@@ -791,7 +791,7 @@ export default defineSchema({
     preset: v.optional(v.string()),
     /** Extra request headers; values are sealed (lib/secrets.ts). */
     headers: v.optional(v.array(v.object({ name: v.string(), value: v.string() }))),
-    /** A `tessera listen` session: the CLI forwards deliveries instead (webhookListeners.ts). */
+    /** A `zelto listen` session: the CLI forwards deliveries instead (webhookListeners.ts). */
     listener: v.optional(v.object({ tokenId: v.id("apiTokens"), expiresAt: v.number() })),
     createdBy: v.string(),
   }).index("by_env", ["environmentId"]),
@@ -894,7 +894,7 @@ export default defineSchema({
     startsAt: v.number(),
     /** Absent: until someone ends it. */
     endsAt: v.optional(v.number()),
-    /** What's blocked: `FREEZE_ACTIONS` from `@tessera-cms/core`. */
+    /** What's blocked: `FREEZE_ACTIONS` from `@zelto/core`. */
     actions: v.array(v.string()),
     /** Stable model ids; empty: every model. */
     modelIds: v.array(v.string()),

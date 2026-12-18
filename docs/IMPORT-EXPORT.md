@@ -1,35 +1,35 @@
 # Import and export
 
-An environment's schema and content move as a **Tessera bundle**: a `.zip` (or a directory) with the schema, the locales, every entry in every stage and locale, and the asset files. Bundles come from three places:
+An environment's schema and content move as a **Zelto bundle**: a `.zip` (or a directory) with the schema, the locales, every entry in every stage and locale, and the asset files. Bundles come from three places:
 
-- `tessera export` and **Settings → Import & export** in the Studio export an environment.
-- `tessera import --from <source>` converts another CMS's export: Contentful, Sanity, WordPress, Strapi 5, Payload and Hygraph.
+- `zelto export` and **Settings → Import & export** in the Studio export an environment.
+- `zelto import --from <source>` converts another CMS's export: Contentful, Sanity, WordPress, Strapi 5, Payload and Hygraph.
 - Anything that writes the format below.
 
-`tessera import` loads a bundle into an environment. The Copilot also maps a pasted export's content model to a schema proposal (see [AI.md](./AI.md)), without importing content.
+`zelto import` loads a bundle into an environment. The Copilot also maps a pasted export's content model to a schema proposal (see [AI.md](./AI.md)), without importing content.
 
 ## Setup
 
 The CLI talks to the management API with an API token, like [schema as code](./SCHEMA-AS-CODE.md):
 
 ```sh
-export TESSERA_URL=https://your-deployment.convex.site
-export TESSERA_TOKEN=tsr_…
+export ZELTO_URL=https://your-deployment.convex.site
+export ZELTO_TOKEN=zlt_…
 ```
 
 Create the token under **Settings → API tokens** in the environment you export from or import into:
 
-| Command          | The token needs                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `tessera export` | Read access. It exports the stages the token reads: choose "Published and draft content" for a full copy.     |
-| `tessera import` | Read access, every write permission (create, change drafts, publish) and **Change the schema (for the CLI)**. |
+| Command        | The token needs                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `zelto export` | Read access. It exports the stages the token reads: choose "Published and draft content" for a full copy.     |
+| `zelto import` | Read access, every write permission (create, change drafts, publish) and **Change the schema (for the CLI)**. |
 
 ## Exporting
 
 ```sh
-tessera export --out ./demo.zip          # a zip
-tessera export --out ./demo              # a directory
-tessera export --out ./demo.zip --no-assets
+zelto export --out ./demo.zip          # a zip
+zelto export --out ./demo              # a directory
+zelto export --out ./demo.zip --no-assets
 ```
 
 Asset files are downloaded into the bundle; with `--no-assets` the bundle keeps their URLs instead (stable asset URLs; private assets get signed URLs that expire after 15 minutes, so export those with their files). In the Studio, **Settings → Import & export → Export bundle** builds the same zip in the browser and downloads it; use the CLI for large environments.
@@ -37,13 +37,13 @@ Asset files are downloaded into the bundle; with `--no-assets` the bundle keeps 
 ## Importing a bundle
 
 ```sh
-tessera import ./demo.zip --project copy --env main --dry-run
-tessera import ./demo.zip --project copy --env main
+zelto import ./demo.zip --project copy --env main --dry-run
+zelto import ./demo.zip --project copy --env main
 ```
 
 `--project` and `--env` make the CLI refuse when the token belongs to another environment. The import:
 
-1. **Plans the schema.** Models, components, fields, enumerations and their values, and taxonomies are matched by apiId. What the environment lacks is added; what it has is kept as it is. A field whose type differs between the two is a conflict, and nothing is imported. The changes are listed, then applied as a changeset from code (it's in the audit log), the same as `tessera apply`.
+1. **Plans the schema.** Models, components, fields, enumerations and their values, and taxonomies are matched by apiId. What the environment lacks is added; what it has is kept as it is. A field whose type differs between the two is a conflict, and nothing is imported. The changes are listed, then applied as a changeset from code (it's in the audit log), the same as `zelto apply`.
 2. **Checks locales and stages.** Content in a locale the environment doesn't have is left out, with a warning: add the locale under **Settings → Locales**, or map it with `--locale en-US=en` (repeatable). The same goes for stages.
 3. **Asks.** `--dry-run` stops here, after checking every entry against the merged schema (types, required fields on published content). Otherwise the CLI asks you to type the environment's name; `--yes` skips that, which is needed where nobody can type, like CI.
 4. **Uploads assets.** Files that are already in the library (same SHA-256) aren't uploaded again: the existing asset is used, as with uploads in the Studio.
@@ -57,32 +57,32 @@ Importing a bundle into the environment it was exported from makes copies of its
 
 ## Importing from another CMS
 
-`tessera import --from <source>` converts the source's export into a bundle and imports it. With `--out bundle.zip`, it only writes the bundle (downloading asset files into it), so you can look at it or import it later.
+`zelto import --from <source>` converts the source's export into a bundle and imports it. With `--out bundle.zip`, it only writes the bundle (downloading asset files into it), so you can look at it or import it later.
 
-| Source     | Command                                                                                                                            | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contentful | `tessera import --from contentful ./export.json`                                                                                   | The JSON of `contentful space export`. Content types become models; Symbol fields with an `in` validation become enumerations; slug and Markdown editors become slug and Markdown fields; rich text becomes ProseMirror. Archived entries are left out. Contentful has no components: linked entries stay entries (references), each with its own localized fields.                                                                                                                                                                                                                                                                         |
-| Sanity     | `tessera import --from sanity ./production.tar.gz` (or `./data.ndjson`)                                                            | A `sanity dataset export`. The schema is inferred from the documents: every `_type` becomes a model, named object types components, references, slugs, images and geopoints their Tessera kinds, Portable Text rich text. `drafts.` documents are drafts. Internationalized arrays (`sanity-plugin-internationalized-array`) become localized fields: inside objects and array items, translated fields of shared components (items keep their `_key` as id); an internationalized array of objects, a component field with items per locale. `--source-locale` sets the default locale (default `en`, else the first one the content has). |
-| WordPress  | `tessera import --from wordpress ./site.xml`                                                                                       | A WXR file (Tools → Export). Posts, pages, authors, categories and tags (as models, or enumerations with `--taxonomies enum`); attachments become assets and featured images asset fields; HTML becomes rich text. Published posts are published; drafts, pending and private posts stay drafts.                                                                                                                                                                                                                                                                                                                                            |
-| Strapi 5   | `tessera import --from strapi --source-url https://cms.example.com --source-token …`                                               | Reads the content-type builder and every document in each status and locale with a full-access API token. Components and dynamic zones become components; media assets; the blocks editor rich text. Relations are read one level deep (`populate=*`). In a localized content type, components and dynamic zones are per locale (localized component fields), as in Strapi, unless their attribute isn't localized.                                                                                                                                                                                                                         |
-| Payload    | `tessera import --from payload --payload-config config.json --source-url https://cms.example.com --source-token "users API-Key …"` | `config.json` holds the config's `collections`, `globals` and `localization` as JSON. Content comes from the REST API, or from a JSON dump given as the file (`{ collections: { posts: [...] }, globals: {...} }`, read with `locale=all`). Upload collections become assets; auth collections are left out. A localized array or blocks field has its rows per locale (a localized component field); localized fields inside a shared group, array or blocks field are translated per row, and rows keep their ids.                                                                                                                        |
-| Hygraph    | `tessera import --from hygraph --source-url https://…/content/…/master --source-token …`                                           | The Content API with a token that reads drafts. The schema comes from introspection; entries are read per model in DRAFT and PUBLISHED with their localizations. Rich text is read as its AST. Component instances keep their ids; a localized component field has its items per locale, and components with localized fields are read again in each locale for their translations.                                                                                                                                                                                                                                                         |
+| Source     | Command                                                                                                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contentful | `zelto import --from contentful ./export.json`                                                                                   | The JSON of `contentful space export`. Content types become models; Symbol fields with an `in` validation become enumerations; slug and Markdown editors become slug and Markdown fields; rich text becomes ProseMirror. Archived entries are left out. Contentful has no components: linked entries stay entries (references), each with its own localized fields.                                                                                                                                                                                                                                                                       |
+| Sanity     | `zelto import --from sanity ./production.tar.gz` (or `./data.ndjson`)                                                            | A `sanity dataset export`. The schema is inferred from the documents: every `_type` becomes a model, named object types components, references, slugs, images and geopoints their Zelto kinds, Portable Text rich text. `drafts.` documents are drafts. Internationalized arrays (`sanity-plugin-internationalized-array`) become localized fields: inside objects and array items, translated fields of shared components (items keep their `_key` as id); an internationalized array of objects, a component field with items per locale. `--source-locale` sets the default locale (default `en`, else the first one the content has). |
+| WordPress  | `zelto import --from wordpress ./site.xml`                                                                                       | A WXR file (Tools → Export). Posts, pages, authors, categories and tags (as models, or enumerations with `--taxonomies enum`); attachments become assets and featured images asset fields; HTML becomes rich text. Published posts are published; drafts, pending and private posts stay drafts.                                                                                                                                                                                                                                                                                                                                          |
+| Strapi 5   | `zelto import --from strapi --source-url https://cms.example.com --source-token …`                                               | Reads the content-type builder and every document in each status and locale with a full-access API token. Components and dynamic zones become components; media assets; the blocks editor rich text. Relations are read one level deep (`populate=*`). In a localized content type, components and dynamic zones are per locale (localized component fields), as in Strapi, unless their attribute isn't localized.                                                                                                                                                                                                                       |
+| Payload    | `zelto import --from payload --payload-config config.json --source-url https://cms.example.com --source-token "users API-Key …"` | `config.json` holds the config's `collections`, `globals` and `localization` as JSON. Content comes from the REST API, or from a JSON dump given as the file (`{ collections: { posts: [...] }, globals: {...} }`, read with `locale=all`). Upload collections become assets; auth collections are left out. A localized array or blocks field has its rows per locale (a localized component field); localized fields inside a shared group, array or blocks field are translated per row, and rows keep their ids.                                                                                                                      |
+| Hygraph    | `zelto import --from hygraph --source-url https://…/content/…/master --source-token …`                                           | The Content API with a token that reads drafts. The schema comes from introspection; entries are read per model in DRAFT and PUBLISHED with their localizations. Rich text is read as its AST. Component instances keep their ids; a localized component field has its items per locale, and components with localized fields are read again in each locale for their translations.                                                                                                                                                                                                                                                       |
 
-Every importer reports what it couldn't carry over, such as images inside rich text (Tessera's rich text holds text and entry embeds; images belong in asset fields), and field names Tessera reserves (`publishedAt` becomes `sourcePublishedAt`).
+Every importer reports what it couldn't carry over, such as images inside rich text (Zelto's rich text holds text and entry embeds; images belong in asset fields), and field names Zelto reserves (`publishedAt` becomes `sourcePublishedAt`).
 
 ## The bundle format (version 4)
 
 | File               | Holds                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`    | `format: "tessera-bundle"`, `version: 4`, `createdAt`, `source` and `counts` (models, enumerations, entries, assets, terms).                                                                          |
-| `schema.json`      | The schema snapshot: models (with components), enumerations and taxonomies, with their stable ids, as `tessera pull` knows it.                                                                        |
+| `manifest.json`    | `format: "zelto-bundle"`, `version: 4`, `createdAt`, `source` and `counts` (models, enumerations, entries, assets, terms).                                                                            |
+| `schema.json`      | The schema snapshot: models (with components), enumerations and taxonomies, with their stable ids, as `zelto pull` knows it.                                                                          |
 | `environment.json` | `defaultLocale`, `locales` (`code`, `displayName`, `fallbacks`) and `stages` (`apiId`, `displayName`, `color`); version 3 adds `segments` (`apiId`, `name`, `description`) and `maxVariantsPerEntry`. |
 | `entries.jsonl`    | One entry per line (below).                                                                                                                                                                           |
 | `assets.jsonl`     | One asset per line (below).                                                                                                                                                                           |
 | `terms.jsonl`      | One [taxonomy](./TAXONOMIES.md) term per line, parents before their children (below).                                                                                                                 |
 | `assets/<sha256>`  | The asset files, named by the hex SHA-256 of their content.                                                                                                                                           |
 
-`source.id` names where the bundle came from (`tessera:demo/main`, `contentful:<space>`, `wordpress:<site>`); with an entry's or asset's id it is the key an import remembers what it created under.
+`source.id` names where the bundle came from (`zelto:demo/main`, `contentful:<space>`, `wordpress:<site>`); with an entry's or asset's id it is the key an import remembers what it created under.
 
 An entry:
 
@@ -103,7 +103,7 @@ An entry:
 
 `documents` maps stage → locale → data. Locale `*` holds the fields that aren't localized and is there for every stage the entry is in; locale codes hold the localized fields. Data is keyed by field apiId, in the shapes the content APIs use: references and rich text embeds (`{ "type": "embed", "attrs": { "entryId": … } }`) hold the source's entry ids, asset fields its asset ids, taxonomy fields its term ids, enumerations value apiIds, components `{ "id": "cmp_…", "component": "<apiId>", "data": { … } }`, rich text ProseMirror JSON. Entries of hierarchical models have `parent` (the parent entry's id in the source; absent at the top level) and `position` (the order among siblings).
 
-Version 3 adds `variants` to entries that have [variants](./VARIANTS.md), in their order: `{ "id", "name"?, "segments": ["vip"], "documents" }`, where `segments` are segment apiIds and `documents` has the entry's shape with only variant fields. Version 4 adds component item ids and [translated components](#translated-components). Tessera reads bundles of versions 1 to 4; older ones have no segments, variants or translated components.
+Version 3 adds `variants` to entries that have [variants](./VARIANTS.md), in their order: `{ "id", "name"?, "segments": ["vip"], "documents" }`, where `segments` are segment apiIds and `documents` has the entry's shape with only variant fields. Version 4 adds component item ids and [translated components](#translated-components). Zelto reads bundles of versions 1 to 4; older ones have no segments, variants or translated components.
 
 ### Translated components
 

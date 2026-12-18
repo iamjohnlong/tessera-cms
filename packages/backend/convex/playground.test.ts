@@ -63,7 +63,7 @@ describe("playground tokens", () => {
     });
     // convex-test's clock moves a little with each write.
     expect(readOnly.expiresAt - START - 15 * 60_000).toBeLessThan(1000);
-    expect(readOnly.token).toMatch(/^tsr_/);
+    expect(readOnly.token).toMatch(/^zlt_/);
     expect((await graphql(readOnly.token, "{ posts { slug } }")).body.data.posts).toEqual([
       { slug: "live" },
     ]);

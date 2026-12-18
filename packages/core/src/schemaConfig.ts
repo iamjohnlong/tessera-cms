@@ -22,16 +22,16 @@ import type {
 import { slugTemplateFromApiIds } from "./slugTemplate";
 
 /**
- * Schema as code: the models, enumerations and taxonomies of `tessera.config.ts` (the CLI's
+ * Schema as code: the models, enumerations and taxonomies of `zelto.config.ts` (the CLI's
  * `defineConfig`) and of the Management SDK's `schema.plan`/`applyConfig`.
  *
- * Everything is named by apiId. Ids are optional: `tessera pull` writes them so renames stay
+ * Everything is named by apiId. Ids are optional: `zelto pull` writes them so renames stay
  * renames; an element without one is matched to the live schema by apiId, and gets a new id when
  * it's new. Flags default to off, visibility to readWrite, display names to the humanized apiId
  * and plural apiIds to the English plural.
  *
  * Taxonomies are declared without their terms: terms are data (docs/TAXONOMIES.md), edited in
- * the Studio and carried between projects by `tessera export`/`import`, not by the config.
+ * the Studio and carried between projects by `zelto export`/`import`, not by the config.
  */
 
 export interface FieldInput {
@@ -266,7 +266,7 @@ export interface ResolveOptions {
   /**
    * Keep what the config leaves out: live models, fields, groups, enumerations, their values and
    * taxonomies stay as they are, and declared fields may name them by apiId. Off for
-   * `tessera.config.ts`, which describes the whole schema; on for the Management SDK.
+   * `zelto.config.ts`, which describes the whole schema; on for the Management SDK.
    */
   keepUndeclared?: boolean;
 }

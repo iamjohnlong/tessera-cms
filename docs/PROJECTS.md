@@ -1,6 +1,6 @@
 # Projects: cloning, templates and schema import
 
-ORG-03. One Tessera install hosts many projects. Instance owners and admins create them from scratch, from a template, or as a clone of another project.
+ORG-03. One Zelto install hosts many projects. Instance owners and admins create them from scratch, from a template, or as a clone of another project.
 
 ## Clone a project
 

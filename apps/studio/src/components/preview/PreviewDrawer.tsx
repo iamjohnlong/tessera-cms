@@ -1,8 +1,5 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { type ModelDef, resolvePreviewUrl } from "@tessera-cms/core";
-import { Button, EmptyState, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -33,6 +30,9 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { type ModelDef, resolvePreviewUrl } from "@zelto/core";
+import { Button, EmptyState, Icon, IconButton, Skeleton } from "@zelto/ui";
 import { createEffect, createSignal, For, Loading, onCleanup, onSettled, Show } from "solid-js";
 import { locale, t } from "~/i18n";
 import { Trans } from "~/i18n/Trans";

@@ -2,7 +2,7 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* The Studio's palette (packages/ui/src/styles.css), so the docs look like part of Tessera. */
+/* The Studio's palette (packages/ui/src/styles.css), so the docs look like part of Zelto. */
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-canvas: var(--docs-canvas);

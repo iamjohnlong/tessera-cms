@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe("Content API limits", () => {
   it("answers 429 with Retry-After once a token's requests run out", async () => {
-    vi.stubEnv("TESSERA_RATE_LIMIT_TOKEN", "2");
+    vi.stubEnv("ZELTO_RATE_LIMIT_TOKEN", "2");
     const t = newBackend();
     const { token, graphql } = await setup(t);
     const auth = { Authorization: `Bearer ${token}` };
@@ -51,9 +51,9 @@ describe("Content API limits", () => {
   });
 
   it("limits requests without a token per client IP", async () => {
-    vi.stubEnv("TESSERA_RATE_LIMIT_PUBLIC", "1");
+    vi.stubEnv("ZELTO_RATE_LIMIT_PUBLIC", "1");
     // One trusted proxy in front (lib/tokenIp.ts): its X-Forwarded-For entry names the client.
-    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("ZELTO_TRUSTED_PROXY_HOPS", "1");
     const t = newBackend();
     const { owner, environmentId, graphql } = await setup(t);
     await owner.mutation(api.publicAccess.update, {
@@ -69,7 +69,7 @@ describe("Content API limits", () => {
   });
 
   it("turns a limit off at 0", async () => {
-    vi.stubEnv("TESSERA_RATE_LIMIT_TOKEN", "0");
+    vi.stubEnv("ZELTO_RATE_LIMIT_TOKEN", "0");
     const t = newBackend();
     const { token, graphql } = await setup(t);
     for (let i = 0; i < 3; i++) {
@@ -80,8 +80,8 @@ describe("Content API limits", () => {
   });
 
   it("rejects GraphQL requests that are too large or nest too deeply", async () => {
-    vi.stubEnv("TESSERA_MAX_REQUEST_BYTES", "200");
-    vi.stubEnv("TESSERA_GRAPHQL_MAX_DEPTH", "1");
+    vi.stubEnv("ZELTO_MAX_REQUEST_BYTES", "200");
+    vi.stubEnv("ZELTO_GRAPHQL_MAX_DEPTH", "1");
     const t = newBackend();
     const { token, graphql } = await setup(t);
     const auth = { Authorization: `Bearer ${token}` };
@@ -106,9 +106,9 @@ describe("Content API limits", () => {
 
 describe("Rate limit keys", () => {
   it("charges made-up tokens to the client IP's bucket, and keys valid ones by token", async () => {
-    vi.stubEnv("TESSERA_RATE_LIMIT_PUBLIC", "2");
-    vi.stubEnv("TESSERA_RATE_LIMIT_TOKEN", "100");
-    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("ZELTO_RATE_LIMIT_PUBLIC", "2");
+    vi.stubEnv("ZELTO_RATE_LIMIT_TOKEN", "100");
+    vi.stubEnv("ZELTO_TRUSTED_PROXY_HOPS", "1");
     const t = newBackend();
     const { token, graphql } = await setup(t);
     const from = (ip: string, bearer: string) => ({
@@ -131,9 +131,9 @@ describe("Rate limit keys", () => {
   });
 
   it("limits email links, OAuth token and revoke, and asset routes per IP", async () => {
-    vi.stubEnv("TESSERA_RATE_LIMIT_PUBLIC", "1");
-    vi.stubEnv("TESSERA_RATE_LIMIT_ASSETS", "1");
-    vi.stubEnv("TESSERA_TRUSTED_PROXY_HOPS", "1");
+    vi.stubEnv("ZELTO_RATE_LIMIT_PUBLIC", "1");
+    vi.stubEnv("ZELTO_RATE_LIMIT_ASSETS", "1");
+    vi.stubEnv("ZELTO_TRUSTED_PROXY_HOPS", "1");
     const t = newBackend();
     const { owner, environmentId } = await setup(t);
     const headers = { "X-Forwarded-For": "198.51.100.7" };

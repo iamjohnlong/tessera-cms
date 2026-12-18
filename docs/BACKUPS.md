@@ -1,6 +1,6 @@
 # Backups and restore
 
-Everything Tessera stores lives in its Convex deployment: the content, schema, versions, assets, accounts and sessions (Convex Auth keeps them in its components' tables), comments and AI threads. `npx convex export` writes all of it to one ZIP snapshot, and `npx convex import` restores one. Add `--include-file-storage` to also include the uploaded files (assets); without it the snapshot has their records but not the files.
+Everything Zelto stores lives in its Convex deployment: the content, schema, versions, assets, accounts and sessions (Convex Auth keeps them in its components' tables), comments and AI threads. `npx convex export` writes all of it to one ZIP snapshot, and `npx convex import` restores one. Add `--include-file-storage` to also include the uploaded files (assets); without it the snapshot has their records but not the files.
 
 A snapshot holds password hashes and API token hashes, so store and move backups encrypted.
 
@@ -32,7 +32,7 @@ A backup now:
 
 ```sh
 docker compose --profile backup run --rm backup backup
-# Backup written: /backups/tessera-20261206T231500Z.zip
+# Backup written: /backups/zelto-20261206T231500Z.zip
 ```
 
 ### Scheduled backups
@@ -52,7 +52,7 @@ BACKUP_INTERVAL_SECONDS=21600   # every 6 hours
 Prefer the host's cron? Run the one-shot command from it instead of the service, and let the service's pruning do the retention:
 
 ```cron
-15 3 * * * cd /srv/tessera && docker compose --profile backup run --rm backup backup >> /var/log/tessera-backup.log 2>&1
+15 3 * * * cd /srv/zelto && docker compose --profile backup run --rm backup backup >> /var/log/zelto-backup.log 2>&1
 ```
 
 Copy `./backups` off the server as well (rclone, restic, a storage bucket): a backup on the same disk doesn't survive losing the disk.
@@ -72,15 +72,15 @@ npx convex export --env-file ../../selfhosted.env --include-file-storage --path 
 
 ## Restore
 
-Import into a deployment that already has Tessera's functions deployed, so the schema exists.
+Import into a deployment that already has Zelto's functions deployed, so the schema exists.
 
 **Self-hosted, onto the same or a new server:**
 
-1. On a new server: check out the same Tessera version as the backup, copy your `.env` (without `CONVEX_SELF_HOSTED_ADMIN_KEY`, which belongs to the old backend), and run `./docker/setup.sh`.
+1. On a new server: check out the same Zelto version as the backup, copy your `.env` (without `CONVEX_SELF_HOSTED_ADMIN_KEY`, which belongs to the old backend), and run `./docker/setup.sh`.
 2. Put the snapshot in `./backups` and import it, replacing everything in the deployment:
 
    ```sh
-   docker compose --profile backup run --rm backup import --replace-all -y /backups/tessera-20261206T231500Z.zip
+   docker compose --profile backup run --rm backup import --replace-all -y /backups/zelto-20261206T231500Z.zip
    ```
 
 3. Sign in to the Studio with an account from the backup and check the projects and assets.

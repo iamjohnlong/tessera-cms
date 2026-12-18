@@ -1,6 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import type { FieldType } from "@tessera-cms/core";
-import { Button, Icon } from "@tessera-cms/ui";
 import {
   Drawer,
   DrawerBackdrop,
@@ -11,6 +9,8 @@ import {
   DrawerTrigger,
 } from "@ui-sdk/solid/drawer";
 import { toast } from "@ui-sdk/solid/toast";
+import type { FieldType } from "@zelto/core";
+import { Button, Icon } from "@zelto/ui";
 import { Show } from "solid-js";
 import { t } from "~/i18n";
 import { TYPE_META, TYPE_TONES } from "./labels";

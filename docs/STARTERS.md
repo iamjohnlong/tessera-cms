@@ -2,7 +2,7 @@
 
 Five small sites read the same demo project, each written the way its framework is used. Pick the one for your stack, or read two side by side to see what changes and what doesn't (DX-01 in [FEATURES.md](./FEATURES.md)).
 
-Every starter has the same pages: a home page built from page blocks, a blog list with a category filter, post pages with rich text and its embeds, events, any other published page by slug, English and German with fallback, a preview mode that reads drafts with click-to-edit ([visual editing](./VISUAL-EDITING.md)), live updates, and queries typed by [`tessera typegen`](./TYPEGEN.md).
+Every starter has the same pages: a home page built from page blocks, a blog list with a category filter, post pages with rich text and its embeds, events, any other published page by slug, English and German with fallback, a preview mode that reads drafts with click-to-edit ([visual editing](./VISUAL-EDITING.md)), live updates, and queries typed by [`zelto typegen`](./TYPEGEN.md).
 
 |                          | [TanStack Start](../examples/starter)               | [Next.js](../examples/starter-next)                                 | [Astro](../examples/starter-astro)     | [SvelteKit](../examples/starter-sveltekit) | [Nuxt](../examples/starter-nuxt)                           |
 | ------------------------ | --------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
@@ -13,7 +13,7 @@ Every starter has the same pages: a home page built from page blocks, a blog lis
 | Caching                  | None: every read is live                            | `"use cache"`, tagged with the read's surrogate keys                | None (rendered per request)            | None (rendered per request)                | None (rendered per request)                                |
 | Update on publish        | Live subscription replaces the data                 | Webhook → `revalidateTag` by `cacheTags`; live refresh of the route | Live: reloads the page                 | Live: `invalidateAll()`                    | Live: refreshes `useAsyncData`                             |
 | Locales                  | `?locale=de`                                        | `/en/…`, `/de/…`                                                    | `/en/…`, `/de/…`                       | `/en/…`, `/de/…`                           | `/en/…`, `/de/…`                                           |
-| Rich text                | `RichText` from `@tessera-cms/client/solid`         | `RichText` from `@tessera-cms/client/react`                         | `richTextTree` + `RichText.astro`      | `richTextTree` + `RichText.svelte`         | `RichText` from `@tessera-cms/client/vue`                  |
+| Rich text                | `RichText` from `@zelto/client/solid`               | `RichText` from `@zelto/client/react`                               | `richTextTree` + `RichText.astro`      | `richTextTree` + `RichText.svelte`         | `RichText` from `@zelto/client/vue`                        |
 | Preview mode             | `?preview={token}`                                  | Draft mode: `/api/draft?token={token}&to=…`                         | Cookie: `/preview?token={token}&to=…`  | Cookie: `/preview?token={token}&to=…`      | Cookie: `/preview?token={token}&to=…`                      |
 | Typecheck                | `tsc` (TypeScript 7)                                | `next typegen && tsc`                                               | `astro check`                          | `svelte-check`                             | `nuxt typecheck` (`vue-tsc`)                               |
 | Production server        | Node (`docker/serve.mjs`), or Vercel                | `next start`                                                        | Node adapter                           | `adapter-node`                             | Nitro (Node)                                               |
@@ -24,32 +24,32 @@ The root `pnpm dev` starts the Studio, the backend and the TanStack Start starte
 
 ```sh
 cp examples/starter-next/.env.example examples/starter-next/.env.local   # then fill it in
-pnpm --filter @tessera-cms/example-starter-next start:dev        # http://localhost:3005
-pnpm --filter @tessera-cms/example-starter-astro start:dev       # http://localhost:3006
-pnpm --filter @tessera-cms/example-starter-sveltekit start:dev   # http://localhost:3007
-pnpm --filter @tessera-cms/example-starter-nuxt start:dev        # http://localhost:3008
+pnpm --filter @zelto/example-starter-next start:dev        # http://localhost:3005
+pnpm --filter @zelto/example-starter-astro start:dev       # http://localhost:3006
+pnpm --filter @zelto/example-starter-sveltekit start:dev   # http://localhost:3007
+pnpm --filter @zelto/example-starter-nuxt start:dev        # http://localhost:3008
 ```
 
-Each needs the deployment's **HTTP actions URL** (`TESSERA_URL`, `https://<deployment>.convex.site`; `http://127.0.0.1:3211` locally) and an API token that reads published content (`TESSERA_TOKEN`). For live updates they also take the **Convex deployment URL** and a published-only token under the framework's public prefix (`NEXT_PUBLIC_`, `PUBLIC_`, `NUXT_PUBLIC_`): that token ships to the browser. Each README lists its variables, its preview URL template and its deploy notes.
+Each needs the deployment's **HTTP actions URL** (`ZELTO_URL`, `https://<deployment>.convex.site`; `http://127.0.0.1:3211` locally) and an API token that reads published content (`ZELTO_TOKEN`). For live updates they also take the **Convex deployment URL** and a published-only token under the framework's public prefix (`NEXT_PUBLIC_`, `PUBLIC_`, `NUXT_PUBLIC_`): that token ships to the browser. Each README lists its variables, its preview URL template and its deploy notes.
 
-`pnpm typecheck` and `pnpm build` (Turborepo) cover all five. None of their builds needs to reach Tessera.
+`pnpm typecheck` and `pnpm build` (Turborepo) cover all five. None of their builds needs to reach Zelto.
 
 ## Starting your own project from one
 
-The starters are workspace packages: they use the repository's version catalog and `workspace:*` for `@tessera-cms/client`, `@tessera-cms/visual-editing` and `@tessera-cms/cli`. To use one outside this repository, copy it out and point those at version tags ([installing the packages](./INSTALLING.md)):
+The starters are workspace packages: they use the repository's version catalog and `workspace:*` for `@zelto/client`, `@zelto/visual-editing` and `@zelto/cli`. To use one outside this repository, copy it out and point those at version tags ([installing the packages](./INSTALLING.md)):
 
 ```sh
-git clone --depth 1 --filter=blob:none --sparse git@github.com:iamjohnlong/tessera-cms.git tessera
-git -C tessera sparse-checkout set examples/starter-next
-cp -r tessera/examples/starter-next my-site && rm -rf tessera
+git clone --depth 1 --filter=blob:none --sparse git@github.com:iamjohnlong/zelto.git zelto
+git -C zelto sparse-checkout set examples/starter-next
+cp -r zelto/examples/starter-next my-site && rm -rf zelto
 cd my-site
 ```
 
 Then, in its `package.json`:
 
 - Replace each `"catalog:"` with the version `pnpm-workspace.yaml` pins.
-- Replace each `"workspace:*"` with the package's tag, for example `"@tessera-cms/client": "git+ssh://git@github.com/iamjohnlong/tessera-cms.git#client-v0.1.0"`, and add `"convex": "^1.51.1"`.
-- Change the `typegen` scripts to `tessera typegen` and `tessera typegen --check`.
+- Replace each `"workspace:*"` with the package's tag, for example `"@zelto/client": "git+ssh://git@github.com/iamjohnlong/zelto.git#client-v0.1.0"`, and add `"convex": "^1.51.1"`.
+- Change the `typegen` scripts to `zelto typegen` and `zelto typegen --check`.
 
 Then `pnpm install` (or `bun install`).
 
@@ -60,7 +60,7 @@ The CLI has no `init` command yet.
 The TanStack Start starter builds for Vercel with [Nitro](https://nitro.build)'s Vite plugin and its `vercel` preset, the way TanStack Start documents Vercel hosting. The preset is on only when `VERCEL` is set, which Vercel does in its builds: `pnpm dev`, `pnpm build` and `pnpm start` (`docker/serve.mjs`) are unchanged. To try the Vercel build locally, without a Vercel project:
 
 ```sh
-VERCEL=1 pnpm --filter @tessera-cms/example-starter build   # writes examples/starter/.vercel/output
+VERCEL=1 pnpm --filter @zelto/example-starter build   # writes examples/starter/.vercel/output
 ```
 
 ### Project settings
@@ -68,21 +68,21 @@ VERCEL=1 pnpm --filter @tessera-cms/example-starter build   # writes examples/st
 Import the repository as a new Vercel project and set **Root Directory** to `examples/starter`. `examples/starter/vercel.json` sets the rest, so leave the framework preset and the commands at their defaults:
 
 - **Framework preset:** none (`"framework": null`). The build writes the [Build Output API](https://vercel.com/docs/build-output-api) layout itself: `.vercel/output/static` for the client files, one function (`__server.func`) that renders every page, and `config.json` with the routes and the image settings.
-- **Install command:** `pnpm install --frozen-lockfile --filter @tessera-cms/example-starter...`, run at the workspace root (`cd ../..`), so only the starter and the workspace packages it uses are installed. Set the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` on the project: Vercel then runs the pnpm version the root `package.json` pins in `packageManager` (12.27.0). Without it Vercel picks its own pnpm, and `npx pnpm@…` doesn't work here because npm refuses to run in this repository on any Node version but the one in `devEngines`.
-- **Build command:** `pnpm --filter @tessera-cms/example-starter build`, also from the workspace root.
+- **Install command:** `pnpm install --frozen-lockfile --filter @zelto/example-starter...`, run at the workspace root (`cd ../..`), so only the starter and the workspace packages it uses are installed. Set the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` on the project: Vercel then runs the pnpm version the root `package.json` pins in `packageManager` (12.27.0). Without it Vercel picks its own pnpm, and `npx pnpm@…` doesn't work here because npm refuses to run in this repository on any Node version but the one in `devEngines`.
+- **Build command:** `pnpm --filter @zelto/example-starter build`, also from the workspace root.
 - **Node.js:** the function's runtime follows the Node version of the build (22, 24 or 26).
 
 ### Environment variables
 
 Set these for Production and Preview. `VITE_` variables are written into the build, so changing one takes a redeploy.
 
-| Variable             | Value                                                                                                                                                                                                           |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_TESSERA_URL`   | The Convex deployment URL, `https://<deployment>.convex.cloud`.                                                                                                                                                 |
-| `VITE_TESSERA_TOKEN` | An API token that reads **published** content only (Studio → **Settings → API tokens**). It ships to the browser for live updates.                                                                              |
-| `TESSERA_URL`        | The HTTP actions URL, `https://<deployment>.convex.site`, where asset URLs point. Optional on Convex Cloud, where it's derived from `VITE_TESSERA_URL`; set it for a custom domain or a self-hosted deployment. |
+| Variable           | Value                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_ZELTO_URL`   | The Convex deployment URL, `https://<deployment>.convex.cloud`.                                                                                                                                               |
+| `VITE_ZELTO_TOKEN` | An API token that reads **published** content only (Studio → **Settings → API tokens**). It ships to the browser for live updates.                                                                            |
+| `ZELTO_URL`        | The HTTP actions URL, `https://<deployment>.convex.site`, where asset URLs point. Optional on Convex Cloud, where it's derived from `VITE_ZELTO_URL`; set it for a custom domain or a self-hosted deployment. |
 
-Preview mode needs nothing more. The Studio adds a short-lived preview token to the preview URL (`?preview={token}`), the site uses it instead of `VITE_TESSERA_TOKEN` for that visit, and its reads return drafts. Preview tokens expire on their own (two hours for the editor's preview sheet, up to a week for shared links), so nothing secret is stored on Vercel.
+Preview mode needs nothing more. The Studio adds a short-lived preview token to the preview URL (`?preview={token}`), the site uses it instead of `VITE_ZELTO_TOKEN` for that visit, and its reads return drafts. Preview tokens expire on their own (two hours for the editor's preview sheet, up to a week for shared links), so nothing secret is stored on Vercel.
 
 ### Images
 
@@ -95,7 +95,7 @@ Every image the starter renders (post and showcase covers, and images embedded i
 - `formats`: AVIF, then WebP, by what the browser accepts.
 - `minimumCacheTTL`: 31 days.
 - `localPatterns`: none, since the site has no images of its own to optimize.
-- `remotePatterns`: the Tessera deployment's two hosts, read from the variables above when building. `<deployment>.convex.site` under `/assets/` holds an asset's stable URL and the signed URLs of private assets, and `<deployment>.convex.cloud` under `/api/storage/` is where those redirect to the file. No other host can use the optimizer. Files kept in R2 redirect to the bucket's host instead: add it to `remotePatterns` in `vite.config.ts`.
+- `remotePatterns`: the Zelto deployment's two hosts, read from the variables above when building. `<deployment>.convex.site` under `/assets/` holds an asset's stable URL and the signed URLs of private assets, and `<deployment>.convex.cloud` under `/api/storage/` is where those redirect to the file. No other host can use the optimizer. Files kept in R2 redirect to the bucket's host instead: add it to `remotePatterns` in `vite.config.ts`.
 
 Vercel bills image optimization by transformations (each new combination of source image, width, quality and format) and by optimized-image cache reads and writes, with an allowance included in each plan. A fixed list of sizes and one quality keep the number of combinations small, and the 31-day cache means a transformation runs again only when it expires. The files themselves are still served from Convex, once per transformation. See [Vercel's limits and pricing](https://vercel.com/docs/image-optimization/limits-and-pricing).
 
@@ -110,10 +110,10 @@ $V api /v9/projects/my-blog -X PATCH -F rootDirectory=examples/starter   # for b
 
 # Environment variables (repeat each for --environment preview).
 echo 1 | $V env add ENABLE_EXPERIMENTAL_COREPACK --environment production --type config --yes   # pnpm from packageManager
-echo "https://<deployment>.convex.cloud" | $V env add VITE_TESSERA_URL --environment production --type config --yes
+echo "https://<deployment>.convex.cloud" | $V env add VITE_ZELTO_URL --environment production --type config --yes
 # The published-only token is meant to reach the browser, so it's `config`, not `secret`;
 # the CLI asks you to choose because the name looks like a credential.
-$V env add VITE_TESSERA_TOKEN --environment production --type config --yes < token.txt
+$V env add VITE_ZELTO_TOKEN --environment production --type config --yes < token.txt
 
 # First deploy, built on your machine (later pushes to the connected branch build on Vercel):
 $V pull --yes --environment production
@@ -135,14 +135,14 @@ A domain that another domain redirects to can't move until that redirect does: m
 
 ## What they share
 
-- **`@tessera-cms/client`.** The four framework starters read over HTTP with [`createHttpClient`](./CONTENT-API.md#http-client), so the API token stays on the server, and use the live client only in the browser, through `onContentChange`, as a signal to fetch again. The TanStack Start starter uses the live client for everything.
-- **The same queries.** `queries.ts` and the generated `tessera.gen.ts` are identical in all five. Typegen reads `.ts` and `.tsx` files, so the Astro, Svelte and Vue starters keep queries in a `.ts` module.
-- **Preview.** A preview token replaces the site's token for the visit: reads return drafts with stega, `data-tessera-*` attributes mark images and blocks, and `enableVisualEditing()` runs in preview mode only. The published pages have none of it.
+- **`@zelto/client`.** The four framework starters read over HTTP with [`createHttpClient`](./CONTENT-API.md#http-client), so the API token stays on the server, and use the live client only in the browser, through `onContentChange`, as a signal to fetch again. The TanStack Start starter uses the live client for everything.
+- **The same queries.** `queries.ts` and the generated `zelto.gen.ts` are identical in all five. Typegen reads `.ts` and `.tsx` files, so the Astro, Svelte and Vue starters keep queries in a `.ts` module.
+- **Preview.** A preview token replaces the site's token for the visit: reads return drafts with stega, `data-zelto-*` attributes mark images and blocks, and `enableVisualEditing()` runs in preview mode only. The published pages have none of it.
 - **Rich text.** One walk over the document (`packages/client/src/richTextRender.ts`) backs the React, Solid and Vue components, the neutral tree, and the same output as `richTextToHtml` ([RICH-TEXT.md](./RICH-TEXT.md#rendering-on-a-site)).
 
 ## Toolchain notes
 
-- React, Vue, Svelte and Astro are dependencies of their example packages only (plus `react` and `vue` as dev dependencies of `@tessera-cms/client`, to test its renderers). The Studio's dependency tree has none of them.
+- React, Vue, Svelte and Astro are dependencies of their example packages only (plus `react` and `vue` as dev dependencies of `@zelto/client`, to test its renderers). The Studio's dependency tree has none of them.
 - Next.js builds with Turbopack and PostCSS (`@tailwindcss/postcss`); the others use the workspace's Vite 8 with `@tailwindcss/vite`.
 - Vue is pinned to 3.5: Nuxt 4.7 requires `vue ^3.5.46`, which the 3.6 release candidates don't satisfy.
 - `astro check`, `svelte-check` and `vue-tsc` run on the workspace's `typescript` (TypeScript 6); Next's own type check does too. `tsc` in the Next starter is TypeScript 7, like the rest of the repository.

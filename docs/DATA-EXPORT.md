@@ -1,18 +1,18 @@
 # Data warehouse export
 
-Two ways to get Tessera content into a warehouse (OPS-05): Tessera's own export, which writes flattened JSON Lines to any S3-compatible bucket, and Convex's platform integrations, which copy the raw tables.
+Two ways to get Zelto content into a warehouse (OPS-05): Zelto's own export, which writes flattened JSON Lines to any S3-compatible bucket, and Convex's platform integrations, which copy the raw tables.
 
-## Tessera's export (recommended)
+## Zelto's export (recommended)
 
 Settings → Integrations → **Data export** (needs `settings:write`).
 
 **Settings:**
 
 - **Endpoint, region, bucket, key prefix:** any S3-compatible storage. AWS S3 (`https://s3.<region>.amazonaws.com`, virtual-hosted URLs), Cloudflare R2 (`https://<account>.r2.cloudflarestorage.com`, region `auto`, path-style), MinIO (its API URL, path-style).
-- **Access key ID and secret access key:** the secret is sealed with `TESSERA_ENCRYPTION_KEY` and never shown again. Give it a key that can only `PutObject` under the prefix. Requests are signed with AWS Signature Version 4; no AWS SDK is involved.
+- **Access key ID and secret access key:** the secret is sealed with `ZELTO_ENCRYPTION_KEY` and never shown again. Give it a key that can only `PutObject` under the prefix. Requests are signed with AWS Signature Version 4; no AWS SDK is involved.
 - **Schedule:** every 15 minutes, hour, 6 hours or day; off means runs happen only when started by hand ("Export changes now", or "Export a full snapshot" in the ⋯ menu).
 - **Environments and stages:** which environments are exported, and in which stages (e.g. only `PUBLISHED`).
-- **Test connection** writes `<prefix>/<project>/_tessera/connection-test.json`.
+- **Test connection** writes `<prefix>/<project>/_zelto/connection-test.json`.
 
 **Files**, under `<prefix>/<project>/<environment>/`:
 
@@ -34,7 +34,7 @@ Settings → Integrations → **Data export** (needs `settings:write`).
 
 - The first run of an environment is a full snapshot. Later runs read the change feed ([CONTENT-API.md](./CONTENT-API.md), API-07) from where the last one stopped and write one change file per 200 changes.
 - Each change row has `_op` (`upsert` or `delete`), `_sequence` and `_changedAt`. The upsert rows of an entry and stage replace all earlier rows of that `(_id, _stage)` (one per locale); a `delete` row means the entry is no longer in that stage. To load: take the latest snapshot, then apply change files in sequence order, keyed by `(_id, _stage, _locale)`.
-- When the change feed no longer has the cursor (past `TESSERA_CHANGES_RETENTION_DAYS`), the run becomes a new snapshot automatically.
+- When the change feed no longer has the cursor (past `ZELTO_CHANGES_RETENTION_DAYS`), the run becomes a new snapshot automatically.
 - Runs are actions that continue in new actions every 45 seconds, so environments of any size export. A run that stops making progress for 15 minutes is marked failed and the next one starts over from the last cursor. Failures show in Recent runs and on the Health page ([OBSERVABILITY.md](./OBSERVABILITY.md)).
 - Format: JSON Lines only. CSV can't hold nested values without losing them, and every warehouse loads JSON Lines: Snowflake (`COPY INTO … FILE_FORMAT = (TYPE = JSON)`), BigQuery (`NEWLINE_DELIMITED_JSON`), Databricks/Spark (`read.json`), DuckDB (`read_json_auto('s3://…/Post/*.jsonl')`), Athena (JSON SerDe).
 
@@ -57,4 +57,4 @@ The tables that matter, and how to join them:
 | `assets`                   | Asset metadata.                                                                                                                                        |
 | `contentChanges`           | The change feed.                                                                                                                                       |
 
-To get readable columns, join `entryDocuments` to `models` on `(environmentId, modelId)` and map each `data` key through `models.fields[].id → apiId`. For a locale's full row, merge its document with the `"*"` document of the same entry and stage; a locale document's shared component fields hold translations by item id rather than items (see [LOCALIZATION.md](./LOCALIZATION.md#translating-components), Storage), so read those through Tessera's export. Leave out entries with `deletedAt` set. Tessera's own export does all of this for you.
+To get readable columns, join `entryDocuments` to `models` on `(environmentId, modelId)` and map each `data` key through `models.fields[].id → apiId`. For a locale's full row, merge its document with the `"*"` document of the same entry and stage; a locale document's shared component fields hold translations by item id rather than items (see [LOCALIZATION.md](./LOCALIZATION.md#translating-components), Storage), so read those through Zelto's export. Leave out entries with `deletedAt` set. Zelto's own export does all of this for you.

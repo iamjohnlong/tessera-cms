@@ -1,4 +1,4 @@
-import { assetKindV } from "@tessera-cms/core";
+import { assetKindV } from "@zelto/core";
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 
@@ -96,6 +96,6 @@ export const assetTables = {
     .index("by_asset", ["assetId", "stage"])
     .index("by_doc", ["entryId", "stage", "locale"]),
 
-  /** The deployment's key for signing private asset URLs, unless TESSERA_ASSET_URL_SECRET is set. */
+  /** The deployment's key for signing private asset URLs, unless ZELTO_ASSET_URL_SECRET is set. */
   assetUrlKeys: defineTable({ secret: v.string() }),
 };

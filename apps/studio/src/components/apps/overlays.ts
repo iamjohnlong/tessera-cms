@@ -1,6 +1,6 @@
-import type { HostHandlers } from "@tessera-cms/app-sdk/host";
-import type { AppLocation } from "@tessera-cms/app-sdk/manifest";
-import type { AppContext, DialogSize, JsonValue } from "@tessera-cms/app-sdk/protocol";
+import type { HostHandlers } from "@zelto/app-sdk/host";
+import type { AppLocation } from "@zelto/app-sdk/manifest";
+import type { AppContext, DialogSize, JsonValue } from "@zelto/app-sdk/protocol";
 import { createSignal } from "solid-js";
 import type { InstalledApp } from "./apps";
 

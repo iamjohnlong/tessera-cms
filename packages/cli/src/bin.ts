@@ -12,7 +12,7 @@ import {
   resolveConfig,
   SchemaError,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import {
   ApiError,
   applyPlan,
@@ -23,9 +23,9 @@ import {
   type RemoteSettings,
   type SettingsChange,
   type SettingsSection,
-} from "@tessera-cms/management";
+} from "@zelto/management";
 import { printConfig } from "./codegen";
-import type { TesseraConfig } from "./config";
+import type { ZeltoConfig } from "./config";
 import { ENV_USAGE, runEnv, runQueries } from "./environments";
 import { LISTEN_USAGE, runListen } from "./listen";
 import { loadConfig, loadMigration } from "./load";
@@ -37,7 +37,7 @@ import { remoteOf, runExport, runImport, TRANSFER_USAGE } from "./transfer";
 import { runTranslations, TRANSLATIONS_USAGE } from "./translations";
 import { runTypegen, TYPEGEN_USAGE } from "./typegen";
 
-const USAGE = `Usage: tessera <command> [options]
+const USAGE = `Usage: zelto <command> [options]
 
 Commands:
   pull     Write the environment's schema and settings to the config file
@@ -55,9 +55,9 @@ Commands:
   translations  Export texts for translators as XLIFF or CSV, import translations (see below)
 
 Options:
-  --config <path>  The config file (default: tessera.config.ts)
-  --url <url>      The deployment's HTTP actions URL (default: $TESSERA_URL)
-  --token <token>  An API token for the environment (default: $TESSERA_TOKEN). Reading settings
+  --config <path>  The config file (default: zelto.config.ts)
+  --url <url>      The deployment's HTTP actions URL (default: $ZELTO_URL)
+  --token <token>  An API token for the environment (default: $ZELTO_TOKEN). Reading settings
                    needs settings:read; apply needs schema:write for the schema, settings:write
                    for settings and members:manage for roles
   --yes            Apply changes that delete or move content without asking
@@ -66,13 +66,13 @@ Options:
   --help           Show this help
 
 Migrations:
-  tessera migrate <file.ts|dir>... [--dry-run] [--force] [--republish] [--batch <n>]
+  zelto migrate <file.ts|dir>... [--dry-run] [--force] [--republish] [--batch <n>]
       Runs each migration (a directory: its .ts and .js files in name order) once per
       environment: an applied one is skipped unless --force, an interrupted one resumes.
       --dry-run prints every change and writes nothing. --republish publishes changed entries
       again where they were published with nothing else unpublished. The token needs
       content:read and content:update (content:create, content:publish for those helpers).
-  tessera migrate --status
+  zelto migrate --status
       The migrations run in the environment.
 
 ${ENV_USAGE}
@@ -126,7 +126,7 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
     args: argv,
     allowPositionals: true,
     options: {
-      config: { type: "string", default: "tessera.config.ts" },
+      config: { type: "string", default: "zelto.config.ts" },
       url: { type: "string" },
       token: { type: "string" },
       yes: { type: "boolean", default: false },
@@ -165,7 +165,7 @@ async function configCommand(command: "pull" | "plan" | "apply", argv: string[])
     return 0;
   }
 
-  const config: TesseraConfig = await loadConfig(configPath);
+  const config: ZeltoConfig = await loadConfig(configPath);
   const managesSettings = SETTINGS_KEYS.some((key) => config[key] !== undefined);
   let settingsRemote: RemoteSettings | null = null;
   if (managesSettings) {

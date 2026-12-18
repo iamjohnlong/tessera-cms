@@ -1,6 +1,6 @@
 # Theming and white-labeling
 
-The Studio can carry your brand instead of Tessera's: a product name, a logo, a favicon and an accent colour. Every setting is optional, and what isn't set keeps Tessera's default.
+The Studio can carry your brand instead of Zelto's: a product name, a logo, a favicon and an accent colour. Every setting is optional, and what isn't set keeps Zelto's default.
 
 ## Where to set it
 
@@ -11,12 +11,12 @@ Changes show across the Studio as you edit, before you save, so you can check th
 
 ## Settings
 
-| Setting       | Where it shows                                                                                             |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| Product name  | Replaces "Tessera" in the sidebar header, on the sign-in page and in the browser tab (up to 40 characters) |
-| Accent colour | Buttons, links, focus rings, selection and highlights                                                      |
-| Logo          | The sidebar header and the sign-in page, at 32–36 px; square images work best                              |
-| Favicon       | The browser tab                                                                                            |
+| Setting       | Where it shows                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| Product name  | Replaces "Zelto" in the sidebar header, on the sign-in page and in the browser tab (up to 40 characters) |
+| Accent colour | Buttons, links, focus rings, selection and highlights                                                    |
+| Logo          | The sidebar header and the sign-in page, at 32–36 px; square images work best                            |
+| Favicon       | The browser tab                                                                                          |
 
 Logos and favicons are PNG, JPEG, WebP, GIF or SVG (favicons also ICO), up to 1 MB. They're stored in the deployment's file storage and shown as images only.
 
@@ -26,7 +26,7 @@ You pick one colour. The Studio makes the light and dark mode accents from it, k
 
 ## No flash on load
 
-The last theme applied is kept in the browser and set before the page first paints, per install and per project, so a white-labeled Studio doesn't flash Tessera's colours on reload. It catches up with any change made elsewhere as soon as the Studio connects.
+The last theme applied is kept in the browser and set before the page first paints, per install and per project, so a white-labeled Studio doesn't flash Zelto's colours on reload. It catches up with any change made elsewhere as soon as the Studio connects.
 
 ## Visibility
 

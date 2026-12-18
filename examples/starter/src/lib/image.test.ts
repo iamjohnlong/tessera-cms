@@ -38,7 +38,7 @@ describe("imageUrls", () => {
     expect(imageUrls(elsewhere, vercel)).toEqual({ src: elsewhere.url });
   });
 
-  it("falls back to Tessera's srcSet, else the original, off Vercel", () => {
+  it("falls back to Zelto's srcSet, else the original, off Vercel", () => {
     expect(imageUrls({ ...photo, srcSet: imgproxy }, null)).toEqual({
       src: photo.url,
       srcset: imgproxy,

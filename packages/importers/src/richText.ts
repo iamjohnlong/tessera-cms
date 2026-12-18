@@ -1,11 +1,11 @@
-import { isSafeLinkHref, type RichTextNode } from "@tessera-cms/core";
+import { isSafeLinkHref, type RichTextNode } from "@zelto/core";
 import { arrayOf, isRecord, stringOf } from "./guards";
 import { type MarkupNode, parseMarkup, textOf } from "./markup";
 import type { Warnings } from "./values";
 
 /**
  * Converters from other CMSs' rich text (HTML, Portable Text, Contentful rich text, Slate,
- * Strapi blocks, Lexical) to Tessera's ProseMirror documents. Converters map node for node and
+ * Strapi blocks, Lexical) to Zelto's ProseMirror documents. Converters map node for node and
  * leave structure to `toDocument`, which makes any mix of blocks and inline nodes a valid
  * document: stray text goes into paragraphs, list items into lists, cells get a paragraph.
  * Entry embeds keep the source's entry id; importing remaps it. Images have no place in rich text

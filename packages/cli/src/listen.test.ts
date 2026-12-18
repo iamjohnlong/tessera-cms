@@ -1,8 +1,8 @@
-import { verifyWebhook } from "@tessera-cms/core";
+import { verifyWebhook } from "@zelto/core";
 import { describe, expect, it, vi } from "vitest";
 import { forwardDelivery } from "./listen";
 
-describe("tessera listen", () => {
+describe("zelto listen", () => {
   const secret = "whsec_listen_test_secret";
   const delivery = { _id: "d1", event: "entry.publish", body: '{"type":"entry.publish"}' };
 
@@ -19,8 +19,8 @@ describe("tessera listen", () => {
       fetchImpl,
     );
     expect(outcome).toMatchObject({ ok: true, responseStatus: 204 });
-    expect(request?.headers.get("Tessera-Event")).toBe("entry.publish");
-    expect(request?.headers.get("Tessera-Delivery")).toBe("d1");
+    expect(request?.headers.get("Zelto-Event")).toBe("entry.publish");
+    expect(request?.headers.get("Zelto-Delivery")).toBe("d1");
     const body = (await request?.text()) ?? "";
     expect(body).toBe(delivery.body);
     expect(await verifyWebhook({ secret, headers: request?.headers ?? {}, body })).toBe(true);

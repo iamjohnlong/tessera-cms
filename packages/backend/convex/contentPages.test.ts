@@ -12,7 +12,7 @@ import type { Id } from "./_generated/dataModel";
 
 /**
  * Cursor pagination (API-01 connections, API-05 REST cursors), entries' versions in the APIs and
- * version retention (PUB-03), the documented REST path and the `tessera-locales` header (L10N-02).
+ * version retention (PUB-03), the documented REST path and the `zelto-locales` header (L10N-02).
  */
 
 async function setup(t: Backend, stages = ["DRAFT", "PUBLISHED"]) {
@@ -328,7 +328,7 @@ describe("versions in the APIs", () => {
   });
 });
 
-describe("REST cursors, the environment path and the tessera-locales header", () => {
+describe("REST cursors, the environment path and the zelto-locales header", () => {
   it("pages by cursor on the token's path and the documented path, aliases included", async () => {
     const t = newBackend();
     const { owner, projectId, environmentId, post, rest } = await setup(t);
@@ -376,7 +376,7 @@ describe("REST cursors, the environment path and the tessera-locales header", ()
     expect(spec.body.paths["/posts/{id}/versions/{revision}"]).toBeDefined();
   });
 
-  it("reads the locale chain from the tessera-locales header", async () => {
+  it("reads the locale chain from the zelto-locales header", async () => {
     const t = newBackend();
     const { owner, post, graphql, rest } = await setup(t);
     const entryId = await post({ title: "Hello" }, false);
@@ -388,12 +388,12 @@ describe("REST cursors, the environment path and the tessera-locales header", ()
       headers: Record<string, string>,
       query = "{ posts(orderBy: title_ASC) { title locale } }",
     ) => (await graphql(query, undefined, headers)).body;
-    expect((await titles({ "Tessera-Locales": "de, en" })).data.posts).toEqual([
+    expect((await titles({ "Zelto-Locales": "de, en" })).data.posts).toEqual([
       { title: "Hallo", locale: "de" },
       { title: "Only English", locale: "de" },
     ]);
     // Only German: nothing to fall back to (missing values sort last).
-    expect((await titles({ "tessera-locales": "de" })).data.posts).toEqual([
+    expect((await titles({ "zelto-locales": "de" })).data.posts).toEqual([
       { title: "Hallo", locale: "de" },
       { title: null, locale: "de" },
     ]);
@@ -401,26 +401,26 @@ describe("REST cursors, the environment path and the tessera-locales header", ()
     expect(
       (
         await titles(
-          { "Tessera-Locales": "de" },
+          { "Zelto-Locales": "de" },
           "{ posts(locales: [en], orderBy: title_ASC) { title } }",
         )
       ).data.posts,
     ).toEqual([{ title: "Hello" }, { title: "Only English" }]);
-    const unknown = await graphql("{ posts { title } }", undefined, { "Tessera-Locales": "fr" });
+    const unknown = await graphql("{ posts { title } }", undefined, { "Zelto-Locales": "fr" });
     expect(unknown.status).toBe(400);
     expect(unknown.body.errors[0].extensions.code).toBe("BAD_REQUEST");
 
-    const german = await rest(`/rest/v1/posts/${entryId}`, { "Tessera-Locales": "de,en" });
+    const german = await rest(`/rest/v1/posts/${entryId}`, { "Zelto-Locales": "de,en" });
     expect(german.body.data).toMatchObject({ locale: "de", fields: { title: "Hallo" } });
-    const param = await rest(`/rest/v1/posts/${entryId}?locale=en`, { "Tessera-Locales": "de" });
+    const param = await rest(`/rest/v1/posts/${entryId}?locale=en`, { "Zelto-Locales": "de" });
     expect(param.body.data.fields.title).toBe("Hello");
-    expect((await rest("/rest/v1/posts", { "Tessera-Locales": "fr" })).status).toBe(400);
+    expect((await rest("/rest/v1/posts", { "Zelto-Locales": "fr" })).status).toBe(400);
 
     // Caches key responses on it.
     const response = await t.fetch("/rest/v1/posts", {
       headers: { Authorization: "Bearer x", Origin: "https://site.example" },
       method: "OPTIONS",
     });
-    expect(response.headers.get("Access-Control-Allow-Headers")).toContain("Tessera-Locales");
+    expect(response.headers.get("Access-Control-Allow-Headers")).toContain("Zelto-Locales");
   });
 });

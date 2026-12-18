@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
-import { convexQuery } from "@tessera-cms/convex-solid";
-import { EmptyState, Page, PageHeader, Skeleton } from "@tessera-cms/ui";
+import { convexQuery } from "@zelto/convex-solid";
+import { EmptyState, Page, PageHeader, Skeleton } from "@zelto/ui";
 import { Loading, Show } from "solid-js";
 import { AppFrame } from "~/components/apps/AppFrame";
 import { appsAt } from "~/components/apps/apps";

@@ -1,20 +1,20 @@
 import { error, redirect } from "@sveltejs/kit";
-import { createHttpClient } from "@tessera-cms/client";
+import { createHttpClient } from "@zelto/client";
 import { localPath, PREVIEW_COOKIE } from "#lib/site.ts";
-import { tesseraUrl } from "#lib/tessera.server.ts";
+import { zeltoUrl } from "#lib/zelto.server.ts";
 import { dev } from "$app/env";
 import type { RequestHandler } from "./$types";
 
 /**
  * Starts a preview: `/preview?token={token}&to=/{locale}/blog/{slug}` is the preview URL
- * template of the Studio. It checks the token against Tessera and keeps it in an httpOnly
+ * template of the Studio. It checks the token against Zelto and keeps it in an httpOnly
  * cookie, which `hooks.server.ts` hands to every `load` of the visit.
  */
 export const GET: RequestHandler = async ({ url, cookies, fetch }) => {
   const token = url.searchParams.get("token");
   if (!token) error(400, "A preview link needs a token");
   try {
-    await createHttpClient({ url: tesseraUrl(), token, fetch }).request("{ __typename }");
+    await createHttpClient({ url: zeltoUrl(), token, fetch }).request("{ __typename }");
   } catch {
     error(401, "This preview link is invalid or has expired");
   }

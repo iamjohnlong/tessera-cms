@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { type Locale, sourceAttributes } from "~/lib/site";
-import type { PostSummaryFragment } from "~/lib/tessera.gen";
+import type { PostSummaryFragment } from "~/lib/zelto.gen";
 import { CoverImage } from "./CoverImage";
 
 export function PostCard(props: { post: PostSummaryFragment; locale: Locale; preview: boolean }) {

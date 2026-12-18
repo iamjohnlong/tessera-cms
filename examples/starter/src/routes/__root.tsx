@@ -7,13 +7,13 @@ import {
   retainSearchParams,
   Scripts,
 } from "@tanstack/solid-router";
-import { enableVisualEditing } from "@tessera-cms/visual-editing";
-import { clean } from "@tessera-cms/visual-editing/stega";
+import { enableVisualEditing } from "@zelto/visual-editing";
+import { clean } from "@zelto/visual-editing/stega";
 import { createEffect, For, Show } from "solid-js";
 import { z } from "zod";
 import { CtaLink } from "~/components/Blocks";
 import { LAYOUT } from "~/lib/queries";
-import { createLive, LOCALES, localeChain, tesseraFor } from "~/lib/tessera";
+import { createLive, LOCALES, localeChain, zeltoFor } from "~/lib/zelto";
 import appCss from "~/styles/app.css?url";
 
 export const Route = createRootRoute({
@@ -26,13 +26,13 @@ export const Route = createRootRoute({
   search: { middlewares: [retainSearchParams(["locale", "preview"])] },
   loaderDeps: ({ search }) => ({ locale: search.locale, preview: search.preview }),
   loader: ({ deps }) =>
-    tesseraFor(deps.preview).request(LAYOUT, { locales: localeChain(deps.locale) }),
+    zeltoFor(deps.preview).request(LAYOUT, { locales: localeChain(deps.locale) }),
   head: ({ loaderData }) => ({
     meta: [
       { charset: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       // Preview reads carry stega; the document title gets the plain text.
-      { title: clean(loaderData?.siteSettings?.siteName) ?? "Tessera starter" },
+      { title: clean(loaderData?.siteSettings?.siteName) ?? "Zelto starter" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
@@ -90,7 +90,7 @@ function RootComponent() {
                 class="text-lg font-bold"
                 style={{ color: settings()?.primaryColor?.css ?? undefined }}
               >
-                {settings()?.siteName ?? "Tessera"}
+                {settings()?.siteName ?? "Zelto"}
               </span>
               <Show when={settings()?.tagline}>
                 <span class="text-xs text-slate-500">{settings()?.tagline}</span>
@@ -150,7 +150,7 @@ function RootComponent() {
         <footer class="mt-24 border-t border-slate-200">
           <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500">
             <span>
-              Content from Tessera, live: publish in the Studio and this page updates by itself.
+              Content from Zelto, live: publish in the Studio and this page updates by itself.
             </span>
             <div class="flex items-center gap-4">
               <For each={settings()?.socialLinks ?? []}>

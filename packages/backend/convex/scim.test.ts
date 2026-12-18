@@ -52,8 +52,8 @@ describe("SCIM token auth", () => {
     const { owner, scim, token } = await setup();
     expect((await scim("GET", "/ServiceProviderConfig")).status).toBe(200);
     expect((await scim("GET", "/Users/%E0%A4%A")).status).toBe(400);
-    expect((await scim("GET", "/Users", undefined, "tscim_wrong-token-value")).status).toBe(401);
-    expect((await scim("GET", "/Users", undefined, "tsr_an-api-token")).status).toBe(401);
+    expect((await scim("GET", "/Users", undefined, "zscim_wrong-token-value")).status).toBe(401);
+    expect((await scim("GET", "/Users", undefined, "zlt_an-api-token")).status).toBe(401);
     const missing = await scim("GET", "/Users", undefined, "");
     expect(missing.status).toBe(401);
     expect(missing.body.schemas).toEqual(["urn:ietf:params:scim:api:messages:2.0:Error"]);
@@ -172,7 +172,7 @@ describe("SCIM Users", () => {
     const bob: SessionClient = await signUp(t, "bob");
     await bob.mutation(api.instance.ensureMember, {});
     const group = await scim("POST", "/Groups", {
-      displayName: "tessera:demo:viewer",
+      displayName: "zelto:demo:viewer",
       members: [{ value: bob.userId }],
     });
     expect(group.status).toBe(201);
@@ -261,7 +261,7 @@ describe("SCIM Groups", () => {
         });
     });
 
-    const group = await scim("POST", "/Groups", { displayName: "tessera:demo:viewer" });
+    const group = await scim("POST", "/Groups", { displayName: "zelto:demo:viewer" });
     const groupId: string = group.body.id;
     await scim("PATCH", `/Groups/${groupId}`, {
       schemas: [PATCH_OP],
@@ -270,7 +270,7 @@ describe("SCIM Groups", () => {
     expect(await membership(t, projectId, alice.body.id)).toBe("viewer");
     const listed = await scim(
       "GET",
-      `/Groups?filter=${encodeURIComponent('displayName eq "tessera:demo:viewer"')}`,
+      `/Groups?filter=${encodeURIComponent('displayName eq "zelto:demo:viewer"')}`,
     );
     expect(listed.body.Resources[0].members).toEqual([
       expect.objectContaining({ value: alice.body.id }),

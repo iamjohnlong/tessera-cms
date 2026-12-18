@@ -1,4 +1,4 @@
-import type { AssetProps, RichTextAssetData } from "@tessera-cms/client/solid";
+import type { AssetProps, RichTextAssetData } from "@zelto/client/solid";
 import { Show } from "solid-js";
 import { type ImageSource, imageUrls, objectPosition, type VercelImages } from "~/lib/image";
 
@@ -21,7 +21,7 @@ export interface ImageData extends ImageSource {
 
 /**
  * Every image the site renders. On Vercel it's resized and converted by Vercel Image
- * Optimization at the configured sizes; elsewhere it uses Tessera's imgproxy `srcSet`, or the
+ * Optimization at the configured sizes; elsewhere it uses Zelto's imgproxy `srcSet`, or the
  * original (SVGs and other non-raster files always are). Its size is set, so nothing moves when
  * it loads, its blurred preview and dominant color show until then, and crops keep the focal
  * point in view. `sizes` says how wide it's shown; `eager` is for images above the fold. `attrs`

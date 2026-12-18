@@ -31,7 +31,7 @@ import { TOKEN_ACTOR } from "./lib/webhooks";
  * docs/TRANSLATION-FILES.md). Exporting reads content (content:read); importing writes drafts
  * (content:update) through the write path; connectors and clearing the memory are settings
  * (settings:write). The management API routes (lib/translationsHttp.ts) call the token
- * versions below for `tessera translations`.
+ * versions below for `zelto translations`.
  */
 
 async function loadEnvironment(ctx: QueryCtx | MutationCtx, environmentId: Id<"environments">) {
@@ -437,7 +437,7 @@ export const providers = query({
   },
 });
 
-/** The URL of a connector, once it's an http(s) URL Tessera may call. */
+/** The URL of a connector, once it's an http(s) URL Zelto may call. */
 function checkedUrl(url: string): string {
   try {
     return checkRemoteUrl(url.trim()).toString();
@@ -462,7 +462,7 @@ export const createConnector = mutation({
       projectId: environment.projectId,
       name,
       url,
-      secret: generateSecret("tsec_"),
+      secret: generateSecret("zsec_"),
       createdBy: userId,
     });
     await audit(ctx, {
@@ -509,7 +509,7 @@ export const connectorFor = internalQuery({
 });
 
 // ---------------------------------------------------------------------------------------------
-// The management API (`tessera translations`)
+// The management API (`zelto translations`)
 
 /** A token's environment, once it holds `permission`. */
 async function tokenAccess(

@@ -30,14 +30,14 @@ export const usageTables = {
     userDailyTokens: v.optional(v.number()),
     /** Input + output tokens per month for each content agent (features `agent:<key>`). */
     agentMonthlyTokens: v.optional(v.number()),
-    /** AI requests per person per minute; absent: TESSERA_AI_RATE_LIMIT_USER (default 20). */
+    /** AI requests per person per minute; absent: ZELTO_AI_RATE_LIMIT_USER (default 20). */
     userPerMinute: v.optional(v.number()),
     /** The month whose 80% warning went out, so it goes out once. */
     warnedMonth: v.optional(v.string()),
     updatedBy: v.string(),
   }).index("by_project", ["projectId"]),
 
-  /** One row per AI call; kept for TESSERA_AI_USAGE_RETENTION_DAYS (default 90). */
+  /** One row per AI call; kept for ZELTO_AI_USAGE_RETENTION_DAYS (default 90). */
   aiUsageEvents: defineTable({
     projectId: v.id("projects"),
     environmentId: v.optional(v.id("environments")),

@@ -1,4 +1,4 @@
-import type { FieldDef, ModelDef, SchemaSnapshot } from "@tessera-cms/core";
+import type { FieldDef, ModelDef, SchemaSnapshot } from "@zelto/core";
 import type { AgentPreset, AgentSettings } from "./agentsSchema";
 import { hasTranslatableText } from "./translationParts";
 

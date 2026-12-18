@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import { Icon, Page, PageHeader } from "@tessera-cms/ui";
+import { Icon, Page, PageHeader } from "@zelto/ui";
 import { createSignal, Loading, Show } from "solid-js";
 import { z } from "zod";
 import { AssetDetail } from "~/components/assets/AssetDetail";

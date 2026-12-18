@@ -5,11 +5,11 @@ import { PREVIEW_COOKIE, type SourceMark, sourceAttributes } from "#shared/site"
  * reads it while rendering and passes it on in the page's state, for live updates.
  */
 export const usePreview = () =>
-  useState<string | null>("tessera-preview", () =>
+  useState<string | null>("zelto-preview", () =>
     import.meta.server ? (useCookie(PREVIEW_COOKIE).value ?? null) : null,
   );
 
-/** `data-tessera-*` attributes for click-to-edit, in preview mode only. */
+/** `data-zelto-*` attributes for click-to-edit, in preview mode only. */
 export function useSource(): (mark: SourceMark) => Record<string, string> {
   const preview = usePreview();
   return (mark) => sourceAttributes(preview.value !== null, mark);

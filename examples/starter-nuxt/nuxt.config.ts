@@ -6,20 +6,20 @@ export default defineNuxtConfig({
   css: ["~/assets/app.css"],
   vite: { plugins: [tailwindcss()] },
   // The workspace packages ship TypeScript source.
-  build: { transpile: ["@tessera-cms/client", "@tessera-cms/core", "@tessera-cms/visual-editing"] },
+  build: { transpile: ["@zelto/client", "@zelto/core", "@zelto/visual-editing"] },
   // `/` is the default locale's home. Nitro's default target (es2019) predates the BigInt
-  // literals in @tessera-cms/core.
+  // literals in @zelto/core.
   routeRules: { "/": { redirect: { to: "/en", statusCode: 307 } } },
   nitro: { esbuild: { options: { target: "es2022" } } },
   runtimeConfig: {
-    // Server only; NUXT_TESSERA_URL and NUXT_TESSERA_TOKEN set them, else TESSERA_URL and
-    // TESSERA_TOKEN are read when the server runs (server/utils/tessera.ts).
-    tesseraUrl: "",
-    tesseraToken: "",
+    // Server only; NUXT_ZELTO_URL and NUXT_ZELTO_TOKEN set them, else ZELTO_URL and
+    // ZELTO_TOKEN are read when the server runs (server/utils/zelto.ts).
+    zeltoUrl: "",
+    zeltoToken: "",
     public: {
-      // NUXT_PUBLIC_TESSERA_LIVE_URL and NUXT_PUBLIC_TESSERA_TOKEN: live updates in the browser.
-      tesseraLiveUrl: "",
-      tesseraToken: "",
+      // NUXT_PUBLIC_ZELTO_LIVE_URL and NUXT_PUBLIC_ZELTO_TOKEN: live updates in the browser.
+      zeltoLiveUrl: "",
+      zeltoToken: "",
     },
   },
 });

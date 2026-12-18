@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web";
-import { Button, Icon, IconButton } from "@tessera-cms/ui";
 import { Input } from "@ui-sdk/solid/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
+import { Button, Icon, IconButton } from "@zelto/ui";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
 import { type TermNode, type TermTree, termName, termPathText, useTermTree } from "./terms";

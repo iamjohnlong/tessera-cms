@@ -6,7 +6,7 @@ import {
   imageSize,
   readExif,
   stripGps,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";

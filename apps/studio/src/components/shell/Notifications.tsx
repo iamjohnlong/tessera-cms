@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Avatar, Button, EmptyState, Icon, RelativeTime, Skeleton } from "@tessera-cms/ui";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Avatar, Button, EmptyState, Icon, RelativeTime, Skeleton } from "@zelto/ui";
 import { createSignal, For, Loading, Show } from "solid-js";
 import { t } from "~/i18n";
 import { api } from "~/lib/convex";

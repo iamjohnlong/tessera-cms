@@ -4,10 +4,10 @@ import { buildPackage } from "../../scripts/build-package.mjs";
 
 await buildPackage({ entryPoints: ["src/index.ts", "src/stega.ts", "src/protocol.ts"] });
 
-// <script src=".../tessera-visual-editing.js" data-studio-origin="https://studio.example.com">
+// <script src=".../zelto-visual-editing.js" data-studio-origin="https://studio.example.com">
 await build({
   entryPoints: ["src/script.ts"],
-  outfile: "dist/tessera-visual-editing.js",
+  outfile: "dist/zelto-visual-editing.js",
   bundle: true,
   format: "iife",
   platform: "browser",

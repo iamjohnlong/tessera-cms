@@ -123,7 +123,7 @@ How they behave:
 The same check is available to:
 
 - **The Copilot**, as its `lintSchema` tool: ask it what to improve, and it explains the findings and proposes fixes when you ask.
-- **The CLI**: `tessera lint` lints `tessera.config.ts` (or, with `--live`, the environment with its entry counts) and exits with 1 when there are errors. See [SCHEMA-AS-CODE.md](./SCHEMA-AS-CODE.md#linting-and-importing).
+- **The CLI**: `zelto lint` lints `zelto.config.ts` (or, with `--live`, the environment with its entry counts) and exits with 1 when there are errors. See [SCHEMA-AS-CODE.md](./SCHEMA-AS-CODE.md#linting-and-importing).
 - **The management API**: `GET /management/v1/schema/lint` with any token of the environment returns `{ project, environment, schemaVersion, entryCounts, findings }`.
 
 ## Importing a schema
@@ -137,7 +137,7 @@ The same check is available to:
 
 Copies get new ids, so they're independent of their source: later changes on either side don't affect the other. References between the imported items point at the copies (or at the elements they merged into). Content isn't copied, and neither are taxonomy terms; to copy content too, use an environment clone ([ENVIRONMENTS.md](./ENVIRONMENTS.md)) or an export bundle ([IMPORT-EXPORT.md](./IMPORT-EXPORT.md)). Reading another project's schema needs read access to it; proposing needs schema:write here.
 
-From code, `POST /management/v1/schema/import` takes `{ template | snapshot, items, resolutions?, title?, dryRun? }`: `items` are apiIds, `resolutions` maps an apiId to `{ action: "rename", apiId? }` or `{ action: "merge" }`. It answers the plan and the draft changeset's id (none with `dryRun`); the token needs schema:write unless it's a dry run. The CLI wraps it as `tessera schema import`.
+From code, `POST /management/v1/schema/import` takes `{ template | snapshot, items, resolutions?, title?, dryRun? }`: `items` are apiIds, `resolutions` maps an apiId to `{ action: "rename", apiId? }` or `{ action: "merge" }`. It answers the plan and the draft changeset's id (none with `dryRun`); the token needs schema:write unless it's a dry run. The CLI wraps it as `zelto schema import`.
 
 ## Field settings
 
@@ -153,7 +153,7 @@ Each field's drawer (**Schema → model → field**) has these settings besides 
 
 Mark a field **Deprecated** (`deprecated`, with an optional `deprecationReason` naming its replacement) when clients should stop using it but its content must stay readable for now. Nothing changes for the data:
 
-- GraphQL adds `@deprecated(reason: "…")` to the field (the reason defaults to "No longer supported."), so GraphiQL, codegen and `tessera typegen` (as `@deprecated` TSDoc) flag it.
+- GraphQL adds `@deprecated(reason: "…")` to the field (the reason defaults to "No longer supported."), so GraphiQL, codegen and `zelto typegen` (as `@deprecated` TSDoc) flag it.
 - The REST OpenAPI document marks it `deprecated: true` and appends the reason to its description.
 - The Studio shows a **Deprecated** badge with the reason on the field in the entry editor and the schema builder.
 - Schema health warns (`deprecated-in-use`) when a deprecated field is still required, the title field, or what a slug or a condition reads, and offers to make it optional.
@@ -195,4 +195,4 @@ Saving a draft checks only what the save changed: a reference, asset or block th
 
 Making a field **Required** only stops publishing entries without a value; existing ones stay as they are. To fill them, give the change a **migration value** ("Fill existing entries with" in the drawer, shown when a field becomes required). After confirming, the value goes to every entry of the model that has no value, in every stage and in every locale document the field lives in; values already set are kept, and versions keep what was published. It runs as a batched background job after the changeset applies.
 
-The value is the field's value as the API takes it (JSON for lists and structured fields, an enumeration value's apiId, an entry or asset id) and must fit the field: its type, validations, JSON Schema, and for references and assets an existing target. Fields of components can't take one (their items live inside other entries), nor component or remote fields. In ops it's `migrationValue` on the `addField` or `updateField` op that makes the field required; it isn't part of the schema, so `tessera pull` doesn't write it, and in `tessera.config.ts` it's a field's `migrationValue`, used by the plan that makes the field required.
+The value is the field's value as the API takes it (JSON for lists and structured fields, an enumeration value's apiId, an entry or asset id) and must fit the field: its type, validations, JSON Schema, and for references and assets an existing target. Fields of components can't take one (their items live inside other entries), nor component or remote fields. In ops it's `migrationValue` on the `addField` or `updateField` op that makes the field required; it isn't part of the schema, so `zelto pull` doesn't write it, and in `zelto.config.ts` it's a field's `migrationValue`, used by the plan that makes the field required.

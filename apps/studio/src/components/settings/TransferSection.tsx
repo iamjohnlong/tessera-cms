@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/solid-router";
-import { useConvex } from "@tessera-cms/convex-solid";
+import { toast } from "@ui-sdk/solid/toast";
+import { useConvex } from "@zelto/convex-solid";
 import {
   addAssetFile,
   type Bundle,
@@ -9,9 +10,8 @@ import {
   bundleFiles,
   makeManifest,
   zipFiles,
-} from "@tessera-cms/importers";
-import { Button, Card, Icon, SwitchField } from "@tessera-cms/ui";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/importers";
+import { Button, Card, Icon, SwitchField } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "~/i18n";
@@ -24,7 +24,7 @@ import { CopyButton, SettingsSection } from "./parts";
 /** Where the deployment serves HTTP actions; the CLI talks to the management API there. */
 const SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL as string | undefined;
 
-/** Other systems `tessera import --from` reads, with what to give it. */
+/** Other systems `zelto import --from` reads, with what to give it. */
 const SOURCES = [
   {
     get name() {
@@ -95,7 +95,7 @@ type Progress =
 const PAGE = 100;
 
 /**
- * Settings → Import & export: downloads the environment as a Tessera bundle, built in the
+ * Settings → Import & export: downloads the environment as a Zelto bundle, built in the
  * browser page by page, and explains importing with the CLI.
  */
 export function TransferSection() {
@@ -156,8 +156,8 @@ export function TransferSection() {
       const bundle: Bundle = {
         manifest: makeManifest(
           {
-            kind: "tessera",
-            id: `tessera:${where}`,
+            kind: "zelto",
+            id: `zelto:${where}`,
             ...(header.project ? { project: header.project } : {}),
             environment: header.environment,
             schemaVersion: header.schemaVersion,
@@ -228,7 +228,7 @@ export function TransferSection() {
 
   const env = () => workspace().environment.apiId;
   const cli = () =>
-    `TESSERA_URL=${SITE_URL ?? "<deployment site URL>"} TESSERA_TOKEN=<token> \\\n  npx tessera import ./bundle.zip --project ${workspace().project.slug} --env ${env()} --dry-run`;
+    `ZELTO_URL=${SITE_URL ?? "<deployment site URL>"} ZELTO_TOKEN=<token> \\\n  npx zelto import ./bundle.zip --project ${workspace().project.slug} --env ${env()} --dry-run`;
 
   return (
     <SettingsSection
@@ -327,7 +327,7 @@ export function TransferSection() {
 
       <Card
         title={t("transferSection.fromAnotherCms")}
-        description={t("transferSection.tesseraImportFromConvertsAnotherSystems")}
+        description={t("transferSection.zeltoImportFromConvertsAnotherSystems")}
         flush
       >
         <ul class="m-0 list-none divide-y divide-line p-0">
@@ -339,7 +339,7 @@ export function TransferSection() {
                   <span class="text-xs text-muted">{source.what}</span>
                 </div>
                 <code class="block font-mono text-xs break-all text-muted">
-                  {t("transferSection.tesseraImportFrom", {
+                  {t("transferSection.zeltoImportFrom", {
                     from: source.from,
                     input: source.input,
                   })}

@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { CallToActionFieldsFragment } from "#lib/tessera.gen.ts";
+import type { CallToActionFieldsFragment } from "#lib/zelto.gen.ts";
 
 let { cta }: { cta: CallToActionFieldsFragment } = $props();
 

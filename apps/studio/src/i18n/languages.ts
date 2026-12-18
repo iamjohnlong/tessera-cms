@@ -26,7 +26,7 @@ export type LanguageCode = keyof typeof LANGUAGES;
 /** A user's choice: one language, or whatever the browser asks for. */
 export type LanguageChoice = LanguageCode | "system";
 
-export const LANGUAGE_KEY = "tessera:lang";
+export const LANGUAGE_KEY = "zelto:lang";
 
 export function isLanguageCode(value: unknown): value is LanguageCode {
   return typeof value === "string" && Object.hasOwn(LANGUAGES, value);

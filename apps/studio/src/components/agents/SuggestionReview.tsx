@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { diffEntryData, type FieldChange, type FieldDef, type ModelDef } from "@tessera-cms/core";
-import { Badge, Button, Icon, Skeleton } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { diffEntryData, type FieldChange, type FieldDef, type ModelDef } from "@zelto/core";
+import { Badge, Button, Icon, Skeleton } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { announceRestored } from "~/components/entries/restoredValues";

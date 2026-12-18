@@ -1,5 +1,16 @@
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
+import { createConfirm } from "@ui-sdk/solid/alert-dialog";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@ui-sdk/solid/dialog";
+import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
+import { toast } from "@ui-sdk/solid/toast";
 import {
   convexQuery,
   createPasskey,
@@ -8,7 +19,7 @@ import {
   passkeysSupported,
   useConvex,
   useConvexAuth,
-} from "@tessera-cms/convex-solid";
+} from "@zelto/convex-solid";
 import {
   Avatar,
   Button,
@@ -21,18 +32,7 @@ import {
   RelativeTime,
   Skeleton,
   TextField,
-} from "@tessera-cms/ui";
-import { createConfirm } from "@ui-sdk/solid/alert-dialog";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@ui-sdk/solid/dialog";
-import { MenuItem, MenuItemIcon } from "@ui-sdk/solid/menu";
-import { toast } from "@ui-sdk/solid/toast";
+} from "@zelto/ui";
 import { createSignal, For, Loading, onSettled, Show } from "solid-js";
 import { z } from "zod";
 import { ConnectedApps } from "~/components/account/ConnectedApps";
@@ -439,7 +439,7 @@ function ConnectEmail() {
             event.preventDefault();
             setError(null);
             // The link lands on /sign-in; bring the person back here afterwards.
-            localStorage.setItem("tessera:auth:emailLinkDestination", "/account");
+            localStorage.setItem("zelto:auth:emailLinkDestination", "/account");
             void auth
               .sendEmailLink(api.auth.sendEmailMagicLink, email().trim())
               .then((result) =>

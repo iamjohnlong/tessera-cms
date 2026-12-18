@@ -11,7 +11,7 @@
  *   GET /images/:id.svg      a placeholder image (no key needed)
  *
  * The deployment must allow private addresses while you use it:
- * `npx convex env set TESSERA_REMOTE_ALLOW_PRIVATE 1`, and remove it afterwards.
+ * `npx convex env set ZELTO_REMOTE_ALLOW_PRIVATE 1`, and remove it afterwards.
  */
 import { createServer } from "node:http";
 

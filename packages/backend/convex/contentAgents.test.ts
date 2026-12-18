@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import type { ModelDef } from "@tessera-cms/core";
+import type { ModelDef } from "@zelto/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changeSchema,
@@ -124,7 +124,7 @@ describe("content agents", () => {
     const { owner, create, enable, run, pending, draft, t } = await setup();
     const entryId = await create("Launch");
     await enable("summarizer");
-    answer([{ id: "excerpt", value: "Tessera launches its open headless CMS." }]);
+    answer([{ id: "excerpt", value: "Zelto launches its open headless CMS." }]);
     const before = await draft(entryId);
     const runId = await run(owner, "summarizer", [entryId]);
 
@@ -138,7 +138,7 @@ describe("content agents", () => {
     expect(items[0]).toMatchObject({
       fieldApiId: "excerpt",
       kind: "change",
-      after: "Tessera launches its open headless CMS.",
+      after: "Zelto launches its open headless CMS.",
       problems: [],
     });
     const suggestionId = items[0]?._id as Id<"agentSuggestions">;
@@ -148,10 +148,10 @@ describe("content agents", () => {
       approved: 1,
       failed: [],
       written: [
-        { entryId, locale: "en", data: { excerpt: "Tessera launches its open headless CMS." } },
+        { entryId, locale: "en", data: { excerpt: "Zelto launches its open headless CMS." } },
       ],
     });
-    expect((await draft(entryId))?.data.excerpt).toBe("Tessera launches its open headless CMS.");
+    expect((await draft(entryId))?.data.excerpt).toBe("Zelto launches its open headless CMS.");
     const audit = await t.run((ctx) =>
       ctx.db
         .query("auditLog")

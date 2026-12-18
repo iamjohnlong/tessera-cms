@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EMPTY_SNAPSHOT, resolveConfig, type SchemaConfig } from "@tessera-cms/core";
+import { EMPTY_SNAPSHOT, resolveConfig, type SchemaConfig } from "@zelto/core";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateTypes, runTypegen } from "./typegen";
@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 async function folder(): Promise<string> {
-  const path = await mkdtemp(join(tmpdir(), "tessera-typegen-"));
+  const path = await mkdtemp(join(tmpdir(), "zelto-typegen-"));
   folders.push(path);
   return path;
 }
@@ -114,7 +114,7 @@ describe("content types", () => {
   it("types models, components, block lists, enums, references and localized fields", async () => {
     const snapshot = resolveConfig(blog, EMPTY_SNAPSHOT);
     const { code } = generateTypes({
-      from: "tessera.config.ts",
+      from: "zelto.config.ts",
       snapshot,
       documents: [],
       scalars: DEFAULT_SCALARS,
@@ -185,7 +185,7 @@ type Query {
 }`;
 
 /** Code using operations; the file is both a document source and checked against the result. */
-const QUERIES = `import { graphql, PostsDocument, type BylineFragment, type PageQuery, type PostQuery, type PostQueryVariables, type PostsQueryVariables, type RichTextDocument } from "./tessera.gen";
+const QUERIES = `import { graphql, PostsDocument, type BylineFragment, type PageQuery, type PostQuery, type PostQueryVariables, type PostsQueryVariables, type RichTextDocument } from "./zelto.gen";
 import { expectType } from "./assert";
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
@@ -255,7 +255,7 @@ describe("operation types", () => {
     );
     expect(code).toContain("  /** Shown in lists */\n    headline: string | null;");
     const errors = await compile({
-      "tessera.gen.ts": code,
+      "zelto.gen.ts": code,
       "queries.ts": QUERIES,
       "assert.ts": ASSERT,
     });
@@ -279,7 +279,7 @@ describe("operation types", () => {
   });
 
   it("reports invalid operations and interpolations with file:line:column", () => {
-    const source = `import { graphql } from "./tessera.gen";
+    const source = `import { graphql } from "./zelto.gen";
 
 export const BROKEN = graphql(\`query Broken {
   post(slug: "a") { id nope }
@@ -311,29 +311,29 @@ export const DYNAMIC = graphql(\`query Dynamic { \${"posts"} { id } }\`);
   });
 });
 
-describe("tessera typegen --check", () => {
+describe("zelto typegen --check", () => {
   it("passes when the file is current and fails once a document changes", async () => {
     const root = await folder();
     await mkdir(join(root, "src"));
     await writeFile(join(root, "schema.graphql"), SDL);
     await writeFile(
-      join(root, "tessera.config.ts"),
-      `export default { models: ${JSON.stringify(blog.models)}, enumerations: ${JSON.stringify(blog.enumerations)}, typegen: { documents: ["src/**/*.ts"], out: "src/tessera.gen.ts", schema: "schema.graphql" } };`,
+      join(root, "zelto.config.ts"),
+      `export default { models: ${JSON.stringify(blog.models)}, enumerations: ${JSON.stringify(blog.enumerations)}, typegen: { documents: ["src/**/*.ts"], out: "src/zelto.gen.ts", schema: "schema.graphql" } };`,
     );
     const query = (fields: string) =>
       `export const Q = graphql(\`query Posts { posts { ${fields} } }\`);\ndeclare function graphql(source: string): unknown;\n`;
     await writeFile(join(root, "src/q.ts"), query("id"));
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const config = ["--config", join(root, "tessera.config.ts")];
+    const config = ["--config", join(root, "zelto.config.ts")];
     // No token: the config's models and the schema file.
-    vi.stubEnv("TESSERA_URL", "");
-    vi.stubEnv("TESSERA_TOKEN", "");
+    vi.stubEnv("ZELTO_URL", "");
+    vi.stubEnv("ZELTO_TOKEN", "");
 
     expect(await runTypegen([...config, "--check"])).toBe(1);
     expect(error).toHaveBeenLastCalledWith(expect.stringContaining("is missing"));
     expect(await runTypegen(config)).toBe(0);
-    const written = await readFile(join(root, "src/tessera.gen.ts"), "utf8");
+    const written = await readFile(join(root, "src/zelto.gen.ts"), "utf8");
     expect(written).toContain("export type PostsQuery = {");
     expect(written).toContain("export interface Post<D extends PopulateDepth = 0>");
     expect(await runTypegen([...config, "--check"])).toBe(0);
@@ -343,7 +343,7 @@ describe("tessera typegen --check", () => {
     expect(await runTypegen([...config, "--check"])).toBe(1);
     expect(error).toHaveBeenLastCalledWith(expect.stringContaining("is out of date"));
     // --check writes nothing.
-    expect(await readFile(join(root, "src/tessera.gen.ts"), "utf8")).toBe(written);
+    expect(await readFile(join(root, "src/zelto.gen.ts"), "utf8")).toBe(written);
     vi.unstubAllEnvs();
   });
 });
@@ -422,11 +422,11 @@ describe("stage", () => {
 
   it("PUBLISHED makes required fields non-null, except ones a published read can leave empty", async () => {
     const code = generate("PUBLISHED");
-    expect(code).toMatch(/^\/\/ Generated by `tessera typegen` from test for PUBLISHED reads\./);
+    expect(code).toMatch(/^\/\/ Generated by `zelto typegen` from test for PUBLISHED reads\./);
     const errors = await compile({
-      "tessera.gen.ts": code,
+      "zelto.gen.ts": code,
       "use.ts": `${ASSERT}
-import type { Company, Resume, ResumeQuery, Role } from "./tessera.gen";
+import type { Company, Resume, ResumeQuery, Role } from "./zelto.gen";
 type Fields = Resume["fields"];
 expectType<Equal<Fields["name"], string>>();
 expectType<Equal<Fields["skills"], string[]>>();
@@ -462,11 +462,11 @@ expectType<Equal<ResumeQuery, {
 
   it("DRAFT, the default, keeps every field nullable", async () => {
     const code = generate("DRAFT");
-    expect(code).toMatch(/^\/\/ Generated by `tessera typegen` from test\. /);
+    expect(code).toMatch(/^\/\/ Generated by `zelto typegen` from test\. /);
     const errors = await compile({
-      "tessera.gen.ts": code,
+      "zelto.gen.ts": code,
       "use.ts": `${ASSERT}
-import type { Resume, ResumeQuery, Role } from "./tessera.gen";
+import type { Resume, ResumeQuery, Role } from "./zelto.gen";
 expectType<Equal<Resume["fields"]["name"], string | null>>();
 expectType<Equal<Resume["fields"]["skills"], string[] | null>>();
 expectType<Equal<Role["data"]["startDate"], string | null>>();
@@ -495,19 +495,19 @@ expectType<Equal<NonNullable<ResumeQuery["resume"]>["clients"], { name: string |
     await mkdir(join(root, "src"));
     await writeFile(join(root, "src/resume.graphql"), RESUME_QUERY);
     await writeFile(
-      join(root, "tessera.config.ts"),
+      join(root, "zelto.config.ts"),
       `export default { models: ${JSON.stringify(resumes.models)}, typegen: { documents: ["src/*.graphql"], schema: "schema.graphql", content: false, stage: "PUBLISHED" } };`,
     );
     vi.spyOn(console, "log").mockImplementation(() => undefined);
-    vi.stubEnv("TESSERA_URL", "");
-    vi.stubEnv("TESSERA_TOKEN", "");
-    const config = ["--config", join(root, "tessera.config.ts")];
+    vi.stubEnv("ZELTO_URL", "");
+    vi.stubEnv("ZELTO_TOKEN", "");
+    const config = ["--config", join(root, "zelto.config.ts")];
     expect(await runTypegen(config)).toBe(0);
-    const written = await readFile(join(root, "tessera.gen.ts"), "utf8");
+    const written = await readFile(join(root, "zelto.gen.ts"), "utf8");
     expect(written).toContain("    name: string;\n");
     expect(written).not.toContain("export interface Resume");
     expect(await runTypegen([...config, "--stage", "DRAFT"])).toBe(0);
-    expect(await readFile(join(root, "tessera.gen.ts"), "utf8")).toContain(
+    expect(await readFile(join(root, "zelto.gen.ts"), "utf8")).toContain(
       "    name: string | null;\n",
     );
     await expect(runTypegen([...config, "--stage", "LIVE"])).rejects.toThrow(

@@ -9,23 +9,23 @@ import {
   type SchemaImportResolution,
   type SchemaLintFinding,
   type SchemaSnapshot,
-} from "@tessera-cms/core";
-import { call, fetchSchema, type Remote } from "@tessera-cms/management";
+} from "@zelto/core";
+import { call, fetchSchema, type Remote } from "@zelto/management";
 import { loadConfig } from "./load";
 import { remoteOf } from "./transfer";
 
 export const SCHEMA_USAGE = `Schema health and import:
-  tessera lint [--live] [--config <path>]
+  zelto lint [--live] [--config <path>]
       Lints the schema the config file describes; with --live, or without a config file, the
       environment's schema with its entry counts. Prints each finding with a hint, and exits
       with 1 when there are errors.
-  tessera schema import (--template <id> | --from <project>/<env>) --items <apiId,...>
+  zelto schema import (--template <id> | --from <project>/<env>) --items <apiId,...>
                         [--rename <apiId>=<newApiId>]... [--merge <apiId>]... [--dry-run]
       Copies models, components, enumerations and taxonomies, with what they need, into the
       token's environment as a draft changeset to review in the Studio (Schema → Proposed
       changes). Copies get new ids. A taken name is renamed with a number suffix, renamed as
       given (--rename), or merged into the existing element (--merge: adds missing fields).
-      --from reads the source with its own token: --from-token or $TESSERA_FROM_TOKEN (and
+      --from reads the source with its own token: --from-token or $ZELTO_FROM_TOKEN (and
       --from-url, default --url). The token needs schema:write, except for --dry-run.`;
 
 const SEVERITY_LABEL = { error: "error  ", warning: "warning", info: "note   " } as const;
@@ -36,12 +36,12 @@ function printFinding(finding: SchemaLintFinding) {
   console.log(`        ${finding.hint}${finding.fix ? ` (fix: ${finding.fix.title})` : ""}`);
 }
 
-/** `tessera lint`: 1 when the schema has errors. */
+/** `zelto lint`: 1 when the schema has errors. */
 export async function runLint(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
     options: {
-      config: { type: "string", default: "tessera.config.ts" },
+      config: { type: "string", default: "zelto.config.ts" },
       url: { type: "string" },
       token: { type: "string" },
       live: { type: "boolean", default: false },
@@ -99,7 +99,7 @@ interface ImportResponse {
   changesetId?: string;
 }
 
-/** `tessera schema import`: a draft changeset in the token's environment. */
+/** `zelto schema import`: a draft changeset in the token's environment. */
 export async function runSchema(argv: string[]): Promise<number> {
   const [subcommand, ...rest] = argv;
   if (subcommand !== "import") {
@@ -144,7 +144,7 @@ export async function runSchema(argv: string[]): Promise<number> {
   const remote = remoteOf(values);
   let snapshot: SchemaSnapshot | undefined;
   if (values.from !== undefined) {
-    const token = values["from-token"] ?? process.env.TESSERA_FROM_TOKEN;
+    const token = values["from-token"] ?? process.env.ZELTO_FROM_TOKEN;
     if (!token) {
       console.error("Reading --from needs a token of that environment: --from-token.");
       return 1;

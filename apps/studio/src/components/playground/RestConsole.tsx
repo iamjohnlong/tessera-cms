@@ -1,6 +1,5 @@
 import { json } from "@codemirror/lang-json";
 import type { Extension } from "@codemirror/state";
-import { Button, Icon, IconButton } from "@tessera-cms/ui";
 import {
   Autocomplete,
   AutocompleteContent,
@@ -16,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/solid/select";
+import { Button, Icon, IconButton } from "@zelto/ui";
 import { createMemo, For, Show } from "solid-js";
 import { CodeEditor } from "~/components/CodeEditor";
 import { t } from "~/i18n";

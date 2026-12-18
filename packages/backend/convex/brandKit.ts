@@ -1,4 +1,4 @@
-import { type BrandKit, brandInstructions, brandKitV, resolveBrandKit } from "@tessera-cms/core";
+import { type BrandKit, brandInstructions, brandKitV, resolveBrandKit } from "@zelto/core";
 import { generateText, jsonSchema, Output } from "ai";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";

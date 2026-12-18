@@ -14,12 +14,12 @@ import {
   type SchemaSnapshot,
   slugTemplateToApiIds,
   type TaxonomyInput,
-} from "@tessera-cms/core";
-import type { SettingsConfig, TesseraConfig } from "./config";
+} from "@zelto/core";
+import type { SettingsConfig, ZeltoConfig } from "./config";
 import type { KeptConfig } from "./pullKeep";
 
 /**
- * `tessera pull`: the config that describes a snapshot, and the environment's settings when the
+ * `zelto pull`: the config that describes a snapshot, and the environment's settings when the
  * token may read them, as TypeScript. Defaults are left out (see `resolveConfig`), ids are kept
  * so renames in code stay renames, and references name models, fields, enumerations and
  * taxonomies by apiId. Taxonomy terms are data and stay out (see `config.ts`). `kept` is what
@@ -30,7 +30,7 @@ export function printConfig(
   settings: SettingsConfig = {},
   kept: KeptConfig = { statements: [], properties: [] },
 ): string {
-  const config: TesseraConfig = {
+  const config: ZeltoConfig = {
     ...(snapshot.enumerations.length > 0
       ? { enumerations: snapshot.enumerations.map(toEnumerationInput) }
       : {}),
@@ -63,8 +63,8 @@ export function printConfig(
           .map((entry) => `  ${entry},`)
           .join("\n")}\n}`;
   return [
-    "// Schema and settings as code: `tessera plan` shows what `tessera apply` would change.",
-    'import { defineConfig } from "@tessera-cms/cli";',
+    "// Schema and settings as code: `zelto plan` shows what `zelto apply` would change.",
+    'import { defineConfig } from "@zelto/cli";',
     ...(kept.statements.length > 0 ? ["", ...kept.statements] : []),
     "",
     `export default defineConfig(${body});`,

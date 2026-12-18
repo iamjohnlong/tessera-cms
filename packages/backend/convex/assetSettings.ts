@@ -32,7 +32,7 @@ export const get = query({
   args: { projectId: v.id("projects") },
   returns: v.object({
     storage: storageBackendV,
-    /** `TESSERA_ASSET_STORAGE` asks for R2 but its credentials aren't all set. */
+    /** `ZELTO_ASSET_STORAGE` asks for R2 but its credentials aren't all set. */
     r2Missing: v.boolean(),
     bucket: v.union(v.string(), v.null()),
     publicUrl: v.union(v.string(), v.null()),
@@ -53,7 +53,7 @@ export const get = query({
     const canMigrate = await isInstanceAdmin(ctx);
     return {
       storage,
-      r2Missing: process.env.TESSERA_ASSET_STORAGE === "r2" && !r2Configured(),
+      r2Missing: process.env.ZELTO_ASSET_STORAGE === "r2" && !r2Configured(),
       bucket: r2Configured() ? r2().config.bucket : null,
       publicUrl: process.env.R2_PUBLIC_URL || null,
       maxBytes: maxAssetBytes(storage),

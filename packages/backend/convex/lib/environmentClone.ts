@@ -6,8 +6,8 @@ import {
   splitLocalized,
   toApi,
   toStored,
-} from "@tessera-cms/core";
-import { collectLinks, mapLinks } from "@tessera-cms/importers";
+} from "@zelto/core";
+import { collectLinks, mapLinks } from "@zelto/importers";
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "../_generated/api";
 import type { Doc, Id, TableNames } from "../_generated/dataModel";

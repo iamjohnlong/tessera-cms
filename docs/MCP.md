@@ -13,7 +13,7 @@ Give the client the URL only:
 ```json
 {
   "mcpServers": {
-    "tessera": { "url": "https://your-deployment.convex.site/mcp" }
+    "zelto": { "url": "https://your-deployment.convex.site/mcp" }
   }
 }
 ```
@@ -66,9 +66,9 @@ Create a token under **Settings → API tokens**, then give the client the URL a
 ```json
 {
   "mcpServers": {
-    "tessera": {
+    "zelto": {
       "url": "https://your-deployment.convex.site/mcp",
-      "headers": { "Authorization": "Bearer tsr_…" }
+      "headers": { "Authorization": "Bearer zlt_…" }
     }
   }
 }

@@ -1,6 +1,6 @@
-import type { DialogSize } from "@tessera-cms/app-sdk/protocol";
-import { IconButton } from "@tessera-cms/ui";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/solid/dialog";
+import type { DialogSize } from "@zelto/app-sdk/protocol";
+import { IconButton } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { AssetPicker } from "~/components/assets/AssetField";
 import { EntryPicker } from "~/components/entries/EntryPicker";

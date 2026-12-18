@@ -1,4 +1,4 @@
-import type { ModelDef, RichTextNode, SchemaSnapshot } from "@tessera-cms/core";
+import type { ModelDef, RichTextNode, SchemaSnapshot } from "@zelto/core";
 import type { DocumentData } from "./bundle";
 import { isRecord } from "./guards";
 

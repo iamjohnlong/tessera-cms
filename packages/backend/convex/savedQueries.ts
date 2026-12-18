@@ -28,10 +28,13 @@ const CREDENTIAL_HEADERS = [
   "authorization",
   "proxy-authorization",
   "cookie",
-  "x-tessera-proxy-secret",
+  "x-zelto-proxy-secret",
 ];
-/** Tessera's secrets by prefix: API, preview and OAuth tokens, refresh tokens, SCIM tokens. */
-const SECRET_PATTERN = /\b(?:tsr|tsrr|tscim)_[A-Za-z0-9_-]{16,}/;
+/**
+ * Zelto's secrets by prefix: API, preview and OAuth tokens, refresh tokens, SCIM tokens, and
+ * the same kinds issued before the rename (`tsr_`, `tsrr_`, `tscim_`).
+ */
+const SECRET_PATTERN = /\b(?:zlt|zltr|zscim|tsr|tsrr|tscim)_[A-Za-z0-9_-]{16,}/;
 const AUTH_SCHEME_PATTERN = /^\s*(?:bearer|basic)\s+\S/i;
 
 const savedQueryV = v.object({

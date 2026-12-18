@@ -1,10 +1,10 @@
-// Tessera edge cache Worker (docs/CACHING.md). Copy this file, set ORIGIN_URL to your Convex
+// Zelto edge cache Worker (docs/CACHING.md). Copy this file, set ORIGIN_URL to your Convex
 // deployment's site URL, create the KV namespace and set the purge secret:
 //   npx wrangler kv namespace create PURGE_TAGS
 //   npx wrangler secret put PURGE_SECRET
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "tessera-edge",
+  "name": "zelto-edge",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "vars": {
@@ -15,5 +15,5 @@
   },
   // Purge bookkeeping: when each surrogate key was last purged. KV replicates to every data
   // center, so a purge reaches the whole network (the Cache API itself is per data center).
-  "kv_namespaces": [{ "binding": "PURGE_TAGS", "id": "tessera-edge-purge-tags" }]
+  "kv_namespaces": [{ "binding": "PURGE_TAGS", "id": "zelto-edge-purge-tags" }]
 }

@@ -1,4 +1,4 @@
-import { FREEZE_ACTION_LABELS, type FreezeAction, freezeBlocks } from "@tessera-cms/core";
+import { FREEZE_ACTION_LABELS, type FreezeAction, freezeBlocks } from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getInstanceRole } from "./access";

@@ -407,7 +407,7 @@ export const en = {
   "apiTokensSection.canRead": "Can read",
   "apiTokensSection.canWrite": "Can write",
   "apiTokensSection.contentWritesLetTheTokenRun":
-    "Content writes let the token run mutations; schema, settings and role changes let the CLI apply tessera.config.ts. Choose nothing for a read-only token.",
+    "Content writes let the token run mutations; schema, settings and role changes let the CLI apply zelto.config.ts. Choose nothing for a read-only token.",
   "apiTokensSection.copy": "Copy",
   "apiTokensSection.copyTheGraphqlEndpoint": "Copy the GraphQL endpoint",
   "apiTokensSection.copyTheMcpServerUrl": "Copy the MCP server URL",
@@ -1704,7 +1704,7 @@ export const en = {
   "contextBar.environmentOrAlias": "Environment or alias",
   "contextBar.localeChain": "Locale chain",
   "contextBar.localeChainInTheOrderPicked":
-    "Locale chain, in the order picked: the Tessera-Locales header",
+    "Locale chain, in the order picked: the Zelto-Locales header",
   "contextBar.noRelease": "No release",
   "contextBar.noSegments": "No segments",
   "contextBar.readAsIfThisReleaseHad":
@@ -1720,7 +1720,7 @@ export const en = {
   "contextBar.stega": "Stega",
   "contextBar.stegaAppliesToGraphqlReads": "Stega applies to GraphQL reads",
   "contextBar.stegaTextFieldsCarryInvisibleEdit":
-    "Stega: text fields carry invisible edit links (X-Tessera-Stega), for visual editing",
+    "Stega: text fields carry invisible edit links (X-Zelto-Stega), for visual editing",
   "copilot.addAnEventModelWithA": "Add an Event model with a title, a date and a venue.",
   "copilot.allow": "Allow",
   "copilot.allowThis": "Allow this?",
@@ -1893,8 +1893,8 @@ export const en = {
   "dataExportSection.aFullSnapshotOfEachEnvironment": "A full snapshot of each environment.",
   "dataExportSection.accessKeyId": "Access key ID",
   "dataExportSection.anExportIsAlreadyRunning": "An export is already running",
-  "dataExportSection.anyS3CompatibleStorageTesseraSigns":
-    "Any S3-compatible storage. Tessera signs its own requests (SigV4); give it a key that can only write to this bucket and prefix.",
+  "dataExportSection.anyS3CompatibleStorageZeltoSigns":
+    "Any S3-compatible storage. Zelto signs its own requests (SigV4); give it a key that can only write to this bucket and prefix.",
   "dataExportSection.bucket": "Bucket",
   "dataExportSection.changes": "Changes",
   "dataExportSection.connected": "Connected",
@@ -1949,8 +1949,8 @@ export const en = {
   "dataExportSection.scheduledExportsAreOffStartThe":
     "Scheduled exports are off: start the first run, a full snapshot, with Export changes now.",
   "dataExportSection.secretAccessKey": "Secret access key",
-  "dataExportSection.setTheTesseraEncryptionKeyDeployment":
-    "Set the <mono>TESSERA_ENCRYPTION_KEY</mono> deployment variable (32+ random characters) before storing the secret key.",
+  "dataExportSection.setTheZeltoEncryptionKeyDeployment":
+    "Set the <mono>ZELTO_ENCRYPTION_KEY</mono> deployment variable (32+ random characters) before storing the secret key.",
   "dataExportSection.snapshot": "Snapshot {relativeTime}",
   "dataExportSection.snapshot2": "Snapshot",
   "dataExportSection.storedSealedNeverShownAgain": "Stored sealed; never shown again.",
@@ -1982,12 +1982,12 @@ export const en = {
   "deliverySection.dropsEveryCachedReadOfThis":
     "Drops every cached read of this environment from edge caches",
   "deliverySection.edgeCachesDropEverythingTheyHold":
-    "Edge caches drop everything they hold for {displayName}; the next reads go to Tessera.",
+    "Edge caches drop everything they hold for {displayName}; the next reads go to Zelto.",
   "deliverySection.entryPurgedFromTrash": "Entry purged from trash",
   "deliverySection.entryRestored": "Entry restored",
   "deliverySection.freshForSeconds": "Fresh for (seconds)",
   "deliverySection.howCdnsCachePublishedContentApi":
-    "How CDNs cache published Content API reads, and where Tessera sends purges when content changes. Drafts, previews and mutations are never cached.",
+    "How CDNs cache published Content API reads, and where Zelto sends purges when content changes. Drafts, previews and mutations are never cached.",
   "deliverySection.itsResultShowsInRecentPurges": "Its result shows in Recent purges.",
   "deliverySection.keepIt": "Keep it",
   "deliverySection.keys": "Keys",
@@ -2009,27 +2009,26 @@ export const en = {
   "deliverySection.purges": "Purges",
   "deliverySection.queued": "Queued",
   "deliverySection.readsWithAReadOnlyApi":
-    "Reads with a read-only API token are cached by the Tessera edge Worker only, keyed by the token, and purged when it's revoked. Other caches keep treating them as private.",
+    "Reads with a read-only API token are cached by the Zelto edge Worker only, keyed by the token, and purged when it's revoked. Other caches keep treating them as private.",
   "deliverySection.recentPurges": "Recent purges",
   "deliverySection.remove": "Remove {label}",
   "deliverySection.removedWhenYouSave": "Removed when you save.",
   "deliverySection.sMaxageServedFromTheCache":
-    "s-maxage: served from the cache without asking Tessera.",
+    "s-maxage: served from the cache without asking Zelto.",
   "deliverySection.saveDeliverySettings": "Save delivery settings",
   "deliverySection.savedDeliverySettings": "Saved delivery settings",
   "deliverySection.schemaChanged": "Schema changed",
   "deliverySection.sending": "Sending",
-  "deliverySection.setTheTesseraEncryptionKeyDeployment":
-    "Set the <mono>TESSERA_ENCRYPTION_KEY</mono> deployment variable (32+ random characters) before storing purge secrets.",
-  "deliverySection.staleIfErrorServedWhenTessera":
-    "stale-if-error: served when Tessera can't answer.",
+  "deliverySection.setTheZeltoEncryptionKeyDeployment":
+    "Set the <mono>ZELTO_ENCRYPTION_KEY</mono> deployment variable (32+ random characters) before storing purge secrets.",
+  "deliverySection.staleIfErrorServedWhenZelto": "stale-if-error: served when Zelto can't answer.",
   "deliverySection.staleOnErrorsSeconds": "Stale on errors (seconds)",
   "deliverySection.staleWhileRefreshingSeconds": "Stale while refreshing (seconds)",
   "deliverySection.staleWhileRevalidateServedWhileA":
     "stale-while-revalidate: served while a fresh copy loads.",
   "deliverySection.stored": "Stored",
   "deliverySection.storedTypeANewOneTo": "{description} Stored; type a new one to replace it.",
-  "deliverySection.tesseraEdgeWorker": "Tessera edge Worker",
+  "deliverySection.zeltoEdgeWorker": "Zelto edge Worker",
   "deliverySection.testPurge": "Test purge",
   "deliverySection.testPurgeSent": "Test purge sent",
   "deliverySection.text32HexCharacters": "32 hex characters",
@@ -2039,8 +2038,8 @@ export const en = {
   "deliverySection.theZoneServingYourContentApi":
     "The zone serving your Content API, from its Overview page.",
   "deliverySection.tokenRestricted": "Token restricted",
-  "deliverySection.whereTesseraSendsTheSurrogateKeys":
-    "Where Tessera sends the surrogate keys to purge when content is published, unpublished or deleted, or the schema changes. Configure one or both.",
+  "deliverySection.whereZeltoSendsTheSurrogateKeys":
+    "Where Zelto sends the surrogate keys to purge when content is published, unpublished or deleted, or the schema changes. Configure one or both.",
   "deliverySection.why": "Why",
   "deliverySection.zoneId": "Zone ID",
   "docsExplorer.aScalarValue": "A scalar value.",
@@ -2424,7 +2423,7 @@ export const en = {
   "externalSearchCard.contentIsCopiedToYourEngine":
     "Content is copied to your engine as it changes.",
   "externalSearchCard.copyContentToMeilisearchTypesenseOr":
-    "Copy content to Meilisearch, Typesense or Algolia for typo tolerance, facets and CJK search. Tessera keeps it in sync from the change feed.",
+    "Copy content to Meilisearch, Typesense or Algolia for typo tolerance, facets and CJK search. Zelto keeps it in sync from the change feed.",
   "externalSearchCard.copyTheSearchProxyUrl": "Copy the search proxy URL",
   "externalSearchCard.couldntDisconnect": "Couldn't disconnect",
   "externalSearchCard.couldntLoadTheSearchEngineSettings":
@@ -2450,7 +2449,7 @@ export const en = {
   "externalSearchCard.leaveOutEntriesTheRoleCant":
     "Leave out entries the role can't read and fields hidden from it.",
   "externalSearchCard.localEnginesLocalhostPrivateNetworksNeed":
-    "Local engines (localhost, private networks) need <mono>TESSERA_REMOTE_ALLOW_PRIVATE=1</mono> on the deployment.",
+    "Local engines (localhost, private networks) need <mono>ZELTO_REMOTE_ALLOW_PRIVATE=1</mono> on the deployment.",
   "externalSearchCard.modelsAndFields": "Models and fields",
   "externalSearchCard.moreSearchEngineActions": "More search engine actions",
   "externalSearchCard.noneEveryField": "None: every field",
@@ -2487,8 +2486,8 @@ export const en = {
   "externalSearchCard.searchableText": "searchable text",
   "externalSearchCard.sendOnlyModelsAndStagesThe":
     "Send only models and stages the Public API makes readable without a token.",
-  "externalSearchCard.setTheTesseraEncryptionKeyDeployment":
-    "Set the <mono>TESSERA_ENCRYPTION_KEY</mono> deployment variable (32+ random characters) before storing engine keys.",
+  "externalSearchCard.setTheZeltoEncryptionKeyDeployment":
+    "Set the <mono>ZELTO_ENCRYPTION_KEY</mono> deployment variable (32+ random characters) before storing engine keys.",
   "externalSearchCard.stopsSyncingAndForgetsTheEngines":
     "Stops syncing and forgets the engine's keys",
   "externalSearchCard.storedTypeANewOneTo":
@@ -2502,11 +2501,11 @@ export const en = {
   "externalSearchCard.syncing": "Syncing",
   "externalSearchCard.syncingIsPaused": "Syncing is paused.",
   "externalSearchCard.syncingStartsInAMoment": "Syncing starts in a moment.",
-  "externalSearchCard.tesseraStopsSyncingAndForgetsThe":
-    "Tessera stops syncing and forgets the keys. The engine keeps its indexes and documents; delete them there.",
+  "externalSearchCard.zeltoStopsSyncingAndForgetsThe":
+    "Zelto stops syncing and forgets the keys. The engine keeps its indexes and documents; delete them there.",
   "externalSearchCard.theIndexesAreEmptiedAndFilled": "The indexes are emptied and filled again.",
   "externalSearchCard.theSyncRunsOnTheServer":
-    "The sync runs on the server and isn't limited by anyone's role: decide here what may leave Tessera.",
+    "The sync runs on the server and isn't limited by anyone's role: decide here what may leave Zelto.",
   "externalSearchCard.unknown": "Unknown",
   "externalSearchCard.whatsSynced": "What's synced",
   "favoriteButton.couldntStarTheEntry": "Couldn't star the entry",
@@ -2840,7 +2839,7 @@ export const en = {
     "Fields without a group come first; with tabs, they sit in a leading Content tab with the sections. Inside components, tabs show as sections.",
   "groupDrawer.groupsArrangeFieldsInTheEntry":
     "Groups arrange fields in the entry editor as tabs or sections. They don't change the API.",
-  "groupDrawer.namesTheGroupInTesseraConfig": "Names the group in tessera.config.ts.",
+  "groupDrawer.namesTheGroupInZeltoConfig": "Names the group in zelto.config.ts.",
   "groupDrawer.saveGroup": "Save group",
   "groupDrawer.shownToEditorsUnderTheGroups": "Shown to editors under the group's title.",
   "groupDrawer.startCollapsed": "Start collapsed",
@@ -2862,8 +2861,8 @@ export const en = {
     "One JSON line per API request, webhook delivery, purge and job failure: stream them with a Convex log stream (Axiom, Datadog, webhook; Convex Pro), or read them with <mono>npx convex logs</mono> or the self-hosted backend's output.",
   "healthSection.pointAnUptimeMonitorAtThe":
     "Point an uptime monitor at the health endpoint; it needs no token and shows nothing about projects.",
-  "healthSection.setTesseraOtelEndpointOnThe":
-    "Set <mono>TESSERA_OTEL_ENDPOINT</mono> on the deployment to send OTLP request spans and metrics.",
+  "healthSection.setZeltoOtelEndpointOnThe":
+    "Set <mono>ZELTO_OTEL_ENDPOINT</mono> on the deployment to send OTLP request spans and metrics.",
   "healthSection.tracesAndMetrics": "Traces and metrics",
   "hierarchyParts.addASlugFieldToBuild": "Add a slug field to build paths",
   "hierarchyParts.chooseAParentForThis": "Choose a parent for this {displayName}",
@@ -2978,8 +2977,8 @@ export const en = {
   "instanceMembersSection.deactivate2": "Deactivate",
   "instanceMembersSection.deactivate3": "Deactivate {name}",
   "instanceMembersSection.deactivated": "Deactivated",
-  "instanceMembersSection.everyoneWhoHasJoinedThisTessera":
-    "Everyone who has joined this Tessera install. Deactivated people can't sign in and hold no project roles; their history stays.",
+  "instanceMembersSection.everyoneWhoHasJoinedThisZelto":
+    "Everyone who has joined this Zelto install. Deactivated people can't sign in and hold no project roles; their history stays.",
   "instanceMembersSection.instanceMembers": "Instance members",
   "instanceMembersSection.lastSignIn": "Last sign-in",
   "instanceMembersSection.memberDeactivated": "Member deactivated",
@@ -3183,7 +3182,7 @@ export const en = {
   "membersSection.invitePeople": "Invite people",
   "membersSection.inviteToTheProject": "Invite to the project",
   "membersSection.invitedBy": "Invited by",
-  "membersSection.joinOnTessera": "Join {name} on Tessera",
+  "membersSection.joinOnZelto": "Join {name} on Zelto",
   "membersSection.joined": "Joined",
   "membersSection.leave": "Leave",
   "membersSection.leaveProject": "Leave project",
@@ -3409,7 +3408,7 @@ export const en = {
   "oauthAuthorize.anAiAppWantsToWork":
     "<badge>{domain}</badge>An AI app wants to work with your content.",
   "oauthAuthorize.cantConnectThisApp": "Can't connect this app",
-  "oauthAuthorize.connectToTessera": "Connect {clientName} to Tessera",
+  "oauthAuthorize.connectToZelto": "Connect {clientName} to Zelto",
   "oauthAuthorize.connecting": "Connecting…",
   "oauthAuthorize.loadingTheRequest": "Loading the request…",
   "oauthAuthorize.readTheSchemaEntriesAssetsAnd": "Read the schema, entries, assets and releases.",
@@ -3431,7 +3430,7 @@ export const en = {
   "organization.forInstanceOwnersAndAdmins": "For instance owners and admins",
   "organization.organization": "Organization",
   "organization.signInProvisioningAndPeopleFor":
-    "Sign-in, provisioning and people for this whole Tessera install.",
+    "Sign-in, provisioning and people for this whole Zelto install.",
   "pageAgent.aBrowserAgent": "A browser agent",
   "pageAgent.noPageTool": 'No page tool "{name}"',
   "pageAgent.theCopilot": "The Copilot",
@@ -3495,7 +3494,7 @@ export const en = {
   "persistedQueriesSection.registerAPersistedQuery": "Register a persisted query",
   "persistedQueriesSection.registerQuery": "Register query",
   "persistedQueriesSection.registerTheGraphqlQueriesYourFrontends":
-    "Register the GraphQL queries your frontends send, then call them by their SHA-256 id: <code>GET /graphql?id=…</code>, or Apollo's persisted query link. The CLI registers a folder of them with <code2>tessera queries push</code2>.",
+    "Register the GraphQL queries your frontends send, then call them by their SHA-256 id: <code>GET /graphql?id=…</code>, or Apollo's persisted query link. The CLI registers a folder of them with <code2>zelto queries push</code2>.",
   "persistedQueriesSection.registerTheQueriesYourSitesSend":
     "Register the queries your sites send to {displayName}, so they can call them by id.",
   "persistedQueriesSection.registered": "Registered",
@@ -3567,7 +3566,7 @@ export const en = {
   "playground.theOpenapiDocumentDidntLoadFor":
     "The OpenAPI document didn't load for this identity.",
   "playground.theRequestIsntValid": "The request isn't valid",
-  "playground.theTokenIsTesseraTokenNever": "The token is $TESSERA_TOKEN, never the secret.",
+  "playground.theTokenIsZeltoTokenNever": "The token is $ZELTO_TOKEN, never the secret.",
   "playground.thisApiTakesApiTokens": "This API takes API tokens",
   "playground.types": "types",
   "playground.unnamedOperation": "Unnamed operation",
@@ -3577,13 +3576,13 @@ export const en = {
   "playgroundEditors.ifNoneMatch": "If-None-Match",
   "playgroundEditors.localeChainEGDeEn": "locale chain, e.g. de,en",
   "playgroundEditors.projectSlugWithoutAToken": "project slug, without a token",
-  "playgroundEditors.tesseraLocales": "Tessera-Locales",
+  "playgroundEditors.zeltoLocales": "Zelto-Locales",
   "playgroundEditors.text1AddAContentSourceMap": "1: add a content source map",
   "playgroundEditors.text1StegaEncodeTextFields": "1: stega-encode text fields",
-  "playgroundEditors.xTesseraEnvironment": "X-Tessera-Environment",
-  "playgroundEditors.xTesseraProject": "X-Tessera-Project",
-  "playgroundEditors.xTesseraSourceMap": "X-Tessera-Source-Map",
-  "playgroundEditors.xTesseraStega": "X-Tessera-Stega",
+  "playgroundEditors.xZeltoEnvironment": "X-Zelto-Environment",
+  "playgroundEditors.xZeltoProject": "X-Zelto-Project",
+  "playgroundEditors.xZeltoSourceMap": "X-Zelto-Source-Map",
+  "playgroundEditors.xZeltoStega": "X-Zelto-Stega",
   "playgroundModel.apiTokensOfTheEnvironment": "API tokens of the environment",
   "playgroundModel.applyAChangeset": "Apply a changeset: '{' id '}'",
   "playgroundModel.cacheableByCdnsForS": "Cacheable by CDNs for {sMaxAge} s",
@@ -4045,8 +4044,8 @@ export const en = {
     "Sent with every request. A value can read a secret: Bearer '{''{'secrets.apiKey'}''}'.",
   "remoteSourceDrawer.setASecretFirst": "Set a secret first",
   "remoteSourceDrawer.setSecret": "Set secret",
-  "remoteSourceDrawer.setTesseraEncryptionKeyOnThe":
-    "Set TESSERA_ENCRYPTION_KEY on the deployment to store secrets.",
+  "remoteSourceDrawer.setZeltoEncryptionKeyOnThe":
+    "Set ZELTO_ENCRYPTION_KEY on the deployment to store secrets.",
   "remoteSourceDrawer.sourceId": "Source id",
   "remoteSourceDrawer.sourceIdCopied": "Source id copied",
   "remoteSourceDrawer.sourceSettings": "Source settings",
@@ -4546,8 +4545,8 @@ export const en = {
     "HTTP header <code>Authorization: Bearer …</code> with a SCIM token",
   "scimSection.instanceOwner": "instance owner",
   "scimSection.lastUsed": "Last used",
-  "scimSection.nameAGroupTesseraProjectSlug":
-    "Name a group <code>tessera:<project slug>:<role key></code>, for example <code2>tessera:demo:editor</code2>. Role keys are <span>owner</span>, <span2>admin</span2>, <span3>developer</span3>, <span4>editor</span4>, <span5>contributor</span5>, <span6>viewer</span6>, or a custom role's key.",
+  "scimSection.nameAGroupZeltoProjectSlug":
+    "Name a group <code>zelto:<project slug>:<role key></code>, for example <code2>zelto:demo:editor</code2>. Role keys are <span>owner</span>, <span2>admin</span2>, <span3>developer</span3>, <span4>editor</span4>, <span5>contributor</span5>, <span6>viewer</span6>, or a custom role's key.",
   "scimSection.noScimTokens": "No SCIM tokens",
   "scimSection.okta": "Okta",
   "scimSection.pasteItIntoYourIdentityProviders":
@@ -4645,7 +4644,7 @@ export const en = {
   "semanticSearchCard.semanticSearchIsOff": "Semantic search is off",
   "semanticSearchCard.semanticSearchIsOnIndexingEntries": "Semantic search is on: indexing entries",
   "semanticSearchCard.setTheProviderAndItsKey":
-    "Set the provider and its key on the Convex deployment, then turn semantic search on here. OpenAI and Voyage AI work out of the box; any OpenAI-compatible server (such as Ollama) works with <mono>TESSERA_EMBEDDINGS_BASE_URL</mono>.",
+    "Set the provider and its key on the Convex deployment, then turn semantic search on here. OpenAI and Voyage AI work out of the box; any OpenAI-compatible server (such as Ollama) works with <mono>ZELTO_EMBEDDINGS_BASE_URL</mono>.",
   "semanticSearchCard.stopped": "Stopped",
   "semanticSearchCard.synced": "synced {relativeTime}",
   "semanticSearchCard.syncing": "Syncing",
@@ -4695,8 +4694,8 @@ export const en = {
   "signIn.pickAUsernameAndPasswordTo": "Pick a username and password to join this workspace.",
   "signIn.pickAUsernameAtLeast3":
     "Pick a username (at least 3 characters) for your new account first.",
-  "signIn.poweredByTesseraOpenSourceAnd":
-    "Powered by Tessera: open source and self-hosted. Your content stays on your own deployment.",
+  "signIn.poweredByZeltoOpenSourceAnd":
+    "Powered by Zelto: open source and self-hosted. Your content stays on your own deployment.",
   "signIn.schemaChangesAreReviewableChangesetsFrom":
     "Schema changes are reviewable changesets, from the UI, code or Copilot.",
   "signIn.sending": "Sending…",
@@ -4707,8 +4706,8 @@ export const en = {
   "signIn.signingIn": "Signing in…",
   "signIn.structuredContentComposedPieceByPiece": "Structured content, composed piece by piece.",
   "signIn.studio": "{productName} Studio",
-  "signIn.tesseraIsOpenSourceAndSelf":
-    "Tessera is open source and self-hosted. Your content stays on your own deployment.",
+  "signIn.zeltoIsOpenSourceAndSelf":
+    "Zelto is open source and self-hosted. Your content stays on your own deployment.",
   "signIn.theOpenSourceHeadlessCmsOn":
     "The open-source headless CMS on Convex: GraphQL-native, real-time, and yours to host.",
   "signIn.unlimitedLocalesStagesEnvironmentsAndRoles":
@@ -4772,7 +4771,7 @@ export const en = {
   "singleSignOnSection.okta": "Okta",
   "singleSignOnSection.openidEmailProfile": "openid email profile",
   "singleSignOnSection.peopleCanNoLongerSignIn":
-    "People can no longer sign in with SSO, and the links between their Tessera accounts and the identity provider are forgotten. Their accounts stay.",
+    "People can no longer sign in with SSO, and the links between their Zelto accounts and the identity provider are forgotten. Their accounts stay.",
   "singleSignOnSection.peopleWhoseVerifiedEmailIsIn":
     "People whose verified email is in these domains use this connection.",
   "singleSignOnSection.redirectUri": "Redirect URI",
@@ -4791,8 +4790,8 @@ export const en = {
   "singleSignOnSection.separateSeveralWithCommas": "Separate several with commas.",
   "singleSignOnSection.setOneUpWithYourIdentity":
     "Set one up with your identity provider's issuer URL, client ID and secret, and the email domains it signs in.",
-  "singleSignOnSection.setTheTesseraEncryptionKeyDeployment":
-    "Set the TESSERA_ENCRYPTION_KEY deployment variable first (docs/SSO.md).",
+  "singleSignOnSection.setTheZeltoEncryptionKeyDeployment":
+    "Set the ZELTO_ENCRYPTION_KEY deployment variable first (docs/SSO.md).",
   "singleSignOnSection.setUpSingleSignOn": "Set up single sign-on",
   "singleSignOnSection.setUpSso": "Set up SSO",
   "singleSignOnSection.showSignInWithSsoOn": "Show “Sign in with SSO” on the sign-in page.",
@@ -5099,8 +5098,8 @@ export const en = {
   "themeForm.productName": "Product name",
   "themeForm.removeThe": "Remove the {label}",
   "themeForm.replace": "Replace",
-  "themeForm.replacesTesseraInTheSidebarOn":
-    "Replaces “Tessera” in the sidebar, on the sign-in page and in the browser tab.",
+  "themeForm.replacesZeltoInTheSidebarOn":
+    "Replaces “Zelto” in the sidebar, on the sign-in page and in the browser tab.",
   "themeForm.resetTheTheme": "Reset the theme?",
   "themeForm.resetTheme": "Reset theme",
   "themeForm.resetToDefaults": "Reset to defaults",
@@ -5113,8 +5112,8 @@ export const en = {
     "The product name, logo and accent colour people see in {scope}.",
   "themeForm.theProjectGoesBackToThe":
     "The project goes back to the install's theme: its name, logo, favicon and accent colour are cleared.",
-  "themeForm.theStudioGoesBackToTesseras":
-    "The Studio goes back to Tessera's name, logo and colours. Projects keep their own themes.",
+  "themeForm.theStudioGoesBackToZeltos":
+    "The Studio goes back to Zelto's name, logo and colours. Projects keep their own themes.",
   "themeForm.theWholeInstall": "the whole install",
   "themeForm.themePreview": "Theme preview",
   "themeForm.themeResetToTheDefaults": "Theme reset to the defaults",
@@ -5137,7 +5136,7 @@ export const en = {
   "tokenIpAllowlist.restrict": "Restrict {name}",
   "tokenIpAllowlist.tokenUsableFromAnyAddress": "Token usable from any address",
   "transferSection.aZipOfThisEnvironmentBuilt":
-    "A .zip of this environment, built in your browser. For large ones, use tessera export.",
+    "A .zip of this environment, built in your browser. For large ones, use zelto export.",
   "transferSection.checkThenImportTheBundle": "Check, then import the bundle",
   "transferSection.commandCopied": "Command copied",
   "transferSection.contentApiTokenThatReadsDrafts": "Content API, token that reads drafts",
@@ -5160,7 +5159,7 @@ export const en = {
     "Imports run from the command line with an API token, in batches that resume where they stopped when run again.",
   "transferSection.includeAssetFiles": "Include asset files",
   "transferSection.moveSSchemaAndContentBetween":
-    "Move {displayName}'s schema and content between projects, or bring it in from another CMS, as a Tessera bundle: a .zip with the schema, locales, entries in every stage and the asset files.",
+    "Move {displayName}'s schema and content between projects, or bring it in from another CMS, as a Zelto bundle: a .zip with the schema, locales, entries in every stage and the asset files.",
   "transferSection.payload": "Payload",
   "transferSection.readingAssets": "Reading assets… {done}",
   "transferSection.readingEntries": "Reading entries… {done}",
@@ -5169,9 +5168,9 @@ export const en = {
   "transferSection.sanity": "Sanity",
   "transferSection.sanityDatasetExport": "sanity dataset export",
   "transferSection.strapi5": "Strapi 5",
-  "transferSection.tesseraImportFrom": "tessera import --from {from} {input}",
-  "transferSection.tesseraImportFromConvertsAnotherSystems":
-    "tessera import --from converts another system's export into a bundle and imports it; add --out bundle.zip to only convert. The Copilot can also propose models from a pasted export.",
+  "transferSection.zeltoImportFrom": "zelto import --from {from} {input}",
+  "transferSection.zeltoImportFromConvertsAnotherSystems":
+    "zelto import --from converts another system's export into a bundle and imports it; add --out bundle.zip to only convert. The Copilot can also propose models from a pasted export.",
   "transferSection.toolsExportWxr": "Tools → Export (WXR)",
   "transferSection.withEveryWritePermissionAndChange":
     "With every write permission and “Change the schema”, under <link>API tokens</link>.",
@@ -5298,8 +5297,8 @@ export const en = {
   "translationsSection.setGoogleTranslateApiKeyOn":
     "Set <mono>GOOGLE_TRANSLATE_API_KEY</mono> on the deployment",
   "translationsSection.signingSecretCopied": "Signing secret copied",
-  "translationsSection.tesseraPostsTheSegmentsToTranslate":
-    "Tessera POSTs the segments to translate, signed with the connector's secret, and reads the translations from the response (docs/TRANSLATION-FILES.md).",
+  "translationsSection.zeltoPostsTheSegmentsToTranslate":
+    "Zelto POSTs the segments to translate, signed with the connector's secret, and reads the translations from the response (docs/TRANSLATION-FILES.md).",
   "translationsSection.translateFromLocaleNoLongerOffers":
     "Translate-from-locale no longer offers it. Translations it made stay.",
   "translationsSection.translationMemory": "Translation memory",
@@ -5382,8 +5381,8 @@ export const en = {
     "API requests are counted as they're admitted by the rate limiter; live SDK reads are reported by the SDK. Bandwidth through redirects to file storage is estimated at the file's size. Storage is a daily snapshot. See docs/USAGE.md for how each number is measured.",
   "usageSection.apiRequestsPerDay": "API requests per day",
   "usageSection.assetBandwidthPerDay": "Asset bandwidth per day",
-  "usageSection.assetFilesServedThroughTesserasAsset":
-    "Asset files served through Tessera's asset URLs. Files streamed by signed URLs are measured; redirects to storage are estimated at the file's size.",
+  "usageSection.assetFilesServedThroughZeltosAsset":
+    "Asset files served through Zelto's asset URLs. Files streamed by signed URLs are measured; redirects to storage are estimated at the file's size.",
   "usageSection.assetStorage": "Asset storage",
   "usageSection.assetStoragePerDay": "Asset storage per day",
   "usageSection.assetTags": "Asset tags",
@@ -5643,8 +5642,8 @@ export const en = {
   "waitingCard.moveOnTo": "{modelName} · Move on to {next}",
   "waitingCard.nothingWaiting": "Nothing waiting",
   "waitingCard.waitingForYou": "Waiting for you",
-  "webhooksSection.aTesseraListenSessionItEnds":
-    "A `tessera listen` session; it ends {date} unless the CLI keeps it alive",
+  "webhooksSection.aZeltoListenSessionItEnds":
+    "A `zelto listen` session; it ends {date} unless the CLI keeps it alive",
   "webhooksSection.actionsForWebhook": "Actions for webhook {name}",
   "webhooksSection.addHeader": "Add header",
   "webhooksSection.addOneToRebuildYourSite":

@@ -1,25 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { convexQuery, createPaginatedQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import {
-  defaultViewConfig,
-  FILTER_OPS,
-  isDeepEqual,
-  type ModelDef,
-  type ViewConfig,
-} from "@tessera-cms/core";
-import {
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  Page,
-  PageHeader,
-  Skeleton,
-  TextField,
-  Toolbar,
-} from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -52,6 +33,25 @@ import {
   SelectValue,
 } from "@ui-sdk/solid/select";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, createPaginatedQuery, useConvexMutation } from "@zelto/convex-solid";
+import {
+  defaultViewConfig,
+  FILTER_OPS,
+  isDeepEqual,
+  type ModelDef,
+  type ViewConfig,
+} from "@zelto/core";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  Page,
+  PageHeader,
+  Skeleton,
+  TextField,
+  Toolbar,
+} from "@zelto/ui";
 import type { FunctionArgs } from "convex/server";
 import { createSignal, For, Loading, Match, Show, Switch } from "solid-js";
 import { z } from "zod";

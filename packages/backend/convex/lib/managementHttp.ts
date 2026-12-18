@@ -1,4 +1,4 @@
-import { schemaOpV } from "@tessera-cms/core";
+import { schemaOpV } from "@zelto/core";
 import type { HttpRouter } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { getOperationAST, parse } from "graphql";

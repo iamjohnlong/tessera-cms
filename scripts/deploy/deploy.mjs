@@ -49,7 +49,7 @@ static site for that deployment, and uploads it to the host.
 Options:
   --host <host>      vercel, netlify or cloudflare
   --project <name>   Vercel project / Netlify site / Cloudflare Worker name
-                     (default tessera-studio; Netlify needs it or NETLIFY_SITE_ID)
+                     (default zelto-studio; Netlify needs it or NETLIFY_SITE_ID)
   --scope <team>     Vercel team slug, when your login can see more than one team
   --dry-run          print the commands without running them
   --build-only       deploy the backend and build the Studio, without uploading (for hosted CI)
@@ -230,7 +230,7 @@ if (hostKey === "vercel") {
       "--yes",
       ...(process.env.VERCEL_PROJECT_ID
         ? []
-        : ["--project", args.project ?? "tessera-studio", "--create-if-missing"]),
+        : ["--project", args.project ?? "zelto-studio", "--create-if-missing"]),
       ...(args.scope ? ["--scope", args.scope] : []),
     ]),
     { cwd: vercelDir, capture: true },
@@ -245,7 +245,7 @@ if (hostKey === "vercel") {
       ...NETLIFY,
       "deploy",
       "--filter",
-      "@tessera-cms/studio",
+      "@zelto/studio",
       "--prod",
       "--no-build",
       "--dir",

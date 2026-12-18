@@ -59,7 +59,7 @@ For a list field, a filter matches when any point does, and the order uses the n
 Over REST, `where` takes the same keys as JSON, and `distanceFrom=<latitude>,<longitude>` the point to order from:
 
 ```bash
-curl -G "$CONVEX_SITE_URL/rest/v1/stores" -H "Authorization: Bearer $TESSERA_TOKEN" \
+curl -G "$CONVEX_SITE_URL/rest/v1/stores" -H "Authorization: Bearer $ZELTO_TOKEN" \
   --data-urlencode 'where={"location_distance_lt":{"from":{"latitude":52.52,"longitude":13.405},"meters":5000}}' \
   --data-urlencode 'orderBy=location_distance_ASC'
 ```

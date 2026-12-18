@@ -1,4 +1,4 @@
-import { loadPage, loadSections, pages } from "virtual:tessera-docs";
+import { loadPage, loadSections, pages } from "virtual:zelto-docs";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { DocSection } from "../docsPlugin";
 
@@ -133,7 +133,7 @@ export function App(props: { initialHtml: string }) {
 
   createEffect(content, (shown) => {
     const current = pages.find((candidate) => candidate.slug === shown.slug);
-    document.title = current?.slug ? `${current.title} · Tessera Docs` : "Tessera Docs";
+    document.title = current?.slug ? `${current.title} · Zelto Docs` : "Zelto Docs";
     // After the new article is in the DOM: jump to the URL's heading, or to the top.
     requestAnimationFrame(() => {
       const target =
@@ -173,7 +173,7 @@ export function App(props: { initialHtml: string }) {
                 d="M389.2 84.1 487 140.6 487 277.1 374 211.9 374 443.9 259 510.3 259 159.3Z"
               />
             </svg>
-            Tessera <span class="font-normal text-muted">Docs</span>
+            Zelto <span class="font-normal text-muted">Docs</span>
           </a>
 
           <div class="relative ml-auto w-full max-w-sm">
@@ -235,7 +235,7 @@ export function App(props: { initialHtml: string }) {
             onClick={() => {
               const next = !dark();
               setDark(next);
-              localStorage.setItem("tessera:theme", next ? "dark" : "light");
+              localStorage.setItem("zelto:theme", next ? "dark" : "light");
             }}
           >
             <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true">

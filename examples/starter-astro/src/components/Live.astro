@@ -1,24 +1,24 @@
 ---
 /**
- * Keeps a server-rendered page current: it follows the page's query over Tessera's WebSocket
+ * Keeps a server-rendered page current: it follows the page's query over Zelto's WebSocket
  * and reloads the page when its result changes (drafts as they're saved, in preview mode).
- * Renders nothing visible, and does nothing without `PUBLIC_TESSERA_LIVE_URL`.
+ * Renders nothing visible, and does nothing without `PUBLIC_ZELTO_LIVE_URL`.
  */
-import { PUBLIC_TESSERA_LIVE_URL, PUBLIC_TESSERA_TOKEN } from "astro:env/client";
+import { PUBLIC_ZELTO_LIVE_URL, PUBLIC_ZELTO_TOKEN } from "astro:env/client";
 
 interface Props {
   query: string;
   variables: object;
 }
 const { query, variables } = Astro.props;
-const token = Astro.locals.preview ?? PUBLIC_TESSERA_TOKEN;
+const token = Astro.locals.preview ?? PUBLIC_ZELTO_TOKEN;
 ---
 
 {
-  PUBLIC_TESSERA_LIVE_URL && token && (
-    <tessera-live
+  PUBLIC_ZELTO_LIVE_URL && token && (
+    <zelto-live
       hidden
-      data-url={PUBLIC_TESSERA_LIVE_URL}
+      data-url={PUBLIC_ZELTO_LIVE_URL}
       data-token={token}
       data-query={query}
       data-variables={JSON.stringify(variables)}
@@ -27,13 +27,13 @@ const token = Astro.locals.preview ?? PUBLIC_TESSERA_TOKEN;
 }
 
 <script>
-  import { createClient, onContentChange, type TesseraClient } from "@tessera-cms/client";
+  import { createClient, onContentChange, type ZeltoClient } from "@zelto/client";
 
   /** One WebSocket per token for the whole page. */
-  const clients = new Map<string, TesseraClient>();
+  const clients = new Map<string, ZeltoClient>();
 
   customElements.define(
-    "tessera-live",
+    "zelto-live",
     class extends HTMLElement {
       stop: (() => void) | undefined;
       connectedCallback() {

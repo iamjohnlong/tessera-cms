@@ -1,5 +1,5 @@
 {
-  "name": "tessera",
+  "name": "zelto",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.27.0",
@@ -20,7 +20,7 @@
     "test": "turbo run test",
     "codegen": "turbo run codegen",
     "lint": "biome check . && node packages/backend/scripts/bundle-docs.mjs --check",
-    "ai:key": "pnpm --filter @tessera-cms/backend ai:key",
+    "ai:key": "pnpm --filter @zelto/backend ai:key",
     "deploy:cloud": "node scripts/deploy/deploy.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version"

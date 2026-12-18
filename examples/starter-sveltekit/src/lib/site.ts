@@ -8,7 +8,7 @@ export const localeOf = (segment: string): Locale | null =>
   LOCALES.find((locale) => locale === segment) ?? null;
 
 /** The cookie holding a visit's preview token (httpOnly; set by `/preview`). */
-export const PREVIEW_COOKIE = "tessera-preview";
+export const PREVIEW_COOKIE = "zelto-preview";
 
 /** A path on this site, so a preview link can't redirect anywhere else. */
 export const localPath = (to: string | null) =>
@@ -38,16 +38,16 @@ export interface SourceMark {
 }
 
 /**
- * `data-tessera-*` attributes for click-to-edit, in preview mode only: text carries its source
+ * `data-zelto-*` attributes for click-to-edit, in preview mode only: text carries its source
  * in stega, and these mark what stega can't (images, blocks). The published site has neither.
  */
 export function sourceAttributes(preview: boolean, mark: SourceMark): Record<string, string> {
   if (!preview) return {};
   const attributes: Record<string, string> = {};
-  if (mark.entry) attributes["data-tessera-entry"] = mark.entry;
-  if (mark.model) attributes["data-tessera-model"] = mark.model;
-  if (mark.field) attributes["data-tessera-field"] = mark.field;
-  if (mark.block) attributes["data-tessera-block"] = mark.block;
-  if (mark.blockType) attributes["data-tessera-block-type"] = mark.blockType;
+  if (mark.entry) attributes["data-zelto-entry"] = mark.entry;
+  if (mark.model) attributes["data-zelto-model"] = mark.model;
+  if (mark.field) attributes["data-zelto-field"] = mark.field;
+  if (mark.block) attributes["data-zelto-block"] = mark.block;
+  if (mark.blockType) attributes["data-zelto-block-type"] = mark.blockType;
   return attributes;
 }

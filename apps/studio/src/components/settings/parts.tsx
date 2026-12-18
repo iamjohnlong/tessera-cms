@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { Badge, Icon, IconButton, Skeleton } from "@tessera-cms/ui";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -11,6 +10,7 @@ import {
 } from "@ui-sdk/solid/alert-dialog";
 import { Menu, MenuContent, MenuTrigger } from "@ui-sdk/solid/menu";
 import { toast } from "@ui-sdk/solid/toast";
+import { Badge, Icon, IconButton, Skeleton } from "@zelto/ui";
 import { For, Show } from "solid-js";
 import { t } from "~/i18n";
 

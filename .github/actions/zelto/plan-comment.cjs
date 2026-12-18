@@ -1,9 +1,9 @@
-// Posts `tessera plan` output on a pull request as one comment per config, updated in place on
+// Posts `zelto plan` output on a pull request as one comment per config, updated in place on
 // every push. Called from action.yml through actions/github-script, which passes `github`
 // (an authenticated Octokit) and `context`.
 
 /** The hidden marker that finds this config's comment again. */
-const markerOf = (config) => `<!-- tessera-plan:${config} -->`;
+const markerOf = (config) => `<!-- zelto-plan:${config} -->`;
 
 /** GitHub comments hold up to 65,536 characters; long plans are cut with a note. */
 const MAX_OUTPUT = 60000;
@@ -21,7 +21,7 @@ function planBody({ output, exitCode, config, sha }) {
         : "Merging applies these changes.";
   return [
     markerOf(config),
-    `### Tessera plan for \`${config}\``,
+    `### Zelto plan for \`${config}\``,
     "",
     status,
     "",

@@ -98,7 +98,7 @@ export function variablesExtensions(query: () => string): Extension[] {
 const KNOWN_HEADERS = [
   {
     get label() {
-      return t("playgroundEditors.tesseraLocales");
+      return t("playgroundEditors.zeltoLocales");
     },
     get detail() {
       return t("playgroundEditors.localeChainEGDeEn");
@@ -106,7 +106,7 @@ const KNOWN_HEADERS = [
   },
   {
     get label() {
-      return t("playgroundEditors.xTesseraStega");
+      return t("playgroundEditors.xZeltoStega");
     },
     get detail() {
       return t("playgroundEditors.text1StegaEncodeTextFields");
@@ -114,7 +114,7 @@ const KNOWN_HEADERS = [
   },
   {
     get label() {
-      return t("playgroundEditors.xTesseraSourceMap");
+      return t("playgroundEditors.xZeltoSourceMap");
     },
     get detail() {
       return t("playgroundEditors.text1AddAContentSourceMap");
@@ -122,7 +122,7 @@ const KNOWN_HEADERS = [
   },
   {
     get label() {
-      return t("playgroundEditors.xTesseraProject");
+      return t("playgroundEditors.xZeltoProject");
     },
     get detail() {
       return t("playgroundEditors.projectSlugWithoutAToken");
@@ -130,7 +130,7 @@ const KNOWN_HEADERS = [
   },
   {
     get label() {
-      return t("playgroundEditors.xTesseraEnvironment");
+      return t("playgroundEditors.xZeltoEnvironment");
     },
     get detail() {
       return t("playgroundEditors.environmentWithoutAToken");

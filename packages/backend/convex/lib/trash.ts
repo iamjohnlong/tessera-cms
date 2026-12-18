@@ -5,7 +5,7 @@ import {
   replayLocalizedToggles,
   type SchemaSnapshot,
   type StoredData,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -40,9 +40,9 @@ const DRAFT = "DRAFT";
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_TRASH_RETENTION_DAYS = 30;
 
-/** How long trashed entries stay restorable: `TESSERA_TRASH_RETENTION_DAYS`, else 30 days. */
+/** How long trashed entries stay restorable: `ZELTO_TRASH_RETENTION_DAYS`, else 30 days. */
 export function trashRetentionMs(): number {
-  const days = Number(process.env.TESSERA_TRASH_RETENTION_DAYS);
+  const days = Number(process.env.ZELTO_TRASH_RETENTION_DAYS);
   return (Number.isFinite(days) && days > 0 ? days : DEFAULT_TRASH_RETENTION_DAYS) * DAY_MS;
 }
 

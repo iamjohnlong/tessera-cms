@@ -1,18 +1,18 @@
 import { parseArgs } from "node:util";
-import { SIGNATURE_HEADER, signWebhook } from "@tessera-cms/core";
-import { call } from "@tessera-cms/management";
+import { SIGNATURE_HEADER, signWebhook } from "@zelto/core";
+import { call } from "@zelto/management";
 import { ConvexClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { remoteOf } from "./transfer";
 
 export const LISTEN_USAGE = `Local webhooks:
-  tessera listen --forward <url> [--events <a,b>] [--models <A,B>] [--webhook <name>]
+  zelto listen --forward <url> [--events <a,b>] [--models <A,B>] [--webhook <name>]
       Receives the environment's webhook events while it runs and POSTs each, signed, to <url>
       (e.g. http://localhost:3001/api/webhook), with no public tunnel. --events and --models
       narrow what's sent (default: every event and model); --webhook copies an existing
       webhook's filters and payload template, to try them locally. Verify requests with the
       signing secret it prints. Deliveries show in the Studio's delivery log. The token needs
-      settings:write. --convex-url (or $TESSERA_CONVEX_URL) overrides where it subscribes,
+      settings:write. --convex-url (or $ZELTO_CONVEX_URL) overrides where it subscribes,
       when the deployment's own URL isn't reachable from here.`;
 
 /** What `POST /management/v1/webhooks/listen` answers. */
@@ -81,9 +81,9 @@ export async function forwardDelivery(
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         "Content-Type": "application/json",
-        "User-Agent": "Tessera-Webhooks/1 (tessera listen)",
-        "Tessera-Event": delivery.event,
-        "Tessera-Delivery": delivery._id,
+        "User-Agent": "Zelto-Webhooks/1 (zelto listen)",
+        "Zelto-Event": delivery.event,
+        "Zelto-Delivery": delivery._id,
         [SIGNATURE_HEADER]: await signWebhook(secret, Math.floor(Date.now() / 1000), delivery.body),
       },
       body: delivery.body,
@@ -137,7 +137,7 @@ export async function runListen(argv: string[]): Promise<number> {
       webhook: values.webhook,
     }),
   });
-  const convexUrl = values["convex-url"] ?? process.env.TESSERA_CONVEX_URL ?? session.convexUrl;
+  const convexUrl = values["convex-url"] ?? process.env.ZELTO_CONVEX_URL ?? session.convexUrl;
   if (!convexUrl) {
     console.error("The deployment didn't say where to subscribe; pass --convex-url.");
     return 1;

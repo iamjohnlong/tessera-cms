@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/solid-query";
 import { Link } from "@tanstack/solid-router";
-import { convexQuery, useConvexMutation } from "@tessera-cms/convex-solid";
-import { Badge, Button, Card, Icon, NumberField, RelativeTime } from "@tessera-cms/ui";
 import { toast } from "@ui-sdk/solid/toast";
+import { convexQuery, useConvexMutation } from "@zelto/convex-solid";
+import { Badge, Button, Card, Icon, NumberField, RelativeTime } from "@zelto/ui";
 import type { FunctionReturnType } from "convex/server";
 import { createSignal, Loading, Show } from "solid-js";
 import { locale, t } from "~/i18n";

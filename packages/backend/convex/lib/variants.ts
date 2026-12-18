@@ -11,7 +11,7 @@ import {
   validateEntryData,
   variantFields,
   variantModel,
-} from "@tessera-cms/core";
+} from "@zelto/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { audit } from "./audit";

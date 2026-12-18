@@ -1,9 +1,9 @@
 {
-  "name": "@tessera-cms/app-sdk",
+  "name": "@zelto/app-sdk",
   "version": "0.1.0",
-  "description": "Build Tessera Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
+  "description": "Build Zelto Studio apps: the sandboxed-iframe protocol, the framework-agnostic SDK, and React and Solid bindings.",
   "keywords": [
-    "tessera",
+    "zelto",
     "cms",
     "headless-cms",
     "studio",
@@ -11,13 +11,13 @@
     "sdk",
     "iframe"
   ],
-  "homepage": "https://github.com/iamjohnlong/tessera-cms/tree/main/packages/app-sdk#readme",
+  "homepage": "https://github.com/iamjohnlong/zelto/tree/main/packages/app-sdk#readme",
   "bugs": {
-    "url": "https://github.com/iamjohnlong/tessera-cms/issues"
+    "url": "https://github.com/iamjohnlong/zelto/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iamjohnlong/tessera-cms.git",
+    "url": "git+https://github.com/iamjohnlong/zelto.git",
     "directory": "packages/app-sdk"
   },
   "license": "MIT",

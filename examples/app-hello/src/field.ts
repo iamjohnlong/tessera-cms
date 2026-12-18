@@ -4,7 +4,7 @@ import { el, mount, start } from "./common";
 
 const sdk = await start();
 const field = sdk?.field;
-if (sdk && !field) mount(el("p", { class: "muted" }, "Assign Hello Tessera to a number field."));
+if (sdk && !field) mount(el("p", { class: "muted" }, "Assign Hello Zelto to a number field."));
 if (sdk && field) {
   const max = typeof sdk.config.maxStars === "number" ? sdk.config.maxStars : 5;
   const render = () => {
