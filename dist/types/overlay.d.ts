@@ -19,11 +19,11 @@ export interface VisualEditing {
 }
 /**
  * Turns on click-to-edit for a preview page: it finds the fields the page shows (stega in text,
- * `data-tessera-*` attributes on anything else) and outlines them on hover with their name.
+ * `data-zelto-*` attributes on anything else) and outlines them on hover with their name.
  * - In the Studio's preview frame, a click focuses the field in the editor (hold Alt/Option to
  *   click through to the page), the editor's focused field is highlighted here, and blocks get
  *   controls to add, move and remove them.
- * - Anywhere else, the label links to the field in the Studio ("Edit in Tessera").
+ * - Anywhere else, the label links to the field in the Studio ("Edit in Zelto").
  * Copied text loses its stega. Call it in the browser only, in preview mode only.
  */
 export declare function enableVisualEditing(options?: VisualEditingOptions): VisualEditing;

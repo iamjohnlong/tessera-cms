@@ -6,7 +6,7 @@ import {
   vercelStegaDecodeAll,
   vercelStegaSplit
 } from "@vercel/stega";
-var STEGA_ORIGIN = "tessera";
+var STEGA_ORIGIN = "zelto";
 function sourceHref(ref) {
   const base = ref.studio.replace(/\/+$/, "");
   const query = new URLSearchParams({ env: ref.environment, locale: ref.locale, focus: ref.path });

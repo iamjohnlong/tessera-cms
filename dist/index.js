@@ -8,7 +8,7 @@ import {
   parseSourceHref,
   sourceHref,
   split
-} from "./chunk-TWH4ZGVI.js";
+} from "./chunk-VOPMIKEO.js";
 import {
   PREVIEW_SOURCE,
   PROTOCOL_VERSION,
@@ -19,11 +19,11 @@ import {
   parseStudioMessage,
   previewEnvelope,
   studioEnvelope
-} from "./chunk-AKV3NCKL.js";
+} from "./chunk-UQUXUTYD.js";
 
 // src/overlay.ts
 var BLOCK_PATTERN = /^([A-Za-z][A-Za-z0-9_]*)\[(\d{1,4})\]$/;
-var HOST_TAG = "tessera-visual-editing";
+var HOST_TAG = "zelto-visual-editing";
 var STYLES = `
 :host { all: initial; }
 .layer { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; font: 500 12px/1.4 ui-sans-serif, system-ui, sans-serif; }
@@ -90,11 +90,11 @@ function enableVisualEditing(options = {}) {
     if (studioOrigin) window.parent.postMessage(previewEnvelope(message), studioOrigin);
   };
   const attributeRef = (el) => {
-    const path = el.getAttribute("data-tessera-field");
-    const entry = closestAttr(el, "data-tessera-entry");
-    const model = closestAttr(el, "data-tessera-model");
+    const path = el.getAttribute("data-zelto-field");
+    const entry = closestAttr(el, "data-zelto-entry");
+    const model = closestAttr(el, "data-zelto-model");
     if (!path || !entry || !model) return null;
-    const locale = closestAttr(el, "data-tessera-locale") ?? pageRef?.locale ?? document.documentElement.lang;
+    const locale = closestAttr(el, "data-zelto-locale") ?? pageRef?.locale ?? document.documentElement.lang;
     return { entry, model, path, locale };
   };
   const scan = () => {
@@ -112,7 +112,7 @@ function enableVisualEditing(options = {}) {
       targets.set(el, target);
       nextTargets.push(target);
     }
-    for (const el of document.querySelectorAll("[data-tessera-field]")) {
+    for (const el of document.querySelectorAll("[data-zelto-field]")) {
       const ref = attributeRef(el);
       if (!ref || !(el instanceof HTMLElement)) continue;
       const target = { el, ref };
@@ -120,12 +120,12 @@ function enableVisualEditing(options = {}) {
       nextTargets.push(target);
     }
     const nextBlocks = [];
-    for (const el of document.querySelectorAll("[data-tessera-block]")) {
-      const match = BLOCK_PATTERN.exec(el.getAttribute("data-tessera-block") ?? "");
+    for (const el of document.querySelectorAll("[data-zelto-block]")) {
+      const match = BLOCK_PATTERN.exec(el.getAttribute("data-zelto-block") ?? "");
       if (!match || !(el instanceof HTMLElement)) continue;
       const [, field = "", index = "0"] = match;
-      const entry = closestAttr(el, "data-tessera-entry") ?? nextTargets.find((target) => el.contains(target.el))?.ref.entry ?? null;
-      const type = el.getAttribute("data-tessera-block-type");
+      const entry = closestAttr(el, "data-zelto-entry") ?? nextTargets.find((target) => el.contains(target.el))?.ref.entry ?? null;
+      const type = el.getAttribute("data-zelto-block-type");
       const block = { el, entry, field, index: Number(index), type };
       blocks.set(el, block);
       nextBlocks.push(block);
@@ -203,7 +203,7 @@ function enableVisualEditing(options = {}) {
       link.href = sourceHref(ref);
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Edit in Tessera \u2197";
+      link.textContent = "Edit in Zelto \u2197";
       label.append(link);
     }
   };
@@ -496,7 +496,7 @@ function enableVisualEditing(options = {}) {
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["data-tessera-block", "data-tessera-block-type", "data-tessera-field"]
+    attributeFilter: ["data-zelto-block", "data-zelto-block-type", "data-zelto-field"]
   });
   scan();
   return {

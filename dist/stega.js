@@ -8,7 +8,7 @@ import {
   parseSourceHref,
   sourceHref,
   split
-} from "./chunk-TWH4ZGVI.js";
+} from "./chunk-VOPMIKEO.js";
 export {
   STEGA_ORIGIN,
   clean,

@@ -11,8 +11,8 @@
  * Both sides validate every message with the parsers below and drop anything else.
  */
 export declare const PROTOCOL_VERSION = 1;
-export declare const PREVIEW_SOURCE = "tessera-preview";
-export declare const STUDIO_SOURCE = "tessera-studio";
+export declare const PREVIEW_SOURCE = "zelto-preview";
+export declare const STUDIO_SOURCE = "zelto-studio";
 /** A field of an entry, as the bridge names it. */
 export interface FieldTarget {
     entry: string;

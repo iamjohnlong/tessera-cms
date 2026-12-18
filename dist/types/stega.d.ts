@@ -1,5 +1,5 @@
-/** The `origin` of Tessera's payloads, which tells them apart from other tools' stega. */
-export declare const STEGA_ORIGIN = "tessera";
+/** The `origin` of Zelto's payloads, which tells them apart from other tools' stega. */
+export declare const STEGA_ORIGIN = "zelto";
 /** Where a value on the page comes from. */
 export interface SourceRef {
     /** The Studio's base URL, e.g. `https://studio.example.com`. */
@@ -46,7 +46,7 @@ export declare const isStegaField: (field: StegaField) => boolean;
 export declare function encodeSource(text: string, ref: SourceRef): string;
 /** Whether `text` carries stega (anyone's). */
 export declare const hasStega: (text: string) => boolean;
-/** The Tessera sources encoded in `text`, in order; other tools' payloads are skipped. */
+/** The Zelto sources encoded in `text`, in order; other tools' payloads are skipped. */
 export declare function decodeSources(text: string): SourceRef[];
 /**
  * `value` without stega, deeply: strings, arrays and plain objects. Use it wherever text is

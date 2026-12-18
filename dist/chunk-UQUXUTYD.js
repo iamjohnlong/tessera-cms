@@ -1,7 +1,7 @@
 // src/protocol.ts
 var PROTOCOL_VERSION = 1;
-var PREVIEW_SOURCE = "tessera-preview";
-var STUDIO_SOURCE = "tessera-studio";
+var PREVIEW_SOURCE = "zelto-preview";
+var STUDIO_SOURCE = "zelto-studio";
 var PATH_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\[\d{1,4}\]|\[id=[A-Za-z0-9][A-Za-z0-9_-]{0,63}\]|\.[A-Za-z][A-Za-z0-9_]*)*$/;
 var ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 var API_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;

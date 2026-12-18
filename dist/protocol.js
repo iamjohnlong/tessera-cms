@@ -8,7 +8,7 @@ import {
   parseStudioMessage,
   previewEnvelope,
   studioEnvelope
-} from "./chunk-AKV3NCKL.js";
+} from "./chunk-UQUXUTYD.js";
 export {
   PREVIEW_SOURCE,
   PROTOCOL_VERSION,
