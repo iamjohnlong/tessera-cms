@@ -1798,6 +1798,7 @@ const de: Messages = {
   "copilot.openingTheCopilot": "Copilot wird geöffnet…",
   "copilot.proposed": "„{title}“ vorgeschlagen",
   "copilot.proposingAChange": "Änderung wird vorgeschlagen…",
+  "copilot.readDocs": "Dokumentation gelesen",
   "copilot.readEntries": "Einträge gelesen",
   "copilot.readTheProposedChanges": "Vorgeschlagene Änderungen gelesen",
   "copilot.readTheSample": "Beispiel gelesen",

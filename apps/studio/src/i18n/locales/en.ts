@@ -1743,6 +1743,7 @@ export const en = {
   "copilot.openingTheCopilot": "Opening the Copilot…",
   "copilot.proposed": "Proposed “{title}”",
   "copilot.proposingAChange": "Proposing a change…",
+  "copilot.readDocs": "Read the docs",
   "copilot.readEntries": "Read entries",
   "copilot.readTheProposedChanges": "Read the proposed changes",
   "copilot.readTheSample": "Read the sample",

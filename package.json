@@ -19,7 +19,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "codegen": "turbo run codegen",
-    "lint": "biome check .",
+    "lint": "biome check . && node packages/backend/scripts/bundle-docs.mjs --check",
     "ai:key": "pnpm --filter @tessera-cms/backend ai:key",
     "deploy:cloud": "node scripts/deploy/deploy.mjs",
     "changeset": "changeset",

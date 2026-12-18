@@ -1784,6 +1784,7 @@ const es: Messages = {
   "copilot.openingTheCopilot": "Abriendo Copilot…",
   "copilot.proposed": "Propuso «{title}»",
   "copilot.proposingAChange": "Proponiendo un cambio…",
+  "copilot.readDocs": "Leyó la documentación",
   "copilot.readEntries": "Leyó las entradas",
   "copilot.readTheProposedChanges": "Leyó los cambios propuestos",
   "copilot.readTheSample": "Leyó la muestra",

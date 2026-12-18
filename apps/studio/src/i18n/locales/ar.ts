@@ -1726,6 +1726,7 @@ const ar: Messages = {
   "copilot.openingTheCopilot": "جارٍ فتح Copilot…",
   "copilot.proposed": "اقتُرح «{title}»",
   "copilot.proposingAChange": "جارٍ اقتراح تغيير…",
+  "copilot.readDocs": "قرأ التوثيق",
   "copilot.readEntries": "قرأ الإدخالات",
   "copilot.readTheProposedChanges": "قرأ التغييرات المقترحة",
   "copilot.readTheSample": "قرأ العيّنة",

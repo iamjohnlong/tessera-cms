@@ -11,6 +11,7 @@
       "!**/_generated",
       "!**/routeTree.gen.ts",
       "!**/tessera.gen.ts",
+      "!**/docs.gen.ts",
       "!**/.turbo",
       "!TESSERA_PLAN.md",
       "!.agents",
