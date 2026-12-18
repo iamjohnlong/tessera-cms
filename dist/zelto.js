@@ -1148,7 +1148,7 @@ var WEBHOOK_EVENTS = [
   "task.create",
   "task.complete"
 ];
-var SIGNATURE_HEADER = "Tessera-Signature";
+var SIGNATURE_HEADER = "Zelto-Signature";
 var hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 async function hmacHex(secret, message) {
   const encoder3 = new TextEncoder();
@@ -1310,8 +1310,8 @@ ${[
   ].map((entry) => `  ${entry},`).join("\n")}
 }`;
   return [
-    "// Schema and settings as code: `tessera plan` shows what `tessera apply` would change.",
-    'import { defineConfig } from "@tessera-cms/cli";',
+    "// Schema and settings as code: `zelto plan` shows what `zelto apply` would change.",
+    'import { defineConfig } from "@zelto/cli";',
     ...kept.statements.length > 0 ? ["", ...kept.statements] : [],
     "",
     `export default defineConfig(${body});`,
@@ -1674,7 +1674,7 @@ var arrayOf = (value) => Array.isArray(value) ? value : [];
 var stringOf = (value) => typeof value === "string" ? value : void 0;
 
 // ../importers/src/bundle.ts
-var BUNDLE_FORMAT = "tessera-bundle";
+var BUNDLE_FORMAT = "zelto-bundle";
 var BUNDLE_VERSION = 4;
 var NEUTRAL_LOCALE = "*";
 var BundleError = class extends Error {
@@ -1757,11 +1757,11 @@ function parseJsonl(files, path) {
 function readBundle(files) {
   const manifest = parseJson(files, "manifest.json");
   if (!isRecord(manifest) || manifest.format !== BUNDLE_FORMAT) {
-    throw new BundleError("manifest.json isn't a Tessera bundle manifest");
+    throw new BundleError("manifest.json isn't a Zelto bundle manifest");
   }
   if (typeof manifest.version !== "number" || manifest.version > BUNDLE_VERSION) {
     throw new BundleError(
-      `The bundle is format version ${String(manifest.version)}; this version of Tessera reads up to ${BUNDLE_VERSION}`
+      `The bundle is format version ${String(manifest.version)}; this version of Zelto reads up to ${BUNDLE_VERSION}`
     );
   }
   if (!isRecord(manifest.source) || typeof manifest.source.id !== "string") {
@@ -1769,7 +1769,7 @@ function readBundle(files) {
   }
   const schema = parseJson(files, "schema.json");
   if (!validate(schemaSnapshotV, schema)) {
-    throw new BundleError("schema.json isn't a Tessera schema snapshot");
+    throw new BundleError("schema.json isn't a Zelto schema snapshot");
   }
   const environment = parseJson(files, "environment.json");
   if (!isRecord(environment) || typeof environment.defaultLocale !== "string" || !Array.isArray(environment.locales) || !Array.isArray(environment.stages)) {
@@ -8263,15 +8263,15 @@ async function uploadAsset(remote, source, asset, bytes) {
 
 // src/transfer.ts
 var TRANSFER_USAGE = `Export and import:
-  tessera export --out <bundle.zip|dir> [--no-assets]
+  zelto export --out <bundle.zip|dir> [--no-assets]
       Writes the token's environment (schema, locales, taxonomy terms, entries in the token's
       stages with their place in hierarchies, assets) as a bundle. The token needs content:read.
-  tessera import <bundle.zip|dir> [--project <slug>] [--env <apiId>] [--dry-run] [--yes]
+  zelto import <bundle.zip|dir> [--project <slug>] [--env <apiId>] [--dry-run] [--yes]
       Adds the bundle's models, fields and taxonomies to the token's environment, then its
       assets, taxonomy terms (matched by apiId) and entries. Importing the same bundle again
       resumes: what was imported is skipped. The token needs schema:write and every content
       permission.
-  tessera import --from <source> [<file>] [options]
+  zelto import --from <source> [<file>] [options]
       Converts another CMS's export and imports it; with --out, only writes the bundle.
       Sources: ${Object.entries(IMPORT_SOURCES).filter(([source]) => source !== "json").map(([source]) => source).join(", ")}.
 
@@ -8289,11 +8289,11 @@ Import options:
   --taxonomies enum      wordpress: categories and tags as enumerations instead of models`;
 var encoder2 = new TextEncoder();
 function remoteOf(values) {
-  const url = values.url ?? process.env.TESSERA_URL;
-  const token = values.token ?? process.env.TESSERA_TOKEN;
+  const url = values.url ?? process.env.ZELTO_URL;
+  const token = values.token ?? process.env.ZELTO_TOKEN;
   if (!url || !token) {
     throw new Error(
-      "Set the deployment URL and a token: --url and --token, or TESSERA_URL and TESSERA_TOKEN."
+      "Set the deployment URL and a token: --url and --token, or ZELTO_URL and ZELTO_TOKEN."
     );
   }
   return { url, token };
@@ -8352,8 +8352,8 @@ async function runExport(argv) {
   const bundle = {
     manifest: makeManifest(
       {
-        kind: "tessera",
-        id: `tessera:${where}`,
+        kind: "zelto",
+        id: `zelto:${where}`,
         ...header.project ? { project: header.project } : {},
         environment: header.environment,
         schemaVersion: header.schemaVersion
@@ -8377,7 +8377,7 @@ async function runExport(argv) {
 async function convert(source, file, values) {
   const text2 = async () => {
     if (!file)
-      throw new Error(`Give the ${source} export's file: tessera import --from ${source} <file>`);
+      throw new Error(`Give the ${source} export's file: zelto import --from ${source} <file>`);
     return await readFile2(file, "utf8");
   };
   const sourceUrl = typeof values["source-url"] === "string" ? values["source-url"] : void 0;
@@ -8717,29 +8717,29 @@ ${TRANSFER_USAGE}`);
 
 // src/environments.ts
 var ENV_USAGE = `Environments:
-  tessera env list
+  zelto env list
       The project's environments and aliases. Needs content:read.
-  tessera env clone <from> <apiId> [--display-name <name>] [--content] [--versions] [--no-wait]
+  zelto env clone <from> <apiId> [--display-name <name>] [--content] [--versions] [--no-wait]
       Copies an environment's schema and settings (with --content its entries and assets, with
       --versions their history) into a new environment, and waits for the copy. Needs
       settings:write; cloning another environment than the token's needs environments:manage.
-  tessera env promote <alias> <environment>
+  zelto env promote <alias> <environment>
       Points an alias (e.g. production) at an environment; creates the alias when it's new.
       Needs settings:write, plus environments:manage unless the alias and the environment are
       both the token's own environment.
-  tessera env rollback <alias>
+  zelto env rollback <alias>
       Points an alias back at the environment it pointed at before. Needs settings:write, plus
       environments:manage (the previous environment is another one).
-  tessera env diff <from> <to> [--changeset]
+  zelto env diff <from> <to> [--changeset]
       What would change in <to>'s schema to match <from>'s; with --changeset, saves that as a
       draft changeset in <to> to review and apply in the Studio (needs schema:write).
 
 Persisted queries:
-  tessera queries push <file.graphql|dir>... [--prune] [--manifest <out.json>]
+  zelto queries push <file.graphql|dir>... [--prune] [--manifest <out.json>]
       Registers each file's query under the SHA-256 of its text, named after the file. --prune
       deletes registered queries that aren't pushed; --manifest writes { name: hash }. Needs
       settings:write.
-  tessera queries list`;
+  zelto queries list`;
 var post2 = (remote, path, body) => call(remote, `/management/v1/${path}`, { method: "POST", body: JSON.stringify(body) });
 async function runEnv(argv) {
   const { values, positionals } = parseArgs2({
@@ -8796,14 +8796,14 @@ async function runEnv(argv) {
       return 1;
     }
     console.log(
-      clone.status === "done" ? `${started.environment.apiId} is ready.` : `Still copying; check with \`tessera env list\`.`
+      clone.status === "done" ? `${started.environment.apiId} is ready.` : `Still copying; check with \`zelto env list\`.`
     );
     return 0;
   }
   if (command === "promote" && first2 && second || command === "rollback" && first2) {
     const result = command === "promote" && second ? await promoteAlias(remote, first2, second) : await rollbackAlias(remote, first2);
     console.log(
-      `${result.alias} \u2192 ${result.environment}${result.previousEnvironment ? ` (was ${result.previousEnvironment}; \`tessera env rollback ${result.alias}\` undoes it)` : ""}`
+      `${result.alias} \u2192 ${result.environment}${result.previousEnvironment ? ` (was ${result.previousEnvironment}; \`zelto env rollback ${result.alias}\` undoes it)` : ""}`
     );
     return 0;
   }
@@ -8903,13 +8903,13 @@ import { parseArgs as parseArgs3 } from "node:util";
 import { ConvexClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 var LISTEN_USAGE = `Local webhooks:
-  tessera listen --forward <url> [--events <a,b>] [--models <A,B>] [--webhook <name>]
+  zelto listen --forward <url> [--events <a,b>] [--models <A,B>] [--webhook <name>]
       Receives the environment's webhook events while it runs and POSTs each, signed, to <url>
       (e.g. http://localhost:3001/api/webhook), with no public tunnel. --events and --models
       narrow what's sent (default: every event and model); --webhook copies an existing
       webhook's filters and payload template, to try them locally. Verify requests with the
       signing secret it prints. Deliveries show in the Studio's delivery log. The token needs
-      settings:write. --convex-url (or $TESSERA_CONVEX_URL) overrides where it subscribes,
+      settings:write. --convex-url (or $ZELTO_CONVEX_URL) overrides where it subscribes,
       when the deployment's own URL isn't reachable from here.`;
 var HEARTBEAT_MS = 3e4;
 var STOP_TIMEOUT_MS = 3e3;
@@ -8929,9 +8929,9 @@ async function forwardDelivery(forward, secret, delivery, fetchImpl = fetch) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         "Content-Type": "application/json",
-        "User-Agent": "Tessera-Webhooks/1 (tessera listen)",
-        "Tessera-Event": delivery.event,
-        "Tessera-Delivery": delivery._id,
+        "User-Agent": "Zelto-Webhooks/1 (zelto listen)",
+        "Zelto-Event": delivery.event,
+        "Zelto-Delivery": delivery._id,
         [SIGNATURE_HEADER]: await signWebhook(secret, Math.floor(Date.now() / 1e3), delivery.body)
       },
       body: delivery.body
@@ -8982,7 +8982,7 @@ ${LISTEN_USAGE}`);
       webhook: values.webhook
     })
   });
-  const convexUrl = values["convex-url"] ?? process.env.TESSERA_CONVEX_URL ?? session.convexUrl;
+  const convexUrl = values["convex-url"] ?? process.env.ZELTO_CONVEX_URL ?? session.convexUrl;
   if (!convexUrl) {
     console.error("The deployment didn't say where to subscribe; pass --convex-url.");
     return 1;
@@ -9097,13 +9097,13 @@ async function importDefault(path) {
     logLevel: "silent",
     plugins: [
       {
-        name: "tessera-dsl",
+        name: "zelto-dsl",
         setup(plugin) {
-          plugin.onResolve({ filter: /^@tessera-cms\/cli$/ }, () => ({
+          plugin.onResolve({ filter: /^@zelto\/cli$/ }, () => ({
             path: "dsl",
-            namespace: "tessera"
+            namespace: "zelto"
           }));
-          plugin.onLoad({ filter: /.*/, namespace: "tessera" }, () => ({
+          plugin.onLoad({ filter: /.*/, namespace: "zelto" }, () => ({
             contents: DSL_MODULE,
             loader: "js"
           }));
@@ -9392,7 +9392,7 @@ async function keptConfig(path, source, managed) {
   });
   const statements = file.statements.flatMap((statement) => {
     if (replaced.has(statement)) return [];
-    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === "@tessera-cms/cli") {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === "@zelto/cli") {
       const bindings = statement.importClause?.namedBindings;
       if (!bindings || !ts.isNamedImports(bindings) || statement.importClause?.name) {
         return [textOf2(statement)];
@@ -9401,7 +9401,7 @@ async function keptConfig(path, source, managed) {
       if (others.length === 0) return [];
       const kind = statement.importClause.isTypeOnly ? "import type" : "import";
       return [
-        `${kind} { ${others.map((element) => element.getText(file)).join(", ")} } from "@tessera-cms/cli";`
+        `${kind} { ${others.map((element) => element.getText(file)).join(", ")} } from "@zelto/cli";`
       ];
     }
     return [textOf2(statement)];
@@ -9414,17 +9414,17 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs as parseArgs4 } from "node:util";
 var SCHEMA_USAGE = `Schema health and import:
-  tessera lint [--live] [--config <path>]
+  zelto lint [--live] [--config <path>]
       Lints the schema the config file describes; with --live, or without a config file, the
       environment's schema with its entry counts. Prints each finding with a hint, and exits
       with 1 when there are errors.
-  tessera schema import (--template <id> | --from <project>/<env>) --items <apiId,...>
+  zelto schema import (--template <id> | --from <project>/<env>) --items <apiId,...>
                         [--rename <apiId>=<newApiId>]... [--merge <apiId>]... [--dry-run]
       Copies models, components, enumerations and taxonomies, with what they need, into the
       token's environment as a draft changeset to review in the Studio (Schema \u2192 Proposed
       changes). Copies get new ids. A taken name is renamed with a number suffix, renamed as
       given (--rename), or merged into the existing element (--merge: adds missing fields).
-      --from reads the source with its own token: --from-token or $TESSERA_FROM_TOKEN (and
+      --from reads the source with its own token: --from-token or $ZELTO_FROM_TOKEN (and
       --from-url, default --url). The token needs schema:write, except for --dry-run.`;
 var SEVERITY_LABEL = { error: "error  ", warning: "warning", info: "note   " };
 function printFinding(finding) {
@@ -9435,7 +9435,7 @@ async function runLint(argv) {
   const { values } = parseArgs4({
     args: argv,
     options: {
-      config: { type: "string", default: "tessera.config.ts" },
+      config: { type: "string", default: "zelto.config.ts" },
       url: { type: "string" },
       token: { type: "string" },
       live: { type: "boolean", default: false }
@@ -9517,7 +9517,7 @@ ${SCHEMA_USAGE}`);
   const remote = remoteOf(values);
   let snapshot;
   if (values.from !== void 0) {
-    const token = values["from-token"] ?? process.env.TESSERA_FROM_TOKEN;
+    const token = values["from-token"] ?? process.env.ZELTO_FROM_TOKEN;
     if (!token) {
       console.error("Reading --from needs a token of that environment: --from-token.");
       return 1;
@@ -10197,14 +10197,14 @@ import { readFile as readFile4, writeFile as writeFile3 } from "node:fs/promises
 import { createInterface as createInterface2 } from "node:readline/promises";
 import { parseArgs as parseArgs5 } from "node:util";
 var TRANSLATIONS_USAGE = `Translations (docs/TRANSLATION-FILES.md):
-  tessera translations export --from <locale> --to <locale> --out <file>
+  zelto translations export --from <locale> --to <locale> --out <file>
       [--format xliff2|xliff12|csv] [--model <apiId> [--view <id>] | --entries <id,\u2026> |
       --release <id>] [--only-missing] [--no-memory]
       Writes the entries' texts in the source locale as a translation file: localized fields,
       localized texts inside components and rich text with its formatting as inline codes.
       Exact translation memory matches are filled in unless --no-memory. The token needs
       content:read.
-  tessera translations import <file> [--dry-run] [--apply-outdated] [--yes]
+  zelto translations import <file> [--dry-run] [--apply-outdated] [--yes]
       Checks the file and writes its translations into the target locale's drafts; texts
       whose source changed since the export are skipped unless --apply-outdated. The token
       needs content:update.`;
@@ -10326,7 +10326,7 @@ async function runTranslations(argv) {
   if (action === "export") return await exportCommand(rest);
   if (action === "import") return await importCommand(rest);
   console.error(
-    `Use "tessera translations export" or "tessera translations import".
+    `Use "zelto translations export" or "zelto translations import".
 
 ${TRANSLATIONS_USAGE}`
   );
@@ -10389,7 +10389,7 @@ export interface RichTextNode {
 /**
  * A rich text value. Embeds are nodes too (docs/RICH-TEXT.md): \`RichTextEntryEmbed\`,
  * \`RichTextAssetEmbed\` and \`RichTextComponentEmbed\`. Render it with the React or Solid
- * \`RichText\` component of \`@tessera-cms/client\`, or \`richTextToHtml\`.
+ * \`RichText\` component of \`@zelto/client\`, or \`richTextToHtml\`.
  */
 export interface RichTextDocument extends RichTextNode {
   type: "doc";
@@ -10699,7 +10699,7 @@ ${entryModels.map((model) => `  ${model.apiId}: ${model.apiId}${args(model)};`).
   out.add(
     "RestCollections",
     `${tsDoc(
-      "The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@tessera-cms/client`."
+      "The REST API's collections and what they hold at populate depth 0, 1 and 2: pass it to `createRestClient<RestCollections>()` from `@zelto/client`."
     )}export type RestCollections = {
 ${entryModels.map((model) => {
       const collection = lowerFirst(model.kind === "singleton" ? model.apiId : model.pluralApiId);
@@ -11131,7 +11131,7 @@ ${lines.join("\n")}
   const entries = [...calls].map(([text2, name]) => `  ${literal(text2)}: ${name},
 `).join("");
   out.blocks.push(`/**
- * A GraphQL document, typed by its text when \`tessera typegen\` has seen it: write queries as
+ * A GraphQL document, typed by its text when \`zelto typegen\` has seen it: write queries as
  * \`graphql(\\\`query Posts { \u2026 }\\\`)\` and run typegen again after changing one.
  */
 ${overloads}export function graphql(source: string): TypedDocumentString<unknown, { [variable: string]: unknown }>;
@@ -11145,7 +11145,7 @@ ${entries}` : ""}};`);
 }
 var TYPED_DOCUMENT_CLASS = `/**
  * A GraphQL document carrying its result and variables types (\`__apiType\`, as graphql-codegen's
- * TypedDocumentString). It's a String, so any GraphQL client can send it; \`@tessera-cms/client\`
+ * TypedDocumentString). It's a String, so any GraphQL client can send it; \`@zelto/client\`
  * infers \`request\`'s and \`subscribe\`'s data and variables from it.
  */
 export class TypedDocumentString<TResult, TVariables> extends String {
@@ -11154,7 +11154,7 @@ export class TypedDocumentString<TResult, TVariables> extends String {
 
 // src/typegen.ts
 var TYPEGEN_USAGE = `TypeScript types (docs/TYPEGEN.md):
-  tessera typegen [--out <file>] [--documents <glob>]... [--schema <file.graphql>]
+  zelto typegen [--out <file>] [--documents <glob>]... [--schema <file.graphql>]
                   [--stage DRAFT|PUBLISHED] [--check] [--watch]
       Writes TypeScript types of the environment's content (every model, component and
       enumeration, as the REST API returns them) and of the GraphQL operations in the documents
@@ -11184,12 +11184,12 @@ function generateTypes(inputs) {
   if (inputs.documents.length > 0) {
     if (!inputs.sdl) {
       throw new TypegenError(
-        "Typing GraphQL operations needs the GraphQL schema: give --url and --token (or TESSERA_URL and TESSERA_TOKEN), or an SDL file with --schema."
+        "Typing GraphQL operations needs the GraphQL schema: give --url and --token (or ZELTO_URL and ZELTO_TOKEN), or an SDL file with --schema."
       );
     }
     if (published && !inputs.snapshot) {
       throw new TypegenError(
-        "--stage PUBLISHED needs the models to know which fields are required: give --url and --token (or TESSERA_URL and TESSERA_TOKEN), or models in the config."
+        "--stage PUBLISHED needs the models to know which fields are required: give --url and --token (or ZELTO_URL and ZELTO_TOKEN), or models in the config."
       );
     }
     let schema;
@@ -11214,7 +11214,7 @@ function generateTypes(inputs) {
       "Nothing to generate: no models in the schema read and no GraphQL documents found."
     );
   }
-  const code = `// Generated by \`tessera typegen\` from ${inputs.from}${published ? " for PUBLISHED reads" : ""}. Don't edit it: run \`tessera typegen\` again.
+  const code = `// Generated by \`zelto typegen\` from ${inputs.from}${published ? " for PUBLISHED reads" : ""}. Don't edit it: run \`zelto typegen\` again.
 /* eslint-disable */
 
 ${out.blocks.join("\n\n")}
@@ -11225,7 +11225,7 @@ async function runTypegen(argv) {
   const { values } = parseArgs6({
     args: argv,
     options: {
-      config: { type: "string", default: "tessera.config.ts" },
+      config: { type: "string", default: "zelto.config.ts" },
       url: { type: "string" },
       token: { type: "string" },
       out: { type: "string" },
@@ -11242,8 +11242,8 @@ async function runTypegen(argv) {
     const local = relative2(process.cwd(), path);
     return local && !local.startsWith("..") ? local : path;
   };
-  const url = values.url ?? process.env.TESSERA_URL;
-  const token = values.token ?? process.env.TESSERA_TOKEN;
+  const url = values.url ?? process.env.ZELTO_URL;
+  const token = values.token ?? process.env.ZELTO_TOKEN;
   const remote = url && token ? { url, token } : null;
   const settingsOf = async () => {
     const config = existsSync2(configPath) ? await loadConfig(configPath) : {};
@@ -11255,7 +11255,7 @@ async function runTypegen(argv) {
     }
     return {
       config,
-      out: values.out ? resolve2(values.out) : resolve2(base, settings2.out ?? "tessera.gen.ts"),
+      out: values.out ? resolve2(values.out) : resolve2(base, settings2.out ?? "zelto.gen.ts"),
       documents: values.documents ?? settings2.documents ?? [],
       schemaFile,
       scalars: { ...DEFAULT_SCALARS, ...settings2.scalars },
@@ -11328,7 +11328,7 @@ async function runTypegen(argv) {
         return true;
       }
       console.error(
-        `${shown(settings.out)} is ${current === null ? "missing" : "out of date"}: run \`tessera typegen\`.`
+        `${shown(settings.out)} is ${current === null ? "missing" : "out of date"}: run \`zelto typegen\`.`
       );
       return false;
     }
@@ -11392,7 +11392,7 @@ async function runTypegen(argv) {
 }
 
 // src/bin.ts
-var USAGE = `Usage: tessera <command> [options]
+var USAGE = `Usage: zelto <command> [options]
 
 Commands:
   pull     Write the environment's schema and settings to the config file
@@ -11410,9 +11410,9 @@ Commands:
   translations  Export texts for translators as XLIFF or CSV, import translations (see below)
 
 Options:
-  --config <path>  The config file (default: tessera.config.ts)
-  --url <url>      The deployment's HTTP actions URL (default: $TESSERA_URL)
-  --token <token>  An API token for the environment (default: $TESSERA_TOKEN). Reading settings
+  --config <path>  The config file (default: zelto.config.ts)
+  --url <url>      The deployment's HTTP actions URL (default: $ZELTO_URL)
+  --token <token>  An API token for the environment (default: $ZELTO_TOKEN). Reading settings
                    needs settings:read; apply needs schema:write for the schema, settings:write
                    for settings and members:manage for roles
   --yes            Apply changes that delete or move content without asking
@@ -11421,13 +11421,13 @@ Options:
   --help           Show this help
 
 Migrations:
-  tessera migrate <file.ts|dir>... [--dry-run] [--force] [--republish] [--batch <n>]
+  zelto migrate <file.ts|dir>... [--dry-run] [--force] [--republish] [--batch <n>]
       Runs each migration (a directory: its .ts and .js files in name order) once per
       environment: an applied one is skipped unless --force, an interrupted one resumes.
       --dry-run prints every change and writes nothing. --republish publishes changed entries
       again where they were published with nothing else unpublished. The token needs
       content:read and content:update (content:create, content:publish for those helpers).
-  tessera migrate --status
+  zelto migrate --status
       The migrations run in the environment.
 
 ${ENV_USAGE}
@@ -11475,7 +11475,7 @@ async function configCommand(command, argv) {
     args: argv,
     allowPositionals: true,
     options: {
-      config: { type: "string", default: "tessera.config.ts" },
+      config: { type: "string", default: "zelto.config.ts" },
       url: { type: "string" },
       token: { type: "string" },
       yes: { type: "boolean", default: false },

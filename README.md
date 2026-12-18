@@ -1,28 +1,28 @@
-# @tessera-cms/cli
+# @zelto/cli
 
-The `tessera` command for [Tessera](https://github.com/iamjohnlong/tessera-cms): the schema and settings as code (`tessera.config.ts` with `pull`, `plan` and `apply`), content migrations, environments and aliases, import and export (including other CMSs' exports), schema lint, a local webhook forwarder, translation files and TypeScript types (`typegen`).
+The `zelto` command for [Zelto](https://github.com/iamjohnlong/zelto): the schema and settings as code (`zelto.config.ts` with `pull`, `plan` and `apply`), content migrations, environments and aliases, import and export (including other CMSs' exports), schema lint, a local webhook forwarder, translation files and TypeScript types (`typegen`).
 
 ## Install
 
-Install from Tessera's GitHub repository at a version tag, with `convex` beside it:
+Install from Zelto's GitHub repository at a version tag, with `convex` beside it:
 
 ```sh
-pnpm add -D git+ssh://git@github.com/iamjohnlong/tessera-cms.git#cli-v0.1.0 convex
-pnpm exec tessera --help
+pnpm add -D git+ssh://git@github.com/iamjohnlong/zelto.git#cli-v0.1.0 convex
+pnpm exec zelto --help
 
-bun add -d git+ssh://git@github.com/iamjohnlong/tessera-cms.git#cli-v0.1.0 convex
-bun x tessera --help
+bun add -d git+ssh://git@github.com/iamjohnlong/zelto.git#cli-v0.1.0 convex
+bun x zelto --help
 ```
 
-If the repository is public, `pnpm add -D github:iamjohnlong/tessera-cms#cli-v0.1.0` works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/tessera-cms/blob/main/docs/INSTALLING.md). pnpm asks you to approve esbuild's build script once (`pnpm approve-builds`); the CLI uses esbuild to load `tessera.config.ts`.
+If the repository is public, `pnpm add -D github:iamjohnlong/zelto#cli-v0.1.0` works too. Access to the private repository, upgrading and CI are in [Installing the packages](https://github.com/iamjohnlong/zelto/blob/main/docs/INSTALLING.md). pnpm asks you to approve esbuild's build script once (`pnpm approve-builds`); the CLI uses esbuild to load `zelto.config.ts`.
 
 `convex` is a peer dependency (`^1.51.1`), so the CLI uses your project's copy.
 
 ## Usage
 
 ```ts
-// tessera.config.ts
-import { defineConfig } from "@tessera-cms/cli";
+// zelto.config.ts
+import { defineConfig } from "@zelto/cli";
 
 export default defineConfig({
   enumerations: [{ apiId: "Category", values: ["News", "Guides"] }],
@@ -40,14 +40,14 @@ export default defineConfig({
 ```
 
 ```sh
-export TESSERA_URL=https://happy-otter-123.convex.site TESSERA_TOKEN=...
-pnpm exec tessera plan    # the changes, as ops
-pnpm exec tessera apply   # refuses a stale plan; asks before deleting content
+export ZELTO_URL=https://happy-otter-123.convex.site ZELTO_TOKEN=...
+pnpm exec zelto plan    # the changes, as ops
+pnpm exec zelto apply   # refuses a stale plan; asks before deleting content
 ```
 
 ## Documentation
 
-https://github.com/iamjohnlong/tessera-cms/tree/main/docs
+https://github.com/iamjohnlong/zelto/tree/main/docs
 
 ## License
 
