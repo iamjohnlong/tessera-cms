@@ -1,0 +1,65 @@
+# Builds the marketing site (zelto.dev) and the docs (docs.zelto.dev) and deploys them to their
+# Vercel projects whenever something they're built from changes on main. Deploys go through the
+# Vercel CLI rather than Vercel's Git integration, which would also try to build the dist/<pkg>
+# branches (they hold built packages only, with no apps/ folder).
+name: Sites
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - apps/docs/**
+      - docs/**
+      - README.md
+      - CONTRIBUTING.md
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/sites.yml
+  workflow_dispatch:
+
+# A newer push supersedes a deploy still running.
+concurrency:
+  group: sites
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Each project has its own deploy token, scoped to that project only.
+          - app: site
+            project: prj_WTGfAfYcwwuDbSuAi1FMNYS0zyd3 # zelto-site
+            token: VERCEL_TOKEN_SITE
+          - app: docs
+            project: prj_4Pb2gckUXSeSc5X1KHk4lOcqGInH # zelto-docs
+            token: VERCEL_TOKEN_DOCS
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @zelto/${{ matrix.app }}
+      - name: Build
+        run: pnpm --filter @zelto/${{ matrix.app }} build
+        env:
+          SITE_URL: https://zelto.dev
+          SITE_DOCS_URL: https://docs.zelto.dev
+          DOCS_SITE_URL: https://docs.zelto.dev
+          DOCS_REPO_URL: https://github.com/${{ github.repository }}/blob/main
+      - name: Deploy to Vercel
+        run: pnpm dlx vercel@68.6.0 deploy apps/${{ matrix.app }}/dist --prod --yes --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets[matrix.token] }}
+          VERCEL_ORG_ID: team_Y0LcsjkiSpJDHihVqtY0gzAd # John Long's projects
+          VERCEL_PROJECT_ID: ${{ matrix.project }}
